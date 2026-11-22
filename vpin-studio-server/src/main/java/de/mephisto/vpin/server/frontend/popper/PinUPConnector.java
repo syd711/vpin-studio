@@ -1288,33 +1288,68 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
     return null;
   }
 
+  /**
+   * Deletes the given playlist together with all of its child playlists (recursively).
+   */
   public boolean deletePlaylist(int playlistId) {
-    List<Integer> ids = new ArrayList<>();
-    ids.add(playlistId);
     Connection connect = this.connect();
     try {
-      //maybe recursive deletion in the future?
-      for (Integer id : ids) {
-        PreparedStatement preparedStatement = Objects.requireNonNull(connect).prepareStatement("DELETE FROM PlayLists WHERE PlayListID = ?");
-        preparedStatement.setInt(1, id);
-        preparedStatement.executeUpdate();
-        preparedStatement.close();
+      Objects.requireNonNull(connect);
+      List<Integer> ids = collectPlaylistIdsForDeletion(connect, playlistId);
 
-        preparedStatement = Objects.requireNonNull(connect).prepareStatement("DELETE FROM PlayListDetails WHERE PlayListID = ?");
-        preparedStatement.setInt(1, id);
-        preparedStatement.executeUpdate();
-        preparedStatement.close();
-        LOG.info("Deleted playlist {}", playlistId);
+      connect.setAutoCommit(false);
+      try (PreparedStatement deletePlaylist = connect.prepareStatement("DELETE FROM PlayLists WHERE PlayListID = ?");
+           PreparedStatement deleteDetails = connect.prepareStatement("DELETE FROM PlayListDetails WHERE PlayListID = ?")) {
+        for (Integer id : ids) {
+          deleteDetails.setInt(1, id);
+          deleteDetails.executeUpdate();
+          deletePlaylist.setInt(1, id);
+          deletePlaylist.executeUpdate();
+        }
+        connect.commit();
       }
+      catch (SQLException e) {
+        connect.rollback();
+        throw e;
+      }
+      finally {
+        connect.setAutoCommit(true);
+      }
+      LOG.info("Deleted playlist {} including child playlists, deleted ids: {}", playlistId, ids);
       return true;
     }
     catch (SQLException e) {
-      LOG.error("Failed to update playlist details: {}", e.getMessage(), e);
+      LOG.error("Failed to delete playlist {}: {}", playlistId, e.getMessage(), e);
     }
     finally {
       this.disconnect(connect);
     }
     return false;
+  }
+
+  /**
+   * Returns the id of the given playlist and the ids of all its descendants.
+   * Already visited ids are skipped, so a corrupted parent hierarchy can't cause an endless loop.
+   */
+  private List<Integer> collectPlaylistIdsForDeletion(@NonNull Connection connect, int playlistId) throws SQLException {
+    Set<Integer> ids = new LinkedHashSet<>();
+    Deque<Integer> queue = new ArrayDeque<>();
+    queue.add(playlistId);
+    try (PreparedStatement statement = connect.prepareStatement("SELECT PlayListID FROM PlayLists WHERE PlayListParent = ?")) {
+      while (!queue.isEmpty()) {
+        int id = queue.poll();
+        if (!ids.add(id)) {
+          continue;
+        }
+        statement.setInt(1, id);
+        try (ResultSet rs = statement.executeQuery()) {
+          while (rs.next()) {
+            queue.add(rs.getInt("PlayListID"));
+          }
+        }
+      }
+    }
+    return new ArrayList<>(ids);
   }
 
   public void deleteFromPlaylist(int playlistId, int gameId) {

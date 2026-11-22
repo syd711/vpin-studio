@@ -60,6 +60,49 @@ public class PlaylistMediaService extends MediaService {
     return Collections.emptyList();
   }
 
+  /**
+   * Returns the base name used for the media files of the given playlist.
+   */
+  @NonNull
+  public static String getMediaBaseName(@NonNull Playlist playlist) {
+    String name = !StringUtils.isEmpty(playlist.getMediaName()) ? playlist.getMediaName() : playlist.getName();
+    return name != null ? name.trim() : "";
+  }
+
+  /**
+   * Deletes all media files of a playlist on all screens.
+   * The playlist media folders may be shared between playlists, so only files whose name
+   * exactly matches the playlist media name (plus an optional "01".."99" index) are deleted.
+   */
+  public void deleteAllMedia(@NonNull Playlist playlist) {
+    String baseName = getMediaBaseName(playlist);
+    if (StringUtils.isEmpty(baseName)) {
+      return;
+    }
+    for (VPinScreen screen : frontendService.getFrontend().getSupportedScreens()) {
+      File mediaFolder = frontendService.getPlaylistMediaFolder(playlist, screen, false);
+      if (mediaFolder == null || !mediaFolder.isDirectory()) {
+        continue;
+      }
+      File[] mediaFiles = mediaFolder.listFiles((dir, name) -> FileUtils.baseUniqueAsset(name).equalsIgnoreCase(baseName));
+      if (mediaFiles == null) {
+        continue;
+      }
+      for (File media : mediaFiles) {
+        if (media.isFile() && media.delete()) {
+          LOG.info("Deleted {} of screen {} for deleted playlist \"{}\"", media.getAbsolutePath(), screen.name(), playlist.getName());
+          if (screen.equals(VPinScreen.Wheel)) {
+            new WheelAugmenter(media).deAugment();
+            new WheelIconDelete(media).delete();
+          }
+        }
+        else if (media.exists()) {
+          LOG.warn("Failed to delete playlist media {}", media.getAbsolutePath());
+        }
+      }
+    }
+  }
+
   public boolean deleteMedia(int playlistId, VPinScreen screen, String filename) {
     Playlist playlist = playlistService.getPlaylist(playlistId);
     File mediaFolder = frontendService.getPlaylistMediaFolder(playlist, screen, false);

@@ -51,8 +51,19 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 public class PlaylistManagerController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(PlaylistManagerController.class);
 
-  private static final DataFormat JAVA_FORMAT = new DataFormat("application/x-java-serialized-object");
-  private static final String DROP_HINT_STYLE = "-fx-border-color: #6666FF; -fx-border-width: 2 0 2 0; -fx-padding: 3 3 1 3";
+  private static final DataFormat PLAYLIST_FORMAT = new DataFormat("application/x-vpin-studio-playlist");
+
+  private enum DropPosition {
+    BEFORE("-fx-border-color: #6666FF; -fx-border-width: 2 0 0 0;"),
+    AFTER("-fx-border-color: #6666FF; -fx-border-width: 0 0 2 0;"),
+    INTO("-fx-border-color: #6666FF; -fx-border-width: 2; -fx-background-color: rgba(102, 102, 255, 0.25);");
+
+    private final String style;
+
+    DropPosition(String style) {
+      this.style = style;
+    }
+  }
 
   private final Debouncer debouncer = new Debouncer();
 
@@ -169,6 +180,7 @@ public class PlaylistManagerController implements Initializable, DialogControlle
 
   private TreeItem<PlaylistRepresentation> draggedItem;
   private TreeCell<PlaylistRepresentation> dropZone;
+  private DropPosition dropPosition;
 
 
 
@@ -320,12 +332,26 @@ public class PlaylistManagerController implements Initializable, DialogControlle
       }
 
       Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_playlist"), Messages.get("msg.delete_playlist", value.getName()), help2, btnText);
+      if (result.isPresent() && result.get().equals(ButtonType.OK) && !selectedItem.getChildren().isEmpty()) {
+        // deleting a playlist with child playlists is recursive, so ask a second time
+        result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_playlist_children_confirm", value.getName()),
+            Messages.get("msg.delete_playlist_children_count", countDescendants(selectedItem)),
+            Messages.get("msg.delete_playlist_cannot_be_undone"), btnText);
+      }
       if (result.isPresent() && result.get().equals(ButtonType.OK)) {
         JFXFuture.runAsync(() -> client.getPlaylistsService().delete(value.getId()))
             .thenLater(() -> reload(value, () -> {
             }));
       }
     }
+  }
+
+  private int countDescendants(TreeItem<PlaylistRepresentation> item) {
+    int count = 0;
+    for (TreeItem<PlaylistRepresentation> child : item.getChildren()) {
+      count += 1 + countDescendants(child);
+    }
+    return count;
   }
 
   public void setData(Stage stage, TableOverviewController tableOverviewController, PlaylistRepresentation selectedPlaylist) {
@@ -396,7 +422,7 @@ public class PlaylistManagerController implements Initializable, DialogControlle
       PlaylistRepresentation plList = value.get();
       dialogStage.setTitle(Messages.get("dialog.playlist_manager_with_name", plList.getName()));
       playlistTableController.setData(value);
-      deleteBtn.setDisable(plList.getId() == 0 || !plList.getChildren().isEmpty());
+      deleteBtn.setDisable(plList.getId() == 0);
 
       errorContainer.setVisible(!StringUtils.isEmpty(plList.getSqlError()));
       errorLabel.setText(plList.getSqlError());
@@ -647,10 +673,18 @@ public class PlaylistManagerController implements Initializable, DialogControlle
       });
 
       if (client.getFrontendService().getFrontendType().equals(FrontendType.Popper)) {
-        cell.setOnDragDetected((MouseEvent event) -> dragDetected(event, cell, treeView));
-        cell.setOnDragOver((DragEvent event) -> dragOver(event, cell, treeView));
-        cell.setOnDragDropped((DragEvent event) -> drop(event, cell, treeView));
-        cell.setOnDragDone((DragEvent event) -> clearDropLocation());
+        cell.setOnDragDetected((MouseEvent event) -> dragDetected(event, cell));
+        cell.setOnDragOver((DragEvent event) -> dragOver(event, cell));
+        cell.setOnDragExited((DragEvent event) -> {
+          if (Objects.equals(dropZone, cell)) {
+            clearDropLocation();
+          }
+        });
+        cell.setOnDragDropped((DragEvent event) -> drop(event, cell));
+        cell.setOnDragDone((DragEvent event) -> {
+          clearDropLocation();
+          draggedItem = null;
+        });
       }
 
       return cell;
@@ -804,83 +838,138 @@ public class PlaylistManagerController implements Initializable, DialogControlle
     if (dropZone != null) {
       dropZone.setStyle("");
     }
+    dropZone = null;
+    dropPosition = null;
   }
 
-  private void drop(DragEvent event, TreeCell<PlaylistRepresentation> treeCell, TreeView<PlaylistRepresentation> treeView) {
-    Dragboard db = event.getDragboard();
-    boolean success = false;
-    if (!db.hasContent(JAVA_FORMAT)) {
-      return;
+  /**
+   * Determines where the dragged playlist would end up when dropped onto the given cell:
+   * upper quarter = before the target, lower quarter = after the target, otherwise as child of the target.
+   * The root playlist can only receive children.
+   */
+  private DropPosition getDropPosition(DragEvent event, TreeCell<PlaylistRepresentation> treeCell) {
+    TreeItem<PlaylistRepresentation> target = treeCell.getTreeItem();
+    if (target.getParent() == null) {
+      return DropPosition.INTO;
     }
-
-    TreeItem<PlaylistRepresentation> dropTarget = treeCell.getTreeItem();
-    TreeItem<PlaylistRepresentation> droppedItemParent = draggedItem.getParent();
-
-    // remove from previous location
-    droppedItemParent.getChildren().remove(draggedItem);
-
-    // dropping on parent node makes it the last child
-    if (Objects.equals(droppedItemParent, dropTarget)) {
-      dropTarget.getChildren().add(draggedItem);
-      treeView.getSelectionModel().select(draggedItem);
+    double height = treeCell.getHeight();
+    double y = event.getY();
+    if (y < height * 0.25) {
+      return DropPosition.BEFORE;
     }
-    else if (this.draggedItem.getValue().getParentId() == dropTarget.getValue().getParentId()) {
-      //drop to a sibling changes order and moves it before the drop target
-      PlaylistRepresentation targetList = dropTarget.getValue();
-      int newIndex = dropTarget.getParent().getValue().getChildren().indexOf(targetList);
-
-      dropTarget.getParent().getChildren().remove(draggedItem);
-      dropTarget.getParent().getChildren().add(newIndex, draggedItem);
+    if (y > height * 0.75) {
+      return DropPosition.AFTER;
     }
-    else {
-      //drop above the parent
-      TreeItem<PlaylistRepresentation> parent = dropTarget.getParent() != null ? dropTarget.getParent() : treeView.getRoot();
-      int indexInParent = parent.getChildren().indexOf(dropTarget);
-      draggedItem.getValue().setParentId(parent.getValue().getId());
-      parent.getChildren().add(indexInParent + 1, draggedItem);
-    }
-    treeView.getSelectionModel().select(draggedItem);
-    event.setDropCompleted(success);
-
-    treeView.refresh();
-    applyPlaylistOrder(treeView.getRoot(), 1000);
-    savePlaylist();
-    savePlaylistOrder();
-    onReload();
+    return DropPosition.INTO;
   }
 
-  private void dragOver(DragEvent event, TreeCell<PlaylistRepresentation> treeCell, TreeView<PlaylistRepresentation> treeView) {
-    if (!event.getDragboard().hasContent(JAVA_FORMAT)) {
+  private boolean isDropAllowed(TreeItem<PlaylistRepresentation> target) {
+    if (draggedItem == null || target == null || target.getValue() == null) {
+      return false;
+    }
+    // a playlist can't be dropped onto itself or into one of its own sub-playlists
+    TreeItem<PlaylistRepresentation> item = target;
+    while (item != null) {
+      if (item == draggedItem) {
+        return false;
+      }
+      item = item.getParent();
+    }
+    return true;
+  }
+
+  private void dragOver(DragEvent event, TreeCell<PlaylistRepresentation> treeCell) {
+    if (!event.getDragboard().hasContent(PLAYLIST_FORMAT)) {
       return;
     }
-    TreeItem thisItem = treeCell.getTreeItem();
-
-    // can't drop on itself
-    if (draggedItem == null || thisItem == null || thisItem == draggedItem) return;
-    // ignore if this is the root
-    if (draggedItem.getParent() == null) {
+    TreeItem<PlaylistRepresentation> target = treeCell.getTreeItem();
+    if (!isDropAllowed(target)) {
       clearDropLocation();
       return;
     }
 
     event.acceptTransferModes(TransferMode.MOVE);
-    if (!Objects.equals(dropZone, treeCell)) {
+    DropPosition position = getDropPosition(event, treeCell);
+    if (!Objects.equals(dropZone, treeCell) || position != dropPosition) {
       clearDropLocation();
-      this.dropZone = treeCell;
-      dropZone.setStyle(DROP_HINT_STYLE);
+      dropZone = treeCell;
+      dropPosition = position;
+      dropZone.setStyle(position.style);
     }
+    event.consume();
   }
 
-  private void dragDetected(MouseEvent event, TreeCell<PlaylistRepresentation> treeCell, TreeView<PlaylistRepresentation> treeView) {
-    draggedItem = treeCell.getTreeItem();
-
-    // root can't be dragged
-    if (draggedItem.getParent() == null) {
+  private void drop(DragEvent event, TreeCell<PlaylistRepresentation> treeCell) {
+    if (!event.getDragboard().hasContent(PLAYLIST_FORMAT)) {
       return;
     }
+    TreeItem<PlaylistRepresentation> target = treeCell.getTreeItem();
+    if (!isDropAllowed(target)) {
+      clearDropLocation();
+      return;
+    }
+
+    DropPosition position = getDropPosition(event, treeCell);
+    TreeItem<PlaylistRepresentation> oldParent = draggedItem.getParent();
+    TreeItem<PlaylistRepresentation> newParent = position == DropPosition.INTO ? target : target.getParent();
+
+    // move the tree item
+    oldParent.getChildren().remove(draggedItem);
+    switch (position) {
+      case BEFORE: {
+        newParent.getChildren().add(newParent.getChildren().indexOf(target), draggedItem);
+        break;
+      }
+      case AFTER: {
+        newParent.getChildren().add(newParent.getChildren().indexOf(target) + 1, draggedItem);
+        break;
+      }
+      default: {
+        newParent.getChildren().add(draggedItem);
+        newParent.setExpanded(true);
+      }
+    }
+
+    PlaylistRepresentation moved = draggedItem.getValue();
+    moved.setParentId(newParent.getValue().getId());
+    applyPlaylistOrder(newParent);
+    if (oldParent != newParent) {
+      applyPlaylistOrder(oldParent);
+    }
+
+    PlaylistOrder order = new PlaylistOrder();
+    collectPlaylistOrder(order, treeView.getRoot());
+
+    event.setDropCompleted(true);
+    event.consume();
+    clearDropLocation();
+    draggedItem = null;
+    dirty = true;
+
+    JFXFuture.runAsync(() -> {
+          // the parent change must be persisted first, the order update re-reads the playlists from the database
+          client.getPlaylistsService().savePlaylist(moved);
+          client.getPlaylistsService().savePlaylistOrder(order);
+          client.getPlaylistsService().clearCache();
+        })
+        .thenLater(() -> reload(moved, null))
+        .onErrorLater(e -> {
+          LOG.error("Failed to move playlist: {}", e.getMessage(), e);
+          WidgetFactory.showAlert(dialogStage, Messages.get("common.error"), Messages.get("msg.failed_to_save_playlist", e.getMessage()));
+          onReload();
+        });
+  }
+
+  private void dragDetected(MouseEvent event, TreeCell<PlaylistRepresentation> treeCell) {
+    TreeItem<PlaylistRepresentation> item = treeCell.getTreeItem();
+    // empty cells and the root can't be dragged
+    if (item == null || item.getValue() == null || item.getParent() == null) {
+      return;
+    }
+    draggedItem = item;
     Dragboard db = treeCell.startDragAndDrop(TransferMode.MOVE);
     ClipboardContent content = new ClipboardContent();
-    content.put(JAVA_FORMAT, draggedItem.getValue());
+    content.put(PLAYLIST_FORMAT, String.valueOf(item.getValue().getId()));
     db.setContent(content);
     db.setDragView(treeCell.snapshot(null, null));
     event.consume();
@@ -888,12 +977,6 @@ public class PlaylistManagerController implements Initializable, DialogControlle
 
   private PlaylistRepresentation getPlaylist() {
     return treeView.getSelectionModel().getSelectedItem().getValue();
-  }
-
-  private void savePlaylistOrder() {
-    PlaylistOrder order = new PlaylistOrder();
-    collectPlaylistOrder(order, treeView.getRoot());
-    client.getPlaylistsService().savePlaylistOrder(order);
   }
 
   private void savePlaylist() {
@@ -948,12 +1031,13 @@ public class PlaylistManagerController implements Initializable, DialogControlle
   }
 
 
-  private void applyPlaylistOrder(TreeItem<PlaylistRepresentation> node, int orderId) {
-    List<TreeItem<PlaylistRepresentation>> children = node.getChildren();
-    for (TreeItem<PlaylistRepresentation> child : children) {
-      child.getValue().setDisplayOrder(orderId);
-      orderId++;
-      applyPlaylistOrder(child, orderId);
+  /**
+   * Renumbers the display order of the direct children of the given node, matching their position in the tree.
+   */
+  private void applyPlaylistOrder(TreeItem<PlaylistRepresentation> node) {
+    int orderId = 1000;
+    for (TreeItem<PlaylistRepresentation> child : node.getChildren()) {
+      child.getValue().setDisplayOrder(orderId++);
     }
   }
 
