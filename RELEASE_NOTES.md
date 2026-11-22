@@ -1,8 +1,11 @@
-## Release Notes 5.7.1
+## Release Notes 5.7.3
 
 ### Changes
 
-
+- **Playlist Manager (PinUP Popper)**: 
+  - Playlists can now be nested by drag and drop: drop a playlist onto another one to make it a child playlist, or onto the upper/lower edge of a playlist to reorder it.
+  - Playlists with child playlists can now be deleted. The child playlists are deleted too, so a second confirmation is required.
+  - Deleting a playlist now also deletes its media files.
 
 ---
 
