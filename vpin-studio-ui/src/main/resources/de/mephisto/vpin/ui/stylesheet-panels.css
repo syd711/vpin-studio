@@ -168,7 +168,7 @@
     -fx-background-radius: 0 0 6 6;
 }
 
-.designer-empty-state {
+.designer-empty-state, .sm-empty-state {
     -fx-border-color: -c-border;
     -fx-border-style: segments(4, 4);
     -fx-border-radius: 4;
@@ -389,4 +389,32 @@
 
 .sm-info-tile-warn .sm-info-tile-icon {
     -fx-background-color: -c-warn-bg;
+}
+
+/* tables sidebar collapsibles (tables/scene-tables-sidebar-*.fxml): the content column below the toolbar,
+   a section = sm-caption header row (+ pill / sm-small right) above an sm-fact-grid or an sm-inset form */
+.sidebar-body {
+    -fx-padding: 4 12 14 12;
+    -fx-spacing: 14;
+}
+
+.sidebar-section {
+    -fx-spacing: 6;
+}
+
+/* key / value facts in an inset box: sm-hint keys in a fixed column, sm-text values (also used for form rows) */
+.sm-fact-grid {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+    -fx-padding: 10 12 10 12;
+    -fx-hgap: 16;
+    -fx-vgap: 8;
+}
+
+/* empty state of a section: dashed inset box with a muted icon, sm-text-bold title and sm-hint lines */
+.sm-empty-state {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+    -fx-padding: 12 14 12 14;
+    -fx-spacing: 12;
 }

@@ -357,7 +357,7 @@ public class TablesSidebarScriptDataController implements Initializable {
         openTableDescriptionBtn.setDisable(StringUtils.isEmpty(tableInfo.getTableDescription()));
       }
 
-      labelPupPackName.setText(game.getPupPackName() != null ? String.valueOf(game.getPupPackName()) : "-");
+      labelPupPackName.setText(!StringUtils.isEmpty(game.getScannedPupPackName()) ? game.getScannedPupPackName() : "-");
       labelNVOffset.setText(game.getNvOffset() > 0 ? String.valueOf(game.getNvOffset()) : "-");
       labelFilename.setText(game.getGameFileName() != null ? game.getGameFileName() : "-");
       labelFilesize.setText(game.getGameFileSize() > 0 ? FileUtils.readableFileSize(game.getGameFileSize()) : "-");

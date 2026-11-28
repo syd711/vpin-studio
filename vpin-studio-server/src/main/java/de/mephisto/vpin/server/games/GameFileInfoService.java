@@ -79,7 +79,7 @@ public class GameFileInfoService {
   @NonNull
   private File getPupPackFolder(@NonNull Game game) {
     List<String> names = new ArrayList<>();
-    for (String name : new String[]{game.getPupPackName(), game.getRomAlias(), game.getRom()}) {
+    for (String name : new String[]{game.getPupPackName(), game.getScannedPupPackName(), game.getRomAlias(), game.getRom()}) {
       if (!StringUtils.isEmpty(name)) {
         names.add(name);
       }

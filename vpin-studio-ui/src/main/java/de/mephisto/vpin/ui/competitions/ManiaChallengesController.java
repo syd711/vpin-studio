@@ -256,10 +256,10 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
   private void onOpenSettings() {
     // the challenge participation is part of the Discord settings, the score submission of the privacy settings
     if (participationWarningLabel.isVisible()) {
-      ManiaSettingsController.open("mania-discord-settings.fxml", "discordSettingsBtn");
+      ManiaSettingsController.open("mania-discord-settings.fxml");
     }
     else {
-      ManiaSettingsController.open("mania-privacy-settings.fxml", "privacySettingsBtn");
+      ManiaSettingsController.open("mania-privacy-settings.fxml");
     }
   }
 

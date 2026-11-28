@@ -28,3 +28,33 @@
 .sm-bar {
     -fx-background-radius: 4;
 }
+
+/* Loading overlay (overlay-wait.fxml): thin accent arc turning on a grey ring, bold title, optional "x of y" line */
+.sm-loading-track {
+    -fx-fill: transparent;
+    -fx-stroke: -c-selected;
+    -fx-stroke-width: 3;
+}
+
+.sm-loading-arc {
+    -fx-fill: transparent;
+    -fx-stroke: -c-warn;
+    -fx-stroke-width: 3;
+    -fx-stroke-line-cap: round;
+}
+
+.sm-loading-title {
+    -fx-text-fill: -c-white;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.sm-loading-progress {
+    -fx-text-fill: -c-subtle;
+    -fx-font-size: 12px;
+}
+
+.sm-loading-hint {
+    -fx-text-fill: -c-muted;
+    -fx-font-size: 12px;
+}

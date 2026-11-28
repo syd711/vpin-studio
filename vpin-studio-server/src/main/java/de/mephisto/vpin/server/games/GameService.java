@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.games;
 import de.mephisto.vpin.commons.utils.StringSimilarity;
 import de.mephisto.vpin.connectors.vps.model.VPSChanges;
 import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
+import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.GameList;
@@ -213,6 +214,10 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
   @SuppressWarnings("unused")
   public List<Game> getKnownGames(int emulatorId) {
     return gameCachingService.getKnownGames(emulatorId);
+  }
+
+  public GamesLoadingProgress getLoadingProgress() {
+    return gameCachingService.getLoadingProgress();
   }
 
   @SuppressWarnings("unused")

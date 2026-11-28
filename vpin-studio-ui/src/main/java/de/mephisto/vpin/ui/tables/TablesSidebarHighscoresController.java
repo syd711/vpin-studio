@@ -31,6 +31,7 @@ import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -138,7 +139,7 @@ public class TablesSidebarHighscoresController implements Initializable {
   private CheckBox cardsEnabledCheckbox;
 
   @FXML
-  private VBox multiSelectionPane;
+  private Pane multiSelectionPane;
 
 
   private Optional<GameRepresentation> game = Optional.empty();
@@ -474,6 +475,11 @@ public class TablesSidebarHighscoresController implements Initializable {
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     dataPane.managedProperty().bindBidirectional(dataPane.visibleProperty());
+    multiSelectionPane.managedProperty().bindBidirectional(multiSelectionPane.visibleProperty());
+    infoContainer.managedProperty().bindBidirectional(infoContainer.visibleProperty());
+    rawScoreWrapper.managedProperty().bindBidirectional(rawScoreWrapper.visibleProperty());
+    formattedScoreWrapper.managedProperty().bindBidirectional(formattedScoreWrapper.visibleProperty());
+    scoreGraphWrapper.managedProperty().bindBidirectional(scoreGraphWrapper.visibleProperty());
     statusPane.managedProperty().bindBidirectional(statusPane.visibleProperty());
     resetBtn.managedProperty().bindBidirectional(resetBtn.visibleProperty());
     vpSaveEditBtn.managedProperty().bindBidirectional(vpSaveEditBtn.visibleProperty());

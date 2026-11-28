@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.GameFileType;
 import de.mephisto.vpin.restclient.games.GameFilterRequest;
@@ -132,6 +133,11 @@ public class GamesResource {
   @GetMapping("/unknowns")
   public List<Integer> getUnknownGameIds() {
     return gameService.getUnknownGames();
+  }
+
+  @GetMapping("/loadingprogress")
+  public GamesLoadingProgress getLoadingProgress() {
+    return gameService.getLoadingProgress();
   }
 
   @GetMapping("/knowns/{emulatorId}")

@@ -266,6 +266,23 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   chevron. Nested in an expanded card, an expanded collapsible turns `-c-footer` to stay visible.
 - Designer only (`designer-layers`): eye / lock header buttons, struck-through hidden layers, 12px `-c-subtle` field labels.
 
+### Tables sidebar panels (`tables/scene-tables-sidebar-*.fxml`, except the media panel)
+- Content of each collapsible: `floating-toolbar, floating-toolbar-transparent` row(s) on top (a second row only when
+  one does not fit 576px), then a VBox `sidebar-body` (padding `4 12 14 12`, spacing 14), wrapped in an
+  `sm-transparent-scroll` ScrollPane (`fitToWidth`) when it can grow long.
+- Order in the body: `sm-alert` error box, data sections, empty state. A section = VBox `sidebar-section` (spacing 6):
+  `sm-caption` heading (upper-cased by `util/Captions`, trailing colons dropped; called by `TablesSidebarController`
+  after loading the panels), optional actions / check box right-aligned in the heading row, then the content.
+- Facts = GridPane `sm-fact-grid` (inset box, padding `10 12`, hgap 16, vgap 8): fixed key column of `sm-hint` labels,
+  growing `sm-text` value column (`sm-mono` for files / ROMs, `sm-text-bold` for the name), optional right column with
+  16px `sm-button-icon` actions and muted help icons. Settings forms use the same grid with `sm-text` labels and the
+  controls in the value column (combos 200px, spinners 100px, range hints as `sm-small`).
+- Long text (rules, notes) = plain TextArea below the caption; images = `sm-inset` StackPane.
+- Empty state = HBox `sm-empty-state` (dashed inset): 18px muted icon + `sm-text-bold` title + `sm-hint` lines. Info
+  rows (no data yet, nothing active) = `sm-inset` HBox with an info / warn icon.
+- Rows built in Java (playlists, tables sharing a ROM) are `sm-row`s (padding `6 10`) inside an `sm-inset` VBox, with
+  the name growing and `sm-button-icon` actions right.
+
 ### Achievements view
 - **KPI tile** (`overview/tile-unlocked.fxml`, `tile-cloud-rank.fxml`): `#2A2A2A` card, 16px title, 26px monospace number,
   14px colored delta line below (green for positive progress).
@@ -326,10 +343,14 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   12px bold `#9A9A9A` section captions, items = 18px icon (`#BDBDBD`) + 14px label, `#333333` hover, selected =
   `#3D2B17` fill with orange icon and bold label; count badge in warn colors; the item list scrolls on small window
   heights, Collapse is pinned at the bottom (the preferences are opened from the toolbar).
-  The preference navigations (`scene-preferences.fxml`, `mania/scene-mania-preferences.fxml`) use the same look:
-  `pref-nav` ScrollPane panel (280px, like the sidebar but **without border**), `preference-section` captions, `preference-button`
-  items without icons (`preference-button-selected`). The rules are scoped `.pref-nav .button.preference-button` so the
-  global `.button` / `.scroll-pane` defaults (imported later) do not override them.
+  The preference navigations (`scene-preferences.fxml`, `mania/scene-mania-preferences.fxml`) use the same colors and
+  are built in Java by `preferences/PreferencesNavigation` (sections and entries are defined in the controller, an entry
+  is identified by the fxml of its page; never add buttons to the fxml): 280px bordered `pref-nav-panel` with a
+  `pref-nav-header` (20px `pref-nav-title`, optional `sm-search-field` "Find a setting…" that also matches the texts of
+  the pages, Ctrl+F focuses it), below it the `pref-nav` ScrollPane with collapsible sections (`pref-nav-section-header`:
+  uppercase 12px caption + chevron, collapsed state kept per session; a section without visible entries is hidden) and
+  `pref-nav-item` entries = 18px icon + short sentence-case label (`pref-nav-item-selected`). The rules are scoped
+  `.pref-nav .button.…` so the global `.button` / `.scroll-pane` defaults (imported later) do not override them.
 - **Toolbars**: every `ToolBar` gets `styleClass="floating-toolbar"` (flat `#222222`, no border, radius 6; `floating-toolbar-inverted`
   on a `#222222` background). Every toolbar that sits directly on a tile, in particular all toolbars of a `tile-tabs`
   section (Tables, Competitions, Achievements, Designer), also gets `floating-toolbar-transparent`: no strip, flush with
@@ -337,7 +358,10 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   them: 8px between items, vertical `Separator`s get 4px on each side from the CSS and carry no `prefWidth` / `prefHeight`
   in FXML; an `HBox` group inside a toolbar uses `spacing="8.0"`. Search field / combo groups are framed by separators
   the same way as in the table overview (filter, reload | search | emulator | playlist). This includes the toolbars in the table sidebar collapsibles (`floating-toolbar, floating-toolbar-transparent`, inset `8 12 4 12` on the card; `tables/scene-tables-sidebar-*.fxml`, no fixed
-  `prefWidth` / `prefHeight`); the only exception is `sm-actionbar`.
+  `prefWidth` / `prefHeight`); the only exception is `sm-actionbar`. The sidebar toolbars are `FlowToolbar`s (`ui/util/FlowToolbar`)
+  instead of a `ToolBar`: buttons that do not fit break into a second row (8px gaps, rows vertically centered) instead of
+  disappearing in the overflow menu, vertical separators get the row height and are left out at the start / end of a row;
+  children go directly into the element (no `<items>`), code adds to `getChildren()`.
 - **Action bar** (`sm-actionbar`): top bar of a component tab and of the table overview; any Button and SplitMenuButton
   inside gets the `sm-button` look automatically. Destructive buttons add `sm-danger-button`, the clear button of a
   search field keeps `ghost-icon-button`.
@@ -451,7 +475,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   above), top layer first. Each header = 18px muted icon + bold `designer-layer-name` + bare `designer-layer-button` eye /
   lock icons (locked = orange `mdi2l-lock-outline`); hidden layers get `designer-layer-hidden` (struck through,
   `-c-disabled`). Field labels inside are 12px `-c-subtle`, values `sm-text`.
-  Missing media = dashed `sm-inset, designer-empty-state` box with icon, `sm-hint` text and an `sm-button-small` action.
+  Missing media = dashed `sm-inset, designer-empty-state` box (same border as `sm-empty-state`) with icon, `sm-hint` text and an `sm-button-small` action.
 
 ### Preference pages (`preferences/preference-*.fxml`, `mania/mania-*-settings.fxml`)
 - The page is loaded into `preferencesMain` of `scene-preferences.fxml` / `mania/scene-mania-preferences.fxml`, a 900px

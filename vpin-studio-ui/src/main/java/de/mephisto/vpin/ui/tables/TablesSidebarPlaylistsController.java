@@ -14,6 +14,7 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.playlistmanager.PlaylistDialogs;
 import de.mephisto.vpin.ui.playlistmanager.PlaylistUpdateProgressModel;
+import de.mephisto.vpin.ui.util.FlowToolbar;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.PreferenceBindingUtil;
 import de.mephisto.vpin.ui.util.ProgressDialog;
@@ -28,6 +29,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -80,7 +82,7 @@ public class TablesSidebarPlaylistsController implements Initializable {
   private Button playlistManagerBtn;
 
   @FXML
-  private ToolBar toolbar;
+  private FlowToolbar toolbar;
 
   @FXML
   private Label dialogTitleLabel;
@@ -131,6 +133,8 @@ public class TablesSidebarPlaylistsController implements Initializable {
     this.dialogTitleLabel.setVisible(true);
     this.dialogCommentLabel.setVisible(true);
     this.toolbar.setVisible(false);
+    this.dataRoot.setVisible(!games.isEmpty());
+    this.parentBox.setPadding(new Insets(12, 12, 14, 12));
   }
 
   public void refreshView() {
@@ -153,7 +157,7 @@ public class TablesSidebarPlaylistsController implements Initializable {
 
     emptyDataBox.setVisible(games.isEmpty());
     dataBox.setVisible(!games.isEmpty());
-    dataRoot.setVisible(!games.isEmpty());
+    dataRoot.setVisible(dialogMode && !games.isEmpty());
 
     UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
 
@@ -197,12 +201,16 @@ public class TablesSidebarPlaylistsController implements Initializable {
   private void renderPlaylist(List<GameRepresentation> games, PlaylistRepresentation playlist, UISettings uiSettings) {
     boolean linkedToEmu = playlist.getEmulatorId() == null || (this.games.size() == 1 && playlist.getEmulatorId() == games.getFirst().getEmulatorId());
 
+    // flat list row (sm-row): playlist icon, type icon, check box with the name, menu color
     HBox root = new HBox();
-    root.setAlignment(Pos.BASELINE_LEFT);
-    root.setSpacing(3);
+    root.setAlignment(Pos.CENTER_LEFT);
+    root.setSpacing(8);
+    root.setPadding(new Insets(6, 10, 6, 8));
+    root.getStyleClass().add("sm-row");
     CheckBox gameCheckbox = new CheckBox(playlist.getName());
     gameCheckbox.getStyleClass().add("sm-text");
-    gameCheckbox.setPrefWidth(370);
+    gameCheckbox.setMaxWidth(Double.MAX_VALUE);
+    HBox.setHgrow(gameCheckbox, Priority.ALWAYS);
     gameCheckbox.setUserData(playlist);
     gameCheckbox.setSelected(isFullSelectionInPlaylist(playlist));
     boolean disabled = !linkedToEmu || !isPlaylistSelectable(playlist);
@@ -282,6 +290,8 @@ public class TablesSidebarPlaylistsController implements Initializable {
       tooltip = Messages.get("dialog.playlist_curated");
       icon = WidgetFactory.createIcon("mdi2f-format-list-checkbox");
     }
+    icon.setIconSize(16);
+    icon.getStyleClass().add("c-icon-muted");
     Label playListTypeIcon = new Label(null, icon);
     playListTypeIcon.setTooltip(new Tooltip(tooltip));
     root.getChildren().add(playListTypeIcon);
@@ -315,13 +325,16 @@ public class TablesSidebarPlaylistsController implements Initializable {
       root.getChildren().add(colorPicker);
     }
 
-    VBox entry = new VBox(3);
-    entry.getChildren().add(root);
-
     if (!favLists.getChildren().isEmpty()) {
-      entry.getChildren().add(favLists);
+      VBox entry = new VBox(3);
+      entry.getStyleClass().add("sm-row");
+      root.getStyleClass().remove("sm-row");
+      entry.getChildren().addAll(root, favLists);
+      dataBox.getChildren().add(entry);
     }
-    dataBox.getChildren().add(entry);
+    else {
+      dataBox.getChildren().add(root);
+    }
   }
 
   private boolean isEditablePlaylist(PlaylistRepresentation playlist) {
@@ -416,6 +429,8 @@ public class TablesSidebarPlaylistsController implements Initializable {
     emptyDataBox.managedProperty().bindBidirectional(emptyDataBox.visibleProperty());
     errorBox.managedProperty().bindBidirectional(errorBox.visibleProperty());
     errorBox.setVisible(false);
+    dataRoot.managedProperty().bindBidirectional(dataRoot.visibleProperty());
+    dataRoot.setVisible(false);
 
     dismissLink.setVisible(false);
   }

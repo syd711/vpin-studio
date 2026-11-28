@@ -9,6 +9,7 @@ import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.preferences.ClientSettingsPreferencesController;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
+import de.mephisto.vpin.ui.preferences.PreferencesNavigation;
 import de.mephisto.vpin.ui.util.Dialogs;
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;
@@ -21,6 +22,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
@@ -33,7 +36,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URL;
-import java.util.Optional;
 import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.ui.Studio.Features;
@@ -65,108 +67,21 @@ public class PreferencesController extends SettingsSceneController implements In
   private Label hostLabel;
 
   @FXML
-  private Button avatarBtn;
-
-  @FXML
-  private Button backglassBtn;
-
-  @FXML
-  private Button mediaSourcesBtn;
-
-  @FXML
-  private Button settings_clientBtn;
-
-  @FXML
-  private Button mameBtn;
-
-  @FXML
-  private Button dofBtn;
-
-  @FXML
-  private Button doflinxBtn;
-
-  @FXML
-  private Button pinemhiBtn;
-
-  @FXML
-  private Button pinvolBtn;
-
-  @FXML
-  private Button vpuBtn;
-
-  @FXML
-  private Button vpfBtn;
-
-  @FXML
-  private Button vrBtn;
-
-  @FXML
-  private Button wovpBtn;
-
-  @FXML
-  private Button iScoredBtn;
-
-  @FXML
-  private Button dmdDeviceBtn;
-
-  @FXML
-  private Button vpsBtn;
-
-  @FXML
-  private Button vpxzBtn;
-
-  @FXML
-  private Button validators_screensBtn;
-
-  @FXML
-  private Button validators_backglassBtn;
-
-  @FXML
-  private Button repositoriesBtn;
-
-  @FXML
-  private Button popperSettingsBtn;
-
-  @FXML
-  private Button pinballXSettingsBtn;
-
-  @FXML
-  private Button pinballYSettingsBtn;
-
-  @FXML
-  private Button overlayBtn;
-
-  @FXML
-  private Button pauseMenuBtn;
-
-  @FXML
-  private Button validators_vpxBtn;
-
-  @FXML
-  private Button highscore_cardsBtn;
-
-  @FXML
-  private Button systemBtn;
-
-  @FXML
-  private Button highscoresBtn;
-
-  @FXML
-  private Button webhooksBtn;
-
-  @FXML
   private BorderPane preferencesMain;
 
   @FXML
   private VBox navigationBox;
 
   @FXML
-  private VBox frontendPreferences;
+  private ScrollPane navigationScroller;
 
   @FXML
-  private Button notificationsButton;
+  private TextField searchField;
 
-  private Button lastSelection;
+  @FXML
+  private Button searchClearBtn;
+
+  private PreferencesNavigation navigation;
 
   private Node preferencesRoot;
 
@@ -191,6 +106,9 @@ public class PreferencesController extends SettingsSceneController implements In
         preferencesRoot.addEventHandler(KeyEvent.ANY, ke -> {
           if (ke.getCode() == KeyCode.ESCAPE && !ke.isConsumed()) {
             instance.onClose(null);
+          }
+          else if (ke.getEventType() == KeyEvent.KEY_PRESSED && ke.isShortcutDown() && ke.getCode() == KeyCode.F) {
+            instance.navigation.focusSearch();
           }
           // consume all other events, preventing them to bubble up
           ke.consume();
@@ -243,228 +161,16 @@ public class PreferencesController extends SettingsSceneController implements In
     Dialogs.openUpdateInfoDialog(client.getSystemService().getVersion(), true);
   }
 
-  @FXML
-  private void onCabinetSettings(ActionEvent event) throws IOException {
-    load("preference-settings-cabinet.fxml", event);
-  }
-
-  @FXML
-  private void onMediaSources(ActionEvent event) throws IOException {
-    load("preference-asset-sources.fxml", event);
-  }
-
-  @FXML
-  private void onVR(ActionEvent event) throws IOException {
-    load("preference-vr.fxml", event);
-  }
-
-  @FXML
-  private void onAchievements(ActionEvent event) throws IOException {
-    load("preference-achievements.fxml", event);
-  }
-
-  @FXML
-  private void onMcp(ActionEvent event) throws IOException {
-    load("preference-mcp.fxml", event);
-  }
-
-  @FXML
-  private void onClientSettings(ActionEvent event) throws IOException {
-    load("preference-settings_client.fxml", event);
-  }
-
-  @FXML
-  private void onWebhooks(ActionEvent event) throws IOException {
-    load("preference-webhooks.fxml", event);
-  }
-
-  @FXML
-  private void onWovp(ActionEvent event) throws IOException {
-    load("preference-wovp.fxml", event);
-  }
-
-  @FXML
-  private void onMediaValidation(ActionEvent event) throws IOException {
-    load("preference-validators_screens.fxml", event);
-  }
-
-  @FXML
-  private void onBackglassValidation(ActionEvent event) throws IOException {
-    load("preference-validators_backglass.fxml", event);
-  }
-
-
-  @FXML
-  private void onIScored(ActionEvent event) throws IOException {
-    load("preference-iscored.fxml", event);
-  }
-
-  @FXML
-  private void onSupport(ActionEvent event) throws IOException {
-    load("preference-support.fxml", event);
-  }
-
-  @FXML
-  private void onShortcuts(ActionEvent event) throws IOException {
-    load("preference-shortcuts.fxml", event);
-  }
-
-  @FXML
-  private void onVPXValidation(ActionEvent event) throws IOException {
-    load("preference-validators_vpx.fxml", event);
-  }
-
-  @FXML
-  private void onVpaRepositories(ActionEvent event) throws IOException {
-    load("preference-backups.fxml", event);
-  }
-
-  @FXML
-  private void onVpxzRepositories(ActionEvent event) throws IOException {
-    load("preference-vpxz.fxml", event);
-  }
-
-  @FXML
-  private void onArchiveManager(ActionEvent event) throws IOException {
-    load("preference-table_manager.fxml", event);
-  }
-
-  @FXML
-  private void onMame(ActionEvent event) throws IOException {
-    load("preference-mame.fxml", event);
-  }
-
-  @FXML
-  private void onPinVol(ActionEvent event) throws IOException {
-    load("preference-pinvol.fxml", event);
-  }
-
-  @FXML
-  private void onPINemHi(ActionEvent event) throws IOException {
-    load("preference-pinemhi.fxml", event);
-  }
-
-  @FXML
-  private void onBackglassServer(ActionEvent event) throws IOException {
-    load("preference-backglass.fxml", event);
-  }
-
-  @FXML
-  private void onDOF(ActionEvent event) throws IOException {
-    load("preference-dof.fxml", event);
-  }
-
-  @FXML
-  private void onDMD(ActionEvent event) throws IOException {
-    load("preference-dmd.fxml", event);
-  }
-
-  @FXML
-  private void onDOFLinx(ActionEvent event) throws IOException {
-    load("preference-doflinx.fxml", event);
-  }
-
-  @FXML
-  private void onReset(ActionEvent event) throws IOException {
-    load("preference-frontend-reset.fxml", event);
-  }
-
-  @FXML
-  private void onPopperSettings(ActionEvent event) throws IOException {
-    load("preference-popper-settings.fxml", event);
-  }
-
-  @FXML
-  private void onPinballXSettings(ActionEvent event) throws IOException {
-    load("preference-pinballx-settings.fxml", event);
-  }
-
-  @FXML
-  private void onPinballYSettings(ActionEvent event) throws IOException {
-    load("preference-pinbally-settings.fxml", event);
-  }
-
-  @FXML
-  private void onVps(ActionEvent event) throws IOException {
-    load("preference-vps.fxml", event);
-  }
-
-  @FXML
-  private void onOverlay(ActionEvent event) throws IOException {
-    load("preference-overlay.fxml", event);
-  }
-
-  @FXML
-  private void onControllerSetup(ActionEvent event) throws IOException {
-    load("preference-inputs.fxml", event);
-  }
-
-  @FXML
-  private void onPauseMenu(ActionEvent event) throws IOException {
-    load("preference-pause-menu.fxml", event);
-  }
-
-  @FXML
-  private void onHighscoreCards(ActionEvent event) throws IOException {
-    load("preference-highscore_cards.fxml", event);
-  }
-
-  @FXML
-  private void onScoreFormat(ActionEvent event) throws IOException {
-    load("preference-highscores.fxml", event);
-  }
-
-
-  @FXML
-  private void onNotifications(ActionEvent event) throws IOException {
-    load("preference-notifications.fxml", event);
-  }
-
-  @FXML
-  private void onRankings(ActionEvent event) throws IOException {
-    load("preference-player_rankings.fxml", event);
-  }
-
-  @FXML
-  private void onVpu(ActionEvent event) throws IOException {
-    load("preference-vpu.fxml", event);
-  }
-
-  @FXML
-  private void onVpf(ActionEvent event) throws IOException {
-    load("preference-vpf.fxml", event);
-  }
-
-  @FXML
-  private void onServiceInfo(ActionEvent event) throws IOException {
-    load("preference-settings-server.fxml", event);
-  }
-
-  @FXML
-  private void onDiscordBot(ActionEvent event) throws IOException {
-    load("preference-discord_bot.fxml", event);
-  }
-
-  @FXML
-  private void onDiscordClient(ActionEvent event) throws IOException {
-    load("preference-discord_client.fxml", event);
-  }
-
-  @FXML
-  private void onDiscordBotFaq(ActionEvent event) throws IOException {
-    load("preference-discord_faq.fxml", event);
-  }
-
   public static void navigate(String preferenceType) {
     if (instance != null) {
-      instance.load("preference-" + preferenceType + ".fxml", null, preferenceType + "Btn");
+      instance.load("preference-" + preferenceType + ".fxml");
     }
   }
 
   public static void open(String preferenceType) {
     open();
     Platform.runLater(() -> {
-      instance.load("preference-" + preferenceType + ".fxml", null, preferenceType + "Btn");
+      instance.load("preference-" + preferenceType + ".fxml");
     });
   }
 
@@ -478,30 +184,8 @@ public class PreferencesController extends SettingsSceneController implements In
     Studio.browse("https://ko-fi.com/syd711");
   }
 
-  private void load(String screen, ActionEvent event) {
-    load(screen, event, null);
-  }
-
-  private void load(String screen, ActionEvent event, String btnId) {
-    if (lastSelection != null) {
-      lastSelection.getStyleClass().remove("preference-button-selected");
-    }
-    else {
-      avatarBtn.getStyleClass().remove("preference-button-selected");
-    }
-
-    if (event != null) {
-      lastSelection = (Button) event.getSource();
-      lastSelection.getStyleClass().add("preference-button-selected");
-    }
-    else if (btnId != null) {
-      Optional<Node> first = navigationBox.getChildren().stream().filter(b -> btnId.equals(b.getId())).findFirst();
-      if (first.isPresent()) {
-        lastSelection = (Button) first.get();
-        lastSelection.getStyleClass().add("preference-button-selected");
-      }
-    }
-
+  private void load(String screen) {
+    navigation.select(screen);
     loadScreen(screen);
   }
 
@@ -522,58 +206,9 @@ public class PreferencesController extends SettingsSceneController implements In
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    popperSettingsBtn.managedProperty().bindBidirectional(popperSettingsBtn.visibleProperty());
-    pinballXSettingsBtn.managedProperty().bindBidirectional(pinballXSettingsBtn.visibleProperty());
-    pinballYSettingsBtn.managedProperty().bindBidirectional(pinballYSettingsBtn.visibleProperty());
-    repositoriesBtn.managedProperty().bindBidirectional(repositoriesBtn.visibleProperty());
-    notificationsButton.managedProperty().bindBidirectional(notificationsButton.visibleProperty());
-    overlayBtn.managedProperty().bindBidirectional(overlayBtn.visibleProperty());
-    pauseMenuBtn.managedProperty().bindBidirectional(pauseMenuBtn.visibleProperty());
-    highscore_cardsBtn.managedProperty().bindBidirectional(highscore_cardsBtn.visibleProperty());
-    frontendPreferences.managedProperty().bindBidirectional(frontendPreferences.visibleProperty());
-    validators_screensBtn.managedProperty().bindBidirectional(validators_screensBtn.visibleProperty());
-    validators_backglassBtn.managedProperty().bindBidirectional(validators_backglassBtn.visibleProperty());
-    vpuBtn.managedProperty().bindBidirectional(vpuBtn.visibleProperty());
-    vpfBtn.managedProperty().bindBidirectional(vpfBtn.visibleProperty());
-    webhooksBtn.managedProperty().bindBidirectional(webhooksBtn.visibleProperty());
-    dmdDeviceBtn.managedProperty().bindBidirectional(dmdDeviceBtn.visibleProperty());
-    vpxzBtn.managedProperty().bindBidirectional(vpxzBtn.visibleProperty());
-    vrBtn.managedProperty().bindBidirectional(vrBtn.visibleProperty());
-    dofBtn.managedProperty().bindBidirectional(dofBtn.visibleProperty());
-    doflinxBtn.managedProperty().bindBidirectional(doflinxBtn.visibleProperty());
-    pinemhiBtn.managedProperty().bindBidirectional(pinemhiBtn.visibleProperty());
-    pinvolBtn.managedProperty().bindBidirectional(pinvolBtn.visibleProperty());
+    buildNavigation();
+    navigation.select(lastScreen);
 
-    vpxzBtn.setVisible(Features.VPXZ_ENABLED);
-    repositoriesBtn.setVisible(Features.BACKUPS_ENABLED);
-    dmdDeviceBtn.setVisible(Features.DMD_DEVICE_INI);
-
-    // these all rely on Windows-only tools/APIs on the server (DirectOutput, DOFLinx.exe, PinVol.exe/NirCmd)
-    dofBtn.setVisible(Studio.isServerWindows());
-    doflinxBtn.setVisible(Studio.isServerWindows());
-    pinvolBtn.setVisible(Studio.isServerWindows());
-    pinemhiBtn.setVisible(Features.NVRAM_PARSING_USE_PINEMHI);
-
-    // activation of custom options according to installed frontend
-    FrontendType frontendType = client.getFrontendService().getFrontendType();
-    frontendPreferences.setVisible(frontendType.equals(FrontendType.Popper) || frontendType.equals(FrontendType.PinballX) || frontendType.equals(FrontendType.PinballY));
-    popperSettingsBtn.setVisible(frontendType.equals(FrontendType.Popper));
-    pinballXSettingsBtn.setVisible(frontendType.equals(FrontendType.PinballX));
-    pinballYSettingsBtn.setVisible(frontendType.equals(FrontendType.PinballY));
-
-    notificationsButton.setVisible(!Features.IS_STANDALONE && Features.NOTIFICATIONS_ENABLED);
-    overlayBtn.setVisible(Features.OVERLAY_ENABLED);
-
-    pauseMenuBtn.setVisible(Features.CONTROLS_ENABLED);
-    highscore_cardsBtn.setVisible(!Features.IS_STANDALONE);
-    validators_screensBtn.setVisible(!Features.IS_STANDALONE);
-    validators_backglassBtn.setVisible(!Features.IS_STANDALONE);
-
-    vpuBtn.setVisible(Features.VP_UNIVERSE);
-    vpfBtn.setVisible(Features.VP_FORUMS);
-    webhooksBtn.setVisible(Features.WEBHOOKS_ENABLED);
-
-    avatarBtn.getStyleClass().add("preference-button-selected");
     versionLink.setText(Messages.get("studio.vpin_studio_version", Studio.getVersion()));
     versionLink.setStyle("-fx-font-size : 12px;-fx-font-color: " + ThemeColors.WARM_GRAY + ";");
     hostLabel.setText(System.getProperty("os.name"));
@@ -585,5 +220,89 @@ public class PreferencesController extends SettingsSceneController implements In
     kofiLink.setGraphic(view6);
 
     EventManager.getInstance().addListener(this);
+  }
+
+  private void buildNavigation() {
+    navigation = new PreferencesNavigation(navigationBox, navigationScroller, ClientSettingsPreferencesController.class, this::loadScreen);
+    navigation.setSearchField(searchField, searchClearBtn);
+
+    PreferencesNavigation.Section studio = navigation.section(Messages.get("preferences.nav.section.studio"));
+    studio.item("preference-settings-cabinet.fxml", Messages.get("preferences.nav.cabinet"), "mdi2t-tablet");
+    studio.item("preference-settings_client.fxml", Messages.get("preferences.nav.client"), "mdi2m-monitor");
+    studio.item("preference-settings-server.fxml", Messages.get("preferences.nav.server"), "mdi2s-server");
+    studio.item("preference-backups.fxml", Messages.get("preferences.nav.backups"), "mdi2h-history").setEnabled(Features.BACKUPS_ENABLED);
+    studio.item("preference-webhooks.fxml", Messages.get("preferences.nav.integrations"), "mdi2l-link-variant").setEnabled(Features.WEBHOOKS_ENABLED);
+    studio.item("preference-vr.fxml", Messages.get("preferences.nav.vr"), "mdi2v-virtual-reality");
+    studio.item("preference-achievements.fxml", Messages.get("preferences.nav.achievements"), "mdi2s-star-outline");
+    studio.item("preference-mcp.fxml", Messages.get("preferences.nav.mcp"), "mdi2r-robot-outline");
+    studio.item("preference-vpxz.fxml", Messages.get("preferences.nav.vpxz"), "mdi2c-cellphone").setEnabled(Features.VPXZ_ENABLED);
+
+    PreferencesNavigation.Section inGame = navigation.section(Messages.get("preferences.nav.section.ingame"));
+    inGame.item("preference-inputs.fxml", Messages.get("preferences.nav.controller"), "mdi2g-gamepad-variant-outline");
+    inGame.item("preference-overlay.fxml", Messages.get("preferences.nav.overlay"), "mdi2l-layers-outline").setEnabled(Features.OVERLAY_ENABLED);
+    inGame.item("preference-pause-menu.fxml", Messages.get("preferences.nav.pause_menu"), "mdi2p-pause").setEnabled(Features.CONTROLS_ENABLED);
+    inGame.item("preference-notifications.fxml", Messages.get("preferences.nav.notifications"), "mdi2b-bell-outline").setEnabled(!Features.IS_STANDALONE && Features.NOTIFICATIONS_ENABLED);
+
+    // the settings of the installed frontend
+    FrontendType frontendType = client.getFrontendService().getFrontendType();
+    String frontendName = null;
+    String frontendScreen = null;
+    String frontendLabel = null;
+    if (frontendType.equals(FrontendType.Popper)) {
+      frontendName = "PinUP Popper";
+      frontendScreen = "preference-popper-settings.fxml";
+      frontendLabel = "preferences.nav.popper";
+    }
+    else if (frontendType.equals(FrontendType.PinballX)) {
+      frontendName = "PinballX";
+      frontendScreen = "preference-pinballx-settings.fxml";
+      frontendLabel = "preferences.nav.pinballx";
+    }
+    else if (frontendType.equals(FrontendType.PinballY)) {
+      frontendName = "PinballY";
+      frontendScreen = "preference-pinbally-settings.fxml";
+      frontendLabel = "preferences.nav.pinbally";
+    }
+    if (frontendName != null) {
+      PreferencesNavigation.Section frontend = navigation.section(Messages.get("preferences.nav.section.frontend", frontendName));
+      frontend.item(frontendScreen, Messages.get(frontendLabel), "mdi2p-play-box-outline");
+      frontend.item("preference-asset-sources.fxml", Messages.get("preferences.nav.media_sources"), "mdi2i-image-outline");
+    }
+
+    PreferencesNavigation.Section validators = navigation.section(Messages.get("preferences.nav.section.validators"));
+    validators.item("preference-validators_screens.fxml", Messages.get("preferences.nav.validators_screens"), "mdi2c-checkbox-marked-outline").setEnabled(!Features.IS_STANDALONE);
+    validators.item("preference-validators_vpx.fxml", Messages.get("preferences.nav.validators_tables"), "mdi2f-format-list-checks");
+    validators.item("preference-validators_backglass.fxml", Messages.get("preferences.nav.validators_backglasses"), "mdi2i-image-frame").setEnabled(!Features.IS_STANDALONE);
+
+    PreferencesNavigation.Section highscores = navigation.section(Messages.get("preferences.nav.section.highscores"));
+    highscores.item("preference-highscore_cards.fxml", Messages.get("preferences.nav.highscore_cards"), "mdi2c-card-text-outline").setEnabled(!Features.IS_STANDALONE);
+    highscores.item("preference-highscores.fxml", Messages.get("preferences.nav.highscores"), "mdi2t-trophy-outline");
+    highscores.item("preference-player_rankings.fxml", Messages.get("preferences.nav.rankings"), "mdi2p-podium");
+
+    PreferencesNavigation.Section discord = navigation.section(Messages.get("preferences.nav.section.discord"));
+    discord.item("preference-discord_bot.fxml", Messages.get("preferences.nav.discord_bot"), "mdi2r-robot-outline");
+    discord.item("preference-discord_faq.fxml", Messages.get("preferences.nav.discord_faq"), "mdi2h-help-circle-outline");
+    discord.item("preference-discord_client.fxml", Messages.get("preferences.nav.discord_client"), "mdi2d-discord");
+
+    // DOF, DOFLinx and PinVol rely on Windows-only tools/APIs on the server (DirectOutput, DOFLinx.exe, PinVol.exe/NirCmd)
+    PreferencesNavigation.Section tools = navigation.section(Messages.get("preferences.nav.section.tools"));
+    tools.item("preference-backglass.fxml", Messages.get("preferences.nav.backglass_server"), "mdi2m-monitor-dashboard");
+    tools.item("preference-dof.fxml", Messages.get("preferences.nav.dof"), "mdi2l-led-strip-variant").setEnabled(Studio.isServerWindows());
+    tools.item("preference-doflinx.fxml", Messages.get("preferences.nav.doflinx"), "mdi2l-lightbulb-on-outline").setEnabled(Studio.isServerWindows());
+    tools.item("preference-dmd.fxml", Messages.get("preferences.nav.dmd"), "mdi2d-dots-grid").setEnabled(Features.DMD_DEVICE_INI);
+    tools.item("preference-mame.fxml", Messages.get("preferences.nav.mame"), "mdi2c-chip");
+    tools.item("preference-pinemhi.fxml", Messages.get("preferences.nav.pinemhi"), "mdi2f-format-list-numbered").setEnabled(Features.NVRAM_PARSING_USE_PINEMHI);
+    tools.item("preference-pinvol.fxml", Messages.get("preferences.nav.pinvol"), "mdi2v-volume-high").setEnabled(Studio.isServerWindows());
+
+    PreferencesNavigation.Section services = navigation.section(Messages.get("preferences.nav.section.services"));
+    services.item("preference-iscored.fxml", Messages.get("preferences.nav.iscored"), "mdi2s-scoreboard-outline");
+    services.item("preference-vps.fxml", Messages.get("preferences.nav.vps"), "mdi2g-google-spreadsheet");
+    services.item("preference-vpu.fxml", Messages.get("preferences.nav.vpu"), "mdi2w-web").setEnabled(Features.VP_UNIVERSE);
+    services.item("preference-vpf.fxml", Messages.get("preferences.nav.vpf"), "mdi2f-forum-outline").setEnabled(Features.VP_FORUMS);
+    services.item("preference-wovp.fxml", Messages.get("preferences.nav.wovp"), "mdi2e-earth");
+
+    PreferencesNavigation.Section help = navigation.section(Messages.get("preferences.nav.section.help"));
+    help.item("preference-shortcuts.fxml", Messages.get("preferences.nav.shortcuts"), "mdi2k-keyboard-outline");
+    help.item("preference-support.fxml", Messages.get("preferences.nav.bug_report"), "mdi2b-bug-outline");
   }
 }

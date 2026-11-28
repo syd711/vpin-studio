@@ -652,3 +652,40 @@
     -fx-border-width: 2;
 }
 
+
+/**
+ * Loading overlay (loading-overlay.fxml / loading-overlay-plain.fxml): thin accent arc turning on a grey ring,
+ * bold title and an optional "x of y" progress line. Hex values mirror the -c-* tokens of the Studio UI.
+ */
+.loading-overlay {
+    -fx-background-color: #232323E6;          /* -c-tile, slightly translucent */
+    -fx-background-radius: 12;
+}
+
+.loading-overlay-plain {
+    -fx-background-color: transparent;
+}
+
+.loading-overlay-track {
+    -fx-fill: transparent;
+    -fx-stroke: #3A3A3A;                      /* -c-selected */
+    -fx-stroke-width: 3;
+}
+
+.loading-overlay-arc {
+    -fx-fill: transparent;
+    -fx-stroke: #DD9646;                      /* -c-warn */
+    -fx-stroke-width: 3;
+    -fx-stroke-line-cap: round;
+}
+
+.loading-overlay-title {
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.loading-overlay-progress {
+    -fx-text-fill: #9A9A9A;                   /* -c-subtle */
+    -fx-font-size: 12px;
+}

@@ -7,6 +7,7 @@ import de.mephisto.vpin.commons.utils.TransitionUtil;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.games.FilterSettings;
 import de.mephisto.vpin.restclient.playlists.PlaylistRepresentation;
+import de.mephisto.vpin.ui.util.Captions;
 import org.jspecify.annotations.NonNull;
 import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
@@ -117,7 +118,7 @@ public abstract class BaseFilterController<T, M extends BaseLoadingModel<T, M>> 
     // the gap between the opened filter panel and the table must show the page background,
     // not a panel background set on the table stack
     stackPane.setStyle("-fx-background-color: transparent;");
-    upperCaseCaptions(filterRoot);
+    Captions.upperCase(filterRoot);
 
     stackPane.getChildren().addFirst( filterRoot);
     filterRoot.prefHeightProperty().bind(stackPane.heightProperty());
@@ -204,24 +205,6 @@ public abstract class BaseFilterController<T, M extends BaseLoadingModel<T, M>> 
       filterRoot.getStyleClass().add("toggle-selected");
       if (!filterButton.getStyleClass().contains("toggle-button-selected")) {
         filterButton.getStyleClass().add("toggle-button-selected");
-      }
-    }
-  }
-
-  /**
-   * Section captions (sm-caption) are upper case like the captions of the details panels,
-   * the resource bundles keep the title case texts.
-   */
-  private static void upperCaseCaptions(Node node) {
-    if (node instanceof Label label && label.getStyleClass().contains("sm-caption") && label.getText() != null) {
-      label.setText(label.getText().toUpperCase(Locale.getDefault()));
-    }
-    if (node instanceof ScrollPane scrollPane) {
-      upperCaseCaptions(scrollPane.getContent());
-    }
-    else if (node instanceof Parent parent) {
-      for (Node child : parent.getChildrenUnmodifiable()) {
-        upperCaseCaptions(child);
       }
     }
   }

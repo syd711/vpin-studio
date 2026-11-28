@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.connectors.vps.model.VPSChanges;
+import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
@@ -56,6 +57,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 @Service
@@ -117,6 +119,25 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
 
   private final Map<Integer, GameEmulatorCache> allGamesByEmulatorId = new ConcurrentHashMap<>();
   private final Object saveLock = new Object();
+
+  /**
+   * Running fetchEmulatorGames() calls by emulator id: [steps done, steps total], every game takes two steps
+   * (details + validation)
+   */
+  private final Map<Integer, AtomicInteger[]> loadingProgress = new ConcurrentHashMap<>();
+
+  /**
+   * Sum of all game lists that are being built right now, total is 0 when nothing is loading.
+   */
+  public GamesLoadingProgress getLoadingProgress() {
+    int done = 0;
+    int total = 0;
+    for (AtomicInteger[] counters : loadingProgress.values()) {
+      done += counters[0].get();
+      total += counters[1].get();
+    }
+    return new GamesLoadingProgress(done / 2, total / 2);
+  }
 
   public void clearCache() {
     allGamesByEmulatorId.clear();
@@ -335,9 +356,25 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
           .collect(Collectors.toMap(GameDetails::getPupId, gd -> gd, (a, b) -> a));
     }
 
-    final Map<Integer, GameDetails> resolvedMap = gameDetailsMap;
+    AtomicInteger[] progress = {new AtomicInteger(), new AtomicInteger(gamesByEmulator.size() * 2)};
+    loadingProgress.put(emulator.getId(), progress);
+    try {
+      return fetchEmulatorGames(emulator, gamesByEmulator, gameDetailsMap, findFirstIssueOnly, progress[0], start);
+    }
+    finally {
+      loadingProgress.remove(emulator.getId());
+    }
+  }
+
+  private GameEmulatorCache fetchEmulatorGames(@NonNull GameEmulator emulator, @NonNull List<Game> gamesByEmulator,
+                                               @NonNull Map<Integer, GameDetails> resolvedMap, boolean findFirstIssueOnly,
+                                               @NonNull AtomicInteger progress, long start) {
     List<GameDetailsInfo> infos = gamesByEmulator.stream()
-        .map(game -> applyGameDetails(game, false, false, resolvedMap.get(game.getId())))
+        .map(game -> {
+          GameDetailsInfo info = applyGameDetails(game, false, false, resolvedMap.get(game.getId()));
+          progress.incrementAndGet();
+          return info;
+        })
         .toList();
 
     boolean killFrontend = false;
@@ -355,7 +392,10 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     // Keeping for testing.
     // infos.forEach(info -> applyGameValidation(info, findFirstIssueOnly));
 
-    infos.stream().forEach(info -> applyGameValidation(info, findFirstIssueOnly));
+    infos.forEach(info -> {
+      applyGameValidation(info, findFirstIssueOnly);
+      progress.incrementAndGet();
+    });
 
 
     GameEmulatorCache cache = new GameEmulatorCache(emulator.getType(), emulator.getId(), gamesByEmulator);
@@ -525,12 +565,9 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
 
     game.setComment(gameDetails.getNotes());
 
-    //PUP pack assignment: we have to differ between the scanned name and the actual resolved one which could be different.
-    game.setPupPackName(gameDetails.getPupPack());
-    PupPack pupPack = pupPacksService.getPupPackCached(game);
-    if (pupPack != null) {
-      game.setPupPackName(pupPack.getName());
-    }
+    //PUP pack assignment: the scanned name is what the script references, the PUP pack name is the installed one (if any).
+    game.setScannedPupPackName(gameDetails.getPupPack());
+    resolvePupPackName(game);
 
     game.setIgnoredValidations(ValidationState.toIds(gameDetails.getIgnoredValidations()));
     game.setAltSoundAvailable(altSoundService.isAltSoundAvailable(game));
@@ -715,11 +752,31 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     clearCacheForEmulator(emulatorId);
   }
 
+  /**
+   * Sets the name of the installed PUP pack, or null when none is installed, even if the script references one.
+   */
+  private void resolvePupPackName(@NonNull Game game) {
+    PupPack pupPack = pupPacksService.getPupPackCached(game);
+    game.setPupPackName(pupPack != null ? pupPack.getName() : null);
+  }
+
+  /**
+   * The PUP pack scan runs in the background, so games cached before it finished are resolved again.
+   */
+  private void refreshPupPackNames() {
+    for (GameEmulatorCache emulatorCache : allGamesByEmulatorId.values()) {
+      for (Game game : emulatorCache.getGames()) {
+        resolvePupPackName(game);
+      }
+    }
+  }
+
   //---------- InitializingBean----------------------------------
 
   @Override
   public void afterPropertiesSet() throws Exception {
     VPinMameRomAliasService.setGameCachingService(this);
+    pupPacksService.addRefreshListener(this::refreshPupPackNames);
 
     serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
 

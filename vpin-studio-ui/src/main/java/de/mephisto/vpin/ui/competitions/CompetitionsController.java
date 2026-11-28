@@ -201,7 +201,7 @@ public class CompetitionsController implements Initializable, StudioFXController
       PreferencesController.open("wovp");
     }
     else if (selectedTab == maniaChallengesTab) {
-      ManiaSettingsController.open("mania-discord-settings.fxml", "discordSettingsBtn");
+      ManiaSettingsController.open("mania-discord-settings.fxml");
     }
     else {
       PreferencesController.open("settings_client");

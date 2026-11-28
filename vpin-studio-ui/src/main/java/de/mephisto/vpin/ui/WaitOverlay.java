@@ -74,11 +74,19 @@ public class WaitOverlay {
 
   public void setBusy(String msg, boolean b) {
     controller.setLoadingMessage(msg);
+    controller.setProgress(0, 0);
     toggle(b);
   }
 
   public void setMessage(String message) {
     controller.setLoadingMessage(message);
+  }
+
+  /**
+   * Shows "current of total" below the message, a total <= 0 hides it.
+   */
+  public void setProgress(int current, int total) {
+    controller.setProgress(current, total);
   }
 
 }

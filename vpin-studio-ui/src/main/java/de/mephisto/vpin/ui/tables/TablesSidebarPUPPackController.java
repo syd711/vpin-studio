@@ -280,8 +280,19 @@ public class TablesSidebarPUPPackController implements Initializable {
     }
   }
 
+  /**
+   * screen used by the PUP pack = green check, unused = disabled minus (the screen name stays visible)
+   */
+  private static void setScreenState(FontIcon icon, boolean used) {
+    icon.setIconLiteral(used ? "mdi2c-check-circle-outline" : "mdi2m-minus-circle-outline");
+    icon.getStyleClass().removeAll("c-icon-ok", "c-icon-disabled");
+    icon.getStyleClass().add(used ? "c-icon-ok" : "c-icon-disabled");
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    dataScrollPane.managedProperty().bindBidirectional(dataScrollPane.visibleProperty());
+    screensPanel.managedProperty().bindBidirectional(screensPanel.visibleProperty());
     dataBox.managedProperty().bindBidirectional(dataBox.visibleProperty());
     emptyDataBox.managedProperty().bindBidirectional(emptyDataBox.visibleProperty());
     errorBox.managedProperty().bindBidirectional(errorBox.visibleProperty());
@@ -341,10 +352,10 @@ public class TablesSidebarPUPPackController implements Initializable {
     optionsCombo.setDisable(true);
     applyBtn.setDisable(true);
 
-    screenBackglass.setVisible(false);
-    screenDMD.setVisible(false);
-    screenTopper.setVisible(false);
-    screenFullDMD.setVisible(false);
+    setScreenState(screenBackglass, false);
+    setScreenState(screenDMD, false);
+    setScreenState(screenTopper, false);
+    setScreenState(screenFullDMD, false);
 
     screenBackglassTooltip.setText("");
     screenDMDTooltip.setText("");
@@ -391,22 +402,22 @@ public class TablesSidebarPUPPackController implements Initializable {
 
         if (!pupPack.getScreenBackglassMode().equals(ScreenMode.off)) {
           screenBackglassTooltip.setText(pupPack.getScreenBackglassMode().name());
-          screenBackglass.setVisible(true);
+          setScreenState(screenBackglass, true);
         }
 
         if (!pupPack.getScreenDMDMode().equals(ScreenMode.off)) {
           screenDMDTooltip.setText(pupPack.getScreenDMDMode().name());
-          screenDMD.setVisible(true);
+          setScreenState(screenDMD, true);
         }
 
         if (!pupPack.getScreenFullDMDMode().equals(ScreenMode.off)) {
           screenFullDMDTooltip.setText(pupPack.getScreenFullDMDMode().name());
-          screenFullDMD.setVisible(true);
+          setScreenState(screenFullDMD, true);
         }
 
         if (!pupPack.getScreenTopperMode().equals(ScreenMode.off)) {
           screenTopperTooltip.setText(pupPack.getScreenTopperMode().name());
-          screenTopper.setVisible(true);
+          setScreenState(screenTopper, true);
         }
 
         bundleSizeLabel.setText(FileUtils.readableFileSize(pupPack.getSize()));

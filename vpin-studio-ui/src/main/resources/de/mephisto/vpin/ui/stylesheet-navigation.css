@@ -29,25 +29,43 @@
 /**
  * Preferences
  */
-/* Preference navigation (scene-preferences.fxml, mania/scene-mania-preferences.fxml): same look as the main
-   navigation sidebar (nav-*), without icons and without border. The selectors carry the .scroll-pane / .button class so that they win
-   over the widget defaults of stylesheet-scrollpane.css and stylesheet-button.css, which are imported later. */
-.scroll-pane.pref-nav {
+/* Preference navigation (scene-preferences.fxml, mania/scene-mania-preferences.fxml, built by PreferencesNavigation):
+   a panel with a title + search header and collapsible sections of icon entries, same colors as the main navigation
+   sidebar (nav-*). The selectors carry the .scroll-pane / .button class so that they win over the widget defaults of
+   stylesheet-scrollpane.css and stylesheet-button.css, which are imported later. */
+.pref-nav-panel {
     -fx-min-width: 280px;
     -fx-pref-width: 280px;
     -fx-max-width: 280px;
     -fx-background-color: -c-panel;
+    -fx-background-radius: 6;
+    -fx-border-color: -c-selected;
+    -fx-border-radius: 6;
+}
+
+.pref-nav-header {
+    -fx-padding: 18 14 14 14;
+    -fx-border-color: transparent transparent -c-selected transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.pref-nav-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-white;
+}
+
+.scroll-pane.pref-nav {
+    -fx-background-color: transparent;
     -fx-background: -c-panel;
     -fx-background-insets: 0;
-    -fx-background-radius: 6;
-    /* unlike the main navigation sidebar: no border */
     -fx-border-color: transparent;
     -fx-border-width: 0;
-    -fx-padding: 0 6 10 10;
+    -fx-padding: 4 4 10 8;
 }
 
 .scroll-pane.pref-nav:focused {
-    -fx-background-color: -c-panel;
+    -fx-background-color: transparent;
     -fx-background-insets: 0;
 }
 
@@ -55,15 +73,42 @@
     -fx-background-color: transparent;
 }
 
-.pref-nav .label.preference-section {
+.pref-nav-section {
+    -fx-padding: 0 0 6 0;
+}
+
+.pref-nav .button.pref-nav-section-header {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+    -fx-padding: 14 12 6 12;
+    -fx-cursor: hand;
+    -fx-alignment: center-left;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+.pref-nav-section-label {
     -fx-font-size: 12px;
     -fx-font-weight: bold;
     -fx-text-fill: -c-subtle;
-    -fx-padding: 14 12 4 12;
-    -fx-max-width: 10000px;
 }
 
-.pref-nav .button.preference-button {
+.pref-nav-section-header .ikonli-font-icon {
+    -fx-icon-color: -c-subtle;
+}
+
+.pref-nav-section-header:hover .pref-nav-section-label,
+.pref-nav-section-header:focused .pref-nav-section-label {
+    -fx-text-fill: -c-white;
+}
+
+.pref-nav-section-header:hover .ikonli-font-icon,
+.pref-nav-section-header:focused .ikonli-font-icon {
+    -fx-icon-color: -c-white;
+}
+
+.pref-nav .button.pref-nav-item {
     -fx-font-size: 14px;
     -fx-font-weight: normal;
     -fx-text-fill: -c-white;
@@ -73,21 +118,42 @@
     -fx-border-color: transparent;
     -fx-border-width: 0;
     -fx-padding: 9 12 9 12;
-    -fx-max-width: 10000px;
+    -fx-graphic-text-gap: 14;
     -fx-alignment: center-left;
     -fx-cursor: hand;
     -fx-focus-color: transparent;
     -fx-faint-focus-color: transparent;
 }
 
-.pref-nav .button.preference-button:hover {
+.pref-nav-item .ikonli-font-icon {
+    -fx-icon-color: -c-muted;
+}
+
+.pref-nav .button.pref-nav-item:hover,
+.pref-nav .button.pref-nav-item:focused {
     -fx-background-color: -c-control;
 }
 
-.pref-nav .button.preference-button-selected,
-.pref-nav .button.preference-button-selected:hover {
+.pref-nav-item:hover .ikonli-font-icon {
+    -fx-icon-color: -c-white;
+}
+
+.pref-nav .button.pref-nav-item-selected,
+.pref-nav .button.pref-nav-item-selected:hover,
+.pref-nav .button.pref-nav-item-selected:focused {
     -fx-background-color: -c-warn-bg;
     -fx-font-weight: bold;
+}
+
+.pref-nav-item-selected .ikonli-font-icon,
+.pref-nav-item-selected:hover .ikonli-font-icon {
+    -fx-icon-color: -c-warn;
+}
+
+.pref-nav-empty {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-subtle;
+    -fx-padding: 14 12 0 12;
 }
 
 /**

@@ -16,6 +16,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.games.GameStatus;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
@@ -91,6 +92,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -809,6 +811,34 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     doReload(false);
   }
 
+  /**
+   * Shows how many tables the server has prepared so far while it builds the (uncached) game lists.
+   * Stops as soon as the loading flag is cleared.
+   */
+  private void pollLoadingProgress(AtomicBoolean loading) {
+    Thread poller = new Thread(() -> {
+      while (loading.get()) {
+        GamesLoadingProgress progress = client.getGameService().getLoadingProgress();
+        if (progress != null) {
+          Platform.runLater(() -> {
+            if (loading.get()) {
+              loadingOverlay.setProgress(progress.getProcessed(), progress.getTotal());
+            }
+          });
+        }
+        try {
+          Thread.sleep(300);
+        }
+        catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          return;
+        }
+      }
+    }, "TablesLoadingProgress");
+    poller.setDaemon(true);
+    poller.start();
+  }
+
   public void doReload(boolean clearCache) {
     uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
     vpsSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPS_SETTINGS, VpsSettings.class);
@@ -846,6 +876,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       GameEmulatorRepresentation value = this.emulatorCombo.getSelectionModel().getSelectedItem();
       boolean isAllVpxSelected = client.getEmulatorService().isAllVpx(value);
 
+      AtomicBoolean loading = new AtomicBoolean(true);
+      pollLoadingProgress(loading);
+
       JFXFuture.supplyAsync(() -> {
         if (clearCache) {
           if (isAllVpxSelected) {
@@ -862,6 +895,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         Platform.runLater(() -> WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.loading_tables_failed", e.getMessage())));
         return Collections.emptyList();
       }).thenAcceptLater(data -> {
+        loading.set(false);
         this.emulatorCombo.setDisable(false);
         this.playlistCombo.setDisable(false);
 

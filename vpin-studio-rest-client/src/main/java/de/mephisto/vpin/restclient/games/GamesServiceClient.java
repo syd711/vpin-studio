@@ -350,6 +350,19 @@ public class GamesServiceClient extends VPinStudioClientService {
     return Collections.emptyList();
   }
 
+  /**
+   * How far the server is with building game lists that were not cached yet, null when the call failed.
+   */
+  public GamesLoadingProgress getLoadingProgress() {
+    try {
+      return getRestClient().get(API + "games/loadingprogress", GamesLoadingProgress.class);
+    }
+    catch (Exception e) {
+      LOG.debug("Failed to read games loading progress: " + e.getMessage());
+    }
+    return null;
+  }
+
   // private as getGamesCached() should be called instead
   private List<GameRepresentation> getKnownGames(int emulatorId) {
     try {

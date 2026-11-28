@@ -1,26 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import de.mephisto.vpin.ui.util.FlowToolbar?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
-<?import org.kordamp.ikonli.javafx.FontIcon?>
-<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="base-component" stylesheets="@../stylesheet.css" BorderPane.alignment="CENTER" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarPlaylistsController">
-   <padding>
-      <Insets left="1.0" right="1.0" />
-   </padding>
+<!-- tables sidebar collapsible, see UI-STYLEGUIDE.md "Tables sidebar panels"; also the Playlists tab of the table data manager (dialog mode) -->
+<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="accordion-container" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarPlaylistsController">
+   <top>
+      <FlowToolbar fx:id="toolbar" styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
+         <Button fx:id="playlistManagerBtn" mnemonicParsing="false" onAction="#onPlaylistManager" styleClass="sm-button" text="%tables.tables_sidebar_playlists.playlist_manager">
+            <graphic>
+               <FontIcon iconLiteral="mdi2p-playlist-edit" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+         <Separator fx:id="playlistManagerSeparator" orientation="VERTICAL" />
+         <Button fx:id="assetManagerBtn" mnemonicParsing="false" onAction="#onMediaEdit" styleClass="sm-button" text="%tables.tables_sidebar_playlists.edit_playlist_assets">
+            <graphic>
+               <FontIcon iconLiteral="mdi2m-movie-edit-outline" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+      </FlowToolbar>
+   </top>
    <center>
-      <VBox fx:id="parentBox" BorderPane.alignment="TOP_LEFT">
+      <VBox fx:id="parentBox" styleClass="sidebar-body" BorderPane.alignment="TOP_LEFT">
          <children>
             <VBox fx:id="errorBox" styleClass="sm-alert">
                <children>
@@ -28,20 +39,20 @@
                      <children>
                         <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
                            <children>
-                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-exclamation-thick" iconSize="14" />
+                              <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
                            </children>
                         </StackPane>
                         <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                            <children>
                               <Label fx:id="errorTitle" maxWidth="1.7976931348623157E308" styleClass="sm-alert-title" wrapText="true" />
-                              <Label fx:id="errorText" styleClass="sm-alert-text" wrapText="true" />
+                              <Label fx:id="errorText" maxWidth="1.7976931348623157E308" styleClass="sm-alert-text" wrapText="true" />
                            </children>
                         </VBox>
                         <HBox alignment="TOP_RIGHT" spacing="6.0">
                            <children>
                               <Button fx:id="dismissLink" mnemonicParsing="false" onAction="#onDismiss" styleClass="sm-alert-close">
                                  <graphic>
-                                    <FontIcon styleClass="c-icon-error-text" iconLiteral="mdi2c-close" iconSize="16" />
+                                    <FontIcon iconLiteral="mdi2c-close" iconSize="16" styleClass="c-icon-error-text" />
                                  </graphic>
                                  <tooltip>
                                     <Tooltip text="%backglass.directb2s_admin.dismiss" />
@@ -55,75 +66,38 @@
                <padding>
                   <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                </padding>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="0.0" right="0.0" top="0.0" />
-               </VBox.margin>
             </VBox>
             <VBox fx:id="emptyDataBox">
                <children>
-                  <Label fx:id="emptyDataLabel" styleClass="preference-description" text="%tables.tables_sidebar_mame.no_table_selected" />
+                  <HBox alignment="TOP_LEFT" styleClass="sm-empty-state">
+                     <children>
+                        <FontIcon iconLiteral="mdi2p-playlist-remove" iconSize="18" styleClass="c-icon-muted" />
+                        <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label fx:id="emptyDataLabel" maxWidth="1.7976931348623157E308" styleClass="sm-text-bold" text="%tables.tables_sidebar_mame.no_table_selected" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
                </children>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </VBox.margin>
             </VBox>
-            <VBox fx:id="dataRoot">
+            <VBox fx:id="dataRoot" spacing="4.0">
                <children>
                   <Label fx:id="dialogTitleLabel" styleClass="sm-title" text="%tables.table_asset_manager.playlists" />
-                  <Label fx:id="dialogCommentLabel" graphicTextGap="8.0" styleClass="sm-hint" text="%tables.tables_sidebar_playlists.changes_in_this_tab_will_be_stored_immediately" wrapText="true">
+                  <Label fx:id="dialogCommentLabel" graphicTextGap="8.0" maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.tables_sidebar_playlists.changes_in_this_tab_will_be_stored_immediately" wrapText="true">
                      <graphic>
-                        <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2i-information-outline" iconSize="16" />
+                        <FontIcon iconLiteral="mdi2i-information-outline" iconSize="16" styleClass="c-icon-muted" />
                      </graphic>
-                     <VBox.margin>
-                        <Insets top="4.0" />
-                     </VBox.margin>
                   </Label>
                </children>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </VBox.margin>
             </VBox>
-            <ScrollPane hbarPolicy="NEVER">
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
                <content>
-                    <VBox fx:id="dataBox" spacing="1.0" />
+                  <!-- one row per playlist, built by TablesSidebarPlaylistsController#renderPlaylist -->
+                  <VBox fx:id="dataBox" styleClass="sm-inset" />
                </content>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="12.0" top="12.0" />
-               </VBox.margin>
             </ScrollPane>
          </children>
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
       </VBox>
    </center>
-   <top>
-      <ToolBar fx:id="toolbar" BorderPane.alignment="CENTER" styleClass="floating-toolbar, floating-toolbar-transparent">
-         <items>
-            <Button fx:id="playlistManagerBtn" layoutX="26.0" layoutY="11.0" mnemonicParsing="false" onAction="#onPlaylistManager" text="%tables.tables_sidebar_playlists.playlist_manager" styleClass="sm-button, c-text-white">
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-playlist-edit" iconSize="18" />
-               </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <tooltip>
-                  <Tooltip text="%tables.tables_sidebar_playlists.edit_playlist_assets" />
-               </tooltip>
-            </Button>
-            <Separator fx:id="playlistManagerSeparator" orientation="VERTICAL" />
-            <Button fx:id="assetManagerBtn" mnemonicParsing="false" onAction="#onMediaEdit" text="%tables.tables_sidebar_playlists.edit_playlist_assets" styleClass="sm-button, c-text-white">
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-movie-edit-outline" iconSize="18" />
-               </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <tooltip>
-                  <Tooltip text="%tables.tables_sidebar_playlists.edit_playlist_assets" />
-               </tooltip>
-            </Button>
-         </items>
-      </ToolBar>
-   </top>
 </BorderPane>

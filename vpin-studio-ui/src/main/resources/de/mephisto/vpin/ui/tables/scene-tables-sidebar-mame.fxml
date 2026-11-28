@@ -1,33 +1,58 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import java.lang.String?>
+<?import de.mephisto.vpin.ui.util.FlowToolbar?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
-<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.Spinner?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
-<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" stylesheets="@../stylesheet.css" BorderPane.alignment="CENTER" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarMameController">
-    <center>
-      <VBox fx:id="dataRoot" BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
+<!-- tables sidebar collapsible, see UI-STYLEGUIDE.md "Tables sidebar panels" -->
+<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="accordion-container" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarMameController">
+   <top>
+      <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
+         <Button fx:id="applyDefaultsBtn" mnemonicParsing="false" onAction="#onApplyDefaults" styleClass="sm-button" text="%tables.pinvol_settings.apply_defaults">
+            <graphic>
+               <FontIcon iconLiteral="mdi2c-content-save-move-outline" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+         <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon">
+            <graphic>
+               <FontIcon iconLiteral="mdi2r-reload" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+            <tooltip>
+               <Tooltip text="%competitions.competitions.reload" />
+            </tooltip>
+         </Button>
+         <Separator orientation="VERTICAL" />
+         <Button fx:id="aliasBtn" mnemonicParsing="false" onAction="#onVPMAlias" styleClass="sm-button, link-component" text="%tables.tables_sidebar_mame.vpmalias_txt">
+            <graphic>
+               <FontIcon iconLiteral="mdi2c-card-text-outline" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+            <tooltip>
+               <Tooltip text="%components.doflinx.open_vpmalias_txt_file" />
+            </tooltip>
+         </Button>
+         <Button fx:id="mameBtn" mnemonicParsing="false" onAction="#onMameSetup" styleClass="sm-button, external-component" text="%components.components.vpin_mame">
+            <graphic>
+               <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+      </FlowToolbar>
+   </top>
+   <center>
+      <VBox fx:id="dataRoot" styleClass="sidebar-body" BorderPane.alignment="TOP_LEFT">
          <children>
             <VBox fx:id="errorBox" styleClass="sm-alert">
                <children>
@@ -35,20 +60,20 @@
                      <children>
                         <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
                            <children>
-                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-exclamation-thick" iconSize="14" />
+                              <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
                            </children>
                         </StackPane>
                         <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                            <children>
                               <Label fx:id="errorTitle" maxWidth="1.7976931348623157E308" styleClass="sm-alert-title" wrapText="true" />
-                              <Label fx:id="errorText" styleClass="sm-alert-text" wrapText="true" />
+                              <Label fx:id="errorText" maxWidth="1.7976931348623157E308" styleClass="sm-alert-text" wrapText="true" />
                            </children>
                         </VBox>
                         <HBox alignment="TOP_RIGHT" spacing="6.0">
                            <children>
                               <Button mnemonicParsing="false" onAction="#onDismiss" styleClass="sm-alert-close">
                                  <graphic>
-                                    <FontIcon styleClass="c-icon-error-text" iconLiteral="mdi2c-close" iconSize="16" />
+                                    <FontIcon iconLiteral="mdi2c-close" iconSize="16" styleClass="c-icon-error-text" />
                                  </graphic>
                                  <tooltip>
                                     <Tooltip text="%backglass.directb2s_admin.dismiss" />
@@ -62,368 +87,216 @@
                <padding>
                   <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                </padding>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="0.0" right="0.0" top="0.0" />
-               </VBox.margin>
             </VBox>
-            <VBox fx:id="noInputDataBox" layoutX="22.0" layoutY="76.0">
+            <HBox fx:id="noInputDataBox" alignment="CENTER_LEFT" spacing="10.0" styleClass="sm-inset">
                <children>
-                  <Label styleClass="preference-description" text="%tables.tables_sidebar_mame.no_registry_entries_found_you_can_override_the" />
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                  <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.tables_sidebar_mame.no_registry_entries_found_you_can_override_the" wrapText="true" HBox.hgrow="ALWAYS" />
                </children>
-               <opaqueInsets>
-                  <Insets />
-               </opaqueInsets>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </VBox.margin>
-            </VBox>
-            <VBox fx:id="invalidDataBox" layoutX="22.0" layoutY="81.0">
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
+            </HBox>
+            <VBox fx:id="invalidDataBox">
                <children>
-                  <Label styleClass="preference-description" text="%tables.tables_sidebar_mame.this_table_type_does_not_use_vpin_mame" />
+                  <HBox alignment="TOP_LEFT" styleClass="sm-empty-state">
+                     <children>
+                        <FontIcon iconLiteral="mdi2c-chip" iconSize="18" styleClass="c-icon-muted" />
+                        <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-text-bold" text="%tables.tables_sidebar_mame.this_table_type_does_not_use_vpin_mame" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
                </children>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="6.0" />
-               </VBox.margin>
             </VBox>
             <VBox fx:id="emptyDataBox">
                <children>
-                  <Label styleClass="preference-description" text="%tables.tables_sidebar_mame.no_table_selected" />
-               </children>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="6.0" />
-               </VBox.margin>
-            </VBox>
-            <ScrollPane fx:id="dataScrollPane" hbarPolicy="NEVER">
-               <VBox.margin>
-                  <Insets left="12.0" />
-               </VBox.margin>
-               <content>
-                    <VBox fx:id="dataBox" spacing="6.0">
-                        <children>
-                        <Label text="%tables.tables_sidebar_mame.table_settings" styleClass="c-text-white">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets />
-                           </VBox.margin>
-                        </Label>
-                        <CheckBox fx:id="skipPinballStartupTest" mnemonicParsing="false" text="%pref.mame.skip_pinball_startup_test" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets top="6.0" />
-                           </VBox.margin>
-                        </CheckBox>
-                        <CheckBox fx:id="useSound" mnemonicParsing="false" text="%pref.mame.use_sound" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="useSamples" mnemonicParsing="false" text="%pref.mame.use_samples" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="ignoreRomCrcError" mnemonicParsing="false" text="%pref.mame.ignore_rom_crc_errors" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="cabinetMode" mnemonicParsing="false" text="%pref.mame.cabinet_mode" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="showDmd" mnemonicParsing="false" text="%pref.mame.show_dmd_display_window" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="useExternalDmd" mnemonicParsing="false" text="%pref.mame.use_external_dmd_dll" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="colorizeDmd" mnemonicParsing="false" text="%pref.mame.colorize_dmd_4_colors" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="compactDisplay" mnemonicParsing="false" text="%pref.mame.compact_display" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="doubleDisplaySize" mnemonicParsing="false" text="%pref.mame.double_display_size" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="forceStereo" layoutX="10.0" layoutY="319.0" mnemonicParsing="false" text="%pref.mame.force_stereo" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <VBox fx:id="romValueBox" spacing="3.0">
+                  <HBox alignment="TOP_LEFT" styleClass="sm-empty-state">
+                     <children>
+                        <FontIcon iconLiteral="mdi2c-chip" iconSize="18" styleClass="c-icon-muted" />
+                        <VBox spacing="4.0" HBox.hgrow="ALWAYS">
                            <children>
-                              <Label styleClass="sm-text" text="%tables.tables_sidebar_mame.volume">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <HBox alignment="CENTER_LEFT" spacing="6.0">
-                                 <children>
-                                    <Spinner fx:id="volumeSpinner" editable="true" />
-                                    <Label>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" text="󰘥" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.the_number_is_a_scaled_integer_representing_the" wrapText="true" />
-                                       </tooltip>
-                                    </Label>
-                                 </children>
-                              </HBox>
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-text-bold" text="%tables.tables_sidebar_mame.no_table_selected" wrapText="true" />
                            </children>
                         </VBox>
-                        <Label styleClass="sm-text" text="%pref.mame.sound_mode">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets top="6.0" />
-                           </VBox.margin>
-                        </Label>
-                        <ComboBox fx:id="soundModeCombo" prefWidth="320.0" />
-                        <Label layoutX="10.0" layoutY="10.0" text="%tables.tables_sidebar_mame.table_rom_settings" styleClass="c-text-white">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets top="24.0" />
-                           </VBox.margin>
-                        </Label>
-                        <GridPane>
-                          <columnConstraints>
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="120.0" minWidth="120.0" prefWidth="120.0" />
-                              <ColumnConstraints hgrow="SOMETIMES" maxWidth="227.9999267578125" minWidth="10.0" prefWidth="227.9999267578125" />
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="229.60009765625" minWidth="10.0" prefWidth="215.0" />
-                          </columnConstraints>
-                          <rowConstraints>
-                              <RowConstraints minHeight="30.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            <RowConstraints minHeight="30.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="30.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                          </rowConstraints>
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+            <ScrollPane fx:id="dataScrollPane" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll">
+               <content>
+                  <VBox fx:id="dataBox" spacing="14.0">
+                     <children>
+                        <!-- ROM -->
+                        <VBox styleClass="sidebar-section">
                            <children>
-                              <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                              <Label styleClass="sm-caption" text="%tables.tables_sidebar_mame.table_rom_settings" />
+                              <GridPane styleClass="sm-fact-grid">
+                                 <columnConstraints>
+                                    <ColumnConstraints minWidth="120.0" prefWidth="120.0" />
+                                    <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                                    <ColumnConstraints halignment="RIGHT" />
+                                 </columnConstraints>
                                  <children>
-                                    <Button fx:id="copyRomAliasBtn" mnemonicParsing="false" onAction="#onRomAliasCopy" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-copy" iconSize="18" />
-                                       </graphic>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <tooltip>
-                                          <Tooltip text="%tables.tables_sidebar_mame.copy_rom_alias" />
-                                       </tooltip>
-                                    </Button>
-                                    <Label>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.in_visual_pinmame_vpinmame_the_vpmalias_mapping_feature" wrapText="true" />
-                                       </tooltip>
-                                    </Label>
+                                    <Label styleClass="sm-hint" text="%backups.backups_sidebar.rom" />
+                                    <Label fx:id="labelRom" styleClass="sm-text-bold, sm-mono" text="-" GridPane.columnIndex="1" />
+                                    <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2">
+                                       <children>
+                                          <Button fx:id="copyRomBtn" mnemonicParsing="false" onAction="#onRomCopy" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2c-content-copy" iconSize="16" styleClass="c-icon-white" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%tables.tables_sidebar_mame.copy_rom_name" />
+                                             </tooltip>
+                                          </Button>
+                                          <Label>
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.the_effective_rom_calculated_for_this_table" wrapText="true" />
+                                             </tooltip>
+                                          </Label>
+                                       </children>
+                                    </HBox>
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_mame.rom_alias" GridPane.rowIndex="1" />
+                                    <Label fx:id="labelRomAlias" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                    <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                       <children>
+                                          <Button fx:id="copyRomAliasBtn" mnemonicParsing="false" onAction="#onRomAliasCopy" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2c-content-copy" iconSize="16" styleClass="c-icon-white" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%tables.tables_sidebar_mame.copy_rom_alias" />
+                                             </tooltip>
+                                          </Button>
+                                          <Label>
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.in_visual_pinmame_vpinmame_the_vpmalias_mapping_feature" wrapText="true" />
+                                             </tooltip>
+                                          </Label>
+                                       </children>
+                                    </HBox>
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_mame.nvoffset" GridPane.rowIndex="2" />
+                                    <Label fx:id="nvOffsetLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                    <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="2">
+                                       <children>
+                                          <Button fx:id="scriptBtn" mnemonicParsing="false" onAction="#onScriptEdit" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2f-file-document-edit-outline" iconSize="16" styleClass="c-icon-white" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%tables.tables_sidebar_mame.edit_table_script" />
+                                             </tooltip>
+                                          </Button>
+                                          <Button fx:id="nvOffsetBtn" mnemonicParsing="false" onAction="#onNvOffset" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2s-script-text" iconSize="16" styleClass="c-icon-white" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%tables.tables_sidebar_mame.edit_nvoffset" />
+                                             </tooltip>
+                                          </Button>
+                                          <Label>
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.you_can_set_an_nvoffset_inside_the_table" wrapText="true" />
+                                             </tooltip>
+                                          </Label>
+                                       </children>
+                                    </HBox>
                                  </children>
-                              </HBox>
-                              <Label styleClass="sm-text" text="%tables.tables_sidebar_mame.rom_alias" GridPane.rowIndex="1">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%backups.backups_sidebar.rom">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="labelRom" layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="labelRomAlias" layoutX="126.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2">
-                                 <children>
-                                    <Button fx:id="copyRomBtn" mnemonicParsing="false" onAction="#onRomCopy" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-copy" iconSize="18" />
-                                       </graphic>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <tooltip>
-                                          <Tooltip text="%tables.tables_sidebar_mame.copy_rom_name" />
-                                       </tooltip>
-                                    </Button>
-                                    <Label>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.the_effective_rom_calculated_for_this_table" wrapText="true" />
-                                       </tooltip>
-                                    </Label>
-                                 </children>
-                              </HBox>
-                              <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%tables.tables_sidebar_mame.nvoffset" GridPane.rowIndex="2">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="nvOffsetLabel" layoutX="130.0" layoutY="45.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="2">
-                                 <children>
-                                    <Button fx:id="scriptBtn" layoutX="163.0" layoutY="11.0" mnemonicParsing="false" onAction="#onScriptEdit" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" />
-                                       </graphic>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <tooltip>
-                                          <Tooltip text="%tables.tables_sidebar_mame.edit_table_script" />
-                                       </tooltip>
-                                    </Button>
-                                    <Button fx:id="nvOffsetBtn" mnemonicParsing="false" onAction="#onNvOffset" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2s-script-text" iconSize="18" />
-                                       </graphic>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <tooltip>
-                                          <Tooltip text="%tables.tables_sidebar_mame.edit_nvoffset" />
-                                       </tooltip>
-                                    </Button>
-                                    <Label>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.you_can_set_an_nvoffset_inside_the_table" wrapText="true" />
-                                       </tooltip>
-                                    </Label>
-                                 </children>
-                              </HBox>
+                              </GridPane>
                            </children>
-                           <VBox.margin>
-                              <Insets top="6.0" />
-                           </VBox.margin>
-                        </GridPane>
-                        <VBox fx:id="tablesBox">
+                        </VBox>
+
+                        <!-- VPinMAME options -->
+                        <VBox styleClass="sidebar-section">
                            <children>
-                              <Label text="%tables.tables_sidebar_mame.related_tables" styleClass="c-text-white">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label styleClass="preference-description" text="%tables.tables_sidebar_mame.the_following_tables_share_the_same_original_rom">
-                                 <VBox.margin>
-                                    <Insets bottom="6.0" top="6.0" />
-                                 </VBox.margin>
-                              </Label>
-                              <VBox fx:id="tableListBox">
-                                 <VBox.margin>
-                                    <Insets bottom="24.0" />
-                                 </VBox.margin>
+                              <Label styleClass="sm-caption" text="%tables.tables_sidebar_mame.table_settings" />
+                              <VBox spacing="12.0" styleClass="sm-inset">
+                                 <children>
+                                    <GridPane hgap="16.0" vgap="8.0">
+                                       <columnConstraints>
+                                          <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                                          <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                                       </columnConstraints>
+                                       <children>
+                                          <CheckBox fx:id="skipPinballStartupTest" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.skip_pinball_startup_test" wrapText="true" />
+                                          <CheckBox fx:id="cabinetMode" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.cabinet_mode" wrapText="true" GridPane.columnIndex="1" />
+                                          <CheckBox fx:id="useSound" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.use_sound" wrapText="true" GridPane.rowIndex="1" />
+                                          <CheckBox fx:id="showDmd" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.show_dmd_display_window" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                          <CheckBox fx:id="useSamples" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.use_samples" wrapText="true" GridPane.rowIndex="2" />
+                                          <CheckBox fx:id="useExternalDmd" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.use_external_dmd_dll" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                          <CheckBox fx:id="forceStereo" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.force_stereo" wrapText="true" GridPane.rowIndex="3" />
+                                          <CheckBox fx:id="colorizeDmd" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.colorize_dmd_4_colors" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                          <CheckBox fx:id="ignoreRomCrcError" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.ignore_rom_crc_errors" wrapText="true" GridPane.rowIndex="4" />
+                                          <CheckBox fx:id="compactDisplay" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.compact_display" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                          <CheckBox fx:id="doubleDisplaySize" mnemonicParsing="false" styleClass="sm-text" text="%pref.mame.double_display_size" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                                       </children>
+                                    </GridPane>
+                                    <GridPane hgap="16.0" vgap="8.0">
+                                       <columnConstraints>
+                                          <ColumnConstraints minWidth="120.0" prefWidth="120.0" />
+                                          <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                                       </columnConstraints>
+                                       <children>
+                                          <Label styleClass="sm-text" text="%pref.mame.sound_mode" />
+                                          <ComboBox fx:id="soundModeCombo" prefWidth="320.0" GridPane.columnIndex="1" />
+                                          <VBox fx:id="romValueBox" GridPane.columnSpan="2" GridPane.rowIndex="1">
+                                             <children>
+                                                <HBox alignment="CENTER_LEFT" spacing="16.0">
+                                                   <children>
+                                                      <Label minWidth="120.0" prefWidth="120.0" styleClass="sm-text" text="%tables.tables_sidebar_mame.volume" />
+                                                      <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                                         <children>
+                                                            <Spinner fx:id="volumeSpinner" editable="true" prefWidth="100.0" />
+                                                            <Label>
+                                                               <graphic>
+                                                                  <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                                               </graphic>
+                                                               <tooltip>
+                                                                  <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.the_number_is_a_scaled_integer_representing_the" wrapText="true" />
+                                                               </tooltip>
+                                                            </Label>
+                                                         </children>
+                                                      </HBox>
+                                                   </children>
+                                                </HBox>
+                                             </children>
+                                          </VBox>
+                                       </children>
+                                    </GridPane>
+                                 </children>
+                                 <padding>
+                                    <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                                 </padding>
                               </VBox>
                            </children>
-                           <VBox.margin>
-                              <Insets top="24.0" />
-                           </VBox.margin>
                         </VBox>
-                        </children>
-                     <padding>
-                        <Insets bottom="12.0" top="12.0" />
-                     </padding>
-                    </VBox>
+
+                        <!-- tables sharing the ROM, rows built by TablesSidebarMameController#refreshView -->
+                        <VBox fx:id="tablesBox" styleClass="sidebar-section">
+                           <children>
+                              <Label styleClass="sm-caption" text="%tables.tables_sidebar_mame.related_tables" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.tables_sidebar_mame.the_following_tables_share_the_same_original_rom" wrapText="true" />
+                              <VBox fx:id="tableListBox" styleClass="sm-inset" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </VBox>
                </content>
             </ScrollPane>
          </children>
       </VBox>
-    </center>
-   <padding>
-      <Insets left="1.0" right="1.0" />
-   </padding>
-   <top>
-      <ToolBar BorderPane.alignment="CENTER" styleClass="floating-toolbar, floating-toolbar-transparent">
-         <items>
-            <Button fx:id="applyDefaultsBtn" mnemonicParsing="false" onAction="#onApplyDefaults" text="%tables.pinvol_settings.apply_defaults" styleClass="sm-button, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-save-move-outline" iconSize="18" />
-               </graphic>
-            </Button>
-            <Separator orientation="VERTICAL" />
-            <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" text="%competitions.competitions.reload" styleClass="sm-button">
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
-               </graphic>
-            </Button>
-            <Separator orientation="VERTICAL" />
-            <Button fx:id="aliasBtn" mnemonicParsing="false" onAction="#onVPMAlias" styleClass="text-button, c-text-white" text="%tables.tables_sidebar_mame.vpmalias_txt">
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-card-text-outline" iconSize="18" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%components.doflinx.open_vpmalias_txt_file" />
-               </tooltip>
-            </Button>
-            <Button fx:id="mameBtn" layoutX="10.0" layoutY="11.0" mnemonicParsing="false" onAction="#onMameSetup" styleClass="sm-button, external-component, c-text-white" text="%components.components.vpin_mame">
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
-               </graphic>
-            </Button>
-         </items>
-      </ToolBar>
-   </top>
-   <styleClass>
-      <String fx:value="accordion-container" />
-      <String fx:value="base-component" />
-   </styleClass>
+   </center>
 </BorderPane>

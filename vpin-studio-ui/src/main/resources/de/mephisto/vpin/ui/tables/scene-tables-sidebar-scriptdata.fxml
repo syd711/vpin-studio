@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import java.lang.String?>
+<?import de.mephisto.vpin.ui.util.FlowToolbar?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
@@ -9,7 +9,6 @@
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.SplitMenuButton?>
 <?import javafx.scene.control.TextArea?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
@@ -17,147 +16,108 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="defaultBackgroundBorderPane" stylesheets="@../stylesheet.css" BorderPane.alignment="CENTER" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarScriptDataController">
-    <padding>
-        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-    </padding>
-    <center>
-      <ScrollPane hbarPolicy="NEVER" BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
+<!-- tables sidebar collapsible, see UI-STYLEGUIDE.md "Tables sidebar panels" -->
+<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="accordion-container" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarScriptDataController">
+   <top>
+      <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
+         <Button fx:id="uploadVbsBtn" mnemonicParsing="false" onAction="#onVbsUpload" styleClass="sm-button" text="%backups.backup_upload.upload">
+            <graphic>
+               <FontIcon iconLiteral="mdi2u-upload" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+         <Separator orientation="VERTICAL" />
+         <SplitMenuButton fx:id="editBtn" mnemonicParsing="false" onAction="#onEdit" styleClass="sm-button" text="%tables.tables_sidebar_scriptdata.edit_script">
+               <MenuItem fx:id="editInternalBtn" mnemonicParsing="false" onAction="#onEditInternal" text="%tables.tables_sidebar_scriptdata.edit_script_internal_editor">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2f-file-document-edit-outline" iconSize="16" styleClass="ctx-icon" />
+                  </graphic>
+               </MenuItem>
+            <graphic>
+               <FontIcon iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+            <tooltip>
+               <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_scriptdata.make_sure_that_you_have_linked_a_text" wrapText="true" />
+            </tooltip>
+         </SplitMenuButton>
+         <SplitMenuButton fx:id="scanBtn" mnemonicParsing="false" onAction="#onScan" styleClass="sm-button" text="%tables.tables_sidebar_highscores.scan">
+               <MenuItem mnemonicParsing="false" onAction="#onScanAll" text="%tables.tables_overview.scan_all">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2m-map-search-outline" iconSize="16" styleClass="ctx-icon" />
+                  </graphic>
+               </MenuItem>
+            <graphic>
+               <FontIcon iconLiteral="mdi2m-map-search-outline" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </SplitMenuButton>
+         <Separator orientation="VERTICAL" />
+         <Button fx:id="vpSaveEditBtn" mnemonicParsing="false" onAction="#onVPSaveEdit" styleClass="sm-button, external-component" text="%tables.tables_sidebar_highscores.vpreg_stg">
+            <graphic>
+               <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+      </FlowToolbar>
+   </top>
+   <center>
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="TOP_LEFT">
          <content>
-              <VBox prefWidth="574.0">
-                  <children>
-                  <VBox>
+            <VBox styleClass="sidebar-body">
+               <children>
+                  <!-- table file -->
+                  <VBox styleClass="sidebar-section">
                      <children>
-                        <Label text="%tables.tables_sidebar_scriptdata.table_file_data" styleClass="c-text-white">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                            <GridPane fx:id="infoGrid" hgap="6.0" vgap="3.0">
-                                <columnConstraints>
-                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="282.199951171875" minWidth="10.0" prefWidth="128.6" />
-                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="497.40007324218755" minWidth="10.0" prefWidth="329.4" />
-                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="460.800048828125" minWidth="10.0" prefWidth="100.00004882812505" />
-                                </columnConstraints>
-                                <rowConstraints>
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints fx:id="vbsRow" minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                </rowConstraints>
-                                <children>
-                                    <Label styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_filename">
-                                        <font>
-                                            <Font name="System Bold" size="14.0" />
-                                        </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%tables.tables_sidebar_mame.nvoffset" GridPane.rowIndex="3">
-                                        <font>
-                                            <Font name="System Bold" size="14.0" />
-                                        </font>
-                                    </Label>
-                                    <Label fx:id="labelFilename" layoutX="130.0" layoutY="12.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1">
-                                        <font>
-                                            <Font size="14.0" />
-                                        </font>
-                                    </Label>
-                                    <Label fx:id="labelNVOffset" layoutX="130.0" layoutY="78.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                                        <font>
-                                            <Font size="14.0" />
-                                        </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%backups.backups_sidebar.last_modified" GridPane.rowIndex="2">
-                                        <font>
-                                            <Font name="System Bold" size="14.0" />
-                                        </font>
-                                    </Label>
-                                    <Label fx:id="labelLastModified" layoutX="188.0" layoutY="45.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                                        <font>
-                                            <Font size="14.0" />
-                                        </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%backglass.directb2s_sidebar.file_size" GridPane.rowIndex="1">
-                                        <font>
-                                            <Font name="System Bold" size="14.0" />
-                                        </font>
-                                    </Label>
-                                    <Label fx:id="labelFilesize" layoutX="187.0" layoutY="45.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                                        <font>
-                                            <Font size="14.0" />
-                                        </font>
-                                    </Label>
-                              <HBox alignment="CENTER_RIGHT" GridPane.columnIndex="2" GridPane.rowIndex="3">
-                                 <children>
-                                    <Label prefHeight="40.0" prefWidth="18.0">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <tooltip>
-                                          <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_scriptdata.in_visual_pinball_x_vpx_the_nvoffset_field" wrapText="true" />
-                                       </tooltip>
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                       </graphic>
-                                    </Label>
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_RIGHT" prefHeight="100.0" prefWidth="200.0" spacing="6.0" GridPane.columnIndex="2">
-                                 <children>
-                                    <Button fx:id="openTablesFolderBtn" mnemonicParsing="false" onAction="#onTablesFolderOpen" styleClass="sm-button, sm-button-icon, external-component">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%tables.table_data_tab_scoredata.open_the_tables_folder_of_vpx" />
-                                       </tooltip>
-                                    </Button>
-                                    <Label visible="false">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_scriptdata.the_rom_name_usually_also_defines_the_folder" wrapText="true" />
-                                       </tooltip>
-                                    </Label>
-                                 </children>
-                              </HBox>
-                              <Label layoutX="10.0" layoutY="116.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.pup_pack_name" GridPane.rowIndex="4">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
+                        <Label styleClass="sm-caption" text="%tables.tables_sidebar_scriptdata.table_file_data" />
+                        <GridPane fx:id="infoGrid" styleClass="sm-fact-grid">
+                           <columnConstraints>
+                              <ColumnConstraints minWidth="160.0" prefWidth="160.0" />
+                              <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                              <ColumnConstraints halignment="RIGHT" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints />
+                              <RowConstraints />
+                              <RowConstraints />
+                              <RowConstraints />
+                              <RowConstraints />
+                              <RowConstraints fx:id="vbsRow" />
+                           </rowConstraints>
+                           <children>
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.table_filename" />
+                              <Label fx:id="labelFilename" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" />
+                              <Button fx:id="openTablesFolderBtn" mnemonicParsing="false" onAction="#onTablesFolderOpen" styleClass="sm-button, sm-button-icon, external-component" GridPane.columnIndex="2">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="16" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%tables.table_data_tab_scoredata.open_the_tables_folder_of_vpx" />
+                                 </tooltip>
+                              </Button>
+                              <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.file_size" GridPane.rowIndex="1" />
+                              <Label fx:id="labelFilesize" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Label styleClass="sm-hint" text="%backups.backups_sidebar.last_modified" GridPane.rowIndex="2" />
+                              <Label fx:id="labelLastModified" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_mame.nvoffset" GridPane.rowIndex="3" />
+                              <Label fx:id="labelNVOffset" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                              <Label GridPane.columnIndex="2" GridPane.rowIndex="3">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_scriptdata.in_visual_pinball_x_vpx_the_nvoffset_field" wrapText="true" />
+                                 </tooltip>
                               </Label>
-                              <Label fx:id="labelPupPackName" layoutX="136.0" layoutY="116.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="4">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="labelVbsTitle" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.vbs_file" GridPane.rowIndex="5">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="labelVbsFile" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="5">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.pup_pack_name" GridPane.rowIndex="4" />
+                              <Label fx:id="labelPupPackName" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                              <Label fx:id="labelVbsTitle" styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.vbs_file" GridPane.rowIndex="5" />
+                              <Label fx:id="labelVbsFile" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
                               <HBox fx:id="vbsSettingsBox" alignment="CENTER_RIGHT" GridPane.columnIndex="2" GridPane.rowIndex="5">
                                  <children>
                                     <Button mnemonicParsing="false" onAction="#onVbsSettings" styleClass="sm-button, sm-button-icon">
                                        <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
+                                          <FontIcon iconLiteral="mdi2c-cog" iconSize="16" styleClass="c-icon-white" />
                                        </graphic>
                                        <tooltip>
                                           <Tooltip text="%competitions.discord_competition_edit.server_settings" />
@@ -165,282 +125,119 @@
                                     </Button>
                                  </children>
                               </HBox>
-                                </children>
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                            </GridPane>
-                        <Label layoutX="10.0" layoutY="10.0" text="%tables.tables_sidebar_scriptdata.vpx_table_info" styleClass="c-text-white">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets bottom="12.0" top="24.0" />
-                           </VBox.margin>
-                        </Label>
-                        <GridPane hgap="6.0" vgap="3.0">
-                          <columnConstraints>
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="270.199951171875" minWidth="10.0" prefWidth="167.2000732421875" />
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="446.4000732421875" minWidth="10.0" prefWidth="441.6000244140625" />
-                              <ColumnConstraints hgrow="SOMETIMES" maxWidth="386.199951171875" minWidth="10.0" prefWidth="66.0" />
-                          </columnConstraints>
-                          <rowConstraints>
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints maxHeight="1.7976931348623157E308" minHeight="10.0" prefHeight="60.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="150.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="150.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" valignment="TOP" vgrow="SOMETIMES" />
-                          </rowConstraints>
-                           <children>
-                              <Label alignment="TOP_LEFT" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_name" GridPane.halignment="LEFT" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.author_website" GridPane.halignment="LEFT" GridPane.rowIndex="1" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.author_name" GridPane.halignment="LEFT" GridPane.rowIndex="2" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_blurb" GridPane.halignment="LEFT" GridPane.rowIndex="6" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label layoutX="10.0" layoutY="106.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_rules" GridPane.halignment="LEFT" GridPane.rowIndex="7" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="137.0" styleClass="sm-text" text="%tables.table_data.table_version" GridPane.halignment="LEFT" GridPane.rowIndex="3" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="168.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.author_email" GridPane.halignment="LEFT" GridPane.rowIndex="4" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="198.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.release_date" GridPane.halignment="LEFT" GridPane.rowIndex="5" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label alignment="TOP_LEFT" contentDisplay="TOP" layoutX="10.0" layoutY="228.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_description" GridPane.halignment="LEFT" GridPane.rowIndex="8" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="tableNameLabel" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.halignment="LEFT" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="authorWebsiteLabel" layoutX="178.0" layoutY="15.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.halignment="LEFT" GridPane.rowIndex="1" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="authorNameLabel" layoutX="178.0" layoutY="45.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.halignment="LEFT" GridPane.rowIndex="2" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="tableVersionLabel" layoutX="178.0" layoutY="137.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.halignment="LEFT" GridPane.rowIndex="3" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="authorEmailLabel" layoutX="178.0" layoutY="168.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.halignment="LEFT" GridPane.rowIndex="4" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label fx:id="releaseDateLabel" layoutX="178.0" layoutY="198.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.halignment="LEFT" GridPane.rowIndex="5" GridPane.valignment="TOP">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <TextArea fx:id="tableRulesLabel" editable="false" prefHeight="200.0" prefWidth="200.0" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="7">
-                                 <GridPane.margin>
-                                    <Insets right="6.0" />
-                                 </GridPane.margin>
-                              </TextArea>
-                              <TextArea fx:id="tableDescriptionLabel" editable="false" layoutX="178.0" layoutY="223.0" prefHeight="200.0" prefWidth="200.0" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="8">
-                                 <GridPane.margin>
-                                    <Insets right="6.0" />
-                                 </GridPane.margin>
-                              </TextArea>
-                              <VBox prefHeight="200.0" prefWidth="100.0" GridPane.columnIndex="2" GridPane.rowIndex="7">
-                                 <children>
-                                    <Button fx:id="openTableRulesBtn" mnemonicParsing="false" onAction="#onShowTableRules" styleClass="sm-button, sm-button-icon, external-component">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%tables.table_data_tab_scoredata.open_the_tables_folder_of_vpx" />
-                                       </tooltip>
-                                    </Button>
-                                 </children>
-                              </VBox>
-                              <VBox prefHeight="200.0" prefWidth="100.0" GridPane.columnIndex="2" GridPane.rowIndex="8">
-                                 <children>
-                                    <Button fx:id="openTableDescriptionBtn" mnemonicParsing="false" onAction="#onShowTableDescription" styleClass="sm-button, sm-button-icon, external-component">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%tables.table_data_tab_scoredata.open_the_tables_folder_of_vpx" />
-                                       </tooltip>
-                                    </Button>
-                                 </children>
-                              </VBox>
-                              <TextArea fx:id="tableBlurbLabel" editable="false" prefHeight="200.0" prefWidth="200.0" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="6">
-                                 <GridPane.margin>
-                                    <Insets right="6.0" />
-                                 </GridPane.margin>
-                              </TextArea>
-                              <Label alignment="TOP_LEFT" contentDisplay="TOP" layoutX="10.0" layoutY="424.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.screenshot" GridPane.rowIndex="9">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <VBox spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="9">
-                                 <children>
-                                    <Button fx:id="screenshotBtn" mnemonicParsing="false" onAction="#onScreenshot" styleClass="sm-button, sm-button-icon, c-text-white">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%tables.table_data_tab_scoredata.open_the_tables_folder_of_vpx" />
-                                       </tooltip>
-                                    </Button>
-                                    <Button fx:id="viewScreenshotBtn" mnemonicParsing="false" onAction="#onScreenshotView" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-eye" iconSize="18" />
-                                       </graphic>
-                                    </Button>
-                                 </children>
-                              </VBox>
-                              <VBox minHeight="200.0" styleClass="media-parent" GridPane.columnIndex="1" GridPane.rowIndex="9">
-                                 <GridPane.margin>
-                                    <Insets right="6.0" />
-                                 </GridPane.margin>
-                                 <children>
-                                    <ImageView fx:id="screenshotView" fitWidth="380.0" pickOnBounds="true" preserveRatio="true">
-                                       <VBox.margin>
-                                          <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
-                                       </VBox.margin>
-                                    </ImageView>
-                                 </children>
-                              </VBox>
                            </children>
                         </GridPane>
                      </children>
-                     <VBox.margin>
-                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                     </VBox.margin>
                   </VBox>
-                  </children>
-              </VBox>
+
+                  <!-- table info of the VPX file -->
+                  <VBox styleClass="sidebar-section">
+                     <children>
+                        <Label styleClass="sm-caption" text="%tables.tables_sidebar_scriptdata.vpx_table_info" />
+                        <GridPane styleClass="sm-fact-grid">
+                           <columnConstraints>
+                              <ColumnConstraints minWidth="160.0" prefWidth="160.0" />
+                              <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                           </columnConstraints>
+                           <children>
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.table_name" />
+                              <Label fx:id="tableNameLabel" styleClass="sm-text-bold" text="-" wrapText="true" GridPane.columnIndex="1" />
+                              <Label styleClass="sm-hint" text="%tables.table_data.table_version" GridPane.rowIndex="1" />
+                              <Label fx:id="tableVersionLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.release_date" GridPane.rowIndex="2" />
+                              <Label fx:id="releaseDateLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.author_name" GridPane.rowIndex="3" />
+                              <Label fx:id="authorNameLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.author_email" GridPane.rowIndex="4" />
+                              <Label fx:id="authorEmailLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.author_website" GridPane.rowIndex="5" />
+                              <Label fx:id="authorWebsiteLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                           </children>
+                        </GridPane>
+                     </children>
+                  </VBox>
+
+                  <VBox styleClass="sidebar-section">
+                     <children>
+                        <Label styleClass="sm-caption" text="%tables.tables_sidebar_scriptdata.table_blurb" />
+                        <TextArea fx:id="tableBlurbLabel" editable="false" prefHeight="90.0" wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <VBox styleClass="sidebar-section">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-caption" text="%tables.tables_sidebar_scriptdata.table_rules" HBox.hgrow="ALWAYS" />
+                              <Button fx:id="openTableRulesBtn" mnemonicParsing="false" onAction="#onShowTableRules" styleClass="sm-button, sm-button-icon, external-component">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="16" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%tables.tables_sidebar_scriptdata.show_in_dialog" />
+                                 </tooltip>
+                              </Button>
+                           </children>
+                        </HBox>
+                        <TextArea fx:id="tableRulesLabel" editable="false" prefHeight="160.0" wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <VBox styleClass="sidebar-section">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-caption" text="%tables.tables_sidebar_scriptdata.table_description" HBox.hgrow="ALWAYS" />
+                              <Button fx:id="openTableDescriptionBtn" mnemonicParsing="false" onAction="#onShowTableDescription" styleClass="sm-button, sm-button-icon, external-component">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="16" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%tables.tables_sidebar_scriptdata.show_in_dialog" />
+                                 </tooltip>
+                              </Button>
+                           </children>
+                        </HBox>
+                        <TextArea fx:id="tableDescriptionLabel" editable="false" prefHeight="160.0" wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <VBox styleClass="sidebar-section">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-caption" text="%tables.tables_sidebar_scriptdata.screenshot" HBox.hgrow="ALWAYS" />
+                              <Button fx:id="screenshotBtn" mnemonicParsing="false" onAction="#onScreenshot" styleClass="sm-button, sm-button-icon">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2r-refresh" iconSize="16" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%tables.tables_sidebar_scriptdata.reload_screenshot" />
+                                 </tooltip>
+                              </Button>
+                              <Button fx:id="viewScreenshotBtn" mnemonicParsing="false" onAction="#onScreenshotView" styleClass="sm-button, sm-button-icon">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2e-eye-outline" iconSize="16" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%dialog.table_screenshot" />
+                                 </tooltip>
+                              </Button>
+                           </children>
+                        </HBox>
+                        <StackPane minHeight="200.0" styleClass="sm-inset">
+                           <children>
+                              <ImageView fx:id="screenshotView" fitWidth="540.0" pickOnBounds="true" preserveRatio="true" />
+                           </children>
+                           <padding>
+                              <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
+                           </padding>
+                        </StackPane>
+                     </children>
+                  </VBox>
+               </children>
+            </VBox>
          </content>
       </ScrollPane>
-    </center>
-   <top>
-      <ToolBar BorderPane.alignment="CENTER" styleClass="floating-toolbar, floating-toolbar-transparent">
-         <items>
-            <Button fx:id="uploadVbsBtn" mnemonicParsing="false" onAction="#onVbsUpload" text="%backups.backup_upload.upload" styleClass="sm-button">
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
-               </graphic>
-            </Button>
-            <Separator orientation="VERTICAL" />
-            <SplitMenuButton fx:id="editBtn" mnemonicParsing="false" onAction="#onEdit" text="%tables.tables_sidebar_scriptdata.edit_script" styleClass="sm-button">
-              <items>
-                <MenuItem fx:id="editInternalBtn" mnemonicParsing="false" onAction="#onEditInternal" text="%tables.tables_sidebar_scriptdata.edit_script_internal_editor">
-                     <graphic>
-                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" />
-                     </graphic>
-                  </MenuItem>
-              </items>
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%tables.tables_sidebar_highscores.open_the_table_script_for_the_selected_table" />
-               </tooltip>
-            </SplitMenuButton>
-            <Label>
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <tooltip>
-                  <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_scriptdata.make_sure_that_you_have_linked_a_text" wrapText="true" />
-               </tooltip>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-               </graphic>
-            </Label>
-            <Separator orientation="VERTICAL" />
-            <SplitMenuButton fx:id="scanBtn" mnemonicParsing="false" onAction="#onScan" text="%tables.tables_sidebar_highscores.scan" styleClass="sm-button, c-text-white">
-              <items>
-                <MenuItem mnemonicParsing="false" onAction="#onScanAll" text="%tables.tables_overview.scan_all">
-                     <graphic>
-                        <FontIcon styleClass="c-fill-white, c-icon-white" iconLiteral="mdi2m-map-search">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </FontIcon>
-                     </graphic>
-                  </MenuItem>
-              </items>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-map-search-outline" iconSize="18" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%tables.tables_sidebar_highscores.open_the_table_script_for_the_selected_table" />
-               </tooltip>
-               <font>
-                  <Font size="14.0" />
-               </font>
-            </SplitMenuButton>
-            <Separator orientation="VERTICAL" />
-            <Button fx:id="vpSaveEditBtn" layoutX="136.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVPSaveEdit" styleClass="sm-button, external-component, c-text-white" text="%tables.tables_sidebar_highscores.vpreg_stg">
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%tables.tables_sidebar_highscores.open_the_table_script_for_the_selected_table" />
-               </tooltip>
-            </Button>
-         </items>
-      </ToolBar>
-   </top>
-   <padding>
-      <Insets left="1.0" right="1.0" />
-   </padding>
-   <styleClass>
-      <String fx:value="accordion-container" />
-      <String fx:value="base-component" />
-   </styleClass>
+   </center>
 </BorderPane>
