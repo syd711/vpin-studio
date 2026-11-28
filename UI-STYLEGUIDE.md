@@ -453,6 +453,24 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `-c-disabled`). Field labels inside are 12px `-c-subtle`, values `sm-text`.
   Missing media = dashed `sm-inset, designer-empty-state` box with icon, `sm-hint` text and an `sm-button-small` action.
 
+### Preference pages (`preferences/preference-*.fxml`, `mania/mania-*-settings.fxml`)
+- The page is loaded into `preferencesMain` of `scene-preferences.fxml` / `mania/scene-mania-preferences.fxml`, a 900px
+  `sm-tile, sm-tile-bordered` wrapper next to the `pref-nav` navigation.
+- Page = `sm-transparent-scroll` ScrollPane (`fitToWidth`) → VBox `pref-page` (`fx:id="preferenceList"`, prefWidth 850,
+  spacing 14, padding 24) with a `preference-title` (20px bold, the preference group) and one **card per section**.
+- Card = VBox `sm-tile` (drawn as a panel inside the wrapper), spacing 6, padding `14 16 14 16`. The first row is the
+  `preference-subtitle` (16px bold, no margin), then `preference-description` lines (14px `-c-muted`) and the controls.
+  A container that is shown / hidden by the controller (`fx:id`) is the card itself, never wrapped in another card;
+  content added in Java goes into the card (`PinVolPreferencesController#pinVolSettingsCard`).
+- Check box options: `preference-checkbox` (12 above) + `checkbox-description` below it (12px `-c-subtle`, indented 28
+  like `sm-checkbox-hint`). Form rows: `sm-text` / `preference-label` labels in a GridPane, help icons 16px
+  `c-icon-muted` with a tooltip, links `sm-link`, toolbars in a card `floating-toolbar, floating-toolbar-transparent`.
+- Buttons: `sm-button`, open-folder / program / file buttons with their color class, destructive ones
+  `sm-danger-button` (no extra color class on the button or its icon); errors are `sm-alert` / `sm-field-error`;
+  notes in an `sm-inset` box; a warning line (e.g. "restart needed") is a `c-text-warn` label.
+- No `<Font>` elements for 14px (the default), no `layoutX` / `layoutY`, no `default-text` / `default-headline` /
+  `info-container` / `c-text-danger` classes (use `sm-text`, `sm-text-bold`, `sm-inset`, `sm-danger-button`).
+
 ### Upload dialogs (`tables/dialogs/dialog-table-upload.fxml`)
 - Numbered `sm-caption` sections ("1 · FILE", "2 · WHAT SHOULD HAPPEN?"). The file section is one `sm-tile, sm-tile-bordered`:
   `sm-small` field labels above emulator combo / file field (`sm-mono`) / `sm-button` "Choose file…"; a one-row

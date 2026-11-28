@@ -18,21 +18,21 @@
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.VRPreferencesController">
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" hmin="800.0" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" fitToWidth="true" hbarPolicy="NEVER" hmin="800.0" BorderPane.alignment="CENTER">
          <content>
 
-            <VBox fx:id="preferenceList" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="subpanel">
+            <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page">
                <children>
-                  <Label styleClass="preference-title, c-text-white" text="%pref.inputs.vpin_studio_frontend_preferences" wrapText="true" />
-                  <VBox prefWidth="200.0" styleClass="info-container">
+                  <Label styleClass="preference-title" text="%pref.inputs.vpin_studio_frontend_preferences" wrapText="true" />
+                  <VBox prefWidth="200.0" styleClass="sm-inset">
                      <children>
-                        <Label styleClass="default-headline" text="%pref.vpxz.this_feature_is_still_in_an_experimental_state" wrapText="true" />
-                        <Label styleClass="default-text" text="%pref.vr.for_details_on_how_to_setup_vr_support" wrapText="true">
+                        <Label styleClass="sm-text-bold" text="%pref.vpxz.this_feature_is_still_in_an_experimental_state" wrapText="true" />
+                        <Label styleClass="sm-text" text="%pref.vr.for_details_on_how_to_setup_vr_support" wrapText="true">
                            <VBox.margin>
                               <Insets top="12.0" />
                            </VBox.margin>
                         </Label>
-                        <Hyperlink onAction="#onDocumentationLink" text="https://github.com/syd711/vpin-studio/wiki/VR-Support">
+                        <Hyperlink styleClass="sm-link" onAction="#onDocumentationLink" text="https://github.com/syd711/vpin-studio/wiki/VR-Support">
                            <VBox.margin>
                               <Insets left="-4.0" />
                            </VBox.margin>
@@ -45,109 +45,103 @@
                         <Insets top="24.0" />
                      </VBox.margin>
                   </VBox>
-                  <Label styleClass="preference-subtitle" text="%pref.vr.vr_settings" wrapText="true">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
-                  </Label>
-                  <Label layoutX="34.0" layoutY="321.0" styleClass="preference-description, c-text-white" text="%pref.vr.this_section_configures_the_vr_support_via_vpin" wrapText="true">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
-                  </Label>
-                  <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" styleClass="default-text" text="%pref.vr.vr_support_enabled">
-                     <VBox.margin>
-                        <Insets top="24.0" />
-                     </VBox.margin>
-                  </CheckBox>
-                  <Label layoutX="34.0" layoutY="66.0" styleClass="preference-subtitle" text="%pref.vr.vr_mode_files" wrapText="true">
-                     <VBox.margin>
-                        <Insets top="24.0" />
-                     </VBox.margin>
-                  </Label>
-                  <Label layoutX="34.0" layoutY="105.0" styleClass="preference-description, c-text-white" text="%pref.vr.choose_which_files_should_be_replaced_when_the" wrapText="true" />
-                  <Label layoutX="34.0" layoutY="234.0" styleClass="preference-description, c-text-white" text="%pref.vr.the_files_are_located_in_the_installation_folder_and_will_be_copied" wrapText="true" />
-                  <GridPane hgap="3.0" vgap="3.0">
-                    <columnConstraints>
-                      <ColumnConstraints hgrow="SOMETIMES" />
-                        <ColumnConstraints hgrow="SOMETIMES" maxWidth="6.0" minWidth="6.0" prefWidth="6.0" />
-                      <ColumnConstraints hgrow="SOMETIMES" />
-                        <ColumnConstraints hgrow="SOMETIMES" />
-                    </columnConstraints>
-                    <rowConstraints>
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                    </rowConstraints>
-                     <VBox.margin>
-                        <Insets top="12.0" />
-                     </VBox.margin>
+                  <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
-                        <Label styleClass="default-text" text="%pref.vr.dmddevice_ini_vr" wrapText="true" GridPane.rowIndex="1" />
-                        <HBox alignment="CENTER_LEFT" prefHeight="100.0" prefWidth="200.0" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="1">
-                           <children>
-                              <Button mnemonicParsing="false" onAction="#onDMDDeviceIniUpload" text="%pref.vr.upload" styleClass="sm-button">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
-                                 </graphic>
-                              </Button>
-                              <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onEditDmdDeviceIni" text="%competitions.competitions_discord.edit" styleClass="sm-button, c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
-                                 </graphic>
-                              </Button>
-                           </children>
-                        </HBox>
-                        <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%pref.vr.vpinballx_ini_vr" wrapText="true" GridPane.rowIndex="3" />
-                        <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="3">
-                           <children>
-                              <Button mnemonicParsing="false" onAction="#onVPinballXIniUpload" text="%pref.vr.upload" styleClass="sm-button">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
-                                 </graphic>
-                              </Button>
-                              <Button fx:id="editBtn1" mnemonicParsing="false" onAction="#onEditVPinballXIni" text="%competitions.competitions_discord.edit" styleClass="sm-button, c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
-                                 </graphic>
-                              </Button>
-                           </children>
-                        </HBox>
-                        <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%pref.vr.dmddevice_ini_original" wrapText="true" GridPane.rowIndex="2" />
-                        <Label layoutX="10.0" layoutY="83.0" styleClass="default-text" text="%pref.vr.vpinballx_ini_original" wrapText="true" GridPane.rowIndex="4" />
-                        <Label layoutX="10.0" layoutY="49.0" styleClass="default-text" text="%cards.highscore_cards.emulator" wrapText="true" />
-                        <ComboBox fx:id="emulatorCombo" prefHeight="30.0" prefWidth="284.0" GridPane.columnIndex="2" />
-                        <Label fx:id="dmdDeviceIniText" layoutX="10.0" layoutY="49.0" styleClass="default-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="2" />
-                        <Label fx:id="dmdDeviceIniTextVr" layoutX="175.0" layoutY="83.0" styleClass="default-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="1" />
-                        <Label fx:id="vPinballXIniTextVr" layoutX="175.0" layoutY="49.0" styleClass="default-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="3" />
-                        <Label fx:id="vPinballXIniText" layoutX="175.0" layoutY="116.0" styleClass="default-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="4" />
+                        <Label styleClass="preference-subtitle" text="%pref.vr.vr_settings" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.vr.this_section_configures_the_vr_support_via_vpin" wrapText="true" />
+                        <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vr.vr_support_enabled">
+                           <VBox.margin>
+                              <Insets top="24.0" />
+                           </VBox.margin>
+                        </CheckBox>
                      </children>
-                  </GridPane>
-                  <Label layoutX="34.0" layoutY="195.0" styleClass="preference-subtitle" text="%pref.vr.vr_mode_switch" wrapText="true" />
-                  <Label layoutX="34.0" layoutY="234.0" styleClass="preference-description, c-text-white" text="%pref.vr.the_vr_mode_can_also_be_toggled_via" wrapText="true" />
-                  <Button fx:id="recordBtn" mnemonicParsing="false" onAction="#onButtonRecord" text="%pref.inputs.configure_controller_inputs" styleClass="sm-button, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <VBox.margin>
-                        <Insets top="6.0" />
-                     </VBox.margin>
-                  </Button>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.vr.vr_mode_files" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.vr.choose_which_files_should_be_replaced_when_the" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.vr.the_files_are_located_in_the_installation_folder_and_will_be_copied" wrapText="true" />
+                        <GridPane hgap="3.0" vgap="3.0">
+                          <columnConstraints>
+                            <ColumnConstraints hgrow="SOMETIMES" />
+                              <ColumnConstraints hgrow="SOMETIMES" maxWidth="6.0" minWidth="6.0" prefWidth="6.0" />
+                            <ColumnConstraints hgrow="SOMETIMES" />
+                              <ColumnConstraints hgrow="SOMETIMES" />
+                          </columnConstraints>
+                          <rowConstraints>
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                          </rowConstraints>
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                           <children>
+                              <Label styleClass="sm-text" text="%pref.vr.dmddevice_ini_vr" wrapText="true" GridPane.rowIndex="1" />
+                              <HBox alignment="CENTER_LEFT" prefHeight="100.0" prefWidth="200.0" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="1">
+                                 <children>
+                                    <Button mnemonicParsing="false" onAction="#onDMDDeviceIniUpload" text="%pref.vr.upload" styleClass="sm-button">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
+                                       </graphic>
+                                    </Button>
+                                    <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onEditDmdDeviceIni" text="%competitions.competitions_discord.edit" styleClass="sm-button">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
+                                       </graphic>
+                                    </Button>
+                                 </children>
+                              </HBox>
+                              <Label styleClass="sm-text" text="%pref.vr.vpinballx_ini_vr" wrapText="true" GridPane.rowIndex="3" />
+                              <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="3">
+                                 <children>
+                                    <Button mnemonicParsing="false" onAction="#onVPinballXIniUpload" text="%pref.vr.upload" styleClass="sm-button">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
+                                       </graphic>
+                                    </Button>
+                                    <Button fx:id="editBtn1" mnemonicParsing="false" onAction="#onEditVPinballXIni" text="%competitions.competitions_discord.edit" styleClass="sm-button">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
+                                       </graphic>
+                                    </Button>
+                                 </children>
+                              </HBox>
+                              <Label styleClass="sm-text" text="%pref.vr.dmddevice_ini_original" wrapText="true" GridPane.rowIndex="2" />
+                              <Label styleClass="sm-text" text="%pref.vr.vpinballx_ini_original" wrapText="true" GridPane.rowIndex="4" />
+                              <Label styleClass="sm-text" text="%cards.highscore_cards.emulator" wrapText="true" />
+                              <ComboBox fx:id="emulatorCombo" prefHeight="30.0" prefWidth="284.0" GridPane.columnIndex="2" />
+                              <Label fx:id="dmdDeviceIniText" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="2" />
+                              <Label fx:id="dmdDeviceIniTextVr" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="1" />
+                              <Label fx:id="vPinballXIniTextVr" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="3" />
+                              <Label fx:id="vPinballXIniText" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="4" />
+                           </children>
+                        </GridPane>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.vr.vr_mode_switch" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.vr.the_vr_mode_can_also_be_toggled_via" wrapText="true" />
+                        <Button fx:id="recordBtn" mnemonicParsing="false" onAction="#onButtonRecord" text="%pref.inputs.configure_controller_inputs" styleClass="sm-button">
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </Button>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
                </children>
                <padding>
                   <Insets bottom="48.0" left="24.0" right="24.0" top="24.0" />

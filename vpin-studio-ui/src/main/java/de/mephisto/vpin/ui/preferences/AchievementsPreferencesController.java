@@ -249,7 +249,7 @@ public class AchievementsPreferencesController implements Initializable {
             });
             boolean linked = data.linkedPlayerIds().contains(p.getId());
             Label mania = new Label(linked ? Messages.get("pref.achievements.linked") : Messages.get("pref.achievements.not_linked"));
-            mania.setStyle("-fx-text-fill: " + (linked ? ThemeColors.OK : ThemeColors.MUTED) + "; -fx-font-size: 13px;");
+            mania.setStyle("-fx-text-fill: " + (linked ? ThemeColors.OK : ThemeColors.MUTED) + "; -fx-font-size: 12px;");
             row.getChildren().addAll(tracked, mania);
             playersBox.getChildren().add(row);
           }

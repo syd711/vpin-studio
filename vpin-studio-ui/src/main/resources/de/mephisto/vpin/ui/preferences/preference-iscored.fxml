@@ -17,83 +17,74 @@
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.IScoredPreferencesController">
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
 
-      <VBox maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="subpanel" BorderPane.alignment="TOP_LEFT">
+      <VBox spacing="14.0" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label styleClass="preference-title, c-text-white" text="%pref.backglass.3rd_party_preferences" wrapText="true" />
-            <Label layoutX="34.0" layoutY="66.0" styleClass="preference-subtitle" text="%pref.iscored.iscored_game_rooms" wrapText="true" />
-            <Label layoutX="34.0" layoutY="128.0" styleClass="preference-description, c-text-white" text="%pref.iscored.iscored_game_rooms_used_for_competitions_can_be" wrapText="true">
-               <VBox.margin>
-                  <Insets bottom="24.0" top="12.0" />
-               </VBox.margin>
-            </Label>
-            <VBox>
+            <Label styleClass="preference-title" text="%pref.backglass.3rd_party_preferences" wrapText="true" />
+            <VBox spacing="6.0" styleClass="sm-tile">
                <children>
-                  <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" styleClass="default-text" text="%pref.iscored.iscored_integration_enabled">
+                  <Label styleClass="preference-subtitle" text="%pref.iscored.iscored_game_rooms" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.iscored.iscored_game_rooms_used_for_competitions_can_be" wrapText="true">
                      <VBox.margin>
-                        <Insets />
+                        <Insets bottom="24.0" top="12.0" />
                      </VBox.margin>
-                  </CheckBox>
-                  <Label styleClass="checkbox-description, c-text-white" text="%pref.iscored.enable_the_iscored_integration_to_subscribe_to_game" wrapText="true" />
+                  </Label>
+                  <VBox>
+                     <children>
+                        <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.iscored.iscored_integration_enabled" />
+                        <Label styleClass="checkbox-description" text="%pref.iscored.enable_the_iscored_integration_to_subscribe_to_game" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox fx:id="enabledBox">
+                     <children>
+                        <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent">
+                          <items>
+                              <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon">
+                                  <graphic>
+                                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
+                                  </graphic>
+                                  <tooltip>
+                                      <Tooltip text="%pref.iscored.reload_all_webhook_sets" />
+                                  </tooltip>
+                              </Button>
+                              <Separator orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
+                              <Button mnemonicParsing="false" onAction="#onAdd" text="%competitions.competitions_discord.add" styleClass="sm-button">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-plus-circle-outline" iconSize="18" />
+                                 </graphic>
+                              </Button>
+                            <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onEdit" text="%competitions.competitions_discord.edit" styleClass="sm-button">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
+                                 </graphic>
+                              </Button>
+                              <Separator orientation="VERTICAL" prefWidth="12.0" />
+                              <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" text="%backups.backups.delete" styleClass="sm-danger-button">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-error" iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                                 </graphic>
+                              </Button>
+                          </items>
+                        </ToolBar>
+                        <TableView fx:id="tableView" prefWidth="750.0" styleClass="base-component">
+                          <columns>
+                              <TableColumn fx:id="syncColumn" prefWidth="118.40002059936523" style="-fx-alignment: BASELINE_CENTER;" text="%pref.iscored.sync_enabled" />
+                            <TableColumn fx:id="nameColumn" prefWidth="390.0" style="-fx-alignment: BASELINE_LEFT;" text="%pref.iscored.game_room_url" />
+                              <TableColumn fx:id="readApiColumn" prefWidth="100.0" style="-fx-alignment: BASELINE_CENTER;" text="%pref.iscored.read_api" />
+                              <TableColumn fx:id="scoreApiColumn" prefWidth="100.0" style="-fx-alignment: BASELINE_CENTER;" text="%pref.iscored.scoring_api" />
+                          </columns>
+                        </TableView>
+                     </children>
+                     <VBox.margin>
+                        <Insets top="12.0" />
+                     </VBox.margin>
+                  </VBox>
                </children>
-            </VBox>
-            <VBox fx:id="enabledBox">
-               <children>
-                  <ToolBar styleClass="floating-toolbar">
-                    <items>
-                        <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
-                            <font>
-                                <Font size="14.0" />
-                            </font>
-                            <graphic>
-                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
-                            </graphic>
-                            <tooltip>
-                                <Tooltip text="%pref.iscored.reload_all_webhook_sets" />
-                            </tooltip>
-                        </Button>
-                        <Separator orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
-                        <Button layoutX="235.0" layoutY="10.0" mnemonicParsing="false" onAction="#onAdd" text="%competitions.competitions_discord.add" styleClass="sm-button, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-plus-circle-outline" iconSize="18" />
-                           </graphic>
-                        </Button>
-                      <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onEdit" text="%competitions.competitions_discord.edit" styleClass="sm-button, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
-                           </graphic>
-                        </Button>
-                        <Separator orientation="VERTICAL" prefWidth="12.0" />
-                        <Button fx:id="deleteBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDelete" text="%backups.backups.delete" styleClass="sm-danger-button, c-text-danger">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" />
-                           </graphic>
-                        </Button>
-                    </items>
-                  </ToolBar>
-                  <TableView fx:id="tableView" prefWidth="750.0" styleClass="base-component">
-                    <columns>
-                        <TableColumn fx:id="syncColumn" prefWidth="118.40002059936523" style="-fx-alignment: BASELINE_CENTER;" text="%pref.iscored.sync_enabled" />
-                      <TableColumn fx:id="nameColumn" prefWidth="390.0" style="-fx-alignment: BASELINE_LEFT;" text="%pref.iscored.game_room_url" />
-                        <TableColumn fx:id="readApiColumn" prefWidth="100.0" style="-fx-alignment: BASELINE_CENTER;" text="%pref.iscored.read_api" />
-                        <TableColumn fx:id="scoreApiColumn" prefWidth="100.0" style="-fx-alignment: BASELINE_CENTER;" text="%pref.iscored.scoring_api" />
-                    </columns>
-                  </TableView>
-               </children>
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
             </VBox>
          </children>
          <padding>

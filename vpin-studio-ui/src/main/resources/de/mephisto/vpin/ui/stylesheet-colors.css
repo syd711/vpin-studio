@@ -215,6 +215,7 @@
 .c-text-muted { -fx-text-fill: -c-muted; }
 .c-text-orange-named { -fx-text-fill: -c-orange-named; }
 .c-text-warm-gray { -fx-text-fill: -c-warm-gray; }
+.c-text-warn { -fx-text-fill: -c-warn; }
 .c-text-white { -fx-text-fill: -c-white; }
 .c-icon-danger { -fx-icon-color: -c-danger; }
 .c-icon-disabled { -fx-icon-color: -c-disabled; }

@@ -5,18 +5,17 @@
   -fx-background-radius: 2px;
 }
 
+/* check box of a preference card, its description below = sm-small aligned with the label (like sm-checkbox-hint) */
 .preference-checkbox {
-    -fx-padding: 18 0 0 0;
-    -fx-font-color: -c-white;
-    -fx-font-size : 14px;
+    -fx-padding: 12 0 0 0;
+    -fx-text-fill: -c-white;
+    -fx-font-size: 14px;
 }
 
-
 .checkbox-description {
-    -fx-font-color: -fx-font-2;
-    -fx-text-fill: -fx-font-2;
-    -fx-font-size : 15px;
-    -fx-padding: 0 0 0 26;
+    -fx-text-fill: -c-subtle;
+    -fx-font-size: 12px;
+    -fx-padding: 0 0 0 28;
 }
 
 /* check boxes: dark box with border, white check mark */

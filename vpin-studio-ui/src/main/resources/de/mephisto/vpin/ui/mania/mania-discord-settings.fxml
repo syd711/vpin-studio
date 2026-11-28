@@ -13,98 +13,78 @@
 
 <BorderPane stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.mania.ManiaDiscordSettingsController">
    <center>
-      <ScrollPane hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
-            <VBox maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0">
+            <VBox spacing="14.0" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page">
                <children>
-                  <Label styleClass="preference-title, c-text-white" text="%mania.mania_discord_settings.title" />
-                  <Label styleClass="preference-subtitle" text="%mania.mania_discord_settings.discord_settings">
-                     <VBox.margin>
-                        <Insets bottom="12.0" />
-                     </VBox.margin>
-                  </Label>
-                  <VBox fx:id="discordNotLinkedInfo" managed="false" styleClass="info-container" visible="false">
+                  <Label styleClass="preference-title" text="%mania.mania_discord_settings.title" />
+                  <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
-                        <Label text="%mania.mania_discord_settings.discord_not_linked" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Button mnemonicParsing="false" onAction="#onOpenManiaSettings" text="%mania.mania_discord_settings.open_vpin_mania_settings" styleClass="sm-button, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
-                           </graphic>
-                           <VBox.margin>
-                              <Insets top="8.0" />
-                           </VBox.margin>
-                        </Button>
-                     </children>
-                     <padding>
-                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                     </padding>
-                     <VBox.margin>
-                        <Insets bottom="12.0" />
-                     </VBox.margin>
-                  </VBox>
-                  <VBox fx:id="discordSettingsBox" disable="true">
-                     <children>
-                        <CheckBox fx:id="shareDiscordActivityCheckbox" mnemonicParsing="false" text="%mania.mania_discord_settings.share_my_activity">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <Label styleClass="checkbox-description, c-text-white" text="%mania.mania_discord_settings.the_table_you_are_playing_is_sent_to_vpin_mania" />
-                        <Label styleClass="checkbox-description, c-text-white" text="%mania.mania_discord_settings.the_vpin_mania_discord_bot_posts_it_on" />
-                        <CheckBox fx:id="participateInDiscordChallengesCheckbox" mnemonicParsing="false" text="%mania.mania_discord_settings.participate_in_discord_challenges">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </CheckBox>
-                        <Label styleClass="checkbox-description, c-text-white" text="%mania.mania_discord_settings.participate_in_discord_challenges_description" />
-                        <Label styleClass="checkbox-description, c-text-white" text="%mania.mania_discord_settings.participate_in_discord_challenges_description2" />
-                        <CheckBox fx:id="challengeResetHighscoresCheckbox" mnemonicParsing="false" text="%mania.mania_discord_settings.reset_challenge_highscores">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </CheckBox>
-                        <Label styleClass="checkbox-description, c-text-white" text="%mania.mania_discord_settings.reset_challenge_highscores_description" />
-                        <Label styleClass="checkbox-description, c-text-white" text="%mania.mania_discord_settings.reset_challenge_highscores_description2" />
-                        <CheckBox fx:id="challengeBadgeCheckbox" mnemonicParsing="false" text="%mania.mania_discord_settings.apply_challenge_badge">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </CheckBox>
-                        <Label styleClass="checkbox-description, c-text-white" text="%mania.mania_discord_settings.apply_challenge_badge_description" />
-                        <Label styleClass="checkbox-description, c-text-white" text="%mania.mania_discord_settings.apply_challenge_badge_description2" />
-                        <VBox spacing="3.0">
+                        <Label styleClass="preference-subtitle" text="%mania.mania_discord_settings.discord_settings" />
+                        <VBox fx:id="discordNotLinkedInfo" managed="false" styleClass="sm-inset" visible="false">
                            <children>
-                              <Button fx:id="addDiscordBotBtn" mnemonicParsing="false" onAction="#onAddDiscordBot" text="%mania.mania_discord_settings.add_bot_to_discord_server" styleClass="sm-button, c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
+                              <Label text="%mania.mania_discord_settings.discord_not_linked" styleClass="c-text-white" wrapText="true" />
+                              <Button mnemonicParsing="false" onAction="#onOpenManiaSettings" text="%mania.mania_discord_settings.open_vpin_mania_settings" styleClass="sm-button">
                                  <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi-discord" iconSize="18" />
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
                                  </graphic>
+                                 <VBox.margin>
+                                    <Insets top="8.0" />
+                                 </VBox.margin>
                               </Button>
-                              <Label styleClass="preference-description, c-text-white" text="%mania.mania_discord_settings.add_bot_to_discord_server_description" />
                            </children>
+                           <padding>
+                              <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                           </padding>
                            <VBox.margin>
-                              <Insets top="24.0" />
+                              <Insets bottom="12.0" />
                            </VBox.margin>
                         </VBox>
+                        <VBox fx:id="discordSettingsBox" disable="true">
+                           <children>
+                              <CheckBox styleClass="sm-text" fx:id="shareDiscordActivityCheckbox" mnemonicParsing="false" text="%mania.mania_discord_settings.share_my_activity" />
+                              <Label styleClass="checkbox-description" text="%mania.mania_discord_settings.the_table_you_are_playing_is_sent_to_vpin_mania" />
+                              <Label styleClass="checkbox-description" text="%mania.mania_discord_settings.the_vpin_mania_discord_bot_posts_it_on" />
+                              <CheckBox styleClass="sm-text" fx:id="participateInDiscordChallengesCheckbox" mnemonicParsing="false" text="%mania.mania_discord_settings.participate_in_discord_challenges">
+                                 <VBox.margin>
+                                    <Insets top="12.0" />
+                                 </VBox.margin>
+                              </CheckBox>
+                              <Label styleClass="checkbox-description" text="%mania.mania_discord_settings.participate_in_discord_challenges_description" />
+                              <Label styleClass="checkbox-description" text="%mania.mania_discord_settings.participate_in_discord_challenges_description2" />
+                              <CheckBox styleClass="sm-text" fx:id="challengeResetHighscoresCheckbox" mnemonicParsing="false" text="%mania.mania_discord_settings.reset_challenge_highscores">
+                                 <VBox.margin>
+                                    <Insets top="12.0" />
+                                 </VBox.margin>
+                              </CheckBox>
+                              <Label styleClass="checkbox-description" text="%mania.mania_discord_settings.reset_challenge_highscores_description" />
+                              <Label styleClass="checkbox-description" text="%mania.mania_discord_settings.reset_challenge_highscores_description2" />
+                              <CheckBox styleClass="sm-text" fx:id="challengeBadgeCheckbox" mnemonicParsing="false" text="%mania.mania_discord_settings.apply_challenge_badge">
+                                 <VBox.margin>
+                                    <Insets top="12.0" />
+                                 </VBox.margin>
+                              </CheckBox>
+                              <Label styleClass="checkbox-description" text="%mania.mania_discord_settings.apply_challenge_badge_description" />
+                              <Label styleClass="checkbox-description" text="%mania.mania_discord_settings.apply_challenge_badge_description2" />
+                              <VBox spacing="3.0">
+                                 <children>
+                                    <Button fx:id="addDiscordBotBtn" mnemonicParsing="false" onAction="#onAddDiscordBot" text="%mania.mania_discord_settings.add_bot_to_discord_server" styleClass="sm-button">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi-discord" iconSize="18" />
+                                       </graphic>
+                                    </Button>
+                                    <Label styleClass="preference-description" text="%mania.mania_discord_settings.add_bot_to_discord_server_description" />
+                                 </children>
+                                 <VBox.margin>
+                                    <Insets top="24.0" />
+                                 </VBox.margin>
+                              </VBox>
+                           </children>
+                        </VBox>
                      </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
                   </VBox>
                </children>
                <padding>

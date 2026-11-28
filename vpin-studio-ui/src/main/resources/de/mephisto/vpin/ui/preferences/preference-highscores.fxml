@@ -16,89 +16,77 @@
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.HighscorePreferencesController">
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
 
-      <VBox fx:id="preferenceList" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="subpanel" BorderPane.alignment="TOP_LEFT">
+      <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label styleClass="preference-title, c-text-white" text="%pref.highscore_cards.highscore_preferences" wrapText="true" />
-            <Label layoutX="34.0" layoutY="66.0" styleClass="preference-subtitle" text="%pref.highscores.highscore_settings" wrapText="true">
-               <VBox.margin>
-                  <Insets top="24.0" />
-               </VBox.margin>
-            </Label>
-            <GridPane hgap="6.0" vgap="3.0">
-              <columnConstraints>
-                <ColumnConstraints hgrow="ALWAYS" />
-              </columnConstraints>
-              <rowConstraints>
-                  <RowConstraints valignment="TOP" vgrow="SOMETIMES" />
-                        <RowConstraints valignment="TOP" vgrow="SOMETIMES" />
-              </rowConstraints>
+            <Label styleClass="preference-title" text="%pref.highscore_cards.highscore_preferences" wrapText="true" />
+            <VBox spacing="6.0" styleClass="sm-tile">
                <children>
-                  <HBox alignment="CENTER_LEFT">
+                  <Label styleClass="preference-subtitle" text="%pref.highscores.highscore_settings" wrapText="true" />
+                  <GridPane hgap="6.0" vgap="3.0">
+                    <columnConstraints>
+                      <ColumnConstraints hgrow="ALWAYS" />
+                    </columnConstraints>
+                    <rowConstraints>
+                        <RowConstraints valignment="TOP" vgrow="SOMETIMES" />
+                              <RowConstraints valignment="TOP" vgrow="SOMETIMES" />
+                    </rowConstraints>
                      <children>
-                        <VBox>
+                        <HBox alignment="CENTER_LEFT">
                            <children>
-                              <CheckBox fx:id="filterCheckbox" mnemonicParsing="false" text="%pref.highscores.filter_highscores_events_and_dashboard_by_the_list" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </CheckBox>
-                              <Label styleClass="checkbox-description, c-text-white" text="%pref.highscores.if_enabled_only_highscores_will_be_processed_where_of_the_players" wrapText="true" />
+                              <VBox>
+                                 <children>
+                                    <CheckBox fx:id="filterCheckbox" mnemonicParsing="false" text="%pref.highscores.filter_highscores_events_and_dashboard_by_the_list" styleClass="sm-text" />
+                                    <Label styleClass="checkbox-description" text="%pref.highscores.if_enabled_only_highscores_will_be_processed_where_of_the_players" wrapText="true" />
+                                 </children>
+                              </VBox>
                            </children>
-                           <HBox.margin>
-                              <Insets />
-                           </HBox.margin>
-                        </VBox>
+                        </HBox>
+                              <VBox fx:id="monitorSection" GridPane.rowIndex="1">
+                                 <children>
+                                    <CheckBox fx:id="monitorCheckbox" mnemonicParsing="false" text="%pref.highscores.enable_highscore_monitor_that_monitors_all_highscore_files" styleClass="sm-text" />
+                                    <Label styleClass="checkbox-description" text="%pref.highscores.if_enabled_the_server_monitor_all_highscore_related_this_is_useful" wrapText="true" />
+                                    <Label styleClass="checkbox-description" text="%pref.highscores.you_can_use_this_monitor_in_addition_to_your_frontend" wrapText="true">
+                                       <VBox.margin>
+                                          <Insets top="6.0" />
+                                       </VBox.margin>
+                                    </Label>
+                                 </children>
+                              </VBox>
                      </children>
-                  </HBox>
-                        <VBox fx:id="monitorSection" GridPane.rowIndex="1">
-                           <children>
-                              <CheckBox fx:id="monitorCheckbox" mnemonicParsing="false" text="%pref.highscores.enable_highscore_monitor_that_monitors_all_highscore_files" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </CheckBox>
-                              <Label styleClass="checkbox-description, c-text-white" text="%pref.highscores.if_enabled_the_server_monitor_all_highscore_related_this_is_useful" wrapText="true" />
-                              <Label layoutX="10.0" layoutY="73.0" styleClass="checkbox-description, c-text-white" text="%pref.highscores.you_can_use_this_monitor_in_addition_to_your_frontend" wrapText="true">
-                                 <VBox.margin>
-                                    <Insets top="6.0" />
-                                 </VBox.margin>
-                              </Label>
-                           </children>
-                        </VBox>
+                     <VBox.margin>
+                        <Insets top="12.0" />
+                     </VBox.margin>
+                  </GridPane>
                </children>
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-            </GridPane>
-            <Label layoutX="34.0" layoutY="250.0" styleClass="preference-subtitle" text="%pref.highscores.resetted_nvram_files" wrapText="true">
-               <VBox.margin>
-                  <Insets top="24.0" />
-               </VBox.margin>
-            </Label>
-            <Label layoutX="34.0" layoutY="116.0" styleClass="preference-description, c-text-white" text="%pref.highscores.new_resetted_nvrams_are_automatically_downloaded_by_the" wrapText="true">
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-            </Label>
-            <Label layoutX="34.0" layoutY="416.0" styleClass="preference-description, c-text-white" text="%pref.highscores.they_are_used_to_lower_the_initial_score" wrapText="true">
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+            <VBox spacing="6.0" styleClass="sm-tile">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.highscores.resetted_nvram_files" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.highscores.new_resetted_nvrams_are_automatically_downloaded_by_the" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.highscores.they_are_used_to_lower_the_initial_score" wrapText="true">
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin></Label>
+                  <Label styleClass="preference-description" text="%pref.highscores.you_can_download_all_available_resetted_nvrams_again_e_g" wrapText="true" />
+                  <Button mnemonicParsing="false" onAction="#onNvRamReset" text="%pref.highscores.download_nvrams" styleClass="sm-button">
                      <VBox.margin>
                         <Insets top="6.0" />
-                     </VBox.margin></Label>
-            <Label layoutX="34.0" layoutY="394.0" styleClass="preference-description, c-text-white" text="%pref.highscores.you_can_download_all_available_resetted_nvrams_again_e_g" wrapText="true" />
-            <Button mnemonicParsing="false" onAction="#onNvRamReset" text="%pref.highscores.download_nvrams" styleClass="sm-button">
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-download" iconSize="18" />
-               </graphic>
-            </Button>
+                     </VBox.margin>
+                     <graphic>
+                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-download" iconSize="18" />
+                     </graphic>
+                  </Button>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
          </children>
          <padding>
             <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />

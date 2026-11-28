@@ -284,7 +284,7 @@
             </BorderPane>
             <BorderPane>
                <left>
-                  <BorderPane fx:id="preferencesMain" maxWidth="900.0" minWidth="900.0" prefWidth="900.0" styleClass="subpanel" BorderPane.alignment="CENTER">
+                  <BorderPane fx:id="preferencesMain" maxWidth="900.0" minWidth="900.0" prefWidth="900.0" styleClass="sm-tile, sm-tile-bordered" BorderPane.alignment="CENTER">
                      <BorderPane.margin>
                         <Insets bottom="12.0" left="12.0" top="24.0" />
                      </BorderPane.margin>

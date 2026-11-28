@@ -17,103 +17,98 @@
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.DiscordWebhookPreferencesController">
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
 
-      <VBox fx:id="preferenceList" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="subpanel" BorderPane.alignment="TOP_LEFT">
+      <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label styleClass="preference-title, c-text-white" text="%pref.discord_bot.discord_integration" wrapText="true" />
-            <Label styleClass="preference-subtitle" text="%pref.discord_webhook.webhook" wrapText="true">
-               <VBox.margin>
-                  <Insets />
-               </VBox.margin>
-            </Label>
-            <Label styleClass="preference-description, c-text-white" text="%pref.discord_webhook.discord_supports_webhooks_for_servers_go_to_server" wrapText="true">
-               <VBox.margin>
-                  <Insets top="24.0" />
-               </VBox.margin>
-            </Label>
-            <Label layoutX="34.0" layoutY="104.0" styleClass="preference-description, c-text-white" text="%pref.discord_webhook.the_webhook_will_be_used_to_publish_new" wrapText="true">
-               <VBox.margin>
-                  <Insets bottom="6.0" />
-               </VBox.margin>
-            </Label>
-            <GridPane alignment="BASELINE_RIGHT" layoutX="34.0" layoutY="136.0" prefHeight="90.0" prefWidth="708.0">
-               <columnConstraints>
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="349.2000732421875" minWidth="10.0" prefWidth="157.2000732421875" />
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="554.7999267578125" minWidth="10.0" prefWidth="550.7999267578125" />
-               </columnConstraints>
-               <rowConstraints>
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-               </rowConstraints>
+            <Label styleClass="preference-title" text="%pref.discord_bot.discord_integration" wrapText="true" />
+            <VBox spacing="6.0" styleClass="sm-tile">
                <children>
-                  <Label prefHeight="20.0" styleClass="preference-label, c-text-white" text="%pref.discord_webhook.webhook_url" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
+                  <Label styleClass="preference-subtitle" text="%pref.discord_webhook.webhook" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.discord_webhook.discord_supports_webhooks_for_servers_go_to_server" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.discord_webhook.the_webhook_will_be_used_to_publish_new" wrapText="true">
+                     <VBox.margin>
+                        <Insets bottom="6.0" />
+                     </VBox.margin>
                   </Label>
-                  <TextField fx:id="webhookText" GridPane.columnIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </TextField>
-                  <Button fx:id="testBtn" mnemonicParsing="false" onAction="#onTest" text="%pref.discord_webhook.send_test_message" styleClass="sm-button, c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                     <GridPane.margin>
-                        <Insets top="3.0" />
-                     </GridPane.margin>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Button>
+                  <GridPane alignment="BASELINE_RIGHT" prefHeight="90.0" prefWidth="708.0">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="SOMETIMES" maxWidth="349.2000732421875" minWidth="10.0" prefWidth="157.2000732421875" />
+                        <ColumnConstraints hgrow="SOMETIMES" maxWidth="554.7999267578125" minWidth="10.0" prefWidth="550.7999267578125" />
+                     </columnConstraints>
+                     <rowConstraints>
+                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                     </rowConstraints>
+                     <children>
+                        <Label prefHeight="20.0" styleClass="preference-label" text="%pref.discord_webhook.webhook_url" wrapText="true" />
+                        <TextField fx:id="webhookText" GridPane.columnIndex="1" />
+                        <Button fx:id="testBtn" mnemonicParsing="false" onAction="#onTest" text="%pref.discord_webhook.send_test_message" styleClass="sm-button" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                           <GridPane.margin>
+                              <Insets top="3.0" />
+                           </GridPane.margin>
+                        </Button>
+                     </children>
+                     <opaqueInsets>
+                        <Insets />
+                     </opaqueInsets>
+                  </GridPane>
                </children>
-               <opaqueInsets>
-                  <Insets />
-               </opaqueInsets>
-            </GridPane>
-            <Label styleClass="preference-subtitle" text="%pref.discord_webhook.how_to_create_a_discord_webhook" wrapText="true">
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-               </graphic>
-            </Label>
-            <Label styleClass="preference-description, c-text-white" text="%pref.discord_webhook.open_the_context_menu_of_the_server_and" wrapText="true" />
-            <ImageView fitHeight="316.0" fitWidth="182.0" pickOnBounds="true" preserveRatio="true">
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-               <image>
-                  <Image url="@../screenshots/webhook1.png" />
-               </image>
-            </ImageView>
-            <Label layoutX="34.0" layoutY="278.0" styleClass="preference-description, c-text-white" text="%pref.discord_webhook.below_the_group_apps_select_the_entry_integrations" wrapText="true">
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-            </Label>
-            <ImageView fitHeight="250.0" fitWidth="600.0" pickOnBounds="true" preserveRatio="true">
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-               <image>
-                  <Image url="@../screenshots/webhook2.png" />
-               </image>
-            </ImageView>
-            <Label layoutX="34.0" layoutY="611.0" styleClass="preference-description, c-text-white" text="%pref.discord_webhook.next_click_on_view_webhooks" wrapText="true">
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-            </Label>
-            <ImageView fitHeight="300.0" fitWidth="500.0" pickOnBounds="true" preserveRatio="true">
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-               <image>
-                  <Image url="@../screenshots/webhook3.png" />
-               </image>
-            </ImageView>
-            <Label layoutX="34.0" layoutY="894.0" styleClass="preference-description, c-text-white" text="%pref.discord_webhook.you_are_now_on_the_webhooks_overview_page" wrapText="true" />
-            <Label layoutX="34.0" layoutY="1213.0" styleClass="preference-description, c-text-white" text="%pref.discord_webhook.paste_the_generated_url_into_the_upper_textfield" wrapText="true" />
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+            <VBox spacing="6.0" styleClass="sm-tile">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.discord_webhook.how_to_create_a_discord_webhook" wrapText="true">
+                     <graphic>
+                        <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2h-help-circle-outline" iconSize="16" />
+                     </graphic>
+                  </Label>
+                  <Label styleClass="preference-description" text="%pref.discord_webhook.open_the_context_menu_of_the_server_and" wrapText="true" />
+                  <ImageView fitHeight="316.0" fitWidth="182.0" pickOnBounds="true" preserveRatio="true">
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                     <image>
+                        <Image url="@../screenshots/webhook1.png" />
+                     </image>
+                  </ImageView>
+                  <Label styleClass="preference-description" text="%pref.discord_webhook.below_the_group_apps_select_the_entry_integrations" wrapText="true">
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </Label>
+                  <ImageView fitHeight="250.0" fitWidth="600.0" pickOnBounds="true" preserveRatio="true">
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                     <image>
+                        <Image url="@../screenshots/webhook2.png" />
+                     </image>
+                  </ImageView>
+                  <Label styleClass="preference-description" text="%pref.discord_webhook.next_click_on_view_webhooks" wrapText="true">
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </Label>
+                  <ImageView fitHeight="300.0" fitWidth="500.0" pickOnBounds="true" preserveRatio="true">
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                     <image>
+                        <Image url="@../screenshots/webhook3.png" />
+                     </image>
+                  </ImageView>
+                  <Label styleClass="preference-description" text="%pref.discord_webhook.you_are_now_on_the_webhooks_overview_page" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.discord_webhook.paste_the_generated_url_into_the_upper_textfield" wrapText="true" />
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
          </children>
          <padding>
             <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
