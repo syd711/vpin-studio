@@ -156,6 +156,20 @@ public interface FrontendConnector {
   boolean updateNumberOfPlaysForGame(int gameId, long value);
 
   boolean updateSecondsPlayedForGame(int gameId, long seconds);
+
+  /**
+   * Copies the play statistics (number of plays, last played, time played) of one game to another,
+   * e.g. when a game is cloned. Frontends without a game id based statistics store ignore this.
+   */
+  default void copyStats(int sourceGameId, int targetGameId) {
+  }
+
+  /**
+   * Sets the number of plays and last played date of a game, e.g. when it is restored from a backup.
+   * Frontends without a game id based statistics store ignore this.
+   */
+  default void restoreStats(int gameId, @Nullable Integer numberPlays, @Nullable OffsetDateTime lastPlayed) {
+  }
   //----------------------------------
 
   // Pinup control management

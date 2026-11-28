@@ -490,6 +490,8 @@ public class GameMediaService extends MediaService {
           //we have read the table details, including the mapping from the VPA file.
           TableDetails newTableDetails = getTableDetails(game.getId());
           TableDetails backedUpTableDetails = VpaArchiveUtil.readTableDetails(analysis.getFile());
+          Integer backedUpNumberPlays = backedUpTableDetails.getNumberPlays();
+          OffsetDateTime backedUpLastPlayed = backedUpTableDetails.getLastPlayed();
           backedUpTableDetails.setGameName(newTableDetails.getGameName());
           backedUpTableDetails.setGameFileName(newTableDetails.getGameFileName());
           backedUpTableDetails.setDateAdded(OffsetDateTime.now());
@@ -497,6 +499,9 @@ public class GameMediaService extends MediaService {
           backedUpTableDetails.setLastPlayed(null);
           backedUpTableDetails.setEmulatorId(uploadDescriptor.getEmulatorId());
           frontendService.saveTableDetails(game.getId(), backedUpTableDetails);
+
+          //the restored table gets a new game id, so the play stats of the backup must be written for it explicitly
+          frontendService.restoreStats(game.getId(), backedUpNumberPlays, backedUpLastPlayed);
 
           BackupSettings backupSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_SETTINGS);
           if (backupSettings.isB2sSettings()) {
@@ -593,6 +598,7 @@ public class GameMediaService extends MediaService {
 
       saveTableDetails(tableDetailsClone, returningGameId, false);
       frontendService.updateTableFileUpdated(returningGameId);
+      frontendService.copyStats(original.getId(), returningGameId);
       LOG.info("Created database clone entry with game name \"{}\"", tableDetailsClone.getGameName());
 
       //clone media
