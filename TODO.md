@@ -2,4 +2,3 @@
 - when tables are installed for 10.9 directly, copy the corresponding ROM from the VPinMAME folder to the table folder if the table requires a ROM and a matching one is found.
 - check the playlist tab in the table data manager, the layout does not match with the other tabs.
 - the 4 filter pills used for backglasses (all, ready, needs attention and disabled), add these for tables too.
-- 

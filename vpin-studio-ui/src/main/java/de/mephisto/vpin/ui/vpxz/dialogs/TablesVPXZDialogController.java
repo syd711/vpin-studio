@@ -31,8 +31,16 @@ import static de.mephisto.vpin.ui.Studio.client;
 
 public class TablesVPXZDialogController implements Initializable, DialogController {
 
+  private static final String SCRIPTS_URL = "https://github.com/jsm174/vpx-standalone-scripts";
+
   @FXML
   private Label titleLabel;
+
+  @FXML
+  private Label fileLabel;
+
+  @FXML
+  private Button exportBtn;
 
   @FXML
   private CheckBox overwriteCheckbox;
@@ -85,9 +93,7 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
 
   @FXML
   private void onHyperlink(ActionEvent e) {
-    Hyperlink link = (Hyperlink) e.getSource();
-    String linkText = link.getText();
-    Studio.browse(linkText);
+    Studio.browse(SCRIPTS_URL);
   }
 
   @FXML
@@ -105,6 +111,7 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
     List<VPXZSourceRepresentation> repositories = new ArrayList<>(client.getVpxzService().getVPXZSources());
     sourceCombo.setItems(FXCollections.observableList(repositories));
     sourceCombo.getSelectionModel().select(0);
+    exportBtn.disableProperty().bind(sourceCombo.valueProperty().isNull());
 
     VPXZSettings vpxzSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
     refreshImportsSelection(vpxzSettings);
@@ -147,5 +154,6 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
   public void setGames(GameRepresentation game) {
     this.game = game;
     this.titleLabel.setText(game.getGameDisplayName());
+    this.fileLabel.setText(game.getGameFileName());
   }
 }

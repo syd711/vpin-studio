@@ -45,6 +45,28 @@ public class VPS {
 
   private List<VpsTable> tables = new ArrayList<>();
 
+  /**
+   * Progress of a running {@link #update(List)} download, read by pollers from other threads.
+   */
+  private volatile boolean downloading = false;
+  private volatile long downloadedBytes = 0;
+  private volatile long totalBytes = -1;
+
+  public boolean isDownloading() {
+    return downloading;
+  }
+
+  public long getDownloadedBytes() {
+    return downloadedBytes;
+  }
+
+  /**
+   * @return the size of the database file, -1 when the server did not send a content length
+   */
+  public long getTotalBytes() {
+    return totalBytes;
+  }
+
   public void addChangeListener(VpsSheetChangedListener listener) {
     this.listeners.add(listener);
   }
@@ -200,24 +222,27 @@ public class VPS {
 
     File vpsDbFile = getVpsDbFile();
 
+    downloadedBytes = 0;
+    totalBytes = -1;
+    downloading = true;
     try {
       LOG.info("Downloading " + VPS.URL);
       java.net.URL url = URI.create(VPS.URL).toURL();
       HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-      connection.setDoOutput(true);
-      BufferedInputStream in = new BufferedInputStream(url.openStream());
+      totalBytes = connection.getContentLengthLong();
       File tmp = new File(vpsDbFile.getParentFile(), vpsDbFile.getName() + ".tmp");
       if (tmp.exists() && !tmp.delete()) {
         LOG.error("Failed to delete existing tmp file vpsdb.json.tmp");
       }
-      FileOutputStream fileOutputStream = new FileOutputStream(tmp);
-      byte dataBuffer[] = new byte[1024];
-      int bytesRead;
-      while ((bytesRead = in.read(dataBuffer, 0, 1024)) != -1) {
-        fileOutputStream.write(dataBuffer, 0, bytesRead);
+      try (BufferedInputStream in = new BufferedInputStream(connection.getInputStream());
+           FileOutputStream fileOutputStream = new FileOutputStream(tmp)) {
+        byte[] dataBuffer = new byte[8192];
+        int bytesRead;
+        while ((bytesRead = in.read(dataBuffer, 0, dataBuffer.length)) != -1) {
+          fileOutputStream.write(dataBuffer, 0, bytesRead);
+          downloadedBytes += bytesRead;
+        }
       }
-      in.close();
-      fileOutputStream.close();
 
       long oldSize = 0;
       if (vpsDbFile.exists()) {
@@ -237,6 +262,9 @@ public class VPS {
     }
     catch (IOException e) {
       LOG.error("VPS download failed: " + e.getMessage());
+    }
+    finally {
+      downloading = false;
     }
 
     // save old tables

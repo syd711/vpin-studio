@@ -283,13 +283,14 @@ public class AssetService {
     Asset asset = new Asset();
     asset.setAssetType(assetType);
 
-    asset.setUuid(UUID.randomUUID().toString());
     if (id >= 0) {
       Optional<Asset> byId = assetRepository.findById(id);
       if (byId.isPresent()) {
         asset = byId.get();
       }
     }
+    // a new uuid on every change: the uuid is part of the asset URL, which is served with a long cache lifetime
+    asset.setUuid(UUID.randomUUID().toString());
     asset.setData(data);
     asset.setMimeType(mimeType);
     asset.setExternalId(externalId);

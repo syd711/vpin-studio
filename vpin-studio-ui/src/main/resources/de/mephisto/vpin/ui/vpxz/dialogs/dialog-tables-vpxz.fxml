@@ -6,126 +6,147 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.vpxz.dialogs.TablesVPXZDialogController">
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="720.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.vpxz.dialogs.TablesVPXZDialogController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
-         <children>
-          <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-               <HBox.margin>
-                  <Insets right="12.0" />
-               </HBox.margin>
-            </Button>
-            <Button fx:id="exportBtn" defaultButton="true" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onExportClick" styleClass="submit-button" text="%playlistmanager.new_playlist.create">
-               <HBox.margin>
-                  <Insets />
-               </HBox.margin>
-            </Button>
-         </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-      </HBox>
-   </bottom>
    <center>
-      <BorderPane BorderPane.alignment="TOP_LEFT">
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
-         <center>
-            <BorderPane>
-               <center>
-                  <VBox BorderPane.alignment="CENTER">
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
+         <children>
+            <!-- selection -->
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
+               <children>
+                  <FontIcon iconLiteral="mdi2c-cellphone-link" iconSize="24" styleClass="c-icon-muted" />
+                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                      <children>
-                        <Label layoutX="36.0" layoutY="36.0" styleClass="preference-description" text="%vpxz.tables_vpxz.the_vpxz_file_will_be_created_for_the" />
-                        <Label layoutX="10.0" layoutY="10.0" styleClass="preference-description" text="%vpxz.tables_vpxz.select_a_standalone_file_if_the_name_matches">
-                           <VBox.margin>
-                              <Insets top="6.0" />
-                           </VBox.margin>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="60.0" styleClass="preference-description" text="%vpxz.tables_vpxz.it_ensures_that_the_table_will_run_on" />
-                        <Label layoutX="10.0" layoutY="32.0" styleClass="preference-description" text="%vpxz.tables_vpxz.the_standalone_files_are_provided_by_jsm174">
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </Label>
-                        <Hyperlink onAction="#onHyperlink" text="%vpxz.tables_vpxz.https_github_com_jsm174_vpx_standalone_scripts">
-                           <VBox.margin>
-                              <Insets left="-6.0" />
-                           </VBox.margin>
-                        </Hyperlink>
-                        <HBox alignment="CENTER_LEFT" spacing="6.0">
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
+                        <Label fx:id="titleLabel" styleClass="sm-title" text="-" wrapText="true" />
+                        <Label fx:id="fileLabel" styleClass="sm-small, sm-mono" text="-" wrapText="true" />
+                     </children>
+                  </VBox>
+               </children>
+            </HBox>
+            <Label styleClass="sm-hint" text="%vpxz.tables_vpxz.the_vpxz_file_will_be_created_for_the" wrapText="true" />
+
+            <!-- 1 · TARGET -->
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <Label styleClass="sm-caption" text="%vpxz.tables_vpxz.section_target" />
+                  <GridPane hgap="8.0" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="130.0" prefWidth="130.0" />
+                        <ColumnConstraints hgrow="ALWAYS" />
+                     </columnConstraints>
+                     <rowConstraints>
+                        <RowConstraints />
+                        <RowConstraints />
+                     </rowConstraints>
+                     <children>
+                        <Label styleClass="sm-text" text="%tables.media_upload.target" />
+                        <ComboBox fx:id="sourceCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
+                        <Label styleClass="sm-text" text="%backups.backup_restore.settings" GridPane.rowIndex="1" />
+                        <CheckBox fx:id="overwriteCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%vpxz.tables_vpxz.overwrite_existing_vpxz_files" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                     </children>
+                  </GridPane>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <!-- 2 · VPX STANDALONE SCRIPT -->
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <Label styleClass="sm-caption" text="%vpxz.tables_vpxz.section_script" />
+                        <Label styleClass="sm-pill, sm-pill-unknown" text="%vpxz.tables_vpxz.optional" />
+                     </children>
+                  </HBox>
+                  <VBox spacing="2.0">
+                     <children>
+                        <Label styleClass="sm-hint" text="%vpxz.tables_vpxz.select_a_standalone_file_if_the_name_matches" wrapText="true" />
+                        <Label styleClass="sm-hint" text="%vpxz.tables_vpxz.it_ensures_that_the_table_will_run_on" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <GridPane hgap="8.0" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="130.0" prefWidth="130.0" />
+                        <ColumnConstraints hgrow="ALWAYS" />
+                     </columnConstraints>
+                     <rowConstraints>
+                        <RowConstraints />
+                     </rowConstraints>
+                     <children>
+                        <Label styleClass="sm-text" text="%vpxz.tables_vpxz.script" />
+                        <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="1">
                            <children>
-                              <GridPane hgap="6.0" vgap="3.0">
-                                <columnConstraints>
-                                  <ColumnConstraints hgrow="SOMETIMES" />
-                                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="620.7999511718749" minWidth="10.0" prefWidth="563.9999267578125" />
-                                </columnConstraints>
-                                <rowConstraints>
-                                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                </rowConstraints>
-                                 <children>
-                                    <ComboBox fx:id="sourceCombo" prefHeight="30.0" prefWidth="300.0" GridPane.columnIndex="1" />
-                                    <Label styleClass="sm-text" text="%vpxz.tables_vpxz.target" />
-                                    <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%backups.tables_backup.overwrite_settings" GridPane.rowIndex="2" />
-                                    <CheckBox fx:id="overwriteCheckbox" mnemonicParsing="false" text="%vpxz.tables_vpxz.overwrite_existing_vpxz_files" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                                       <children>
-                                          <ComboBox fx:id="filesCombo" editable="true" prefHeight="30.0" prefWidth="300.0" />
-                                          <Button fx:id="syncBtn" mnemonicParsing="false" onAction="#onSynchronize" text="%vpxz.tables_vpxz.synchronize_with_github" styleClass="sm-button">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <graphic>
-                                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
-                                             </graphic>
-                                          </Button>
-                                       </children>
-                                    </HBox>
-                                    <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%vpxz.tables_vpxz.vpx_standalone_script" GridPane.rowIndex="1" />
-                                 </children>
-                              </GridPane>
+                              <ComboBox fx:id="filesCombo" editable="true" maxWidth="1.7976931348623157E308" promptText="%vpxz.tables_vpxz.script_prompt" HBox.hgrow="ALWAYS" />
+                              <Button fx:id="syncBtn" mnemonicParsing="false" onAction="#onSynchronize" styleClass="sm-button, sm-button-icon">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2r-refresh" iconSize="18" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%vpxz.tables_vpxz.synchronize_with_github" />
+                                 </tooltip>
+                              </Button>
                            </children>
                         </HBox>
                      </children>
-                  </VBox>
-               </center>
-               <top>
-                  <Label fx:id="titleLabel" styleClass="default-headline, c-text-white" text="%backups.tables_backup.title" BorderPane.alignment="TOP_LEFT">
-                     <font>
-                        <Font size="18.0" />
-                     </font>
-                     <BorderPane.margin>
-                        <Insets top="12.0" />
-                     </BorderPane.margin>
-                  </Label>
-               </top>
+                  </GridPane>
+                  <HBox alignment="CENTER_LEFT" spacing="4.0" styleClass="sm-inset">
+                     <children>
+                        <FontIcon iconLiteral="mdi2i-information-outline" iconSize="16" styleClass="c-icon-info" />
+                        <Label styleClass="sm-hint" text="%vpxz.tables_vpxz.the_standalone_files_are_provided_by_jsm174">
+                           <HBox.margin>
+                              <Insets left="4.0" />
+                           </HBox.margin>
+                        </Label>
+                        <Hyperlink fx:id="scriptsLink" onAction="#onHyperlink" styleClass="sm-link" text="jsm174/vpx-standalone-scripts">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="14" styleClass="c-icon-link" />
+                           </graphic>
+                        </Hyperlink>
+                     </children>
+                     <padding>
+                        <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+                     </padding>
+                  </HBox>
+               </children>
                <padding>
-                  <Insets bottom="12.0" left="12.0" right="12.0" />
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                </padding>
-            </BorderPane>
-         </center>
-      </BorderPane>
+            </VBox>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Label maxWidth="1.7976931348623157E308" styleClass="sm-small" text="%vpxz.tables_vpxz.you_can_configure_additional_targets" wrapText="true" HBox.hgrow="ALWAYS">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="16" styleClass="c-icon-muted" />
+               </graphic>
+            </Label>
+            <Region minWidth="12.0" />
+            <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="exportBtn" defaultButton="true" mnemonicParsing="false" onAction="#onExportClick" styleClass="submit-button" text="%vpxz.tables_vpxz.create_vpxz" />
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

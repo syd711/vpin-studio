@@ -89,6 +89,11 @@
     -fx-text-fill: -c-table-header;
 }
 
+/* bordered tile holding an sm-row-header + sm-row list (table import dialog): the header follows the rounded corners */
+.sm-list-tile > .sm-row-header {
+    -fx-background-radius: 5 5 0 0;
+}
+
 /* split view built from a SplitPane (backglass manager): transparent, the divider is the 14px gap between the panels */
 .split-pane.sm-split {
     -fx-background-color: transparent;

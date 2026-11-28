@@ -1,5 +1,6 @@
 package de.mephisto.vpin.commons.fx.widgets;
 
+import de.mephisto.vpin.commons.fx.LoadingOverlayController;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.connectors.iscored.GameRoom;
@@ -61,6 +62,9 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
 
   @FXML
   private BorderPane loadingPane;
+
+  @FXML
+  private LoadingOverlayController loadingPaneController;
 
   @FXML
   private BorderPane emptyPanel;
@@ -145,6 +149,7 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
     emptylabel.setVisible(false);
     emptyPanel.setVisible(false);
     topBox.setVisible(false);
+    loadingPaneController.setLoadingMessage(Messages.get("players.widget_highscore.loading"));
     loadingPane.setVisible(true);
 
     scoreLabel1.setFont(getCompetitionScoreFont());

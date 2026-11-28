@@ -1,5 +1,6 @@
 package de.mephisto.vpin.commons.fx.pausemenu;
 
+import de.mephisto.vpin.commons.fx.LoadingArc;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.achievements.AchievementInfo;
@@ -16,7 +17,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
-import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
@@ -69,8 +69,7 @@ public class AchievementsMenuItemController implements Initializable {
   }
 
   public void setData(@NonNull GameRepresentation game) {
-    ProgressIndicator indicator = new ProgressIndicator();
-    indicator.setPrefSize(200, 200);
+    LoadingArc indicator = new LoadingArc(80);
     StackPane loading = new StackPane(indicator);
     VBox.setVgrow(loading, Priority.ALWAYS);
     root.getChildren().setAll(loading);

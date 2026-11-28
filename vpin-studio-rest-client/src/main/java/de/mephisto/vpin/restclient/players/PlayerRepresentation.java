@@ -48,6 +48,29 @@ public class PlayerRepresentation {
     return account;
   }
 
+  /**
+   * Shallow copy, used by dialogs that must not change the original until the changes are saved.
+   */
+  @NonNull
+  public PlayerRepresentation copy() {
+    PlayerRepresentation copy = new PlayerRepresentation();
+    copy.createdAt = createdAt;
+    copy.updatedAt = updatedAt;
+    copy.id = id;
+    copy.avatar = avatar;
+    copy.avatarUrl = avatarUrl;
+    copy.initials = initials;
+    copy.name = name;
+    copy.competitionName = competitionName;
+    copy.domain = domain;
+    copy.duplicatePlayerName = duplicatePlayerName;
+    copy.bot = bot;
+    copy.administrative = administrative;
+    copy.achievementsEnabled = achievementsEnabled;
+    copy.maniaAccountUuid = maniaAccountUuid;
+    return copy;
+  }
+
   public String getCompetitionName() {
     return competitionName;
   }

@@ -512,6 +512,14 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - Footer = `sm-footer` with an `sm-hint` one-line summary of what will happen, `default-button` Cancel and a
   `submit-button` whose text names the chosen action ("Upload & replace").
 
+### Selection list dialogs (`tables/dialogs/dialog-table-import.fxml`)
+- `sm-inset` info row (`c-icon-info` + `sm-hint`), a form row (`sm-text` label + combo, `sm-hint` count right-aligned),
+  then one `sm-tile, sm-tile-bordered, sm-list-tile` holding an `sm-row-header` (select-all check box with the
+  indeterminate state, upper-cased column labels) above an `sm-transparent-scroll` list of `sm-row, sm-row-clickable`
+  rows (`sm-text` check box growing, `sm-small` right-aligned meta column, `sm-danger-button, sm-button-icon` delete).
+- Loading / no results = `sm-empty-state` inside the list. Footer = `sm-footer` with the `sm-hint` "N of M selected"
+  summary and a `submit-button` that shows the count ("Import (3)") and is disabled while nothing is selected.
+
 ### Bulk importer (`tables/dialogs/dialog-bulk-importer.fxml`)
 - Four numbered `sm-tile, sm-tile-bordered` sections like the upload dialog: "1 · SOURCE" (emulator combo, `sm-mono`
   folder field, `sm-button` "Select Folder…", `sm-accent-checkbox`), "2 · MATCHING" and "3 · AFTER IMPORT" side by
@@ -567,6 +575,14 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   optional `sm-inset` info row (`c-icon-info` icon + `sm-hint` lines), one `sm-tile, sm-tile-bordered` form grid
   (hgap / vgap 8, fixed `sm-text` label column, fields fill the width), `sm-footer` with `default-button` Cancel / Close
   (`cancelButton`) and the `submit-button` (`defaultButton`).
+
+### Edit player dialog (`players/dialogs/dialog-player-edit.fxml`)
+- Content padding `12 16 14 16`: a 254px avatar `sm-tile, sm-tile-bordered` left (icon + `sm-title` header, the 200px
+  preview in an `sm-inset`, `sm-button` "Select Image…" + `sm-button-icon` reset, `sm-small` hint) and a growing column
+  of `sm-tile, sm-tile-bordered` cards (gap 14): Profile (150px `sm-text` label grid), Options and VPin Mania
+  (`sm-text` check boxes with an `sm-small, sm-checkbox-hint` description below instead of tooltip icons).
+- The avatar `StackPane` is snapshotted on save to create the initials avatar: keep it a bare 200×200 stack.
+- Footer = `sm-footer` with `default-button` Cancel and the `submit-button` Save.
 
 ## 7. Checklist for a new view
 

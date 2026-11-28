@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.vps;
 
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
+import de.mephisto.vpin.restclient.vps.VpsDownloadProgress;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +41,11 @@ public class VpsResource {
   public boolean update() {
     List<Game> knownGames = gameService.getKnownGames(-1);
     return vpsService.update(knownGames);
+  }
+
+  @GetMapping("/progress")
+  public VpsDownloadProgress getDownloadProgress() {
+    return vpsService.getDownloadProgress();
   }
 
   @GetMapping("/reload")

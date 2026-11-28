@@ -8,6 +8,7 @@ import de.mephisto.vpin.connectors.vps.model.VPSChanges;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import de.mephisto.vpin.restclient.PreferenceNames;
+import de.mephisto.vpin.restclient.vps.VpsDownloadProgress;
 import de.mephisto.vpin.restclient.vps.VpsSettings;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.server.games.Game;
@@ -227,6 +228,14 @@ public class VpsService implements InitializingBean {
 
   public boolean reload() {
     return vpsDatabase.reload();
+  }
+
+  public VpsDownloadProgress getDownloadProgress() {
+    VpsDownloadProgress progress = new VpsDownloadProgress();
+    progress.setActive(vpsDatabase.isDownloading());
+    progress.setDone(vpsDatabase.getDownloadedBytes());
+    progress.setTotal(vpsDatabase.getTotalBytes());
+    return progress;
   }
 
   public OffsetDateTime getChangeDate() {

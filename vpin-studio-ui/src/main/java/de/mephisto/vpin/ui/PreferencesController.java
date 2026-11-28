@@ -282,7 +282,7 @@ public class PreferencesController extends SettingsSceneController implements In
     PreferencesNavigation.Section discord = navigation.section(Messages.get("preferences.nav.section.discord"));
     discord.item("preference-discord_bot.fxml", Messages.get("preferences.nav.discord_bot"), "mdi2r-robot-outline");
     discord.item("preference-discord_faq.fxml", Messages.get("preferences.nav.discord_faq"), "mdi2h-help-circle-outline");
-    discord.item("preference-discord_client.fxml", Messages.get("preferences.nav.discord_client"), "mdi2d-discord");
+    discord.item("preference-discord_client.fxml", Messages.get("preferences.nav.discord_client"), "mdi2m-message-outline");
 
     // DOF, DOFLinx and PinVol rely on Windows-only tools/APIs on the server (DirectOutput, DOFLinx.exe, PinVol.exe/NirCmd)
     PreferencesNavigation.Section tools = navigation.section(Messages.get("preferences.nav.section.tools"));
