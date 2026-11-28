@@ -655,19 +655,31 @@
     -fx-background-color: -c-control;
 }
 
+/* open-folder tile action: same dark tile as its neighbours with a yellow folder icon instead of the yellow
+   folder-component fill, so it does not stand out bigger than the other actions */
 .button.sm-button.am-tile-action.folder-component {
-    -fx-background-color: -c-folder;
-    -fx-border-color: -c-folder-border;
+    -fx-background-color: -c-tile;
+    -fx-border-color: -c-border;
 }
 
 .button.sm-button.am-tile-action.folder-component:hover {
-    -fx-background-color: -c-folder-hover;
+    -fx-background-color: -c-control;
+    -fx-border-color: -c-folder-border;
 }
 
-/* compact square size of the tile actions: 24px like sm-button-small, also for the danger variant */
+.button.sm-button.am-tile-action.folder-component .ikonli-font-icon {
+    -fx-icon-color: -c-folder;
+}
+
+/* compact square size of the tile actions: fixed 24x24 like sm-button-small, also for the danger and folder
+   variants; min = pref = max, so no tile layout can grow a single action */
 .button.sm-button-icon.am-tile-action {
     -fx-font-size: 12px;
-    -fx-padding: 3 4 3 4;
+    -fx-padding: 3;
+    -fx-min-width: 24;
+    -fx-pref-width: 24;
+    -fx-max-width: 24;
     -fx-min-height: 24;
     -fx-pref-height: 24;
+    -fx-max-height: 24;
 }

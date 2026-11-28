@@ -54,7 +54,7 @@
             </BorderPane>
          </top>
          <styleClass>
-            <String fx:value="navigation-panel" />
+            <String fx:value="sm-panel" />
             <String fx:value="base-component" />
          </styleClass>
       </BorderPane>

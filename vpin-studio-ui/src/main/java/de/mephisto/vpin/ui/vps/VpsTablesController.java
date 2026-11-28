@@ -251,7 +251,7 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
 
     BaseLoadingColumn.configureColumn(nameColumn, (value, model) -> {
       Label label = new Label(value.getDisplayName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -287,7 +287,7 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
 
     BaseLoadingColumn.configureColumn(versionsColumn, (value, model) -> {
       Label label = new Label(Integer.toString(CollectionUtils.size(value.getTableFiles())));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -321,7 +321,7 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
 
     BaseLoadingColumn.configureColumn(updatedColumn, (value, model) -> {
       Label label = new Label(dateFormat.format(Instant.ofEpochMilli(value.getUpdatedAt()).atZone(ZoneId.systemDefault()).toLocalDate()));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 

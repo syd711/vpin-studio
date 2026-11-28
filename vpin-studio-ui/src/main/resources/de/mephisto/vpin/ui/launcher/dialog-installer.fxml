@@ -23,7 +23,7 @@
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <left>
-      <BorderPane prefWidth="270.0" styleClass="navigation-panel" BorderPane.alignment="CENTER">
+      <BorderPane prefWidth="270.0" styleClass="sm-panel" BorderPane.alignment="CENTER">
          <top>
             <BorderPane BorderPane.alignment="CENTER">
                <left>

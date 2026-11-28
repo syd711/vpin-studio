@@ -190,11 +190,3 @@
     -fx-border-width: 1 0 0 0;
 }
 
-/**
- * Navigation
- */
-.navigation-panel {
-    -fx-width: 300px;
-    -fx-background-color: -c-separator;
-    -fx-background-radius: 6;
-}

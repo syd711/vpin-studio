@@ -122,9 +122,9 @@
                       <RowConstraints minHeight="10.0" valignment="TOP" vgrow="SOMETIMES" />
                     </rowConstraints>
                      <children>
-                        <Label styleClass="default-text" text="%tables.editors.altsound2_sample_type.ducks" GridPane.rowIndex="2" />
-                        <Label layoutX="10.0" layoutY="10.0" styleClass="default-text" text="%tables.editors.altsound2_sample_type.pauses" GridPane.rowIndex="3" />
-                        <Label layoutX="10.0" layoutY="208.0" styleClass="default-text" text="%tables.editors.altsound2_sample_type.stops" GridPane.rowIndex="4" />
+                        <Label styleClass="sm-text" text="%tables.editors.altsound2_sample_type.ducks" GridPane.rowIndex="2" />
+                        <Label layoutX="10.0" layoutY="10.0" styleClass="sm-text" text="%tables.editors.altsound2_sample_type.pauses" GridPane.rowIndex="3" />
+                        <Label layoutX="10.0" layoutY="208.0" styleClass="sm-text" text="%tables.editors.altsound2_sample_type.stops" GridPane.rowIndex="4" />
                         <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
                            <children>
                               <CheckBox fx:id="ducksCallout" layoutX="10.0" layoutY="50.0" mnemonicParsing="false" text="%tables.editors.altsound2_sample_type.callout" styleClass="c-text-white">
@@ -195,10 +195,10 @@
                               </VBox>
                            </children>
                         </VBox>
-                        <Label styleClass="default-text, c-text-white" text="%tables.editors.altsound2_sample_type.sample_type" />
+                        <Label styleClass="sm-text" text="%tables.editors.altsound2_sample_type.sample_type" />
                         <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1">
                            <children>
-                              <Label fx:id="sampleTypeLabel" prefHeight="0.0" prefWidth="100.0" styleClass="default-text" text="-" />
+                              <Label fx:id="sampleTypeLabel" prefHeight="0.0" prefWidth="100.0" styleClass="sm-text" text="-" />
                               <Label styleClass="c-text-white">
                                  <font>
                                     <Font size="14.0" />

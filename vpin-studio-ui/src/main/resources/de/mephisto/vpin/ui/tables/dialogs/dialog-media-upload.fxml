@@ -60,13 +60,13 @@
                                     <Font size="14.0" />
                                  </font>
                               </TextField>
-                              <Label styleClass="default-text" text="%tables.media_upload.media_pack_file" GridPane.rowIndex="3" />
-                              <Label layoutX="10.0" layoutY="49.0" styleClass="default-text" text="%competitions.discord_competition_edit.table" />
-                              <Label fx:id="tableNameLabel" layoutX="10.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" />
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%backups.backups_sidebar.table_file" GridPane.rowIndex="1" />
-                              <Label fx:id="tableFileLabel" layoutX="124.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                              <Label layoutX="10.0" layoutY="49.0" styleClass="default-text" text="%backups.backup_restore.target_emulator" GridPane.rowIndex="2" />
-                              <Label fx:id="emulatorLabel" layoutX="124.0" layoutY="49.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                              <Label styleClass="sm-text" text="%tables.media_upload.media_pack_file" GridPane.rowIndex="3" />
+                              <Label layoutX="10.0" layoutY="49.0" styleClass="sm-text" text="%competitions.discord_competition_edit.table" />
+                              <Label fx:id="tableNameLabel" layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
+                              <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%backups.backups_sidebar.table_file" GridPane.rowIndex="1" />
+                              <Label fx:id="tableFileLabel" layoutX="124.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Label layoutX="10.0" layoutY="49.0" styleClass="sm-text" text="%backups.backup_restore.target_emulator" GridPane.rowIndex="2" />
+                              <Label fx:id="emulatorLabel" layoutX="124.0" layoutY="49.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                            </children>
                         </GridPane>
                      </children>
@@ -143,7 +143,7 @@
                   </HBox>
                </right>
                <left>
-                  <CheckBox fx:id="previewCheckbox" mnemonicParsing="false" styleClass="default-text" text="%tables.media_upload.preview_media" BorderPane.alignment="CENTER" />
+                  <CheckBox fx:id="previewCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.media_upload.preview_media" BorderPane.alignment="CENTER" />
                </left>
             </BorderPane>
          </bottom>

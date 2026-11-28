@@ -76,9 +76,9 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <Label styleClass="default-text" text="%tables.patch_upload.patch_file" />
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%competitions.discord_competition_edit.table" GridPane.rowIndex="2" />
-                              <Label fx:id="tableNameLabel" layoutX="10.0" layoutY="49.0" maxWidth="450.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                              <Label styleClass="sm-text" text="%tables.patch_upload.patch_file" />
+                              <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%competitions.discord_competition_edit.table" GridPane.rowIndex="2" />
+                              <Label fx:id="tableNameLabel" layoutX="10.0" layoutY="49.0" maxWidth="450.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                               <Label fx:id="titleLabel11" text="%tables.patch_upload.readme_txt" styleClass="c-text-white" GridPane.rowIndex="3">
                                  <font>
                                     <Font size="14.0" />
@@ -101,7 +101,7 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%pref.settings_server.patch_version" GridPane.rowIndex="1" />
+                              <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%pref.settings_server.patch_version" GridPane.rowIndex="1" />
                               <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                  <children>
                                     <TextField fx:id="patchVersionField" prefHeight="30.0" prefWidth="350.0" promptText="%tables.patch_upload.enter_the_patch_name_or_version_here">

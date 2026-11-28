@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 import java.net.URL;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.ui.Studio.*;
@@ -48,6 +49,9 @@ public class CabinetRowPanelController implements Initializable {
 
   @FXML
   private VBox playerList;
+
+  @FXML
+  private Label playersCaption;
 
   private ManiaPrivacySettingsController privacySettingsController;
 
@@ -136,6 +140,7 @@ public class CabinetRowPanelController implements Initializable {
   @Override
   public void initialize(URL location, ResourceBundle resources) {
     playerList.managedProperty().bindBidirectional(playerList.visibleProperty());
+    playersCaption.setText(playersCaption.getText().toUpperCase(Locale.getDefault()));
 
     cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
   }

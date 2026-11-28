@@ -17,22 +17,22 @@
    <center>
       <VBox spacing="12.0" BorderPane.alignment="CENTER">
          <children>
-            <Label fx:id="descriptionLabel" styleClass="default-text" text="%backglass.res_bulk.description_backglass" wrapText="true" />
+            <Label fx:id="descriptionLabel" styleClass="sm-text" text="%backglass.res_bulk.description_backglass" wrapText="true" />
             <HBox alignment="CENTER_LEFT" spacing="24.0">
                <children>
-                  <Label styleClass="default-text" text="%backglass.res_bulk.target" />
-                  <RadioButton fx:id="playfieldRadio" mnemonicParsing="false" styleClass="default-text" text="%backglass.res_bulk.target_playfield">
+                  <Label styleClass="sm-text" text="%backglass.res_bulk.target" />
+                  <RadioButton fx:id="playfieldRadio" mnemonicParsing="false" styleClass="sm-text" text="%backglass.res_bulk.target_playfield">
                      <toggleGroup>
                         <ToggleGroup fx:id="targetGroup" />
                      </toggleGroup>
                   </RadioButton>
-                  <RadioButton fx:id="backglassRadio" mnemonicParsing="false" selected="true" styleClass="default-text" text="%backglass.res_bulk.target_backglass" toggleGroup="$targetGroup" />
-                  <RadioButton fx:id="dmdRadio" mnemonicParsing="false" styleClass="default-text" text="%backglass.res_bulk.target_dmd" toggleGroup="$targetGroup" />
+                  <RadioButton fx:id="backglassRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%backglass.res_bulk.target_backglass" toggleGroup="$targetGroup" />
+                  <RadioButton fx:id="dmdRadio" mnemonicParsing="false" styleClass="sm-text" text="%backglass.res_bulk.target_dmd" toggleGroup="$targetGroup" />
                </children>
             </HBox>
             <HBox alignment="CENTER_LEFT" spacing="12.0">
                <children>
-                  <Label styleClass="default-text" text="%backglass.res_bulk.resolution" />
+                  <Label styleClass="sm-text" text="%backglass.res_bulk.resolution" />
                   <ComboBox fx:id="resolutionCombo" editable="true" prefHeight="30.0" prefWidth="200.0" />
                </children>
             </HBox>

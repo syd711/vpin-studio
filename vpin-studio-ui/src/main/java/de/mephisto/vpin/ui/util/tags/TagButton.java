@@ -30,7 +30,7 @@ public class TagButton extends HBox {
     setSpacing(3);
 
     tagText = new Label(tag);
-    tagText.getStyleClass().add("default-text");
+    tagText.getStyleClass().add("sm-text");
     getChildren().addAll(tagText);
 
     Button button = new Button();

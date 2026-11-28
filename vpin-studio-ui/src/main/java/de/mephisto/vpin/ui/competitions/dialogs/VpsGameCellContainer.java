@@ -66,7 +66,7 @@ public class VpsGameCellContainer extends HBox {
     }
     else if (games.size() > 1) {
       Label label = new Label("+");
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(customStyles);
       label.setTooltip(new Tooltip(Messages.get("competitions.vps_game_cell.additional_matching_tables_have_been_found", games.size() - 1)));
       label.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);

@@ -83,8 +83,8 @@
                                 </rowConstraints>
                                  <children>
                                     <ComboBox fx:id="sourceCombo" prefHeight="30.0" prefWidth="300.0" GridPane.columnIndex="1" />
-                                    <Label styleClass="default-text" text="%vpxz.tables_vpxz.target" />
-                                    <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%backups.tables_backup.overwrite_settings" GridPane.rowIndex="2" />
+                                    <Label styleClass="sm-text" text="%vpxz.tables_vpxz.target" />
+                                    <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%backups.tables_backup.overwrite_settings" GridPane.rowIndex="2" />
                                     <CheckBox fx:id="overwriteCheckbox" mnemonicParsing="false" text="%vpxz.tables_vpxz.overwrite_existing_vpxz_files" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="2">
                                        <font>
                                           <Font size="14.0" />
@@ -103,7 +103,7 @@
                                           </Button>
                                        </children>
                                     </HBox>
-                                    <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%vpxz.tables_vpxz.vpx_standalone_script" GridPane.rowIndex="1" />
+                                    <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%vpxz.tables_vpxz.vpx_standalone_script" GridPane.rowIndex="1" />
                                  </children>
                               </GridPane>
                            </children>

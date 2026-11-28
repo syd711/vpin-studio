@@ -40,7 +40,7 @@
                      </rowConstraints>
                      <children>
                         <Label styleClass="preference-label" text="%pref.table_manager.add_table_manager_to_playlist" wrapText="true" />
-                        <Label fx:id="startupTimeLabel" styleClass="c-text-white" GridPane.columnIndex="1" wrapText="true" />
+                        <Label fx:id="startupTimeLabel" styleClass="sm-text" GridPane.columnIndex="1" wrapText="true" />
                         <ComboBox fx:id="playlistCombo" prefHeight="30.0" GridPane.columnIndex="1" />
                      </children>
                      <opaqueInsets>

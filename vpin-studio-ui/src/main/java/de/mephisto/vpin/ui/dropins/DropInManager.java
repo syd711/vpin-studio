@@ -158,9 +158,8 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     box.setAlignment(Pos.CENTER_RIGHT);
     Button btn = new Button(Messages.get("tables.table_delete.delete_all"));
     HBox.setMargin(btn, new Insets(3, 3, 3, 3));
-    btn.getStyleClass().add("default-text");
-    ThemeColors.setTextFill(btn, ThemeColors.DANGER);
-    btn.setGraphic(WidgetFactory.createIcon("mdi2d-delete-outline", ThemeColors.DANGER));
+    btn.getStyleClass().add("sm-danger-button");
+    btn.setGraphic(WidgetFactory.createIcon("mdi2d-delete-outline"));
     btn.setOnAction(new EventHandler<ActionEvent>() {
       @Override
       public void handle(ActionEvent event) {
@@ -179,7 +178,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
 
     Button bulkImportBtn = new Button(Messages.get("dialog.bulk_importer"));
     HBox.setMargin(bulkImportBtn, new Insets(3, 3, 3, 3));
-    bulkImportBtn.getStyleClass().add("default-text");
+    bulkImportBtn.getStyleClass().add("sm-button");
     bulkImportBtn.setGraphic(WidgetFactory.createIcon("mdi2f-folder-multiple-image"));
     bulkImportBtn.setOnAction(new EventHandler<ActionEvent>() {
       @Override

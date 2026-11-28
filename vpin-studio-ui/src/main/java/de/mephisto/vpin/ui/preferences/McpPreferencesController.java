@@ -45,6 +45,12 @@ public class McpPreferencesController implements Initializable {
   private Pane connectionPanel;
 
   @FXML
+  private Pane claudeCodePanel;
+
+  @FXML
+  private Pane auditPanel;
+
+  @FXML
   private Pane groupsPanel;
 
   @FXML
@@ -123,6 +129,8 @@ public class McpPreferencesController implements Initializable {
   private void refresh() {
     boolean enabled = settings.isEnabled();
     connectionPanel.setDisable(!enabled);
+    claudeCodePanel.setDisable(!enabled);
+    auditPanel.setDisable(!enabled);
     groupsPanel.setDisable(settings.isReadOnly());
 
     String url = getMcpUrl();

@@ -38,24 +38,24 @@
                               <Insets bottom="12.0" />
                            </VBox.margin>
                         </Label>
-                        <Label fx:id="statusLabel" styleClass="default-text" text="-" wrapText="true" />
-                        <VBox fx:id="infoContainer" styleClass="info-container">
+                        <Label fx:id="statusLabel" styleClass="sm-text" text="-" wrapText="true" />
+                        <VBox fx:id="infoContainer" spacing="4.0" styleClass="sm-inset">
                            <children>
-                              <Label fx:id="statusLabel1" styleClass="default-title" text="%tables.tables_sidebar_highscores.troubleshooting_highscore_resolving" wrapText="true">
+                              <Label fx:id="statusLabel1" styleClass="sm-text-bold" text="%tables.tables_sidebar_highscores.troubleshooting_highscore_resolving" wrapText="true">
                                  <VBox.margin>
-                                    <Insets bottom="6.0" />
+                                    <Insets bottom="2.0" />
                                  </VBox.margin>
                               </Label>
-                              <Label fx:id="statusLabel11" layoutX="23.0" layoutY="23.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.make_sure_that_the_table_has_been_launched" wrapText="true" />
-                              <Label fx:id="statusLabel111" layoutX="23.0" layoutY="43.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.make_sure_that_the_rom_name_is_set" wrapText="true" />
-                              <Label fx:id="statusLabel11112" layoutX="23.0" layoutY="96.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.if_the_table_scan_resolves_the_wrong_or" wrapText="true" />
-                              <Label fx:id="statusLabel111121" layoutX="23.0" layoutY="116.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.set_the_correct_one_in_the_table_data" wrapText="true" />
-                              <Label fx:id="statusLabel11111" layoutX="23.0" layoutY="96.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.note_that_not_all_solid_state_ss_tables" wrapText="true" />
-                              <Label fx:id="statusLabel11111111" layoutX="23.0" layoutY="156.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.compare_the_name_of_the_textfile_written_in" wrapText="true" />
-                              <Label fx:id="statusLabel111111111" layoutX="23.0" layoutY="196.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.with_the_value_of_the_highscore_filename_field" wrapText="true" />
+                              <Label fx:id="statusLabel11" styleClass="sm-text" text="%tables.tables_sidebar_highscores.make_sure_that_the_table_has_been_launched" wrapText="true" />
+                              <Label fx:id="statusLabel111" styleClass="sm-text" text="%tables.tables_sidebar_highscores.make_sure_that_the_rom_name_is_set" wrapText="true" />
+                              <Label fx:id="statusLabel11112" styleClass="sm-text" text="%tables.tables_sidebar_highscores.if_the_table_scan_resolves_the_wrong_or" wrapText="true" />
+                              <Label fx:id="statusLabel111121" styleClass="sm-text" text="%tables.tables_sidebar_highscores.set_the_correct_one_in_the_table_data" wrapText="true" />
+                              <Label fx:id="statusLabel11111" styleClass="sm-text" text="%tables.tables_sidebar_highscores.note_that_not_all_solid_state_ss_tables" wrapText="true" />
+                              <Label fx:id="statusLabel11111111" styleClass="sm-text" text="%tables.tables_sidebar_highscores.compare_the_name_of_the_textfile_written_in" wrapText="true" />
+                              <Label fx:id="statusLabel111111111" styleClass="sm-text" text="%tables.tables_sidebar_highscores.with_the_value_of_the_highscore_filename_field" wrapText="true" />
                            </children>
                            <padding>
-                              <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                              <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                            </padding>
                            <VBox.margin>
                               <Insets right="24.0" top="12.0" />
@@ -250,7 +250,7 @@
                            <VBox.margin>
                               <Insets top="3.0" />
                            </VBox.margin></Label>
-                        <Label layoutX="10.0" layoutY="10.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.only_supported_actions_are_enabled_for_bulk_operations" wrapText="true" />
+                        <Label layoutX="10.0" layoutY="10.0" styleClass="sm-text" text="%tables.tables_sidebar_highscores.only_supported_actions_are_enabled_for_bulk_operations" wrapText="true" />
                      </children>
                   </VBox>
                       </children>

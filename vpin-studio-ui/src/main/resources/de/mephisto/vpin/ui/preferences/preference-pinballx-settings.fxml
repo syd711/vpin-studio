@@ -54,11 +54,11 @@
                         <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
                      </rowConstraints>
                      <children>
-                        <Label text="%pref.pinballx_settings.e_mail_address" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="1" />
-                        <Label text="%backups.backup_source_http.password" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="2" />
+                        <Label text="%pref.pinballx_settings.e_mail_address" styleClass="sm-text" wrapText="true" GridPane.rowIndex="1" />
+                        <Label text="%backups.backup_source_http.password" styleClass="sm-text" wrapText="true" GridPane.rowIndex="2" />
                         <TextField fx:id="gameExMailText" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                         <PasswordField fx:id="gameExPasswordText" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                        <Label text="%pref.pinballx_settings.activated" styleClass="c-text-white" wrapText="true" />
+                        <Label text="%pref.pinballx_settings.activated" styleClass="sm-text" wrapText="true" />
                         <CheckBox fx:id="gameExEnabledCheckbox" mnemonicParsing="false" text="%pref.pinballx_settings.gameex_enabled" styleClass="sm-text" GridPane.columnIndex="1" />
                         <Button mnemonicParsing="false" onAction="#onConnectionTest" text="%pref.pinballx_settings.test_connection" styleClass="sm-button" GridPane.columnIndex="1" GridPane.rowIndex="3" />
                      </children>

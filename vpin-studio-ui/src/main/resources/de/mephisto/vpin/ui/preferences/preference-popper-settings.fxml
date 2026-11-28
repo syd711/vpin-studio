@@ -130,7 +130,7 @@
                         <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
                      </rowConstraints>
                      <children>
-                        <Label text="%pref.popper_settings.default_media_directory" styleClass="c-text-white" wrapText="true" />
+                        <Label text="%pref.popper_settings.default_media_directory" styleClass="sm-text" wrapText="true" />
                         <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1">
                            <children>
                               <TextField fx:id="defaultMediaDirectory" prefWidth="500.0" />
@@ -138,11 +138,11 @@
                         </HBox>
                         <Label styleClass="preference-description" text="%pref.popper_settings.the_directory_the_default_media_for_the_screens" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
 
-                        <Label text="%pref.popper_settings.emulator_exit_count" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="2" />
+                        <Label text="%pref.popper_settings.emulator_exit_count" styleClass="sm-text" wrapText="true" GridPane.rowIndex="2" />
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
                            <children>
                               <Spinner fx:id="emuExitCount" />
-                              <Label text="%pref.popper_settings.times" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%pref.popper_settings.times" styleClass="sm-text" wrapText="true" />
                            </children>
                         </HBox>
                         <VBox GridPane.columnIndex="1" GridPane.rowIndex="3">
@@ -156,11 +156,11 @@
                            </children>
                         </VBox>
 
-                        <Label text="%pref.popper_settings.return_delay" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="4" />
+                        <Label text="%pref.popper_settings.return_delay" styleClass="sm-text" wrapText="true" GridPane.rowIndex="4" />
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="4">
                            <children>
                               <Spinner fx:id="delayReturn" />
-                              <Label text="%pref.popper_settings.ms" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%pref.popper_settings.ms" styleClass="sm-text" wrapText="true" />
                            </children>
                         </HBox>
                         <VBox GridPane.columnIndex="1" GridPane.rowIndex="5">
@@ -175,29 +175,29 @@
                            </children>
                         </VBox>
 
-                        <Label text="%pref.popper_settings.wheel_animation_time" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="6" />
+                        <Label text="%pref.popper_settings.wheel_animation_time" styleClass="sm-text" wrapText="true" GridPane.rowIndex="6" />
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="6">
                            <children>
                               <Spinner fx:id="wheelAniTimeMS" />
-                              <Label text="%pref.popper_settings.ms" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%pref.popper_settings.ms" styleClass="sm-text" wrapText="true" />
                            </children>
                         </HBox>
                         <Label styleClass="preference-description" text="%pref.popper_settings.this_is_the_time_between_wheel_selection_animation" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="7" />
 
-                        <Label text="%pref.popper_settings.wheel_update_speed" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="8" />
+                        <Label text="%pref.popper_settings.wheel_update_speed" styleClass="sm-text" wrapText="true" GridPane.rowIndex="8" />
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="8">
                            <children>
                               <Spinner fx:id="wheelUpdateMS" />
-                              <Label text="%pref.popper_settings.ms" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%pref.popper_settings.ms" styleClass="sm-text" wrapText="true" />
                            </children>
                         </HBox>
                         <Label styleClass="preference-description" text="%pref.popper_settings.speed_of_moving_wheel_images_on_bar" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="9" />
 
-                        <Label text="%pref.popper_settings.rapid_fire_count" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="10" />
+                        <Label text="%pref.popper_settings.rapid_fire_count" styleClass="sm-text" wrapText="true" GridPane.rowIndex="10" />
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="10">
                            <children>
                               <Spinner fx:id="rapidFireCount" />
-                              <Label text="%pref.popper_settings.times" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%pref.popper_settings.times" styleClass="sm-text" wrapText="true" />
                            </children>
                         </HBox>
                         <VBox GridPane.columnIndex="1" GridPane.rowIndex="11">
@@ -207,34 +207,34 @@
                            </children>
                         </VBox>
 
-                        <Label text="%pref.popper_settings.auto_exit_emulator" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="12" />
+                        <Label text="%pref.popper_settings.auto_exit_emulator" styleClass="sm-text" wrapText="true" GridPane.rowIndex="12" />
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="12">
                            <children>
                               <Spinner fx:id="autoExitEmuSeconds" />
-                              <Label text="%monitor.cab_monitor.seconds" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%monitor.cab_monitor.seconds" styleClass="sm-text" wrapText="true" />
                            </children>
                         </HBox>
                         <Label styleClass="preference-description" text="%pref.popper_settings.when_in_an_emulator_and_there_s_no" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="13" />
 
-                        <Label text="%pref.popper_settings.intro_skip" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="14" />
+                        <Label text="%pref.popper_settings.intro_skip" styleClass="sm-text" wrapText="true" GridPane.rowIndex="14" />
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="14">
                            <children>
                               <Spinner fx:id="introSkipSeconds" />
-                              <Label text="%monitor.cab_monitor.seconds" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%monitor.cab_monitor.seconds" styleClass="sm-text" wrapText="true" />
                            </children>
                         </HBox>
                         <Label styleClass="preference-description" text="%pref.popper_settings.if_using_intro_startup_playing_videos_you_can" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="15" />
 
-                        <Label text="%pref.popper_settings.launch_timeout" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="16" />
+                        <Label text="%pref.popper_settings.launch_timeout" styleClass="sm-text" wrapText="true" GridPane.rowIndex="16" />
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="16">
                            <children>
                               <Spinner fx:id="launchTimeoutSecs" />
-                              <Label text="%monitor.cab_monitor.seconds" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%monitor.cab_monitor.seconds" styleClass="sm-text" wrapText="true" />
                            </children>
                         </HBox>
                         <Label styleClass="preference-description" text="%pref.popper_settings.launch_timeout_description" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="17" />
 
-                        <Label text="%pref.popper_settings.loading_fade_out_mode" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="18" />
+                        <Label text="%pref.popper_settings.loading_fade_out_mode" styleClass="sm-text" wrapText="true" GridPane.rowIndex="18" />
                         <HBox alignment="BASELINE_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="18">
                            <children>
                               <ComboBox fx:id="fadeoutLoading" prefWidth="430.0" />

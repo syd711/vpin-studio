@@ -58,10 +58,10 @@
                            <children>
                               <Label styleClass="sm-text" text="%components.component_short_summary_panel.installed_version" wrapText="true" />
                               <Label styleClass="sm-text" text="%pref.update_manager.latest_version" GridPane.rowIndex="2" wrapText="true" />
-                              <Label fx:id="mameLatestVersionLabel" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="2" wrapText="true" />
-                              <Label fx:id="mameInstalledVersionLabel" text="-" styleClass="c-text-white" GridPane.columnIndex="1" wrapText="true" />
+                              <Label fx:id="mameLatestVersionLabel" text="-" styleClass="sm-text" GridPane.columnIndex="1" GridPane.rowIndex="2" wrapText="true" />
+                              <Label fx:id="mameInstalledVersionLabel" text="-" styleClass="sm-text" GridPane.columnIndex="1" wrapText="true" />
                               <Label styleClass="sm-text" text="%backups.backups_sidebar.last_modified" GridPane.rowIndex="1" wrapText="true" />
-                              <Label fx:id="mameLastModifiedLabel" text="-" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="1" wrapText="true" />
+                              <Label fx:id="mameLastModifiedLabel" text="-" styleClass="sm-text" GridPane.columnIndex="1" GridPane.rowIndex="1" wrapText="true" />
                            </children>
                         </GridPane>
                         <HBox alignment="CENTER_LEFT" spacing="6.0">

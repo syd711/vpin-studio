@@ -76,13 +76,13 @@ public class DismissAllController implements Initializable, DialogController {
       CheckBox checkbox = new CheckBox(validationResult.getLabel());
       checkBoxes.add(checkbox);
 
-      checkbox.getStyleClass().add("default-text");
+      checkbox.getStyleClass().add("sm-text");
       checkbox.setStyle("-fx-font-weight: bold;");
       checkbox.setUserData(validation);
       checkbox.setSelected(true);
 
       Label text = new Label(validationResult.getText());
-      text.getStyleClass().add("default-text");
+      text.getStyleClass().add("sm-text");
       text.setStyle("-fx-padding: 0 0 12 25;");
 
       dismissalList.getChildren().add(checkbox);

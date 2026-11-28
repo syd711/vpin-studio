@@ -64,9 +64,9 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <Label fx:id="botTokenLabel" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Label styleClass="sm-text" fx:id="botTokenLabel" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                               <Label prefHeight="20.0" styleClass="preference-label" text="%pref.discord_bot.bot_name" wrapText="true" />
-                              <Label fx:id="botNameLabel" text="-" wrapText="true" GridPane.columnIndex="1" />
+                              <Label styleClass="sm-text" fx:id="botNameLabel" text="-" wrapText="true" GridPane.columnIndex="1" />
                            </children>
                            <opaqueInsets>
                               <Insets />

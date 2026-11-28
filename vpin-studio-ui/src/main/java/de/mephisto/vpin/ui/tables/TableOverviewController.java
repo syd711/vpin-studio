@@ -966,7 +966,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     // set ValueCellFactory and CellFactory, and get a renderer that is responsible to render the cell
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
 
       String tooltip = value.getGameFilePath();
@@ -985,14 +985,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     BaseLoadingColumn.configureLoadingColumn(columnEmulator, "", (value, model) -> {
       GameEmulatorRepresentation gameEmulator = model.getGameEmulator();
       Label label = new Label(gameEmulator.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     });
 
     BaseLoadingColumn.configureColumn(columnVersion, (value, model) -> {
       Label label = new Label(value.getVersion());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       if (showVersionUpdates && value.isUpdateAvailable()) {
         Frontend frontend = client.getFrontendService().getFrontendCached();
@@ -1011,7 +1011,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
     BaseLoadingColumn.configureColumn(columnPatchVersion, (value, model) -> {
       Label label = new Label(value.getPatchVersion());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1034,7 +1034,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       if (model.getGameEmulator().isFxEmulator()) {
         labelValue = FilenameUtils.getBaseName(value.getGameFileName());
         Label label = new Label(labelValue);
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
         label.setStyle(getLabelCss(value));
         return label;
       }
@@ -1065,7 +1065,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         label.setStyle("-fx-font-color: " + color + ";-fx-text-fill: " + color + ";-fx-font-weight: bold;");
       }
       else {
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
         label.setStyle(getLabelCss(value));
       }
 
@@ -1076,7 +1076,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       HighscoreType type = value.getHighscoreType();
       String hsType = HighscoreType.EM.equals(type) ? Messages.get("dialog.highscore_type_text") : type != null ? type.name() : null;
       Label label = new Label(hsType);
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1246,7 +1246,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
       if (value.getAltColorType() != null) {
         Label label = new Label(value.getAltColorType().name());
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
         label.setStyle(getLabelCss(value));
 
         if (hasUpdate) {
@@ -1409,7 +1409,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         label.setTooltip(new Tooltip(tt.toString()));
         label.setText(builder.toString());
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -1426,7 +1426,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       else {
         label = new Label("-");
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1475,14 +1475,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       else {
         label = new Label("-");
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(columnLauncher, (value, model) -> {
       Label label = new Label(model.getGame().getLauncher());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1495,7 +1495,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         label.setText(text.replaceAll("\\n", " "));
         label.setTooltip(new Tooltip(text));
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1511,7 +1511,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
           break;
         }
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1563,7 +1563,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         //This adds overflow text
         Label label = new Label("+" + (matches.size() - count));
         label.setStyle("-fx-font-size: 14px;-fx-font-weight: bold; -fx-padding: 3 0 0 0;");
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
 
         box.getChildren().add(label);
         break;

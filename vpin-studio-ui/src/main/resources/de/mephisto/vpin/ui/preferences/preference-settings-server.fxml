@@ -45,9 +45,9 @@
                            </rowConstraints>
                            <children>
                               <Label prefHeight="20.0" styleClass="preference-label" text="%pref.settings_server.startup_time" wrapText="true" />
-                              <Label fx:id="startupTimeLabel" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="1" />
+                              <Label fx:id="startupTimeLabel" styleClass="sm-text" wrapText="true" GridPane.columnIndex="1" />
                               <Label prefHeight="20.0" styleClass="preference-label" text="%pref.settings_server.version" wrapText="true" GridPane.rowIndex="1" />
-                              <Label fx:id="versionLabel" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Label fx:id="versionLabel" styleClass="sm-text" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                               <Label styleClass="preference-label" text="%pref.settings_server.vpin_studio_server_restart" wrapText="true" GridPane.rowIndex="2" />
                               <Button fx:id="restartBtn" mnemonicParsing="false" onAction="#onRestart" styleClass="sm-danger-button" text="%pref.settings_server.restart_server" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                            </children>

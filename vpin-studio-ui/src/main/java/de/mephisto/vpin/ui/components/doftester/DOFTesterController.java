@@ -124,10 +124,10 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
         VBox msg = new VBox(3);
         msg.setPadding(new Insets(12));
         Label defaultLabel = WidgetFactory.createDefaultLabel(Messages.get("components.doftester.dof_tester.invalid_dof_settings"));
-        defaultLabel.getStyleClass().add("default-title");
+        defaultLabel.getStyleClass().add("sm-title");
 
         Button button = new Button(Messages.get("components.doftester.dof_tester.dof_settings"), WidgetFactory.createIcon("mdi2c-cog"));
-        button.getStyleClass().add("default-text");
+        button.getStyleClass().add("sm-button");
         button.setOnAction(new EventHandler<ActionEvent>() {
           @Override
           public void handle(ActionEvent event) {
@@ -273,19 +273,19 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());
       label.setTooltip(new Tooltip(value.getGameDisplayName()));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(columnROM, (value, model) -> {
       Label label = new Label(value.getRom() != null ? value.getRom() : "-");
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(columnDOFMapping, (value, model) -> {
       Label label = new Label();
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       ToySummary toySummary = gamesDofStatus.getSummaries().get(value.getId());
 
       if (toySummary != null && toySummary.isDofMapped()) {

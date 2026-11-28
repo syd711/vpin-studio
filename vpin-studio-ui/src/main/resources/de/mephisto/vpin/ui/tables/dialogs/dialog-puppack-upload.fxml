@@ -77,13 +77,13 @@
                                     </Label>
                                     </children>
                                 </HBox>
-                                <Label fx:id="tableLabel" prefWidth="400.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                <Label fx:id="tableLabel" prefWidth="400.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                                 <Label fx:id="titleLabel11" layoutX="10.0" layoutY="83.0" text="%tables.puppack_upload.resolved_pup_pack_name" styleClass="c-text-white" GridPane.rowIndex="1">
                                     <font>
                                         <Font size="14.0" />
                                     </font>
                                 </Label>
-                                <Label fx:id="romLabel" layoutX="121.0" layoutY="83.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                <Label fx:id="romLabel" layoutX="121.0" layoutY="83.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                             </children>
                             <BorderPane.margin>
                                 <Insets top="6.0" />

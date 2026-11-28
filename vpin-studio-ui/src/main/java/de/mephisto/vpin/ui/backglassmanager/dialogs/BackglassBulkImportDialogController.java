@@ -109,7 +109,7 @@ public class BackglassBulkImportDialogController implements Initializable, Dialo
     updateTypeTexts();
 
     selectAllCheckbox = new CheckBox();
-    selectAllCheckbox.getStyleClass().add("default-text");
+    selectAllCheckbox.getStyleClass().add("sm-text");
     selectAllCheckbox.setSelected(true);
     selectAllCheckbox.setOnAction(e -> {
       boolean selected = selectAllCheckbox.isSelected();
@@ -122,7 +122,7 @@ public class BackglassBulkImportDialogController implements Initializable, Dialo
       private BooleanProperty bound;
 
       {
-        checkBox.getStyleClass().add("default-text");
+        checkBox.getStyleClass().add("sm-text");
         setAlignment(Pos.CENTER);
       }
 

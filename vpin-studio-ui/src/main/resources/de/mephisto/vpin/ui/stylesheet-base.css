@@ -98,17 +98,6 @@
 }
 
 /**
- * Info Container
- */
-.info-container {
-    -fx-border-style: solid solid solid solid;
-    -fx-border-color: -c-white;
-    -fx-border-width: 1;
-    -fx-border-radius: 3px;
-    -fx-background-color: -fx-info-background;
-}
-
-/**
  * NagBar
  */
 .nagbar-container {
@@ -158,19 +147,8 @@
     -fx-font-weight : bold;
 }
 
-.default-text {
-    -fx-text-fill: -c-white;
-    -fx-font-size : 14px;
-}
-
 .default-text-color {
     -fx-text-fill: -c-white;
-}
-
-.default-title {
-    -fx-text-fill: -c-white;
-    -fx-font-size : 18px;
-    -fx-font-weight : bold;
 }
 
 .help-text {

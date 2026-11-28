@@ -32,24 +32,24 @@
             <VBox spacing="12.0">
                <children>
                   <!-- project info, installed and latest version -->
-                  <VBox minHeight="-Infinity" spacing="6.0" styleClass="info-container">
+                  <VBox minHeight="-Infinity" spacing="6.0" styleClass="sm-inset">
                      <children>
                         <HBox alignment="CENTER_LEFT" spacing="6.0">
                            <children>
-                              <Label styleClass="default-headline" text="rom2altsound" />
+                              <Label styleClass="sm-text-bold" text="rom2altsound" />
                               <Hyperlink fx:id="projectLink" onAction="#onProjectLink" text="https://github.com/Le-Syl21/rom2altsound" />
                            </children>
                         </HBox>
-                        <Label maxWidth="700.0" styleClass="default-text" text="%tables.rom2altsound.description" wrapText="true" />
+                        <Label maxWidth="700.0" styleClass="sm-text" text="%tables.rom2altsound.description" wrapText="true" />
                         <HBox alignment="CENTER_LEFT" spacing="6.0">
                            <children>
-                              <Label styleClass="default-text" text="%tables.rom2altsound.installed_version" />
-                              <Label fx:id="installedVersionLabel" styleClass="default-text" text="-">
+                              <Label styleClass="sm-text" text="%tables.rom2altsound.installed_version" />
+                              <Label fx:id="installedVersionLabel" styleClass="sm-text" text="-">
                                  <HBox.margin>
                                     <Insets right="18.0" />
                                  </HBox.margin>
                               </Label>
-                              <Label styleClass="default-text" text="%tables.rom2altsound.latest_version" />
+                              <Label styleClass="sm-text" text="%tables.rom2altsound.latest_version" />
                               <Hyperlink fx:id="latestVersionLink" onAction="#onReleaseLink" text="-" />
                               <Pane HBox.hgrow="ALWAYS" />
                               <Button fx:id="updateBtn" mnemonicParsing="false" onAction="#onUpdate" text="%tables.rom2altsound.update" styleClass="sm-button">
@@ -64,7 +64,7 @@
                         </HBox>
                      </children>
                      <padding>
-                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                      </padding>
                   </VBox>
       
@@ -84,20 +84,20 @@
                         <RowConstraints minHeight="10.0" prefHeight="26.0" vgrow="SOMETIMES" />
                      </rowConstraints>
                      <children>
-                        <Label styleClass="default-text" text="%tables.rom2altsound.table" />
-                        <Label fx:id="tableLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" />
-                        <Label styleClass="default-text" text="%tables.rom2altsound.rom" GridPane.rowIndex="1" />
-                        <Label fx:id="romLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                        <Label styleClass="default-text" text="%tables.rom2altsound.rom_file" GridPane.rowIndex="2" />
-                        <Label fx:id="romFileLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                        <Label styleClass="default-text" text="%tables.rom2altsound.game" GridPane.rowIndex="3" />
-                        <Label fx:id="gameLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                        <Label styleClass="default-text" text="%tables.rom2altsound.sound_board" GridPane.rowIndex="4" />
-                        <Label fx:id="soundBoardLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                        <Label styleClass="default-text" text="%tables.rom2altsound.rom_status" GridPane.rowIndex="5" />
-                        <Label fx:id="romStatusLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                        <Label styleClass="default-text" text="%tables.rom2altsound.target_folder" GridPane.rowIndex="6" />
-                        <Label fx:id="targetFolderLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.table" />
+                        <Label fx:id="tableLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.rom" GridPane.rowIndex="1" />
+                        <Label fx:id="romLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.rom_file" GridPane.rowIndex="2" />
+                        <Label fx:id="romFileLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.game" GridPane.rowIndex="3" />
+                        <Label fx:id="gameLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.sound_board" GridPane.rowIndex="4" />
+                        <Label fx:id="soundBoardLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.rom_status" GridPane.rowIndex="5" />
+                        <Label fx:id="romStatusLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.target_folder" GridPane.rowIndex="6" />
+                        <Label fx:id="targetFolderLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6" />
                      </children>
                   </GridPane>
       
@@ -116,7 +116,7 @@
                   </HBox>
       
                               <!-- the main options of the original UI that make sense for one ROM -->
-                  <Label styleClass="default-title" text="%tables.rom2altsound.options" />
+                  <Label styleClass="sm-title" text="%tables.rom2altsound.options" />
                   <GridPane fx:id="optionsGrid" hgap="6.0" minHeight="-Infinity" vgap="3.0">
                      <columnConstraints>
                         <ColumnConstraints hgrow="NEVER" minWidth="10.0" prefWidth="190.0" />
@@ -128,10 +128,10 @@
                         <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                      </rowConstraints>
                      <children>
-                        <Label styleClass="default-text" text="%tables.rom2altsound.volume" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.volume" />
                         <HBox alignment="CENTER_LEFT" spacing="18.0" GridPane.columnIndex="1">
                            <children>
-                              <RadioButton fx:id="volumeFactoryRadio" mnemonicParsing="false" selected="true" styleClass="default-text" text="%tables.rom2altsound.volume_factory">
+                              <RadioButton fx:id="volumeFactoryRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%tables.rom2altsound.volume_factory">
                                  <toggleGroup>
                                     <ToggleGroup fx:id="volumeGroup" />
                                  </toggleGroup>
@@ -139,14 +139,14 @@
                                     <Tooltip prefWidth="400.0" text="%tables.rom2altsound.volume_factory_tooltip" wrapText="true" />
                                  </tooltip>
                               </RadioButton>
-                              <RadioButton fx:id="volumeReferenceRadio" mnemonicParsing="false" styleClass="default-text" text="%tables.rom2altsound.volume_reference" toggleGroup="$volumeGroup">
+                              <RadioButton fx:id="volumeReferenceRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.volume_reference" toggleGroup="$volumeGroup">
                                  <tooltip>
                                     <Tooltip prefWidth="400.0" text="%tables.rom2altsound.volume_reference_tooltip" wrapText="true" />
                                  </tooltip>
                               </RadioButton>
                            </children>
                         </HBox>
-                        <Label styleClass="default-text" text="%tables.rom2altsound.max_secs" GridPane.rowIndex="1" />
+                        <Label styleClass="sm-text" text="%tables.rom2altsound.max_secs" GridPane.rowIndex="1" />
                         <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
                            <children>
                               <Spinner fx:id="maxSecsSpinner" editable="true" prefWidth="100.0" />
@@ -160,7 +160,7 @@
                               </Label>
                            </children>
                         </HBox>
-                        <CheckBox fx:id="enableAltSoundCheckbox" mnemonicParsing="false" selected="true" styleClass="default-text" text="%tables.rom2altsound.enable_altsound" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <CheckBox fx:id="enableAltSoundCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%tables.rom2altsound.enable_altsound" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                      </children>
                   </GridPane>
       
@@ -186,7 +186,7 @@
                                     <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                                  </rowConstraints>
                                  <children>
-                                    <Label styleClass="default-text" text="%tables.rom2altsound.loop_max_secs" />
+                                    <Label styleClass="sm-text" text="%tables.rom2altsound.loop_max_secs" />
                                     <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
                                        <children>
                                           <Spinner fx:id="loopMaxSecsSpinner" editable="true" prefWidth="100.0" />
@@ -200,7 +200,7 @@
                                           </Label>
                                        </children>
                                     </HBox>
-                                    <Label styleClass="default-text" text="%tables.rom2altsound.intro_loop_secs" GridPane.rowIndex="1" />
+                                    <Label styleClass="sm-text" text="%tables.rom2altsound.intro_loop_secs" GridPane.rowIndex="1" />
                                     <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                        <children>
                                           <Spinner fx:id="introLoopSecsSpinner" editable="true" prefWidth="100.0" />
@@ -216,17 +216,17 @@
                                     </HBox>
                                  </children>
                               </GridPane>
-                              <CheckBox fx:id="mergeTwinsCheckbox" mnemonicParsing="false" styleClass="default-text" text="%tables.rom2altsound.merge_twins" />
+                              <CheckBox fx:id="mergeTwinsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.merge_twins" />
                               <Label styleClass="checkbox-description" text="%tables.rom2altsound.merge_twins_description" wrapText="true" />
-                              <CheckBox fx:id="dcBlockCheckbox" mnemonicParsing="false" styleClass="default-text" text="%tables.rom2altsound.dc_block" />
+                              <CheckBox fx:id="dcBlockCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.dc_block" />
                               <Label styleClass="checkbox-description" text="%tables.rom2altsound.dc_block_description" wrapText="true" />
-                              <CheckBox fx:id="noFactoryCheckbox" mnemonicParsing="false" styleClass="default-text" text="%tables.rom2altsound.no_factory" />
+                              <CheckBox fx:id="noFactoryCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.no_factory" />
                               <Label styleClass="checkbox-description" text="%tables.rom2altsound.no_factory_description" wrapText="true" />
-                              <CheckBox fx:id="checkDuckingCheckbox" mnemonicParsing="false" styleClass="default-text" text="%tables.rom2altsound.check_ducking" />
+                              <CheckBox fx:id="checkDuckingCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.check_ducking" />
                               <Label styleClass="checkbox-description" text="%tables.rom2altsound.check_ducking_description" wrapText="true" />
-                              <CheckBox fx:id="noChipCheckCheckbox" mnemonicParsing="false" styleClass="default-text" text="%tables.rom2altsound.no_chip_check" />
+                              <CheckBox fx:id="noChipCheckCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.no_chip_check" />
                               <Label styleClass="checkbox-description" text="%tables.rom2altsound.no_chip_check_description" wrapText="true" />
-                              <CheckBox fx:id="bsmtHleCheckbox" mnemonicParsing="false" styleClass="default-text" text="%tables.rom2altsound.bsmt_hle" />
+                              <CheckBox fx:id="bsmtHleCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.bsmt_hle" />
                               <Label styleClass="checkbox-description" text="%tables.rom2altsound.bsmt_hle_description" wrapText="true" />
                            </children>
                            <padding>

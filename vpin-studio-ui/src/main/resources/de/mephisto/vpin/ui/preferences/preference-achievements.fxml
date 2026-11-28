@@ -67,7 +67,7 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <Label fx:id="liveStatusLabel" maxWidth="480.0" styleClass="c-text-muted" wrapText="true" />
+                              <Label fx:id="liveStatusLabel" maxWidth="480.0" styleClass="sm-hint" wrapText="true" />
                            </children>
                         </VBox>
                      </children>

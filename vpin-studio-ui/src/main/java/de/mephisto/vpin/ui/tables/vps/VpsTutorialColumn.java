@@ -34,7 +34,7 @@ public class VpsTutorialColumn extends HBox {
       VpsTable vpsTable = Studio.client.getVpsService().getTableById(vpsTableId);
       if (vpsTable == null) {
         Label label = new Label("-");
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
         this.getChildren().add(label);
         return;
       }

@@ -73,7 +73,7 @@
                         <Insets left="36.0" />
                      </HBox.margin>
                   </Spinner>
-                  <Label styleClass="default-text" text="%tables.editors.editor_altsound2.command_skip_count">
+                  <Label styleClass="sm-text" text="%tables.editors.editor_altsound2.command_skip_count">
                      <HBox.margin>
                         <Insets left="6.0" />
                      </HBox.margin>
@@ -354,6 +354,6 @@
    </top>
    <styleClass>
       <String fx:value="base-component" />
-      <String fx:value="navigation-panel" />
+      <String fx:value="subpanel" />
    </styleClass>
 </BorderPane>

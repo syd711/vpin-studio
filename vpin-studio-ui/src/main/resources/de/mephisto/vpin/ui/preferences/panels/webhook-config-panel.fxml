@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import java.lang.String?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
@@ -10,70 +9,37 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
-<VBox fx:id="root" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.panels.WebhookConfigPanelController">
+<VBox fx:id="root" spacing="12.0" styleClass="sm-tile, sm-tile-bordered" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.panels.WebhookConfigPanelController">
+   <padding>
+      <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+   </padding>
    <children>
-      <VBox fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" spacing="12.0">
-         <padding>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </padding>
+      <Label fx:id="titleLabel" styleClass="sm-title" text="%pref.webhook_config_panel.type" wrapText="true" />
+      <GridPane hgap="8.0" vgap="8.0">
+         <columnConstraints>
+            <ColumnConstraints minWidth="150.0" prefWidth="150.0" />
+            <ColumnConstraints hgrow="ALWAYS" minWidth="400.0" />
+         </columnConstraints>
+         <rowConstraints>
+            <RowConstraints minHeight="30.0" />
+            <RowConstraints minHeight="30.0" />
+            <RowConstraints minHeight="30.0" />
+         </rowConstraints>
          <children>
-            <Label fx:id="titleLabel" styleClass="default-title" text="%pref.webhook_config_panel.type" wrapText="true" />
-            <GridPane hgap="3.0" vgap="3.0">
-               <columnConstraints>
-                  <ColumnConstraints hgrow="SOMETIMES" />
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="6.0" minWidth="6.0" prefWidth="6.0" />
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="699.3999176025391" minWidth="500.0" prefWidth="500.0" />
-               </columnConstraints>
-               <rowConstraints>
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-               </rowConstraints>
+            <Label styleClass="sm-text" text="%pref.webhook_config_panel.endpoint_url" wrapText="true" />
+            <TextField fx:id="endpointText" maxWidth="1.7976931348623157E308" promptText="%pref.webhook_config_panel.enter_the_endpoint_url_here" GridPane.columnIndex="1" />
+            <Label styleClass="sm-text" text="%pref.webhook_config_panel.event_types" wrapText="true" GridPane.rowIndex="1" />
+            <HBox alignment="CENTER_LEFT" spacing="24.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
                <children>
-                  <Label text="%pref.webhook_config_panel.endpoint_url" styleClass="c-text-white" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <TextField fx:id="endpointText" promptText="%pref.webhook_config_panel.enter_the_endpoint_url_here" GridPane.columnIndex="2">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </TextField>
-                  <HBox alignment="CENTER_LEFT" prefHeight="100.0" prefWidth="200.0" spacing="24.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
-                     <children>
-                        <CheckBox fx:id="createCheckbox" mnemonicParsing="false" selected="true" styleClass="default-text" text="%playlistmanager.new_playlist.create" />
-                        <CheckBox fx:id="updateCheckbox" layoutX="10.0" layoutY="15.0" mnemonicParsing="false" selected="true" styleClass="default-text" text="%update_info.update" />
-                        <CheckBox fx:id="deleteCheckbox" layoutX="100.0" layoutY="15.0" mnemonicParsing="false" selected="true" styleClass="default-text" text="%backups.backups.delete" />
-                     </children>
-                  </HBox>
-                  <Label layoutX="10.0" layoutY="15.0" text="%pref.webhook_config_panel.event_types" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <Label layoutX="10.0" layoutY="15.0" text="%pref.webhook_config_panel.custom_parameters" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="2">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <TextField fx:id="parametersText" layoutX="164.0" layoutY="10.0" promptText="%pref.webhook_config_panel.additional_parameters_key_value_separated_by_a_semicolon" GridPane.columnIndex="2" GridPane.rowIndex="2">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </TextField>
+                  <CheckBox fx:id="createCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%playlistmanager.new_playlist.create" />
+                  <CheckBox fx:id="updateCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%update_info.update" />
+                  <CheckBox fx:id="deleteCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%backups.backups.delete" />
                </children>
-            </GridPane>
+            </HBox>
+            <Label styleClass="sm-text" text="%pref.webhook_config_panel.custom_parameters" wrapText="true" GridPane.rowIndex="2" />
+            <TextField fx:id="parametersText" maxWidth="1.7976931348623157E308" promptText="%pref.webhook_config_panel.additional_parameters_key_value_separated_by_a_semicolon" GridPane.columnIndex="1" GridPane.rowIndex="2" />
          </children>
-         <styleClass>
-            <String fx:value="navigation-panel" />
-            <String fx:value="base-component" />
-         </styleClass>
-         <VBox.margin>
-            <Insets />
-         </VBox.margin>
-      </VBox>
+      </GridPane>
    </children>
 </VBox>

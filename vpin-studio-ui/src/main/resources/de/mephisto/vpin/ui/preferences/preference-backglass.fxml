@@ -92,7 +92,7 @@
                           </rowConstraints>
                            <children>
                               <ComboBox fx:id="usedLEDType" prefWidth="150.0" GridPane.rowIndex="1" />
-                              <Label text="%backglass.directb2s_sidebar.used_led_type" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%backglass.directb2s_sidebar.used_led_type" styleClass="sm-text" wrapText="true" />
                            </children>
                            <VBox.margin>
                               <Insets top="12.0" />

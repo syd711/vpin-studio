@@ -103,23 +103,18 @@
                               <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_files_for_pup_packs_are_missing" wrapText="true" />
                            </children>
                         </VBox>
-                        <VBox fx:id="tagPane">
-                           <children>
-                              <CheckBox fx:id="pref_61" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.music_files_missing" />
-                              <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_audio_files_from_the_music_folder" wrapText="true" />
-                              <Label styleClass="preference-subtitle" text="%pref.validators_backglass.auto_tagging" wrapText="true">
-                                 <VBox.margin>
-                                    <Insets top="12.0" />
-                                 </VBox.margin>
-                              </Label>
-                              <Label styleClass="preference-description" text="%pref.validators_vpx.if_enabled_and_the_table_is_replaced_the" wrapText="true" />
-                              <CheckBox fx:id="taggingEnabledCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.validators_backglass.auto_tagging_enabled">
-                                 <VBox.margin>
-                                    <Insets bottom="12.0" top="12.0" />
-                                 </VBox.margin>
-                              </CheckBox>
-                           </children>
-                        </VBox>
+                        <CheckBox fx:id="pref_61" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.music_files_missing" />
+                        <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_audio_files_from_the_music_folder" wrapText="true" />
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox fx:id="tagPane" spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.validators_backglass.auto_tagging" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.validators_vpx.if_enabled_and_the_table_is_replaced_the" wrapText="true" />
+                        <CheckBox fx:id="taggingEnabledCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.validators_backglass.auto_tagging_enabled" />
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

@@ -62,8 +62,8 @@
                            </rowConstraints>
                            <children>
                               <Button mnemonicParsing="false" onAction="#onBotTutorial" text="%pref.discord_faq.how_to_create_a_discord_bot" GridPane.rowIndex="1" styleClass="sm-button" />
-                              <Label text="%pref.discord_faq.explains_how_to_setup_a_new_bot_for" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                              <Label text="%pref.discord_faq.explains_how_to_get_the_token_for_the" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                              <Label styleClass="sm-text" text="%pref.discord_faq.explains_how_to_setup_a_new_bot_for" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Label text="%pref.discord_faq.explains_how_to_get_the_token_for_the" styleClass="sm-text" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                               <Button mnemonicParsing="false" onAction="#onBotTokenTutorial" text="%pref.discord_faq.how_to_get_the_bot_token" GridPane.rowIndex="2" styleClass="sm-button" />
                            </children>
                         </GridPane>

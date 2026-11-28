@@ -60,7 +60,13 @@ public class AltSoundResource {
   @GetMapping("{id}/fileinfo")
   public FileInfo getAltSoundFolder(@PathVariable("id") int id) {
     Game game = gameService.getGame(id);
-    return game != null ? GameFileInfoService.folder(altSoundService.getAltSoundFolder(game), game.getGameFolder()) : null;
+    if (game == null) {
+      return null;
+    }
+    // the fallback is the closest existing parent, e.g. the shared VPinMAME folder of the legacy layout,
+    // the table folder of the VPX 10.8.1 layout or the DMDext folder of a Zen game
+    File folder = altSoundService.getAltSoundFolder(game);
+    return folder != null ? GameFileInfoService.folder(folder, folder.getParentFile()) : null;
   }
 
   @DeleteMapping("{id}")

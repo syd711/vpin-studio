@@ -137,7 +137,11 @@ public class AltColorService implements InitializingBean {
           break;
         }
         if (!StringUtils.isEmpty(name)) {
-          folders = folderLookupService.getAltColorFolders(game, name);
+          List<File> candidates = folderLookupService.getAltColorFolders(game, name);
+          // a Zen game keeps its DMDext folder unless the colorization exists under one of the ROM names
+          if (!game.isZenGame() || candidates.stream().anyMatch(File::exists)) {
+            folders = candidates;
+          }
         }
       }
     }

@@ -77,7 +77,7 @@
                               <RadioButton fx:id="radioD" mnemonicParsing="false" text="%pref.overlay.recent_highscores_player_ranking_external_page" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="3" />
                               <Label prefHeight="20.0" styleClass="preference-label" text="%pref.overlay.external_page_url" wrapText="true" GridPane.rowIndex="4" />
                               <TextField fx:id="externalPageUrl" GridPane.columnIndex="2" GridPane.rowIndex="4" />
-                              <Label text="%pref.overlay.you_can_use_this_field_to_add_urls" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="5" GridPane.valignment="TOP" />
+                              <Label styleClass="sm-text" text="%pref.overlay.you_can_use_this_field_to_add_urls" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="5" GridPane.valignment="TOP" />
                               <Button fx:id="externalPageButton" mnemonicParsing="false" onAction="#onOpenExternalPage" styleClass="sm-button, sm-button-icon, link-component" GridPane.columnIndex="3" GridPane.rowIndex="4">
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-link" iconSize="18" />

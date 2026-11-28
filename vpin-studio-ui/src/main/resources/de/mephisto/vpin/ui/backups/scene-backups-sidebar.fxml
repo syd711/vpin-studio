@@ -413,17 +413,17 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="dmdLabel" layoutX="174.0" layoutY="126.0" styleClass="default-text, c-text-white" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                                                <Label fx:id="dmdLabel" layoutX="174.0" layoutY="126.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6">
                                        <font>
                                           <Font size="14.0" />
                                        </font></Label>
-                                                <Label fx:id="povLabel" layoutX="174.0" layoutY="217.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                                <Label fx:id="povLabel" layoutX="174.0" layoutY="217.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                                                 <Label layoutX="10.0" layoutY="228.0" text="%backups.backups_sidebar.music" GridPane.rowIndex="7">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="musicLabel" layoutX="192.0" layoutY="186.0" styleClass="default-text, c-text-white" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7">
+                                                <Label fx:id="musicLabel" layoutX="192.0" layoutY="186.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7">
                                        <font>
                                           <Font size="14.0" />
                                        </font></Label>
@@ -432,8 +432,8 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="resLabel" layoutX="194.0" layoutY="308.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                                                <Label fx:id="directb2sLabel" layoutX="10.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                                <Label fx:id="resLabel" layoutX="194.0" layoutY="308.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                                <Label fx:id="directb2sLabel" layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
@@ -456,9 +456,9 @@
                                           <Insets />
                                        </GridPane.margin>
                                                 </Label>
-                                                <Label fx:id="iniLabel" layoutX="195.0" layoutY="107.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                                <Label fx:id="vbsLabel" layoutX="195.0" layoutY="137.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                                    <Label fx:id="vpxLabel" layoutX="195.0" layoutY="45.0" styleClass="default-text" text="-" GridPane.columnIndex="1">
+                                                <Label fx:id="iniLabel" layoutX="195.0" layoutY="107.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                                <Label fx:id="vbsLabel" layoutX="195.0" layoutY="137.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                                    <Label fx:id="vpxLabel" layoutX="195.0" layoutY="45.0" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                                        <font>
                                           <Font size="14.0" />
                                        </font>
@@ -496,13 +496,13 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="romLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" />
+                                                <Label fx:id="romLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
                                                 <Label text="%backups.backups_sidebar.alt_sound" GridPane.rowIndex="2">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="altSoundLabel" styleClass="default-text, c-text-white" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                                <Label fx:id="altSoundLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
                                        <font>
                                           <Font size="14.0" />
                                        </font></Label>
@@ -511,7 +511,7 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="altColorLabel" styleClass="default-text, c-text-white" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                                                <Label fx:id="altColorLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
                                        <font>
                                           <Font size="14.0" />
                                        </font></Label>
@@ -520,7 +520,7 @@
                                           <Font size="14.0" />
                                        </font>
                                     </Label>
-                                    <Label fx:id="nvramLabel" layoutX="199.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                    <Label fx:id="nvramLabel" layoutX="199.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                  </children>
                               </GridPane>
                               <Label layoutX="22.0" layoutY="432.0" text="%backups.backup_restore.frontend_media">
@@ -549,7 +549,7 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="popperLabel" styleClass="default-text, c-text-white" text="-" GridPane.columnIndex="1">
+                                                <Label fx:id="popperLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                                        <font>
                                           <Font size="14.0" />
                                        </font></Label>
@@ -558,7 +558,7 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="pupPackLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                                <Label fx:id="pupPackLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                                     <GridPane.margin>
                                                         <Insets />
                                                     </GridPane.margin>
@@ -589,7 +589,7 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="highscoreLabel" styleClass="default-text, c-text-white" text="-" GridPane.columnIndex="1">
+                                                <Label fx:id="highscoreLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                                        <font>
                                           <Font size="14.0" />
                                        </font></Label>
@@ -598,7 +598,7 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                    <Label fx:id="registryLabel" styleClass="default-text, c-text-white" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                    <Label fx:id="registryLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                        <font>
                                           <Font size="14.0" />
                                        </font></Label>

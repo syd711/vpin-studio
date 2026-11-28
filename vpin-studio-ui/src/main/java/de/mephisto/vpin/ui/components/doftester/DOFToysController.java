@@ -65,9 +65,9 @@ public class DOFToysController implements Initializable {
       if (!toys.isDofMapped() && !toys.getToys().isEmpty()) {
         VBox info = new VBox();
         VBox msg = new VBox(3);
-        msg.setPadding(new Insets(12));
+        msg.setPadding(new Insets(10, 12, 10, 12));
         info.getChildren().add(msg);
-        info.getStyleClass().add("info-container");
+        info.getStyleClass().add("sm-inset");
         Label defaultLabel = WidgetFactory.createDefaultLabel(Messages.get("components.doftester.dof_toys.the_following_events_have_been_extracted"));
         defaultLabel.getStyleClass().add("infoLabel");
         msg.getChildren().add(defaultLabel);

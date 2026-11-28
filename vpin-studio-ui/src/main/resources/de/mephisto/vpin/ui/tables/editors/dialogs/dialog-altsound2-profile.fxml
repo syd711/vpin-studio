@@ -346,7 +346,7 @@
                       <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                     </rowConstraints>
                      <children>
-                        <Label styleClass="default-text, c-text-white" text="%tables.editors.altsound2_profile.profile_s_sample_type" />
+                        <Label styleClass="sm-text" text="%tables.editors.altsound2_profile.profile_s_sample_type" />
                         <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1">
                            <children>
                               <ComboBox fx:id="sampleCombo" prefWidth="150.0" />
@@ -366,8 +366,8 @@
                               </Label>
                            </children>
                         </HBox>
-                        <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%tables.editors.altsound2_profile.profile_id" GridPane.rowIndex="1" />
-                        <Label fx:id="profileIdLabel" layoutX="10.0" layoutY="45.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%tables.editors.altsound2_profile.profile_id" GridPane.rowIndex="1" />
+                        <Label fx:id="profileIdLabel" layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                      </children>
                   </GridPane>
                </children>
@@ -379,7 +379,7 @@
          <bottom>
             <VBox BorderPane.alignment="CENTER">
                <children>
-                  <Label styleClass="default-text" text="%pref.restore_backup.notes" />
+                  <Label styleClass="sm-text" text="%pref.restore_backup.notes" />
                   <Label styleClass="preference-description" text="%tables.editors.altsound2_profile.a_sample_type_cannot_duck_pause_another_sample" />
                   <Label layoutX="10.0" layoutY="30.0" styleClass="preference-description" text="%tables.editors.altsound2_profile.ducking_values_are_specified_as_a_percentage_of" />
                   <Label layoutX="10.0" layoutY="52.0" styleClass="preference-description" text="%tables.editors.altsound2_profile.values_range_from_0_to_100_where_0" />

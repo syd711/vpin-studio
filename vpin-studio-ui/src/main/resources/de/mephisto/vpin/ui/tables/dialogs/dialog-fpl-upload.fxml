@@ -80,8 +80,8 @@
                         </Button>
                      </children>
                   </HBox>
-                  <Label styleClass="default-text" text="%tables.fpl_upload.fpl_files" GridPane.rowIndex="1" />
-                  <Label layoutX="10.0" layoutY="45.0" styleClass="default-text" text="%cards.highscore_cards.emulator" />
+                  <Label styleClass="sm-text" text="%tables.fpl_upload.fpl_files" GridPane.rowIndex="1" />
+                  <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%cards.highscore_cards.emulator" />
                   <ComboBox fx:id="emulatorCombo" prefHeight="30.0" prefWidth="310.0" GridPane.columnIndex="1" />
                </children>
             </GridPane>

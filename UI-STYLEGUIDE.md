@@ -467,8 +467,9 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `c-icon-muted` with a tooltip, links `sm-link`, toolbars in a card `floating-toolbar, floating-toolbar-transparent`.
 - Buttons: `sm-button`, open-folder / program / file buttons with their color class, destructive ones
   `sm-danger-button` (no extra color class on the button or its icon); errors are `sm-alert` / `sm-field-error`;
-  notes in an `sm-inset` box; a warning line (e.g. "restart needed") is a `c-text-warn` label.
-- No `<Font>` elements for 14px (the default), no `layoutX` / `layoutY`, no `default-text` / `default-headline` /
+  notes in an `sm-inset` box; a warning line (e.g. "restart needed") is `sm-text, sm-version-warn`.
+- Every text Label / CheckBox / RadioButton carries a text class (`sm-text`, `preference-*`, …): without one it falls back
+  to the 12px JavaFX default, `c-text-*` color classes don't set a size. No `<Font>` elements for 14px, no `layoutX` / `layoutY`, no `default-text` / `default-headline` /
   `info-container` / `c-text-danger` classes (use `sm-text`, `sm-text-bold`, `sm-inset`, `sm-danger-button`).
 
 ### Upload dialogs (`tables/dialogs/dialog-table-upload.fxml`)
@@ -511,7 +512,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `am-screen-tile-selected` = 2px orange border (`-c-warn-bg` fill when empty); `am-screen-tile-highlight` = 2px
   `-c-info` border (highscore card screen). Name + "Empty" / "N files" bottom left, one line below 64px tile height;
   content is clipped to the tile. Plain tiles show a round `am-screen-check` badge, media tiles (sidebar) the
-  preview above a "Name · N files" line and the hover actions (`am-tile-action`, opaque `sm-button-icon`s) on top.
+  preview above a "Name · N files" line and the hover actions (`am-tile-action`, opaque `sm-button-icon`s, fixed 24×24) on top. The open-folder action keeps
+  the dark tile look with a yellow icon instead of the `folder-component` fill.
 - Asset view (`dialog-table-asset-manager-embedded.fxml`, Ctrl+M): a 620px column under the common details header
   with the same blocks stacked: search tile (caption + sources, then field + search button, results + preview),
   screens tile (map + preview, then an `am-section-top` "INSTALLED" section with the actions, then the list).

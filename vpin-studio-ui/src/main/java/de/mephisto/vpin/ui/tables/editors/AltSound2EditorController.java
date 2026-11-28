@@ -596,8 +596,8 @@ public class AltSound2EditorController implements Initializable {
       playBtn.getStyleClass().add("ghost-button-tiny");
       box.setAlignment(Pos.CENTER_LEFT);
 
-      prefixLabel.getStyleClass().add("default-text");
-      extensionLabel.getStyleClass().add("default-text");
+      prefixLabel.getStyleClass().add("sm-text");
+      extensionLabel.getStyleClass().add("sm-text");
       editBox.setAlignment(Pos.CENTER_LEFT);
       HBox.setHgrow(textField, Priority.ALWAYS);
 

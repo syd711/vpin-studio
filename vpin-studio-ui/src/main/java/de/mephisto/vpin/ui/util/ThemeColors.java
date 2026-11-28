@@ -94,9 +94,7 @@ public final class ThemeColors {
   public static final String INFO_BANNER = hex("-c-info-banner");
   public static final String INFO_BORDER = hex("-c-info-border");
 
-  // Achievements palettes (rarity, rank medals, striped rows)
-  public static final String ROW_EVEN = hex("-c-row-even");
-  public static final String ROW_ODD = hex("-c-row-odd");
+  // Achievements palettes (rarity, rank medals)
   public static final String RARITY_COMMON = hex("-c-rarity-common");
   public static final String RARITY_RARE = hex("-c-rarity-rare");
   public static final String RARITY_EPIC = hex("-c-rarity-epic");
@@ -152,7 +150,6 @@ public final class ThemeColors {
   public static final String DEBUG = hex("-c-debug");
 
   // Translucent row tints
-  public static final String MEDIA_BUTTON_HOVER = hex("-c-media-button-hover");
   public static final String ROW_HOVER_FAINT = hex("-c-row-hover-faint");
   public static final String ROW_ODD_TINT = hex("-c-row-odd-tint");
   public static final String ROW_EVEN_TINT = hex("-c-row-even-tint");

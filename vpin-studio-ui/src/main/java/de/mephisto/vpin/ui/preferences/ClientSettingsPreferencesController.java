@@ -428,7 +428,7 @@ public class ClientSettingsPreferencesController implements Initializable {
         checkBox.setTooltip(new Tooltip(Messages.get("dialog.emulators_with_backglasses_cannot_be_disabled")));
       }
       checkBox.setSelected(checkBox.isDisabled() || !uiSettings.getIgnoredEmulatorIds().contains(gameEmulator.getId()));
-      checkBox.getStyleClass().add("default-text");
+      checkBox.getStyleClass().add("sm-text");
       checkBox.selectedProperty().addListener(new ChangeListener<Boolean>() {
         @Override
         public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {

@@ -130,8 +130,8 @@
                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                </rowConstraints>
                <children>
-                  <Label text="%cards.instructions_card.table_id" styleClass="default-text, c-text-white" />
-                  <Label fx:id="tableId" styleClass="default-text" text="-" GridPane.columnIndex="1" />
+                  <Label text="%cards.instructions_card.table_id" styleClass="sm-text" />
+                  <Label fx:id="tableId" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
                </children>
             </GridPane>
          </right>

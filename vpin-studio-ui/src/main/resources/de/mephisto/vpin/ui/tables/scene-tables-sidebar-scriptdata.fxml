@@ -55,12 +55,12 @@
                               <RowConstraints fx:id="vbsRow" minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                                 </rowConstraints>
                                 <children>
-                                    <Label styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.table_filename">
+                                    <Label styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_filename">
                                         <font>
                                             <Font name="System Bold" size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label layoutX="10.0" layoutY="45.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_mame.nvoffset" GridPane.rowIndex="3">
+                                    <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%tables.tables_sidebar_mame.nvoffset" GridPane.rowIndex="3">
                                         <font>
                                             <Font name="System Bold" size="14.0" />
                                         </font>
@@ -75,7 +75,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label layoutX="10.0" layoutY="45.0" styleClass="default-text, c-text-white" text="%backups.backups_sidebar.last_modified" GridPane.rowIndex="2">
+                                    <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%backups.backups_sidebar.last_modified" GridPane.rowIndex="2">
                                         <font>
                                             <Font name="System Bold" size="14.0" />
                                         </font>
@@ -85,7 +85,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label layoutX="10.0" layoutY="45.0" styleClass="default-text, c-text-white" text="%backglass.directb2s_sidebar.file_size" GridPane.rowIndex="1">
+                                    <Label layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%backglass.directb2s_sidebar.file_size" GridPane.rowIndex="1">
                                         <font>
                                             <Font name="System Bold" size="14.0" />
                                         </font>
@@ -133,7 +133,7 @@
                                     </Label>
                                  </children>
                               </HBox>
-                              <Label layoutX="10.0" layoutY="116.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.pup_pack_name" GridPane.rowIndex="4">
+                              <Label layoutX="10.0" layoutY="116.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.pup_pack_name" GridPane.rowIndex="4">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
@@ -143,7 +143,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="labelVbsTitle" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.vbs_file" GridPane.rowIndex="5">
+                              <Label fx:id="labelVbsTitle" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.vbs_file" GridPane.rowIndex="5">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
@@ -197,47 +197,47 @@
                               <RowConstraints minHeight="10.0" valignment="TOP" vgrow="SOMETIMES" />
                           </rowConstraints>
                            <children>
-                              <Label alignment="TOP_LEFT" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.table_name" GridPane.halignment="LEFT" GridPane.valignment="TOP">
+                              <Label alignment="TOP_LEFT" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_name" GridPane.halignment="LEFT" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
                               </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="15.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.author_website" GridPane.halignment="LEFT" GridPane.rowIndex="1" GridPane.valignment="TOP">
+                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.author_website" GridPane.halignment="LEFT" GridPane.rowIndex="1" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
                               </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="45.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.author_name" GridPane.halignment="LEFT" GridPane.rowIndex="2" GridPane.valignment="TOP">
+                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="45.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.author_name" GridPane.halignment="LEFT" GridPane.rowIndex="2" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
                               </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="15.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.table_blurb" GridPane.halignment="LEFT" GridPane.rowIndex="6" GridPane.valignment="TOP">
+                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_blurb" GridPane.halignment="LEFT" GridPane.rowIndex="6" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
                               </Label>
-                              <Label layoutX="10.0" layoutY="106.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.table_rules" GridPane.halignment="LEFT" GridPane.rowIndex="7" GridPane.valignment="TOP">
+                              <Label layoutX="10.0" layoutY="106.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_rules" GridPane.halignment="LEFT" GridPane.rowIndex="7" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
                               </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="137.0" styleClass="default-text, c-text-white" text="%tables.table_data.table_version" GridPane.halignment="LEFT" GridPane.rowIndex="3" GridPane.valignment="TOP">
+                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="137.0" styleClass="sm-text" text="%tables.table_data.table_version" GridPane.halignment="LEFT" GridPane.rowIndex="3" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
                               </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="168.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.author_email" GridPane.halignment="LEFT" GridPane.rowIndex="4" GridPane.valignment="TOP">
+                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="168.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.author_email" GridPane.halignment="LEFT" GridPane.rowIndex="4" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
                               </Label>
-                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="198.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.release_date" GridPane.halignment="LEFT" GridPane.rowIndex="5" GridPane.valignment="TOP">
+                              <Label alignment="TOP_LEFT" layoutX="10.0" layoutY="198.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.release_date" GridPane.halignment="LEFT" GridPane.rowIndex="5" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
                               </Label>
-                              <Label alignment="TOP_LEFT" contentDisplay="TOP" layoutX="10.0" layoutY="228.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.table_description" GridPane.halignment="LEFT" GridPane.rowIndex="8" GridPane.valignment="TOP">
+                              <Label alignment="TOP_LEFT" contentDisplay="TOP" layoutX="10.0" layoutY="228.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.table_description" GridPane.halignment="LEFT" GridPane.rowIndex="8" GridPane.valignment="TOP">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>
@@ -311,7 +311,7 @@
                                     <Insets right="6.0" />
                                  </GridPane.margin>
                               </TextArea>
-                              <Label alignment="TOP_LEFT" contentDisplay="TOP" layoutX="10.0" layoutY="424.0" styleClass="default-text, c-text-white" text="%tables.tables_sidebar_scriptdata.screenshot" GridPane.rowIndex="9">
+                              <Label alignment="TOP_LEFT" contentDisplay="TOP" layoutX="10.0" layoutY="424.0" styleClass="sm-text" text="%tables.tables_sidebar_scriptdata.screenshot" GridPane.rowIndex="9">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>

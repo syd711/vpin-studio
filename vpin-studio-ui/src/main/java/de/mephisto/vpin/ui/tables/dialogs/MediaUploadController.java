@@ -340,7 +340,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
       CheckBox columnCheckbox = new CheckBox();
       columnCheckbox.setUserData(value);
       columnCheckbox.setSelected(model.isSelected());
-      columnCheckbox.getStyleClass().add("default-text");
+      columnCheckbox.getStyleClass().add("sm-text");
       columnCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
         @Override
         public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
@@ -365,7 +365,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
 
     BaseLoadingColumn.configureColumn(columnFilename, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setTooltip(new Tooltip(model.getName()));
       if (model.isFolder()) {
         label.setGraphic(WidgetFactory.createIcon("mdi2f-folder-multiple-outline"));
@@ -378,7 +378,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
 
     BaseLoadingColumn.configureColumn(columnTarget, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setText(model.getTargetDisplayName());
       label.setTooltip(new Tooltip(model.getTargetDisplayName()));
       return label;
@@ -386,7 +386,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
 
     BaseLoadingColumn.configureColumn(columnAssetType, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setText(model.getAssetType().toString());
 
       if (model.getAssetType().equals(AssetType.ROM.toString())) {
@@ -415,7 +415,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
       }
 
       Label label = new Label("-");
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 

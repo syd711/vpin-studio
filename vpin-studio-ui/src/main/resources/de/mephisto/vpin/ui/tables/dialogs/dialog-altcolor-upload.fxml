@@ -57,7 +57,7 @@
                               <Font size="14.0" />
                            </font>
                         </TextField>
-                        <Label styleClass="default-text" text="%tables.altcolor_upload.alt_color_file" />
+                        <Label styleClass="sm-text" text="%tables.altcolor_upload.alt_color_file" />
                      </children>
                      <BorderPane.margin>
                         <Insets top="6.0" />

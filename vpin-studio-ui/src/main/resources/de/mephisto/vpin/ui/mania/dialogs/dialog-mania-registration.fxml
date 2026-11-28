@@ -25,14 +25,14 @@
             <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
          </BorderPane.margin>
          <children>
-            <Label styleClass="default-title" text="%mania.mania_registration.vpin_mania_registration" />
+            <Label styleClass="sm-title" text="%mania.mania_registration.vpin_mania_registration" />
             <Label layoutX="10.0" layoutY="10.0" styleClass="preference-description" text="%mania.mania_registration.this_registers_your_cabinet_for_the_online_service">
                <VBox.margin>
                   <Insets />
                </VBox.margin>
             </Label>
             <Label layoutX="10.0" layoutY="40.0" styleClass="preference-description" text="%mania.mania_registration.you_need_to_be_registered_and_have_the" />
-            <CheckBox fx:id="registrationCheckbox" mnemonicParsing="false" styleClass="default-text" text="%mania.mania_registration.i_understand_register_my_cabinet">
+            <CheckBox fx:id="registrationCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%mania.mania_registration.i_understand_register_my_cabinet">
                <VBox.margin>
                   <Insets top="6.0" />
                </VBox.margin>
@@ -41,7 +41,7 @@
                <children>
                   <VBox fx:id="cabinetsBox">
                      <children>
-                        <Label styleClass="default-title" text="%mania.mania_registration.linked_cabinets">
+                        <Label styleClass="sm-title" text="%mania.mania_registration.linked_cabinets">
                            <VBox.margin>
                               <Insets bottom="6.0" top="12.0" />
                            </VBox.margin>
@@ -67,7 +67,7 @@
                         </GridPane>
                      </children>
                   </VBox>
-                  <Label styleClass="default-title" text="%mania.mania_registration.privacy_settings">
+                  <Label styleClass="sm-title" text="%mania.mania_registration.privacy_settings">
                      <VBox.margin>
                         <Insets top="24.0" />
                      </VBox.margin>
@@ -76,7 +76,7 @@
                   <Label styleClass="preference-description" text="%mania.mania_registration.to_submit_the_following_data_anonymously" />
                   <HBox alignment="CENTER_LEFT" spacing="12.0">
                      <children>
-                        <CheckBox fx:id="synchronizeRatingsCheckbox" mnemonicParsing="false" styleClass="default-text" text="%mania.mania_registration.submit_table_ratings" />
+                        <CheckBox fx:id="synchronizeRatingsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%mania.mania_registration.submit_table_ratings" />
                         <Label styleClass="c-text-white">
                            <font>
                               <Font size="14.0" />
@@ -92,7 +92,7 @@
                   </HBox>
                   <HBox alignment="CENTER_LEFT" spacing="12.0">
                      <children>
-                        <CheckBox fx:id="synchronizePlayCountCheckbox" mnemonicParsing="false" styleClass="default-text" text="%mania.mania_registration.submit_play_count" />
+                        <CheckBox fx:id="synchronizePlayCountCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%mania.mania_registration.submit_play_count" />
                         <Label styleClass="c-text-white">
                            <font>
                               <Font size="14.0" />
@@ -128,7 +128,7 @@
                   </HBox>
                   <HBox alignment="CENTER_LEFT" spacing="12.0">
                      <children>
-                        <CheckBox fx:id="synchronizeHighscoresCheckbox" mnemonicParsing="false" styleClass="default-text" text="%mania.mania_privacy_settings.submit_all_highscores" />
+                        <CheckBox fx:id="synchronizeHighscoresCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%mania.mania_privacy_settings.submit_all_highscores" />
                         <Label styleClass="c-text-white">
                            <font>
                               <Font size="14.0" />
@@ -144,7 +144,7 @@
                   </HBox>
                   <VBox fx:id="playersRoot">
                      <children>
-                        <Label styleClass="default-title" text="%mania.mania_registration.player_registration">
+                        <Label styleClass="sm-title" text="%mania.mania_registration.player_registration">
                            <VBox.margin>
                               <Insets top="24.0" />
                            </VBox.margin>

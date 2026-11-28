@@ -42,7 +42,7 @@
          <center>
             <VBox BorderPane.alignment="CENTER">
                <children>
-                  <Label fx:id="title" styleClass="default-title" text="-" />
+                  <Label fx:id="title" styleClass="sm-title" text="-" />
                   <Label fx:id="multiNVRamLabel" styleClass="preference-description" text="%tables.highscore_reset.rom_based_games_will_be_resetted_with_a" />
                   <Label fx:id="singleNVRamLabel" styleClass="preference-description" text="%tables.highscore_reset.the_nvram_file_will_be_replaced_with_a" />
                   <Label fx:id="singleNVRamNoResetLabel" styleClass="preference-description" text="%tables.highscore_reset.no_resetted_nvram_file_found_for_this_table" />
@@ -60,7 +60,7 @@
                               <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                           </rowConstraints>
                            <children>
-                              <Label styleClass="default-text" text="%tables.highscore_reset.reset_value" />
+                              <Label styleClass="sm-text" text="%tables.highscore_reset.reset_value" />
                               <VBox GridPane.columnIndex="1" GridPane.rowIndex="1">
                                  <children>
                                     <Label text="%tables.highscore_reset.rom_based_games_are_not_affected_by_this" />

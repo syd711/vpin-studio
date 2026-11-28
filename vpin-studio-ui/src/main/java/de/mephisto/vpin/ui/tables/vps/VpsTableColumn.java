@@ -31,7 +31,7 @@ public class VpsTableColumn extends HBox {
       this.setAlignment(Pos.CENTER_LEFT);
 
       Label label = new Label();
-      label.getStyleClass().add("default-title");
+      label.getStyleClass().add("sm-text-bold");
       VpsTable vpsTable = Studio.client.getVpsService().getTableById(vpsTableId);
       VpsTableVersion vpsTableVersion = null;
 

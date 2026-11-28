@@ -66,17 +66,17 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="resFileLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                              <Label fx:id="resFileLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="iniFileLabel" layoutX="190.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1">
+                              <Label fx:id="iniFileLabel" layoutX="190.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="povFileLabel" layoutX="190.0" layoutY="48.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                              <Label fx:id="povFileLabel" layoutX="190.0" layoutY="48.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -141,7 +141,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="vrIniFileLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                              <Label fx:id="vrIniFileLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -173,7 +173,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="activeIniLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                              <Label fx:id="activeIniLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -226,17 +226,17 @@
                                       <Font size="14.0" />
                                   </font>
                               </Label>
-                              <Label fx:id="gameName" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5">
+                              <Label fx:id="gameName" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5">
                                   <font>
                                       <Font size="14.0" />
                                   </font>
                               </Label>
-                              <Label fx:id="gameDisplayName" layoutX="173.0" layoutY="10.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                              <Label fx:id="gameDisplayName" layoutX="173.0" layoutY="10.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
                                   <font>
                                       <Font size="14.0" />
                                   </font>
                               </Label>
-                              <Label fx:id="gameFileName" layoutX="168.0" layoutY="132.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                              <Label fx:id="gameFileName" layoutX="168.0" layoutY="132.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
                                   <font>
                                       <Font size="14.0" />
                                   </font>
@@ -246,12 +246,12 @@
                               <Font size="14.0" />
                            </font>
                         </Label>
-                        <Label fx:id="gameVersion" layoutX="164.0" layoutY="45.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                        <Label fx:id="gameVersion" layoutX="164.0" layoutY="45.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
                            <font>
                               <Font size="14.0" />
                            </font>
                         </Label>
-                        <Label fx:id="emulatorLabel" layoutX="164.0" layoutY="805.0" styleClass="default-text, c-text-white" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                        <Label fx:id="emulatorLabel" layoutX="164.0" layoutY="805.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
                            <font>
                               <Font size="14.0" />
                            </font>
@@ -267,12 +267,12 @@
                            </font>
                         </Label>
                         <TextArea fx:id="notes" editable="false" prefHeight="90.0" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="7" />
-                        <Label layoutX="190.0" layoutY="245.0" styleClass="default-text" text="%cards.highscore_cards.emulator" GridPane.rowIndex="1">
+                        <Label layoutX="190.0" layoutY="245.0" styleClass="sm-text" text="%cards.highscore_cards.emulator" GridPane.rowIndex="1">
                            <font>
                               <Font size="14.0" />
                            </font>
                         </Label>
-                        <Label fx:id="status" layoutX="190.0" layoutY="146.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                        <Label fx:id="status" layoutX="190.0" layoutY="146.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6">
                            <font>
                               <Font size="14.0" />
                            </font>
@@ -282,7 +282,7 @@
                               <Font size="14.0" />
                            </font>
                         </Label>
-                        <Label fx:id="dateAdded" styleClass="default-text" text="-" GridPane.columnIndex="1">
+                        <Label fx:id="dateAdded" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                            <font>
                               <Font size="14.0" />
                            </font>
@@ -328,7 +328,7 @@
                                       <Font size="14.0" />
                                   </font>
                               </Label>
-                              <Label fx:id="romName" styleClass="default-text" text="-" GridPane.columnIndex="1">
+                              <Label fx:id="romName" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                                   <font>
                                       <Font size="14.0" />
                                   </font>
@@ -338,7 +338,7 @@
                               <Font size="14.0" />
                            </font>
                         </Label>
-                        <Label fx:id="altRomName" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                        <Label fx:id="altRomName" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
                            <font>
                               <Font size="14.0" />
                            </font>
@@ -380,7 +380,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="gameType" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                              <Label fx:id="gameType" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -390,7 +390,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="gameTheme" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                              <Label fx:id="gameTheme" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -400,7 +400,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="gameYear" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                                    <Label fx:id="gameYear" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -410,7 +410,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="manufacturer" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                                    <Label fx:id="manufacturer" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -420,7 +420,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="author" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5">
+                                    <Label fx:id="author" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -430,7 +430,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="category" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                                    <Label fx:id="category" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -440,7 +440,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="numberOfPlayers" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7">
+                                    <Label fx:id="numberOfPlayers" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -450,7 +450,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="gameRating" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="8">
+                                    <Label fx:id="gameRating" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="8">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -460,7 +460,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="IPDBNum" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="9">
+                                    <Label fx:id="IPDBNum" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="9">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -470,7 +470,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="url" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="10">
+                                    <Label fx:id="url" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="10">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -480,7 +480,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="designedBy" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="11">
+                                    <Label fx:id="designedBy" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="11">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -510,7 +510,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="mediaSearch" styleClass="default-text" text="-" GridPane.columnIndex="1">
+                              <Label fx:id="mediaSearch" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -542,7 +542,7 @@
                                           <Font size="14.0" />
                                        </font>
                                     </Label>
-                                    <Label fx:id="keepDisplays" styleClass="default-text" text="-" GridPane.columnIndex="1">
+                                    <Label fx:id="keepDisplays" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                                        <font>
                                           <Font size="14.0" />
                                        </font>
@@ -608,27 +608,27 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="custom4" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5">
+                              <Label fx:id="custom4" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="custom5" layoutX="190.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                              <Label fx:id="custom5" layoutX="190.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="webDbId" layoutX="190.0" layoutY="76.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="8">
+                              <Label fx:id="webDbId" layoutX="190.0" layoutY="76.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="8">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="webLink" layoutX="190.0" layoutY="106.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="9">
+                              <Label fx:id="webLink" layoutX="190.0" layoutY="106.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="9">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="isMod" layoutX="190.0" layoutY="137.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="10">
+                              <Label fx:id="isMod" layoutX="190.0" layoutY="137.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="10">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -638,7 +638,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="custom3" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                              <Label fx:id="custom3" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -648,7 +648,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="custom2" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                              <Label fx:id="custom2" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
@@ -668,7 +668,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="launchCustomVar" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                    <Label fx:id="launchCustomVar" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -678,7 +678,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="dof" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7">
+                                    <Label fx:id="dof" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -688,7 +688,7 @@
                                             <Font size="14.0" />
                                         </font>
                                     </Label>
-                                    <Label fx:id="altRunMode" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                    <Label fx:id="altRunMode" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                         <font>
                                             <Font size="14.0" />
                                         </font>
@@ -698,7 +698,7 @@
                                     <Font size="14.0" />
                                  </font>
                               </Label>
-                              <Label fx:id="volume" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="11">
+                              <Label fx:id="volume" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="11">
                                  <font>
                                     <Font size="14.0" />
                                  </font>

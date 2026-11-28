@@ -242,7 +242,7 @@
                                             <content>
                                                 <VBox fx:id="dashboardBox">
                                                     <children>
-                                                        <Label fx:id="dashboardStatusLabel" styleClass="default-text" text="%competitions.competitions.this_competition_has_no_dashboard_url">
+                                                        <Label fx:id="dashboardStatusLabel" styleClass="sm-text" text="%competitions.competitions.this_competition_has_no_dashboard_url">
                                                             <VBox.margin>
                                                                 <Insets />
                                                             </VBox.margin>

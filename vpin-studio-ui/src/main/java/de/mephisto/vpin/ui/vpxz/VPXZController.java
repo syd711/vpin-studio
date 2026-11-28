@@ -333,27 +333,27 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       TableDetails tableDetails = value.getTableDetails();
       if (tableDetails != null) {
         Label name = new Label(tableDetails.getGameDisplayName());
-        name.getStyleClass().add("default-text");
+        name.getStyleClass().add("sm-text");
         vBox.getChildren().add(name);
 
         Label fileName = new Label(value.getFilename());
-        fileName.getStyleClass().add("default-text");
+        fileName.getStyleClass().add("sm-text");
         fileName.setStyle("-fx-font-size: 12px;");
         vBox.getChildren().add(fileName);
       }
       else {
         Label name = new Label(FilenameUtils.getBaseName(value.getFilename()));
-        name.getStyleClass().add("default-text");
+        name.getStyleClass().add("sm-text");
         vBox.getChildren().add(name);
       }
 
       Label size = new Label(FileUtils.readableFileSize(value.getSize()));
-      size.getStyleClass().add("default-text");
+      size.getStyleClass().add("sm-text");
       size.setStyle("-fx-font-size: 12px;");
       vBox.getChildren().add(size);
 
       Label created = new Label(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).format(value.getCreatedAt().atZone(ZoneId.systemDefault())));
-      created.getStyleClass().add("default-text");
+      created.getStyleClass().add("sm-text");
       created.setStyle("-fx-font-size: 12px;");
       vBox.getChildren().add(created);
       return vBox;
@@ -422,13 +422,13 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
         return new Label("-");
       }
       Label label = new Label(FileUtils.readableFileSize(value.getSize()));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(createdAtColumn, (value, model) -> {
       Label label = new Label(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).format(value.getCreatedAt().atZone(ZoneId.systemDefault())));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 

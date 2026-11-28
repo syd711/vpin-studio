@@ -38,8 +38,8 @@
                         <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                      </rowConstraints>
                      <children>
-                        <Label text="%backups.backup_source_http.login" styleClass="c-text-white" wrapText="true" />
-                        <Label text="%backups.backup_source_http.password" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="1" />
+                        <Label text="%backups.backup_source_http.login" styleClass="sm-text" wrapText="true" />
+                        <Label text="%backups.backup_source_http.password" styleClass="sm-text" wrapText="true" GridPane.rowIndex="1" />
                         <TextField fx:id="loginText" GridPane.columnIndex="1" />
                         <PasswordField fx:id="passwordText" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                         <Button fx:id="saveBtn" mnemonicParsing="false" onAction="#onConnectionTest" text="%backups.backup_source_folder.save" styleClass="sm-button" GridPane.columnIndex="1" GridPane.rowIndex="2" />

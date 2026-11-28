@@ -23,7 +23,7 @@
                         <Label styleClass="preference-subtitle" text="%mania.mania_discord_settings.discord_settings" />
                         <VBox fx:id="discordNotLinkedInfo" managed="false" styleClass="sm-inset" visible="false">
                            <children>
-                              <Label text="%mania.mania_discord_settings.discord_not_linked" styleClass="c-text-white" wrapText="true" />
+                              <Label text="%mania.mania_discord_settings.discord_not_linked" styleClass="sm-text" wrapText="true" />
                               <Button mnemonicParsing="false" onAction="#onOpenManiaSettings" text="%mania.mania_discord_settings.open_vpin_mania_settings" styleClass="sm-button">
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />

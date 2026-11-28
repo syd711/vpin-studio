@@ -40,7 +40,7 @@
                   </graphic>
                </Button>
                <Separator fx:id="emulatorSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
-               <Label fx:id="emulatorLabel" styleClass="default-text" text="%components.vpx.emulator" />
+               <Label fx:id="emulatorLabel" styleClass="sm-text" text="%components.vpx.emulator" />
                <ComboBox fx:id="emulatorCombo" prefWidth="300.0">
                   <tooltip>
                      <Tooltip text="%components.vpx.emulator_tooltip" />

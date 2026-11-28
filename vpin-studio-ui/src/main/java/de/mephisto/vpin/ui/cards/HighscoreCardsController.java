@@ -242,7 +242,7 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());
       label.setTooltip(new Tooltip(value.getGameDisplayName()));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       if (value.isCardDisabled()) {
         label.setStyle("-fx-text-fill: " + ThemeColors.ICON_DISABLED);
         label.setTooltip(new Tooltip(Messages.get("dialog.card_generation_disabled_for_game")));

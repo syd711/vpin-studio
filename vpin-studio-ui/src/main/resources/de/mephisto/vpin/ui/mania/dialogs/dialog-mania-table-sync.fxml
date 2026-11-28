@@ -28,7 +28,7 @@
          <left>
             <VBox BorderPane.alignment="CENTER">
                <children>
-                  <VBox styleClass="info-container">
+                  <VBox styleClass="sm-inset">
                      <children>
                         <GridPane hgap="6.0" vgap="3.0">
                           <columnConstraints>
@@ -40,21 +40,21 @@
                             <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                           </rowConstraints>
                            <children>
-                              <Label fx:id="tableNameLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" />
-                              <Label fx:id="tableStatusLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                              <Label styleClass="default-text" text="%competitions.discord_competition_edit.table" />
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%mania.mania_table_sync.status" GridPane.rowIndex="1" />
+                              <Label fx:id="tableNameLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
+                              <Label fx:id="tableStatusLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Label styleClass="sm-text" text="%competitions.discord_competition_edit.table" />
+                              <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%mania.mania_table_sync.status" GridPane.rowIndex="1" />
                            </children>
                         </GridPane>
                      </children>
                      <padding>
-                        <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                      </padding>
                      <VBox.margin>
                         <Insets bottom="12.0" />
                      </VBox.margin>
                   </VBox>
-                  <Label fx:id="statsLabel" styleClass="default-text" text="%mania.mania_table_sync.highscores_have_been_synchronized_with_vpin_mania_net" />
+                  <Label fx:id="statsLabel" styleClass="sm-text" text="%mania.mania_table_sync.highscores_have_been_synchronized_with_vpin_mania_net" />
                </children>
             </VBox>
          </left>

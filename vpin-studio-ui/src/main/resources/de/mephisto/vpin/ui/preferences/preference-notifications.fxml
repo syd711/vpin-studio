@@ -143,19 +143,18 @@
                         <CheckBox fx:id="highscoresCheckedCheckbox" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.notifications.highscore_scan_completed" />
                         <Label styleClass="checkbox-description" text="%pref.notifications.shows_a_notification_everytime_the_vpin_studio_completes" wrapText="true" />
                         <Label styleClass="checkbox-description" text="%pref.notifications.no_matter_if_a_new_score_was_found" wrapText="true" />
-                        <VBox fx:id="discordSettings">
-                           <children>
-                              <CheckBox fx:id="competitionsCheckbox" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.notifications.competition_status_change" />
-                              <Label styleClass="checkbox-description" text="%pref.notifications.shows_a_notification_every_time_a_competition_starts" wrapText="true" />
-                              <Label styleClass="preference-subtitle" text="%pref.notifications.online_notifications" wrapText="true">
-                                 <VBox.margin>
-                                    <Insets top="12.0" />
-                                 </VBox.margin>
-                              </Label>
-                              <CheckBox fx:id="discordCheckbox" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.notifications.discord_post" />
-                              <Label styleClass="checkbox-description" text="%pref.notifications.shows_a_notification_every_time_a_highscore_is" wrapText="true" />
-                           </children>
-                        </VBox>
+                        <CheckBox fx:id="competitionsCheckbox" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.notifications.competition_status_change" />
+                        <Label styleClass="checkbox-description" text="%pref.notifications.shows_a_notification_every_time_a_competition_starts" wrapText="true" />
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.notifications.online_notifications" wrapText="true" />
+                        <CheckBox fx:id="discordCheckbox" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.notifications.discord_post" />
+                        <Label styleClass="checkbox-description" text="%pref.notifications.shows_a_notification_every_time_a_highscore_is" wrapText="true" />
                         <VBox fx:id="iScoredSettings">
                            <children>
                               <CheckBox fx:id="iScoredCheckbox" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.notifications.iscored_post" />

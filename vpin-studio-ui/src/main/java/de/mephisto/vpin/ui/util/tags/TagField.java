@@ -143,7 +143,7 @@ public class TagField extends VBox implements AutoCompleteTextFieldChangeListene
     tagBox.setSpacing(3);
 
     Label tagText = new Label(tag);
-    tagText.getStyleClass().add("default-text");
+    tagText.getStyleClass().add("sm-text");
     Button removeButton = new Button();
     removeButton.getStyleClass().add("ghost-button-tiny");
     removeButton.setStyle("-fx-font-color: " + ThemeColors.WHITE);

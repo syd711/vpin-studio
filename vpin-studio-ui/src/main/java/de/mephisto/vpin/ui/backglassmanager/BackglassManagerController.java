@@ -547,7 +547,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
 
     BaseLoadingColumn.configureColumn(displayNameColumn, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       // the file icon shows the backglass type (.directb2s or .B2SPro)
       FontIcon typeIcon = WidgetFactory.createIcon(BackglassManagerControllerUtils.getBackglassIconLiteral(value.getFileName(), 1), getIconColor(value));
@@ -652,7 +652,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     BaseLoadingColumn.configureColumn(emulatorColumn, (value, model) -> {
       GameEmulatorRepresentation gameEmulator = client.getEmulatorService().getGameEmulator(model.getEmulatorId());
       Label label = new Label(gameEmulator.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);

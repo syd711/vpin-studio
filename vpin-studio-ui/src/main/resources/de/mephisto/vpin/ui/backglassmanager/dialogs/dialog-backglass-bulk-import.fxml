@@ -32,20 +32,20 @@
                   <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                </rowConstraints>
                <children>
-                  <Label styleClass="default-text" text="%backglass.bulk_import.emulator" />
+                  <Label styleClass="sm-text" text="%backglass.bulk_import.emulator" />
                   <ComboBox fx:id="emulatorCombo" prefHeight="30.0" prefWidth="300.0" GridPane.columnIndex="1" />
-                  <Label styleClass="default-text" text="%backglass.bulk_import.type" GridPane.rowIndex="1" />
+                  <Label styleClass="sm-text" text="%backglass.bulk_import.type" GridPane.rowIndex="1" />
                   <HBox alignment="CENTER_LEFT" spacing="24.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
                      <children>
-                        <RadioButton fx:id="backglassRadio" mnemonicParsing="false" selected="true" styleClass="default-text" text="%backglass.bulk_import.type_backglass">
+                        <RadioButton fx:id="backglassRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%backglass.bulk_import.type_backglass">
                            <toggleGroup>
                               <ToggleGroup fx:id="importTypeGroup" />
                            </toggleGroup>
                         </RadioButton>
-                        <RadioButton fx:id="dmdRadio" mnemonicParsing="false" styleClass="default-text" text="%backglass.bulk_import.type_dmd" toggleGroup="$importTypeGroup" />
+                        <RadioButton fx:id="dmdRadio" mnemonicParsing="false" styleClass="sm-text" text="%backglass.bulk_import.type_dmd" toggleGroup="$importTypeGroup" />
                      </children>
                   </HBox>
-                  <Label fx:id="descriptionLabel" styleClass="default-text" text="%backglass.bulk_import.description" GridPane.columnSpan="2" GridPane.rowIndex="2" />
+                  <Label fx:id="descriptionLabel" styleClass="sm-text" text="%backglass.bulk_import.description" GridPane.columnSpan="2" GridPane.rowIndex="2" />
                </children>
                <BorderPane.margin>
                   <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
@@ -70,7 +70,7 @@
          <bottom>
             <BorderPane BorderPane.alignment="CENTER">
                <left>
-                  <Label fx:id="statusLabel" styleClass="default-text" text="" BorderPane.alignment="CENTER_LEFT" />
+                  <Label fx:id="statusLabel" styleClass="sm-text" text="" BorderPane.alignment="CENTER_LEFT" />
                </left>
                <right>
                   <HBox alignment="BASELINE_RIGHT" spacing="12.0" BorderPane.alignment="CENTER">

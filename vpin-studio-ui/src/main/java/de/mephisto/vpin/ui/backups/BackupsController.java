@@ -333,27 +333,27 @@ public class BackupsController extends BaseTableController<BackupDescriptorRepre
       TableDetails tableDetails = value.getTableDetails();
       if (tableDetails != null) {
         Label name = new Label(tableDetails.getGameDisplayName());
-        name.getStyleClass().add("default-text");
+        name.getStyleClass().add("sm-text");
         vBox.getChildren().add(name);
 
         Label fileName = new Label(value.getFilename());
-        fileName.getStyleClass().add("default-text");
+        fileName.getStyleClass().add("sm-text");
         fileName.setStyle("-fx-font-size: 12px;");
         vBox.getChildren().add(fileName);
       }
       else {
         Label name = new Label(FilenameUtils.getBaseName(value.getFilename()));
-        name.getStyleClass().add("default-text");
+        name.getStyleClass().add("sm-text");
         vBox.getChildren().add(name);
       }
 
       Label size = new Label(FileUtils.readableFileSize(value.getSize()));
-      size.getStyleClass().add("default-text");
+      size.getStyleClass().add("sm-text");
       size.setStyle("-fx-font-size: 12px;");
       vBox.getChildren().add(size);
 
       Label created = new Label(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).format(value.getCreatedAt().atZone(java.time.ZoneId.systemDefault())));
-      created.getStyleClass().add("default-text");
+      created.getStyleClass().add("sm-text");
       created.setStyle("-fx-font-size: 12px;");
       vBox.getChildren().add(created);
       return vBox;
@@ -524,7 +524,7 @@ public class BackupsController extends BaseTableController<BackupDescriptorRepre
     BaseLoadingColumn.configureColumn(createdAtColumn, (value, model) -> {
       Label l = new Label(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).format(value.getCreatedAt().atZone(ZoneId.systemDefault())));
       l.setStyle("");
-      l.getStyleClass().add("default-text");
+      l.getStyleClass().add("sm-text");
       return l;
     }, this, true);
 

@@ -48,7 +48,7 @@
             <VBox fx:id="titlePaneRoot" prefWidth="280.0">
                <children>
 
-                  <Label styleClass="default-title" text="%backglass.directb2s_admin_filter.emulator_filters">
+                  <Label styleClass="sm-caption" text="%backglass.directb2s_admin_filter.emulator_filters">
                      <VBox.margin>
                         <Insets top="3.0" />
                      </VBox.margin>
@@ -58,7 +58,7 @@
                      </children>
                   </VBox>
                   
-                 <Label styleClass="default-title" text="%cards.highscore_cards_filter.template_filters">
+                 <Label styleClass="sm-caption" text="%cards.highscore_cards_filter.template_filters">
                      <VBox.margin>
                         <Insets top="12.0" />
                      </VBox.margin>

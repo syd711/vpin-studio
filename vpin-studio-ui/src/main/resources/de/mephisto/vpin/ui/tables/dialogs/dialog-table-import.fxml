@@ -59,7 +59,7 @@
                   </Label>
                   <HBox alignment="CENTER_LEFT" spacing="6.0">
                      <children>
-                        <Label styleClass="default-text, c-text-white" text="%cards.highscore_cards.emulator">
+                        <Label styleClass="sm-text" text="%cards.highscore_cards.emulator">
                            <font>
                               <Font name="System Bold" size="14.0" />
                            </font>

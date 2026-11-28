@@ -73,9 +73,9 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <Label styleClass="default-text" text="%tables.directb2s_upload.backglass_file" />
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%competitions.discord_competition_edit.table" GridPane.rowIndex="1" />
-                              <Label fx:id="gameLabel" layoutX="10.0" layoutY="49.0" maxWidth="450.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Label styleClass="sm-text" text="%tables.directb2s_upload.backglass_file" />
+                              <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%competitions.discord_competition_edit.table" GridPane.rowIndex="1" />
+                              <Label fx:id="gameLabel" layoutX="10.0" layoutY="49.0" maxWidth="450.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                            </children>
                         </GridPane>
                      </children>

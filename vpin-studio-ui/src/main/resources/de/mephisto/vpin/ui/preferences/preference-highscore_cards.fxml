@@ -180,7 +180,7 @@
                            </rowConstraints>
                            <children>
                               <Label prefHeight="20.0" styleClass="preference-label" text="%pref.highscore_cards.show_card_on_table_start" wrapText="true" />
-                              <Label fx:id="validationError1" text=" " styleClass="c-text-white" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                              <Label fx:id="validationError1" text=" " styleClass="sm-text" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3">
                                  <font>
                                     <Font name="System Bold" size="14.0" />
                                  </font>

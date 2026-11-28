@@ -305,6 +305,6 @@
    </top>
    <styleClass>
       <String fx:value="base-component" />
-      <String fx:value="navigation-panel" />
+      <String fx:value="subpanel" />
    </styleClass>
 </BorderPane>

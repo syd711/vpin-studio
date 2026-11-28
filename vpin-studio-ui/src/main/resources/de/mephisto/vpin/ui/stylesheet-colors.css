@@ -78,9 +78,7 @@
     -c-info-banner: #1C1D2B;                /* info banner background */
     -c-info-border: #333344;                /* info banner border, selected achievement row */
 
-    /* Achievements palettes (rarity, rank medals, striped rows) */
-    -c-row-even: #283335;
-    -c-row-odd: #303733;
+    /* Achievements palettes (rarity, rank medals) */
     -c-table-background: -c-tile;           /* TableView / TreeTableView background and rows */
     -c-table-divider: #303030;              /* 1px line between table rows */
     -c-table-hover: #2E2E2E;                /* hovered table row */
@@ -148,7 +146,7 @@
     -c-debug: #008000;
 
     /* Translucent row tints */
-    -c-media-button-hover: #28333566;
+    -c-media-button-hover: -c-button-hover;    /* translucent white, works on rows and tiles */
     -c-row-hover-faint: #33333311;
     -c-row-odd-tint: #93F9B911;
     -c-row-even-tint: #1DBBDD11;
@@ -215,7 +213,6 @@
 .c-text-muted { -fx-text-fill: -c-muted; }
 .c-text-orange-named { -fx-text-fill: -c-orange-named; }
 .c-text-warm-gray { -fx-text-fill: -c-warm-gray; }
-.c-text-warn { -fx-text-fill: -c-warn; }
 .c-text-white { -fx-text-fill: -c-white; }
 .c-icon-danger { -fx-icon-color: -c-danger; }
 .c-icon-disabled { -fx-icon-color: -c-disabled; }

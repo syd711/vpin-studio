@@ -205,7 +205,7 @@ public class PauseMenuPreferencesController implements Initializable {
           client.getPreferenceService().setJsonPreference(pauseMenuSettings);
         }
       });
-      checkBox.getStyleClass().add("default-text");
+      checkBox.getStyleClass().add("sm-text");
       checkBox.setUserData(monitorInfo);
       monitorsPane.getChildren().add(checkBox);
     }

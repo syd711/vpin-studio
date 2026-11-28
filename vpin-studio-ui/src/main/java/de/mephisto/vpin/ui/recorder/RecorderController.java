@@ -484,7 +484,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
      */
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(TableOverviewController.getLabelCss(value));
 
       String tooltip = value.getGameFilePath();
@@ -502,7 +502,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       else {
         label = new Label("-");
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -511,7 +511,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       CheckBox columnCheckbox = new CheckBox();
       columnCheckbox.setUserData(value);
       columnCheckbox.setSelected(selection.contains(value.getId()));
-      columnCheckbox.getStyleClass().add("default-text");
+      columnCheckbox.getStyleClass().add("sm-text");
       columnCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
         @Override
         public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
@@ -628,7 +628,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       CustomMenuItem item = new CustomMenuItem();
       CheckBox checkBox = new CheckBox();
       checkBox.setText(recordingScreen.getName());
-      checkBox.getStyleClass().add("default-text");
+      checkBox.getStyleClass().add("sm-text");
       checkBox.setStyle("-fx-font-size: 14px;-fx-padding: 0 6 0 6;");
       checkBox.setPrefHeight(30);
       checkBox.setSelected(recorderSettings.isEnabled(screen));
@@ -677,7 +677,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       CheckBox columnCheckbox = new CheckBox();
       columnCheckbox.setUserData(value);
       columnCheckbox.setSelected(selection.contains(value.getId()) && selection.get(model.getGameId()).containsScreen(screen));
-      columnCheckbox.getStyleClass().add("default-text");
+      columnCheckbox.getStyleClass().add("sm-text");
       columnCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
         @Override
         public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {

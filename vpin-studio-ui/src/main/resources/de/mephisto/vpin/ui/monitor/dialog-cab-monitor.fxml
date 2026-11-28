@@ -68,7 +68,7 @@
                   <Separator fx:id="playfieldRotationSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
                   <HBox fx:id="playfieldRotationBox" alignment="CENTER_LEFT" spacing="6.0">
                      <children>
-                        <Label styleClass="default-text" text="%monitor.cab_monitor.playfield" />
+                        <Label styleClass="sm-text" text="%monitor.cab_monitor.playfield" />
                         <ComboBox fx:id="playfieldRotationCombo" prefWidth="90.0">
                            <tooltip>
                               <Tooltip text="%monitor.cab_monitor.playfield_rotation" />
@@ -90,9 +90,9 @@
                   <Separator layoutX="93.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
                   <HBox alignment="CENTER_LEFT" spacing="6.0">
                      <children>
-                        <Label styleClass="default-text" text="%monitor.cab_monitor.preview_refresh" />
+                        <Label styleClass="sm-text" text="%monitor.cab_monitor.preview_refresh" />
                         <Spinner fx:id="refreshInterval" prefWidth="70.0" />
-                        <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%monitor.cab_monitor.seconds" />
+                        <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%monitor.cab_monitor.seconds" />
                      </children>
                   </HBox>
               </items>

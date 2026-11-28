@@ -105,7 +105,7 @@
                               <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1">
                                  <children>
                                     <Spinner fx:id="idleSpinner" />
-                                    <Label text="%pref.settings_cabinet.minutes" styleClass="c-text-white" wrapText="true">
+                                    <Label text="%pref.settings_cabinet.minutes" styleClass="sm-text" wrapText="true">
                                        <HBox.margin>
                                           <Insets left="3.0" />
                                        </HBox.margin>
@@ -114,7 +114,7 @@
                               </HBox>
                               <HBox GridPane.columnIndex="1" GridPane.rowIndex="1">
                                  <children>
-                                    <Label text="%pref.settings_cabinet.set_to_0_to_disable" wrapText="true" />
+                                    <Label styleClass="sm-text" text="%pref.settings_cabinet.set_to_0_to_disable" wrapText="true" />
                                  </children>
                               </HBox>
                               <Label styleClass="preference-label" text="%pref.settings_cabinet.system_shutdown" GridPane.rowIndex="2" wrapText="true" />

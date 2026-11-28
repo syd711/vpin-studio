@@ -194,7 +194,7 @@ public class TableAssetSourceFolderDialogController implements Initializable, Di
 
     for (VPinScreen screen : VPinScreen.values()) {
       CheckBox checkBox = new CheckBox(screen.name());
-      checkBox.getStyleClass().add("default-text");
+      checkBox.getStyleClass().add("sm-text");
       checkBox.setUserData(screen);
       checkBox.setSelected(source.getSupportedScreens().contains(screen.name()));
       screensPanel.getChildren().add(checkBox);

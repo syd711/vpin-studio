@@ -42,7 +42,7 @@
       <VBox spacing="6.0" BorderPane.alignment="CENTER">
          <children>
             <Label layoutX="22.0" layoutY="22.0" styleClass="preference-description, c-text-white" text="%recorder.recording_progress_dialog.tables_selected_for_recording" />
-            <Label fx:id="tablesLabel" layoutX="22.0" layoutY="121.0" styleClass="default-text" text="-" />
+            <Label fx:id="tablesLabel" layoutX="22.0" layoutY="121.0" styleClass="sm-text" text="-" />
             <HBox spacing="12.0">
                <VBox.margin>
                   <Insets top="12.0" />
@@ -75,10 +75,10 @@
                                       </rowConstraints>
                                        <children>
                                           <Label layoutX="10.0" layoutY="44.0" prefHeight="20.0" prefWidth="70.0" styleClass="default-headline" text="%recorder.recording_progress_dialog.launcher" />
-                                          <CheckBox fx:id="customLauncherCheckbox" mnemonicParsing="false" styleClass="default-text" text="%recorder.recording_progress_dialog.use_custom_launcher" GridPane.columnIndex="1" />
+                                          <CheckBox fx:id="customLauncherCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%recorder.recording_progress_dialog.use_custom_launcher" GridPane.columnIndex="1" />
                                           <Label layoutX="10.0" layoutY="10.0" prefHeight="20.0" prefWidth="70.0" styleClass="default-headline" text="%recorder.recording_progress_dialog.vpx_exe" GridPane.rowIndex="1" />
                                           <ComboBox fx:id="launcherCombo" prefWidth="250.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                                          <CheckBox fx:id="primaryCheckbox" layoutX="102.0" layoutY="10.0" mnemonicParsing="false" styleClass="default-text" text="%recorder.recording_progress_dialog.run_with_primary_parameter" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                          <CheckBox fx:id="primaryCheckbox" layoutX="102.0" layoutY="10.0" mnemonicParsing="false" styleClass="sm-text" text="%recorder.recording_progress_dialog.run_with_primary_parameter" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                                           <Label layoutX="10.0" layoutY="10.0" styleClass="default-headline" text="%components.emulators.emulator_batscript.parameters" GridPane.rowIndex="2" />
                                        </children>
                                     </GridPane>
@@ -143,7 +143,7 @@
                </VBox.margin>
                <children>
                   <Label styleClass="default-headline" text="%recorder.recording_progress_dialog.recording_preferences" />
-                  <CheckBox fx:id="disableNvidiaDetectionCheckbox" mnemonicParsing="false" styleClass="default-text" text="%recorder.recording_progress_dialog.disable_nvidia_detection">
+                  <CheckBox fx:id="disableNvidiaDetectionCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%recorder.recording_progress_dialog.disable_nvidia_detection">
                      <VBox.margin>
                         <Insets top="6.0" />
                      </VBox.margin>
@@ -172,12 +172,12 @@
                         <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
                      </rowConstraints>
                      <children>
-                        <Label styleClass="default-text" text="%recorder.recording_progress_dialog.total_recordings" GridPane.rowIndex="2" />
-                        <Label styleClass="default-text" text="%recorder.recording_progress_dialog.active_table" GridPane.rowIndex="1" />
-                        <Label fx:id="pTableLabel" layoutX="10.0" layoutY="10.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                        <Label fx:id="totalRecordingsLabel" layoutX="156.0" layoutY="10.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                        <Label layoutX="10.0" layoutY="44.0" styleClass="default-text" text="%mania.mania_table_sync.status" />
-                        <Label fx:id="statusLabel" layoutX="198.0" layoutY="33.0" styleClass="default-text" text="-" GridPane.columnIndex="1" />
+                        <Label styleClass="sm-text" text="%recorder.recording_progress_dialog.total_recordings" GridPane.rowIndex="2" />
+                        <Label styleClass="sm-text" text="%recorder.recording_progress_dialog.active_table" GridPane.rowIndex="1" />
+                        <Label fx:id="pTableLabel" layoutX="10.0" layoutY="10.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label fx:id="totalRecordingsLabel" layoutX="156.0" layoutY="10.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label layoutX="10.0" layoutY="44.0" styleClass="sm-text" text="%mania.mania_table_sync.status" />
+                        <Label fx:id="statusLabel" layoutX="198.0" layoutY="33.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
                      </children>
                   </GridPane>
                </children>

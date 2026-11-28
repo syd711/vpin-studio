@@ -453,7 +453,7 @@ public class TablesSidebarMameController implements Initializable {
           Label label = new Label("- " + title);
           label.setPrefWidth(464);
           label.setStyle("");
-          label.getStyleClass().add("default-text");
+          label.getStyleClass().add("sm-text");
           row.getChildren().add(label);
 
           Button button = new Button("", WidgetFactory.createIcon("mdi2l-lead-pencil"));

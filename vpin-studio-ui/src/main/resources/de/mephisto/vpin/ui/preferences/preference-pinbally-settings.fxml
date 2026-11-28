@@ -34,7 +34,7 @@
                            <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
                         </rowConstraints>
                         <children>
-                           <Label text="%pref.pinbally_settings.database_file_encoding" styleClass="c-text-white" wrapText="true" />
+                           <Label text="%pref.pinbally_settings.database_file_encoding" styleClass="sm-text" wrapText="true" />
                            <VBox GridPane.columnIndex="1" GridPane.rowIndex="1">
                               <children>
                                        <Label styleClass="preference-description" text="%pref.pinbally_settings.the_encoding_should_match_with_that_of_your" wrapText="true" />

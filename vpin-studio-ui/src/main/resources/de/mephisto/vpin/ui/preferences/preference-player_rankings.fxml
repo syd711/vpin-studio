@@ -44,7 +44,7 @@
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1">
                            <children>
                               <Spinner fx:id="spinner1" />
-                              <Label text="%pref.player_rankings.points" styleClass="c-text-white" wrapText="true">
+                              <Label text="%pref.player_rankings.points" styleClass="sm-text" wrapText="true">
                                  <HBox.margin>
                                     <Insets left="3.0" />
                                  </HBox.margin>
@@ -57,7 +57,7 @@
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
                            <children>
                               <Spinner fx:id="spinner2" />
-                              <Label text="%pref.player_rankings.points" styleClass="c-text-white" wrapText="true">
+                              <Label text="%pref.player_rankings.points" styleClass="sm-text" wrapText="true">
                                  <HBox.margin>
                                     <Insets left="3.0" />
                                  </HBox.margin>
@@ -67,7 +67,7 @@
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
                            <children>
                               <Spinner fx:id="spinner3" />
-                              <Label text="%pref.player_rankings.points" styleClass="c-text-white" wrapText="true">
+                              <Label text="%pref.player_rankings.points" styleClass="sm-text" wrapText="true">
                                  <HBox.margin>
                                     <Insets left="3.0" />
                                  </HBox.margin>
@@ -77,7 +77,7 @@
                         <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="3">
                            <children>
                               <Spinner fx:id="spinnerCompetitions" />
-                              <Label text="%pref.player_rankings.points" styleClass="c-text-white" wrapText="true">
+                              <Label text="%pref.player_rankings.points" styleClass="sm-text" wrapText="true">
                                  <HBox.margin>
                                     <Insets left="3.0" />
                                  </HBox.margin>

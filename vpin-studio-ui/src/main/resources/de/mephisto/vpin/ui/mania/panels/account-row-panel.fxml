@@ -18,7 +18,7 @@
     <HBox alignment="CENTER_LEFT">
 
         <children>
-            <Label fx:id="nameLabel" styleClass="default-title, c-text-white" text="-" wrapText="true" />
+            <Label fx:id="nameLabel" styleClass="sm-title" text="-" wrapText="true" />
         </children>
          <BorderPane.margin>
             <Insets left="12.0" />
