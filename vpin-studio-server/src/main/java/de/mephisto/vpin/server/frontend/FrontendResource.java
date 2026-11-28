@@ -93,13 +93,7 @@ public class FrontendResource {
 
   @PostMapping("/import")
   public JobDescriptor importTable(@RequestBody GameListItem item) {
-    File tableFile = new File(item.getFileName());
-    if (tableFile.exists()) {
-      int result = frontendService.importGame(tableFile, true, -1, item.getEmuId());
-      if (result > 0) {
-        gameService.scanGame(result, true);
-      }
-    }
+    gameMediaService.importTableFile(new File(item.getFileName()), item.getEmuId());
     return JobDescriptorFactory.ok(-1);
   }
 

@@ -1,8 +1,9 @@
 package de.mephisto.vpin.ui.tables.alx;
 
 import de.mephisto.vpin.restclient.alx.AlxBarEntry;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.ui.tables.TableDialogs;
-import javafx.application.Platform;
+import de.mephisto.vpin.ui.tables.dialogs.TableDataController;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Label;
@@ -14,7 +15,6 @@ import org.jspecify.annotations.NonNull;
 
 import java.net.URL;
 import java.util.ResourceBundle;
-import java.util.concurrent.CompletableFuture;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
@@ -67,13 +67,14 @@ public class AlxBarEntryController implements Initializable {
       bar.maxWidthProperty().bind(bar.minWidthProperty());
     }
 
-    CompletableFuture.supplyAsync(() -> client.getGameService().getGame(entry.getGameId()))
-        .thenAcceptAsync(game -> {
+    // the game is only fetched on click instead of one server call per row
+    root.getStyleClass().add("sm-list-row");
+    root.setOnMouseClicked(event -> JFXFuture.supplyAsync(() -> client.getGameService().getGame(entry.getGameId()))
+        .thenAcceptLater(game -> {
           if (game != null) {
-            root.getStyleClass().add("sm-list-row");
-            root.setOnMouseClicked(event -> TableDialogs.openTableDataDialog(null, game, 6));
+            TableDialogs.openTableDataDialog(null, game, TableDataController.TAB_STATISTICS);
           }
-        }, Platform::runLater);
+        }));
   }
 
   @Override

@@ -448,6 +448,12 @@
                </items>
             </ToolBar>
             <ToolBar fx:id="secondaryToolbar" styleClass="sm-actionbar, sm-actionbar-inset" />
+            <!-- status filter pills of the listed tables (FilterPills), like the backglass manager -->
+            <HBox fx:id="statusPills" alignment="CENTER_LEFT" spacing="8.0">
+               <VBox.margin>
+                  <Insets top="10.0" />
+               </VBox.margin>
+            </HBox>
          </children>
       </VBox>
    </top>

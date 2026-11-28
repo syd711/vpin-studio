@@ -459,6 +459,92 @@ public class FolderLookupServiceTest {
     assertThat(FolderLookupService.isPerTableFolder(null, gamesFolder)).isFalse();
   }
 
+  // ---- copySharedRomToTableFolder ----
+
+  @Test
+  void copySharedRomToTableFolder_perTableTableWithoutRom_copiesTheSharedRom() throws Exception {
+    File sharedRom = createSharedRom("twst_405.zip");
+    Game game = perTableGame("twst_405");
+
+    File copied = folderLookupService.copySharedRomToTableFolder(game);
+
+    File expected = tempDir.resolve("Tables/Twister/pinmame/roms/twst_405.zip").toFile();
+    assertThat(copied).isEqualTo(expected);
+    assertThat(expected).exists();
+    assertThat(sharedRom).exists();
+  }
+
+  @Test
+  void copySharedRomToTableFolder_romAlreadyNextToTheTable_copiesNothing() throws Exception {
+    createSharedRom("twst_405.zip");
+    Game game = perTableGame("twst_405");
+    File existing = tempDir.resolve("Tables/Twister/pinmame/roms/TWST_405.zip").toFile();
+    existing.getParentFile().mkdirs();
+    existing.createNewFile();
+
+    assertThat(folderLookupService.copySharedRomToTableFolder(game)).isNull();
+    assertThat(existing.getParentFile().listFiles()).containsExactly(existing);
+  }
+
+  @Test
+  void copySharedRomToTableFolder_noMatchingSharedRom_copiesNothing() throws Exception {
+    createSharedRom("other.zip");
+    Game game = perTableGame("twst_405");
+
+    assertThat(folderLookupService.copySharedRomToTableFolder(game)).isNull();
+    assertThat(tempDir.resolve("Tables/Twister/pinmame/roms/twst_405.zip").toFile()).doesNotExist();
+  }
+
+  @Test
+  void copySharedRomToTableFolder_tableWithoutRom_copiesNothing() throws Exception {
+    createSharedRom("twst_405.zip");
+    Game game = perTableGame(null);
+
+    assertThat(folderLookupService.copySharedRomToTableFolder(game)).isNull();
+  }
+
+  @Test
+  void copySharedRomToTableFolder_legacyTable_copiesNothing() throws Exception {
+    createSharedRom("twst_405.zip");
+    GameEmulator emulator = legacyEmulator();
+    lenient().when(emulator.isVpxEmulator()).thenReturn(true);
+    lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    tableFolder.mkdirs();
+    Game game = mock(Game.class);
+    lenient().when(game.getEmulator()).thenReturn(emulator);
+    lenient().when(game.getGameFolder()).thenReturn(tableFolder);
+    lenient().when(game.getRom()).thenReturn("twst_405");
+
+    assertThat(folderLookupService.copySharedRomToTableFolder(game)).isNull();
+    assertThat(new File(tableFolder, FolderLookupService.PINMAME_FOLDER)).doesNotExist();
+  }
+
+  private File createSharedRom(String name) throws Exception {
+    File sharedRomFolder = tempDir.resolve("VPinMAME/roms").toFile();
+    sharedRomFolder.mkdirs();
+    lenient().when(vPinMameService.getRomsFolder()).thenReturn(sharedRomFolder);
+    File rom = new File(sharedRomFolder, name);
+    rom.createNewFile();
+    return rom;
+  }
+
+  /**
+   * A table in its own folder with a pinmame folder, the VPX 10.8.1 layout on Windows
+   */
+  private Game perTableGame(String rom) {
+    GameEmulator emulator = legacyEmulator();
+    lenient().when(emulator.isVpxEmulator()).thenReturn(true);
+    lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    new File(tableFolder, FolderLookupService.PINMAME_FOLDER).mkdirs();
+    Game game = mock(Game.class);
+    lenient().when(game.getEmulator()).thenReturn(emulator);
+    lenient().when(game.getGameFolder()).thenReturn(tableFolder);
+    lenient().when(game.getRom()).thenReturn(rom);
+    return game;
+  }
+
   /**
    * An emulator with a VPinMAME folder, which keeps the shared legacy layout on every platform.
    */

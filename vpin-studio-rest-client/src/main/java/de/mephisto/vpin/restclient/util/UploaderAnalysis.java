@@ -43,6 +43,7 @@ public class UploaderAnalysis {
   public final static String FPL_SUFFIX = "fpl";
   public final static String CFG_SUFFIX = "cfg";
   public final static String BAM_CFG_SUFFIX = "cfg";
+  public final static String PINMAME_FOLDER = "pinmame";
 
   private final File file;
 
@@ -159,9 +160,14 @@ public class UploaderAnalysis {
     String path = null;
     String pupPackFolder = getPupPackRootDirectory();
     String dmdPath = getDMDPath();
+    String altSoundFolder = getAltSoundFolder();
     for (String filenameWithPath : getFilteredFilenamesWithPath()) {
       String suffix = FilenameUtils.getExtension(filenameWithPath);
       if (!musicSuffixes.contains(suffix)) {
+        continue;
+      }
+
+      if (altSoundFolder != null && isFileBelowFolder(altSoundFolder, filenameWithPath)) {
         continue;
       }
 
@@ -417,7 +423,8 @@ public class UploaderAnalysis {
     if (!directory) {
       String fileName = formattedName;
       fileNamesWithPath.add(fileName);
-      if (fileName.endsWith(".zip")) {
+      // zip files are mostly bundled archives, but a zip in the pinmame/roms folder of the VPX 10.8.1 layout is a ROM
+      if (fileName.endsWith(".zip") && !isPerTableRomFile(fileName)) {
         excludedFiles.add(fileName);
       }
 
@@ -768,6 +775,89 @@ public class UploaderAnalysis {
     return null;
   }
 
+  /**
+   * @return true if the archive holds a table in the VPX 10.8.1 file layout (also used by VPX 10.9): the table file
+   * and a "pinmame" folder in the same folder, see VPX-10.8.1-FileLayout.md
+   */
+  public boolean isPerTableLayout() {
+    String tableFile = getTableFileWithPath();
+    if (tableFile == null) {
+      return false;
+    }
+    String pinmameFolder = (getParentPath(tableFile) + PINMAME_FOLDER + "/").toLowerCase();
+    for (String fileName : fileNamesWithPath) {
+      if (fileName.toLowerCase().startsWith(pinmameFolder)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * @return the name of the folder that contains the table file in the archive, e.g. "Twister (Sega 1996)", or null if
+   * the table file is on the root level of the archive
+   */
+  @Nullable
+  public String getTableFolderName() {
+    String tableFile = getTableFileWithPath();
+    if (tableFile == null) {
+      return null;
+    }
+    String parent = StringUtils.removeEnd(getParentPath(tableFile), "/");
+    return StringUtils.isEmpty(parent) ? null : getFileName(parent);
+  }
+
+  /**
+   * @return the path of the "&lt;table folder&gt;.info" or "&lt;table name&gt;.info" file of the VPX 10.8.1 layout
+   * next to the table file, or null if there is none
+   */
+  @Nullable
+  public String getTableInfoFileWithPath() {
+    String tableFile = getTableFileWithPath();
+    if (tableFile == null) {
+      return null;
+    }
+    String parent = getParentPath(tableFile);
+    List<String> candidates = new ArrayList<>();
+    candidates.add(parent + FilenameUtils.getBaseName(tableFile) + ".info");
+    String folderName = getTableFolderName();
+    if (folderName != null) {
+      candidates.add(parent + folderName + ".info");
+    }
+    for (String candidate : candidates) {
+      for (String fileName : getFilteredFilenamesWithPath()) {
+        if (fileName.equalsIgnoreCase(candidate)) {
+          return fileName;
+        }
+      }
+    }
+    return null;
+  }
+
+  @Nullable
+  private String getTableFileWithPath() {
+    for (String suffix : new String[]{"vpx", "vpt"}) {
+      String tableFile = getFileNameWithPathForExtension(suffix);
+      if (tableFile != null) {
+        return tableFile;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * @return the folder of the given archive entry including the trailing slash, an empty string for root entries
+   */
+  private static String getParentPath(String fileNameWithPath) {
+    int index = fileNameWithPath.lastIndexOf('/');
+    return index >= 0 ? fileNameWithPath.substring(0, index + 1) : "";
+  }
+
+  private static boolean isPerTableRomFile(String fileNameWithPath) {
+    String lower = fileNameWithPath.toLowerCase();
+    return lower.startsWith(PINMAME_FOLDER + "/roms/") || lower.contains("/" + PINMAME_FOLDER + "/roms/");
+  }
+
   public boolean isVpxOrFpTable() {
     String ext = FilenameUtils.getExtension(this.file.getName()).toLowerCase();
     if (ext.equalsIgnoreCase(AssetType.VPX.name())
@@ -859,8 +949,15 @@ public class UploaderAnalysis {
     return result;
   }
 
+  /**
+   * Audio files of an ALT sound package are no music. When the package has its own folder, e.g. altsound/&lt;rom&gt; of
+   * the VPX 10.8.1 layout, the audio files outside of it can still be music.
+   */
   public boolean isMusic() {
-    return !isAltSound() && getMusicFolder() != null;
+    if (isAltSound() && getAltSoundFolder() == null) {
+      return false;
+    }
+    return getMusicFolder() != null;
   }
 
   public boolean isDMD() {
@@ -871,10 +968,15 @@ public class UploaderAnalysis {
   public String getRelativeMusicPath() {
     String pupPackRootDirectory = getPupPackRootDirectory();
     String dmdDirectory = getDMDPath();
+    String altSoundFolder = getAltSoundFolder();
 
     for (String filenameWithPath : getFilteredFilenamesWithPath()) {
       //ignore pup pack audio files
       if (pupPackRootDirectory != null && isFileBelowFolder(pupPackRootDirectory, filenameWithPath)) {
+        continue;
+      }
+      //ignore ALT sound audio files
+      if (altSoundFolder != null && isFileBelowFolder(altSoundFolder, filenameWithPath)) {
         continue;
       }
       //ignore DMD audio files

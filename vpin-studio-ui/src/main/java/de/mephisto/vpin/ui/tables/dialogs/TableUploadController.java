@@ -589,6 +589,12 @@ public class TableUploadController implements Initializable, DialogController {
   public void initialize(URL url, ResourceBundle resourceBundle) {
     assetsView.managedProperty().bindBidirectional(assetsView.visibleProperty());
     assetsView.setVisible(false);
+    // a FlowPane reports its height for prefWrapLength, so wrap at the real width (otherwise the row gets too tall)
+    assetsBox.widthProperty().addListener((obs, o, n) -> {
+      if (n.doubleValue() > 0) {
+        assetsBox.setPrefWrapLength(n.doubleValue());
+      }
+    });
     readmeLabel.managedProperty().bindBidirectional(readmeLabel.visibleProperty());
     readmeBtn.managedProperty().bindBidirectional(readmeBtn.visibleProperty());
 

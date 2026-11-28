@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.ui.tables.alx.AlxDialogs;
+import de.mephisto.vpin.ui.tables.alx.AlxFactory;
 import de.mephisto.vpin.ui.tables.alx.AlxTileEntryController;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import javafx.event.ActionEvent;
@@ -19,7 +20,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.stage.Stage;
-import org.apache.commons.lang3.time.DurationFormatUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -81,18 +81,7 @@ public class TableDataTabStatisticsController implements Initializable {
         // may be overriden by TableDetail below
         played = entry.getNumberOfPlays();
 
-        String totalTimeFormatted = null;
-        try {
-          if (entry.getTimePlayedSecs() < 60 * 60) {
-            totalTimeFormatted = DurationFormatUtils.formatDuration(entry.getTimePlayedSecs() * 1000, "mm 'mins'", false);
-          }
-          else {
-            totalTimeFormatted = DurationFormatUtils.formatDuration(entry.getTimePlayedSecs() * 1000, "HH 'hrs'", false);
-          }
-        }
-        catch (Exception e) {
-          LOG.error("Error calculating total play time: " + e.getMessage());
-        }
+        String totalTimeFormatted = AlxFactory.formatShortDuration(entry.getTimePlayedSecs());
         timePlayedTile.refresh(stage, new AlxTileEntry(Messages.get("pausemenu.tile_factory.total_time_played"), Messages.get("pausemenu.tile_factory.total_emulation_time_of_this_table"), totalTimeFormatted));
       }
       else {

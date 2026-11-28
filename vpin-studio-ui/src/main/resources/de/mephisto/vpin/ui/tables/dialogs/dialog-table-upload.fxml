@@ -7,6 +7,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.RadioButton?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.FlowPane?>
@@ -66,6 +67,7 @@
                      </columnConstraints>
                      <rowConstraints>
                         <RowConstraints vgrow="NEVER" />
+                        <RowConstraints vgrow="NEVER" />
                      </rowConstraints>
                      <children>
                         <VBox spacing="4.0" styleClass="vps-fact, vps-fact-left, vps-fact-last">
@@ -99,62 +101,55 @@
                               </HBox>
                            </children>
                         </VBox>
+
+                        <!-- second row, only shown when the archive bundles additional assets -->
+                        <HBox fx:id="assetsView" alignment="CENTER_LEFT" spacing="12.0" styleClass="vps-entry" GridPane.columnSpan="3" GridPane.rowIndex="1">
+                           <children>
+                              <Label minWidth="-Infinity" styleClass="sm-caption" text="%tables.table_upload.bundled_assets" />
+                              <FlowPane fx:id="assetsBox" hgap="6.0" minWidth="0.0" prefWrapLength="760.0" vgap="6.0" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <Label fx:id="assetAltSoundLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetAltColorLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetBackglassLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetCfgLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetDmdLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetIniLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetMusicLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetMediaLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetNvRamLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetPupPackLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetPovLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetResLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetRomLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                 </children>
+                              </FlowPane>
+                              <Button fx:id="assetFilterBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onAssetFilter" styleClass="sm-button, sm-button-small" text="%tables.table_upload.filter_selection">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2f-filter-outline" iconSize="16" styleClass="c-icon-white" />
+                                 </graphic>
+                              </Button>
+                           </children>
+                        </HBox>
                      </children>
                   </GridPane>
 
-                  <!-- only shown when the archive bundles additional assets -->
-                  <HBox fx:id="assetsView" alignment="CENTER_LEFT" spacing="12.0" styleClass="sm-inset">
+                  <HBox alignment="TOP_LEFT" spacing="24.0">
                      <children>
-                        <Label minWidth="-Infinity" styleClass="sm-caption" text="%tables.table_upload.bundled_assets" />
-                        <FlowPane fx:id="assetsBox" hgap="6.0" vgap="6.0" HBox.hgrow="ALWAYS">
-                           <children>
-                              <Label fx:id="assetAltSoundLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetAltColorLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetBackglassLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetCfgLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetDmdLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetIniLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetMusicLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetMediaLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetNvRamLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetPupPackLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetPovLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetResLabel" styleClass="sm-pill, sm-pill-unknown" />
-                              <Label fx:id="assetRomLabel" styleClass="sm-pill, sm-pill-unknown" />
-                           </children>
-                        </FlowPane>
-                        <Button fx:id="assetFilterBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onAssetFilter" styleClass="sm-button, sm-button-small" text="%tables.table_upload.filter_selection">
-                           <graphic>
-                              <FontIcon iconLiteral="mdi2f-filter-outline" iconSize="16" styleClass="c-icon-white" />
-                           </graphic>
-                        </Button>
-                     </children>
-                     <padding>
-                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
-                     </padding>
-                  </HBox>
-
-                  <VBox spacing="10.0">
-                     <children>
-                        <VBox spacing="2.0">
+                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                            <children>
                               <CheckBox fx:id="autofillCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.auto_match_vps_entry_and_fill_table_data" />
                               <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.auto_match_description" wrapText="true" />
                            </children>
                         </VBox>
-                        <HBox alignment="CENTER_LEFT" spacing="16.0">
+                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                            <children>
-                              <VBox spacing="2.0">
-                                 <children>
-                                    <CheckBox fx:id="subfolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.put_it_in_its_own_subfolder" />
-                                    <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.subfolder_description" wrapText="true" />
-                                 </children>
-                              </VBox>
-                              <TextField fx:id="subfolderText" disable="true" prefWidth="420.0" promptText="%tables.table_upload.subfolder_name" />
+                              <CheckBox fx:id="subfolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.put_it_in_its_own_subfolder" />
+                              <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.subfolder_description" wrapText="true" />
                            </children>
-                        </HBox>
+                        </VBox>
+                        <TextField fx:id="subfolderText" disable="true" prefWidth="360.0" promptText="%tables.table_upload.subfolder_name" />
                      </children>
-                  </VBox>
+                  </HBox>
                </children>
                <padding>
                   <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
@@ -201,26 +196,23 @@
                               <Insets top="4.0" />
                            </VBox.margin>
                         </Pane>
-                        <VBox spacing="10.0" styleClass="sm-option-card-body">
+                        <VBox spacing="8.0" styleClass="sm-option-card-body">
                            <children>
-                              <VBox spacing="2.0">
-                                 <children>
-                                    <CheckBox fx:id="keepNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_file_name" wrapText="true" />
-                                    <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.keep_existing_file_name_description" wrapText="true" />
-                                 </children>
-                              </VBox>
-                              <VBox spacing="2.0">
-                                 <children>
-                                    <CheckBox fx:id="keepDisplayNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_display_name" wrapText="true" />
-                                    <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.keep_existing_display_name_description" wrapText="true" />
-                                 </children>
-                              </VBox>
-                              <VBox spacing="2.0">
-                                 <children>
-                                    <CheckBox fx:id="backupTableOnOverwriteCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.back_up_current_table_first" wrapText="true" />
-                                    <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.back_up_current_table_first_description" wrapText="true" />
-                                 </children>
-                              </VBox>
+                              <CheckBox fx:id="keepNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_file_name" wrapText="true">
+                                 <tooltip>
+                                    <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_existing_file_name_description" wrapText="true" />
+                                 </tooltip>
+                              </CheckBox>
+                              <CheckBox fx:id="keepDisplayNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_display_name" wrapText="true">
+                                 <tooltip>
+                                    <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_existing_display_name_description" wrapText="true" />
+                                 </tooltip>
+                              </CheckBox>
+                              <CheckBox fx:id="backupTableOnOverwriteCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.back_up_current_table_first" wrapText="true">
+                                 <tooltip>
+                                    <Tooltip prefWidth="320.0" text="%tables.table_upload.back_up_current_table_first_description" wrapText="true" />
+                                 </tooltip>
+                              </CheckBox>
                            </children>
                            <VBox.margin>
                               <Insets top="4.0" />

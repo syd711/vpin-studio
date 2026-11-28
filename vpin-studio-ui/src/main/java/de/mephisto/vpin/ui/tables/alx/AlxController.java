@@ -33,8 +33,10 @@ import org.slf4j.LoggerFactory;
 import java.net.URL;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.client;
@@ -93,6 +95,16 @@ public class AlxController implements Initializable, StudioFXController, StudioE
 
   private WaitOverlay waitOverlay;
 
+  /**
+   * set while the emulator combo is filled, so that the selection changes do not trigger a reload each
+   */
+  private boolean updatingEmulators = false;
+
+  /**
+   * incremented on every reload, a response of an outdated reload is dropped
+   */
+  private int loadCounter = 0;
+
   // Add a public no-args constructor
   public AlxController() {
   }
@@ -104,8 +116,8 @@ public class AlxController implements Initializable, StudioFXController, StudioE
 
   @FXML
   private void onDelete() {
+    // the deletion sends an ALX update event that reloads the data
     AlxDialogs.openDeleteAlxDialog();
-    refreshAlxData();
   }
 
   private void refreshEmulators() {
@@ -117,9 +129,20 @@ public class AlxController implements Initializable, StudioFXController, StudioE
     allTables.setName(Messages.get("tables.alx.alx_delete.all_tables"));
     filtered.addFirst(allTables);
 
-    // mind settings combo will also trigger refreshAlxData()
-    this.emulatorCombo.setItems(FXCollections.observableList(filtered));
-    this.emulatorCombo.getSelectionModel().select(0);
+    // keep the selected emulator if it is still available
+    GameEmulatorRepresentation selected = emulatorCombo.getValue();
+    int selectedId = selected != null ? selected.getId() : -1;
+    GameEmulatorRepresentation newSelection = filtered.stream().filter(e -> e.getId() == selectedId).findFirst().orElse(allTables);
+
+    updatingEmulators = true;
+    try {
+      this.emulatorCombo.setItems(FXCollections.observableList(filtered));
+      this.emulatorCombo.setValue(newSelection);
+    }
+    finally {
+      updatingEmulators = false;
+    }
+    refreshAlxData();
   }
 
   public void setTablesController(TablesController tablesController) {
@@ -133,7 +156,11 @@ public class AlxController implements Initializable, StudioFXController, StudioE
 
     this.waitOverlay = new WaitOverlay(loaderStack, Messages.get("tables.alx.alx.loading_statistics"));
 
-    this.emulatorCombo.valueProperty().addListener((observable, oldValue, newValue) -> refreshAlxData());
+    this.emulatorCombo.valueProperty().addListener((observable, oldValue, newValue) -> {
+      if (!updatingEmulators) {
+        refreshAlxData();
+      }
+    });
 
     client.getPreferenceService().addListener(this);
     NavigationController.setBreadCrumb(List.of(Messages.get("navigation.analytics")));
@@ -156,19 +183,18 @@ public class AlxController implements Initializable, StudioFXController, StudioE
       reloadBtn.setDisable(true);
       deleteBtn.setDisable(true);
 
+      // read on the FX thread, -1 = all tables
+      GameEmulatorRepresentation value = this.emulatorCombo.getValue();
+      int emulatorId = value != null ? value.getId() : -1;
+      int loadId = ++loadCounter;
+
       JFXFuture.supplyAsync(() -> {
             AlxSummary alxSummary = client.getAlxService().getAlxSummary();
-            List<TableAlxEntry> entries = alxSummary.getEntries();
-
-            GameEmulatorRepresentation value = this.emulatorCombo.getValue();
-            if (value == null) {
-              entries.clear();
-            }
-            else if (value.getId() != -1) {
+            if (emulatorId != -1) {
+              Set<Integer> gameIds = new HashSet<>(client.getGameService().getGameIdsCached(emulatorId));
               List<TableAlxEntry> filtered = new ArrayList<>();
-              List<Integer> collect = client.getGameService().getGameIdsCached(value.getId());
-              for (TableAlxEntry entry : entries) {
-                if (collect.contains(entry.getGameId())) {
+              for (TableAlxEntry entry : alxSummary.getEntries()) {
+                if (gameIds.contains(entry.getGameId())) {
                   filtered.add(entry);
                 }
               }
@@ -182,8 +208,10 @@ public class AlxController implements Initializable, StudioFXController, StudioE
             return new AlxSummary();
           })
           .thenAcceptLater(alxSummary -> {
-            refreshAlxData(alxSummary);
-            waitOverlay.hide();
+            if (loadId == loadCounter) {
+              refreshAlxData(alxSummary);
+              waitOverlay.hide();
+            }
           });
     }
     catch (Exception e) {
@@ -223,9 +251,8 @@ public class AlxController implements Initializable, StudioFXController, StudioE
   @Override
   public void onViewActivated(NavigationOptions options) {
     NavigationController.setBreadCrumb(List.of(Messages.get("navigation.table_statistics")));
+    // reloads the ALX data
     refreshEmulators();
-    // OLE don't call as refreshEmulators() selects the first emulator item, that triggers a refresh of alx data 
-    //refreshAlxData();
   }
 
   @Override
@@ -244,7 +271,7 @@ public class AlxController implements Initializable, StudioFXController, StudioE
       UISettings uiSettings = (UISettings) value;
       if (!ListUtils.isEqualList(ignoredEmulators, uiSettings.getIgnoredEmulatorIds())) {
         this.ignoredEmulators = uiSettings.getIgnoredEmulatorIds();
-        refreshEmulators();
+        Platform.runLater(this::refreshEmulators);
       }
     }
   }

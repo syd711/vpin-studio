@@ -14,6 +14,7 @@ import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.*;
 import de.mephisto.vpin.server.mame.MameService;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.server.playlists.Playlist;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -465,7 +466,37 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
       tableDetails.setRomName(baseName);
     }
 
+    if (gameEmulator.isVpxEmulator()) {
+      applyTableInfoFile(file, tableDetails);
+    }
+
     return importGame(tableDetails);
+  }
+
+  /**
+   * Tables in the VPX 10.8.1 file layout may come with an information file (see {@link VpxTableInfoFile}), its values
+   * are used for the new frontend entry. The VPS id is linked by the callers once the game is scanned.
+   */
+  private void applyTableInfoFile(@NonNull File file, @NonNull TableDetails tableDetails) {
+    VpxTableInfoFile info = VpxTableInfoFile.read(file);
+    if (info == null) {
+      return;
+    }
+    if (!StringUtils.isEmpty(info.getTitle())) {
+      tableDetails.setGameDisplayName(info.getTitle());
+    }
+    if (!StringUtils.isEmpty(info.getManufacturer())) {
+      tableDetails.setManufacturer(info.getManufacturer());
+    }
+    if (info.getYear() != null) {
+      tableDetails.setGameYear(info.getYear());
+    }
+    if (!info.getAuthors().isEmpty()) {
+      tableDetails.setAuthor(String.join(", ", info.getAuthors()));
+    }
+    if (!StringUtils.isEmpty(info.getIpdbId())) {
+      tableDetails.setIPDBNum(info.getIpdbId());
+    }
   }
 
   public int importGame(@NonNull TableDetails tableDetails) {

@@ -480,15 +480,13 @@ System1.RunAfter = cmd /c echo Example Run After command! Path=[TABLEPATH], file
   @Override
   public boolean updateNumberOfPlaysForGame(int gameId, long value) {
     PinballYStatisticsParser parser = new PinballYStatisticsParser(this);
-    parser.writeNumberOfPlayed(getGame(gameId), value);
-    return super.updateNumberOfPlaysForGame(gameId, value);
+    return parser.writeNumberOfPlayed(getGame(gameId), value) && super.updateNumberOfPlaysForGame(gameId, value);
   }
 
   @Override
   public boolean updateSecondsPlayedForGame(int gameId, long seconds) {
     PinballYStatisticsParser parser = new PinballYStatisticsParser(this);
-    parser.writeSecondsPlayed(getGame(gameId), seconds);
-    return super.updateSecondsPlayedForGame(gameId, seconds);
+    return parser.writeSecondsPlayed(getGame(gameId), seconds) && super.updateSecondsPlayedForGame(gameId, seconds);
   }
 
   //----------------------------------

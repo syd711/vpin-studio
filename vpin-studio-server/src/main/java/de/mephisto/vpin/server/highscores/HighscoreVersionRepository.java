@@ -26,6 +26,12 @@ public interface HighscoreVersionRepository extends JpaRepository<HighscoreVersi
 
   List<HighscoreVersion> findByGameIdOrderByCreatedAtDesc(int gameId);
 
+  /**
+   * Per game: [gameId, number of score changes, number of new #1 scores].
+   */
+  @Query(value = "SELECT gameId, COUNT(*), SUM(CASE WHEN changedPosition = 1 THEN 1 ELSE 0 END) FROM HighscoreVersions WHERE changedPosition > 0 GROUP BY gameId", nativeQuery = true)
+  List<Object[]> countScoreChangesByGame();
+
   Optional<HighscoreVersion> findByCreatedAt(Instant createdAt);
 
 }

@@ -408,6 +408,56 @@ public class FolderLookupService {
   }
 
   /**
+   * VPX 10.8.1 and newer look for the ROM in the pinmame/roms folder next to a table in the per table layout. When
+   * such a table is installed without its ROM, the matching ROM of the shared VPinMAME roms folder is copied next to
+   * the table, so that the table folder is complete. The shared ROM is kept, other tables may still use it.
+   *
+   * @return the copied ROM file, or null if nothing has been copied: the table is not in the per table layout,
+   * needs no ROM, already has one next to it, or no matching ROM exists in the shared VPinMAME roms folder
+   */
+  @Nullable
+  public File copySharedRomToTableFolder(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !emulator.isVpxEmulator() || !isPerTableFileStructure(game)) {
+      return null;
+    }
+
+    String rom = !StringUtils.isEmpty(game.getRom()) ? game.getRom() : game.getScannedRom();
+    if (StringUtils.isEmpty(rom)) {
+      return null;
+    }
+
+    File romFolder = getRomFolder(game);
+    if (romFolder.exists() && findIgnoreCase(romFolder, rom + ".zip").exists()) {
+      return null;
+    }
+
+    File legacyRomFolder = getLegacyRomFolder(emulator);
+    if (legacyRomFolder == null || !legacyRomFolder.exists()) {
+      return null;
+    }
+    File sharedRom = findIgnoreCase(legacyRomFolder, rom + ".zip");
+    if (!sharedRom.isFile() || legacyRomFolder.getAbsoluteFile().equals(romFolder.getAbsoluteFile())) {
+      return null;
+    }
+
+    File target = new File(romFolder, sharedRom.getName());
+    try {
+      if (!romFolder.exists() && !romFolder.mkdirs()) {
+        LOG.error("Failed to create ROM folder \"{}\"", romFolder.getAbsolutePath());
+        return null;
+      }
+      org.apache.commons.io.FileUtils.copyFile(sharedRom, target);
+      LOG.info("Copied ROM \"{}\" next to table \"{}\": {}", sharedRom.getAbsolutePath(), game.getGameDisplayName(), target.getAbsolutePath());
+      return target;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy ROM \"{}\" to \"{}\": {}", sharedRom.getAbsolutePath(), target.getAbsolutePath(), e.getMessage(), e);
+      return null;
+    }
+  }
+
+  /**
    * The shared roms folder of VPinMAME, or null if there is none, e.g. for a standalone installation.
    */
   @Nullable

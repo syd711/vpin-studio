@@ -1956,7 +1956,7 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
     OffsetDateTime date = null;
     try {
       Statement statement = Objects.requireNonNull(connect).createStatement();
-      ResultSet rs = statement.executeQuery("SELECT DateAdded from Games asc limit 1;");
+      ResultSet rs = statement.executeQuery("SELECT DateAdded FROM Games WHERE DateAdded IS NOT NULL ORDER BY DateAdded ASC LIMIT 1;");
       while (rs.next()) {
         date = getOffsetDateTime(rs, "DateAdded");
       }

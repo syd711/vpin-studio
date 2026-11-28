@@ -43,6 +43,8 @@ import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
+import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.server.pinvol.PinVolService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
@@ -141,6 +143,54 @@ public class GameMediaService extends MediaService {
 
   @Autowired
   private BackglassService backglassService;
+
+  @Autowired
+  private FolderLookupService folderLookupService;
+
+  /**
+   * Imports a table file that already exists in the games folder of the emulator (Table Importer). A table in the
+   * VPX 10.8.1 file layout gets the values of its information file and the ROM from the shared VPinMAME folder if it
+   * has none next to it, see {@link #completePerTableInstallation(Game)}.
+   *
+   * @return the id of the new game, or -1 if the import failed
+   */
+  public int importTableFile(@NonNull File tableFile, int emulatorId) {
+    if (!tableFile.exists()) {
+      LOG.warn("Skipped import of \"{}\", the file does not exist.", tableFile.getAbsolutePath());
+      return -1;
+    }
+    int gameId = frontendService.importGame(tableFile, true, -1, emulatorId);
+    if (gameId > 0) {
+      Game game = gameService.scanGame(gameId, true);
+      if (game != null) {
+        completePerTableInstallation(game);
+      }
+    }
+    return gameId;
+  }
+
+  /**
+   * Finishes the installation of a new table: when it uses the VPX 10.8.1 file layout, the VPS id of its information
+   * file is linked and a missing ROM is copied from the shared VPinMAME roms folder into its pinmame/roms folder.
+   */
+  public void completePerTableInstallation(@NonNull Game game) {
+    if (!game.isVpxGame() || !folderLookupService.isPerTableFileStructure(game)) {
+      return;
+    }
+
+    if (StringUtils.isEmpty(game.getExtTableId())) {
+      VpxTableInfoFile info = VpxTableInfoFile.read(game.getGameFile());
+      if (info != null && !StringUtils.isEmpty(info.getVpsId()) && vpsService.getTableById(info.getVpsId()) != null) {
+        gameService.vpsLink(game.getId(), info.getVpsId(), null);
+        LOG.info("Linked \"{}\" with VPS table {} of its information file.", game.getGameDisplayName(), info.getVpsId());
+      }
+    }
+
+    File rom = folderLookupService.copySharedRomToTableFolder(game);
+    if (rom != null) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ROM, FilenameUtils.getBaseName(rom.getName()));
+    }
+  }
 
   public VpsMatch autoMatch(int gameId, boolean overwrite) {
     Game game = gameService.getGame(gameId);
@@ -442,6 +492,11 @@ public class GameMediaService extends MediaService {
       }
     }
 
+    // an archive packed in the VPX 10.8.1 file layout (also used by VPX 10.9) is installed in this layout too, when
+    // the VPX version of the emulator supports it: all the table files go into the folder of the table
+    boolean perTableArchive = analysis != null && !uploadDescriptor.isBackupRestoreMode() && analysis.isPerTableLayout()
+        && gameEmulator.isPerTableFileStructureSupported();
+
     File tablesFolder = gameEmulator.getGamesFolder();
     if (uploadDescriptor.isFolderBasedImport()) {
       LOG.info("Using folder based import.");
@@ -449,6 +504,14 @@ public class GameMediaService extends MediaService {
       if (StringUtils.isEmpty(subFolderName)) {
         subFolderName = FilenameUtils.getBaseName(uploadDescriptor.getOriginalUploadFileName());
       }
+      tablesFolder = new File(tablesFolder, subFolderName);
+    }
+    else if (perTableArchive) {
+      String subFolderName = analysis.getTableFolderName();
+      if (StringUtils.isEmpty(subFolderName)) {
+        subFolderName = FilenameUtils.getBaseName(tableFileName);
+      }
+      LOG.info("Using folder based import, the archive uses the VPX 10.8.1 file layout.");
       tablesFolder = new File(tablesFolder, subFolderName);
     }
     else if (gameEmulator.isPerTableFileStructure()) {
@@ -461,6 +524,12 @@ public class GameMediaService extends MediaService {
     LOG.info("Resolve target VPX: {}", targetVPXFile.getAbsolutePath());
     org.apache.commons.io.FileUtils.copyFile(temporaryVPXFile, targetVPXFile);
     LOG.info("Copied for import '{}' to '{}'", temporaryVPXFile.getAbsolutePath(), targetVPXFile.getAbsolutePath());
+
+    if (perTableArchive) {
+      // must exist before the table is scanned, so that the ROM, NVRAM, ALT sound, ... of the archive go next to it
+      folderLookupService.createPerTableFileStructure(targetVPXFile.getParentFile());
+      extractTableInfoFile(uploadDescriptor, analysis, targetVPXFile);
+    }
 
     int returningGameId = frontendService.importGame(targetVPXFile, true, -1, gameEmulator.getId());
     if (returningGameId >= 0) {
@@ -523,6 +592,27 @@ public class GameMediaService extends MediaService {
         uploadDescriptor.setGameId(returningGameId);
         LOG.info("Import of \"{}\" successful.", game.getGameDisplayName());
       }
+    }
+  }
+
+  /**
+   * Extracts the information file of a table in the VPX 10.8.1 layout next to the installed table, named after the
+   * table folder like in the archive, so that it is used for the frontend entry, see {@link VpxTableInfoFile}.
+   */
+  private void extractTableInfoFile(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, File targetVPXFile) {
+    String infoEntry = analysis.getTableInfoFileWithPath();
+    if (infoEntry == null) {
+      return;
+    }
+    File archive = new File(uploadDescriptor.getTempFilename());
+    File target = new File(targetVPXFile.getParentFile(), FilenameUtils.getName(infoEntry));
+    try {
+      if (!target.exists() && PackageUtil.unpackTargetFile(archive, target, infoEntry)) {
+        LOG.info("Extracted table information file \"{}\"", target.getAbsolutePath());
+      }
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to extract table information file \"{}\": {}", infoEntry, e.getMessage());
     }
   }
 
@@ -767,11 +857,26 @@ public class GameMediaService extends MediaService {
     }
   }
 
+  /**
+   * @param fileName the path of the game file relative to the games folder, it may be in a subfolder, e.g. a table
+   *                 folder of the VPX 10.8.1 layout
+   */
   public boolean deleteGameFile(int emulatorId, String fileName) {
     GameEmulator gameEmulator = emulatorService.getGameEmulator(emulatorId);
-    if (gameEmulator != null) {
-      File gameFile = new File(gameEmulator.getGamesDirectory(), fileName);
-      if (gameFile.exists() && gameFile.delete()) {
+    if (gameEmulator != null && !StringUtils.isEmpty(fileName)) {
+      File gamesFolder = gameEmulator.getGamesFolder();
+      File gameFile = new File(gamesFolder, fileName);
+      try {
+        if (!gameFile.getCanonicalPath().startsWith(gamesFolder.getCanonicalPath() + File.separator)) {
+          LOG.warn("Refused to delete game file \"{}\", it is not located in the games folder {}", fileName, gamesFolder.getAbsolutePath());
+          return false;
+        }
+      }
+      catch (IOException e) {
+        LOG.error("Failed to resolve game file \"{}\": {}", fileName, e.getMessage());
+        return false;
+      }
+      if (gameFile.isFile() && gameFile.delete()) {
         LOG.info("Delete game file {}", gameFile.getAbsolutePath());
         return true;
       }

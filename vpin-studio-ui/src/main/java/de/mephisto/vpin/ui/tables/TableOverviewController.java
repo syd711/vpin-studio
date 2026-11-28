@@ -1,6 +1,8 @@
 package de.mephisto.vpin.ui.tables;
 
 import de.mephisto.vpin.ui.util.ThemeColors;
+import de.mephisto.vpin.ui.util.FilterPills;
+import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.localsettings.BaseTableSettings;
@@ -281,6 +283,25 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
   @FXML
   private ToolBar secondaryToolbar;
+
+  /**
+   * Status filter pills of the listed tables (FilterPills), like the ones of the backglass manager
+   */
+  @FXML
+  private HBox statusPills;
+
+  private enum StatusFilter {ALL, READY, ATTENTION, DISABLED}
+
+  private StatusFilter statusFilter = StatusFilter.ALL;
+
+  private final Map<StatusFilter, ToggleButton> statusFilterPills = new EnumMap<>(StatusFilter.class);
+
+  /**
+   * The predicate of the filter panel (or the server side matches) the status filter narrows, the pill counts use it
+   */
+  private java.util.function.Predicate<GameRepresentationModel> panelPredicate = m -> true;
+
+  private final Debouncer statusDebouncer = new Debouncer();
 
   @FXML
   private Node validationError;
@@ -2028,6 +2049,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     ToolbarController.INSTANCE.setTableOverviewController(this);
+    initStatusPills();
     super.initialize(Messages.get("dialog.noun_table"), Messages.get("dialog.noun_tables"), new TableOverviewColumnSorter(this));
 
     //manually fix new columns
@@ -2442,7 +2464,94 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   //----------------------------------
 
   protected GameRepresentationModel toModel(GameRepresentation game) {
-    return new GameRepresentationModel(game);
+    GameRepresentationModel model = new GameRepresentationModel(game);
+    // a reloaded table may have another status (validation, disabled), the pills only need a local refresh
+    model.addListener(o -> statusDebouncer.debounce("statusSummary", () -> {
+      if (statusFilter != StatusFilter.ALL) {
+        applyStatusFilter();
+      }
+      else {
+        applyStatusSummary();
+      }
+    }, 200, true));
+    return model;
+  }
+
+  //----------------------
+  // status filter pills
+
+  private void initStatusPills() {
+    ToggleGroup group = new ToggleGroup();
+    statusFilterPills.put(StatusFilter.ALL, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_all"), null, 0));
+    statusFilterPills.put(StatusFilter.READY, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_ready"), ThemeColors.OK, 0));
+    statusFilterPills.put(StatusFilter.ATTENTION, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_attention"), ThemeColors.ERROR, 0));
+    statusFilterPills.put(StatusFilter.DISABLED, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_disabled"), ThemeColors.DISABLED, 0));
+    statusFilterPills.forEach((status, pill) -> pill.setOnAction(e -> {
+      statusFilter = status;
+      applyStatusFilter();
+    }));
+    statusFilterPills.get(StatusFilter.ALL).setSelected(true);
+    statusPills.getChildren().setAll(statusFilterPills.values());
+  }
+
+  @Override
+  protected java.util.function.Predicate<GameRepresentationModel> narrowPredicate(java.util.function.Predicate<GameRepresentationModel> panelPredicate) {
+    this.panelPredicate = panelPredicate;
+    StatusFilter status = statusFilter;
+    return panelPredicate.and(m -> status == StatusFilter.ALL || getStatus(m.getGame()) == status);
+  }
+
+  /**
+   * Re-applies the status filter to the last filter panel result, without asking the server for the matches again
+   */
+  private void applyStatusFilter() {
+    if (filteredModels != null) {
+      filteredModels.setPredicate(narrowPredicate(panelPredicate));
+      applyTableCount();
+    }
+  }
+
+  @Override
+  protected void applyTableCount() {
+    super.applyTableCount();
+    applyStatusSummary();
+  }
+
+  /**
+   * The status as shown in the status column: disabled tables first, then tables with a not dismissed validation issue
+   */
+  private static StatusFilter getStatus(GameRepresentation game) {
+    if (game.isDisabled()) {
+      return StatusFilter.DISABLED;
+    }
+    ValidationState validationState = game.getValidationState();
+    List<Integer> ignoredValidations = game.getIgnoredValidations();
+    if (ignoredValidations != null && !ignoredValidations.contains(-1) && validationState != null && validationState.getCode() > 0) {
+      return StatusFilter.ATTENTION;
+    }
+    return StatusFilter.READY;
+  }
+
+  /**
+   * Counts of the filter pills: all tables matching the filter panel, by status
+   */
+  private void applyStatusSummary() {
+    if (statusFilterPills.isEmpty()) {
+      return;
+    }
+    Map<StatusFilter, Integer> counts = new EnumMap<>(StatusFilter.class);
+    for (StatusFilter status : StatusFilter.values()) {
+      counts.put(status, 0);
+    }
+    if (models != null) {
+      for (GameRepresentationModel model : models) {
+        if (panelPredicate.test(model)) {
+          counts.merge(StatusFilter.ALL, 1, Integer::sum);
+          counts.merge(getStatus(model.getGame()), 1, Integer::sum);
+        }
+      }
+    }
+    statusFilterPills.forEach((status, pill) -> FilterPills.setCount(pill, counts.get(status)));
   }
 
   public class PlaylistBackgroundImageListCell extends ListCell<PlaylistRepresentation> {

@@ -424,6 +424,19 @@ public class HighscoreService implements InitializingBean {
   }
 
   /**
+   * The number of recorded score changes and new #1 scores of all games in one query.
+   *
+   * @return gameId -> [score changes, #1 scores]
+   */
+  public Map<Integer, int[]> getScoreChangeCountsByGame() {
+    Map<Integer, int[]> result = new HashMap<>();
+    for (Object[] row : highscoreVersionRepository.countScoreChangesByGame()) {
+      result.put(((Number) row[0]).intValue(), new int[]{((Number) row[1]).intValue(), ((Number) row[2]).intValue()});
+    }
+    return result;
+  }
+
+  /**
    * Used for the dashboard widget to show the list of newly created highscores
    */
   public List<Score> getAllHighscoreVersions(@Nullable String initials) {

@@ -10,7 +10,6 @@ import de.mephisto.vpin.restclient.pinvol.PinVolPreferences;
 import de.mephisto.vpin.restclient.pinvol.PinVolTableEntry;
 import de.mephisto.vpin.restclient.pinvol.PinVolUpdate;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
-import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameLifecycleService;
@@ -83,17 +82,13 @@ public class PinVolService implements InitializingBean, FileChangeListener {
       File pinVolExe = getPinVolExe();
       if (pinVolExe.exists()) {
         String pinVolDir = pinVolExe.getParentFile().getAbsolutePath();
-        File file = FileUtils.writeBatch(SystemService.RESOURCES + "PinVol.bat", "start \"\" /min /d \"" + pinVolDir + "\" \"" + pinVolExe.getAbsolutePath() + "\"\nexit\n");
-        if (file.exists()) {
-          List<String> commands = Arrays.asList("cmd", "/c", "start", "PinVol.bat");
-          SystemCommandExecutor executor = new SystemCommandExecutor(commands);
-          executor.setDir(new File(SystemService.RESOURCES));
-          executor.executeCommand();
-          LOG.info("Executed PinVol command: {}", String.join(" ", commands));
-        }
-        else {
-          LOG.error("Failed to start PinVol.bat, file does not exist: {}", file.getAbsolutePath());
-        }
+        // launch PinVol directly minimized: going through an intermediate batch file opened an extra
+        // (non-minimized) console window and PinVol did not reliably receive the minimized show state
+        List<String> commands = Arrays.asList("cmd", "/c", "start", "\"\"", "/min", "/d", pinVolDir, pinVolExe.getAbsolutePath());
+        SystemCommandExecutor executor = new SystemCommandExecutor(commands);
+        executor.setDir(pinVolExe.getParentFile());
+        executor.executeCommand();
+        LOG.info("Executed PinVol command: {}", String.join(" ", commands));
       }
       else {
         LOG.warn("{} does not exist; couldn't start it", pinVolExe.getAbsolutePath());

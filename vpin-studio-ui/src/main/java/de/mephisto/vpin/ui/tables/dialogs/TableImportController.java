@@ -32,6 +32,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import org.apache.commons.lang3.StringUtils;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -226,9 +227,37 @@ public class TableImportController implements Initializable, DialogController {
     checkBox.setMnemonicParsing(false);
     checkBox.setMaxWidth(Double.MAX_VALUE);
     checkBox.setUserData(item);
-    HBox.setHgrow(checkBox, Priority.ALWAYS);
     checkBox.selectedProperty().addListener((observable, oldValue, newValue) -> refreshSelection());
     checkBoxes.add(checkBox);
+
+    // tables in subfolders, e.g. the table folders of the VPX 10.8.1 / 10.9 layout, show their folder below the name
+    VBox nameBox = new VBox(2, checkBox);
+    nameBox.setMaxWidth(Double.MAX_VALUE);
+    HBox.setHgrow(nameBox, Priority.ALWAYS);
+    if (!StringUtils.isEmpty(item.getFolder())) {
+      Label folderLabel = new Label(item.getFolder());
+      folderLabel.getStyleClass().add("sm-small");
+      FontIcon folderIcon = new FontIcon("mdi2f-folder-outline");
+      folderIcon.setIconSize(14);
+      folderIcon.getStyleClass().add("c-icon-muted");
+      folderLabel.setGraphic(folderIcon);
+      folderLabel.setGraphicTextGap(6);
+      folderLabel.setMaxWidth(Double.MAX_VALUE);
+      folderLabel.setMouseTransparent(true);
+      // aligned with the text of the check box
+      VBox.setMargin(folderLabel, new Insets(0, 0, 0, 26));
+      nameBox.getChildren().add(folderLabel);
+    }
+
+    row.getChildren().add(nameBox);
+
+    if (item.isPerTableLayout()) {
+      Label layoutPill = new Label(Messages.get("tables.table_import.per_table_layout"));
+      layoutPill.getStyleClass().addAll("sm-pill", "sm-pill-unknown");
+      layoutPill.setMinWidth(Region.USE_PREF_SIZE);
+      layoutPill.setTooltip(new Tooltip(Messages.get("tables.table_import.per_table_layout_tooltip")));
+      row.getChildren().add(layoutPill);
+    }
 
     Label size = new Label(FileUtils.readableFileSize(item.getFileSize()));
     size.getStyleClass().add("sm-small");
@@ -236,10 +265,10 @@ public class TableImportController implements Initializable, DialogController {
     size.setMinWidth(80);
     size.setPrefWidth(80);
 
-    row.getChildren().addAll(checkBox, size);
+    row.getChildren().add(size);
     // a click on the row outside of the check box toggles it too
     row.setOnMouseClicked(event -> {
-      if (event.getTarget() == row || event.getTarget() == size) {
+      if (event.getTarget() == row || event.getTarget() == size || event.getTarget() == nameBox) {
         checkBox.setSelected(!checkBox.isSelected());
       }
     });
@@ -255,7 +284,9 @@ public class TableImportController implements Initializable, DialogController {
       deleteBtn.setOnAction(event -> {
         Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("msg.delete_file", item.getName()));
         if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-          client.getGameService().deleteGameFile(item.getEmuId(), item.getName());
+          // the path relative to the games folder, the table may be located in a subfolder
+          String gameFileName = !StringUtils.isEmpty(item.getGameFileName()) ? item.getGameFileName() : item.getName();
+          client.getGameService().deleteGameFile(item.getEmuId(), gameFileName);
           refreshEmulator(emulator);
         }
       });

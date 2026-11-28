@@ -1,7 +1,7 @@
 package de.mephisto.vpin.ui.tables.alx.dialogs;
 
 import de.mephisto.vpin.commons.fx.DialogController;
-import de.mephisto.vpin.restclient.alx.AlxSummary;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.restclient.alx.TableAlxEntry;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -37,6 +37,10 @@ public class AlxUpdateStatsDialogController implements Initializable, DialogCont
   @FXML
   private void onSaveClick(ActionEvent e) {
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
+    if (gameRepresentation == null) {
+      stage.close();
+      return;
+    }
 
     try {
       client.getAlxService().updateTimePlayedForGame(gameRepresentation.getId(), timeSpinner.getValue());
@@ -70,24 +74,34 @@ public class AlxUpdateStatsDialogController implements Initializable, DialogCont
   public void setData(@Nullable GameRepresentation gameRepresentation) {
     this.gameRepresentation = gameRepresentation;
 
-    AlxSummary alxSummary = client.getAlxService().getAlxSummary(gameRepresentation.getId());
-    int timePlayedSecs = 0;
-    int numberOfPlays = 0;
-    if (alxSummary != null && !alxSummary.getEntries().isEmpty()) {
-      TableAlxEntry tableAlxEntry = alxSummary.getEntries().getFirst();
-      timePlayedSecs = tableAlxEntry.getTimePlayedSecs() / 60;
-      numberOfPlays = tableAlxEntry.getNumberOfPlays();
-    }
-    else {
-      this.timeSpinner.setDisable(true);
-      this.playsSpinner.setDisable(true);
-      this.saveBtn.setDisable(true);
+    // enabled once the current values are loaded
+    setInputDisabled(true);
+    timeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 999999, 0));
+    playsSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 999999, 0));
+    if (gameRepresentation == null) {
+      return;
     }
 
-    SpinnerValueFactory.IntegerSpinnerValueFactory factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 999999, timePlayedSecs);
-    timeSpinner.setValueFactory(factory);
-    SpinnerValueFactory.IntegerSpinnerValueFactory factory2 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 999999, numberOfPlays);
-    playsSpinner.setValueFactory(factory2);
+    JFXFuture.supplyAsync(() -> client.getAlxService().getAlxSummary(gameRepresentation.getId()))
+        .onErrorSupply(e -> {
+          LOG.error("Failed to load stats: " + e.getMessage(), e);
+          return null;
+        })
+        .thenAcceptLater(alxSummary -> {
+          if (alxSummary != null && !alxSummary.getEntries().isEmpty()) {
+            TableAlxEntry tableAlxEntry = alxSummary.getEntries().getFirst();
+            // the spinner edits minutes
+            timeSpinner.getValueFactory().setValue(tableAlxEntry.getTimePlayedSecs() / 60);
+            playsSpinner.getValueFactory().setValue(tableAlxEntry.getNumberOfPlays());
+            setInputDisabled(false);
+          }
+        });
+  }
+
+  private void setInputDisabled(boolean disabled) {
+    timeSpinner.setDisable(disabled);
+    playsSpinner.setDisable(disabled);
+    saveBtn.setDisable(disabled);
   }
 
   @Override

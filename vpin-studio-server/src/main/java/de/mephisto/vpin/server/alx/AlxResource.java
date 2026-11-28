@@ -48,11 +48,13 @@ public class AlxResource {
   public boolean updateAlx(@PathVariable("gameId") int gameId,
                            @RequestBody Map<String, Object> values) {
     String field = (String) values.get("dataField");
-    int value = (int) values.get("value");
-    if (field.equals("numberOfPlays")) {
+    // JSON numbers arrive as Integer or Long depending on their size
+    long value = ((Number) values.get("value")).longValue();
+    if ("numberOfPlays".equals(field)) {
       return analyticsService.updateNumberOfPlaysForGame(gameId, value);
     }
-    else if (field.equals("timePlayed")) {
+    else if ("timePlayed".equals(field)) {
+      // the client sends minutes
       long seconds = value * 60;
       return analyticsService.updateSecondsPlayedForGame(gameId, seconds);
     }

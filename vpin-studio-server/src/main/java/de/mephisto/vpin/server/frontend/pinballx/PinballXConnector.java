@@ -765,15 +765,13 @@ public class PinballXConnector extends BaseConnector {
   @Override
   public boolean updateNumberOfPlaysForGame(int gameId, long value) {
     PinballXStatisticsParser parser = new PinballXStatisticsParser(this);
-    parser.writeNumberOfPlayed(getGame(gameId), value);
-    return super.updateNumberOfPlaysForGame(gameId, value);
+    return parser.writeNumberOfPlayed(getGame(gameId), value) && super.updateNumberOfPlaysForGame(gameId, value);
   }
 
   @Override
   public boolean updateSecondsPlayedForGame(int gameId, long seconds) {
     PinballXStatisticsParser parser = new PinballXStatisticsParser(this);
-    parser.writeSecondsPlayed(getGame(gameId), seconds);
-    return super.updateSecondsPlayedForGame(gameId, seconds);
+    return parser.writeSecondsPlayed(getGame(gameId), seconds) && super.updateSecondsPlayedForGame(gameId, seconds);
   }
 
 //----------------------------------

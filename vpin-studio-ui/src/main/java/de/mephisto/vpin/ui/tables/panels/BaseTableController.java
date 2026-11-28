@@ -318,7 +318,17 @@ public abstract class BaseTableController<T, M extends BaseLoadingModel<T, M>> {
    * The predicate of the listed models, subclasses can narrow the predicate of the filter panel (e.g. filter pills)
    */
   protected Predicate<M> buildPredicate() {
-    return filterController.buildPredicate();
+    return narrowPredicate(filterController.buildPredicate());
+  }
+
+  /**
+   * Hook for subclasses that narrow the models matching the filter panel further, e.g. by filter pills. It is applied
+   * to the client side predicate as well as to the server side matches of {@link #applyFilteredIds}.
+   *
+   * @param panelPredicate the models matching the filter panel
+   */
+  protected Predicate<M> narrowPredicate(Predicate<M> panelPredicate) {
+    return panelPredicate;
   }
 
   public BaseFilterController<T, M> getFilterController() {
@@ -348,7 +358,7 @@ public abstract class BaseTableController<T, M extends BaseLoadingModel<T, M>> {
     }
 
     Predicate<M> idPredicate = matchingIds == null ? m -> true : m -> matchingIds.contains(idExtractor.apply(m));
-    this.filteredModels.setPredicate(idPredicate);
+    this.filteredModels.setPredicate(narrowPredicate(idPredicate));
     applyTableCount();
   }
 

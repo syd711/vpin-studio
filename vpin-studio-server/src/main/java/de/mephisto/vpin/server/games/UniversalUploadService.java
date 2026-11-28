@@ -140,6 +140,14 @@ public class UniversalUploadService {
       }
 
       processGameAssets(uploadDescriptor, analysis);
+
+      // a table installed in the VPX 10.8.1 layout without its ROM gets the one of the shared VPinMAME folder
+      if (analysis.isVpxTable() && uploadDescriptor.getGameId() > 0 && !uploadDescriptor.isBackupRestoreMode()) {
+        Game game = gameService.getGame(uploadDescriptor.getGameId());
+        if (game != null) {
+          gameMediaService.completePerTableInstallation(game);
+        }
+      }
     }
     catch (Exception e) {
       LOG.error("Processing \"{}\" failed: {}", uploadDescriptor.getTempFilename(), e.getMessage(), e);

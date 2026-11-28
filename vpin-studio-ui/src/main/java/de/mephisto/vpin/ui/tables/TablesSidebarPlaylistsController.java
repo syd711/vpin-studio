@@ -134,7 +134,11 @@ public class TablesSidebarPlaylistsController implements Initializable {
     this.dialogCommentLabel.setVisible(true);
     this.toolbar.setVisible(false);
     this.dataRoot.setVisible(!games.isEmpty());
-    this.parentBox.setPadding(new Insets(12, 12, 14, 12));
+    // the table data manager wraps it into a card (sm-tile) that lays out the content like the other tabs:
+    // header (sm-title + sm-hint) and the playlist list with the card spacing, no sidebar paddings
+    this.parentBox.getStyleClass().remove("sidebar-body");
+    this.parentBox.setPadding(Insets.EMPTY);
+    this.parentBox.setSpacing(12);
   }
 
   public void refreshView() {

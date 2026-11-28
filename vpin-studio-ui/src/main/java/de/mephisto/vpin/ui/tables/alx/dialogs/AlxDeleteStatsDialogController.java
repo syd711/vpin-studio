@@ -6,10 +6,9 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.preferences.UISettings;
-import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.util.ProgressDialog;
+import de.mephisto.vpin.ui.util.ProgressModel;
 import org.jspecify.annotations.Nullable;
-import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
@@ -49,9 +48,6 @@ public class AlxDeleteStatsDialogController implements Initializable, DialogCont
   private CheckBox numberPlaysCheckbox;
 
   @FXML
-  private CheckBox recordScoresCheckbox;
-
-  @FXML
   private CheckBox confirmationCheckbox;
 
   @FXML
@@ -64,25 +60,22 @@ public class AlxDeleteStatsDialogController implements Initializable, DialogCont
 
     boolean deleteTime = timePlayedCheckbox.isSelected();
     boolean deletePlays = numberPlaysCheckbox.isSelected();
-    boolean deleteScores = numberPlaysCheckbox.isSelected();
 
+    ProgressModel<?> model;
     if (gameRepresentation != null) {
-      Platform.runLater(() -> {
-        AlxDeleteGameStatsProgressModel deletingTableStatistics = new AlxDeleteGameStatsProgressModel(Messages.get("dialog.deleting_table_statistic"), gameRepresentation, deleteTime, deletePlays, deleteScores);
-        ProgressDialog.createProgressDialog(deletingTableStatistics);
-      });
+      model = new AlxDeleteGameStatsProgressModel(Messages.get("dialog.deleting_table_statistic"), gameRepresentation, deleteTime, deletePlays);
     }
     else {
       int emulatorId = this.emulatorCombo.getSelectionModel().getSelectedItem().getId();
-      stage.close();
-
-      Platform.runLater(() -> {
-        AlxDeleteStatsProgressModel deletingTableStatistics = new AlxDeleteStatsProgressModel(Messages.get("dialog.deleting_table_statistics"), emulatorId, deleteTime, deletePlays, deleteScores);
-        ProgressDialog.createProgressDialog(deletingTableStatistics);
-        EventManager.getInstance().notifyAlxUpdate(gameRepresentation);
-      });
+      // "All Tables" only covers the emulators listed in the combo, the ones hidden in the UI are not touched
+      List<Integer> emulatorIds = emulatorId != -1 ? List.of(emulatorId) :
+          emulatorCombo.getItems().stream().map(GameEmulatorRepresentation::getId).filter(id -> id != -1).toList();
+      model = new AlxDeleteStatsProgressModel(Messages.get("dialog.deleting_table_statistics"), emulatorIds, deleteTime, deletePlays);
     }
+
     stage.close();
+    // blocks until the deletion is finished, so that the caller can refresh its view afterwards
+    ProgressDialog.createProgressDialog(model);
   }
 
   @FXML
@@ -123,13 +116,6 @@ public class AlxDeleteStatsDialogController implements Initializable, DialogCont
       }
     });
 
-    recordScoresCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
-      @Override
-      public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
-        refresh();
-      }
-    });
-
     confirmationCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
       @Override
       public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
@@ -145,7 +131,7 @@ public class AlxDeleteStatsDialogController implements Initializable, DialogCont
   }
 
   private void refresh() {
-    this.deleteBtn.setDisable((!numberPlaysCheckbox.isSelected() && !timePlayedCheckbox.isSelected() && !recordScoresCheckbox.isSelected()) || !confirmationCheckbox.isSelected());
+    this.deleteBtn.setDisable((!numberPlaysCheckbox.isSelected() && !timePlayedCheckbox.isSelected()) || !confirmationCheckbox.isSelected());
   }
 
   @Override
