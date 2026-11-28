@@ -86,7 +86,7 @@
                </padding>
                <children>
                   <!-- canvas panel -->
-                  <VBox styleClass="sm-panel" HBox.hgrow="ALWAYS">
+                  <VBox styleClass="sm-tile, sm-tile-bordered" HBox.hgrow="ALWAYS">
                      <children>
                         <HBox alignment="BOTTOM_LEFT" spacing="6.0" styleClass="sm-divider">
                            <padding>
@@ -214,7 +214,7 @@
                         <VBox spacing="14.0">
                            <children>
                               <!-- display -->
-                              <VBox spacing="12.0" styleClass="sm-panel">
+                              <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
                                  <padding>
                                     <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                                  </padding>
@@ -297,7 +297,7 @@
                               </VBox>
 
                               <!-- position -->
-                              <VBox spacing="12.0" styleClass="sm-panel">
+                              <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
                                  <padding>
                                     <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                                  </padding>
@@ -350,7 +350,7 @@
                               </VBox>
 
                               <!-- force ratio -->
-                              <VBox spacing="12.0" styleClass="sm-panel">
+                              <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
                                  <padding>
                                     <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                                  </padding>
@@ -377,7 +377,7 @@
                               </VBox>
 
                               <!-- auto positioning -->
-                              <VBox spacing="12.0" styleClass="sm-panel">
+                              <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
                                  <padding>
                                     <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                                  </padding>
