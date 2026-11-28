@@ -45,6 +45,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -233,6 +234,10 @@ public class GameMediaServiceDeleteTest {
 
   @Test
   void deleteEverything_batchInSameFolder_deletesFolderOnce() throws IOException {
+    //on Windows, the pinmame folder marks the per table layout; the second table finds no ROM next to it any more
+    //and looks into the shared VPinMAME folder
+    touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    doReturn(tempDir.resolve("VPinMAME/roms").toFile()).when(vPinMameService).getRomsFolder();
     touch(tableFolder, "Twister Remake.vpx");
     Game remake = createGame(2, tableFolder, "Twister Remake.vpx");
     when(gameService.getGame(2)).thenReturn(remake);
@@ -346,6 +351,123 @@ public class GameMediaServiceDeleteTest {
     assertThat(sharedRom).doesNotExist();
     assertThat(extra).exists();
     assertThat(tableFolder).exists();
+  }
+
+  // ---- emulators ----
+
+  @Test
+  void zenTable_onlyRemovesTheFrontendEntry() throws IOException {
+    GameEmulator zen = new GameEmulator();
+    zen.setId(2);
+    zen.setType(EmulatorType.ZenFX3);
+    zen.setGamesDirectory(gamesFolder.getAbsolutePath());
+    // a Zen "game file" is no file of its own, the ROM is the display name
+    File zenFile = touch(gamesFolder, "Attack from Mars");
+    File romLookalike = touch(tempDir.toFile(), "VPinMAME/roms/Attack from Mars.zip");
+    doReturn(romLookalike.getParentFile()).when(vPinMameService).getRomsFolder();
+    Game zenGame = createGame(5, gamesFolder, "Attack from Mars");
+    zenGame.setEmulator(zen);
+    zenGame.setRom("Attack from Mars");
+    when(gameService.getGame(5)).thenReturn(zenGame);
+
+    DeleteDescriptor descriptor = everything();
+    descriptor.setGameIds(List.of(5));
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(zenFile).exists();
+    assertThat(romLookalike).exists();
+    verify(highscoreService, never()).deleteHighscore(any());
+    verify(pupPacksService, never()).delete(any());
+    verify(frontendService).deleteGame(5);
+  }
+
+  @Test
+  void mameGame_deletesTheGameFile() throws IOException {
+    GameEmulator mame = new GameEmulator();
+    mame.setId(3);
+    mame.setType(EmulatorType.MAME);
+    File romsFolder = tempDir.resolve("MAME/roms").toFile();
+    mame.setGamesDirectory(romsFolder.getAbsolutePath());
+    Game mameGame = createGame(6, romsFolder, "mm_109c.zip");
+    mameGame.setEmulator(mame);
+    when(gameService.getGame(6)).thenReturn(mameGame);
+
+    DeleteDescriptor descriptor = everything();
+    descriptor.setGameIds(List.of(6));
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(mameGame.getGameFile()).doesNotExist();
+    assertThat(romsFolder).exists();
+    verify(altSoundService, never()).delete(any());
+  }
+
+  @Test
+  void gameFileThatIsAFolder_isNotDeleted() {
+    game.setGameFile(gamesFolder);
+
+    assertThat(service.deleteGame(tableFilesOnly())).isFalse();
+
+    assertThat(gamesFolder).exists();
+    assertThat(tableFolder).exists();
+  }
+
+  // ---- shared ROM ----
+
+  @Test
+  void variantInSameFolder_keepsRomFiles() throws IOException {
+    File romZip = touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    Game remake = createGame(2, tableFolder, "Twister Remake.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, remake));
+
+    assertThat(service.deleteGame(everything())).isTrue();
+
+    assertThat(new File(tableFolder, "Twister.vpx")).doesNotExist();
+    assertThat(romZip).exists();
+    assertThat(tableFolder).exists();
+    verify(highscoreService, never()).deleteHighscore(any());
+    verify(pupPacksService, never()).delete(any());
+    verify(vPinMameService, never()).deleteDMDDeviceIniEntry(any());
+  }
+
+  @Test
+  void variantInOtherFolder_perTableLayout_deletesFolderFilesButKeepsSharedEntries() throws IOException {
+    File romZip = touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    Game other = createGame(2, new File(gamesFolder, "Twister Other"), "Twister.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, other));
+
+    service.deleteGame(everything());
+
+    assertThat(romZip).doesNotExist();
+    assertThat(tableFolder).doesNotExist();
+    verify(pupPacksService, never()).delete(any());
+    verify(backglassService, never()).deleteB2STableSettings(any());
+  }
+
+  @Test
+  void variantDeletedTogether_doesNotKeepRomFiles() throws IOException {
+    File romZip = touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    Game remake = createGame(2, tableFolder, "Twister Remake.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, remake));
+
+    // the client deletes one table per request and names the whole selection
+    DeleteDescriptor descriptor = everything();
+    descriptor.setSelectionIds(List.of(1, 2));
+    service.deleteGame(descriptor);
+
+    assertThat(romZip).doesNotExist();
+  }
+
+  @Test
+  void variantInOtherFolder_perTableLayout_keepsRomOfTheSharedFolder() throws IOException {
+    touch(tableFolder, "pinmame/nvram/" + ROM + ".nv");
+    File sharedRom = touch(tempDir.toFile(), "VPinMAME/roms/" + ROM + ".zip");
+    doReturn(sharedRom.getParentFile()).when(vPinMameService).getRomsFolder();
+    Game other = createGame(2, new File(gamesFolder, "Twister Other"), "Twister.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, other));
+
+    service.deleteGame(everything());
+
+    assertThat(sharedRom).exists();
   }
 
   // ---- helpers ----

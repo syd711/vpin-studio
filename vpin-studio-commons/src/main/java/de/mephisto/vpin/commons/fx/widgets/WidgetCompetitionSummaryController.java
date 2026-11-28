@@ -24,6 +24,7 @@ import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
+import javafx.scene.shape.Rectangle;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -127,6 +128,14 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
         "    -fx-background-color: #111111;\n" +
         "    -fx-background-radius: 6;" +
         "    -fx-border-width: 1;");
+
+    // the competition background image is set as a plain BackgroundImage which ignores the radius
+    Rectangle clip = new Rectangle();
+    clip.setArcWidth(12);
+    clip.setArcHeight(12);
+    clip.widthProperty().bind(competitionStack.widthProperty());
+    clip.heightProperty().bind(competitionStack.heightProperty());
+    competitionStack.setClip(clip);
 
     emptylabel = new Label("");
     emptylabel.getStyleClass().add("preference-description");

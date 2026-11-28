@@ -10,6 +10,8 @@ import javafx.geometry.Bounds;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.control.Label;
+import javafx.scene.effect.BlurType;
+import javafx.scene.effect.DropShadow;
 import javafx.beans.InvalidationListener;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.KeyCode;
@@ -21,11 +23,11 @@ import javafx.scene.shape.StrokeType;
 
 public class PositionResizer {
 
-  private int handleSize = 6, handleSize2 = handleSize / 2;
+  private int handleSize = 8, handleSize2 = handleSize / 2;
   private int minSize = 8;
 
   /** The color of the box */
-  private ObjectProperty<Color> colorProperty = new SimpleObjectProperty<>(Color.web(ThemeColors.SELECTION_HANDLE));
+  private ObjectProperty<Color> colorProperty = new SimpleObjectProperty<>(Color.web(ThemeColors.DRAG_AREA));
 
   // Display elements, oi screen coordinates 
   private Group overlay;
@@ -491,7 +493,7 @@ public class PositionResizer {
   private void initOverlay() {
     srFill = new Rectangle();
     srFill.fillProperty().bind(colorProperty);
-    srFill.setOpacity(0.3);
+    srFill.setOpacity(0.25);
     srFill.setOnMousePressed(e -> {
       select();
       eventTriggered = true;
@@ -511,9 +513,10 @@ public class PositionResizer {
     srBnd = new Rectangle();
     srBnd.strokeProperty().bind(colorProperty);
     srBnd.setStrokeType(StrokeType.INSIDE);
-    srBnd.setStrokeWidth(1);
-    srBnd.getStrokeDashArray().addAll(2d, 4d);
+    srBnd.setStrokeWidth(2);
     srBnd.setFill(Color.TRANSPARENT);
+    // dark halo so that the bright outline stays visible on light media as well
+    srBnd.setEffect(createHalo());
     handleMouse(srBnd);
     overlay.getChildren().add(srBnd);
 
@@ -544,9 +547,16 @@ public class PositionResizer {
     overlay.setVisible(false);
   }
 
+  private static DropShadow createHalo() {
+    return new DropShadow(BlurType.GAUSSIAN, Color.web(ThemeColors.BLACK), 3, 0.6, 0, 0);
+  }
+
   private Rectangle srCreate(Cursor cursor) {
     Rectangle rectangle = new Rectangle(handleSize, handleSize);
     rectangle.fillProperty().bind(colorProperty);
+    rectangle.setStroke(Color.web(ThemeColors.BLACK));
+    rectangle.setStrokeType(StrokeType.INSIDE);
+    rectangle.setStrokeWidth(1);
     rectangle.setCursor(cursor);
     handleMouse(rectangle);
     return rectangle;

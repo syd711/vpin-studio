@@ -17,9 +17,6 @@
       <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll">
          <content>
             <VBox spacing="16.0">
-               <padding>
-                  <Insets bottom="16.0" left="16.0" right="16.0" top="16.0" />
-               </padding>
                <children>
                   <!-- use at your own risk -->
                   <HBox fx:id="hint" spacing="14.0" styleClass="sm-alert">

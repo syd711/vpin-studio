@@ -92,7 +92,8 @@
                   <BorderPane fx:id="templateEditorPane" />
                </items>
                <BorderPane.margin>
-                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                  <!-- no top margin: the toolbar above (floating-toolbar-transparent) already adds the 12px gap -->
+                  <Insets bottom="14.0" left="16.0" right="16.0" />
                </BorderPane.margin>
             </SplitPane>
          </center>

@@ -270,6 +270,14 @@ public class VPinMameService implements InitializingBean {
   /**
    * @return true if the file is gone afterwards, also if there was none, e.g. deleted with a table of the same folder before
    */
+  /**
+   * @return the ROM file the table uses: next to the table, or in the shared roms folder of VPinMAME
+   */
+  @Nullable
+  public File getRomFile(@NonNull Game game) {
+    return folderLookupService.getRomFile(game);
+  }
+
   public boolean deleteRom(@NonNull Game game) {
     return SystemUtil.deleteFileOrFolder(folderLookupService.getRomFile(game));
   }

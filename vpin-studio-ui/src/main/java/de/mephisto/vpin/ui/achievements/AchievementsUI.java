@@ -42,8 +42,6 @@ import java.util.Set;
 public final class AchievementsUI {
 
   public static final String CARD = ThemeColors.TILE;
-  public static final String ROW_EVEN = ThemeColors.ROW_EVEN;
-  public static final String ROW_ODD = ThemeColors.ROW_ODD;
   public static final String ROW_SELECTED = ThemeColors.ROW_SELECTED;
   public static final String ACCENT = ThemeColors.INFO;
   public static final String ORANGE = ThemeColors.WARN;
@@ -107,19 +105,24 @@ public final class AchievementsUI {
     return l;
   }
 
+  /**
+   * A list row in the flat table look (1px divider, selected = amber tint with an orange bar, see "sm-row").
+   */
   public static HBox row(int index, boolean selected) {
     HBox row = new HBox(10);
     row.setAlignment(Pos.CENTER_LEFT);
-    row.setPadding(new Insets(7, 10, 7, 10));
-    row.setStyle(rowStyle(index, selected));
+    // the 3px left border holds the selection bar
+    row.setPadding(new Insets(7, 10, 7, 7));
+    row.getStyleClass().add("sm-row");
+    selectRow(row, selected);
     return row;
   }
 
-  public static String rowStyle(int index, boolean selected) {
+  public static void selectRow(HBox row, boolean selected) {
+    row.getStyleClass().remove("sm-row-selected");
     if (selected) {
-      return "-fx-background-color: " + ROW_SELECTED + "; -fx-border-color: transparent transparent transparent " + ACCENT + "; -fx-border-width: 0 0 0 3;";
+      row.getStyleClass().add("sm-row-selected");
     }
-    return "-fx-background-color: " + (index % 2 == 1 ? ROW_ODD : ROW_EVEN) + ";";
   }
 
   public static Region spacer() {

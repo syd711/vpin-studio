@@ -56,6 +56,39 @@
     -fx-background-color: -c-selected;
 }
 
+/* row lists built from HBoxes (AchievementsUI.row()): flat table look, 1px divider, the 3px left border is the selection bar */
+.sm-row {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -c-table-divider transparent;
+    -fx-border-width: 0 0 1 3;
+}
+
+.sm-row-clickable {
+    -fx-cursor: hand;
+}
+
+.sm-row-clickable:hover {
+    -fx-background-color: -c-table-hover;
+}
+
+.sm-row-selected, .sm-row-selected:hover {
+    -fx-background-color: -c-table-selected;
+    -fx-border-color: transparent transparent -c-table-divider -c-warn;
+}
+
+/* column header above sm-row rows, like a table header */
+.sm-row-header {
+    -fx-background-color: -c-table-header-background;
+    -fx-border-color: transparent transparent -c-table-header-border transparent;
+    -fx-border-width: 0 0 1 3;
+}
+
+.sm-row-header .label {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-table-header;
+}
+
 /* split view built from a SplitPane (backglass manager): transparent, the divider is the 14px gap between the panels */
 .split-pane.sm-split {
     -fx-background-color: transparent;
@@ -143,9 +176,9 @@
 
 /* name and size tag above a selected box in a preview (PositionResizer.setCaption) */
 .sm-selection-caption {
-    -fx-background-color: -c-warn;
+    -fx-background-color: -c-drag-area;
     -fx-background-radius: 3;
-    -fx-text-fill: -c-on-warn;
+    -fx-text-fill: -c-on-drag-area;
     -fx-font-size: 12px;
     -fx-padding: 1 6 1 6;
 }
@@ -317,4 +350,43 @@
 .am-section-top {
     -fx-border-color: -c-selected transparent -c-selected transparent;
     -fx-border-width: 1 0 1 0;
+}
+
+/* info tile (InfoTile in an InfoTileRow): one fact / rule, round icon badge + sm-text-bold title + sm-hint text.
+   Tinted fill with a 3px accent bar on the left; info by default, -ok / -warn change its meaning. */
+.sm-info-tile {
+    -fx-background-color: -c-info-banner;
+    -fx-background-radius: 6;
+    -fx-border-color: -c-info-border -c-info-border -c-info-border -c-info;
+    -fx-border-width: 1 1 1 3;
+    -fx-border-radius: 6;
+    -fx-padding: 12 14 12 12;
+    -fx-spacing: 12;
+}
+
+.sm-info-tile-icon {
+    -fx-background-color: -c-info-border;
+    -fx-background-radius: 16;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+    -fx-max-width: 32;
+    -fx-max-height: 32;
+}
+
+.sm-info-tile-ok {
+    -fx-background-color: -c-ok-banner;
+    -fx-border-color: -c-ok-bg -c-ok-bg -c-ok-bg -c-ok;
+}
+
+.sm-info-tile-ok .sm-info-tile-icon {
+    -fx-background-color: -c-ok-bg;
+}
+
+.sm-info-tile-warn {
+    -fx-background-color: -c-warn-banner;
+    -fx-border-color: -c-warn-bg -c-warn-bg -c-warn-bg -c-warn;
+}
+
+.sm-info-tile-warn .sm-info-tile-icon {
+    -fx-background-color: -c-warn-bg;
 }

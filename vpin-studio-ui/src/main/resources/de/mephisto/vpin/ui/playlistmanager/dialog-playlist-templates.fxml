@@ -14,6 +14,8 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
+<?import de.mephisto.vpin.ui.util.tiles.InfoTile?>
+<?import de.mephisto.vpin.ui.util.tiles.InfoTileRow?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" prefWidth="520.0" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.playlistmanager.PlaylistTemplatesController">
@@ -24,21 +26,13 @@
       <VBox spacing="14.0">
          <children>
             <!-- what the dialog does -->
-            <HBox spacing="10.0" styleClass="sm-inset">
+            <InfoTileRow columns="1" spacing="8.0">
                <children>
-                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
-                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
-                     <children>
-                        <Label styleClass="sm-hint" text="%playlistmanager.playlist_templates.the_lists_created_from_this_dialog_are_generated" wrapText="true" />
-                        <Label styleClass="sm-hint" text="%playlistmanager.playlist_templates.they_do_not_update_dynamically" wrapText="true" />
-                        <Label styleClass="sm-hint" text="%playlistmanager.playlist_templates.all_existing_entries_will_be_overwritten" wrapText="true" />
-                     </children>
-                  </VBox>
+                  <InfoTile icon="mdi2f-file-document-outline" title="%playlistmanager.playlist_templates.rule_generated_title" text="%playlistmanager.playlist_templates.the_lists_created_from_this_dialog_are_generated" />
+                  <InfoTile icon="mdi2s-sync-off" title="%playlistmanager.playlist_templates.rule_static_title" text="%playlistmanager.playlist_templates.they_do_not_update_dynamically" />
+                  <InfoTile icon="mdi2a-alert-outline" title="%playlistmanager.playlist_templates.rule_overwrite_title" text="%playlistmanager.playlist_templates.all_existing_entries_will_be_overwritten" variant="warn" />
                </children>
-               <padding>
-                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
-               </padding>
-            </HBox>
+            </InfoTileRow>
 
             <GridPane hgap="8.0" styleClass="sm-tile, sm-tile-bordered" vgap="8.0">
                <columnConstraints>

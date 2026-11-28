@@ -1042,7 +1042,6 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       dragBox.setAcceptOutsidePart(true, 50);
 
       LayerEditorBaseController controller = layerToController(layer);
-      dragBox.setColor(Color.web(ThemeColors.WARN));
       dragBox.setCaption(controller.getLayerName());
       controller.bindDragBox(dragBox);
       dragBox.setUserData(layer);

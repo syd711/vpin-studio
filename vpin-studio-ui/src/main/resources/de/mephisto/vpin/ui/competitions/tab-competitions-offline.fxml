@@ -108,6 +108,9 @@
                             </graphic>
                         </Button>
                     </items>
+                    <BorderPane.margin>
+                        <Insets top="6.0" />
+                    </BorderPane.margin>
                 </ToolBar>
             </top>
             <bottom>

@@ -126,7 +126,7 @@ public class AchievementsSessionsDialog implements Initializable, DialogControll
         row.getChildren().add(chip("+" + s.unlocks, ORANGE));
       }
       row.setOnMouseClicked(e -> select(s));
-      row.setStyle(rowStyle(index, false) + " -fx-cursor: hand;");
+      row.getStyleClass().add("sm-row-clickable");
       rows.add(row);
       sessionList.getChildren().add(row);
     }
@@ -137,7 +137,7 @@ public class AchievementsSessionsDialog implements Initializable, DialogControll
     selectedId = s.id;
     for (int i = 0; i < rows.size(); i++) {
       HBox row = rows.get(i);
-      row.setStyle(rowStyle(i, Long.valueOf(s.id).equals(row.getUserData())) + " -fx-cursor: hand;");
+      selectRow(row, Long.valueOf(s.id).equals(row.getUserData()));
     }
     detailsBox.getChildren().setAll(muted(Messages.get("achievements.loading")));
     JFXFuture.supplyAsync(() -> client.getAchievementsService().getSession(playerId, s.id))
@@ -224,7 +224,7 @@ public class AchievementsSessionsDialog implements Initializable, DialogControll
     int i = 0;
     for (Map.Entry<String, Long> e : d.deltas.entrySet()) {
       HBox row = row(i++, false);
-      row.setPadding(new Insets(4, 10, 4, 10));
+      row.setPadding(new Insets(4, 10, 4, 7));
       row.getChildren().addAll(text(e.getKey()), spacer(), colored("+" + number(e.getValue()), GREEN, 14, true));
       audits.getChildren().add(row);
     }

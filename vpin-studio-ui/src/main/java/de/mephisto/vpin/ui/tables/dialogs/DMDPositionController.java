@@ -1014,7 +1014,6 @@ public class DMDPositionController extends BasePrevNextController {
 
           // The lime box that is used to position the DMD
           PositionResizer dragBox = new PositionResizer();
-          dragBox.setColor(Color.web(ThemeColors.WARN));
           dragBox.addToPane(imagepane);
           dragBoxes.add(dragBox);
 

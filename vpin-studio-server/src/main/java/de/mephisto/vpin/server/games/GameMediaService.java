@@ -12,7 +12,9 @@ import de.mephisto.vpin.restclient.frontend.FrontendMedia;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
@@ -781,8 +783,14 @@ public class GameMediaService extends MediaService {
     LOG.info("************* Game Deletion ************");
     boolean success = true;
 
+    //the tables deleted together with this request, their ROM files must not be kept because of each other
+    Set<Integer> deletedTogether = new HashSet<>(descriptor.getGameIds());
+    deletedTogether.addAll(descriptor.getSelectionIds());
+    List<Game> knownGames = null;
+
     //collected here, so that the folder is judged when all tables of the folder have been processed
     Map<File, GameEmulator> tableFolders = new LinkedHashMap<>();
+    Map<File, Boolean> tableFolderContent = new LinkedHashMap<>();
 
     for (Integer gameId : descriptor.getGameIds()) {
       try {
@@ -793,8 +801,19 @@ public class GameMediaService extends MediaService {
           continue;
         }
 
-        tableFolders.put(game.getGameFile().getParentFile(), game.getEmulator());
-        success &= deleteGameData(descriptor, game);
+        if (knownGames == null) {
+          knownGames = gameService.getKnownGames(-1);
+        }
+        DeleteDescriptor gameDescriptor = forGame(descriptor, game, knownGames, deletedTogether);
+
+        //only the tables of Visual Pinball and Future Pinball have a folder of their own
+        GameEmulator emulator = game.getEmulator();
+        if (emulator != null && (emulator.isVpxEmulator() || emulator.isFpEmulator())) {
+          File tableFolder = game.getGameFile().getParentFile();
+          tableFolders.put(tableFolder, emulator);
+          tableFolderContent.merge(tableFolder, gameDescriptor.isDeleteTableFolder(), Boolean::logicalAnd);
+        }
+        success &= deleteGameData(gameDescriptor, game);
       }
       catch (Exception e) {
         LOG.error("Deletion of game {} failed: {}", gameId, e.getMessage(), e);
@@ -804,7 +823,7 @@ public class GameMediaService extends MediaService {
 
     for (Map.Entry<File, GameEmulator> entry : tableFolders.entrySet()) {
       try {
-        success &= deleteTableFolder(entry.getKey(), entry.getValue(), descriptor.isDeleteTableFolder());
+        success &= deleteTableFolder(entry.getKey(), entry.getValue(), tableFolderContent.get(entry.getKey()));
       }
       catch (Exception e) {
         LOG.error("Deletion of table folder \"{}\" failed: {}", entry.getKey(), e.getMessage(), e);
@@ -814,6 +833,88 @@ public class GameMediaService extends MediaService {
 
     LOG.info("*********** /Game Deletion End **********");
     return success;
+  }
+
+  /**
+   * Narrows the requested deletion down to what the given table has: the options of other emulators are dropped
+   * (e.g. a "ROM" of a Zen table is its display name, its "game file" no real table file), and the files that are
+   * keyed by the ROM are kept while another table that is not deleted uses the same ROM.
+   * With the per table file structure, the ROM, NVRAM, config, music and so on are located in the table folder and
+   * only shared with the tables of that folder; PUP packs, DMDDevice.ini and B2STableSettings.xml stay shared.
+   */
+  @NonNull
+  DeleteDescriptor forGame(@NonNull DeleteDescriptor descriptor, @NonNull Game game, @NonNull List<Game> knownGames, @NonNull Set<Integer> deletedTogether) {
+    GameEmulator emulator = game.getEmulator();
+    EmulatorType emulatorType = emulator != null ? emulator.getType() : null;
+
+    boolean variantExists = false;
+    boolean folderVariantExists = false;
+    if (game.isVpxGame() && !StringUtils.isEmpty(game.getRom())) {
+      for (Game other : knownGames) {
+        if (other.getId() != game.getId() && !deletedTogether.contains(other.getId()) && other.isVpxGame() && game.getRom().equalsIgnoreCase(other.getRom())) {
+          variantExists = true;
+          folderVariantExists |= isSameFolder(game, other);
+        }
+      }
+    }
+    boolean perTable = emulator != null && emulator.isPerTableFileStructure();
+    boolean folderShared = perTable ? folderVariantExists : variantExists;
+    //a table of the per table layout may still use the ROM of the shared VPinMAME folder
+    boolean romShared = folderShared || (perTable && variantExists && isRomOutsideTableFolder(game));
+
+    DeleteDescriptor result = new DeleteDescriptor();
+    result.setGameIds(descriptor.getGameIds());
+    result.setSelectionIds(descriptor.getSelectionIds());
+    result.setKeepAssets(descriptor.isKeepAssets());
+    for (DeleteOption option : DeleteOption.values()) {
+      boolean enabled = descriptor.isEnabled(option, emulatorType);
+      if (option.isSelected(descriptor) && !enabled) {
+        LOG.debug("Skipped \"{}\" for \"{}\", tables of the emulator type {} don't have it", option, game.getGameDisplayName(), emulatorType);
+      }
+
+      boolean shared = (option.getSharing() == DeleteOption.Sharing.ROM && variantExists)
+          || (option == DeleteOption.ROM ? romShared : option.getSharing() == DeleteOption.Sharing.ROM_FOLDER && folderShared);
+      if (enabled && shared) {
+        LOG.info("Kept \"{}\" of \"{}\", another table uses the same ROM \"{}\"", option, game.getGameDisplayName(), game.getRom());
+        enabled = false;
+      }
+      option.setSelected(result, enabled);
+    }
+    return result;
+  }
+
+  private boolean isRomOutsideTableFolder(@NonNull Game game) {
+    try {
+      File romFile = vPinMameService.getRomFile(game);
+      return romFile != null && !romFile.getAbsoluteFile().toPath().normalize()
+          .startsWith(game.getGameFolder().getAbsoluteFile().toPath().normalize());
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to resolve the ROM file of \"{}\", it is treated as shared: {}", game.getGameDisplayName(), e.getMessage());
+      return true;
+    }
+  }
+
+  private static boolean isSameFolder(@NonNull Game game, @NonNull Game other) {
+    File folder = game.getGameFile().getParentFile();
+    File otherFolder = other.getGameFile() != null ? other.getGameFile().getParentFile() : null;
+    return folder != null && otherFolder != null
+        && folder.getAbsoluteFile().toPath().normalize().equals(otherFolder.getAbsoluteFile().toPath().normalize());
+  }
+
+  /**
+   * The table file is always a file, a game without file name would point to the games folder itself.
+   */
+  private static boolean deleteTableFile(@NonNull Game game) {
+    File gameFile = game.getGameFile();
+    if (!gameFile.exists()) {
+      return true;
+    }
+    if (!gameFile.isFile()) {
+      LOG.warn("Skipped deletion of the game file \"{}\" of \"{}\", it is not a file", gameFile.getAbsolutePath(), game.getGameDisplayName());
+      return false;
+    }
+    return SystemUtil.deleteFileOrFolder(gameFile);
   }
 
   /**
@@ -832,7 +933,7 @@ public class GameMediaService extends MediaService {
     }
 
     if (descriptor.isDeleteTable()) {
-      success &= step(game, "table file", () -> SystemUtil.deleteFileOrFolder(game.getGameFile()));
+      success &= step(game, "table file", () -> deleteTableFile(game));
     }
 
     if (descriptor.isDeleteDirectB2s()) {
@@ -926,10 +1027,12 @@ public class GameMediaService extends MediaService {
       success &= step(game, "music", () -> musicService.delete(game));
     }
 
-    success &= step(game, "default background", () -> {
-      assetService.deleteDefaultBackground(game.getId());
-      return true;
-    });
+    if (descriptor.isDeleteTable() || descriptor.isDeleteFromFrontend()) {
+      success &= step(game, "default background", () -> {
+        assetService.deleteDefaultBackground(game.getId());
+        return true;
+      });
+    }
 
     if (descriptor.isDeleteFromFrontend()) {
       success &= deleteFromFrontend(descriptor, game);

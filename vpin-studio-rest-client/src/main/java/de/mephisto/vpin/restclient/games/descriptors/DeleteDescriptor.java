@@ -1,6 +1,8 @@
 package de.mephisto.vpin.restclient.games.descriptors;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -133,6 +135,27 @@ public class DeleteDescriptor {
 
   public void setGameIds(List<Integer> gameIds) {
     this.gameIds = gameIds;
+  }
+
+  /**
+   * All tables of the user's selection. The client deletes them one by one (one game id per request), the server
+   * must not keep the ROM files of a table because of another table that is deleted together with it.
+   */
+  private List<Integer> selectionIds = new ArrayList<>();
+
+  public List<Integer> getSelectionIds() {
+    return selectionIds;
+  }
+
+  public void setSelectionIds(List<Integer> selectionIds) {
+    this.selectionIds = selectionIds;
+  }
+
+  /**
+   * @return true if the option is selected and tables of the given emulator type have that part
+   */
+  public boolean isEnabled(DeleteOption option, @Nullable EmulatorType emulatorType) {
+    return option.isSelected(this) && option.isSupported(emulatorType);
   }
 
   public boolean isDeleteAltColor() {

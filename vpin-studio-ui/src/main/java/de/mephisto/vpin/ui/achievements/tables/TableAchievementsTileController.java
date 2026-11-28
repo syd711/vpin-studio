@@ -31,11 +31,15 @@ public class TableAchievementsTileController implements Initializable {
   private CheckBox showLockedCheckbox;
   @FXML
   private VBox rowsBox;
+  @FXML
+  private HBox headerRow;
 
   private TableAchievementsDetails details;
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    // uppercase column headers like the TableView headers
+    headerRow.getChildren().forEach(n -> ((Label) n).setText(((Label) n).getText().toUpperCase()));
     showLockedCheckbox.selectedProperty().addListener((obs, o, n) -> renderRows());
   }
 

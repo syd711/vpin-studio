@@ -13,11 +13,6 @@
     -sm-tab-content: -c-tile;
 }
 
-/* parent-tabs: tab pane on a subpanel whose tab content is a -c-panel page (System Manager) */
-.tab-pane.parent-tabs {
-    -sm-tab-content: -c-panel;
-}
-
 .tab-pane {
     -fx-tab-min-height: 34px;
 }

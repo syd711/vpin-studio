@@ -49,10 +49,7 @@ public class BadgesLevelTileController {
     int i = 0;
     for (LevelDefinition lv : p.levels) {
       boolean current = lv.level == p.level.level;
-      HBox row = row(i++, false);
-      if (current) {
-        row.setStyle("-fx-background-color: " + ROW_SELECTED + "; -fx-border-color: transparent transparent transparent " + ORANGE + "; -fx-border-width: 0 0 0 3;");
-      }
+      HBox row = row(i++, current);
       String color = lv.level > p.level.level ? ThemeColors.SUBTLE : ThemeColors.WHITE;
       row.getChildren().addAll(fixed(colored(String.valueOf(lv.level), color, 14, true), 44), grow(colored(lv.name, color, 14, current)),
           colored(number(lv.from), color, 12, false));

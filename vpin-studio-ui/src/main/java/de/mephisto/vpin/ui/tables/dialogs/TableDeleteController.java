@@ -4,187 +4,198 @@ import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.TableDeleteProgressModel;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.application.Platform;
-import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 
+/**
+ * Deletes the selected tables. Only the parts that the emulators of the selection have are offered (see
+ * {@link DeleteOption}), parts shared with another table through the ROM are locked.
+ */
 public class TableDeleteController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+  private static final int MAX_LISTED_TABLES = 3;
+
   @FXML
   private Label titleLabel;
+  @FXML
+  private Label subtitleLabel;
+  @FXML
+  private HBox emulatorPills;
 
   @FXML
   private Button deleteBtn;
+  @FXML
+  private CheckBox confirmationCheckbox;
+  @FXML
+  private Label summaryLabel;
 
   @FXML
-  private CheckBox deleteAllCheckbox;
-
+  private CheckBox frontendCheckbox;
   @FXML
   private CheckBox keepAssetsCheckbox;
 
   @FXML
-  private CheckBox vpxFileCheckbox;
-
-  @FXML
-  private CheckBox directb2sCheckbox;
-
-  @FXML
-  private CheckBox vbsCheckbox;
-
-  @FXML
-  private CheckBox bamCfgCheckbox;
-
-  @FXML
-  private CheckBox iniCheckbox;
-
-  @FXML
-  private CheckBox resCheckbox;
-
-  @FXML
-  private CheckBox povCheckbox;
-
-  @FXML
-  private CheckBox frontendCheckbox;
-
-  @FXML
-  private CheckBox confirmationCheckbox;
-
-  @FXML
   private CheckBox deleteAllFilesCheckbox;
-
   @FXML
   private CheckBox deleteAllMediaCheckbox;
-
   @FXML
   private CheckBox deleteAllSettingsCheckbox;
 
   @FXML
-  private CheckBox b2sTableSettingsCheckbox;
-
+  private CheckBox vpxFileCheckbox;
   @FXML
-  private CheckBox dmdDeviceIniCheckbox;
-
+  private CheckBox directb2sCheckbox;
+  @FXML
+  private CheckBox povCheckbox;
+  @FXML
+  private CheckBox iniCheckbox;
+  @FXML
+  private CheckBox resCheckbox;
+  @FXML
+  private CheckBox vbsCheckbox;
   @FXML
   private CheckBox romCheckbox;
-
   @FXML
-  private CheckBox aliasCheckbox;
+  private VBox romBox;
+  @FXML
+  private Label romHint;
 
   @FXML
   private CheckBox pupPackCheckbox;
-
   @FXML
-  private CheckBox pinVolCheckbox;
-
+  private CheckBox dmdCheckbox;
+  @FXML
+  private CheckBox altSoundCheckbox;
+  @FXML
+  private CheckBox altColorCheckbox;
   @FXML
   private CheckBox musicCheckbox;
-
   @FXML
-  private CheckBox mameConfigCheckbox;
+  private VBox musicBox;
 
   @FXML
   private CheckBox highscoreCheckbox;
-
   @FXML
-  private CheckBox altSoundCheckbox;
-
+  private VBox highscoreBox;
   @FXML
-  private CheckBox altColorCheckbox;
-
+  private CheckBox pinVolCheckbox;
   @FXML
-  private CheckBox dmdCheckbox;
+  private CheckBox bamCfgCheckbox;
+  @FXML
+  private CheckBox aliasCheckbox;
+  @FXML
+  private CheckBox mameConfigCheckbox;
+  @FXML
+  private CheckBox dmdDeviceIniCheckbox;
+  @FXML
+  private CheckBox b2sTableSettingsCheckbox;
 
   @FXML
   private Pane validationContainer;
-
   @FXML
   private Label validationTitle;
-
   @FXML
   private Label validationDescription;
 
   @FXML
   private VBox frontendSelectionField;
-
   @FXML
-  private VBox settingsColumn;
-
+  private HBox groupsRow;
+  @FXML
+  private VBox filesColumn;
   @FXML
   private VBox mediaColumn;
+  @FXML
+  private VBox settingsColumn;
+  @FXML
+  private HBox frontendOnlyHint;
+  @FXML
+  private Label frontendOnlyLabel;
 
-  private List<GameRepresentation> games;
+  /**
+   * One check box of the dialog. The container is the node that is hidden when no selected table has that part.
+   */
+  private record Option(DeleteOption option, CheckBox checkBox, Node container) {
+  }
 
+  private final List<Option> options = new ArrayList<>();
+  private final List<Option> fileOptions = new ArrayList<>();
+  private final List<Option> mediaOptions = new ArrayList<>();
+  private final List<Option> settingsOptions = new ArrayList<>();
+  private Option frontendOption;
+
+  private DeleteDescriptor savedSettings;
+  private List<GameRepresentation> games = List.of();
   private TableOverviewController tableOverviewController;
 
-  private boolean perTableFileStructure;
-
-  private final List<CheckBox> fileChecks = new ArrayList<>();
-  private final List<CheckBox> settingsChecks = new ArrayList<>();
-  private final List<CheckBox> mediaChecks = new ArrayList<>();
+  /**
+   * In the shared VPinMAME folder, the ROM may be used by tables that are unknown to the Studio (e.g. via an alias),
+   * so it is only deleted when it is selected explicitly.
+   */
+  private boolean romInSelectAll;
+  private boolean updating;
 
   @FXML
   private void onDeleteClick(ActionEvent e) {
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
 
     DeleteDescriptor descriptor = new DeleteDescriptor();
-    descriptor.setDeleteTable(vpxFileCheckbox.isSelected());
-    descriptor.setDeleteDirectB2s(directb2sCheckbox.isSelected());
-    descriptor.setDeleteFromFrontend(frontendCheckbox.isSelected());
-    descriptor.setDeletePupPack(pupPackCheckbox.isSelected());
-    descriptor.setDeleteDMDs(dmdCheckbox.isSelected());
-    descriptor.setDeleteHighscores(highscoreCheckbox.isSelected());
-    descriptor.setDeleteMusic(musicCheckbox.isSelected());
-    descriptor.setDeleteAltSound(altSoundCheckbox.isSelected());
-    descriptor.setDeleteAltColor(altColorCheckbox.isSelected());
-    descriptor.setDeleteCfg(mameConfigCheckbox.isSelected());
-    descriptor.setDeletePov(povCheckbox.isSelected());
-    descriptor.setDeleteRom(romCheckbox.isSelected());
-    descriptor.setDeleteIni(iniCheckbox.isSelected());
-    descriptor.setDeleteRes(resCheckbox.isSelected());
-    descriptor.setDeleteVbs(vbsCheckbox.isSelected());
-    descriptor.setDeletePinVol(pinVolCheckbox.isSelected());
-    descriptor.setDeleteBAMCfg(bamCfgCheckbox.isSelected());
-    descriptor.setDeleteDMDDeviceIni(dmdDeviceIniCheckbox.isSelected());
-    descriptor.setDeleteB2STableSettings(b2sTableSettingsCheckbox.isSelected());
-    descriptor.setDeleteAlias(aliasCheckbox.isSelected());
+    for (Option option : options) {
+      option.option().setSelected(descriptor, isChecked(option));
+    }
+    if (Features.IS_STANDALONE) {
+      //without frontend, the table is only listed as long as its file exists
+      descriptor.setDeleteFromFrontend(descriptor.isDeleteTable());
+    }
     descriptor.setKeepAssets(keepAssetsCheckbox.isSelected());
-    descriptor.setGameIds(games.stream().map(GameRepresentation::getId).collect(Collectors.toList()));
+    List<Integer> ids = games.stream().map(GameRepresentation::getId).collect(Collectors.toList());
+    descriptor.setGameIds(ids);
+    descriptor.setSelectionIds(new ArrayList<>(ids));
 
-    LocalUISettings.saveJsonProperty(this.getClass().getSimpleName(), descriptor);
+    LocalUISettings.saveJsonProperty(this.getClass().getSimpleName(), toSettings());
 
+    List<GameRepresentation> selection = new ArrayList<>(games);
     Platform.runLater(() -> {
-      ProgressDialog.createProgressDialog(new TableDeleteProgressModel(tableOverviewController, descriptor));
-      for (GameRepresentation game : games) {
+      ProgressDialog.createProgressDialog(new TableDeleteProgressModel(tableOverviewController, descriptor, selection));
+      for (GameRepresentation game : selection) {
         EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
       }
     });
@@ -198,103 +209,79 @@ public class TableDeleteController implements Initializable, DialogController {
     stage.close();
   }
 
+  @FXML
+  private void onSelectAll() {
+    setAll(true);
+    keepAssetsCheckbox.setSelected(false);
+  }
+
+  @FXML
+  private void onSelectNone() {
+    updating = true;
+    options.stream().filter(this::isAvailable).forEach(o -> o.checkBox().setSelected(false));
+    updating = false;
+    refreshState();
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    pupPackCheckbox.managedProperty().bindBidirectional(pupPackCheckbox.visibleProperty());
-    validationContainer.managedProperty().bindBidirectional(validationContainer.visibleProperty());
-    validationDescription.managedProperty().bindBidirectional(validationDescription.visibleProperty());
-    validationTitle.managedProperty().bindBidirectional(validationTitle.visibleProperty());
-    settingsColumn.managedProperty().bindBidirectional(settingsColumn.visibleProperty());
-    mediaColumn.managedProperty().bindBidirectional(mediaColumn.visibleProperty());
+    frontendOption = add(options, DeleteOption.FRONTEND, frontendCheckbox, frontendSelectionField);
 
-    deleteAllFilesCheckbox.managedProperty().bindBidirectional(deleteAllFilesCheckbox.visibleProperty());
+    add(fileOptions, DeleteOption.GAME_FILE, vpxFileCheckbox, vpxFileCheckbox);
+    add(fileOptions, DeleteOption.DIRECTB2S, directb2sCheckbox, directb2sCheckbox);
+    add(fileOptions, DeleteOption.POV, povCheckbox, povCheckbox);
+    add(fileOptions, DeleteOption.INI, iniCheckbox, iniCheckbox);
+    add(fileOptions, DeleteOption.RES, resCheckbox, resCheckbox);
+    add(fileOptions, DeleteOption.VBS, vbsCheckbox, vbsCheckbox);
+    add(fileOptions, DeleteOption.ROM, romCheckbox, romBox);
 
-    directb2sCheckbox.managedProperty().bindBidirectional(directb2sCheckbox.visibleProperty());
-    povCheckbox.managedProperty().bindBidirectional(povCheckbox.visibleProperty());
-    iniCheckbox.managedProperty().bindBidirectional(iniCheckbox.visibleProperty());
-    resCheckbox.managedProperty().bindBidirectional(resCheckbox.visibleProperty());
-    vbsCheckbox.managedProperty().bindBidirectional(vbsCheckbox.visibleProperty());
-    vpxFileCheckbox.managedProperty().bindBidirectional(vpxFileCheckbox.visibleProperty());
-    frontendSelectionField.managedProperty().bindBidirectional(frontendSelectionField.visibleProperty());
+    add(mediaOptions, DeleteOption.PUP_PACK, pupPackCheckbox, pupPackCheckbox);
+    add(mediaOptions, DeleteOption.DMD, dmdCheckbox, dmdCheckbox);
+    add(mediaOptions, DeleteOption.ALT_SOUND, altSoundCheckbox, altSoundCheckbox);
+    add(mediaOptions, DeleteOption.ALT_COLOR, altColorCheckbox, altColorCheckbox);
+    add(mediaOptions, DeleteOption.MUSIC, musicCheckbox, musicBox);
 
-    this.frontendSelectionField.setVisible(!Features.IS_STANDALONE);
-    this.pupPackCheckbox.setVisible(Features.PUPPACKS_ENABLED);
+    add(settingsOptions, DeleteOption.HIGHSCORES, highscoreCheckbox, highscoreBox);
+    add(settingsOptions, DeleteOption.PINVOL, pinVolCheckbox, pinVolCheckbox);
+    add(settingsOptions, DeleteOption.BAM_CFG, bamCfgCheckbox, bamCfgCheckbox);
+    add(settingsOptions, DeleteOption.ALIAS, aliasCheckbox, aliasCheckbox);
+    add(settingsOptions, DeleteOption.MAME_CFG, mameConfigCheckbox, mameConfigCheckbox);
+    add(settingsOptions, DeleteOption.DMD_DEVICE_INI, dmdDeviceIniCheckbox, dmdDeviceIniCheckbox);
+    add(settingsOptions, DeleteOption.B2S_TABLE_SETTINGS, b2sTableSettingsCheckbox, b2sTableSettingsCheckbox);
 
-    this.deleteBtn.setDisable(true);
+    for (Node node : List.of(validationContainer, validationTitle, validationDescription, groupsRow, filesColumn, mediaColumn,
+        settingsColumn, frontendOnlyHint, romHint)) {
+      node.managedProperty().bind(node.visibleProperty());
+    }
+    for (Option option : options) {
+      option.container().managedProperty().bind(option.container().visibleProperty());
+    }
 
-    confirmationCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> deleteBtn.setDisable(!newValue));
+    savedSettings = LocalUISettings.getJsonProperty(this.getClass().getSimpleName(), DeleteDescriptor.class, new DeleteDescriptor());
+    for (Option option : options) {
+      option.checkBox().setSelected(option.option().isSelected(savedSettings));
+      option.checkBox().selectedProperty().addListener((obs, o, n) -> {
+        if (!updating) {
+          refreshState();
+        }
+      });
+    }
+    keepAssetsCheckbox.setSelected(savedSettings.isKeepAssets());
 
-    deleteAllCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
-      List<CheckBox> all = new ArrayList<>();
-      all.add(frontendCheckbox);
-      all.addAll(fileChecks);
-      all.addAll(mediaChecks);
-      all.addAll(settingsChecks);
-      all.forEach(c -> setSelectedIfEnabled(c, newValue));
+    bindGroup(deleteAllFilesCheckbox, fileOptions);
+    bindGroup(deleteAllMediaCheckbox, mediaOptions);
+    bindGroup(deleteAllSettingsCheckbox, settingsOptions);
 
-      deleteAllFilesCheckbox.setSelected(newValue);
-      deleteAllMediaCheckbox.setSelected(newValue);
-      deleteAllSettingsCheckbox.setSelected(newValue);
-    });
+    confirmationCheckbox.selectedProperty().addListener((obs, o, n) -> refreshState());
+  }
 
-    frontendCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
-      @Override
-      public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
-        keepAssetsCheckbox.setDisable(!newValue);
-      }
-    });
-
-    DeleteDescriptor savedSettings = LocalUISettings.getJsonProperty(this.getClass().getSimpleName(), DeleteDescriptor.class, new DeleteDescriptor());
-    vpxFileCheckbox.setSelected(savedSettings.isDeleteTable());
-    directb2sCheckbox.setSelected(savedSettings.isDeleteDirectB2s());
-    frontendCheckbox.setSelected(savedSettings.isDeleteFromFrontend());
-    pupPackCheckbox.setSelected(savedSettings.isDeletePupPack());
-    dmdCheckbox.setSelected(savedSettings.isDeleteDMDs());
-    musicCheckbox.setSelected(savedSettings.isDeleteMusic());
-    mameConfigCheckbox.setSelected(savedSettings.isDeleteCfg());
-    highscoreCheckbox.setSelected(savedSettings.isDeleteHighscores());
-    altSoundCheckbox.setSelected(savedSettings.isDeleteAltSound());
-    altColorCheckbox.setSelected(savedSettings.isDeleteAltColor());
-    vbsCheckbox.setSelected(savedSettings.isDeleteVbs());
-    iniCheckbox.setSelected(savedSettings.isDeleteIni());
-    resCheckbox.setSelected(savedSettings.isDeleteRes());
-    povCheckbox.setSelected(savedSettings.isDeletePov());
-    pinVolCheckbox.setSelected(savedSettings.isDeletePinVol());
-    bamCfgCheckbox.setSelected(savedSettings.isDeleteBAMCfg());
-    dmdDeviceIniCheckbox.setSelected(savedSettings.isDeleteDMDDeviceIni());
-    b2sTableSettingsCheckbox.setSelected(savedSettings.isDeleteB2STableSettings());
-    aliasCheckbox.setSelected(savedSettings.isDeleteAlias());
-    romCheckbox.setSelected(savedSettings.isDeleteRom());
-
-    fileChecks.addAll(Arrays.asList(vpxFileCheckbox, directb2sCheckbox, vbsCheckbox, iniCheckbox, povCheckbox, resCheckbox, romCheckbox));
-    mediaChecks.addAll(Arrays.asList(pupPackCheckbox, dmdCheckbox, altColorCheckbox, altSoundCheckbox, musicCheckbox));
-    settingsChecks.addAll(Arrays.asList(bamCfgCheckbox, pinVolCheckbox, mameConfigCheckbox, highscoreCheckbox, aliasCheckbox, dmdDeviceIniCheckbox, b2sTableSettingsCheckbox));
-
-    deleteAllFilesCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
-      @Override
-      public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
-        //the ROM is shared with other tables, unless it is located in the folder of the table
-        fileChecks.forEach(c -> {
-          if (perTableFileStructure || !c.equals(romCheckbox)) {
-            setSelectedIfEnabled(c, newValue);
-          }
-        });
-      }
-    });
-
-    deleteAllMediaCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
-      @Override
-      public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
-        mediaChecks.forEach(c -> setSelectedIfEnabled(c, newValue));
-      }
-    });
-
-    deleteAllSettingsCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
-      @Override
-      public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
-        settingsChecks.forEach(c -> setSelectedIfEnabled(c, newValue));
-      }
-    });
+  private Option add(List<Option> group, DeleteOption deleteOption, CheckBox checkBox, Node container) {
+    Option option = new Option(deleteOption, checkBox, container);
+    if (group != options) {
+      group.add(option);
+    }
+    options.add(option);
+    return option;
   }
 
   @Override
@@ -305,113 +292,254 @@ public class TableDeleteController implements Initializable, DialogController {
   public void setGames(TableOverviewController tableOverviewController, List<GameRepresentation> selectedGames, List<GameRepresentation> allGames) {
     this.tableOverviewController = tableOverviewController;
     this.games = selectedGames;
-    if (selectedGames.size() == 1) {
-      this.titleLabel.setText(Messages.get("tables.table_delete.delete_table", selectedGames.getFirst().getGameDisplayName()));
+
+    Map<Integer, GameEmulatorRepresentation> emulators = new HashMap<>();
+    for (GameRepresentation game : selectedGames) {
+      emulators.computeIfAbsent(game.getEmulatorId(), id -> client.getEmulatorService().getGameEmulator(id));
     }
-    else {
-      this.titleLabel.setText(Messages.get("tables.table_delete.delete_tables", selectedGames.size()));
-    }
 
-    this.validationContainer.setVisible(false);
-    this.validationTitle.setVisible(false);
-    this.validationDescription.setVisible(false);
-
-    GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(selectedGames.getFirst().getEmulatorId());
-    this.perTableFileStructure = emulator.isPerTableFileStructure();
-
-    //whole columns
-    settingsColumn.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-    mediaColumn.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-
-    //checkboxes
-    directb2sCheckbox.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-    povCheckbox.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-    iniCheckbox.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-    resCheckbox.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-    vbsCheckbox.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-    vpxFileCheckbox.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-    deleteAllFilesCheckbox.setVisible(emulator.isVpxEmulator() || emulator.isFpEmulator());
-
-    refreshVariantsCheck(selectedGames, allGames);
-    refreshArchivesCheck(selectedGames, allGames);
+    refreshHeader(selectedGames, emulators);
+    refreshSupportedOptions(selectedGames, emulators);
+    refreshVariantsCheck(selectedGames, allGames, emulators);
+    refreshArchivesCheck(selectedGames, emulators);
+    refreshState();
   }
 
-  private void refreshArchivesCheck(List<GameRepresentation> selectedGames, List<GameRepresentation> allGames) {
-    GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(selectedGames.getFirst().getEmulatorId());
-    if (Features.BACKUPS_ENABLED && emulator.isVpxEmulator()) {
-      for (GameRepresentation selectedGame : selectedGames) {
-        boolean hasNoArchives = client.getBackupService().getBackupsForGame(selectedGame.getId()).isEmpty();
-        if (hasNoArchives) {
-          this.validationContainer.setVisible(true);
-          this.validationDescription.setVisible(true);
-          return;
-        }
+  //-------------------------------------- header
+
+  private void refreshHeader(List<GameRepresentation> selectedGames, Map<Integer, GameEmulatorRepresentation> emulators) {
+    if (selectedGames.size() == 1) {
+      GameRepresentation game = selectedGames.getFirst();
+      titleLabel.setText(Messages.get("tables.table_delete.delete_table", game.getGameDisplayName()));
+      subtitleLabel.setText(StringUtils.defaultString(game.getGameFileName()));
+      deleteBtn.setText(Messages.get("common.delete"));
+    }
+    else {
+      titleLabel.setText(Messages.get("tables.table_delete.delete_tables", selectedGames.size()));
+      List<String> names = selectedGames.stream().map(GameRepresentation::getGameDisplayName).limit(MAX_LISTED_TABLES).toList();
+      String listed = String.join(", ", names);
+      if (selectedGames.size() > MAX_LISTED_TABLES) {
+        listed = Messages.get("tables.table_delete.and_more", listed, selectedGames.size() - MAX_LISTED_TABLES);
+      }
+      subtitleLabel.setText(listed);
+      deleteBtn.setText(Messages.get("tables.table_delete.delete_n_tables", selectedGames.size()));
+    }
+
+    emulatorPills.getChildren().clear();
+    for (GameEmulatorRepresentation emulator : new LinkedHashSet<>(emulators.values())) {
+      if (emulator != null) {
+        Label pill = new Label(emulator.getName());
+        pill.getStyleClass().addAll("sm-pill", "sm-pill-unknown");
+        emulatorPills.getChildren().add(pill);
       }
     }
+  }
+
+  //-------------------------------------- emulators
+
+  /**
+   * Shows the options that at least one emulator of the selection has. Zen, Zaccaria, Pinball Arcade and "other"
+   * tables have no files of their own, only their frontend entry remains.
+   */
+  private void refreshSupportedOptions(List<GameRepresentation> selectedGames, Map<Integer, GameEmulatorRepresentation> emulators) {
+    Set<EmulatorType> types = new LinkedHashSet<>();
+    Set<String> frontendOnlyEmulators = new LinkedHashSet<>();
+    for (GameEmulatorRepresentation emulator : emulators.values()) {
+      EmulatorType type = emulator != null ? emulator.getType() : null;
+      types.add(type);
+      boolean hasFiles = options.stream().anyMatch(o -> o.option() != DeleteOption.FRONTEND && o.option().isSupported(type));
+      if (!hasFiles) {
+        frontendOnlyEmulators.add(emulator != null ? emulator.getName() : "?");
+      }
+    }
+
+    for (Option option : options) {
+      boolean supported = types.stream().anyMatch(t -> option.option().isSupported(t));
+      if (option.option() == DeleteOption.PUP_PACK) {
+        supported &= Features.PUPPACKS_ENABLED;
+      }
+      if (option.option() == DeleteOption.FRONTEND) {
+        supported &= !Features.IS_STANDALONE;
+      }
+      option.container().setVisible(supported);
+    }
+
+    filesColumn.setVisible(fileOptions.stream().anyMatch(o -> o.container().isVisible()));
+    mediaColumn.setVisible(mediaOptions.stream().anyMatch(o -> o.container().isVisible()));
+    settingsColumn.setVisible(settingsOptions.stream().anyMatch(o -> o.container().isVisible()));
+    groupsRow.setVisible(filesColumn.isVisible() || mediaColumn.isVisible() || settingsColumn.isVisible());
+
+    frontendOnlyHint.setVisible(!frontendOnlyEmulators.isEmpty());
+    frontendOnlyLabel.setText(Messages.get("tables.table_delete.frontend_only", String.join(", ", frontendOnlyEmulators)));
+
+    //the ROM is part of "select all" only if it is located in the table folder of every selected table
+    romInSelectAll = selectedGames.stream()
+        .map(g -> emulators.get(g.getEmulatorId()))
+        .filter(e -> e != null && e.isVpxEmulator())
+        .allMatch(GameEmulatorRepresentation::isPerTableFileStructure);
+    romHint.setVisible(!romInSelectAll);
+  }
+
+  //-------------------------------------- validation
+
+  private void refreshArchivesCheck(List<GameRepresentation> selectedGames, Map<Integer, GameEmulatorRepresentation> emulators) {
+    validationDescription.setVisible(false);
+    if (!Features.BACKUPS_ENABLED) {
+      return;
+    }
+    for (GameRepresentation selectedGame : selectedGames) {
+      GameEmulatorRepresentation emulator = emulators.get(selectedGame.getEmulatorId());
+      if (emulator != null && emulator.isVpxEmulator() && client.getBackupService().getBackupsForGame(selectedGame.getId()).isEmpty()) {
+        validationDescription.setVisible(true);
+        break;
+      }
+    }
+    validationContainer.setVisible(validationTitle.isVisible() || validationDescription.isVisible());
   }
 
   /**
-   * The files of a table are shared with the tables that use the same ROM, so they are locked if there is such a table.
-   * With the per table file structure, ROM, NVRAM, config, music and so on are located in the folder of the table.
-   * These are only shared with a table of the same folder. The DMDDevice.ini and B2STableSettings.xml stay shared.
+   * The ROM files of a VPX table are shared with the tables that use the same ROM, so they are locked if there is such
+   * a table that is not deleted. With the per table file structure, ROM, NVRAM, config, music and so on are located in
+   * the folder of the table and only shared with the tables of that folder. PUP packs, the DMDDevice.ini and the
+   * B2STableSettings.xml stay shared. The server applies the same rule for every table.
    */
-  private void refreshVariantsCheck(List<GameRepresentation> selectedGames, List<GameRepresentation> allGames) {
-    GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(selectedGames.getFirst().getEmulatorId());
-    boolean perTable = emulator.isPerTableFileStructure();
+  private void refreshVariantsCheck(List<GameRepresentation> selectedGames, List<GameRepresentation> allGames, Map<Integer, GameEmulatorRepresentation> emulators) {
+    Set<Integer> selectedIds = selectedGames.stream().map(GameRepresentation::getId).collect(Collectors.toSet());
+    Map<Integer, Boolean> vpxEmulators = new HashMap<>();
 
-    boolean variantExists = false;
-    boolean folderVariantExists = false;
+    boolean romShared = false;
+    boolean folderShared = false;
     for (GameRepresentation selectedGame : selectedGames) {
-      if (!StringUtils.isEmpty(selectedGame.getRom())) {
-        String rom = selectedGame.getRom();
-        List<GameRepresentation> variants = allGames.stream().filter(g -> rom.equalsIgnoreCase(g.getRom())).toList();
-        for (GameRepresentation variant : variants) {
-          if (!selectedGames.contains(variant)) {
-            variantExists = true;
-            folderVariantExists |= isSameFolder(selectedGame, variant);
-          }
+      GameEmulatorRepresentation emulator = emulators.get(selectedGame.getEmulatorId());
+      String rom = selectedGame.getRom();
+      if (emulator == null || !emulator.isVpxEmulator() || StringUtils.isEmpty(rom)) {
+        continue;
+      }
+
+      boolean variantExists = false;
+      boolean folderVariantExists = false;
+      for (GameRepresentation other : allGames) {
+        if (selectedIds.contains(other.getId()) || !rom.equalsIgnoreCase(other.getRom())) {
+          continue;
+        }
+        boolean otherIsVpx = vpxEmulators.computeIfAbsent(other.getEmulatorId(), id -> {
+          GameEmulatorRepresentation e = emulators.containsKey(id) ? emulators.get(id) : client.getEmulatorService().getGameEmulator(id);
+          return e != null && e.isVpxEmulator();
+        });
+        if (otherIsVpx) {
+          variantExists = true;
+          folderVariantExists |= isSameFolder(selectedGame, other);
         }
       }
+
+      romShared |= variantExists;
+      folderShared |= emulator.isPerTableFileStructure() ? folderVariantExists : variantExists;
     }
 
-    if (variantExists) {
-      this.validationContainer.setVisible(true);
-      this.validationTitle.setVisible(true);
+    validationTitle.setVisible(romShared);
+    validationContainer.setVisible(romShared);
+
+    for (Option option : options) {
+      boolean locked = switch (option.option().getSharing()) {
+        case ROM -> romShared;
+        case ROM_FOLDER -> folderShared;
+        case TABLE -> false;
+      };
+      if (locked) {
+        lock(option.checkBox());
+      }
     }
-
-    boolean folderLocked = perTable ? folderVariantExists : variantExists;
-    updateDisabled(deleteAllCheckbox, folderLocked);
-    updateDisabled(dmdCheckbox, folderLocked);
-    updateDisabled(musicCheckbox, folderLocked);
-    updateDisabled(mameConfigCheckbox, folderLocked);
-    updateDisabled(highscoreCheckbox, folderLocked);
-    updateDisabled(altSoundCheckbox, folderLocked);
-    updateDisabled(altColorCheckbox, folderLocked);
-    updateDisabled(romCheckbox, folderLocked);
-
-    updateDisabled(dmdDeviceIniCheckbox, variantExists);
-    updateDisabled(b2sTableSettingsCheckbox, variantExists);
   }
 
   private static boolean isSameFolder(GameRepresentation game, GameRepresentation other) {
     return game.getGameFilePath() != null && other.getGameFilePath() != null
-        && folderOf(game.getGameFilePath()).equals(folderOf(other.getGameFilePath()));
+        && folderOf(game.getGameFilePath()).equalsIgnoreCase(folderOf(other.getGameFilePath()));
   }
 
   private static String folderOf(String gameFilePath) {
     return StringUtils.substringBeforeLast(gameFilePath.replace('\\', '/'), "/");
   }
 
-  private static void setSelectedIfEnabled(CheckBox checkBox, boolean selected) {
-    if (!checkBox.isDisabled()) {
-      checkBox.setSelected(selected);
-    }
+  private void lock(CheckBox checkBox) {
+    updating = true;
+    checkBox.setSelected(false);
+    updating = false;
+    checkBox.setDisable(true);
+    FontIcon lockIcon = new FontIcon("mdi2l-lock-outline");
+    lockIcon.setIconSize(14);
+    lockIcon.getStyleClass().add("c-icon-subtle");
+    checkBox.setGraphic(lockIcon);
+    checkBox.setContentDisplay(ContentDisplay.RIGHT);
   }
 
-  private void updateDisabled(CheckBox checkBox, boolean variantExists) {
-    if (variantExists) {
-      checkBox.setSelected(false);
-      checkBox.setDisable(true);
+  //-------------------------------------- selection
+
+  private void bindGroup(CheckBox groupCheckbox, List<Option> group) {
+    groupCheckbox.selectedProperty().addListener((obs, o, selected) -> {
+      if (updating) {
+        return;
+      }
+      updating = true;
+      group.stream().filter(this::isInSelectAll).forEach(option -> option.checkBox().setSelected(selected));
+      updating = false;
+      refreshState();
+    });
+  }
+
+  private void setAll(boolean selected) {
+    updating = true;
+    options.stream().filter(this::isInSelectAll).forEach(o -> o.checkBox().setSelected(selected));
+    updating = false;
+    refreshState();
+  }
+
+  private boolean isAvailable(Option option) {
+    return option.container().isVisible() && !option.checkBox().isDisabled();
+  }
+
+  private boolean isInSelectAll(Option option) {
+    return isAvailable(option) && (romInSelectAll || option.option() != DeleteOption.ROM);
+  }
+
+  private boolean isChecked(Option option) {
+    return isAvailable(option) && option.checkBox().isSelected();
+  }
+
+  private void refreshState() {
+    updating = true;
+    refreshGroup(deleteAllFilesCheckbox, fileOptions);
+    refreshGroup(deleteAllMediaCheckbox, mediaOptions);
+    refreshGroup(deleteAllSettingsCheckbox, settingsOptions);
+    updating = false;
+
+    keepAssetsCheckbox.setDisable(!isChecked(frontendOption));
+
+    long available = options.stream().filter(this::isAvailable).count();
+    long checked = options.stream().filter(this::isChecked).count();
+    summaryLabel.setText(checked == 0 ? Messages.get("tables.table_delete.summary_none")
+        : Messages.get("tables.table_delete.summary_count", checked, available));
+    deleteBtn.setDisable(checked == 0 || !confirmationCheckbox.isSelected());
+  }
+
+  private void refreshGroup(CheckBox groupCheckbox, List<Option> group) {
+    List<Option> members = group.stream().filter(this::isInSelectAll).toList();
+    long checked = members.stream().filter(o -> o.checkBox().isSelected()).count();
+    groupCheckbox.setDisable(members.isEmpty());
+    groupCheckbox.setSelected(!members.isEmpty() && checked == members.size());
+    groupCheckbox.setIndeterminate(checked > 0 && checked < members.size());
+  }
+
+  /**
+   * The selection is remembered for the next deletion. Options that were not offered this time keep their value,
+   * e.g. deleting a Pinball FX table does not clear the remembered VPX choices.
+   */
+  private DeleteDescriptor toSettings() {
+    DeleteDescriptor settings = new DeleteDescriptor();
+    for (Option option : options) {
+      boolean value = isAvailable(option) ? option.checkBox().isSelected() : option.option().isSelected(savedSettings);
+      option.option().setSelected(settings, value);
     }
+    settings.setKeepAssets(keepAssetsCheckbox.isSelected());
+    return settings;
   }
 }

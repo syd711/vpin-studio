@@ -45,7 +45,7 @@
             <ToggleButton fx:id="noMapBtn" mnemonicParsing="false" toggleGroup="$filterGroup" />
          </children>
       </FlowPane>
-      <ListView fx:id="tableList" style="-fx-background-color: -c-row-even;" VBox.vgrow="ALWAYS" />
+      <ListView fx:id="tableList" styleClass="sm-flat-list" VBox.vgrow="ALWAYS" />
    </children>
    <padding>
       <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

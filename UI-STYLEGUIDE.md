@@ -42,9 +42,11 @@ The token names below are the `-c-*` tokens of `stylesheet-colors.css` (e.g. `in
 | selected | `#3A3A3A` | Selected list row, borders of panels / dividers |
 | border | `#444444` | Chip and text-field borders |
 
-Table-like row lists in the Achievements view use `ROW_EVEN #283335` / `ROW_ODD #303733` / `ROW_SELECTED #333344`
-with a 3px `#8C8CE0` left border for the selected row (`AchievementsUI.row()`). Do not mix this striped style with
-the `sm-list-row` style inside one view.
+Table-like row lists in the Achievements view (`AchievementsUI.row()` → `sm-row`) use the flat table look below:
+transparent rows with a 1px `-c-table-divider` line, no stripes, selected row (`sm-row-selected`) = `-c-table-selected`
+amber tint with a 3px `-c-warn` left bar, `sm-row-clickable` adds the `-c-table-hover` hover; an optional
+`sm-row-header` column header row looks like a table header. A `ListView` in this look gets `sm-flat-list`.
+Do not mix this style with the `sm-list-row` style inside one view.
 
 Every `TableView` / `TreeTableView` gets the same flat look from `stylesheet-tableview.css` without any class:
 one `-c-table-background` surface (= `-c-tile #232323`) for the rows under a darker `-c-table-header-background #121212` header row (separated by a 1px `-c-table-header-border #404040` line),
@@ -269,8 +271,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   14px colored delta line below (green for positive progress).
 - **Level tile** (`overview/tile-level.fxml`, `badges/tile-level.fxml`): `levelCircle()` with orange ring, 20px level name,
   14px orange prestige text, `progress()` bar to the next level.
-- **List tile** (`tile-recent-unlocks`, `tile-latest-scores`, `tile-ranking`, `tables/tile-table-list`): headline + striped
-  `AchievementsUI.row()` rows, rank medals via `rank()`, avatars via `initials()`. Exception: the cabinet ranking of
+- **List tile** (`tile-recent-unlocks`, `tile-latest-scores`, `tile-ranking`, `tables/tile-table-list`): headline + flat
+  `AchievementsUI.row()` rows (`tables/tile-table-list` = `sm-flat-list` ListView), rank medals via `rank()`, avatars via `initials()`. Exception: the cabinet ranking of
   `tile-ranking` embeds the commons `widget-player-rank` table, switched to the flat Studio table look with
   `WidgetPlayerRankController#useStudioStyle()` (the overlays keep the big widget look); the cloud top 5 is a plain
   `TableView` in the same look (own entry = selected row, appended when outside the top 5); Cabinet / Cloud is an
@@ -286,7 +288,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - Cards built in code use `AchievementsUI.card()` (VBox, spacing 8, padding 14/16, `#2A2A2A`, radius 6).
 
 ### System Manager
-- **Component card** (`component-short-summary-panel.fxml`): `sm-tile`; header row = `sm-title` + status pill right-aligned;
+- **Component card** (`component-short-summary-panel.fxml`): `sm-tile` (drawn as a bordered panel inside the Updates tile wrapper); header row = `sm-title` + status pill right-aligned;
   `sm-inset` grid with `sm-hint` keys and `sm-text` values (Installed / Latest); flexible spacer; footer row = `sm-link`
   (left, grows) + `sm-button` "Manage ›" (chevron as right graphic). Cards sit in a 3-column `GridPane`, gap 14.
 - **Status row** (`tab-overview.fxml`): large pill with icon + `sm-small` "last checked" + spacer + `sm-button` action.
@@ -311,16 +313,14 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - **Inspector** (Screens): `sm-panel` VBox, spacing 16, sections with `sm-caption` headings.
 - **Tabs** (`stylesheet-tabpane.css`): every TabPane in the Studio gets `styleClass="primary-tabs"` — underlined tabs,
   14px bold `#BDBDBD` labels, white when selected/hovered, 2px orange underline.
-  Section tab panes (Competitions, Achievements, Designer) sit in a `sm-tile, sm-tile-bordered` wrapper (1px
+  Section tab panes (Competitions, Achievements, Designer, Updates) sit in a `sm-tile, sm-tile-bordered` wrapper (1px
   `-c-panel-border` hairline) and get `primary-tabs, tile-tabs`: text-only tabs (no icons), header padding `8 16 0 16`,
   a full-width `-c-panel-border` divider and `14 16 14 16` page padding. Tabs without pages (Designer) add
   `tile-tabs-bare` and the wrapper lays out the content itself. `sm-tile`s inside the wrapper are drawn as panels
   (`-c-panel` + hairline) so cards stay visible on the tile background; tiles on an `sm-panel` keep the tile look.
   The Tables view selects its pages through the navigation: its TabPane adds `tile-tabs-headless` (no tab header) and
   the tile starts with a `sm-divider` header row (`sm-title` page name + settings / sidebar icon buttons).
-  The only exception is the System Manager's root TabPane, which uses `parent-tabs`: flat folder tabs on a header strip
-  one step lighter than the content, 5px top radius, the selected tab takes the content color (`#222222` page inside a
-  subpanel) so it merges with the page. Strip/content colors come from `-sm-tab-strip` / `-sm-tab-content`.
+  Toolbars at the top of such a page are `sm-actionbar, sm-actionbar-flush` (the page padding is the inset).
 - **Navigation sidebar** (`scene-navigation.fxml`, `nav-*` classes): 230px `#222222` panel (64px when collapsed,
   persisted in `LocalUISettings`), header with 40px round avatar + `sm-title` + `sm-small` system name,
   12px bold `#9A9A9A` section captions, items = 18px icon (`#BDBDBD`) + 14px label, `#333333` hover, selected =
@@ -410,6 +410,19 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   icon + `sm-text` subject + `sm-pill-ok` / `sm-pill-error` state, vertical `Separator`, `sm-hint` key + `sm-text` value,
   spacer, `sm-hint` item count and an `sm-button-icon` settings button. The state is a pill class, never an inline
   background color.
+
+### Info tiles (`InfoTile` / `InfoTileRow` in `ui/util/tiles`, e.g. `competitions/dialogs/dialog-offline-competition-edit.fxml`)
+- Short facts or rules shown up front in a dialog or view (instead of a bullet list in an `sm-inset`): an `sm-caption`
+  heading, then an `InfoTileRow` (spacing 14) of `InfoTile`s. Three tiles per row is the norm, never more than four;
+  in dialogs narrower than ~650px stack them with `columns="1"` (spacing 8), e.g. `playlistmanager/dialog-playlist-templates.fxml`.
+- Always use the components, never rebuild a tile from HBox/Labels: a plain HBox of wrapping tiles computes its
+  height from the preferred widths and grows far too tall. The row gives every tile the same width and height.
+  `<InfoTile icon="mdi2m-monitor" title="%…" text="%…" variant="ok"/>`; title two or three words, text one sentence
+  (no leading bullets), `text` may be left out.
+- Look (`sm-info-tile` in `stylesheet-panels.css`): `-c-info-banner` fill, `-c-info-border` hairline with a 3px `-c-info`
+  accent bar on the left, radius 6; 32px round `-c-info-border` badge with a 16px `c-icon-info` icon.
+  `variant="ok"` / `"warn"` switch fill, border, accent and icon to the ok / warn tokens. Info tiles are not
+  clickable; choices use option cards, problems an `sm-alert`.
 
 ### Media recorder (`recorder/scene-recorder.fxml`, `recorder/panels/screen-recorder-panel.fxml`)
 - Same split view as the backglass manager: table list with two `sm-actionbar` rows (filter / reload / search /

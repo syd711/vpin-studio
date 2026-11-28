@@ -16,7 +16,7 @@
 <StackPane fx:id="stack" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.TabDOFController">
     <BorderPane>
         <top>
-            <ToolBar BorderPane.alignment="CENTER" styleClass="sm-actionbar">
+            <ToolBar BorderPane.alignment="CENTER" styleClass="sm-actionbar, sm-actionbar-flush">
             <items>
                <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="sm-button, folder-component, c-text-white" text="%components.b2s.open_folder">
                   <font>

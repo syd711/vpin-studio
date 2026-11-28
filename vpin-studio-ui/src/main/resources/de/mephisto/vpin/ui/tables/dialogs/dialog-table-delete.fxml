@@ -4,344 +4,242 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
-<?import org.kordamp.ikonli.javafx.FontIcon?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableDeleteController">
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="960.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableDeleteController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
-   <bottom>
-      <BorderPane BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-         <center>
-            <HBox alignment="BASELINE_RIGHT">
-               <children>
-                <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-                     <HBox.margin>
-                        <Insets right="12.0" />
-                     </HBox.margin>
-                  </Button>
-                  <Button fx:id="deleteBtn" defaultButton="true" disable="true" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDeleteClick" styleClass="submit-button" text="%backups.backups.delete">
-                     <HBox.margin>
-                        <Insets />
-                     </HBox.margin>
-                  </Button>
-               </children>
-            </HBox>
-         </center>
-         <left>
-            <CheckBox fx:id="confirmationCheckbox" mnemonicParsing="false" text="%tables.alx.alx_delete.yes_i_know_what_i_m_doing" BorderPane.alignment="CENTER">
-               <font>
-                  <Font name="System Bold" size="14.0" />
-               </font>
-               <BorderPane.margin>
-                  <Insets />
-               </BorderPane.margin>
-            </CheckBox>
-         </left>
-      </BorderPane>
-   </bottom>
    <center>
-      <VBox BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
          <children>
-            <BorderPane>
-               <center>
-                  <VBox spacing="6.0">
+            <!-- what is deleted: name / file of the table or the number of tables, their emulators -->
+            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <StackPane styleClass="sm-info-tile-icon">
                      <children>
-                        <VBox>
-                           <children>
-                              <CheckBox fx:id="deleteAllCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_all">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </CheckBox>
-                           </children>
-                        </VBox>
-                        <VBox fx:id="frontendSelectionField">
-                           <children>
-                              <Label fx:id="titleLabel1" styleClass="default-title, c-text-white" text="%tables.table_delete.frontend">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <VBox.margin>
-                                    <Insets top="12.0" />
-                                 </VBox.margin>
-                              </Label>
-                              <CheckBox fx:id="frontendCheckbox" mnemonicParsing="false" selected="true" text="%tables.table_delete.remove_from_frontend">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <VBox.margin>
-                                    <Insets top="12.0" />
-                                 </VBox.margin>
-                              </CheckBox>
-                              <Label styleClass="checkbox-description" text="%tables.table_delete.this_will_remove_the_game_from_the_frontend">
-                                 <VBox.margin>
-                                    <Insets top="3.0" />
-                                 </VBox.margin></Label>
-                              <CheckBox fx:id="keepAssetsCheckbox" layoutX="10.0" layoutY="22.0" mnemonicParsing="false" text="%tables.table_delete.keep_frontend_media_assets">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <VBox.margin>
-                                    <Insets left="24.0" top="3.0" />
-                                 </VBox.margin>
-                              </CheckBox>
-                           </children>
-                        </VBox>
-                        <VBox>
-                           <VBox.margin>
-                              <Insets />
-                           </VBox.margin>
-                           <children>
-                              <HBox spacing="72.0">
-                                 <children>
-                                    <VBox spacing="6.0">
-                                       <children>
-                                          <Label fx:id="" styleClass="default-title, c-text-white" text="%tables.table_delete.files">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <VBox.margin>
-                                                <Insets />
-                                             </VBox.margin>
-                                          </Label>
-                                          <CheckBox fx:id="deleteAllFilesCheckbox" layoutX="10.0" layoutY="44.0" mnemonicParsing="false" text="%tables.table_delete.delete_all">
-                                             <font>
-                                                <Font name="System Bold" size="14.0" />
-                                             </font>
-                                             <VBox.margin>
-                                                <Insets bottom="12.0" />
-                                             </VBox.margin>
-                                          </CheckBox>
-                                          <CheckBox fx:id="vpxFileCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_game_file">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="directb2sCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_directb2s_file">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="povCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_pov_file">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="iniCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_ini_file">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="resCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_res_file">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="vbsCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_vbs_file">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="romCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_rom_file">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                       </children>
-                                    </VBox>
-                                    <VBox fx:id="mediaColumn" spacing="6.0">
-                                       <children>
-                                          <Label fx:id="titleLabel112" styleClass="default-title, c-text-white" text="%tables.table_delete.media">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </Label>
-                                          <CheckBox fx:id="deleteAllMediaCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_all">
-                                             <font>
-                                                <Font name="System Bold" size="14.0" />
-                                             </font>
-                                             <VBox.margin>
-                                                <Insets bottom="12.0" />
-                                             </VBox.margin>
-                                          </CheckBox>
-                                          <CheckBox fx:id="pupPackCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_pup_pack">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="dmdCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_flex_ultra_dmd_files">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="altSoundCheckbox" mnemonicParsing="false" prefHeight="0.0" prefWidth="165.0" text="%tables.table_delete.delete_altsound_files">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="altColorCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_altcolor_files">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <HBox spacing="6.0">
-                                             <VBox.margin>
-                                                <Insets />
-                                             </VBox.margin>
-                                             <children>
-                                                <CheckBox fx:id="musicCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_music_files">
-                                                   <font>
-                                                      <Font size="14.0" />
-                                                   </font>
-                                                </CheckBox>
-                                                <Label>
-                                                   <graphic>
-                                                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                                   </graphic>
-                                                   <tooltip>
-                                                      <Tooltip prefWidth="300.0" text="%tables.table_delete.only_subfolders_of_visual_pinball_s_music_folder" wrapText="true" />
-                                                   </tooltip>
-                                                   <font>
-                                                      <Font size="14.0" />
-                                                   </font>
-                                                </Label>
-                                             </children>
-                                          </HBox>
-                                       </children>
-                                    </VBox>
-                                    <VBox fx:id="settingsColumn" spacing="6.0">
-                                       <children>
-                                          <Label fx:id="titleLabel111" styleClass="default-title, c-text-white" text="%backups.backup_restore.settings">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </Label>
-                                          <CheckBox fx:id="deleteAllSettingsCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_all">
-                                             <font>
-                                                <Font name="System Bold" size="14.0" />
-                                             </font>
-                                             <VBox.margin>
-                                                <Insets bottom="12.0" />
-                                             </VBox.margin>
-                                          </CheckBox>
-                                          <CheckBox fx:id="bamCfgCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_bam_cfg_file">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="pinVolCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_pinvol_settings">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                           <CheckBox fx:id="aliasCheckbox" layoutX="10.0" layoutY="82.0" mnemonicParsing="false" text="%tables.table_delete.delete_vpmalias_txt_entry">
-                                               <font>
-                                                   <Font size="14.0" />
-                                               </font>
-                                           </CheckBox>
-                                          <CheckBox fx:id="mameConfigCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_mame_settings">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <HBox alignment="CENTER_LEFT" spacing="6.0">
-                                             <children>
-                                                <CheckBox fx:id="highscoreCheckbox" mnemonicParsing="false" text="%tables.table_delete.delete_highscores">
-                                                   <font>
-                                                      <Font size="14.0" />
-                                                   </font>
-                                                </CheckBox>
-                                                <Label>
-                                                   <graphic>
-                                                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                                   </graphic>
-                                                   <tooltip>
-                                                      <Tooltip prefWidth="300.0" text="%tables.table_delete.this_will_delete_the_highscore_history_of_the" wrapText="true" />
-                                                   </tooltip>
-                                                   <font>
-                                                      <Font size="14.0" />
-                                                   </font>
-                                                </Label>
-                                             </children>
-                                          </HBox>
-                                          <CheckBox fx:id="dmdDeviceIniCheckbox" layoutX="10.0" layoutY="188.0" mnemonicParsing="false" text="%tables.table_delete.delete_dmddevice_ini_entry">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <CheckBox fx:id="b2sTableSettingsCheckbox" layoutX="10.0" layoutY="188.0" mnemonicParsing="false" text="%tables.table_delete.delete_b2stablesettings_xml_entry">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                       </children>
-                                    </VBox>
-                                 </children>
-                                 <VBox.margin>
-                                    <Insets right="24.0" top="12.0" />
-                                 </VBox.margin>
-                              </HBox>
-                           </children>
-                        </VBox>
+                        <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" styleClass="c-icon-error" />
                      </children>
-                     <BorderPane.margin>
-                        <Insets />
-                     </BorderPane.margin>
+                  </StackPane>
+                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label fx:id="titleLabel" styleClass="sm-title" wrapText="true" />
+                        <Label fx:id="subtitleLabel" styleClass="sm-hint" wrapText="true" />
+                     </children>
                   </VBox>
-               </center>
-               <top>
-                  <Label fx:id="titleLabel" text="%backups.tables_backup.title" styleClass="c-text-white" BorderPane.alignment="TOP_LEFT">
-                     <font>
-                        <Font size="18.0" />
-                     </font>
-                     <BorderPane.margin>
-                        <Insets bottom="12.0" />
-                     </BorderPane.margin>
-                  </Label>
-               </top>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </VBox.margin>
-            </BorderPane>
-            <BorderPane fx:id="validationContainer" styleClass="sm-alert">
-               <center>
-                  <HBox spacing="12.0">
+                  <HBox fx:id="emulatorPills" alignment="CENTER_RIGHT" minWidth="-Infinity" spacing="6.0" />
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </HBox>
+
+            <!-- shared ROM / missing backup -->
+            <HBox fx:id="validationContainer" spacing="12.0" styleClass="sm-alert">
+               <children>
+                  <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
                      <children>
-                        <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
-                           <children>
-                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-exclamation-thick" iconSize="14" />
-                           </children>
-                        </StackPane>
-                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
-                           <children>
-                              <Label fx:id="validationTitle" text="%tables.table_delete.different_versions_a_selected_table_have_been_found" styleClass="sm-alert-title" wrapText="true" />
-                              <Label fx:id="validationDescription" text="%tables.table_delete.the_default_backup_folder_contains_no_backup_of" styleClass="sm-alert-text" wrapText="true" />
-                           </children>
-                        </VBox>
+                        <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
                      </children>
-                  </HBox>
-               </center>
+                  </StackPane>
+                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="sm-alert-title" text="%tables.table_delete.check_before_deleting" wrapText="true" />
+                        <Label fx:id="validationTitle" styleClass="sm-alert-text" text="%tables.table_delete.shared_rom" wrapText="true" />
+                        <Label fx:id="validationDescription" styleClass="sm-alert-text" text="%tables.table_delete.the_default_backup_folder_contains_no_backup_of" wrapText="true" />
+                     </children>
+                  </VBox>
+               </children>
                <padding>
                   <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                </padding>
+            </HBox>
+
+            <HBox alignment="CENTER_LEFT" spacing="6.0">
+               <children>
+                  <Label styleClass="sm-caption" text="%tables.table_delete.section_what" />
+                  <Region HBox.hgrow="ALWAYS" />
+                  <Button fx:id="selectAllBtn" mnemonicParsing="false" onAction="#onSelectAll" styleClass="sm-button, sm-button-small" text="%tables.table_delete.select_all" />
+                  <Button fx:id="selectNoneBtn" mnemonicParsing="false" onAction="#onSelectNone" styleClass="sm-button, sm-button-small" text="%tables.table_delete.select_none" />
+               </children>
                <VBox.margin>
-                  <Insets bottom="0.0" left="12.0" right="12.0" top="0.0" />
+                  <Insets left="4.0" top="4.0" />
                </VBox.margin>
-            </BorderPane>
+            </HBox>
+
+            <!-- frontend entry -->
+            <VBox fx:id="frontendSelectionField" spacing="8.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <VBox spacing="2.0">
+                     <children>
+                        <CheckBox fx:id="frontendCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text-bold" text="%tables.table_delete.remove_from_frontend">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2m-monitor-dashboard" iconSize="18" styleClass="c-icon-muted" />
+                           </graphic>
+                        </CheckBox>
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_delete.this_will_remove_the_game_from_the_frontend" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="2.0">
+                     <children>
+                        <CheckBox fx:id="keepAssetsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.keep_frontend_media_assets" />
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_delete.keep_frontend_media_assets_hint" wrapText="true" />
+                     </children>
+                     <VBox.margin>
+                        <Insets left="28.0" />
+                     </VBox.margin>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <!-- files, media and settings of the table -->
+            <HBox fx:id="groupsRow" spacing="14.0">
+               <children>
+                  <VBox fx:id="filesColumn" maxWidth="1.7976931348623157E308" prefWidth="290.0" spacing="10.0" styleClass="sm-tile, sm-tile-bordered" HBox.hgrow="ALWAYS">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" styleClass="sm-divider">
+                           <children>
+                              <CheckBox fx:id="deleteAllFilesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text-bold" text="%tables.table_delete.group_files">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2f-file-outline" iconSize="18" styleClass="c-icon-muted" />
+                                 </graphic>
+                              </CheckBox>
+                           </children>
+                           <padding>
+                              <Insets bottom="10.0" />
+                           </padding>
+                        </HBox>
+                        <CheckBox fx:id="vpxFileCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_game_file" wrapText="true" />
+                        <CheckBox fx:id="directb2sCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_directb2s" wrapText="true" />
+                        <CheckBox fx:id="povCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_pov" wrapText="true" />
+                        <CheckBox fx:id="iniCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_ini" wrapText="true" />
+                        <CheckBox fx:id="resCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_res" wrapText="true" />
+                        <CheckBox fx:id="vbsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_vbs" wrapText="true" />
+                        <VBox fx:id="romBox" spacing="2.0">
+                           <children>
+                              <CheckBox fx:id="romCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_rom" wrapText="true" />
+                              <Label fx:id="romHint" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_delete.opt_rom_hint" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+                     </padding>
+                  </VBox>
+                  <VBox fx:id="mediaColumn" maxWidth="1.7976931348623157E308" prefWidth="290.0" spacing="10.0" styleClass="sm-tile, sm-tile-bordered" HBox.hgrow="ALWAYS">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" styleClass="sm-divider">
+                           <children>
+                              <CheckBox fx:id="deleteAllMediaCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text-bold" text="%tables.table_delete.group_media">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2m-movie-open-outline" iconSize="18" styleClass="c-icon-muted" />
+                                 </graphic>
+                              </CheckBox>
+                           </children>
+                           <padding>
+                              <Insets bottom="10.0" />
+                           </padding>
+                        </HBox>
+                        <CheckBox fx:id="pupPackCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_pup_pack" wrapText="true" />
+                        <CheckBox fx:id="dmdCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_dmd" wrapText="true" />
+                        <CheckBox fx:id="altSoundCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_altsound" wrapText="true" />
+                        <CheckBox fx:id="altColorCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_altcolor" wrapText="true" />
+                        <VBox fx:id="musicBox" spacing="2.0">
+                           <children>
+                              <CheckBox fx:id="musicCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_music" wrapText="true" />
+                              <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_delete.only_subfolders_of_visual_pinball_s_music_folder" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+                     </padding>
+                  </VBox>
+                  <VBox fx:id="settingsColumn" maxWidth="1.7976931348623157E308" prefWidth="290.0" spacing="10.0" styleClass="sm-tile, sm-tile-bordered" HBox.hgrow="ALWAYS">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" styleClass="sm-divider">
+                           <children>
+                              <CheckBox fx:id="deleteAllSettingsCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text-bold" text="%tables.table_delete.group_settings">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2c-cog-outline" iconSize="18" styleClass="c-icon-muted" />
+                                 </graphic>
+                              </CheckBox>
+                           </children>
+                           <padding>
+                              <Insets bottom="10.0" />
+                           </padding>
+                        </HBox>
+                        <VBox fx:id="highscoreBox" spacing="2.0">
+                           <children>
+                              <CheckBox fx:id="highscoreCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_highscores" wrapText="true" />
+                              <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_delete.this_will_delete_the_highscore_history_of_the" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <CheckBox fx:id="pinVolCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_pinvol" wrapText="true" />
+                        <CheckBox fx:id="bamCfgCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_bam" wrapText="true" />
+                        <CheckBox fx:id="aliasCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_alias" wrapText="true" />
+                        <CheckBox fx:id="mameConfigCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_mame" wrapText="true" />
+                        <CheckBox fx:id="dmdDeviceIniCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_dmddevice" wrapText="true" />
+                        <CheckBox fx:id="b2sTableSettingsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_b2s_settings" wrapText="true" />
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+                     </padding>
+                  </VBox>
+               </children>
+            </HBox>
+
+            <!-- what happens to the files, tables without own files -->
+            <VBox spacing="6.0">
+               <children>
+                  <HBox fx:id="frontendOnlyHint" alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <FontIcon iconLiteral="mdi2i-information-outline" iconSize="16" styleClass="c-icon-info" />
+                        <Label fx:id="frontendOnlyLabel" styleClass="sm-hint" wrapText="true" />
+                     </children>
+                  </HBox>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <FontIcon iconLiteral="mdi2d-delete-restore" iconSize="16" styleClass="c-icon-muted" />
+                        <Label styleClass="sm-hint" text="%tables.table_delete.trash_hint" wrapText="true" />
+                     </children>
+                  </HBox>
+               </children>
+               <VBox.margin>
+                  <Insets left="4.0" />
+               </VBox.margin>
+            </VBox>
          </children>
+         <BorderPane.margin>
+            <Insets bottom="16.0" left="16.0" right="16.0" top="12.0" />
+         </BorderPane.margin>
       </VBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <CheckBox fx:id="confirmationCheckbox" mnemonicParsing="false" styleClass="sm-text-bold" text="%tables.alx.alx_delete.yes_i_know_what_i_m_doing" />
+            <Pane prefWidth="8.0" />
+            <Label fx:id="summaryLabel" maxWidth="1.7976931348623157E308" styleClass="sm-hint" HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%common.cancel" />
+            <Button fx:id="deleteBtn" disable="true" mnemonicParsing="false" onAction="#onDeleteClick" styleClass="sm-danger-button" text="%common.delete">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" styleClass="c-icon-error" />
+               </graphic>
+            </Button>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

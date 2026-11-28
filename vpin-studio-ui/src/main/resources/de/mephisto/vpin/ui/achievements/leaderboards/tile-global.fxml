@@ -24,7 +24,7 @@
             <Insets bottom="7.0" left="10.0" right="10.0" top="7.0" />
          </padding>
       </HBox>
-      <VBox fx:id="rowsBox" spacing="8.0" />
+      <VBox fx:id="rowsBox" />
    </children>
    <padding>
       <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

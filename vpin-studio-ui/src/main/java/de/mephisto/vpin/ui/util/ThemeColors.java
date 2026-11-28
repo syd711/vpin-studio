@@ -148,6 +148,7 @@ public final class ThemeColors {
   public static final String WOL = hex("-c-wol");
   public static final String WOL_HOVER = hex("-c-wol-hover");
   public static final String SELECTION_HANDLE = hex("-c-selection-handle");
+  public static final String DRAG_AREA = hex("-c-drag-area");
   public static final String DEBUG = hex("-c-debug");
 
   // Translucent row tints

@@ -16,6 +16,8 @@
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import de.mephisto.vpin.ui.util.tiles.InfoTile?>
+<?import de.mephisto.vpin.ui.util.tiles.InfoTileRow?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.competitions.dialogs.CompetitionOfflineDialogController">
@@ -29,22 +31,18 @@
          </padding>
          <children>
             <!-- rules -->
-            <HBox spacing="10.0" styleClass="sm-inset">
+            <VBox spacing="8.0">
                <children>
-                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
-                  <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                  <Label styleClass="sm-caption" text="%competitions.discord_competition_edit.rules" />
+                  <InfoTileRow spacing="14.0">
                      <children>
-                        <Label styleClass="sm-text-bold" text="%competitions.discord_competition_edit.rules" />
-                        <Label styleClass="sm-hint" text="%competitions.offline_competition_edit.offline_competition_are_only_played_on_your_vpin" wrapText="true" />
-                        <Label styleClass="sm-hint" text="%competitions.offline_competition_edit.current_highscores_can_be_seen_on_the_dashboard" wrapText="true" />
-                        <Label styleClass="sm-hint" text="%competitions.offline_competition_edit.new_highscores_can_be_submitted_to_your_default" wrapText="true" />
+                        <InfoTile icon="mdi2m-monitor" title="%competitions.offline_competition_edit.rule_local_title" text="%competitions.offline_competition_edit.offline_competition_are_only_played_on_your_vpin" />
+                        <InfoTile icon="mdi2t-trophy-outline" title="%competitions.offline_competition_edit.rule_highscores_title" text="%competitions.offline_competition_edit.current_highscores_can_be_seen_on_the_dashboard" />
+                        <InfoTile icon="mdi2b-bell-outline" title="%competitions.offline_competition_edit.rule_discord_title" text="%competitions.offline_competition_edit.new_highscores_can_be_submitted_to_your_default" />
                      </children>
-                  </VBox>
+                  </InfoTileRow>
                </children>
-               <padding>
-                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
-               </padding>
-            </HBox>
+            </VBox>
 
             <HBox spacing="14.0">
                <children>

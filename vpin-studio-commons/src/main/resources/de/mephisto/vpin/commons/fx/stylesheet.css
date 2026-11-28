@@ -35,6 +35,85 @@
 
 .dialog-header {
     -fx-background-color: -fx-base-7;
+    -fx-border-radius: 6px 6px 0 0;
+    -fx-background-radius: 6px 6px 0 0;
+}
+
+/**
+ * Dialogs (dialog-*.fxml): same look as the dialogs of the Studio UI. The colors are the values of the
+ * -c-* tokens of the Studio UI (vpin-studio-ui stylesheet-colors.css), the rules are scoped to .dialog-root
+ * because this stylesheet is also used by the overlays and the maintenance screen.
+ */
+.dialog-root {
+    -fx-background-color: #1A1A1A;            /* -c-panel */
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+}
+
+/* text inputs: dark box with border (stylesheet-textfield.css) */
+.dialog-root .text-input {
+    -fx-font-size: 14px;
+    -fx-text-fill: #FFFFFF;
+    -fx-prompt-text-fill: #7A7A7A;            /* -c-disabled */
+    -fx-highlight-fill: #333366;              /* -c-primary */
+    -fx-highlight-text-fill: #FFFFFF;
+    -fx-control-inner-background: #161616;    /* -c-inset */
+    -fx-background-color: #161616;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: #444444;                /* -c-border */
+    -fx-border-radius: 4;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+.dialog-root .text-input:focused {
+    -fx-border-color: #7A7A7A;
+}
+
+.dialog-root .text-input:disabled {
+    -fx-opacity: 0.6;
+}
+
+.dialog-root .text-area .content {
+    -fx-background-color: #161616;
+    -fx-background-radius: 4;
+}
+
+/* check boxes: dark box with border, white check mark (stylesheet-checkbox.css) */
+.dialog-root .check-box > .box {
+    -fx-background-color: #161616;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+    -fx-border-color: #444444;
+    -fx-border-radius: 3;
+    -fx-padding: 3;
+}
+
+.dialog-root .check-box:hover > .box,
+.dialog-root .check-box:focused > .box {
+    -fx-border-color: #7A7A7A;
+}
+
+.dialog-root .check-box > .box > .mark {
+    -fx-background-color: transparent;
+}
+
+.dialog-root .check-box:selected > .box > .mark,
+.dialog-root .check-box:indeterminate > .box > .mark {
+    -fx-background-color: #FFFFFF;
+}
+
+.dialog-root .check-box:disabled > * {
+    -fx-opacity: 1;
+}
+
+.dialog-root .check-box:disabled {
+    -fx-opacity: 0.6;
+}
+
+.dialog-root .check-box:disabled > .box {
+    -fx-background-color: #161616;
 }
 
 .main-toolbar {
@@ -230,9 +309,9 @@
 .button.default-button {
     -fx-font-size: 14px;
     -fx-text-fill: #FFFFFF;
-    -fx-background-color: #333333;
+    -fx-background-color: #FFFFFF08;          /* -c-button */
     -fx-background-radius: 4;
-    -fx-border-color: #444444;
+    -fx-border-color: #FFFFFF12;              /* -c-button-border */
     -fx-border-width: 1;
     -fx-border-radius: 4;
     -fx-padding: 5 12 5 12;
@@ -242,7 +321,8 @@
 }
 
 .button.default-button:hover {
-    -fx-background-color: #3D3D3D;
+    -fx-background-color: #FFFFFF12;          /* -c-button-hover */
+    -fx-border-color: #FFFFFF1F;              /* -c-button-hover-border */
 }
 
 .warn-button {

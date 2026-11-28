@@ -142,17 +142,27 @@ public class GamesServiceClient extends VPinStudioClientService {
     }
   }
 
-  public void deleteGame(@NonNull DeleteDescriptor descriptor, @NonNull GameRepresentation game) {
+  /**
+   * @return true if every selected part of the table has been deleted
+   */
+  public boolean deleteGame(@NonNull DeleteDescriptor descriptor, @NonNull GameRepresentation game) {
     try {
-      getRestClient().post(API + "games/delete", descriptor, Boolean.class);
-      int emulatorId = game.getEmulatorId();
-      List<GameRepresentation> gameRepresentations = this.allGames.get(emulatorId);
-      if (descriptor.isDeleteTable()) {
-        gameRepresentations.remove(game);
+      Boolean result = getRestClient().post(API + "games/delete", descriptor, Boolean.class);
+      //the game is gone once its frontend entry has been removed, otherwise it stays in the list (e.g. without table file)
+      if (descriptor.isDeleteFromFrontend()) {
+        List<GameRepresentation> gameRepresentations = this.allGames.get(game.getEmulatorId());
+        if (gameRepresentations != null) {
+          gameRepresentations.removeIf(g -> g.getId() == game.getId());
+        }
       }
+      else if (descriptor.isDeleteTable()) {
+        clearCache(game.getEmulatorId());
+      }
+      return Boolean.TRUE.equals(result);
     }
     catch (Exception e) {
       LOG.error("Failed to delete games " + descriptor.getGameIds() + ": " + e.getMessage(), e);
+      return false;
     }
   }
 

@@ -7,6 +7,7 @@ import de.mephisto.vpin.ui.Studio;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import de.mephisto.vpin.ui.util.SegmentedToggles;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.fxml.Initializable;
 import javafx.scene.Cursor;
@@ -205,6 +206,7 @@ public class TableListTileController implements Initializable {
       }
       HBox row = new HBox(10);
       row.setAlignment(Pos.CENTER_LEFT);
+      row.setPadding(new Insets(6, 8, 6, 7));
       VBox box = new VBox(5);
       HBox line = new HBox(8);
       Label name = bold(t.gameName != null ? t.gameName : t.rom);
