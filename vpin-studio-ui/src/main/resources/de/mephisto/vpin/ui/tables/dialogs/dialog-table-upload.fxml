@@ -6,6 +6,7 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
@@ -24,10 +25,13 @@
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
-      <VBox spacing="14.0" BorderPane.alignment="CENTER">
+      <!-- the dialog must not get taller than 720px: the content scrolls when many bundled assets wrap -->
+      <ScrollPane fx:id="contentScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
+         <content>
+      <VBox fx:id="contentBox" spacing="14.0">
          <children>
             <!-- 1 · FILE -->
-            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+            <VBox spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
                <children>
                   <HBox alignment="CENTER_LEFT">
                      <children>
@@ -141,13 +145,13 @@
                               <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.auto_match_description" wrapText="true" />
                            </children>
                         </VBox>
-                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                        <VBox minWidth="-Infinity" spacing="2.0">
                            <children>
                               <CheckBox fx:id="subfolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.put_it_in_its_own_subfolder" />
                               <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.subfolder_description" wrapText="true" />
                            </children>
                         </VBox>
-                        <TextField fx:id="subfolderText" disable="true" prefWidth="360.0" promptText="%tables.table_upload.subfolder_name" />
+                        <TextField fx:id="subfolderText" disable="true" prefWidth="300.0" promptText="%tables.table_upload.subfolder_name" />
                      </children>
                   </HBox>
                </children>
@@ -159,7 +163,7 @@
             <!-- 2 · WHAT SHOULD HAPPEN? -->
             <Label styleClass="sm-caption" text="%tables.table_upload.section_action">
                <VBox.margin>
-                  <Insets left="4.0" top="4.0" />
+                  <Insets left="4.0" />
                </VBox.margin>
             </Label>
             <HBox spacing="14.0">
@@ -240,13 +244,15 @@
                </children>
             </HBox>
          </children>
-         <BorderPane.margin>
+         <padding>
             <Insets bottom="16.0" left="16.0" right="16.0" top="12.0" />
-         </BorderPane.margin>
+         </padding>
       </VBox>
+         </content>
+      </ScrollPane>
    </center>
    <bottom>
-      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+      <HBox fx:id="footer" alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
          <children>
             <Label fx:id="summaryLabel" maxWidth="1.7976931348623157E308" styleClass="sm-hint" HBox.hgrow="ALWAYS" />
             <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />

@@ -31,10 +31,12 @@ import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -61,6 +63,8 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class TableUploadController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  private static final double MAX_DIALOG_HEIGHT = 720;
   public static final int MATCHING_PERCENTAGE = 90;
 
   @FXML
@@ -159,6 +163,13 @@ public class TableUploadController implements Initializable, DialogController {
 
   @FXML
   private FlowPane assetsBox;
+
+  @FXML
+  private ScrollPane contentScroll;
+
+  @FXML
+  private VBox contentBox;
+
 
   @FXML
   private Label tableNameLabel;
@@ -585,6 +596,23 @@ public class TableUploadController implements Initializable, DialogController {
         || assetRomLabel.isVisible());
   }
 
+  private void updateContentHeight() {
+    if (!(root instanceof Region rootRegion) || contentScroll.getHeight() <= 0) {
+      return;
+    }
+    // everything outside the viewport: header, footer, scroll pane insets
+    Insets insets = contentScroll.getInsets();
+    double chrome = rootRegion.getHeight() - (contentScroll.getHeight() - insets.getTop() - insets.getBottom());
+    // pixel snapping rounds the parts up, so leave a pixel
+    double viewport = Math.min(contentBox.getHeight(), Math.floor(MAX_DIALOG_HEIGHT - Math.ceil(chrome)) - 1);
+    if (viewport > 0 && Math.abs(contentScroll.getPrefViewportHeight() - viewport) > 0.5) {
+      contentScroll.setPrefViewportHeight(viewport);
+      if (stage != null && stage.isShowing()) {
+        Platform.runLater(() -> stage.sizeToScene());
+      }
+    }
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     assetsView.managedProperty().bindBidirectional(assetsView.visibleProperty());
@@ -595,6 +623,9 @@ public class TableUploadController implements Initializable, DialogController {
         assetsBox.setPrefWrapLength(n.doubleValue());
       }
     });
+    // a ScrollPane measures its content without a width (wrapped labels would be cut off), so the viewport follows
+    // the laid out content, capped to keep the dialog within MAX_DIALOG_HEIGHT
+    contentBox.heightProperty().addListener((obs, o, n) -> updateContentHeight());
     readmeLabel.managedProperty().bindBidirectional(readmeLabel.visibleProperty());
     readmeBtn.managedProperty().bindBidirectional(readmeBtn.visibleProperty());
 

@@ -39,8 +39,6 @@
     -fx-max-width: 280px;
     -fx-background-color: -c-panel;
     -fx-background-radius: 6;
-    -fx-border-color: -c-selected;
-    -fx-border-radius: 6;
 }
 
 .pref-nav-header {

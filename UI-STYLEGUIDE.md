@@ -345,7 +345,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   heights, Collapse is pinned at the bottom (the preferences are opened from the toolbar).
   The preference navigations (`scene-preferences.fxml`, `mania/scene-mania-preferences.fxml`) use the same colors and
   are built in Java by `preferences/PreferencesNavigation` (sections and entries are defined in the controller, an entry
-  is identified by the fxml of its page; never add buttons to the fxml): 280px bordered `pref-nav-panel` with a
+  is identified by the fxml of its page; never add buttons to the fxml): 280px borderless `pref-nav-panel` with a
   `pref-nav-header` (20px `pref-nav-title`, optional `sm-search-field` "Find a setting…" that also matches the texts of
   the pages, Ctrl+F focuses it), below it the `pref-nav` ScrollPane with collapsible sections (`pref-nav-section-header`:
   uppercase 12px caption + chevron, collapsed state kept per session; a section without visible entries is hidden) and
@@ -415,7 +415,13 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   icons and `sm-button-icon` link / folder buttons; `sm-caption` sub-headings and `sm-small` notes below a field.
   The auto-naming options are `sm-filter-pill` toggles, name previews / comment tips / screen check boxes sit in an
   `sm-inset`. Tabs with a page action instead of a card (Options, Statistics) start with an `sm-title` row + buttons
-  right; the statistics are three equal-width `alx-tile-entry` KPI tiles in one row.
+  right; the statistics are three equal-width `alx-tile-entry` KPI tiles in one row. The Playlists tab reuses the
+  sidebar panel (`setDialogMode()`) inside one `sm-tile` card (padding `14 16 14 16`): the panel drops its
+  `sidebar-body` paddings and uses the card spacing 12 between header and playlist list.
+- Table overview (`tables/scene-tables-overview.fxml`): below the two toolbars (10 gap) a row of `sm-filter-pill`s like
+  the backglass manager (All, Ready, Needs attention, Disabled). The status is the one of the status column: disabled
+  first, then a not dismissed validation issue. Counts are taken over the filter panel result, the selected pill narrows
+  it client side (`BaseTableController#narrowPredicate`, also applied to the server side filter matches).
 
 ### Backglass manager (`backglassmanager/scene-directb2s-admin.fxml`, `scene-directb2s-sidebar.fxml`)
 - Split view as `SplitPane` with `sm-split` (transparent, the divider is the 14px gap) holding two `sm-panel`s.
@@ -500,9 +506,14 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - Numbered `sm-caption` sections ("1 · FILE", "2 · WHAT SHOULD HAPPEN?"). The file section is one `sm-tile, sm-tile-bordered`:
   `sm-small` field labels above emulator combo / file field (`sm-mono`) / `sm-button` "Choose file…"; a one-row
   `sm-inset, vps-facts` grid with what was found (table file, VPS match in `sm-version-ok` with a check icon, README with
-  an `sm-button-small` that only shows when the archive has one); the bundled assets as `sm-pill-unknown` pills in an
-  `sm-inset` row (hidden when there are none) with the `sm-button-small` asset filter; then `sm-accent-checkbox` options,
-  each with an `sm-small, sm-checkbox-hint` description below.
+  an `sm-button-small` that only shows when the archive has one); the bundled assets are a second `vps-entry` row of that
+  grid (hidden when there are none): `sm-caption`, `sm-pill-unknown` pills in a FlowPane and the `sm-button-small` asset
+  filter. A FlowPane reports its height for `prefWrapLength`, so the controller sets it to the pane's width (otherwise
+  the row gets the height of several pill rows). Then the `sm-accent-checkbox` options side by side, each with an
+  `sm-small, sm-checkbox-hint` description below.
+- The table upload dialog must not get taller than 720px: its content sits in an `sm-transparent-scroll` whose viewport
+  follows the laid out content, capped by `MAX_DIALOG_HEIGHT` (a ScrollPane measures its content without a width, so
+  wrapped labels would be cut off). Options inside an option card are plain check boxes with the description as tooltip.
 - **Option cards** (`sm-option-card`): the choices of one radio group as equal-width cards (HBox, gap 14). Header row =
   `sm-accent-radio` + 18px `c-icon-muted, sm-option-card-icon` + `sm-title`; the content below gets `sm-option-card-body`
   (aligned with the title). Selected card = `sm-option-card-selected` (warn banner fill, orange border and icon), a click
@@ -511,6 +522,12 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   patch, backglass upload, asset source folder, recorder); the old blue `selection-panel` is gone.
 - Footer = `sm-footer` with an `sm-hint` one-line summary of what will happen, `default-button` Cancel and a
   `submit-button` whose text names the chosen action ("Upload & replace").
+
+### Asset selection dialog (`tables/dialogs/dialog-media-upload.fxml`)
+- Media pack upload: `sm-tile, sm-tile-bordered` with an `sm-inset, vps-facts` grid (table, table file, emulator) and the
+  `sm-mono` file field + `sm-button` "Choose file…". As asset selector of an upload (filter mode) the tile is replaced by an
+  `sm-inset` info row. Then an `sm-tile, sm-tile-bordered` list tile: `sm-caption` + `sm-small` count, "Preview Media"
+  check box right, the plain `TableView` below (no background in FXML). Footer = `sm-hint` "N of M selected" summary.
 
 ### Selection list dialogs (`tables/dialogs/dialog-table-import.fxml`)
 - `sm-inset` info row (`c-icon-info` + `sm-hint`), a form row (`sm-text` label + combo, `sm-hint` count right-aligned),

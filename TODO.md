@@ -1,4 +1,13 @@
-- for the import dialog, make sure that folder structure in the 10.9 vpx format are supported too.
-- when tables are installed for 10.9 directly, copy the corresponding ROM from the VPinMAME folder to the table folder if the table requires a ROM and a matching one is found.
-- check the playlist tab in the table data manager, the layout does not match with the other tabs.
-- the 4 filter pills used for backglasses (all, ready, needs attention and disabled), add these for tables too.
+- run a deep analysis of the competitions, not the layout, only the functionality
+- run a deep analysis of the designer, not the layout, only the functionality
+- run a deep analysis of the media recorder, not the layout, only the functionality
+- run a deep analysis of the backups, not the layout, only the functionality
+- run a deep analysis of the vpxz management, not the layout, only the functionality
+- run a deep analysis of the backglasses management, not the layout, only the functionality
+- run a deep analysis of the server game caching, not the layout, only the functionality
+- run a deep analysis of the VR modus, not the layout, only the functionality
+- run a deep analysis of the webhooks, not the layout, only the functionality
+- run a deep analysis of the discord integration, not the layout, only the functionality
+- run a deep analysis of the notifications integration, not the layout, only the functionality
+- run a deep analysis of the overlay integration, not the layout, only the functionality
+- run a deep analysis of the remote file editing and the embedded editor, the layout and the functionality
