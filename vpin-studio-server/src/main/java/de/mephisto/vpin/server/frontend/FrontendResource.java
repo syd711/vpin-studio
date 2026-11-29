@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.games.GameListItem;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobDescriptorFactory;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameLifecycleService;
 import de.mephisto.vpin.server.games.GameMediaService;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.playlists.Playlist;
@@ -43,6 +44,9 @@ public class FrontendResource {
 
   @Autowired
   private GameMediaService gameMediaService;
+
+  @Autowired
+  private GameLifecycleService gameLifecycleService;
 
   @GetMapping
   public Frontend getFrontend() {
@@ -159,12 +163,14 @@ public class FrontendResource {
   @PostMapping("/tabledetails/vpsLink/{gameId}")
   public boolean vpsLink(@PathVariable("gameId") int gameId, @RequestBody VpsMatch vpsmatch) throws Exception {
     gameService.vpsLink(gameId, vpsmatch.getExtTableId(), vpsmatch.getExtTableVersionId());
+    gameLifecycleService.notifyGameEdited(gameId);
     return true;
   }
 
   @PutMapping("/tabledetails/fixVersion/{gameId}")
   public boolean fixVersion(@PathVariable("gameId") int gameId, @RequestBody Map<String, String> data) throws Exception {
     gameMediaService.fixGameVersion(gameId, data.get("version"), true);
+    gameLifecycleService.notifyGameEdited(gameId);
     return true;
   }
 
@@ -190,7 +196,9 @@ public class FrontendResource {
 
   @PostMapping("/tabledetails/{gameId}")
   public TableDetails save(@PathVariable("gameId") int gameId, @RequestBody TableDetails tableDetails) {
-    return gameMediaService.saveTableDetails(tableDetails, gameId, true);
+    TableDetails saved = gameMediaService.saveTableDetails(tableDetails, gameId, true);
+    gameLifecycleService.notifyGameEdited(gameId);
+    return saved;
   }
 
   @GetMapping("/tabledetails/automatch/{gameId}/{overwrite}")

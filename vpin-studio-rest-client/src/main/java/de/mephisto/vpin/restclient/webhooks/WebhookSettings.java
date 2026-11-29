@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 
 public class WebhookSettings extends JsonSettings {
   private List<WebhookSet> sets = new ArrayList<>();
@@ -23,13 +24,19 @@ public class WebhookSettings extends JsonSettings {
     return PreferenceNames.WEBHOOK_SETTINGS;
   }
 
-  public void remove(WebhookSet selectedItem) {
+  /**
+   * Removes the set with the uuid of the given set. Names are not unique, so they are not used for matching.
+   */
+  public boolean remove(WebhookSet selectedItem) {
+    boolean removed = false;
     Iterator<WebhookSet> iterator = sets.iterator();
     while (iterator.hasNext()) {
       WebhookSet next = iterator.next();
-      if (next.getName().equals(selectedItem.getName())) {
+      if (Objects.equals(next.getUuid(), selectedItem.getUuid())) {
         iterator.remove();
+        removed = true;
       }
     }
+    return removed;
   }
 }

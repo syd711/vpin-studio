@@ -6,6 +6,11 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.vr.VRFilesInfo;
+import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
+import de.mephisto.vpin.ui.util.Dialogs;
+import de.mephisto.vpin.ui.util.ProgressResultModel;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.preferences.dialogs.PreferencesDialogs;
 import de.mephisto.vpin.ui.util.ProgressDialog;
@@ -50,6 +55,14 @@ public class VRPreferencesController implements Initializable {
   private Label vPinballXIniTextVr;
 
   @FXML
+  private Button editBtn;
+
+  @FXML
+  private Button editBtn1;
+
+  private VRFilesInfo vrFiles;
+
+  @FXML
   private void onButtonRecord() {
     PreferencesDialogs.openButtonRecorder();
   }
@@ -66,13 +79,7 @@ public class VRPreferencesController implements Initializable {
     fileChooser.getExtensionFilters().addAll(
         new FileChooser.ExtensionFilter(".ini", "DMDDevice.ini"));
 
-    File file = fileChooser.showOpenDialog(Studio.stage);
-    if (file != null && file.exists()) {
-      Platform.runLater(() -> {
-        ProgressDialog.createProgressDialog(new VRFileUploadProgressModel(Messages.get("dialog.uploading_file", file.getName()), file, emulatorCombo.getValue().getId()));
-        refreshFiles(emulatorCombo.getValue());
-      });
-    }
+    upload(fileChooser.showOpenDialog(Studio.stage));
   }
 
   @FXML
@@ -82,23 +89,53 @@ public class VRPreferencesController implements Initializable {
     fileChooser.getExtensionFilters().addAll(
         new FileChooser.ExtensionFilter(".ini", "VPinballX.ini"));
 
-    File file = fileChooser.showOpenDialog(Studio.stage);
-    if (file != null && file.exists()) {
+    upload(fileChooser.showOpenDialog(Studio.stage));
+  }
+
+  private void upload(File file) {
+    GameEmulatorRepresentation emulator = emulatorCombo.getValue();
+    if (file != null && file.exists() && emulator != null) {
       Platform.runLater(() -> {
-        ProgressDialog.createProgressDialog(new VRFileUploadProgressModel(Messages.get("dialog.uploading_file", file.getName()), file, emulatorCombo.getValue().getId()));
-        refreshFiles(emulatorCombo.getValue());
+        ProgressResultModel result = ProgressDialog.createProgressDialog(new VRFileUploadProgressModel(Messages.get("dialog.uploading_file", file.getName()), file, emulator.getId()));
+        if (result != null && result.getWithError() > 0) {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("pref.vr.upload_failed", file.getName()));
+        }
+        refreshFiles(emulator);
       });
     }
   }
 
   @FXML
   private void onEditDmdDeviceIni() {
-
+    if (vrFiles != null) {
+      edit(vrFiles.getDmdDeviceIniVrEditPath(), Messages.get("pref.vr.dmddevice_ini_vr"));
+    }
   }
 
   @FXML
   private void onEditVPinballXIni() {
+    if (vrFiles != null) {
+      edit(vrFiles.getvPinballXIniVrEditPath(), Messages.get("pref.vr.vpinballx_ini_vr"));
+    }
+  }
 
+  /**
+   * Edits the current VR version: the file in the resources folder, or the runtime file while the VR mode is active.
+   */
+  private void edit(String path, String title) {
+    if (path == null) {
+      return;
+    }
+    try {
+      TextEditorFile textEditorFile = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
+      textEditorFile.setPath(path);
+      Dialogs.openTextEditor(textEditorFile, title);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to open {}: {}", path, e.getMessage(), e);
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_open_ini_file", e.getMessage()));
+    }
+    refreshFiles(emulatorCombo.getValue());
   }
 
 
@@ -110,8 +147,11 @@ public class VRPreferencesController implements Initializable {
     enabledCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
       @Override
       public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
-        settings.setEnabled(newValue);
-        client.getPreferenceService().setJsonPreference(settings);
+        //reload, the VR mode may have been toggled since this page was opened
+        client.getPreferenceService().clearCache(PreferenceNames.VR_SETTINGS);
+        VRSettings current = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+        current.setEnabled(newValue);
+        client.getPreferenceService().setJsonPreference(current);
       }
     });
 
@@ -136,39 +176,44 @@ public class VRPreferencesController implements Initializable {
     if (!filtered.isEmpty()) {
       this.emulatorCombo.getSelectionModel().selectFirst();
     }
+    else {
+      refreshFiles(null);
+    }
   }
 
   private void refreshFiles(GameEmulatorRepresentation newValue) {
-    VRFilesInfo vrFiles = client.getVRService().getVRFiles(newValue.getId());
+    vrFiles = newValue != null ? client.getVRService().getVRFiles(newValue.getId()) : null;
 
-    dmdDeviceIniText.setText("-");
-    dmdDeviceIniText.setTooltip(null);
+    setFileLabel(dmdDeviceIniText, vrFiles != null ? vrFiles.getDmdDeviceIni() : null);
+    setFileLabel(vPinballXIniText, vrFiles != null ? vrFiles.getvPinballXIni() : null);
 
-    dmdDeviceIniTextVr.setText("-");
-    dmdDeviceIniTextVr.setTooltip(null);
+    setVRFileLabel(dmdDeviceIniTextVr, vrFiles != null ? vrFiles.getDmdDeviceIniVr() : null,
+        vrFiles != null && vrFiles.isDmdDeviceIniVrAvailable(), vrFiles != null && vrFiles.isDmdDeviceIniVrActive());
+    setVRFileLabel(vPinballXIniTextVr, vrFiles != null ? vrFiles.getvPinballXIniVr() : null,
+        vrFiles != null && vrFiles.isvPinballXIniVrAvailable(), vrFiles != null && vrFiles.isvPinballXIniVrActive());
 
-    vPinballXIniText.setText("-");
-    vPinballXIniText.setTooltip(null);
+    editBtn.setDisable(vrFiles == null || vrFiles.getDmdDeviceIniVrEditPath() == null);
+    editBtn1.setDisable(vrFiles == null || vrFiles.getvPinballXIniVrEditPath() == null);
+  }
 
-    vPinballXIniTextVr.setText("-");
-    vPinballXIniTextVr.setTooltip(null);
+  private static void setFileLabel(Label label, String path) {
+    label.setText(path != null ? path : "-");
+    label.setTooltip(path != null ? new Tooltip(path) : null);
+  }
 
-    if (vrFiles.getDmdDeviceIni() != null) {
-      dmdDeviceIniText.setText(vrFiles.getDmdDeviceIni());
-      dmdDeviceIniText.setTooltip(new Tooltip(vrFiles.getDmdDeviceIni()));
+  private static void setVRFileLabel(Label label, String path, boolean available, boolean active) {
+    if (path == null) {
+      setFileLabel(label, null);
+      return;
     }
-    if (vrFiles.getDmdDeviceIniVr() != null) {
-      dmdDeviceIniTextVr.setText(vrFiles.getDmdDeviceIniVr());
-      dmdDeviceIniTextVr.setTooltip(new Tooltip(vrFiles.getDmdDeviceIniVr()));
+    String text = path;
+    if (active) {
+      text = Messages.get("pref.vr.file_active", path);
     }
-
-    if (vrFiles.getvPinballXIni() != null) {
-      vPinballXIniText.setText(vrFiles.getvPinballXIni());
-      vPinballXIniText.setTooltip(new Tooltip(vrFiles.getvPinballXIni()));
+    else if (!available) {
+      text = Messages.get("pref.vr.file_not_uploaded", path);
     }
-    if (vrFiles.getvPinballXIniVr() != null) {
-      vPinballXIniTextVr.setText(vrFiles.getvPinballXIniVr());
-      vPinballXIniTextVr.setTooltip(new Tooltip(vrFiles.getvPinballXIniVr()));
-    }
+    label.setText(text);
+    label.setTooltip(new Tooltip(text));
   }
 }

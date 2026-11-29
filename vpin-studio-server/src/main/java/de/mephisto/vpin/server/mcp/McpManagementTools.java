@@ -254,6 +254,7 @@ public class McpManagementTools implements McpToolProvider {
     TableDetails tableDetails = requireTableDetails(game);
     tableDetails.setStatus(enabled ? 1 : 0);
     gameMediaService.saveTableDetails(tableDetails, game.getId(), true);
+    gameLifecycleService.notifyGameEdited(game.getId());
     LOG.info("MCP: {} \"{}\"", enabled ? "enabled" : "disabled", game.getGameDisplayName());
     return Map.of("tableId", game.getId(), "enabled", enabled);
   }
@@ -351,6 +352,9 @@ public class McpManagementTools implements McpToolProvider {
       }
     }
     LOG.info("MCP: updated \"{}\": {}", game.getGameDisplayName(), updated);
+    if (!updated.isEmpty()) {
+      gameLifecycleService.notifyGameEdited(game.getId());
+    }
 
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("tableId", game.getId());

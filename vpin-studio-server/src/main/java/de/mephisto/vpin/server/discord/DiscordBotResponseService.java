@@ -27,6 +27,8 @@ import java.util.List;
 @Service
 public class DiscordBotResponseService implements DiscordBotCommandListener, InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(DiscordBotResponseService.class);
+  private final static int MAX_FIND_RESULTS = 10;
+  private final static int MAX_RANKS = 25;
 
   @Autowired
   private CompetitionService competitionService;
@@ -56,10 +58,6 @@ public class DiscordBotResponseService implements DiscordBotCommandListener, Ini
       }
       case BotCommand.CMD_COMPETITIONS: {
         List<Competition> activeCompetitions = competitionService.getActiveCompetitions();
-        if (activeCompetitions.isEmpty()) {
-          return () -> "No active competitions found.";
-        }
-
         StringBuilder builder = new StringBuilder();
         for (Competition activeCompetition : activeCompetitions) {
           if (!StringUtils.isEmpty(activeCompetition.getWinnerInitials()) || !activeCompetition.isStarted()) {
@@ -68,9 +66,8 @@ public class DiscordBotResponseService implements DiscordBotCommandListener, Ini
 
           Game game = gameService.getGame(activeCompetition.getGameId());
           if (game != null) {
-            ScoreSummary highscores = highscoreService.getScoreSummary(cmd.getServerId(), game);
-            String msg = DiscordBotCommandResponseFactory.createActiveCompetitionMessage(activeCompetition, game, highscores);
-            builder.append(msg);
+            ScoreSummary standings = competitionService.getCompetitionScore(activeCompetition.getId());
+            builder.append(DiscordBotCommandResponseFactory.createActiveCompetitionMessage(activeCompetition, game, standings));
           }
         }
 
@@ -78,7 +75,6 @@ public class DiscordBotResponseService implements DiscordBotCommandListener, Ini
         if (StringUtils.isEmpty(result)) {
           return () -> "No active competitions found.";
         }
-
         return () -> result;
       }
       case BotCommand.CMD_RECENT: {
@@ -87,61 +83,93 @@ public class DiscordBotResponseService implements DiscordBotCommandListener, Ini
         return () -> msg;
       }
       case BotCommand.CMD_HS: {
-        if (!StringUtils.isEmpty(cmd.getParameter())) {
-          List<Game> games = gameService.getKnownGames(-1);
-          for (Game game : games) {
-            if (game.getGameDisplayName().toLowerCase().contains(cmd.getParameter()) || String.valueOf(game.getId()).equals(cmd.getParameter().trim())) {
-              HighscoreMetadata metadata = highscoreService.scanScore(game, EventOrigin.BOT_CMD);
-              if (metadata == null || (StringUtils.isEmpty(metadata.getRaw()) && !StringUtils.isEmpty(metadata.getStatus()))) {
-                return () -> "Highscore for '" + game.getGameDisplayName() + "' retrieval failed: " + metadata.getStatus();
-              }
-              ScoreSummary highscores = highscoreService.getScoreSummary(cmd.getServerId(), game);
-              return () -> DiscordBotCommandResponseFactory.createHighscoreMessage(game, highscores);
-            }
-          }
+        String term = normalize(cmd.getParameter());
+        if (term.isEmpty()) {
+          return () -> "Missing search parameter for \"hs\" command.";
+        }
+
+        List<Game> matches = findGames(term, 1);
+        if (matches.isEmpty()) {
           return () -> "No matching table found for \"" + cmd.getParameter() + "\"";
         }
-        return () -> "Missing search parameter for \"hs\" command.";
+
+        Game game = matches.getFirst();
+        HighscoreMetadata metadata = highscoreService.scanScore(game, EventOrigin.BOT_CMD);
+        if (metadata == null) {
+          return () -> "Highscore for '" + game.getGameDisplayName() + "' retrieval failed.";
+        }
+        if (StringUtils.isEmpty(metadata.getRaw()) && !StringUtils.isEmpty(metadata.getStatus())) {
+          String status = metadata.getStatus();
+          return () -> "Highscore for '" + game.getGameDisplayName() + "' retrieval failed: " + status;
+        }
+        ScoreSummary highscores = highscoreService.getScoreSummary(cmd.getServerId(), game);
+        return () -> DiscordBotCommandResponseFactory.createHighscoreMessage(game, highscores);
       }
       case BotCommand.CMD_FIND: {
-        if (cmd.getParameter() != null) {
-          List<Game> games = gameService.getKnownGames(-1);
-          List<Game> matches = new ArrayList<>();
-          for (Game game : games) {
-            if (game.getGameDisplayName().toLowerCase().contains(cmd.getParameter()) || String.valueOf(game.getId()).equals(cmd.getParameter().trim())) {
-              matches.add(game);
-            }
-
-            if (matches.size() == 10) {
-              break;
-            }
-          }
-
-          if (matches.isEmpty()) {
-            return () -> "No matching table found for \"" + cmd.getParameter() + "\"";
-          }
-
-          StringBuilder builder = new StringBuilder();
-          matches.forEach(g -> builder.append(g.getGameDisplayName() + " [ID " + g.getId() + "]\n"));
-          return builder::toString;
+        String term = normalize(cmd.getParameter());
+        if (term.isEmpty()) {
+          return () -> "Missing search parameter for \"find\" command.";
         }
-        return () -> "Missing search parameter for \"find\" command.";
+
+        List<Game> matches = findGames(term, MAX_FIND_RESULTS);
+        if (matches.isEmpty()) {
+          return () -> "No matching table found for \"" + cmd.getParameter() + "\"";
+        }
+
+        StringBuilder builder = new StringBuilder();
+        matches.forEach(g -> builder.append(g.getGameDisplayName()).append(" [ID ").append(g.getId()).append("]\n"));
+        return builder::toString;
       }
       case BotCommand.CMD_RANKS: {
         List<RankedPlayer> playersByRanks = highscoreService.getPlayersByRanks();
-        return () -> DiscordBotCommandResponseFactory.createRanksMessage(playersByRanks);
+        List<RankedPlayer> top = playersByRanks.subList(0, Math.min(MAX_RANKS, playersByRanks.size()));
+        return () -> DiscordBotCommandResponseFactory.createRanksMessage(top);
       }
       case BotCommand.CMD_PLAYER: {
-        Player player = playerService.getPlayerForInitials(cmd.getServerId(), cmd.getParameter());
+        String initials = StringUtils.trimToEmpty(cmd.getParameter());
+        if (initials.isEmpty()) {
+          return () -> "Missing initials for \"player\" command.";
+        }
+
+        Player player = playerService.getPlayerForInitials(cmd.getServerId(), initials);
         if (player != null) {
           List<Competition> offlineCompetitions = competitionService.getWonCompetitions(CompetitionType.OFFLINE, player.getInitials());
-          ScoreSummary highscores = highscoreService.getAllHighscoresForPlayer(cmd.getServerId(), cmd.getParameter());
+          ScoreSummary highscores = highscoreService.getAllHighscoresForPlayer(cmd.getServerId(), initials);
           return () -> DiscordBotCommandResponseFactory.createRanksMessageFor(gameService, player, highscores, offlineCompetitions);
         }
-        return () -> "No player found with initials '" + cmd.getParameter().toUpperCase() + "'";
+        return () -> "No player found with initials '" + initials.toUpperCase() + "'";
       }
     }
     return () -> "Unknown bot command \"" + cmd.getContent() + "\"\n\n" + DiscordBotCommandResponseFactory.COMMAND_SUMMARY;
+  }
+
+  private static String normalize(String parameter) {
+    return StringUtils.trimToEmpty(parameter).toLowerCase();
+  }
+
+  /**
+   * Finds the tables for the given lowercase search term: an exact id match first, then the name matches.
+   */
+  private List<Game> findGames(String term, int limit) {
+    List<Game> games = gameService.getKnownGames(-1);
+    List<Game> matches = new ArrayList<>();
+    for (Game game : games) {
+      if (String.valueOf(game.getId()).equals(term)) {
+        matches.add(game);
+        break;
+      }
+    }
+
+    for (Game game : games) {
+      if (matches.size() >= limit) {
+        break;
+      }
+      String name = game.getGameDisplayName();
+      if (name != null && name.toLowerCase().contains(term) && !matches.contains(game)) {
+        matches.add(game);
+      }
+    }
+    return matches;
   }
 
   @Override

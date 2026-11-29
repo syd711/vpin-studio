@@ -300,8 +300,8 @@ public class RecorderService {
     gameLifecycleService.notifyGameAssetsChanged(gameId, assetType, asset);
   }
 
-  void showNotificationNow(Notification notification) {
-    notificationService.showNotificationNow(notification);
+  boolean showNotificationNow(Notification notification) {
+    return notificationService.showNotificationNow(notification);
   }
 
   void launchGame(Game game, RecorderSettings recorderSettings) {

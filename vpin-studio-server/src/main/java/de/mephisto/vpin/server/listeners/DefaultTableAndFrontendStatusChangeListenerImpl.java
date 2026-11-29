@@ -17,7 +17,6 @@ import de.mephisto.vpin.server.frontend.*;
 import de.mephisto.vpin.server.games.*;
 import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.notifications.NotificationService;
-import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.util.ServerMessages;
@@ -32,7 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
-public class DefaultTableAndFrontendStatusChangeListenerImpl implements InitializingBean, TableStatusChangeListener, FrontendStatusChangeListener, PreferenceChangedListener {
+public class DefaultTableAndFrontendStatusChangeListenerImpl implements InitializingBean, TableStatusChangeListener, FrontendStatusChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(DefaultTableAndFrontendStatusChangeListenerImpl.class);
   public static final int EXIT_DELAY = 6000;
 
@@ -62,8 +61,6 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
 
   @Autowired
   private NotificationService notificationService;
-
-  private NotificationSettings notificationSettings;
 
   @Override
   public void tableLaunched(TableStatusChangedEvent event) {
@@ -152,7 +149,7 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
     }
 
     highscoreService.scanScore(game, EventOrigin.TABLE_EXIT_EVENT);
-    if (notificationSettings.isHighscoreCheckedNotification() && game.isVpxGame()) {
+    if (game.isVpxGame() && notificationService.isEnabled(NotificationSettings::isHighscoreCheckedNotification)) {
       File wheelImage = frontendService.getWheelImage(game);
       Notification notification = NotificationFactory.createNotification(wheelImage, game.getGameDisplayName(), ServerMessages.get("notification.highscore.scan_finished", ServerMessages.resolveLocalLocale()));
       notificationService.showNotification(notification);
@@ -184,19 +181,9 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
   }
 
   @Override
-  public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
-    if (propertyName.equals(PreferenceNames.NOTIFICATION_SETTINGS)) {
-      notificationSettings = preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-    }
-  }
-
-  @Override
   public void afterPropertiesSet() throws Exception {
     frontendStatusService.addTableStatusChangeListener(this);
     frontendStatusService.addFrontendStatusChangeListener(this);
-
-    preferencesService.addChangeListener(this);
-    preferenceChanged(PreferenceNames.NOTIFICATION_SETTINGS, null, null);
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
   }
 }

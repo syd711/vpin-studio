@@ -157,6 +157,9 @@ public class Preferences {
   @Column(name = "discordBotCommandsEnabled", nullable = false, columnDefinition = "boolean default true")
   private boolean discordBotCommandsEnabled;
 
+  @Column(name = "discordBotActivityEnabled", nullable = false, columnDefinition = "boolean default true")
+  private boolean discordBotActivityEnabled = true;
+
   public String getDiscordClientSettings() {
     return discordClientSettings;
   }
@@ -435,6 +438,14 @@ public class Preferences {
 
   public void setDiscordBotCommandsEnabled(boolean discordBotCommandsEnabled) {
     this.discordBotCommandsEnabled = discordBotCommandsEnabled;
+  }
+
+  public boolean isDiscordBotActivityEnabled() {
+    return discordBotActivityEnabled;
+  }
+
+  public void setDiscordBotActivityEnabled(boolean discordBotActivityEnabled) {
+    this.discordBotActivityEnabled = discordBotActivityEnabled;
   }
 
   public boolean getPinemhiAutoStartEnabled() {

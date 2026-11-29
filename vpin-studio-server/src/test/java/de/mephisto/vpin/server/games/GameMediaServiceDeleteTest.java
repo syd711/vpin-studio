@@ -97,6 +97,9 @@ public class GameMediaServiceDeleteTest {
   @Spy
   private VPinMameService vPinMameService = new VPinMameService();
 
+  @Mock
+  private de.mephisto.vpin.server.vr.VRService vrService;
+
   @InjectMocks
   private GameMediaService service;
 

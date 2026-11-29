@@ -27,6 +27,7 @@ import de.mephisto.vpin.server.util.WindowsUtil;
 import de.mephisto.vpin.server.vpx.VPXService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import de.mephisto.vpin.server.vr.VRService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -90,6 +91,9 @@ public class GamesResource {
 
   @Autowired
   private GameFileInfoService gameFileInfoService;
+
+  @Autowired
+  private VRService vrService;
 
   @GetMapping
   public List<Game> getGames() {
@@ -173,6 +177,10 @@ public class GamesResource {
         SLOG.initLog(game.getId());
         //the frontend is not involved in this launch, so let the listeners prepare the table directly
         frontendStatusService.notifyTableLaunching(game);
+        if (vrService.isVRModeActive()) {
+          //the VR launch script is a frontend script, the Studio starts the VPX executable directly
+          LOG.warn("VR mode is active: \"{}\" is launched with the VR config files and the VR ini of the table, but without the VR launch script of the emulator.", game.getGameDisplayName());
+        }
         if (vpxService.play(game, altExe, option)) {
           gameStatusService.setActiveStatus(id);
           //the camera mode is no actual play
@@ -339,7 +347,9 @@ public class GamesResource {
 
   @PostMapping("/save")
   public Game save(@RequestBody Game game) throws Exception {
-    return gameService.save(game);
+    Game saved = gameService.save(game);
+    gameLifecycleService.notifyGameEdited(game.getId());
+    return saved;
   }
 
   @PostMapping("/match")

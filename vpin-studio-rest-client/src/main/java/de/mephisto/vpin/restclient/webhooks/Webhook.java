@@ -12,13 +12,38 @@ public class Webhook {
   private List<WebhookEventType> subscribe = new ArrayList<>(Arrays.asList(WebhookEventType.create, WebhookEventType.update, WebhookEventType.delete));
   @Secret
   private Map<String, Object> parameters = new HashMap<>();
+  /**
+   * Additional HTTP headers sent with every call of this hook, e.g. "Authorization".
+   */
+  @Secret
+  private Map<String, String> headers = new LinkedHashMap<>();
+  /**
+   * The HTTP method of "update" events. "create" events are always sent as POST, "delete" events as DELETE.
+   */
+  private WebhookHttpMethod updateMethod = WebhookHttpMethod.PUT;
 
   public Map<String, Object> getParameters() {
     return parameters;
   }
 
   public void setParameters(Map<String, Object> parameters) {
-    this.parameters = parameters;
+    this.parameters = parameters != null ? parameters : new HashMap<>();
+  }
+
+  public Map<String, String> getHeaders() {
+    return headers;
+  }
+
+  public void setHeaders(Map<String, String> headers) {
+    this.headers = headers != null ? headers : new LinkedHashMap<>();
+  }
+
+  public WebhookHttpMethod getUpdateMethod() {
+    return updateMethod;
+  }
+
+  public void setUpdateMethod(WebhookHttpMethod updateMethod) {
+    this.updateMethod = updateMethod != null ? updateMethod : WebhookHttpMethod.PUT;
   }
 
   public String getEndpoint() {
@@ -34,35 +59,70 @@ public class Webhook {
   }
 
   public void setSubscribe(List<WebhookEventType> subscribe) {
-    this.subscribe = subscribe;
+    this.subscribe = subscribe != null ? subscribe : new ArrayList<>();
+  }
+
+  public boolean isSubscribed(WebhookEventType eventType) {
+    return subscribe != null && subscribe.contains(eventType);
   }
 
   public String toParameterString() {
+    return toKeyValueString(parameters);
+  }
+
+  public void applyParameterString(String text) {
+    parameters.clear();
+    parameters.putAll(parseKeyValueString(text));
+  }
+
+  public String toHeaderString() {
+    return toKeyValueString(headers);
+  }
+
+  public void applyHeaderString(String text) {
+    headers.clear();
+    headers.putAll(parseKeyValueString(text));
+  }
+
+  public Webhook copy() {
+    Webhook copy = new Webhook();
+    copy.setEndpoint(endpoint);
+    copy.setSubscribe(new ArrayList<>(subscribe));
+    copy.setParameters(new HashMap<>(parameters));
+    copy.setHeaders(new LinkedHashMap<>(headers));
+    copy.setUpdateMethod(updateMethod);
+    return copy;
+  }
+
+  private static String toKeyValueString(Map<String, ?> values) {
     StringBuilder builder = new StringBuilder();
-    Set<Map.Entry<String, Object>> entries = parameters.entrySet();
-    for (Map.Entry<String, Object> entry : entries) {
-      String key = entry.getKey();
-      Object value = entry.getValue();
-      builder.append(key);
+    for (Map.Entry<String, ?> entry : values.entrySet()) {
+      builder.append(entry.getKey());
       builder.append("=");
-      builder.append(value);
+      builder.append(entry.getValue());
       builder.append(";");
     }
     return builder.toString();
   }
 
-  public void applyParameterString(String text) {
-    parameters.clear();
+  /**
+   * Parses "key=value;key=value". Only the first "=" separates key and value, so values may contain "="
+   * (e.g. base64 tokens).
+   */
+  static Map<String, String> parseKeyValueString(String text) {
+    Map<String, String> result = new LinkedHashMap<>();
     if (!StringUtils.isEmpty(text)) {
-      String[] prms = text.split(";");
-      for (String paramString : prms) {
-        if (!StringUtils.isEmpty(paramString) && paramString.contains("=")) {
-          String[] split = paramString.split("=");
-          if (split.length == 2) {
-            parameters.put(split[0], split[1]);
+      for (String entry : text.split(";")) {
+        int index = entry.indexOf('=');
+        if (index > 0) {
+          String key = entry.substring(0, index).trim();
+          String value = entry.substring(index + 1).trim();
+          if (!key.isEmpty()) {
+            result.put(key, value);
           }
         }
       }
     }
+    return result;
   }
 }

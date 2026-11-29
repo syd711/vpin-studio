@@ -140,6 +140,8 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
   @FXML
   private void onVrToggle() {
     boolean b = client.getVRService().toggleVR();
+    //the server decides, e.g. the VR mode may have been toggled on the cabinet in the meantime
+    vrModeButton.setSelected(b);
     refreshVrState();
     EventManager.getInstance().notifyVRModeEnabled(b);
   }
@@ -521,6 +523,7 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
       VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
       vrModeButton.setVisible(vrSettings.isEnabled());
       vrModeButton.setSelected(vrSettings.isVrEnabled());
+      refreshVrState();
     }
     else if (key.equals(PreferenceNames.DOF_SETTINGS)) {
       DOFSettings settings = client.getDofService().getSettings();

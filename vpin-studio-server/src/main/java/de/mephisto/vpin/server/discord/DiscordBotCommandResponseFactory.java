@@ -60,7 +60,7 @@ public class DiscordBotCommandResponseFactory {
   }
 
   public static String createActiveCompetitionMessage(Competition competition, Game game, ScoreSummary summary) {
-    String cType = "offline";
+    String cType = competition.getType() != null ? competition.getType().toLowerCase() : "offline";
     DateTimeFormatter formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM);
     String format = String.format(COMPETITION_ACTIVE_TEMPLATE, competition.getName(),
         cType,
@@ -79,7 +79,7 @@ public class DiscordBotCommandResponseFactory {
     }
 
     if (scores.isEmpty()) {
-      msgBuilder.append("No scores have been record yet.\n");
+      msgBuilder.append("No scores have been recorded yet.\n");
     }
     msgBuilder.append("------------------------------------------------------```");
     return msgBuilder.toString();

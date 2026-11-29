@@ -94,22 +94,27 @@
                               <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                               <RowConstraints vgrow="SOMETIMES" />
                               <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                              <RowConstraints vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                           </rowConstraints>
                            <children>
                               <Label prefHeight="20.0" styleClass="preference-label" text="%pref.discord_bot.default_server" wrapText="true" />
+                              <ComboBox fx:id="serverCombo" prefHeight="30.0" prefWidth="240.0" GridPane.columnIndex="1" />
+                              <Label styleClass="preference-description" text="%pref.discord_bot.only_servers_with_your_bot_are_shown_here" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                               <Label prefHeight="20.0" styleClass="preference-label" text="%pref.discord_bot.default_textchannel" wrapText="true" GridPane.rowIndex="2" />
                               <ComboBox fx:id="channelCombo" prefHeight="30.0" prefWidth="240.0" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                              <ComboBox fx:id="serverCombo" prefHeight="30.0" prefWidth="240.0" GridPane.columnIndex="1" />
-                              <Button fx:id="validateBtn" mnemonicParsing="false" onAction="#onValidate" text="%pref.discord_bot.validate_settings" GridPane.columnIndex="1" GridPane.rowIndex="6" styleClass="sm-button">
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-bold" iconSize="18" />
-                                 </graphic>
-                              </Button>
-                              <Label styleClass="preference-description" text="%pref.discord_bot.only_servers_with_your_bot_are_shown_here" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                               <Label styleClass="preference-description" text="%pref.discord_bot.this_channel_will_be_used_for_all_highscore" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" />
                               <Label prefHeight="20.0" styleClass="preference-label" text="%pref.discord_bot.table_updates_channel" wrapText="true" GridPane.rowIndex="4" />
                               <ComboBox fx:id="tableUpdatesCombo" prefHeight="30.0" prefWidth="240.0" GridPane.columnIndex="1" GridPane.rowIndex="4" />
                               <Label styleClass="preference-description" text="%pref.discord_bot.this_channel_will_be_used_for_table_updates" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                              <Label prefHeight="20.0" styleClass="preference-label" text="%pref.discord_bot.show_active_table" wrapText="true" GridPane.rowIndex="6" />
+                              <CheckBox fx:id="activityEnabledCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="1" GridPane.rowIndex="6" />
+                              <Label styleClass="preference-description" text="%pref.discord_bot.show_active_table_description" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="7" />
+                              <Button fx:id="validateBtn" mnemonicParsing="false" onAction="#onValidate" text="%pref.discord_bot.validate_settings" GridPane.columnIndex="1" GridPane.rowIndex="8" styleClass="sm-button">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-bold" iconSize="18" />
+                                 </graphic>
+                              </Button>
                            </children>
                            <VBox.margin>
                               <Insets top="12.0" />

@@ -62,8 +62,7 @@ public class CompetitionNotificationsListener implements CompetitionChangeListen
   }
 
   private boolean isEnabled() {
-    NotificationSettings notificationSettings = preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-    return notificationSettings.isCompetitionNotification();
+    return notificationService.isEnabled(NotificationSettings::isCompetitionNotification);
   }
 
   @Override

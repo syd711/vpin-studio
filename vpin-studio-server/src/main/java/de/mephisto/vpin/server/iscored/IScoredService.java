@@ -44,7 +44,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-import static de.mephisto.vpin.server.VPinStudioServer.Features;
 
 @Service
 public class IScoredService implements PreferenceChangedListener, InitializingBean, DisposableBean {
@@ -64,8 +63,6 @@ public class IScoredService implements PreferenceChangedListener, InitializingBe
 
   @Autowired
   private IScoredCompetitionSynchronizer iScoredCompetitionSynchronizer;
-
-  private NotificationSettings notificationSettings;
 
   private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
     Thread thread = new Thread(r, "iScored Sync Scheduler");
@@ -120,13 +117,15 @@ public class IScoredService implements PreferenceChangedListener, InitializingBe
       IScoredResult result = IScored.submitScore(gameRoom, iScoredGame, playerName, newScore.getPlayerInitials(), newScore.getScore());
       SLOG.info(result.toString());
 
-      if (Features.NOTIFICATIONS_ENABLED && result.isSent() && notificationSettings.isIscoredNotification()) {
+      if (result.isSent() && notificationService.isEnabled(NotificationSettings::isIscoredNotification)) {
         Game game = gameService.getGame(newScore.getGameId());
-        File wheelImage = gameService.getWheelImage(game);
-        Notification notification = NotificationFactory.createNotification(wheelImage,
-            game.getGameDisplayName(), ServerMessages.get("notification.iscored.posted", ServerMessages.resolveLocalLocale()),
-            newScore.getPosition() + ". " + newScore.getPlayerInitials() + "\t" + newScore.getScore());
-        notificationService.showNotification(notification);
+        if (game != null) {
+          File wheelImage = gameService.getWheelImage(game);
+          Notification notification = NotificationFactory.createNotification(wheelImage,
+              game.getGameDisplayName(), ServerMessages.get("notification.iscored.posted", ServerMessages.resolveLocalLocale()),
+              newScore.getPosition() + ". " + newScore.getPlayerInitials() + "\t" + newScore.getFormattedScore());
+          notificationService.showNotification(notification);
+        }
       }
     }
     else {
@@ -137,10 +136,7 @@ public class IScoredService implements PreferenceChangedListener, InitializingBe
 
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
-    if (propertyName.equals(PreferenceNames.NOTIFICATION_SETTINGS)) {
-      notificationSettings = preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-    }
-    else if (propertyName.equals(PreferenceNames.ISCORED_SETTINGS)) {
+    if (propertyName.equals(PreferenceNames.ISCORED_SETTINGS)) {
       rescheduleSynchronization();
     }
   }
@@ -210,7 +206,6 @@ public class IScoredService implements PreferenceChangedListener, InitializingBe
   @Override
   public void afterPropertiesSet() throws Exception {
     preferencesService.addChangeListener(this);
-    preferenceChanged(PreferenceNames.NOTIFICATION_SETTINGS, null, null);
     rescheduleSynchronization();
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
   }

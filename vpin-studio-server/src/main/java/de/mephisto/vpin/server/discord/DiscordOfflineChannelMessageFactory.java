@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 public class DiscordOfflineChannelMessageFactory {
   private static final String COMPETITION_FINISHED_TEMPLATE =
@@ -59,31 +60,35 @@ public class DiscordOfflineChannelMessageFactory {
     return msg;
   }
 
-  public static String createCompetitionHighscoreCreatedMessage(@NonNull HighscoreParsingService highscoreParsingService, @NonNull Competition competition, @NonNull HighscoreChangeEvent event, @Nullable String raw) {
+  /**
+   * The message for a new highscore of a competition table, with the current competition standings
+   * (only the scores made during the competition, the same ones the winner is determined from).
+   */
+  public static String createCompetitionHighscoreCreatedMessage(@NonNull Competition competition, @NonNull HighscoreChangeEvent event, @NonNull List<Score> standings) {
     Game game = event.getGame();
     Score newScore = event.getNewScore();
     Score oldScore = event.getOldScore();
 
-    String newName = newScore.getPlayerInitials();
-    if (newScore.getPlayer() != null) {
-      Player player = newScore.getPlayer();
-      newName = newScore.getPlayer().getName();
-      if (PlayerDomain.DISCORD.name().equals(player.getDomain())) {
-        newName = "<@" + player.getId() + ">";
-      }
-    }
-
     String template = "**%s created a new highscore for \"%s\"**.\nCompetition: \"%s\"\n```%s```\n";
-    String msg = String.format(template, newName, game.getGameDisplayName(), competition.getName(), newScore);
+    String msg = String.format(template, getPlayerName(newScore), game.getGameDisplayName(), competition.getName(), newScore);
     msg = msg + getBeatenMessage(oldScore, newScore);
 
-    if (!StringUtils.isEmpty(raw)) {
-      List<Score> scores = highscoreParsingService.parseScores(Instant.now(), raw, game, -1);
-      String highscoreList = DiscordChannelMessageFactory.createHighscoreList(scores, -1);
-      msg = msg + "\nHere is the current highscore:\n" + highscoreList;
+    if (!standings.isEmpty()) {
+      msg = msg + "\nHere are the current competition standings:\n" + DiscordChannelMessageFactory.createHighscoreList(standings, -1);
     }
-
     return msg;
+  }
+
+  private static String getPlayerName(@NonNull Score score) {
+    String name = score.getPlayerInitials();
+    Player player = score.getPlayer();
+    if (player != null) {
+      name = player.getName();
+      if (PlayerDomain.DISCORD.name().equals(player.getDomain())) {
+        name = "<@" + player.getId() + ">";
+      }
+    }
+    return name;
   }
 
 
@@ -101,28 +106,32 @@ public class DiscordOfflineChannelMessageFactory {
   }
 
   public static String getBeatenMessage(Score oldScore, Score newScore) {
-    String oldName = oldScore.getPlayerInitials();
-    if (oldScore.getPlayer() != null) {
-      Player player = oldScore.getPlayer();
-      oldName = oldScore.getPlayer().getName();
-      if (PlayerDomain.DISCORD.name().equals(player.getDomain())) {
-        oldName = "<@" + player.getId() + ">";
-      }
-    }
-
     if (oldScore.isSkipped()) {
       return "";
     }
 
+    String oldName = getPlayerName(oldScore);
     if (StringUtils.isEmpty(oldName)) {
-      return "The previous highscore of " + oldScore.getScore() + " has been beaten.";
+      return "The previous highscore of " + oldScore.getFormattedScore() + " has been beaten.";
     }
 
-    if (newScore.getPlayerInitials().equals(oldScore.getPlayerInitials())) {
+    if (isSamePlayer(oldScore, newScore)) {
       return "The player has beaten their own highscore.";
     }
 
     String beatenMessageTemplate = "%s, your highscore of %s points has been beaten.";
     return String.format(beatenMessageTemplate, oldName, oldScore.getFormattedScore());
+  }
+
+  /**
+   * Placeholder initials like "???" or "" don't identify a player.
+   */
+  private static boolean isSamePlayer(Score oldScore, Score newScore) {
+    if (oldScore.getPlayer() != null && newScore.getPlayer() != null) {
+      return Objects.equals(oldScore.getPlayer().getId(), newScore.getPlayer().getId())
+          && StringUtils.equals(oldScore.getPlayer().getDomain(), newScore.getPlayer().getDomain());
+    }
+    String initials = StringUtils.trimToEmpty(newScore.getPlayerInitials());
+    return StringUtils.isAlphanumeric(initials) && initials.equalsIgnoreCase(StringUtils.trimToEmpty(oldScore.getPlayerInitials()));
   }
 }

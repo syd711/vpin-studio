@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.preferences;
 
+import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.server.util.UploadUtil;
 import org.slf4j.Logger;
@@ -29,7 +30,22 @@ public class PreferenceResource {
     if (preferenceValue == null) {
       return new PreferenceEntry(key, null);
     }
+    if (PreferenceNames.DISCORD_BOT_TOKEN.equals(key)) {
+      return new PreferenceEntry(key, maskSecret(String.valueOf(preferenceValue)));
+    }
     return new PreferenceEntry(key, String.valueOf(preferenceValue));
+  }
+
+  /**
+   * Secrets are only written by clients, never read back in clear text: only the last characters are returned,
+   * so the UI can show which token is set.
+   */
+  static String maskSecret(String value) {
+    if (value == null || value.isEmpty()) {
+      return value;
+    }
+    int visible = Math.min(4, value.length() / 4);
+    return "••••••" + value.substring(value.length() - visible);
   }
 
   @GetMapping("/json/{key}")

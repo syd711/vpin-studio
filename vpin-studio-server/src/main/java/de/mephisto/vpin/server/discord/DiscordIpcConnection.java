@@ -68,7 +68,7 @@ class DiscordIpcConnection implements Closeable {
         LOG.warn("Discord IPC handshake on \"{}\" failed: {}", pipeName, e.getMessage());
       }
     }
-    throw new IOException("No Discord IPC pipe found, is the Discord client running?");
+    throw new IOException("No Discord IPC pipe found, is the Discord client running in the same Windows user session as the VPin Studio Server?");
   }
 
   /**

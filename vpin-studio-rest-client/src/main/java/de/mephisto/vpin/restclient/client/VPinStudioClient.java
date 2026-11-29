@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.assets.AssetServiceClient;
 import de.mephisto.vpin.restclient.assets.TableAssetSourcesServiceClient;
 import de.mephisto.vpin.restclient.backups.BackupServiceClient;
 import de.mephisto.vpin.restclient.iscored.IScoredServiceClient;
+import de.mephisto.vpin.restclient.webhooks.WebhooksServiceClient;
 import de.mephisto.vpin.restclient.cards.CardData;
 import de.mephisto.vpin.restclient.cards.CardTemplate;
 import de.mephisto.vpin.restclient.cards.HighscoreCardTemplatesServiceClient;
@@ -101,6 +102,7 @@ public class VPinStudioClient {
   private final HooksServiceClient hooksServiceClient;
   private final IniServiceClient iniServiceClient;
   private final IScoredServiceClient iScoredServiceClient;
+  private final WebhooksServiceClient webhooksServiceClient;
   private final ImageCache imageCache;
   private final JobsServiceClient jobsServiceClient;
   private final VPinMameServiceClient vPinMameServiceClient;
@@ -162,6 +164,7 @@ public class VPinStudioClient {
     this.imageCache = new ImageCache(this);
     this.iniServiceClient = new IniServiceClient(this);
     this.iScoredServiceClient = new IScoredServiceClient(this);
+    this.webhooksServiceClient = new WebhooksServiceClient(this);
     this.jobsServiceClient = new JobsServiceClient(this);
     this.vPinMameServiceClient = new VPinMameServiceClient(this);
     this.maniaServiceClient = new ManiaServiceClient(this);
@@ -198,6 +201,10 @@ public class VPinStudioClient {
 
   public IScoredServiceClient getiScoredService() {
     return iScoredServiceClient;
+  }
+
+  public WebhooksServiceClient getWebhooksService() {
+    return webhooksServiceClient;
   }
 
   public VRServiceClient getVRService() {

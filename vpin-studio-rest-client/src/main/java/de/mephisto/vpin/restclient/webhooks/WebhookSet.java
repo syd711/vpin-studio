@@ -94,6 +94,39 @@ public class WebhookSet {
     this.name = name;
   }
 
+  /**
+   * A deep copy, used by editors so that a cancelled edit does not change the original.
+   */
+  public WebhookSet copy() {
+    WebhookSet copy = new WebhookSet();
+    copy.setUuid(uuid);
+    copy.setName(name);
+    copy.setEnabled(enabled);
+    copy.setScores(scores.copy());
+    copy.setGames(games.copy());
+    copy.setPlayers(players.copy());
+    copy.setPause(pause.copy());
+    copy.setUnpause(unpause.copy());
+    copy.setLaunch(launch.copy());
+    copy.setExit(exit.copy());
+    return copy;
+  }
+
+  /**
+   * The webhook of the given type.
+   */
+  public Webhook getWebhook(WebhookType type) {
+    return switch (type) {
+      case game -> games;
+      case score -> scores;
+      case player -> players;
+      case pause -> pause;
+      case unpause -> unpause;
+      case launch -> launch;
+      case exit -> exit;
+    };
+  }
+
   @Override
   public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;

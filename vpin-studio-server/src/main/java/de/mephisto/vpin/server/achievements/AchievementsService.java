@@ -479,6 +479,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
    */
   private synchronized void evaluateLive(@NonNull LiveTable table, @NonNull LiveRound round, @NonNull NvramSnapshot audits, long durationSec) {
     String rom = table.session.rom();
+    List<PlayerNotice> notices = new ArrayList<>();
     for (Player player : getTrackedPlayers()) {
       long playerId = player.getId();
       List<AchievementUnlock> unlocks = unlockRepository.findByPlayerId(playerId);
@@ -494,8 +495,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       unlockRepository.saveAll(created);
       round.liveUnlocks.computeIfAbsent(playerId, p -> new ArrayList<>()).addAll(created);
       LOG.info("Achievements: {} ({}) unlocked {} achievement(s) on {} during the game", player.getName(), player.getInitials(), created.size(), rom);
-      notifyPlayer(table.game, player, created, Collections.emptyList(), null);
+      notices.add(new PlayerNotice(player, created, Collections.emptyList(), null));
     }
+    notifyPlayers(table.game, notices);
   }
 
   private RuleEvaluator.Input input(String rom, NvramSnapshot start, NvramSnapshot end, long durationSec, boolean multiplayer) {
@@ -672,6 +674,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     Map<String, Integer> playerUnlocks = new LinkedHashMap<>();
     Set<Long> changed = new HashSet<>();
     Map<String, Long> sessionDeltas = Collections.emptyMap();
+    List<PlayerNotice> notices = new ArrayList<>();
 
     for (Player player : players) {
       long playerId = player.getId();
@@ -737,8 +740,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
           liveIds.isEmpty() ? "" : " (+" + liveIds.size() + " during the game)", multiplayer ? " (multiplayer game)" : "");
 
       int levelAfter = LevelCalculator.compute(uniqueTitles(all)).level;
-      notifyPlayer(game, player, created, newBadges, levelAfter > levelBefore ? LevelCalculator.compute(uniqueTitles(all)) : null);
+      notices.add(new PlayerNotice(player, created, newBadges, levelAfter > levelBefore ? LevelCalculator.compute(uniqueTitles(all)) : null));
     }
+    notifyPlayers(game, notices);
 
     session.setDeltas(AchievementStateStore.write(sessionDeltas));
     session.setPlayerUnlocks(AchievementStateStore.write(playerUnlocks));
@@ -856,42 +860,99 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
 
   //------------------------------------------- Notifications ---------------------------------------------------------
 
-  private void notifyPlayer(@Nullable Game game, Player player, List<AchievementUnlock> created, List<BadgeInfo> newBadges, @Nullable LevelInfo levelUp) {
+  /**
+   * What a player reached in one evaluation, collected for {@link #notifyPlayers(Game, List)}.
+   */
+  record PlayerNotice(Player player, List<AchievementUnlock> created, List<BadgeInfo> newBadges, @Nullable LevelInfo levelUp) {
+    boolean isEmpty() {
+      return created.isEmpty() && newBadges.isEmpty() && levelUp == null;
+    }
+  }
+
+  /**
+   * Shows the notifications of one evaluation. Every game is credited to all tracked players, so the notices are
+   * combined: one notification for the unlocks, one per new badge and one for the level-ups, each naming all
+   * players it applies to.
+   */
+  void notifyPlayers(@Nullable Game game, @NonNull List<PlayerNotice> notices) {
     try {
-      NotificationSettings notificationSettings = preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-      if (notificationSettings != null && !notificationSettings.isAchievementsNotification()) {
+      List<PlayerNotice> relevant = notices.stream().filter(n -> !n.isEmpty()).toList();
+      if (relevant.isEmpty() || !notificationService.isEnabled(NotificationSettings::isAchievementsNotification)) {
         return;
       }
       // shown on the cabinet, so always in the local UI language
       Locale locale = ServerMessages.resolveLocalLocale();
       File wheel = game != null ? frontendService.getWheelImage(game) : null;
       String gameName = game != null ? game.getGameDisplayName() : "";
-      String who = player.getName() != null ? player.getName() : player.getInitials();
-      if (!created.isEmpty()) {
-        String first = AchievementKeys.displayTitle(created.get(0).getTitle(), created.get(0).getRom());
-        String text = created.size() == 1 ? first : ServerMessages.get("achievements.notification.more", locale, first, created.size() - 1);
-        String title = created.size() == 1
+
+      // unlocks: the players are usually credited with the same achievements
+      List<String> unlockers = new ArrayList<>();
+      Map<String, AchievementUnlock> unlocked = new LinkedHashMap<>();
+      for (PlayerNotice notice : relevant) {
+        if (!notice.created().isEmpty()) {
+          unlockers.add(displayName(notice.player()));
+          for (AchievementUnlock u : notice.created()) {
+            unlocked.putIfAbsent(u.getTitle().strip(), u);
+          }
+        }
+      }
+      if (!unlocked.isEmpty()) {
+        String who = String.join(", ", unlockers);
+        AchievementUnlock firstUnlock = unlocked.values().iterator().next();
+        String first = AchievementKeys.displayTitle(firstUnlock.getTitle(), firstUnlock.getRom());
+        String text = unlocked.size() == 1 ? first : ServerMessages.get("achievements.notification.more", locale, first, unlocked.size() - 1);
+        String title = unlocked.size() == 1
             ? ServerMessages.get("achievements.notification.unlocked_one", locale, who)
-            : ServerMessages.get("achievements.notification.unlocked_many", locale, who, created.size());
+            : ServerMessages.get("achievements.notification.unlocked_many", locale, who, unlocked.size());
         notificationService.showNotification(NotificationFactory.createNotification(wheel, gameName, "🏆 " + title, text));
       }
-      for (BadgeInfo badge : newBadges) {
+
+      // badges: one notification per badge, naming everybody who earned it
+      Map<String, BadgeInfo> badges = new LinkedHashMap<>();
+      Map<String, List<String>> badgeOwners = new LinkedHashMap<>();
+      for (PlayerNotice notice : relevant) {
+        for (BadgeInfo badge : notice.newBadges()) {
+          badges.putIfAbsent(badge.id, badge);
+          badgeOwners.computeIfAbsent(badge.id, id -> new ArrayList<>()).add(displayName(notice.player()));
+        }
+      }
+      for (BadgeInfo badge : badges.values()) {
+        String who = String.join(", ", badgeOwners.get(badge.id));
         Notification n = NotificationFactory.createNotification(null, gameName,
             "🏅 " + ServerMessages.get("achievements.notification.badge", locale, who), badgeName(badge, locale));
         String category = badge.category;
         n.setGraphic(() -> BadgeMedal.create(category, true, BADGE_NOTIFICATION_SIZE));
         notificationService.showNotification(n);
       }
-      if (levelUp != null) {
+
+      // level-ups: one notification for all players
+      List<String> levelers = new ArrayList<>();
+      List<String> levels = new ArrayList<>();
+      for (PlayerNotice notice : relevant) {
+        if (notice.levelUp() != null) {
+          levelers.add(displayName(notice.player()));
+          levels.add(ServerMessages.get("achievements.notification.level", locale, notice.levelUp().level, notice.levelUp().name));
+        }
+      }
+      if (levelers.size() > 1) {
+        for (int i = 0; i < levels.size(); i++) {
+          levels.set(i, levelers.get(i) + ": " + levels.get(i));
+        }
+      }
+      if (!levelers.isEmpty()) {
         Notification n = NotificationFactory.createNotification(wheel, gameName,
-            "⭐ " + ServerMessages.get("achievements.notification.level_up", locale, who),
-            ServerMessages.get("achievements.notification.level", locale, levelUp.level, levelUp.name));
+            "⭐ " + ServerMessages.get("achievements.notification.level_up", locale, String.join(", ", levelers)),
+            String.join(" · ", levels));
         notificationService.showNotification(n);
       }
     }
     catch (Exception e) {
       LOG.warn("Achievements: failed to show notification: {}", e.getMessage());
     }
+  }
+
+  private static String displayName(@NonNull Player player) {
+    return player.getName() != null ? player.getName() : player.getInitials();
   }
 
   /**

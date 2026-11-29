@@ -272,7 +272,12 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     if (vrStartScriptController != null) {
       vrStartScriptController.applyValues();
       if (emu.isVpxEmulator() && vrStartScriptController.getScript().isPresent()) {
-        client.getVRService().saveVrEmulatorLaunchScript(emu.getId(), vrStartScriptController.getScript().get());
+        GameEmulatorScript vrScript = vrStartScriptController.getScript().get();
+        client.getVRService().saveVrEmulatorLaunchScript(emu.getId(), vrScript);
+        //while the VR mode is active, the VR launch script is the active launch script of the emulator
+        if (isVRModeActive()) {
+          emu.setLaunchScript(vrScript);
+        }
       }
     }
 
@@ -533,6 +538,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     saveBtn.setDisable(empty);
 
     boolean vrEnabled = false;
+    boolean vrModeActive = false;
     if (model.isPresent()) {
       GameEmulatorRepresentation emu = model.get();
 
@@ -593,6 +599,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
         client.getPreferenceService().clearCache(PreferenceNames.VR_SETTINGS);
         VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
         vrEnabled = vrSettings.isEnabled();
+        vrModeActive = vrSettings.isEnabled() && vrSettings.isVrEnabled();
 
         if (vrStartScriptController != null) {
           GameEmulatorScript vrLaunchScript = client.getVRService().getVrLaunchScript(emu.getId());
@@ -604,7 +611,9 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     if (startScriptController != null) {
       startScriptController.setData(model, model.map(GameEmulatorRepresentation::getLaunchScript));
       startScriptTab.setDisable(empty);
-      startScriptController.setDisabled(empty);
+      //the desktop launch script is restored when the VR mode is left, changes would be lost
+      startScriptController.setDisabled(empty || vrModeActive);
+      startScriptTab.setTooltip(vrModeActive ? new Tooltip(Messages.get("components.emulators.start_script_vr_active")) : null);
     }
     if (vrStartScriptController != null) {
       vrStartScriptTab.setDisable(empty || !vrEnabled);
@@ -692,6 +701,11 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
     client.getPreferenceService().addListener(this);
     EventManager.getInstance().addListener(this);
+  }
+
+  private boolean isVRModeActive() {
+    VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+    return vrSettings.isEnabled() && vrSettings.isVrEnabled();
   }
 
   @Override

@@ -67,6 +67,7 @@ public interface PreferenceNames {
   String DISCORD_UPDATES_CHANNEL_ID = "discordUpdatesChannelId";
   String DISCORD_BOT_ALLOW_LIST = "discordBotAllowList";
   String DISCORD_BOT_COMMANDS_ENABLED = "discordBotCommandsEnabled";
+  String DISCORD_BOT_ACTIVITY_ENABLED = "discordBotActivityEnabled";
   String DISCORD_CLIENT_SETTINGS = "discordClientSettings";
   String MANIA_SETTINGS = "maniaSettings";
   String TAGGING_SETTINGS = "taggingSettings";

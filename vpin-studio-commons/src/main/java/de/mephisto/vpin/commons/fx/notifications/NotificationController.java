@@ -1,8 +1,5 @@
 package de.mephisto.vpin.commons.fx.notifications;
 
-import de.mephisto.vpin.commons.fx.ServerFX;
-import de.mephisto.vpin.restclient.PreferenceNames;
-import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -94,7 +91,7 @@ public class NotificationController implements Initializable {
     }
   }
 
-  public void setNotification(Notification notification) {
+  public void setNotification(Notification notification, MonitorInfo screen) {
     Image graphicImage = renderGraphic(notification);
     if (graphicImage != null) {
       logoImageView.setImage(graphicImage);
@@ -125,14 +122,6 @@ public class NotificationController implements Initializable {
     }
     else {
       title3.setText("");
-    }
-
-    NotificationSettings notificationSettings = ServerFX.client.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-    MonitorInfo screen = ServerFX.client.getSystemService().getScreenInfo(notificationSettings.getNotificationsScreenId());
-
-    if (screen == null) {
-      LOG.warn("The screen configured in notification settings does not exist, please adjust your settings... Took primary screen instead !");
-      screen = ServerFX.client.getSystemService().getScreenInfo(-1);
     }
 
     int padding = 0;

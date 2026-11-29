@@ -45,6 +45,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import de.mephisto.vpin.server.vr.VRService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
@@ -118,6 +120,10 @@ public class UniversalUploadService {
 
   @Autowired
   private FrontendService frontendService;
+
+  @Lazy
+  @Autowired
+  private VRService vrService;
 
   public UploadDescriptor process(@RequestBody UploadDescriptor uploadDescriptor) {
     Thread.currentThread().setName("Universal Upload Thread");
@@ -402,6 +408,11 @@ public class UniversalUploadService {
   private void copyGameFileAsset(File temporaryUploadDescriptorBundleFile, Game game, AssetType assetType, @Nullable UploadType uploadType, @Nullable String sourceFileName) throws IOException {
     String fileName = FilenameUtils.getBaseName(game.getGameFileName()) + "." + assetType.getExtension();
     File gameAssetFile = new File(game.getGameFile().getParentFile(), fileName);
+
+    if (AssetType.INI.equals(assetType)) {
+      //while the VR ini is swapped in, an uploaded desktop ini would end up as the VR ini
+      vrService.restoreTableIni(game);
+    }
 
     boolean isBackglass = false;
     if (AssetType.DIRECTB2S.equals(assetType) && game.getEmulator().isZenEmulator()) {

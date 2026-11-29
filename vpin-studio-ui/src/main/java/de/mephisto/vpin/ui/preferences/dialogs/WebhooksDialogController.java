@@ -1,13 +1,13 @@
 package de.mephisto.vpin.ui.preferences.dialogs;
 
 import de.mephisto.vpin.commons.fx.DialogController;
-import de.mephisto.vpin.restclient.webhooks.Webhook;
+import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.restclient.PreferenceNames;
+import de.mephisto.vpin.restclient.webhooks.WebhookDeliveryResult;
 import de.mephisto.vpin.restclient.webhooks.WebhookSet;
 import de.mephisto.vpin.restclient.webhooks.WebhookSettings;
 import de.mephisto.vpin.restclient.webhooks.WebhookType;
 import de.mephisto.vpin.ui.preferences.panels.WebhookConfigPanelController;
-import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -26,14 +26,9 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URL;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.ResourceBundle;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.*;
 
 import static de.mephisto.vpin.ui.Studio.client;
-import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class WebhooksDialogController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(WebhooksDialogController.class);
@@ -50,10 +45,12 @@ public class WebhooksDialogController implements Initializable, DialogController
   @FXML
   private TextField nameField;
 
-  private WebhookSettings webhookSettings;
+  /**
+   * The edited copy, the original set is only replaced on save.
+   */
   private WebhookSet webhookSet;
 
-  private List<WebhookConfigPanelController> webhookPanelsControllers = new ArrayList<>();
+  private final List<WebhookConfigPanelController> webhookPanelsControllers = new ArrayList<>();
 
   @FXML
   private void onCancelClick(ActionEvent e) {
@@ -63,13 +60,24 @@ public class WebhooksDialogController implements Initializable, DialogController
 
   @FXML
   private void onSaveClick(ActionEvent e) {
+    webhookSet.setName(nameField.getText().trim());
+    webhookSet.setEnabled(enabledCheckbox.isSelected());
     for (WebhookConfigPanelController webhookPanelsController : webhookPanelsControllers) {
       webhookPanelsController.applyValues();
     }
 
-    List<WebhookSet> collect = new ArrayList<>(webhookSettings.getSets().stream().filter(s -> !s.getUuid().equals(webhookSet.getUuid())).collect(Collectors.toList()));
-    collect.add(webhookSet);
-    webhookSettings.setSets(collect);
+    //re-read the stored settings so that changes made in the meantime (e.g. through the REST API) are kept
+    client.getPreferenceService().clearCache(PreferenceNames.WEBHOOK_SETTINGS);
+    WebhookSettings webhookSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.WEBHOOK_SETTINGS, WebhookSettings.class);
+    List<WebhookSet> sets = new ArrayList<>(webhookSettings.getSets());
+    int index = sets.indexOf(webhookSet);
+    if (index >= 0) {
+      sets.set(index, webhookSet);
+    }
+    else {
+      sets.add(webhookSet);
+    }
+    webhookSettings.setSets(sets);
     client.getPreferenceService().setJsonPreference(webhookSettings);
 
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
@@ -82,36 +90,47 @@ public class WebhooksDialogController implements Initializable, DialogController
   }
 
   public void setData(@NonNull WebhookSettings webhookSettings, @Nullable WebhookSet set) {
-    this.webhookSettings = webhookSettings;
-    webhookSet = set;
-    if (webhookSet == null) {
+    if (set == null) {
       webhookSet = new WebhookSet();
-      webhookSet.setUuid(UUID.randomUUID().toString());
       webhookSet.setName("Webhooks");
+    }
+    else {
+      webhookSet = set.copy();
+    }
+    if (StringUtils.isBlank(webhookSet.getUuid())) {
+      webhookSet.setUuid(UUID.randomUUID().toString());
     }
 
     nameField.setText(webhookSet.getName());
     enabledCheckbox.setSelected(webhookSet.isEnabled());
 
-    addWebhookPanel(webhookSet.getGames(), WebhookType.game);
-    addWebhookPanel(webhookSet.getScores(), WebhookType.score);
-    addWebhookPanel(webhookSet.getPlayers(), WebhookType.player);
-    addWebhookPanel(webhookSet.getPause(), WebhookType.pause);
-    addWebhookPanel(webhookSet.getUnpause(), WebhookType.unpause);
-    addWebhookPanel(webhookSet.getLaunch(), WebhookType.launch);
-    addWebhookPanel(webhookSet.getExit(), WebhookType.exit);
+    Map<WebhookType, WebhookDeliveryResult> lastResults = new HashMap<>();
+    try {
+      for (WebhookDeliveryResult result : client.getWebhooksService().getStatus()) {
+        if (Objects.equals(result.getSetUuid(), webhookSet.getUuid()) && result.getType() != null) {
+          lastResults.put(result.getType(), result);
+        }
+      }
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to read the webhook status: {}", e.getMessage());
+    }
 
-    saveBtn.setDisable(StringUtils.isEmpty(webhookSet.getName()));
+    for (WebhookType type : List.of(WebhookType.game, WebhookType.score, WebhookType.player, WebhookType.pause, WebhookType.unpause, WebhookType.launch, WebhookType.exit)) {
+      addWebhookPanel(type, lastResults.get(type));
+    }
+    validate();
   }
 
-  private void addWebhookPanel(Webhook webhook, WebhookType webhookType) {
+  private void addWebhookPanel(WebhookType webhookType, @Nullable WebhookDeliveryResult lastResult) {
     try {
       FXMLLoader loader = new FXMLLoader(WebhookConfigPanelController.class.getResource("webhook-config-panel.fxml"));
       loader.setResources(Messages.getBundle());
       Parent builtInRoot = loader.load();
       WebhookConfigPanelController controller = loader.getController();
       webhookPanelsControllers.add(controller);
-      controller.setData(webhook, webhookType);
+      controller.setData(webhookSet, webhookSet.getWebhook(webhookType), webhookType, lastResult);
+      controller.setValidationListener(this::validate);
       hookList.getChildren().add(builtInRoot);
     }
     catch (IOException e) {
@@ -119,21 +138,17 @@ public class WebhooksDialogController implements Initializable, DialogController
     }
   }
 
+  private void validate() {
+    boolean valid = !StringUtils.isBlank(nameField.getText()) && webhookPanelsControllers.stream().allMatch(WebhookConfigPanelController::isValid);
+    saveBtn.setDisable(!valid);
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     saveBtn.setDisable(true);
-    nameField.textProperty().addListener(new ChangeListener<String>() {
-      @Override
-      public void changed(ObservableValue<? extends String> observable, String oldValue, String newValue) {
-        webhookSet.setName(newValue);
-        saveBtn.setDisable(StringUtils.isEmpty(webhookSet.getName()));
-      }
-    });
-
-    enabledCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
-      @Override
-      public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
-        webhookSet.setEnabled(newValue);
+    nameField.textProperty().addListener((observable, oldValue, newValue) -> {
+      if (webhookSet != null) {
+        validate();
       }
     });
   }

@@ -10,6 +10,7 @@ import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.games.GameLifecycleService;
 import de.mephisto.vpin.server.games.GameMediaService;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.playlists.Playlist;
@@ -43,6 +44,9 @@ public class McpPlaylistTools implements McpToolProvider {
 
   @Autowired
   private GameMediaService gameMediaService;
+
+  @Autowired
+  private GameLifecycleService gameLifecycleService;
 
   @Autowired
   private FrontendService frontendService;
@@ -294,6 +298,7 @@ public class McpPlaylistTools implements McpToolProvider {
       if (!dryRun) {
         tableDetails.setTags(after.isEmpty() ? null : TaggingUtil.join(after));
         gameMediaService.saveTableDetails(tableDetails, game.getId(), true);
+        gameLifecycleService.notifyGameEdited(game.getId());
       }
     }
     if (!dryRun) {

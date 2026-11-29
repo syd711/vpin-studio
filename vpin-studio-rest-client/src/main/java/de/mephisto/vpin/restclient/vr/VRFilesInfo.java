@@ -21,6 +21,77 @@ public class VRFilesInfo {
   @JsonProperty("vPinballXIniVr")
   private String vPinballXIniVr;
 
+  private boolean dmdDeviceIniVrAvailable;
+  private boolean dmdDeviceIniVrActive;
+
+  @JsonProperty("vPinballXIniVrAvailable")
+  private boolean vPinballXIniVrAvailable;
+
+  @JsonProperty("vPinballXIniVrActive")
+  private boolean vPinballXIniVrActive;
+
+  /**
+   * @return true if a VR version of the DMDDevice.ini has been uploaded
+   */
+  public boolean isDmdDeviceIniVrAvailable() {
+    return dmdDeviceIniVrAvailable;
+  }
+
+  public void setDmdDeviceIniVrAvailable(boolean dmdDeviceIniVrAvailable) {
+    this.dmdDeviceIniVrAvailable = dmdDeviceIniVrAvailable;
+  }
+
+  /**
+   * @return true while the VR version is in place of the DMDDevice.ini, changes then go to the DMDDevice.ini itself
+   */
+  public boolean isDmdDeviceIniVrActive() {
+    return dmdDeviceIniVrActive;
+  }
+
+  public void setDmdDeviceIniVrActive(boolean dmdDeviceIniVrActive) {
+    this.dmdDeviceIniVrActive = dmdDeviceIniVrActive;
+  }
+
+  @JsonProperty("vPinballXIniVrAvailable")
+  public boolean isvPinballXIniVrAvailable() {
+    return vPinballXIniVrAvailable;
+  }
+
+  public void setvPinballXIniVrAvailable(boolean vPinballXIniVrAvailable) {
+    this.vPinballXIniVrAvailable = vPinballXIniVrAvailable;
+  }
+
+  @JsonProperty("vPinballXIniVrActive")
+  public boolean isvPinballXIniVrActive() {
+    return vPinballXIniVrActive;
+  }
+
+  public void setvPinballXIniVrActive(boolean vPinballXIniVrActive) {
+    this.vPinballXIniVrActive = vPinballXIniVrActive;
+  }
+
+  /**
+   * @return the file holding the current VR version of the DMDDevice.ini, null if there is none
+   */
+  @JsonIgnore
+  public String getDmdDeviceIniVrEditPath() {
+    if (dmdDeviceIniVrActive) {
+      return dmdDeviceIni;
+    }
+    return dmdDeviceIniVrAvailable ? dmdDeviceIniVr : null;
+  }
+
+  /**
+   * @return the file holding the current VR version of the VPinballX.ini, null if there is none
+   */
+  @JsonIgnore
+  public String getvPinballXIniVrEditPath() {
+    if (vPinballXIniVrActive) {
+      return vPinballXIni;
+    }
+    return vPinballXIniVrAvailable ? vPinballXIniVr : null;
+  }
+
   @JsonIgnore
   public File getDmdDeviceIniFile() {
     return dmdDeviceIniFile;

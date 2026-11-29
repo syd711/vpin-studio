@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Records the game that is currently played, triggered by the recording button.
@@ -23,6 +25,9 @@ import java.util.Locale;
  */
 public class InGameRecorderJob extends FrontendRecorderJob {
   private final static Logger LOG = LoggerFactory.getLogger(InGameRecorderJob.class);
+
+  /** how long the recording waits for a start notification that is queued behind other notifications */
+  private final static long START_NOTIFICATION_TIMEOUT_MS = 30_000;
 
   private final NotificationSettings notificationSettings;
 
@@ -128,22 +133,40 @@ public class InGameRecorderJob extends FrontendRecorderJob {
 
     Locale startLocale = localLocale();
     Notification notification = NotificationFactory.createNotification(null, ServerMessages.get("notification.recording.title", startLocale), ServerMessages.get("notification.recording.start", startLocale), ServerMessages.get("notification.recording.start_message", startLocale, startsIn));
-    if (countdown > 0) {
-      notification.setDurationSec(countdown - 1);
+    // the slide-in and slide-out take 300 ms each, together with the display time this matches the countdown
+    notification.setDurationSec(Math.max(1, countdown - 1));
+    CountDownLatch hidden = new CountDownLatch(1);
+    notification.setOnHidden(hidden::countDown);
+
+    long startedAt = System.currentTimeMillis();
+    if (!recorderService.showNotificationNow(notification)) {
+      // notifications are turned off
+      return false;
     }
 
-    recorderService.showNotificationNow(notification);
-
-    while (countdown > 0) {
-      Thread.sleep(1000);
+    // wait for the countdown and until the notification is gone: it may have been queued behind other notifications
+    long countdownMs = countdown * 1000L;
+    long deadline = startedAt + countdownMs + START_NOTIFICATION_TIMEOUT_MS;
+    int lastLogged = -1;
+    while (true) {
       if (isStopped(jobDescriptor)) {
         return true;
       }
-      LOG.info("Recording starting in {} seconds.", countdown);
-      countdown--;
+      long elapsed = System.currentTimeMillis() - startedAt;
+      if (elapsed >= countdownMs && hidden.getCount() == 0) {
+        return false;
+      }
+      if (System.currentTimeMillis() > deadline) {
+        LOG.warn("The recording start notification is still visible, starting the recording anyway.");
+        return false;
+      }
+      int remaining = (int) Math.max(0, (countdownMs - elapsed + 999) / 1000);
+      if (remaining > 0 && remaining != lastLogged) {
+        LOG.info("Recording starting in {} seconds.", remaining);
+        lastLogged = remaining;
+      }
+      hidden.await(200, TimeUnit.MILLISECONDS);
     }
-    Thread.sleep(300);
-    return false;
   }
 
   @Override

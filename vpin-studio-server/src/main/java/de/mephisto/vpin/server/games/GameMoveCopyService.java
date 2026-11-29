@@ -25,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import de.mephisto.vpin.server.vr.VRService;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -74,6 +76,10 @@ public class GameMoveCopyService {
 
   @Autowired
   private SystemService systemService;
+
+  @Lazy
+  @Autowired
+  private VRService vrService;
 
   /**
    * Moves or copies a VPX table to a different VPX emulator, copying the table file, its directly
@@ -135,6 +141,9 @@ public class GameMoveCopyService {
 
     LOG.info("Starting {} of \"{}\" from emulator \"{}\" to \"{}\"", move ? "move" : "copy",
         original.getGameDisplayName(), original.getEmulator().getName(), targetEmulator.getName());
+
+    //a swapped VR ini would be copied as the desktop ini and the parked desktop ini would be left behind
+    vrService.restoreTableIni(original);
 
     //VPX 10.8.1 keeps the ROM, NVRAM, ... next to the table, so every table needs its own folder there
     boolean perTableTarget = targetEmulator.isPerTableFileStructureSupported();

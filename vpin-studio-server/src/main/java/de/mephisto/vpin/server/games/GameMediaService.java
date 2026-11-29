@@ -51,6 +51,7 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.DefaultPictureService;
 import de.mephisto.vpin.server.vps.VpsService;
+import de.mephisto.vpin.server.vr.VRService;
 import de.mephisto.vpin.server.vr.VRTableIniSwapper;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -61,6 +62,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -147,6 +149,10 @@ public class GameMediaService extends MediaService {
 
   @Autowired
   private FolderLookupService folderLookupService;
+
+  @Lazy
+  @Autowired
+  private VRService vrService;
 
   /**
    * Imports a table file that already exists in the games folder of the emulator (Table Importer). A table in the
@@ -289,6 +295,8 @@ public class GameMediaService extends MediaService {
         String name = FilenameUtils.getBaseName(updatedTableDetails.getGameFileName());
         String existingName = FilenameUtils.getBaseName(game.getGameFile().getName());
         if (!existingName.equalsIgnoreCase(name)) {
+          //a swapped VR ini would be renamed as the desktop ini and leave the parked desktop ini behind
+          vrService.restoreTableIni(game);
           if (game.getGameFile().exists()) {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getGameFile(), name);
           }
@@ -724,7 +732,8 @@ public class GameMediaService extends MediaService {
       LOG.info("Cloning assets from game name \"{}\" to \"{}\"", original.getGameName(), importedGame.getGameName());
       cloneGameMedia(original, importedGame);
 
-      //clone additional files
+      //clone additional files, the desktop ini of the original must be in place
+      vrService.restoreTableIni(original);
       FileUtils.cloneFile(original.getDirectB2SFile(), targetSubFolder, target.getName());
       FileUtils.cloneFile(original.getPOVFile(), targetSubFolder, target.getName());
       FileUtils.cloneFile(original.getIniFile(), targetSubFolder, target.getName());
@@ -1071,6 +1080,9 @@ public class GameMediaService extends MediaService {
    */
   private boolean deleteGameData(@NonNull DeleteDescriptor descriptor, @NonNull Game game) {
     boolean success = true;
+
+    //a swapped VR ini would leave the parked desktop ini behind
+    vrService.restoreTableIni(game);
 
     if (descriptor.isDeleteHighscores()) {
       success &= step(game, "highscores", () -> {

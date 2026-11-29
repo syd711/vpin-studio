@@ -1,12 +1,12 @@
 package de.mephisto.vpin.server.vr;
 
+import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.games.GameStatus;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.vr.VRFilesInfo;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
-import de.mephisto.vpin.server.emulators.EmulatorChangeListener;
 import de.mephisto.vpin.server.emulators.EmulatorDetailsService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendStatusChangeListener;
@@ -20,6 +20,7 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpx.VPXService;
 import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -29,15 +30,22 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
 
 import static de.mephisto.vpin.commons.SystemInfo.RESOURCES;
 
 @Service
-public class VRService implements InitializingBean, PreferenceChangedListener, EmulatorChangeListener, TableStatusChangeListener, FrontendStatusChangeListener {
+public class VRService implements InitializingBean, PreferenceChangedListener, TableStatusChangeListener, FrontendStatusChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  private final static String TABLE_INI_SWAP_JOURNAL = "vr/active-table-ini-swaps.txt";
+  private final static String TABLE_INI_SWAP_JOURNAL = "active-table-ini-swaps.txt";
+  private final static String FILE_SWAP_JOURNAL = "active-file-swaps.txt";
+
+  /**
+   * Holds the VR files of the emulators (one subfolder per emulator id) and the swap journals.
+   */
+  private File vrFolder = new File(RESOURCES, "vr");
 
   @Autowired
   private PreferencesService preferencesService;
@@ -57,45 +65,95 @@ public class VRService implements InitializingBean, PreferenceChangedListener, E
   @Autowired
   private FrontendStatusService frontendStatusService;
 
-  private VRSettings vrSettings;
+  /**
+   * The "vrEnabled" flag is owned by this service: it is only changed by {@link #toggleVRMode()} and when the VR
+   * support is disabled, settings written by clients can not change it.
+   */
+  private volatile VRSettings vrSettings;
+
+  /**
+   * Serializes all VR mode switches. Never acquire it while holding the lock of the {@link PreferencesService}.
+   */
+  private final Object toggleLock = new Object();
 
   private VRTableIniSwapper tableIniSwapper;
+
+  private VRFileSwapper fileSwapper;
 
   /**
    * VR mode is active when the VR feature is enabled and the user has toggled into VR.
    */
   public boolean isVRModeActive() {
-    return vrSettings != null && vrSettings.isEnabled() && vrSettings.isVrEnabled();
+    VRSettings settings = vrSettings;
+    return settings != null && settings.isEnabled() && settings.isVrEnabled();
   }
 
-  public boolean toggleVRMode() {
-    if (!vrSettings.isEnabled()) {
-      LOG.info("Skipped VR mode toggle, the VR mode is not enabled.");
-      return false;
-    }
+  /**
+   * @return true if the VR support is enabled in the preferences
+   */
+  public boolean isVRModeEnabled() {
+    VRSettings settings = vrSettings;
+    return settings != null && settings.isEnabled();
+  }
 
+  /**
+   * @return true if the VR mode is active afterwards
+   */
+  public boolean toggleVRMode() {
+    synchronized (toggleLock) {
+      VRSettings settings = vrSettings;
+      if (settings == null || !settings.isEnabled()) {
+        LOG.info("Skipped VR mode toggle, the VR support is not enabled.");
+        return false;
+      }
+      boolean enable = !settings.isVrEnabled();
+      applyVRMode(enable);
+      return enable;
+    }
+  }
+
+  /**
+   * Switches all VR files and scripts, the caller must hold the toggle lock.
+   */
+  private void applyVRMode(boolean enable) {
+    LOG.info("Switching VR mode {}", enable ? "on" : "off");
+    VRSettings settings = preferencesService.getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+    settings.setVrEnabled(enable);
+    //set before saving, so that preferenceChanged() keeps the new value
+    vrSettings = settings;
     try {
-      LOG.info("Toggling VR Mode: " + !vrSettings.isVrEnabled());
-      vrSettings.setVrEnabled(!vrSettings.isVrEnabled());
-      preferencesService.savePreference(vrSettings);
-      onVRToggle();
+      preferencesService.savePreference(settings, true);
     }
     catch (Exception e) {
-      LOG.error("Failed to toggle VR mode: {}", e.getMessage(), e);
+      LOG.error("Failed to save VR settings: {}", e.getMessage(), e);
     }
-    return vrSettings.isVrEnabled();
-  }
 
-  private void onVRToggle() {
-    Collection<GameEmulator> gameEmulators = new ArrayList<>(emulatorService.getGameEmulators());
-    for (GameEmulator gameEmulator : gameEmulators) {
-      toggleEmulator(gameEmulator);
+    for (GameEmulator gameEmulator : new ArrayList<>(emulatorService.getGameEmulators())) {
+      //a failing emulator must not leave the other emulators in the old mode
+      try {
+        toggleEmulator(gameEmulator, enable);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to switch VR mode for emulator \"{}\": {}", gameEmulator.getName(), e.getMessage(), e);
+      }
     }
     emulatorService.clearCache();
 
-    //table ini files are swapped on table launch, leaving VR must not leave any of them behind
-    if (!vrSettings.isVrEnabled()) {
+    if (!enable) {
+      //swaps of config files the emulators do not resolve anymore
+      fileSwapper.restoreAll();
+      //table ini files are swapped on table launch, leaving VR must not leave any of them behind
       tableIniSwapper.restoreAll();
+    }
+  }
+
+  private void leaveVRMode() {
+    synchronized (toggleLock) {
+      VRSettings settings = vrSettings;
+      if (settings != null && settings.isVrEnabled()) {
+        LOG.info("The VR support has been disabled while the VR mode is active, leaving VR mode.");
+        applyVRMode(false);
+      }
     }
   }
 
@@ -115,7 +173,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, E
   }
 
   public File getVRResourcesFolder(int emulatorId) {
-    File resources = new File(RESOURCES, "vr/" + emulatorId + "/");
+    File resources = new File(vrFolder, String.valueOf(emulatorId));
     resources.mkdirs();
     return resources;
   }
@@ -124,141 +182,103 @@ public class VRService implements InitializingBean, PreferenceChangedListener, E
     return emulatorDetailsService.saveEmulatorVRLaunchScript(emulatorId, script);
   }
 
-  private void toggleEmulator(GameEmulator gameEmulator) {
-    boolean enabled = vrSettings.isVrEnabled();
+  private void toggleEmulator(GameEmulator gameEmulator, boolean enable) {
     if (gameEmulator.isVpxEmulator()) {
-      LOG.info("Toggling VR mode {} for emulator \"{}\"", enabled ? "on" : "off", gameEmulator.getName());
-      toggleEmulatorScripts(gameEmulator, enabled);
-      toggleVRFiles(gameEmulator, enabled);
+      LOG.info("Toggling VR mode {} for emulator \"{}\"", enable ? "on" : "off", gameEmulator.getName());
+      toggleEmulatorScripts(gameEmulator, enable);
+      toggleVRFiles(gameEmulator, enable);
     }
     else {
       LOG.info("Skipped VR mode toggle for emulator \"{}\", it is not a VPX emulator.", gameEmulator.getName());
     }
   }
 
-  private void toggleVRFiles(GameEmulator gameEmulator, boolean enabled) {
-    VRFilesInfo vrFiles = getVRFiles(gameEmulator.getId());
-    if (vrFiles == null) {
-      LOG.info("No VR files found for emulator \"{}\"", gameEmulator.getName());
-      return;
+  //-------------------- Global config files --------------------------------------------------------------------------
+
+  /**
+   * @return the config files of the emulator that have a VR variant: [active file, VR source file]
+   */
+  @NonNull
+  private List<File[]> getConfigFiles(@NonNull GameEmulator gameEmulator) {
+    List<File[]> result = new ArrayList<>();
+    File dmdDeviceIni = dmdDeviceIniService.getDmdDeviceIniFile(gameEmulator);
+    if (dmdDeviceIni != null) {
+      result.add(new File[]{dmdDeviceIni, getVRSourceFile(gameEmulator.getId(), dmdDeviceIni)});
     }
-    toggleFile(gameEmulator, vrFiles.getDmdDeviceIniFile(), vrFiles.getDmdDeviceIniVrFile(), enabled);
-    toggleFile(gameEmulator, vrFiles.getvPinballXIniFile(), vrFiles.getvPinballXIniVrFile(), enabled);
+    File vpxIni = vpxService.getVPXFile(gameEmulator);
+    if (vpxIni != null) {
+      result.add(new File[]{vpxIni, getVRSourceFile(gameEmulator.getId(), vpxIni)});
+    }
+    return result;
   }
 
   /**
-   * Toggles a single config file between its original and VR version.
-   *
-   * @param originalFile the file used at runtime (e.g. dmddevice.ini)
-   * @param vrSourceFile the VR replacement stored in resources/vr/<emulatorId>/
-   * @param enable       true  → backup original and put VR file in place
-   *                     false → remove VR file and restore original backup
+   * The VR version of a config file, looked up case-insensitively (the runtime file name decides).
    */
-  private void toggleFile(GameEmulator emulator, File originalFile, File vrSourceFile, boolean enable) {
-    if (originalFile == null) {
-      LOG.info("Skipped VR file toggle for emulator \"{}\", the original file does not exist.", emulator.getName());
-      return;
+  @NonNull
+  private File getVRSourceFile(int emulatorId, @NonNull File activeFile) {
+    File folder = getVRResourcesFolder(emulatorId);
+    File[] matches = folder.listFiles(f -> f.isFile() && f.getName().equalsIgnoreCase(activeFile.getName()));
+    if (matches != null && matches.length > 0) {
+      return matches[0];
     }
-    if (enable) {
-      enableVRFile(emulator, originalFile, vrSourceFile);
-    }
-    else {
-      disableVRFile(emulator, originalFile);
-    }
+    return new File(folder, activeFile.getName());
   }
 
-  private void enableVRFile(GameEmulator emulator, File originalFile, File vrSourceFile) {
-    File vrFile = new File(getVRResourcesFolder(emulator.getId()), originalFile.getName());
-    File backup = new File(originalFile.getAbsolutePath() + ".vr");
-
-    if (!vrFile.exists()) {
-      LOG.info("No VR file {} found, keeping {}", vrFile.getAbsolutePath(), originalFile.getAbsolutePath());
-      return;
-    }
-
-    if (originalFile.exists()) {
-      if (backup.exists()) {
-        LOG.info("Backup {} already exists, the VR file {} is already active.", backup.getAbsolutePath(), originalFile.getAbsolutePath());
-        return;
-      }
-
-      if (!originalFile.renameTo(backup)) {
-        LOG.error("Failed to rename {} to {}", originalFile.getAbsolutePath(), backup.getAbsolutePath());
-        return;
-      }
-      LOG.info("Backed up {} → {}", originalFile.getAbsolutePath(), backup.getAbsolutePath());
-      try {
-        FileUtils.copyFile(vrSourceFile, originalFile);
-        LOG.info("Copied VR file {} → {}", vrSourceFile.getAbsolutePath(), originalFile.getAbsolutePath());
-      }
-      catch (Exception e) {
-        LOG.error("Failed to copy VR file {} to {}: {}", vrSourceFile.getAbsolutePath(), originalFile.getAbsolutePath(), e.getMessage(), e);
-      }
-    }
-  }
-
-  private void disableVRFile(GameEmulator emulator, File originalFile) {
-    File backup = new File(originalFile.getAbsolutePath() + ".vr");
-    if (!backup.exists()) {
-      LOG.info("No backup {} found, {} is not a VR file, nothing to restore.", backup.getAbsolutePath(), originalFile.getAbsolutePath());
-      return;
-    }
-    if (originalFile.exists()) {
-      // Remove the currently active (VR) file so we can restore the backup
-      if (!originalFile.delete()) {
-        LOG.error("Failed to delete active VR file {}", originalFile.getAbsolutePath());
-        return;
-      }
-      LOG.info("Removed active VR file {}", originalFile.getAbsolutePath());
-      if (!backup.renameTo(originalFile)) {
-        LOG.error("Failed to restore {} → {}", backup.getAbsolutePath(), originalFile.getAbsolutePath());
+  private void toggleVRFiles(GameEmulator gameEmulator, boolean enable) {
+    for (File[] files : getConfigFiles(gameEmulator)) {
+      if (enable) {
+        fileSwapper.swapIn(files[0], files[1]);
       }
       else {
-        LOG.info("Restored {} → {}", backup.getAbsolutePath(), originalFile.getAbsolutePath());
+        fileSwapper.swapOut(files[0]);
       }
     }
   }
 
-  private void toggleEmulatorScripts(GameEmulator gameEmulator, boolean enabled) {
-    GameEmulatorScript launchScript = gameEmulator.getLaunchScript();
-    GameEmulatorScript launchScriptBackup = emulatorDetailsService.getGameEmulatorLaunchScript(gameEmulator.getId());
-    GameEmulatorScript vrLaunchScript = emulatorDetailsService.getGameEmulatorVRLaunchScript(gameEmulator.getId());
-
-    if (enabled) {
-      //create a backup of the original script only when enabling VR
-      if (launchScript != null) {
-        launchScriptBackup = emulatorDetailsService.cloneScript(launchScript);
-        emulatorDetailsService.saveEmulatorLaunchScript(gameEmulator.getId(), launchScriptBackup);
-        LOG.info("Backed up launch script of emulator \"{}\"", gameEmulator.getName());
-      }
-
-      if (vrLaunchScript != null) {
-        gameEmulator.setLaunchScript(vrLaunchScript);
-        LOG.info("Applied VR launch script to emulator \"{}\"", gameEmulator.getName());
-      }
-      else {
-        LOG.info("No VR launch script found for emulator \"{}\", keeping the launch script.", gameEmulator.getName());
+  /**
+   * Resolves where an uploaded VR file of the emulator has to be stored.
+   *
+   * @return null if the file name does not match one of the supported config files
+   */
+  @Nullable
+  public File getVRUploadTarget(int emulatorId, @Nullable String fileName) {
+    GameEmulator gameEmulator = emulatorService.getGameEmulator(emulatorId);
+    if (gameEmulator == null || !gameEmulator.isVpxEmulator() || fileName == null) {
+      return null;
+    }
+    String name = new File(fileName).getName();
+    for (File[] files : getConfigFiles(gameEmulator)) {
+      if (files[0].getName().equalsIgnoreCase(name)) {
+        //replace a file with a different spelling
+        if (files[1].exists() && !files[1].getName().equals(files[0].getName()) && !files[1].delete()) {
+          LOG.warn("Failed to delete {}", files[1].getAbsolutePath());
+        }
+        return new File(getVRResourcesFolder(emulatorId), files[0].getName());
       }
     }
-    else {
-      if (launchScriptBackup != null) {
-        gameEmulator.setLaunchScript(launchScriptBackup);
-        LOG.info("Restored launch script of emulator \"{}\"", gameEmulator.getName());
-      }
-      else {
-        LOG.info("No launch script backup found for emulator \"{}\", keeping the launch script.", gameEmulator.getName());
-      }
-    }
-
-    emulatorService.removeEmulatorChangeListener(this);
-    emulatorService.save(gameEmulator);
-    emulatorService.addEmulatorChangeListener(this);
+    return null;
   }
 
-  @Override
-  public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
-    if (PreferenceNames.VR_SETTINGS.equals(propertyName)) {
-      vrSettings = preferencesService.getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+  /**
+   * Applies an uploaded VR file immediately while the VR mode is active.
+   */
+  public void vrFileUploaded(int emulatorId, @NonNull File vrSourceFile) {
+    if (!isVRModeActive()) {
+      return;
+    }
+    synchronized (toggleLock) {
+      GameEmulator gameEmulator = emulatorService.getGameEmulator(emulatorId);
+      if (gameEmulator == null) {
+        return;
+      }
+      for (File[] files : getConfigFiles(gameEmulator)) {
+        if (files[1].getAbsolutePath().equals(vrSourceFile.getAbsolutePath())) {
+          if (!fileSwapper.refresh(files[0], files[1]) && !fileSwapper.isSwapped(files[0])) {
+            fileSwapper.swapIn(files[0], files[1]);
+          }
+        }
+      }
     }
   }
 
@@ -267,32 +287,125 @@ public class VRService implements InitializingBean, PreferenceChangedListener, E
     if (gameEmulator != null && gameEmulator.isVpxEmulator()) {
       VRFilesInfo info = new VRFilesInfo();
 
-      //dmd deviceini
       File dmdDeviceIniFile = dmdDeviceIniService.getDmdDeviceIniFile(gameEmulator);
-      File dmdDeviceIniFileVr = new File(getVRResourcesFolder(emulatorId), dmdDeviceIniFile.getName());
-      info.setDmdDeviceIni(dmdDeviceIniFile.getAbsolutePath());
-      info.setDmdDeviceIniVr(dmdDeviceIniFileVr.getAbsolutePath());
-      if (dmdDeviceIniFileVr.exists()) {
-        info.setDmdDeviceIniVrFile(dmdDeviceIniFileVr);
-      }
-      if (dmdDeviceIniFile.exists()) {
-        info.setDmdDeviceIniFile(dmdDeviceIniFile);
+      if (dmdDeviceIniFile != null) {
+        File vrFile = getVRSourceFile(emulatorId, dmdDeviceIniFile);
+        info.setDmdDeviceIni(dmdDeviceIniFile.getAbsolutePath());
+        info.setDmdDeviceIniVr(vrFile.getAbsolutePath());
+        info.setDmdDeviceIniVrAvailable(vrFile.exists());
+        info.setDmdDeviceIniVrActive(isActiveSource(dmdDeviceIniFile, vrFile));
+        if (vrFile.exists()) {
+          info.setDmdDeviceIniVrFile(vrFile);
+        }
+        if (dmdDeviceIniFile.exists()) {
+          info.setDmdDeviceIniFile(dmdDeviceIniFile);
+        }
       }
 
-      //vpinballx.ini
-      File vpxIniFile = vpxService.getVPXFile();
-      File vpxIniFileVr = new File(getVRResourcesFolder(emulatorId), vpxIniFile.getName());
-      info.setvPinballXIni(vpxIniFile.getAbsolutePath());
-      info.setvPinballXIniVr(vpxIniFileVr.getAbsolutePath());
-      if (vpxIniFileVr.exists()) {
-        info.setvPinballXIniVrFile(vpxIniFileVr);
-      }
-      if (vpxIniFile.exists()) {
-        info.setvPinballXIniFile(vpxIniFile);
+      File vpxIniFile = vpxService.getVPXFile(gameEmulator);
+      if (vpxIniFile != null) {
+        File vrFile = getVRSourceFile(emulatorId, vpxIniFile);
+        info.setvPinballXIni(vpxIniFile.getAbsolutePath());
+        info.setvPinballXIniVr(vrFile.getAbsolutePath());
+        info.setvPinballXIniVrAvailable(vrFile.exists());
+        info.setvPinballXIniVrActive(isActiveSource(vpxIniFile, vrFile));
+        if (vrFile.exists()) {
+          info.setvPinballXIniVrFile(vrFile);
+        }
+        if (vpxIniFile.exists()) {
+          info.setvPinballXIniFile(vpxIniFile);
+        }
       }
       return info;
     }
     return null;
+  }
+
+  private boolean isActiveSource(@NonNull File activeFile, @NonNull File vrFile) {
+    File source = fileSwapper.getActiveSource(activeFile);
+    return source != null && source.getAbsolutePath().equalsIgnoreCase(vrFile.getAbsolutePath());
+  }
+
+  //-------------------- Launch scripts -------------------------------------------------------------------------------
+
+  private void toggleEmulatorScripts(GameEmulator gameEmulator, boolean enable) {
+    GameEmulatorScript launchScript = gameEmulator.getLaunchScript();
+    GameEmulatorScript vrLaunchScript = emulatorDetailsService.getGameEmulatorVRLaunchScript(gameEmulator.getId());
+    if (vrLaunchScript == null) {
+      LOG.info("No VR launch script found for emulator \"{}\", keeping the launch script.", gameEmulator.getName());
+      return;
+    }
+
+    //the VR script is in place, if the launch script equals it
+    boolean vrScriptApplied = isSameScript(launchScript, vrLaunchScript);
+
+    if (enable) {
+      if (vrScriptApplied) {
+        //never back up the VR script as the original one
+        LOG.info("The VR launch script is already applied to emulator \"{}\".", gameEmulator.getName());
+        return;
+      }
+      if (launchScript != null) {
+        emulatorDetailsService.saveEmulatorLaunchScript(gameEmulator.getId(), emulatorDetailsService.cloneScript(launchScript));
+        LOG.info("Backed up launch script of emulator \"{}\"", gameEmulator.getName());
+      }
+      gameEmulator.setLaunchScript(vrLaunchScript);
+      emulatorService.save(gameEmulator);
+      LOG.info("Applied VR launch script to emulator \"{}\"", gameEmulator.getName());
+    }
+    else {
+      if (!vrScriptApplied) {
+        //the backup belongs to an older VR session, restoring it would revert later changes
+        LOG.info("The VR launch script is not applied to emulator \"{}\", keeping the launch script.", gameEmulator.getName());
+        return;
+      }
+      GameEmulatorScript launchScriptBackup = emulatorDetailsService.getGameEmulatorLaunchScript(gameEmulator.getId());
+      if (launchScriptBackup == null) {
+        LOG.warn("No launch script backup found for emulator \"{}\", keeping the VR launch script.", gameEmulator.getName());
+        return;
+      }
+      gameEmulator.setLaunchScript(launchScriptBackup);
+      emulatorService.save(gameEmulator);
+      LOG.info("Restored launch script of emulator \"{}\"", gameEmulator.getName());
+    }
+  }
+
+  static boolean isSameScript(@Nullable GameEmulatorScript a, @Nullable GameEmulatorScript b) {
+    if (a == null || b == null) {
+      return a == b;
+    }
+    try {
+      return Objects.equals(JsonSettings.objectMapper.writeValueAsString(a), JsonSettings.objectMapper.writeValueAsString(b));
+    }
+    catch (Exception e) {
+      LOG.error("Failed to compare launch scripts: {}", e.getMessage());
+      return false;
+    }
+  }
+
+  //-------------------- Preferences ----------------------------------------------------------------------------------
+
+  /**
+   * Called while the lock of the {@link PreferencesService} is held, so the toggle lock must not be acquired here.
+   */
+  @Override
+  public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
+    if (PreferenceNames.VR_SETTINGS.equals(propertyName)) {
+      VRSettings incoming = preferencesService.getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+      VRSettings current = vrSettings;
+      boolean vrEnabled = current != null && current.isVrEnabled();
+      if (incoming.isVrEnabled() != vrEnabled) {
+        //e.g. a client saved settings it loaded before the last toggle
+        LOG.info("Ignored the VR mode value of the saved VR settings, the VR mode is only switched by the VR toggle.");
+        incoming.setVrEnabled(vrEnabled);
+        preferencesService.savePreference(incoming, true);
+      }
+      vrSettings = incoming;
+
+      if (!incoming.isEnabled() && vrEnabled) {
+        new Thread(this::leaveVRMode, "VR Mode Reset").start();
+      }
+    }
   }
 
   //-------------------- Table VR ini ---------------------------------------------------------------------------------
@@ -334,6 +447,22 @@ public class VRService implements InitializingBean, PreferenceChangedListener, E
    */
   public boolean isTableIniSwapped(@NonNull Game game) {
     return tableIniSwapper.isSwapped(game.getIniFile());
+  }
+
+  /**
+   * Puts the desktop ini of the table back in place, called before the table files are renamed, moved, copied,
+   * deleted or replaced.
+   *
+   * @return true if the desktop ini is in place afterwards
+   */
+  public boolean restoreTableIni(@NonNull Game game) {
+    File iniFile = game.getIniFile();
+    if (!tableIniSwapper.isSwapped(iniFile)) {
+      return true;
+    }
+    LOG.info("Restoring the desktop ini of \"{}\" before its files are changed.", game.getGameDisplayName());
+    tableIniSwapper.swapOut(iniFile);
+    return !tableIniSwapper.isSwapped(iniFile);
   }
 
   /**
@@ -457,10 +586,26 @@ public class VRService implements InitializingBean, PreferenceChangedListener, E
     tableIniSwapper.restoreAll();
   }
 
-  @Override
-  public void emulatorChanged(int emulatorId) {
-    GameEmulator gameEmulator = emulatorService.getGameEmulator(emulatorId);
-//    toggleEmulator(gameEmulator);
+  //-------------------- Startup --------------------------------------------------------------------------------------
+
+  /**
+   * Brings the config files in line with the stored VR mode, e.g. after a crash during a toggle.
+   * Launch scripts are left alone, they may have been changed in the frontend in the meantime.
+   */
+  void reconcile() {
+    synchronized (toggleLock) {
+      VRSettings settings = vrSettings;
+      if (settings == null) {
+        return;
+      }
+      if (!settings.isEnabled() && settings.isVrEnabled()) {
+        //older versions allowed disabling the VR support while the VR mode was active
+        applyVRMode(false);
+      }
+      else if (!settings.isVrEnabled()) {
+        fileSwapper.restoreAll();
+      }
+    }
   }
 
   @Override
@@ -468,12 +613,19 @@ public class VRService implements InitializingBean, PreferenceChangedListener, E
     vrSettings = preferencesService.getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
 
     preferencesService.addChangeListener(this);
-    emulatorService.addEmulatorChangeListener(this);
     frontendStatusService.addTableStatusChangeListener(this);
     frontendStatusService.addFrontendStatusChangeListener(this);
 
-    tableIniSwapper = new VRTableIniSwapper(new File(RESOURCES, TABLE_INI_SWAP_JOURNAL));
+    tableIniSwapper = new VRTableIniSwapper(new File(vrFolder, TABLE_INI_SWAP_JOURNAL));
+    fileSwapper = new VRFileSwapper(new File(vrFolder, FILE_SWAP_JOURNAL));
+
     //no table can be running yet, so leftovers of a crash or server restart are restored
     tableIniSwapper.restoreAll();
+    try {
+      reconcile();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to reconcile the VR mode: {}", e.getMessage(), e);
+    }
   }
 }

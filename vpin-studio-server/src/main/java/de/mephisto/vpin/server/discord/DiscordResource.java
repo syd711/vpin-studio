@@ -8,6 +8,7 @@ import de.mephisto.vpin.server.players.Player;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,7 +31,7 @@ public class DiscordResource {
     return discordClientService.getStatus();
   }
 
-  @GetMapping("/client/launch")
+  @PostMapping("/client/launch")
   public boolean launchClient() {
     return discordClientService.launchMinimized();
   }
@@ -38,16 +39,6 @@ public class DiscordResource {
   @GetMapping("/validate")
   public DiscordBotStatus validateSettings() {
     return discordService.validateSettings();
-  }
-
-  @GetMapping("/permissions/competitions/managechannel/{serverId}/{channelId}")
-  public boolean hasManagePermissions(@PathVariable("serverId") long serverId, @PathVariable("channelId") long channelId) {
-    return discordService.hasManageChannelPermissions(serverId, channelId, discordService.getBotId());
-  }
-
-  @GetMapping("/permissions/competitions/managechannel/{serverId}")
-  public boolean hasManagePermissions(@PathVariable("serverId") long serverId) {
-    return discordService.hasManageChannelPermissions(serverId, discordService.getBotId());
   }
 
   @GetMapping("/channels")
@@ -58,11 +49,6 @@ public class DiscordResource {
   @GetMapping("/channels/{serverId}")
   public List<DiscordChannel> getChannels(@PathVariable("serverId") long serverId) {
     return discordService.getChannels(serverId);
-  }
-
-  @GetMapping("/player/{serverId}/{id}")
-  public Player getPlayer(@PathVariable("serverId") long serverId, @PathVariable("id") long id) {
-    return discordService.getPlayer(serverId, id);
   }
 
   @GetMapping("/server/{serverId}")
@@ -85,12 +71,7 @@ public class DiscordResource {
     return discordService.getServers();
   }
 
-  @GetMapping("/myservers")
-  public List<DiscordServer> getAdministratedServers() {
-    return discordService.getMyServers();
-  }
-
-  @GetMapping("/clearcache")
+  @PostMapping("/clearcache")
   public boolean clearCache() {
     return discordService.clearCache();
   }
