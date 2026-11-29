@@ -119,6 +119,16 @@ public class VPinMameService implements InitializingBean {
   }
 
 
+  /**
+   * The raw registry values of the given ROM key, empty when the key does not exist.
+   * Unlike {@link #getOptions(String)} there is no fallback to the default key.
+   */
+  @NonNull
+  public Map<String, Object> getRegistryValues(@NonNull String rom) {
+    Map<String, Object> values = systemService.getCurrentUserValues(MAME_REG_FOLDER_KEY + rom);
+    return values != null ? values : Collections.emptyMap();
+  }
+
   @NonNull
   public VPinMameOptions getOptions(@NonNull String rom) {
     VPinMameOptions options = new VPinMameOptions();

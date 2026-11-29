@@ -1,6 +1,5 @@
 - run a deep analysis of the overlay integration, not the layout, only the functionality
 - run a deep analysis of the remote file editing and the embedded editor, the layout and the functionality
-- for the server and ui maven modules, check if the files located in the root folder of the modules (next to the pom.xml) are actually required. Also check if I accidentally deleted files which are still required. if they are required, think about a better location for these files.
 - check all instances of de.mephisto.vpin.ui.util.ProgressModel. Check where the process is indetermine and adding a real progress makes sense and is possible.
 - make a deep review of the wiki documentation. make sure that no documentation is in the "documentation" folder of the Studio except screenshots. Rewrite articles if required. create new documenatation where it is feasable. Make sure the documenation feature of the mcp server has everything it needs. consider also the .md files you generated in the .claude fodler for the different analysis and their fixes. 
 
