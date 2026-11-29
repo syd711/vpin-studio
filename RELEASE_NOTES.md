@@ -11,7 +11,7 @@ A huge shoutout to @Solters for building the original tool and helping with this
   More than 120 global achievements plus generated achievements for every supported ROM. Rule sets for more than
   1,500 ROMs ship with the release.
 - **Overview, Tables, Badges and Leaderboards tabs**: player level and prestige, achievements closest to
-  unlocking, per-table progress, 31 badges (one can be shown next to your name), global and per-table
+  unlocking, per-table progress, 31 badges (one can be showqqn next to your name), global and per-table
   leaderboards with rarity information.
 - **Players**: The player dialog has a new "Track achievements" option (on by default). All tracked players of
   the cabinet are credited for a game. Multiplayer games only count towards global achievements.

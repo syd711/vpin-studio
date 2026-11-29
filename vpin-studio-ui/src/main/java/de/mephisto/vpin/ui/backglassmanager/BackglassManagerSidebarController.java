@@ -877,6 +877,10 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   }
 
   public String getSelectedVersion() {
+    // called from initialize() via setData(null), before the parent controller is injected
+    if (backglassManagerController == null) {
+      return null;
+    }
     DirectB2S selection = backglassManagerController.getSelection();
     String selectedVersion = null;
     if (selection != null && selection.getVersions().size() > 1) {
