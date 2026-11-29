@@ -26,18 +26,22 @@
          <children>
             <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent">
                <SplitMenuButton fx:id="scanHighscoreBtn" mnemonicParsing="false" onAction="#onScan" styleClass="sm-button" text="%tables.tables_sidebar_highscores.scan">
+                  <items>
                      <MenuItem mnemonicParsing="false" onAction="#onScanAll" text="%tables.tables_overview.scan_all">
                         <graphic>
                            <FontIcon iconLiteral="mdi2r-refresh" iconSize="16" styleClass="ctx-icon" />
                         </graphic>
                      </MenuItem>
+                  </items>
                   <graphic>
                      <FontIcon iconLiteral="mdi2r-refresh" iconSize="18" styleClass="c-icon-white" />
                   </graphic>
                </SplitMenuButton>
                <Separator orientation="VERTICAL" />
                <SplitMenuButton fx:id="backupBtn" mnemonicParsing="false" onAction="#onBackup" styleClass="sm-button" text="%backups.tables_backup.backup">
+                  <items>
                      <MenuItem mnemonicParsing="false" onAction="#onBackAll" text="%tables.tables_sidebar_highscores.backup_all" />
+                  </items>
                   <graphic>
                      <FontIcon iconLiteral="mdi2c-content-save-outline" iconSize="18" styleClass="c-icon-white" />
                   </graphic>

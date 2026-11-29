@@ -31,11 +31,13 @@
          </Button>
          <Separator orientation="VERTICAL" />
          <SplitMenuButton fx:id="editBtn" mnemonicParsing="false" onAction="#onEdit" styleClass="sm-button" text="%tables.tables_sidebar_scriptdata.edit_script">
+            <items>
                <MenuItem fx:id="editInternalBtn" mnemonicParsing="false" onAction="#onEditInternal" text="%tables.tables_sidebar_scriptdata.edit_script_internal_editor">
                   <graphic>
                      <FontIcon iconLiteral="mdi2f-file-document-edit-outline" iconSize="16" styleClass="ctx-icon" />
                   </graphic>
                </MenuItem>
+            </items>
             <graphic>
                <FontIcon iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" styleClass="c-icon-white" />
             </graphic>
@@ -44,11 +46,13 @@
             </tooltip>
          </SplitMenuButton>
          <SplitMenuButton fx:id="scanBtn" mnemonicParsing="false" onAction="#onScan" styleClass="sm-button" text="%tables.tables_sidebar_highscores.scan">
+            <items>
                <MenuItem mnemonicParsing="false" onAction="#onScanAll" text="%tables.tables_overview.scan_all">
                   <graphic>
                      <FontIcon iconLiteral="mdi2m-map-search-outline" iconSize="16" styleClass="ctx-icon" />
                   </graphic>
                </MenuItem>
+            </items>
             <graphic>
                <FontIcon iconLiteral="mdi2m-map-search-outline" iconSize="18" styleClass="c-icon-white" />
             </graphic>

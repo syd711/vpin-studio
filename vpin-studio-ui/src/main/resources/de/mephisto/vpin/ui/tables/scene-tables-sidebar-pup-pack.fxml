@@ -38,11 +38,13 @@
          </Button>
          <Separator orientation="VERTICAL" />
          <SplitMenuButton fx:id="pupPackEditorBtn" mnemonicParsing="false" onAction="#onPupPackEditor" styleClass="sm-button, external-component" text="%tables.tables_sidebar_pup_pack.pup_pack_editor">
+            <items>
                <MenuItem mnemonicParsing="false" onAction="#onPupPackScreenTweaker" text="%tables.tables_sidebar_pup_pack.pup_pack_screen_tweaker">
                   <graphic>
                      <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="16" styleClass="ctx-icon" />
                   </graphic>
                </MenuItem>
+            </items>
             <graphic>
                <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="18" styleClass="c-icon-white" />
             </graphic>

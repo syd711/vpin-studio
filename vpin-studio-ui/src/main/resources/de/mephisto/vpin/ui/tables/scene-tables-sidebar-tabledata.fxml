@@ -29,11 +29,13 @@
             </graphic>
          </Button>
          <SplitMenuButton fx:id="autoFillBtn" mnemonicParsing="false" onAction="#onAutoFill" styleClass="sm-button" text="%tables.autofill_settings.auto_fill">
+            <items>
                <MenuItem mnemonicParsing="false" onAction="#onAutoFillAll" text="%tables.table_data.auto_fill_all">
                   <graphic>
                      <FontIcon iconLiteral="mdi2a-auto-fix" iconSize="16" styleClass="ctx-icon" />
                   </graphic>
                </MenuItem>
+            </items>
             <graphic>
                <FontIcon iconLiteral="mdi2a-auto-fix" iconSize="18" styleClass="c-icon-white" />
             </graphic>
