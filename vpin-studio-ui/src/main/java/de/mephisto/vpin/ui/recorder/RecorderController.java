@@ -55,6 +55,8 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.net.URL;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.client;
@@ -109,6 +111,8 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
 
   @FXML
   private Spinner<Integer> refreshInterval;
+
+  private final AtomicBoolean screenRefreshQueued = new AtomicBoolean(false);
 
   @FXML
   TableColumn<GameRepresentationModel, GameRepresentationModel> columnDateModified;
@@ -383,7 +387,13 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       try {
         LOG.info("Launched preview refresh thread.");
         while (active) {
-          Platform.runLater(this::refreshScreens);
+          // do not queue another refresh while the previous one is still waiting for the FX thread
+          if (screenRefreshQueued.compareAndSet(false, true)) {
+            Platform.runLater(() -> {
+              screenRefreshQueued.set(false);
+              refreshScreens();
+            });
+          }
           Thread.sleep(1000);
         }
       }
@@ -767,13 +777,13 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
   }
 
   public void refreshScreens() {
-    long start = System.currentTimeMillis();
+    long start = System.nanoTime();
     for (ScreenRecorderPanelController screenRecorderPanelController : screenRecorderPanelControllers) {
       screenRecorderPanelController.refresh();
     }
-    long end = System.currentTimeMillis() - start;
-    if (end > 0 && end > (refreshInterval.getValue() * 1000)) {
-      LOG.warn("Total refresh time {}ms vs refresh interval of {}", end, refreshInterval.getValue());
+    long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+    if (durationMs > refreshInterval.getValue() * 1000L) {
+      LOG.warn("Total refresh time {}ms vs refresh interval of {}s", durationMs, refreshInterval.getValue());
     }
   }
 

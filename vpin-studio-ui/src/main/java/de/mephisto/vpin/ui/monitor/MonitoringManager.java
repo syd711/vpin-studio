@@ -6,20 +6,30 @@ import javafx.scene.image.Image;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import static de.mephisto.vpin.restclient.client.VPinStudioClient.API;
 import static de.mephisto.vpin.ui.Studio.client;
 
+/**
+ * Caches the screen preview images of the cabinet.
+ * Images are loaded in the background, so the JavaFX thread is never blocked by the HTTP download:
+ * the last successfully loaded image is returned until its successor has been loaded completely.
+ */
 public class MonitoringManager {
   private final static Logger LOG = LoggerFactory.getLogger(MonitoringManager.class);
   private final static MonitoringManager INSTANCE = new MonitoringManager();
 
-  private Map<FrontendPlayerDisplay, CachedImage> screenCache = new ConcurrentHashMap<>();
-  private Map<MonitorInfo, CachedImage> monitorCache = new ConcurrentHashMap<>();
-  private int cacheTimeSeconds = 2;
+  /**
+   * A download that has not finished after this time is cancelled and retried.
+   */
+  private final static long PENDING_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(30);
+
+  private final Map<FrontendPlayerDisplay, CachedImage> screenCache = new ConcurrentHashMap<>();
+  private final Map<MonitorInfo, CachedImage> monitorCache = new ConcurrentHashMap<>();
+  private volatile int cacheTimeSeconds = 2;
   private int recordingRefresh = 2;
   private int monitoringRefresh = 2;
 
@@ -47,42 +57,59 @@ public class MonitoringManager {
   }
 
   public Image getRecordableScreenImage(FrontendPlayerDisplay recordingScreen) {
-    if (!screenCache.containsKey(recordingScreen) || !screenCache.get(recordingScreen).isValid()) {
-      long start = System.currentTimeMillis();
-      Image imageCached = new Image(client.getRestClient().getBaseUrl() + API + "recorder/preview/" + recordingScreen.getScreen().name());
-      long duration = System.currentTimeMillis() - start;
-//      LOG.info("Refreshed {} / {}ms", recordingScreen, duration);
-      screenCache.put(recordingScreen, new CachedImage(imageCached));
-    }
-
-    return screenCache.get(recordingScreen).getImage();
+    String url = client.getRestClient().getBaseUrl() + API + "recorder/preview/" + recordingScreen.getScreen().name();
+    return screenCache.computeIfAbsent(recordingScreen, k -> new CachedImage()).getImage(url);
   }
 
-
   public Image getMonitorImage(MonitorInfo monitorInfo) {
-    if (!monitorCache.containsKey(monitorInfo) || !monitorCache.get(monitorInfo).isValid()) {
-      Image imageCached = new Image(client.getRestClient().getBaseUrl() + API + "recorder/previewmonitor/" + monitorInfo.getId());
-      monitorCache.put(monitorInfo, new CachedImage(imageCached));
-    }
-
-    return monitorCache.get(monitorInfo).getImage();
+    String url = client.getRestClient().getBaseUrl() + API + "recorder/previewmonitor/" + monitorInfo.getId();
+    return monitorCache.computeIfAbsent(monitorInfo, k -> new CachedImage()).getImage(url);
   }
 
   private class CachedImage {
-    private final Image image;
-    private final Date fetchedTime;
+    /**
+     * the last completely loaded image
+     */
+    private Image image;
+    private boolean fetched;
+    private long fetchedTime;
 
-    CachedImage(Image image) {
-      this.image = image;
-      this.fetchedTime = new Date();
-    }
+    /**
+     * the image currently loaded in the background
+     */
+    private Image pending;
+    private long pendingStart;
 
-    public Image getImage() {
-      return image;
-    }
+    synchronized Image getImage(String url) {
+      long now = System.nanoTime();
+      if (pending != null) {
+        if (pending.isError()) {
+          LOG.warn("Failed to load preview {}: {}", url, pending.getException() != null ? pending.getException().getMessage() : "unknown error");
+          pending = null;
+          fetched = true;
+          fetchedTime = now;
+        }
+        else if (pending.getProgress() >= 1) {
+          image = pending;
+          pending = null;
+          fetched = true;
+          fetchedTime = now;
+        }
+        else if (now - pendingStart > PENDING_TIMEOUT_NANOS) {
+          LOG.warn("Loading preview {} timed out, retrying", url);
+          pending.cancel();
+          pending = null;
+        }
+      }
 
-    public boolean isValid() {
-      return (System.currentTimeMillis() - fetchedTime.getTime()) / 1000 < cacheTimeSeconds;
+      boolean expired = !fetched || now - fetchedTime >= TimeUnit.SECONDS.toNanos(cacheTimeSeconds);
+      if (pending == null && expired) {
+        pending = new Image(url, true);
+        pendingStart = now;
+      }
+
+      // on the very first load, hand out the pending image so it shows up once it is loaded
+      return image != null ? image : pending;
     }
   }
 }

@@ -1,5 +1,5 @@
-- run a deep analysis of the competitions, not the layout, only the functionality
-- run a deep analysis of the designer, not the layout, only the functionality
+run a deep analysis of the competitions, not the layout, only the functionality
+run a deep analysis of the designer, not the layout, only the functionality 
 - run a deep analysis of the media recorder, not the layout, only the functionality
 - run a deep analysis of the backups, not the layout, only the functionality
 - run a deep analysis of the vpxz management, not the layout, only the functionality
