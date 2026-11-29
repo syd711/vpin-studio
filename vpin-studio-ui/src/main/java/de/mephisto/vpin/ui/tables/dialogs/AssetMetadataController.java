@@ -1,7 +1,6 @@
 package de.mephisto.vpin.ui.tables.dialogs;
 
 import de.mephisto.vpin.commons.fx.DialogController;
-import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.assets.AssetMetaData;
 import javafx.event.ActionEvent;
@@ -9,8 +8,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.GridPane;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +23,7 @@ public class AssetMetadataController implements Initializable, DialogController 
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   @FXML
-  private VBox dataRoot;
+  private GridPane dataRoot;
 
   @FXML
   private Button closeBtn;
@@ -38,25 +36,26 @@ public class AssetMetadataController implements Initializable, DialogController 
 
   public void setData(AssetMetaData metaData) {
     if(metaData == null) {
-      dataRoot.getChildren().add(WidgetFactory.createDefaultLabel(Messages.get("tables.asset_metadata.cannot_get_metadata_information")));
+      Label label = new Label(Messages.get("tables.asset_metadata.cannot_get_metadata_information"));
+      label.getStyleClass().add("sm-hint");
+      label.setWrapText(true);
+      dataRoot.add(label, 0, 0, 2, 1);
       return;
     }
 
+    int row = 0;
     Set<Map.Entry<String, Object>> entries = metaData.getData().entrySet();
     for (Map.Entry<String, Object> entry : entries) {
-      HBox row = new HBox(3);
-      Label defaultLabel = WidgetFactory.createDefaultLabel(entry.getKey() + ":");
-      defaultLabel.setPrefWidth(200);
-      row.getChildren().add(defaultLabel);
+      Label key = new Label(entry.getKey());
+      key.getStyleClass().add("sm-hint");
 
-      Object value = entry.getValue();
-      row.getChildren().add(WidgetFactory.createDefaultLabel(String.valueOf(value)));
+      Label value = new Label(String.valueOf(entry.getValue()));
+      value.getStyleClass().add("sm-text");
+      value.setWrapText(true);
 
-      dataRoot.getChildren().add(row);
+      dataRoot.addRow(row++, key, value);
     }
   }
-
-  @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
 
   }

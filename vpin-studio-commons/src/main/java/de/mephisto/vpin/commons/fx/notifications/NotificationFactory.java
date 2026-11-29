@@ -10,7 +10,7 @@ import java.io.IOException;
 
 public class NotificationFactory {
 
-  // copied from Game.getWheelImage()
+  // the wheel image may be any format ImageUtil can read (e.g. apng/webp), JavaFX images can not load all of them
   private static Image getImage(File file) {
     Image image = null;
     if (file != null && file.exists()) {

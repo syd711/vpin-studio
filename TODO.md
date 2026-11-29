@@ -2,7 +2,7 @@
 - run a deep analysis of the remote file editing and the embedded editor, the layout and the functionality
 - move all log files to the subfolder logs, including the ui and the server. make sure the log bundling for error reports is still working and that when running as installed version the logs also end up in a subfolder
 - redesign all upload dialogs according to the styleguide. skip the table upload dialog and the .dif dialog since these are already covered.
-- for the server and ui maven modules, check if the files located in the root folder of the modules (next to the pom.xml) are actually required. if they are required, think about a better location for these files.
+- for the server and ui maven modules, check if the files located in the root folder of the modules (next to the pom.xml) are actually required. Also check if I accidentally deleted files which are still required. if they are required, think about a better location for these files.
 - redesign the dialogs in C:\workspace\vpin-studio\vpin-studio-ui\src\main\resources\de\mephisto\vpin\ui\backglassmanager\dialogs according to the styleguide. skip the res-generator which has already been changed.
 - redesign the dialogs in C:\workspace\vpin-studio\vpin-studio-ui\src\main\resources\de\mephisto\vpin\ui\backups\dialogs according to the styleguide.
 - redesign the dialogs in C:\workspace\vpin-studio\vpin-studio-ui\src\main\resources\de\mephisto\vpin\ui\components\dialogs according to the styleguide.

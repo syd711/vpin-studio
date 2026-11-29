@@ -5,79 +5,79 @@
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.AutoFillSelectionController">
+<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="600.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.AutoFillSelectionController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" spacing="6.0" BorderPane.alignment="CENTER">
+   <center>
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
          <children>
-            <Button fx:id="cancelButton" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
-            <Button fx:id="autoFillBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onAutoFill" styleClass="submit-button" text="%tables.autofill_settings.auto_fill">
-               <HBox.margin>
-                  <Insets />
-               </HBox.margin>
-            </Button>
+            <HBox alignment="TOP_LEFT" spacing="10.0" styleClass="sm-inset">
+               <children>
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                  <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.autofill_settings.select_the_fields_that_should_be_written_on" wrapText="true" HBox.hgrow="ALWAYS" />
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
+            </HBox>
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <GridPane hgap="16.0" styleClass="sm-divider" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33" />
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33" />
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.34" />
+                     </columnConstraints>
+                     <children>
+                        <CheckBox fx:id="author" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.author" />
+                        <CheckBox fx:id="category" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.category" GridPane.rowIndex="1" />
+                        <CheckBox fx:id="designBy" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.design_by" GridPane.rowIndex="2" />
+                        <CheckBox fx:id="details" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.details" GridPane.rowIndex="3" />
+                        <CheckBox fx:id="gameTheme" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.game_theme" GridPane.rowIndex="4" />
+                        <CheckBox fx:id="gameType" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.game_type" GridPane.columnIndex="1" />
+                        <CheckBox fx:id="gameVersion" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.game_version" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <CheckBox fx:id="gameYear" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.game_year" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <CheckBox fx:id="ipdbNumber" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.ipdb_number" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <CheckBox fx:id="manufacturer" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.manufacturer" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                        <CheckBox fx:id="notes" mnemonicParsing="false" styleClass="sm-text" text="%pref.restore_backup.notes" GridPane.columnIndex="2" />
+                        <CheckBox fx:id="numberOfPlayers" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.number_of_players" GridPane.columnIndex="2" GridPane.rowIndex="1" />
+                        <CheckBox fx:id="tags" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.tags" GridPane.columnIndex="2" GridPane.rowIndex="2" />
+                        <CheckBox fx:id="url" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.url" GridPane.columnIndex="2" GridPane.rowIndex="3" />
+                     </children>
+                     <padding>
+                        <Insets bottom="12.0" />
+                     </padding>
+                  </GridPane>
+                  <CheckBox fx:id="overwrite" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.overwrite_existing_values" />
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="autoFillBtn" mnemonicParsing="false" onAction="#onAutoFill" styleClass="submit-button" text="%tables.autofill_settings.auto_fill" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </HBox>
    </bottom>
-   <center>
-      <BorderPane prefWidth="520.0" BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-         <center>
-            <VBox spacing="3.0" BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets bottom="24.0" />
-               </BorderPane.margin>
-               <children>
-                  <Label layoutX="10.0" layoutY="10.0" styleClass="preference-description" text="%tables.autofill_settings.select_the_fields_that_should_be_written_on">
-                     <VBox.margin>
-                        <Insets bottom="12.0" />
-                     </VBox.margin></Label>
-                  <HBox spacing="46.0">
-                     <children>
-                        <VBox spacing="6.0">
-                           <children>
-                              <CheckBox fx:id="author" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.author" />
-                              <CheckBox fx:id="category" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.category" />
-                              <CheckBox fx:id="designBy" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.design_by" />
-                              <CheckBox fx:id="details" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.details" />
-                              <CheckBox fx:id="gameTheme" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.game_theme" />
-                           </children>
-                        </VBox>
-                        <VBox spacing="6.0">
-                           <children>
-                              <CheckBox fx:id="gameType" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.game_type" />
-                              <CheckBox fx:id="gameVersion" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.game_version" />
-                              <CheckBox fx:id="gameYear" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.game_year" />
-                              <CheckBox fx:id="ipdbNumber" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.ipdb_number" />
-                              <CheckBox fx:id="manufacturer" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.manufacturer" />
-                           </children>
-                        </VBox>
-                        <VBox layoutX="168.0" layoutY="10.0" spacing="6.0">
-                           <children>
-                              <CheckBox fx:id="notes" mnemonicParsing="false" styleClass="sm-text" text="%pref.restore_backup.notes" />
-                              <CheckBox fx:id="numberOfPlayers" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.number_of_players" />
-                              <CheckBox fx:id="tags" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.tags" />
-                              <CheckBox fx:id="url" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.url" />
-                           </children>
-                        </VBox>
-                     </children>
-                  </HBox>
-               </children>
-            </VBox>
-         </center>
-         <bottom>
-            <CheckBox fx:id="overwrite" mnemonicParsing="false" styleClass="sm-text" text="%tables.autofill_settings.overwrite_existing_values" BorderPane.alignment="CENTER_LEFT" />
-         </bottom>
-      </BorderPane>
-   </center>
 </BorderPane>

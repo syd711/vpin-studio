@@ -3,7 +3,6 @@ package de.mephisto.vpin.server.iscored;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.iscored.IScoredGameRoom;
 import de.mephisto.vpin.restclient.iscored.IScoredSettings;
-import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.server.competitions.Competition;
 import de.mephisto.vpin.server.competitions.CompetitionService;
 import de.mephisto.vpin.server.games.GameService;
@@ -95,32 +94,17 @@ public class IScoredServiceTest {
   }
 
   @Test
-  void preferenceChanged_updatesNotificationSettings() throws Exception {
-    NotificationSettings notificationSettings = new NotificationSettings();
-    when(preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class))
-        .thenReturn(notificationSettings);
-
+  void preferenceChanged_ignoresNotificationSettings() throws Exception {
     service.preferenceChanged(PreferenceNames.NOTIFICATION_SETTINGS, null, null);
 
-    verify(preferencesService).getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
+    verifyNoInteractions(preferencesService);
   }
 
   @Test
-  void preferenceChanged_ignoredForOtherPreferenceNames() throws Exception {
-    service.preferenceChanged("some.other.preference", null, null);
-
-    verify(preferencesService, never()).getJsonPreference(eq(PreferenceNames.NOTIFICATION_SETTINGS), any());
-  }
-
-  @Test
-  void afterPropertiesSet_registersChangeListenerAndLoadsSettings() throws Exception {
-    NotificationSettings notificationSettings = new NotificationSettings();
-    when(preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class))
-        .thenReturn(notificationSettings);
-
+  void afterPropertiesSet_registersChangeListener() throws Exception {
     service.afterPropertiesSet();
 
     verify(preferencesService).addChangeListener(service);
-    verify(preferencesService).getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
+    verify(preferencesService, never()).getJsonPreference(eq(PreferenceNames.NOTIFICATION_SETTINGS), any());
   }
 }

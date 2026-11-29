@@ -1,12 +1,10 @@
 package de.mephisto.vpin.server.competitions;
 
-import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.notifications.NotificationService;
 import de.mephisto.vpin.server.players.Player;
-import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,18 +24,15 @@ public class CompetitionNotificationsListenerTest {
   @Mock
   private CompetitionLifecycleService competitionLifecycleService;
   @Mock
-  private PreferencesService preferencesService;
-  @Mock
   private GameService gameService;
 
   @InjectMocks
   private CompetitionNotificationsListener listener;
 
   private void enableNotifications(boolean enabled) {
-    NotificationSettings settings = mock(NotificationSettings.class);
-    when(settings.isCompetitionNotification()).thenReturn(enabled);
-    when(preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class))
-        .thenReturn(settings);
+    NotificationSettings settings = new NotificationSettings();
+    settings.setCompetitionNotification(enabled);
+    when(notificationService.isEnabled(any())).thenAnswer(inv -> inv.<java.util.function.Predicate<NotificationSettings>>getArgument(0).test(settings));
   }
 
   private Competition buildCompetition(int gameId, String name) {
@@ -70,7 +65,8 @@ public class CompetitionNotificationsListenerTest {
 
     listener.competitionStarted(competition);
 
-    verifyNoInteractions(notificationService, gameService);
+    verify(notificationService, never()).showNotification(any());
+    verifyNoInteractions(gameService);
   }
 
   @Test
@@ -81,7 +77,7 @@ public class CompetitionNotificationsListenerTest {
 
     listener.competitionStarted(competition);
 
-    verifyNoInteractions(notificationService);
+    verify(notificationService, never()).showNotification(any());
   }
 
   // --- competitionFinished ---
@@ -107,7 +103,8 @@ public class CompetitionNotificationsListenerTest {
 
     listener.competitionFinished(competition, null, new ScoreSummary());
 
-    verifyNoInteractions(notificationService, gameService);
+    verify(notificationService, never()).showNotification(any());
+    verifyNoInteractions(gameService);
   }
 
   @Test
@@ -118,7 +115,7 @@ public class CompetitionNotificationsListenerTest {
 
     listener.competitionFinished(competition, null, new ScoreSummary());
 
-    verifyNoInteractions(notificationService);
+    verify(notificationService, never()).showNotification(any());
   }
 
   // --- afterPropertiesSet ---

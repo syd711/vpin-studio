@@ -6,41 +6,34 @@
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="560.0" prefWidth="560.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.BulkImporterTableSearchController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
-      <VBox spacing="8.0" BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets bottom="6.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
+      <VBox spacing="12.0" BorderPane.alignment="CENTER">
          <children>
-            <TextField fx:id="filterField" promptText="%bulk_importer.search_prompt">
-               <font>
-                  <Font size="14.0" />
-               </font>
-            </TextField>
-            <HBox styleClass="media-list" VBox.vgrow="ALWAYS">
-               <children>
-                  <ListView fx:id="listView" HBox.hgrow="ALWAYS" />
-               </children>
-            </HBox>
+            <TextField fx:id="filterField" promptText="%bulk_importer.search_prompt" />
+            <ListView fx:id="listView" VBox.vgrow="ALWAYS" />
          </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </VBox>
    </center>
    <bottom>
-      <HBox alignment="BASELINE_RIGHT" spacing="6.0" BorderPane.alignment="CENTER">
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
          <children>
-            <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
-            <Button fx:id="okBtn" disable="true" mnemonicParsing="false" onAction="#onOkClick" styleClass="submit-button" text="%bulk_importer.use_table" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="okBtn" defaultButton="true" disable="true" mnemonicParsing="false" onAction="#onOkClick" styleClass="submit-button" text="%bulk_importer.use_table" />
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="6.0" />
-         </BorderPane.margin>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </HBox>
    </bottom>
 </BorderPane>

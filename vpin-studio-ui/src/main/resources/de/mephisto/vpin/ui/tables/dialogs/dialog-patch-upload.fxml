@@ -9,150 +9,133 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.PatchUploadController">
+<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="860.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.PatchUploadController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
-         <children>
-          <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-               <HBox.margin>
-                  <Insets right="12.0" />
-               </HBox.margin>
-            </Button>
-            <Button fx:id="uploadBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onUploadClick" styleClass="submit-button" text="%tables.patch_upload.patch_table">
-               <HBox.margin>
-                  <Insets />
-               </HBox.margin>
-            </Button>
-         </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-      </HBox>
-   </bottom>
    <center>
-      <VBox BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
          <children>
-            <HBox prefHeight="230.0" spacing="36.0">
+            <!-- 1 · FILE -->
+            <VBox spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
                <children>
-                  <VBox>
+                  <Label styleClass="sm-caption" text="%tables.table_upload.section_file" />
+                  <HBox alignment="BOTTOM_LEFT" spacing="10.0">
                      <children>
-                        <GridPane hgap="3.0" vgap="3.0">
-                          <columnConstraints>
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="150.0" minWidth="10.0" prefWidth="121.59990234374999" />
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="609.6000076293946" minWidth="10.0" />
-                          </columnConstraints>
-                          <rowConstraints>
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                          </rowConstraints>
+                        <VBox spacing="6.0" HBox.hgrow="ALWAYS">
                            <children>
-                              <HBox GridPane.columnIndex="1">
+                              <Label styleClass="sm-small" text="%tables.patch_upload.patch_file" />
+                              <TextField fx:id="fileNameField" editable="false" maxWidth="1.7976931348623157E308" promptText="%tables.patch_upload.select_or_drop_a_patch_or_archive_file" styleClass="sm-mono" />
+                           </children>
+                        </VBox>
+                        <Button fx:id="fileBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onFileSelect" styleClass="sm-button" text="%tables.table_upload.choose_file">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2f-folder-open-outline" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                        </Button>
+                     </children>
+                  </HBox>
+                  <VBox spacing="6.0">
+                     <children>
+                        <Label styleClass="sm-small" text="%pref.settings_server.patch_version" />
+                        <TextField fx:id="patchVersionField" maxWidth="1.7976931348623157E308" promptText="%tables.patch_upload.enter_the_patch_name_or_version_here" />
+                     </children>
+                  </VBox>
+
+                  <!-- what was found in the selection -->
+                  <GridPane styleClass="sm-inset, vps-facts">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                     </columnConstraints>
+                     <children>
+                        <VBox spacing="4.0" styleClass="vps-fact, vps-fact-left, vps-fact-last">
+                           <children>
+                              <Label styleClass="sm-caption" text="%competitions.discord_competition_edit.table" />
+                              <Label fx:id="tableNameLabel" maxWidth="1.7976931348623157E308" styleClass="sm-text" text="–" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="4.0" styleClass="vps-fact, vps-fact-last" GridPane.columnIndex="1">
+                           <children>
+                              <Label styleClass="sm-caption" text="%tables.table_upload.fact_readme" />
+                              <HBox alignment="CENTER_LEFT" spacing="8.0">
                                  <children>
-                                    <TextField fx:id="fileNameField" editable="false" prefHeight="30.0" prefWidth="350.0" promptText="%tables.patch_upload.select_or_drop_a_patch_or_archive_file">
-                                       <HBox.margin>
-                                          <Insets right="12.0" />
-                                       </HBox.margin>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </TextField>
-                                    <Button fx:id="fileBtn" mnemonicParsing="false" onAction="#onFileSelect" prefHeight="26.0" prefWidth="99.0" text="%backglass.res_generator.select_file" styleClass="sm-button">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Button>
-                                 </children>
-                              </HBox>
-                              <Label styleClass="sm-text" text="%tables.patch_upload.patch_file" />
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%competitions.discord_competition_edit.table" GridPane.rowIndex="2" />
-                              <Label fx:id="tableNameLabel" layoutX="10.0" layoutY="49.0" maxWidth="450.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                              <Label fx:id="titleLabel11" text="%tables.patch_upload.readme_txt" styleClass="c-text-white" GridPane.rowIndex="3">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                                 <children>
-                                    <Label fx:id="readmeLabel" text="-" styleClass="c-text-white">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Button fx:id="readmeBtn" mnemonicParsing="false" onAction="#onReadme" styleClass="text-button, c-text-white" text="%tables.patch_upload.view_readme">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
+                                    <Label fx:id="readmeLabel" styleClass="sm-hint" text="–" />
+                                    <Button fx:id="readmeBtn" mnemonicParsing="false" onAction="#onReadme" styleClass="sm-button, sm-button-small" text="%tables.patch_upload.view_readme">
                                        <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-card-text-outline" iconSize="18" />
+                                          <FontIcon iconLiteral="mdi2c-card-text-outline" iconSize="16" styleClass="c-icon-white" />
                                        </graphic>
                                     </Button>
                                  </children>
                               </HBox>
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%pref.settings_server.patch_version" GridPane.rowIndex="1" />
-                              <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                                 <children>
-                                    <TextField fx:id="patchVersionField" prefHeight="30.0" prefWidth="350.0" promptText="%tables.patch_upload.enter_the_patch_name_or_version_here">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </TextField>
-                                 </children>
-                              </HBox>
                            </children>
-                        </GridPane>
+                        </VBox>
                      </children>
-                  </VBox>
-                  <VBox fx:id="assetsView" prefWidth="250.0">
-                     <HBox.margin>
-                        <Insets />
-                     </HBox.margin>
-                  </VBox>
+                  </GridPane>
+
+                  <!-- bundled assets, the filter panel is added by the controller -->
+                  <VBox fx:id="assetsView" />
                </children>
-            </HBox>
-            <HBox spacing="12.0">
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <!-- 2 · WHAT SHOULD HAPPEN? -->
+            <Label styleClass="sm-caption" text="%tables.table_upload.section_action">
+               <VBox.margin>
+                  <Insets left="4.0" />
+               </VBox.margin>
+            </Label>
+            <HBox spacing="14.0">
                <children>
-                  <VBox fx:id="uploadCloneBox" prefWidth="430.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
+                  <VBox fx:id="uploadCloneBox" maxWidth="1.7976931348623157E308" prefWidth="400.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
                      <children>
                         <HBox alignment="CENTER_LEFT" spacing="10.0">
                            <children>
                               <RadioButton fx:id="patchAndCloneRadio" mnemonicParsing="false" styleClass="sm-accent-radio" />
+                              <FontIcon iconLiteral="mdi2c-content-copy" iconSize="18" styleClass="c-icon-muted, sm-option-card-icon" />
                               <Label minHeight="-Infinity" styleClass="sm-title" text="%tables.patch_upload.patch_and_clone" wrapText="true" />
                            </children>
                         </HBox>
                         <Label fx:id="uploadAndCloneDescription" minHeight="-Infinity" styleClass="sm-hint, sm-option-card-body" text="%tables.patch_upload.the_game_file_will_be_patched_and_patched" wrapText="true" />
                      </children>
-                     <HBox.margin>
-                        <Insets />
-                     </HBox.margin>
                   </VBox>
-                  <VBox fx:id="uploadReplaceBox" prefWidth="430.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
+                  <VBox fx:id="uploadReplaceBox" maxWidth="1.7976931348623157E308" prefWidth="400.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
                      <children>
                         <HBox alignment="CENTER_LEFT" spacing="10.0">
                            <children>
                               <RadioButton fx:id="patchAndReplaceRadio" mnemonicParsing="false" styleClass="sm-accent-radio" />
+                              <FontIcon iconLiteral="mdi2s-swap-horizontal" iconSize="18" styleClass="c-icon-muted, sm-option-card-icon" />
                               <Label minHeight="-Infinity" styleClass="sm-title" text="%tables.patch_upload.patch_and_replace" wrapText="true" />
                            </children>
                         </HBox>
                         <Label fx:id="uploadAndReplaceDescription" minHeight="-Infinity" styleClass="sm-hint, sm-option-card-body" text="%tables.patch_upload.the_game_file_will_be_patched_the_existing" wrapText="true" />
-                        <Label fx:id="uploadAndReplaceDescription1" minHeight="-Infinity" styleClass="sm-hint, sm-option-card-body" text="%tables.patch_upload.attention_choosing_the_wrong_table_for_the_patch" wrapText="true" />
+                        <Label minHeight="-Infinity" styleClass="sm-text, sm-version-warn, sm-option-card-body" text="%tables.patch_upload.attention_choosing_the_wrong_table_for_the_patch" wrapText="true" />
                      </children>
                   </VBox>
                </children>
             </HBox>
          </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </VBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="uploadBtn" mnemonicParsing="false" onAction="#onUploadClick" styleClass="submit-button" text="%tables.patch_upload.patch_table" />
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

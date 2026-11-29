@@ -9,88 +9,77 @@
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="550.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableHighscoresAdminController">
+<BorderPane maxHeight="600.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableHighscoresAdminController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
-      <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minWidth="-Infinity">
-         <top>
-            <BorderPane styleClass="media-list" BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets left="12.0" right="12.0" top="12.0" />
-               </BorderPane.margin>
-               <left>
-                  <ListView fx:id="backupList" styleClass="pretty-list-view" BorderPane.alignment="CENTER">
-                     <BorderPane.margin>
-                        <Insets right="6.0" />
-                     </BorderPane.margin></ListView>
-               </left>
-               <center>
-                  <BorderPane BorderPane.alignment="CENTER">
-                     <top>
-                        <ToolBar styleClass="floating-toolbar" prefHeight="40.0" prefWidth="500.0" BorderPane.alignment="CENTER">
-                          <items>
-                              <Button fx:id="restoreBtn" layoutX="10.0" layoutY="11.0" mnemonicParsing="false" onAction="#onRestore" text="%backups.backup_restore.restore" styleClass="sm-button, c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2a-archive-arrow-up-outline" />
-                                 </graphic>
-                              </Button>
-                              <Separator layoutX="311.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
-                              <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" text="%backups.backups.delete" styleClass="sm-danger-button, c-text-danger">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" />
-                                 </graphic>
-                              </Button>
-                          </items>
-                        </ToolBar>
-                     </top>
-                     <center>
-                        <VBox fx:id="scorePane" minHeight="360.0" prefHeight="360.0" styleClass="media-container" BorderPane.alignment="CENTER">
-                           <BorderPane.margin>
-                              <Insets />
-                           </BorderPane.margin>
-                           <children>
-                              <ScrollPane minHeight="355.0">
-                                 <content>
-                                    <Label fx:id="scoreLabel" text="%competitions.discord_competition_edit.label" styleClass="c-text-white">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                 </content>
-                              </ScrollPane>
-                           </children>
-                        </VBox>
-                     </center>
-                  </BorderPane>
-               </center>
-            </BorderPane>
-         </top>
-      </BorderPane>
+      <HBox spacing="14.0" BorderPane.alignment="CENTER">
+         <children>
+            <!-- backups -->
+            <VBox styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <ListView fx:id="backupList" prefWidth="260.0" VBox.vgrow="ALWAYS" />
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="14.0" right="14.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <!-- selected backup -->
+            <VBox styleClass="sm-tile, sm-tile-bordered" HBox.hgrow="ALWAYS">
+               <children>
+                  <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent">
+                     <items>
+                        <Button fx:id="restoreBtn" mnemonicParsing="false" onAction="#onRestore" styleClass="sm-button" text="%backups.backup_restore.restore">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2b-backup-restore" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                        </Button>
+                        <Separator orientation="VERTICAL" />
+                        <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" styleClass="sm-danger-button" text="%backups.backups.delete">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                           </graphic>
+                        </Button>
+                     </items>
+                  </ToolBar>
+                  <VBox fx:id="scorePane" minHeight="360.0" prefHeight="360.0" prefWidth="500.0" styleClass="sm-inset" VBox.vgrow="ALWAYS">
+                     <children>
+                        <ScrollPane fitToWidth="true" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
+                           <content>
+                              <Label fx:id="scoreLabel" styleClass="c-text-white" text="%competitions.discord_competition_edit.label" />
+                           </content>
+                        </ScrollPane>
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="8.0" />
+               </padding>
+            </VBox>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
    </center>
    <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
          <children>
-            <Button fx:id="cancelBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onCancel" styleClass="submit-button" text="%update_info.close">
-               <HBox.margin>
-                  <Insets />
-               </HBox.margin>
-            </Button>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancel" styleClass="submit-button" text="%update_info.close" />
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="6.0" />
-         </BorderPane.margin>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </HBox>
    </bottom>
 </BorderPane>

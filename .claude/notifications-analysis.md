@@ -171,3 +171,34 @@ It inherits N3 only indirectly (Discord already skips initial scores).
 5. N5 (aggregate achievement toasts per game)
 6. N6 (resolve settings + monitor on the server, no REST from the FX stage)
 7. N8/N9/N10/N11 cleanup, tests for `NotificationStageService` queue logic (currently untested).
+
+## 5. Fix status (2026-11-29)
+
+All findings fixed.
+
+- **N1** `NotificationStageService` rewritten: the window is built first, a failing build/show drops the notification
+  (and fires its `onHidden`) without taking the lock; stale lock released after 3 s; closed windows removed by
+  identity; no longer an `Application` (demo `main/start` removed). `NotificationStage` throws instead of returning a
+  half-built stage and uses a `PauseTransition` instead of a sleeper thread. Queue logic is injectable (window factory,
+  FX executor, headless check) and covered by `NotificationStageServiceTest` (commons).
+- **N2/N7** `NotificationService` is a `TableStatusChangeListener` with priority 2000 (runs before the scan
+  listeners): a launched table counts as played for 60 s (or while the emulator runs), so launch-time scans are kept
+  back; `tableExited` polls the queue. File-monitor scans use the new origin `HIGHSCORE_FILE_CHANGE` (still a play
+  event, also sent as `origin` in webhook payloads).
+- **N3** `isPlayEvent` skips `initialScore` and `eventReplay`.
+- **N4** an explicit `Notification.durationSec` is kept; the recorder waits for the countdown **and** the
+  notification's `onHidden` (max. 30 s extra if it is queued behind others).
+- **N5** `AchievementsService.notifyPlayers` combines all players: one unlock notification (union of titles), one per
+  badge, one for all level-ups.
+- **N6** screen and settings are resolved on the server when queuing (`Notification.screen`), no REST calls from the
+  stage/controller, no `ServerFX.client` dependency.
+- **N8** `GET /notifications/test` returns `NotificationTestResult` (SHOWN/QUEUED/DISABLED/NOT_SUPPORTED/FAILED);
+  the preference page shows a hint for everything but SHOWN.
+- **N9** `NotificationService.isEnabled()` / `isEnabled(NotificationSettings::isXyz)`; the settings caches in
+  `IScoredService` and `DefaultTableAndFrontendStatusChangeListenerImpl` are gone.
+- **N10** iScored null game + formatted score, `volatile` settings, log arguments, headless queue drop, UI debounce key,
+  UI saves re-read the current settings before applying a change.
+- **N11** dead code removed (`showOnEmulatorExit`, `equals/hashCode`, demo code).
+
+Remaining limitation: the monitor list (`MonitorInfoUtil`) is read once at server start, a newly connected monitor
+still needs a server restart (server-wide, not notification specific).

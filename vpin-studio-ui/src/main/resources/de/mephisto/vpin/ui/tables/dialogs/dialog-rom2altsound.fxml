@@ -16,10 +16,9 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
-<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" prefWidth="760.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.Rom2AltSoundDialogController">
@@ -27,9 +26,9 @@
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="base-component" BorderPane.alignment="CENTER">
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
          <content>
-            <VBox spacing="12.0">
+            <VBox spacing="14.0">
                <children>
                   <!-- project info, installed and latest version -->
                   <VBox minHeight="-Infinity" spacing="6.0" styleClass="sm-inset">
@@ -37,28 +36,25 @@
                         <HBox alignment="CENTER_LEFT" spacing="6.0">
                            <children>
                               <Label styleClass="sm-text-bold" text="rom2altsound" />
-                              <Hyperlink fx:id="projectLink" onAction="#onProjectLink" text="https://github.com/Le-Syl21/rom2altsound" />
+                              <Hyperlink fx:id="projectLink" onAction="#onProjectLink" styleClass="sm-link" text="https://github.com/Le-Syl21/rom2altsound" />
                            </children>
                         </HBox>
-                        <Label maxWidth="700.0" styleClass="sm-text" text="%tables.rom2altsound.description" wrapText="true" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.rom2altsound.description" wrapText="true" />
                         <HBox alignment="CENTER_LEFT" spacing="6.0">
                            <children>
-                              <Label styleClass="sm-text" text="%tables.rom2altsound.installed_version" />
+                              <Label styleClass="sm-hint" text="%tables.rom2altsound.installed_version" />
                               <Label fx:id="installedVersionLabel" styleClass="sm-text" text="-">
                                  <HBox.margin>
                                     <Insets right="18.0" />
                                  </HBox.margin>
                               </Label>
-                              <Label styleClass="sm-text" text="%tables.rom2altsound.latest_version" />
-                              <Hyperlink fx:id="latestVersionLink" onAction="#onReleaseLink" text="-" />
+                              <Label styleClass="sm-hint" text="%tables.rom2altsound.latest_version" />
+                              <Hyperlink fx:id="latestVersionLink" onAction="#onReleaseLink" styleClass="sm-link" text="-" />
                               <Pane HBox.hgrow="ALWAYS" />
                               <Button fx:id="updateBtn" mnemonicParsing="false" onAction="#onUpdate" text="%tables.rom2altsound.update" styleClass="sm-button">
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-update" iconSize="18" />
                                  </graphic>
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </Button>
                            </children>
                         </HBox>
@@ -67,40 +63,34 @@
                         <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                      </padding>
                   </VBox>
-      
-                              <!-- the ROM, as rom2altsound identified it -->
-                  <GridPane hgap="6.0" minHeight="-Infinity" vgap="3.0">
+
+                  <!-- the ROM, as rom2altsound identified it -->
+                  <GridPane hgap="16.0" minHeight="-Infinity" styleClass="sm-fact-grid" vgap="8.0">
                      <columnConstraints>
                         <ColumnConstraints hgrow="NEVER" minWidth="10.0" prefWidth="190.0" />
                         <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
                      </columnConstraints>
-                     <rowConstraints>
-                        <RowConstraints minHeight="10.0" prefHeight="26.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="26.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="26.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="26.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="26.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="26.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="26.0" vgrow="SOMETIMES" />
-                     </rowConstraints>
                      <children>
-                        <Label styleClass="sm-text" text="%tables.rom2altsound.table" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.table" />
                         <Label fx:id="tableLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
-                        <Label styleClass="sm-text" text="%tables.rom2altsound.rom" GridPane.rowIndex="1" />
-                        <Label fx:id="romLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                        <Label styleClass="sm-text" text="%tables.rom2altsound.rom_file" GridPane.rowIndex="2" />
-                        <Label fx:id="romFileLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                        <Label styleClass="sm-text" text="%tables.rom2altsound.game" GridPane.rowIndex="3" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.rom" GridPane.rowIndex="1" />
+                        <Label fx:id="romLabel" styleClass="sm-text, sm-mono" wrapText="true" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.rom_file" GridPane.rowIndex="2" />
+                        <Label fx:id="romFileLabel" styleClass="sm-text, sm-mono" wrapText="true" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.game" GridPane.rowIndex="3" />
                         <Label fx:id="gameLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                        <Label styleClass="sm-text" text="%tables.rom2altsound.sound_board" GridPane.rowIndex="4" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.sound_board" GridPane.rowIndex="4" />
                         <Label fx:id="soundBoardLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                        <Label styleClass="sm-text" text="%tables.rom2altsound.rom_status" GridPane.rowIndex="5" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.rom_status" GridPane.rowIndex="5" />
                         <Label fx:id="romStatusLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                        <Label styleClass="sm-text" text="%tables.rom2altsound.target_folder" GridPane.rowIndex="6" />
-                        <Label fx:id="targetFolderLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.target_folder" GridPane.rowIndex="6" />
+                        <Label fx:id="targetFolderLabel" styleClass="sm-text, sm-mono" wrapText="true" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6" />
                      </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
                   </GridPane>
-      
+
                   <HBox fx:id="errorBox" spacing="12.0" styleClass="sm-alert">
                      <children>
                         <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
@@ -114,19 +104,16 @@
                         <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                      </padding>
                   </HBox>
-      
-                              <!-- the main options of the original UI that make sense for one ROM -->
+
+                  <!-- the main options of the original UI that make sense for one ROM -->
+                  <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+                     <children>
                   <Label styleClass="sm-title" text="%tables.rom2altsound.options" />
-                  <GridPane fx:id="optionsGrid" hgap="6.0" minHeight="-Infinity" vgap="3.0">
+                  <GridPane fx:id="optionsGrid" hgap="8.0" minHeight="-Infinity" vgap="8.0">
                      <columnConstraints>
                         <ColumnConstraints hgrow="NEVER" minWidth="10.0" prefWidth="190.0" />
                         <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
                      </columnConstraints>
-                     <rowConstraints>
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                     </rowConstraints>
                      <children>
                         <Label styleClass="sm-text" text="%tables.rom2altsound.volume" />
                         <HBox alignment="CENTER_LEFT" spacing="18.0" GridPane.columnIndex="1">
@@ -152,7 +139,7 @@
                               <Spinner fx:id="maxSecsSpinner" editable="true" prefWidth="100.0" />
                               <Label>
                                  <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                                    <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
                                  </graphic>
                                  <tooltip>
                                     <Tooltip prefWidth="400.0" text="%tables.rom2altsound.max_secs_tooltip" wrapText="true" />
@@ -163,8 +150,8 @@
                         <CheckBox fx:id="enableAltSoundCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%tables.rom2altsound.enable_altsound" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                      </children>
                   </GridPane>
-      
-                              <TitledPane fx:id="advancedPane" animated="false" expanded="false" minHeight="-Infinity">
+
+                  <TitledPane fx:id="advancedPane" animated="false" expanded="false" minHeight="-Infinity">
                                   <graphic>
                                       <HBox alignment="CENTER_LEFT" spacing="10.0">
                                           <children>
@@ -176,15 +163,11 @@
                      <content>
                         <VBox spacing="6.0">
                            <children>
-                              <GridPane hgap="6.0" vgap="3.0">
+                              <GridPane hgap="8.0" vgap="8.0">
                                  <columnConstraints>
                                     <ColumnConstraints hgrow="NEVER" minWidth="10.0" prefWidth="190.0" />
                                     <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
                                  </columnConstraints>
-                                 <rowConstraints>
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                 </rowConstraints>
                                  <children>
                                     <Label styleClass="sm-text" text="%tables.rom2altsound.loop_max_secs" />
                                     <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
@@ -192,7 +175,7 @@
                                           <Spinner fx:id="loopMaxSecsSpinner" editable="true" prefWidth="100.0" />
                                           <Label>
                                              <graphic>
-                                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
                                              </graphic>
                                              <tooltip>
                                                 <Tooltip prefWidth="400.0" text="%tables.rom2altsound.loop_max_secs_tooltip" wrapText="true" />
@@ -206,7 +189,7 @@
                                           <Spinner fx:id="introLoopSecsSpinner" editable="true" prefWidth="100.0" />
                                           <Label>
                                              <graphic>
-                                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
                                              </graphic>
                                              <tooltip>
                                                 <Tooltip prefWidth="400.0" text="%tables.rom2altsound.intro_loop_secs_tooltip" wrapText="true" />
@@ -217,17 +200,17 @@
                                  </children>
                               </GridPane>
                               <CheckBox fx:id="mergeTwinsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.merge_twins" />
-                              <Label styleClass="checkbox-description" text="%tables.rom2altsound.merge_twins_description" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.rom2altsound.merge_twins_description" wrapText="true" />
                               <CheckBox fx:id="dcBlockCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.dc_block" />
-                              <Label styleClass="checkbox-description" text="%tables.rom2altsound.dc_block_description" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.rom2altsound.dc_block_description" wrapText="true" />
                               <CheckBox fx:id="noFactoryCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.no_factory" />
-                              <Label styleClass="checkbox-description" text="%tables.rom2altsound.no_factory_description" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.rom2altsound.no_factory_description" wrapText="true" />
                               <CheckBox fx:id="checkDuckingCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.check_ducking" />
-                              <Label styleClass="checkbox-description" text="%tables.rom2altsound.check_ducking_description" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.rom2altsound.check_ducking_description" wrapText="true" />
                               <CheckBox fx:id="noChipCheckCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.no_chip_check" />
-                              <Label styleClass="checkbox-description" text="%tables.rom2altsound.no_chip_check_description" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.rom2altsound.no_chip_check_description" wrapText="true" />
                               <CheckBox fx:id="bsmtHleCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.rom2altsound.bsmt_hle" />
-                              <Label styleClass="checkbox-description" text="%tables.rom2altsound.bsmt_hle_description" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.rom2altsound.bsmt_hle_description" wrapText="true" />
                            </children>
                            <padding>
                               <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
@@ -235,29 +218,39 @@
                         </VBox>
                      </content>
                   </TitledPane>
-      
-                  <Label maxWidth="730.0" minHeight="-Infinity" styleClass="preference-description" text="%tables.rom2altsound.gsound_hint" wrapText="true" />
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+
+                  <HBox alignment="TOP_LEFT" minHeight="-Infinity" spacing="10.0" styleClass="sm-inset">
+                     <children>
+                        <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                        <Label maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-hint" text="%tables.rom2altsound.gsound_hint" wrapText="true" HBox.hgrow="ALWAYS" />
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </HBox>
                </children>
                <padding>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
                </padding>
             </VBox>
          </content>
       </ScrollPane>
    </center>
    <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
          <children>
-            <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%common.cancel">
-               <HBox.margin>
-                  <Insets right="12.0" />
-               </HBox.margin>
-            </Button>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%common.cancel" />
             <Button fx:id="createBtn" mnemonicParsing="false" onAction="#onCreateClick" styleClass="submit-button" text="%tables.rom2altsound.create" />
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </HBox>
    </bottom>
 </BorderPane>

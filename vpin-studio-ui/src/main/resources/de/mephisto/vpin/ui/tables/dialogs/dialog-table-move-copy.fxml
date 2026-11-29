@@ -8,91 +8,107 @@
 <?import javafx.scene.control.RadioButton?>
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane fx:id="root" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableMoveCopyController">
+<BorderPane fx:id="root" prefWidth="600.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableMoveCopyController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
-         <children>
-            <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-               <HBox.margin>
-                  <Insets right="12.0" />
-               </HBox.margin>
-            </Button>
-            <Button fx:id="okBtn" mnemonicParsing="false" onAction="#onOk" styleClass="submit-button" text="%tables.table_move_copy.ok" />
-         </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-      </HBox>
-   </bottom>
    <center>
-      <VBox minWidth="420.0" spacing="6.0" BorderPane.alignment="CENTER">
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
          <children>
-            <Label styleClass="preference-description" text="%tables.table_move_copy.operation" />
-            <HBox spacing="12.0">
+            <!-- operation and target -->
+            <GridPane hgap="8.0" styleClass="sm-tile, sm-tile-bordered" vgap="8.0">
+               <columnConstraints>
+                  <ColumnConstraints minWidth="170.0" prefWidth="170.0" />
+                  <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+               </columnConstraints>
                <children>
-                  <RadioButton fx:id="moveRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%dialog.move_button">
-                     <toggleGroup>
-                        <ToggleGroup fx:id="operationGroup" />
-                     </toggleGroup>
-                  </RadioButton>
-                  <RadioButton fx:id="copyRadio" mnemonicParsing="false" styleClass="sm-text" text="%dialog.copy_button" toggleGroup="$operationGroup" />
+                  <Label styleClass="sm-text" text="%tables.table_move_copy.operation" />
+                  <HBox alignment="CENTER_LEFT" spacing="22.0" GridPane.columnIndex="1">
+                     <children>
+                        <RadioButton fx:id="moveRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%dialog.move_button">
+                           <toggleGroup>
+                              <ToggleGroup fx:id="operationGroup" />
+                           </toggleGroup>
+                        </RadioButton>
+                        <RadioButton fx:id="copyRadio" mnemonicParsing="false" styleClass="sm-text" text="%dialog.copy_button" toggleGroup="$operationGroup" />
+                     </children>
+                  </HBox>
+                  <VBox spacing="2.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                     <children>
+                        <Label fx:id="descriptionLabel1" maxWidth="1.7976931348623157E308" styleClass="sm-hint" wrapText="true" />
+                        <Label fx:id="descriptionLabel2" maxWidth="1.7976931348623157E308" styleClass="sm-hint" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <Label styleClass="sm-text" text="%tables.table_move_copy.target_vpx_emulator" GridPane.rowIndex="2" />
+                  <ComboBox fx:id="targetEmulatorCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                  <VBox spacing="4.0" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                     <children>
+                        <Label fx:id="emulatorVersionLabel" styleClass="sm-small" />
+                        <Label fx:id="layoutHintLabel" maxWidth="1.7976931348623157E308" styleClass="sm-small" wrapText="true" />
+                     </children>
+                  </VBox>
                </children>
-               <VBox.margin>
-                  <Insets bottom="12.0" />
-               </VBox.margin>
-            </HBox>
-            <Label fx:id="descriptionLabel1" styleClass="preference-description" wrapText="true" />
-            <Label fx:id="descriptionLabel2" layoutX="22.0" layoutY="22.0" styleClass="preference-description" wrapText="true" />
-            <Label styleClass="preference-description" text="%tables.table_move_copy.target_vpx_emulator">
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-            </Label>
-            <ComboBox fx:id="targetEmulatorCombo" maxWidth="1.7976931348623157E308" />
-            <Label fx:id="emulatorVersionLabel" styleClass="checkbox-description" />
-            <Label fx:id="layoutHintLabel" maxWidth="420.0" styleClass="checkbox-description" wrapText="true" />
-            <CheckBox fx:id="subfolderCheckBox" mnemonicParsing="false" onAction="#onSubfolderToggle" styleClass="sm-text" text="%tables.table_move_copy.move_into_a_subfolder">
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-            </CheckBox>
-            <Label layoutX="22.0" layoutY="90.0" styleClass="checkbox-description" text="%tables.table_move_copy.use_the_following_subfolder_naming_pattern" />
-            <VBox fx:id="subfolderNamingBox" spacing="6.0">
-               <VBox.margin>
-                  <Insets left="20.0" top="6.0" />
-               </VBox.margin>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </GridPane>
+
+            <!-- options -->
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
                <children>
-                  <RadioButton fx:id="tableNameRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%tables.table_move_copy.table_name_asset_basename">
-                     <toggleGroup>
-                        <ToggleGroup fx:id="subfolderNamingGroup" />
-                     </toggleGroup>
-                  </RadioButton>
-                  <RadioButton fx:id="tableDisplayNameRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.table_display_name" toggleGroup="$subfolderNamingGroup" />
-                  <RadioButton fx:id="tableFilenameRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.table_filename" toggleGroup="$subfolderNamingGroup" />
+                  <VBox spacing="4.0">
+                     <children>
+                        <CheckBox fx:id="subfolderCheckBox" mnemonicParsing="false" onAction="#onSubfolderToggle" styleClass="sm-text" text="%tables.table_move_copy.move_into_a_subfolder" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_move_copy.use_the_following_subfolder_naming_pattern" wrapText="true" />
+                        <VBox fx:id="subfolderNamingBox" spacing="6.0">
+                           <children>
+                              <RadioButton fx:id="tableNameRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%tables.table_move_copy.table_name_asset_basename">
+                                 <toggleGroup>
+                                    <ToggleGroup fx:id="subfolderNamingGroup" />
+                                 </toggleGroup>
+                              </RadioButton>
+                              <RadioButton fx:id="tableDisplayNameRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.table_display_name" toggleGroup="$subfolderNamingGroup" />
+                              <RadioButton fx:id="tableFilenameRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.table_filename" toggleGroup="$subfolderNamingGroup" />
+                           </children>
+                           <padding>
+                              <Insets left="28.0" top="4.0" />
+                           </padding>
+                        </VBox>
+                     </children>
+                  </VBox>
+                  <VBox fx:id="skipVPinMAMEBox" spacing="4.0">
+                     <children>
+                        <CheckBox fx:id="skipVPinMAMECheckBox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.skip_vpinmame_files" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_move_copy.skip_vpinmame_files_hint" wrapText="true" />
+                     </children>
+                  </VBox>
                </children>
-            </VBox>
-            <VBox fx:id="skipVPinMAMEBox" spacing="3.0">
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-               <children>
-                  <CheckBox fx:id="skipVPinMAMECheckBox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.skip_vpinmame_files" />
-                  <Label maxWidth="420.0" styleClass="checkbox-description" text="%tables.table_move_copy.skip_vpinmame_files_hint" wrapText="true" />
-               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
             </VBox>
          </children>
-         <BorderPane.margin>
-            <Insets bottom="6.0" />
-         </BorderPane.margin>
          <padding>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
          </padding>
       </VBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="okBtn" mnemonicParsing="false" onAction="#onOk" styleClass="submit-button" text="%tables.table_move_copy.ok" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

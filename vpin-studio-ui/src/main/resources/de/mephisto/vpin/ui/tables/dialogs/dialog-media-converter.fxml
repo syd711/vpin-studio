@@ -8,67 +8,62 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.MediaConverterDialogController">
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="580.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.MediaConverterDialogController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" spacing="6.0" BorderPane.alignment="CENTER">
+   <center>
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
          <children>
-            <Button fx:id="cancelBtn" layoutX="446.0" layoutY="10.0" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
-            <Button fx:id="saveBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onSaveClick" styleClass="submit-button" text="%tables.media_converter.start_conversion">
-               <HBox.margin>
-                  <Insets />
-               </HBox.margin>
-            </Button>
+            <HBox alignment="TOP_LEFT" spacing="10.0" styleClass="sm-inset">
+               <children>
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.media_converter.select_the_screen_and_media_conversion_operation" wrapText="true" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.media_converter.the_operation_will_be_executed_for_all_eligible" wrapText="true" />
+                     </children>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
+            </HBox>
+            <GridPane hgap="8.0" styleClass="sm-tile, sm-tile-bordered" vgap="8.0">
+               <columnConstraints>
+                  <ColumnConstraints minWidth="120.0" prefWidth="120.0" />
+                  <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+               </columnConstraints>
+               <children>
+                  <Label styleClass="sm-text" text="%cards.template_editor_overlay.screen" />
+                  <ComboBox fx:id="screensCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
+                  <Label styleClass="sm-text" text="%tables.media_converter.conversion" GridPane.rowIndex="1" />
+                  <ComboBox fx:id="conversionsCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </GridPane>
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="saveBtn" mnemonicParsing="false" onAction="#onSaveClick" styleClass="submit-button" text="%tables.media_converter.start_conversion" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </HBox>
    </bottom>
-   <center>
-      <BorderPane BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-         <top>
-            <VBox BorderPane.alignment="CENTER_LEFT">
-               <children>
-                  <Label styleClass="preference-description" text="%tables.media_converter.select_the_screen_and_media_conversion_operation">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
-                  </Label>
-                  <Label layoutX="10.0" layoutY="10.0" styleClass="preference-description" text="%tables.media_converter.the_operation_will_be_executed_for_all_eligible" />
-               </children>
-            </VBox>
-         </top>
-         <center>
-            <GridPane hgap="3.0" vgap="3.0" BorderPane.alignment="CENTER">
-              <columnConstraints>
-                <ColumnConstraints hgrow="SOMETIMES" maxWidth="152.2000732421875" minWidth="10.0" prefWidth="94.60009002685547" />
-                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
-              </columnConstraints>
-              <rowConstraints>
-                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-              </rowConstraints>
-               <children>
-                  <ComboBox fx:id="screensCombo" GridPane.columnIndex="1" />
-                  <Label styleClass="sm-text" text="%cards.template_editor_overlay.screen" />
-                  <Label layoutX="10.0" layoutY="15.0" styleClass="sm-text" text="%tables.media_converter.conversion" GridPane.rowIndex="1" />
-                  <ComboBox fx:id="conversionsCombo" layoutX="105.0" layoutY="10.0" prefWidth="350.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-               </children>
-               <BorderPane.margin>
-                  <Insets top="12.0" />
-               </BorderPane.margin>
-            </GridPane>
-         </center>
-      </BorderPane>
-   </center>
 </BorderPane>

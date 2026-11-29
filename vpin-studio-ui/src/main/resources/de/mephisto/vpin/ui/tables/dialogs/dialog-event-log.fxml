@@ -6,46 +6,39 @@
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.EventLogController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
-         <children>
-          <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-               <HBox.margin>
-                  <Insets right="12.0" />
-               </HBox.margin>
-            </Button>
-         </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" top="12.0" />
-         </BorderPane.margin>
-      </HBox>
-   </bottom>
    <center>
-      <BorderPane BorderPane.alignment="TOP_LEFT">
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-         <center>
-            <TextArea fx:id="textArea" editable="false" BorderPane.alignment="CENTER" />
-         </center>
-         <top>
-            <VBox BorderPane.alignment="TOP_LEFT">
-               <BorderPane.margin>
-                  <Insets bottom="6.0" />
-               </BorderPane.margin>
+      <VBox spacing="12.0" BorderPane.alignment="TOP_LEFT">
+         <children>
+            <VBox spacing="4.0">
                <children>
-                  <Label fx:id="titleLabel" styleClass="default-headline" text="%competitions.discord_competition_edit.label" />
-                  <Label fx:id="titleLabel1" layoutX="10.0" layoutY="10.0" styleClass="preference-description" text="%tables.event_log.the_given_log_shows_the_complete_highscore_processing" />
-                  <Label fx:id="titleLabel11" layoutX="10.0" layoutY="30.0" styleClass="preference-description" text="%tables.event_log.triggered_through_the_frontend_s_table_exit_event" />
+                  <Label fx:id="titleLabel" styleClass="sm-title" text="%competitions.discord_competition_edit.label" />
+                  <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.event_log.the_given_log_shows_the_complete_highscore_processing" wrapText="true" />
+                  <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.event_log.triggered_through_the_frontend_s_table_exit_event" wrapText="true" />
                </children>
             </VBox>
-         </top>
-      </BorderPane>
+            <TextArea fx:id="textArea" editable="false" styleClass="sm-log-text" VBox.vgrow="ALWAYS" />
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" cancelButton="true" defaultButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="submit-button" text="%update_info.close" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

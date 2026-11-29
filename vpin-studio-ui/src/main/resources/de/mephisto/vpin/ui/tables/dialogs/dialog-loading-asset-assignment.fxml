@@ -7,84 +7,64 @@
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.LoadingAsset2ScreenAssignmentController">
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="560.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.LoadingAsset2ScreenAssignmentController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
-         <children>
-          <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backups.backup_download.download">
-               <HBox.margin>
-                  <Insets right="12.0" />
-               </HBox.margin>
-            </Button>
-            <Button fx:id="applyBtn" cancelButton="true" layoutX="263.0" layoutY="10.0" mnemonicParsing="false" onAction="#onApply" styleClass="submit-button" text="%tables.loading_asset_assignment.download_assign" />
-         </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-      </HBox>
-   </bottom>
    <center>
-      <BorderPane BorderPane.alignment="TOP_LEFT">
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-         <top>
-            <VBox BorderPane.alignment="TOP_LEFT">
-               <BorderPane.margin>
-                  <Insets bottom="6.0" />
-               </BorderPane.margin>
+      <VBox spacing="14.0" BorderPane.alignment="TOP_LEFT">
+         <children>
+            <HBox alignment="TOP_LEFT" spacing="10.0" styleClass="sm-inset">
                <children>
-                  <Label fx:id="titleLabel11" layoutX="10.0" layoutY="30.0" styleClass="preference-description" text="%tables.loading_asset_assignment.select_the_screen_for_which_the_asset_is" />
-                  <Label fx:id="titleLabel111" layoutX="10.0" layoutY="10.0" styleClass="preference-description" text="%tables.loading_asset_assignment.when_the_table_is_loading">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
-                  </Label>
-                  <Label fx:id="titleLabel1111" layoutX="10.0" layoutY="32.0" styleClass="preference-description" text="%tables.loading_asset_assignment.the_id_of_the_screen_is_reflected_in" />
-                  <VBox spacing="6.0">
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                      <children>
-                        <RadioButton fx:id="screen0" mnemonicParsing="false" selected="true" text="%tables.loading_asset_assignment.topper_0" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <toggleGroup>
-                              <ToggleGroup fx:id="screenToggle" />
-                           </toggleGroup>
-                        </RadioButton>
-                        <RadioButton fx:id="screen1" mnemonicParsing="false" text="%tables.loading_asset_assignment.dmd_1" styleClass="c-text-white" toggleGroup="$screenToggle">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </RadioButton>
-                        <RadioButton fx:id="screen2" layoutX="10.0" layoutY="36.0" mnemonicParsing="false" text="%tables.loading_asset_assignment.backglass_2" styleClass="c-text-white" toggleGroup="$screenToggle">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </RadioButton>
-                        <RadioButton fx:id="screen3" layoutX="10.0" layoutY="63.0" mnemonicParsing="false" text="%tables.loading_asset_assignment.playfield_3" styleClass="c-text-white" toggleGroup="$screenToggle">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </RadioButton>
-                        <RadioButton fx:id="screen4" layoutX="10.0" layoutY="89.0" mnemonicParsing="false" text="%tables.loading_asset_assignment.full_dmd_4" styleClass="c-text-white" toggleGroup="$screenToggle">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </RadioButton>
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.loading_asset_assignment.select_the_screen_for_which_the_asset_is" wrapText="true" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.loading_asset_assignment.when_the_table_is_loading" wrapText="true" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.loading_asset_assignment.the_id_of_the_screen_is_reflected_in" wrapText="true" />
                      </children>
-                     <VBox.margin>
-                        <Insets bottom="12.0" top="12.0" />
-                     </VBox.margin>
                   </VBox>
                </children>
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
+            </HBox>
+            <VBox spacing="8.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <RadioButton fx:id="screen0" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%tables.loading_asset_assignment.topper_0">
+                     <toggleGroup>
+                        <ToggleGroup fx:id="screenToggle" />
+                     </toggleGroup>
+                  </RadioButton>
+                  <RadioButton fx:id="screen1" mnemonicParsing="false" styleClass="sm-text" text="%tables.loading_asset_assignment.dmd_1" toggleGroup="$screenToggle" />
+                  <RadioButton fx:id="screen2" mnemonicParsing="false" styleClass="sm-text" text="%tables.loading_asset_assignment.backglass_2" toggleGroup="$screenToggle" />
+                  <RadioButton fx:id="screen3" mnemonicParsing="false" styleClass="sm-text" text="%tables.loading_asset_assignment.playfield_3" toggleGroup="$screenToggle" />
+                  <RadioButton fx:id="screen4" mnemonicParsing="false" styleClass="sm-text" text="%tables.loading_asset_assignment.full_dmd_4" toggleGroup="$screenToggle" />
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
             </VBox>
-         </top>
-      </BorderPane>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backups.backup_download.download" />
+            <Button fx:id="applyBtn" mnemonicParsing="false" onAction="#onApply" styleClass="submit-button" text="%tables.loading_asset_assignment.download_assign" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>
