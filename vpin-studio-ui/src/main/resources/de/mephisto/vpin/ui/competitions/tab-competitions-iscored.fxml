@@ -80,7 +80,7 @@
                               <Font size="14.0" />
                            </font>
                            <graphic>
-                              <FontIcon iconLiteral="mdi2c-close-thick" iconSize="18" styleClass="c-icon-panel" />
+                              <FontIcon iconLiteral="mdi2c-close-thick" iconSize="18" styleClass="c-icon-muted" />
                            </graphic>
                         </Button>
                      </children>
