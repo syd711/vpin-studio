@@ -58,3 +58,13 @@ answer questions about your cabinet, e.g. "Which tables have no ROM?", "Which ta
   configured. Release checks, simulations and installations as well as the "VPinballX.ini" button work on the
   selected emulator, so every VPX installation can be updated separately.
 - **System Manager**: The overview lists the installed version of every configured VPX emulator.
+- **Overlay**: The overlay preferences have a new "Test Overlay" button that shows the overlay on the cabinet for
+  10 seconds.
+- **Overlay**: Changes to the overlay settings are applied the next time the overlay is shown, a server restart is
+  no longer needed. The overlay is now shown on the selected overlay screen (it was always shown on the primary
+  monitor before), and an unplugged overlay screen falls back to the primary monitor.
+- **Overlay**: The overlay is hidden when a table is started without a key press (e.g. from the Studio) or when the
+  frontend is closed. It can still be opened during a game with the overlay key.
+- **Overlay**: The overlay shown on startup no longer prevents the idle shutdown of the cabinet.
+- **Overlay**: An external page is unloaded when the overlay is hidden, so its videos or audio stop playing. URLs
+  without "https://" are loaded too.

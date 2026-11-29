@@ -32,7 +32,6 @@ import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.commons.fx.notifications.NotificationFactory;
 import de.mephisto.vpin.server.notifications.NotificationService;
 import de.mephisto.vpin.server.webhooks.WebhooksService;
-import javafx.application.Platform;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -84,9 +83,8 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
   @Autowired
   private WebhooksService webhooksService;
 
-  private boolean overlayVisible;
   private ShutdownThread shutdownThread;
-  private boolean launchOverlayOnStartup = false;
+  private volatile boolean launchOverlayOnStartup = false;
 
   private volatile boolean frontendIsRunning = false;
   private volatile boolean emulatorRunning = false;
@@ -115,7 +113,7 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
     }
 
     //always hide the overlay on any key press
-    if (overlayVisible) {
+    if (ServerFX.isOverlayShowing()) {
       onToggleOverlayEvent(name);
       return;
     }
@@ -204,13 +202,19 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
   //-------------- Event Execution -------------------------------------------------------------------------------------
 
   private void onToggleOverlayEvent(String eventName) {
-    LOG.info("Toggling overlay for key event '{}'", eventName);
-    this.overlayVisible = !overlayVisible;
-    Platform.runLater(() -> {
-      LOG.info("Toggle overlay visibility, was visible: {}", !overlayVisible);
-      SLOG.info("Toggle overlay visibility, was visible: " + !overlayVisible);
-      ServerFX.ifAvailable(fx -> fx.showOverlay(overlayVisible));
+    ServerFX.ifAvailable(fx -> {
+      boolean wasVisible = fx.isOverlayVisible();
+      LOG.info("Toggling overlay for key event '{}', was visible: {}", eventName, wasVisible);
+      SLOG.info("Toggle overlay visibility, was visible: " + wasVisible);
+      fx.showOverlay(!wasVisible);
     });
+  }
+
+  private void hideOverlay(String reason) {
+    if (ServerFX.isOverlayShowing()) {
+      LOG.info("Hiding overlay: {}", reason);
+      ServerFX.ifAvailable(fx -> fx.showOverlay(false));
+    }
   }
 
   private void onTogglePauseMenu() {
@@ -311,24 +315,18 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       return;
     }
 
-    Platform.runLater(() -> {
-      if (this.launchOverlayOnStartup) {
-        try {
-          Thread.sleep(1000);
-        }
-        catch (InterruptedException e) {
-          //ignore
-        }
-        this.overlayVisible = true;
-        ServerFX.ifAvailable(fx -> fx.showOverlay(overlayVisible));
-      }
-    });
+    if (this.launchOverlayOnStartup) {
+      ServerFX.ifAvailable(fx -> fx.showOverlay(true, 1000));
+    }
   }
 
   @Override
   public void tableLaunched(TableStatusChangedEvent event) {
     emulatorRunning = true;
     frontendIsRunning = true;
+    //the overlay can still be shown during the game via the overlay key, but must not cover a game that was just
+    //started without a key press (Studio, MCP, frontend autostart)
+    hideOverlay("table launched");
   }
 
   @Override
@@ -344,6 +342,7 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
   public void frontendExited() {
     emulatorRunning = false;
     frontendIsRunning = false;
+    hideOverlay("frontend exited");
     ServerFX.ifAvailable(fx -> fx.exitPauseMenu());
   }
 

@@ -83,7 +83,7 @@
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-link" iconSize="18" />
                                  </graphic>
                                  <tooltip>
-                                    <Tooltip text="%pref.overlay.download_table" />
+                                    <Tooltip text="%pref.overlay.open_external_page" />
                                  </tooltip>
                                  <GridPane.margin>
                                     <Insets left="3.0" />
@@ -93,14 +93,6 @@
                               <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="2">
                                  <children>
                                     <ComboBox fx:id="screenInfoComboBox" prefWidth="250.0" />
-                                    <Label wrapText="true">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-error" iconLiteral="mdi2r-restart-alert" iconSize="18" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip prefWidth="400.0" text="%pref.notifications.the_server_needs_to_be_restarted_to_apply" wrapText="true" />
-                                       </tooltip>
-                                    </Label>
                                  </children>
                               </HBox>
                            </children>
@@ -111,6 +103,20 @@
                               <Insets top="12.0" />
                            </VBox.margin>
                         </GridPane>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.pause_menu.testing" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.overlay.test_overlay_description" wrapText="true" />
+                        <Button fx:id="testBtn" mnemonicParsing="false" onAction="#onTestClick" styleClass="sm-button" text="%pref.overlay.test_overlay">
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </Button>
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

@@ -1,16 +1,21 @@
 package de.mephisto.vpin.ui.preferences;
 
+import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.OverlaySettings;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.preferences.dialogs.PreferencesDialogs;
+import javafx.animation.PauseTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
+import javafx.util.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +27,8 @@ import static de.mephisto.vpin.ui.util.PreferenceBindingUtil.debouncer;
 
 public class OverlayPreferencesController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(OverlayPreferencesController.class);
+
+  private static final int TEST_SECONDS = 10;
 
   @FXML
   private CheckBox showOverlayOnStartupCheckbox;
@@ -45,6 +52,30 @@ public class OverlayPreferencesController implements Initializable {
   private void onOpenExternalPage() {
     String url = this.externalPageUrl.getText();
     Studio.browse(url);
+  }
+
+  @FXML
+  private Button testBtn;
+
+  @FXML
+  private void onTestClick() {
+    testBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getSystemService().testOverlay(TEST_SECONDS))
+        .thenAcceptLater(available -> {
+          if (!available) {
+            testBtn.setDisable(false);
+            WidgetFactory.showAlert(Studio.stage, Messages.get("pref.overlay.test_overlay"), Messages.get("pref.overlay.test_overlay_unavailable"));
+            return;
+          }
+          //the overlay hides itself after the test time
+          PauseTransition pause = new PauseTransition(Duration.seconds(TEST_SECONDS));
+          pause.setOnFinished(e -> testBtn.setDisable(false));
+          pause.play();
+        })
+        .onErrorLater(e -> {
+          testBtn.setDisable(false);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+        });
   }
 
   @FXML

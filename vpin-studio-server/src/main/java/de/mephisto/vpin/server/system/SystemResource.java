@@ -110,6 +110,14 @@ public class SystemResource {
     return ServerFX.ifAvailable(fx -> fx.testPauseMenu(gameId, duration));
   }
 
+  /**
+   * Shows the overlay for the given number of seconds, returns false if there is no overlay (headless server).
+   */
+  @GetMapping("/overlay/test/{duration}")
+  public boolean testOverlay(@PathVariable("duration") int duration) {
+    return ServerFX.ifAvailable(fx -> fx.testOverlay(duration));
+  }
+
   @GetMapping("/logs")
   @ResponseBody
   public String logs() {

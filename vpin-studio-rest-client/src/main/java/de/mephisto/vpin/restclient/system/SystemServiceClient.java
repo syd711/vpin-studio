@@ -220,6 +220,16 @@ public class SystemServiceClient extends VPinStudioClientService {
     getRestClient().clearCache(API + "system/info");
   }
 
+  /**
+   * Shows the overlay on the cabinet for the given number of seconds.
+   *
+   * @return false if the server has no overlay, e.g. because it runs headless
+   */
+  public boolean testOverlay(int seconds) {
+    Boolean result = getRestClient().get(API + "system/overlay/test/" + seconds, Boolean.class);
+    return result != null && result;
+  }
+
   public void testPauseMenu(GameRepresentation game, Integer value) {
     final RestTemplate restTemplate = new RestTemplate();
     restTemplate.getForObject(getRestClient().getBaseUrl() + API + "system/pausemenu/test/" + game.getId() + "/" + value, Boolean.class);

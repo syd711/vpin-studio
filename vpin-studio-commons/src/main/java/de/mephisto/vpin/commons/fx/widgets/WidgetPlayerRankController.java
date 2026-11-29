@@ -1,6 +1,5 @@
 package de.mephisto.vpin.commons.fx.widgets;
 
-import de.mephisto.vpin.commons.fx.LoadingOverlayController;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.utils.CommonImageUtil;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -11,9 +10,7 @@ import de.mephisto.vpin.restclient.system.MonitorInfo;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
@@ -31,11 +28,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.commons.fx.ServerFX.client;
@@ -73,6 +71,8 @@ public class WidgetPlayerRankController extends WidgetController implements Init
 
   @FXML
   private StackPane tableStack;
+
+  private final Map<RankedPlayerRepresentation, Image> avatars = new IdentityHashMap<>();
 
   /** compact Studio look (Achievements overview) instead of the big overlay look */
   private boolean studioStyle = false;
@@ -122,28 +122,12 @@ public class WidgetPlayerRankController extends WidgetController implements Init
       label.setFont(defaultFont);
       hBox.getChildren().add(label);
 
-      new Thread(() -> {
-        InputStream in = null;
-        if (!StringUtils.isEmpty(value.getAvatarUrl())) {
-          in = client.getCachedUrlImage(value.getAvatarUrl());
-        }
-        else if (value.getAvatarUuid() != null) {
-          in = new ByteArrayInputStream(client.getAssetService().getAsset(AssetType.AVATAR, value.getAvatarUuid()).readAllBytes());
-        }
-
-        if (in == null) {
-          in = ServerFX.class.getResourceAsStream("avatar-blank.png");
-        }
-
-        final InputStream data = in;
-        if (data != null) {
-          Platform.runLater(() -> {
-            Image i = new Image(data);
-            view.setImage(i);
-            CommonImageUtil.setClippedImage(view, (int) (image.getWidth() / 2));
-          });
-        }
-      }).start();
+      //avatars are loaded once per refresh, a cell value factory runs on every layout pass
+      Image avatar = avatars.get(value);
+      if (avatar != null) {
+        view.setImage(avatar);
+        CommonImageUtil.setClippedImage(view, (int) (image.getWidth() / 2));
+      }
       return new SimpleObjectProperty<>(hBox);
     });
 
@@ -191,16 +175,6 @@ public class WidgetPlayerRankController extends WidgetController implements Init
       return new SimpleObjectProperty<>(label);
     });
 
-    try {
-      FXMLLoader loader = new FXMLLoader(LoadingOverlayController.class.getResource("loading-overlay.fxml"));
-      loader.setResources(Messages.getBundle());
-      /*Parent loadingOverlay =*/ loader.load();
-      LoadingOverlayController ctrl = loader.getController();
-      ctrl.setLoadingMessage(Messages.get("widgets.widget_player_rank.loading_ranking"));
-    }
-    catch (IOException e) {
-      LOG.error("Failed to load loading overlay: " + e.getMessage());
-    }
   }
 
   private int fontSize() {
@@ -233,14 +207,48 @@ public class WidgetPlayerRankController extends WidgetController implements Init
   }
 
   public void refresh() {
-    new Thread(() -> {
-      List<RankedPlayerRepresentation> rankedPlayers = client.getPlayerService().getRankedPlayers();
+    Thread thread = new Thread(() -> {
+      try {
+        List<RankedPlayerRepresentation> rankedPlayers = client.getPlayerService().getRankedPlayers();
+        Map<RankedPlayerRepresentation, Image> loaded = new IdentityHashMap<>();
+        for (RankedPlayerRepresentation player : rankedPlayers) {
+          Image avatar = loadAvatar(player);
+          if (avatar != null) {
+            loaded.put(player, avatar);
+          }
+        }
 
-      Platform.runLater(() -> {
-        ObservableList<RankedPlayerRepresentation> data = FXCollections.observableList(rankedPlayers);
-        tableView.setItems(data);
-        tableView.refresh();
-      });
-    }).start();
+        Platform.runLater(() -> {
+          avatars.clear();
+          avatars.putAll(loaded);
+          tableView.setItems(FXCollections.observableList(rankedPlayers));
+        });
+      }
+      catch (Exception e) {
+        LOG.error("Failed to load player ranking: {}", e.getMessage(), e);
+      }
+    }, "Player Ranking");
+    thread.setDaemon(true);
+    thread.start();
+  }
+
+  private Image loadAvatar(RankedPlayerRepresentation player) {
+    try {
+      InputStream in = null;
+      if (!StringUtils.isEmpty(player.getAvatarUrl())) {
+        in = client.getCachedUrlImage(player.getAvatarUrl());
+      }
+      else if (player.getAvatarUuid() != null) {
+        ByteArrayInputStream asset = client.getAssetService().getAsset(AssetType.AVATAR, player.getAvatarUuid());
+        if (asset != null) {
+          in = asset;
+        }
+      }
+      return in != null ? new Image(in) : null;
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to load avatar of {}: {}", player.getName(), e.getMessage());
+      return null;
+    }
   }
 }
