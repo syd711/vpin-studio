@@ -1,6 +1,5 @@
 package de.mephisto.vpin.ui.preferences;
 
-import de.mephisto.vpin.restclient.backups.BackupSourceType;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.backups.BackupSourceRepresentation;
@@ -54,18 +53,7 @@ public class BackupRepositoriesPreferencesController implements Initializable {
   private void onEdit() {
     BackupSourceRepresentation selectedItem = tableView.getSelectionModel().getSelectedItem();
     if (selectedItem != null) {
-      BackupSourceRepresentation sourceRepresentation = null;
-      BackupSourceType backupSourceType = BackupSourceType.valueOf(selectedItem.getType());
-      switch (backupSourceType) {
-        case Folder: {
-          sourceRepresentation = BackupDialogs.openArchiveSourceFolderDialog(selectedItem);
-          break;
-        }
-        default: {
-          sourceRepresentation = BackupDialogs.openArchiveSourceHttpDialog(selectedItem);
-          break;
-        }
-      }
+      BackupSourceRepresentation sourceRepresentation = BackupDialogs.openArchiveSourceFolderDialog(selectedItem);
 
       if (sourceRepresentation != null) {
         try {
@@ -76,20 +64,6 @@ public class BackupRepositoriesPreferencesController implements Initializable {
         }
         onReload();
       }
-    }
-  }
-
-  @FXML
-  private void onHttpAdd() {
-    BackupSourceRepresentation sourceRepresentation = BackupDialogs.openArchiveSourceHttpDialog(null);
-    if (sourceRepresentation != null) {
-      try {
-        client.getBackupService().saveBackupSource(sourceRepresentation);
-      }
-      catch (Exception e) {
-        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.error_saving_repository", e.getMessage()));
-      }
-      onReload();
     }
   }
 

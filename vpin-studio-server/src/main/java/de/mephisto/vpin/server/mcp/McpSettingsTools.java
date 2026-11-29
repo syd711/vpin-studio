@@ -46,6 +46,7 @@ public class McpSettingsTools implements McpToolProvider {
     SETTINGS.put(PreferenceNames.TAGGING_SETTINGS, new SettingsInfo("Automatic tagging of tables, screens and backglasses and the tags used for them.", "Tagging"));
     SETTINGS.put(PreferenceNames.RECORDER_SETTINGS, new SettingsInfo("The media recorder: recording mode, screen options, start delay, custom launcher and NVENC encoding.", "Recorder"));
     SETTINGS.put(PreferenceNames.BACKUP_SETTINGS, new SettingsInfo("Which files are included in table backups and whether existing backups are overwritten.", "Backups"));
+    SETTINGS.put(PreferenceNames.BACKUP_RESTORE_SETTINGS, new SettingsInfo("Which files and data are restored from table backups.", "Backups"));
     SETTINGS.put(PreferenceNames.MONITORING_SETTINGS, new SettingsInfo("The cabinet monitor view: mode, refresh interval, scaling and disabled screens.", "Monitoring"));
     SETTINGS.put(PreferenceNames.DOF_SETTINGS, new SettingsInfo("DirectOutput Framework: installation folder, synchronization of the DOF config (the API key is secret).", "DOF"));
     SETTINGS.put(PreferenceNames.DOFLINX_SETTINGS, new SettingsInfo("DOFLinx: installation folder and autostart.", "DOFLinx"));

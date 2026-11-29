@@ -11,6 +11,10 @@ import de.mephisto.vpin.restclient.jobs.JobDescriptorFactory;
 import de.mephisto.vpin.server.util.UploadUtil;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
+import de.mephisto.vpin.restclient.util.FileUtils;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -28,6 +32,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
@@ -42,17 +47,19 @@ public class BackupResource {
 
   @PostMapping("/backup")
   public Boolean backupTable(@RequestBody BackupExportDescriptor descriptor) {
+    // resolved here, the request is not available on the runner thread
+    Locale locale = ServerMessages.requestLocale();
     //this triggers the jobs creation and can include hundrets of new jobs, so run async
     new Thread(() -> {
       Thread.currentThread().setName("Backup Runner for source " + descriptor.getBackupSourceId());
-      backupService.backupTable(descriptor);
+      backupService.backupTable(descriptor, locale);
     }).start();
     return true;
   }
 
   @PostMapping("/restore")
   public Boolean restoreBackup(@RequestBody BackupRestoreDescriptor descriptor) {
-    return backupService.restoreBackup(descriptor);
+    return backupService.restoreBackup(descriptor, ServerMessages.requestLocale());
   }
 
   @GetMapping()
@@ -110,23 +117,19 @@ public class BackupResource {
   public void downloadBackupFile(@PathVariable("sourceId") long sourceId,
                                  @PathVariable("filename") String fn,
                                  HttpServletResponse response) {
-    InputStream in = null;
-    OutputStream out = null;
+    // the client URL-encodes the name before the URI template encodes it again, so it is decoded twice
     String filename = URLDecoder.decode(fn, StandardCharsets.UTF_8);
+    BackupDescriptor backupDescriptor = backupService.getBackupDescriptors(sourceId, filename);
+    BackupSourceAdapter sourceAdapter = backupService.getBackupSourceAdapter(sourceId);
+    if (backupDescriptor == null || sourceAdapter == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, ServerMessages.msg("backup.error.not_found", filename));
+    }
 
-    try {
-      BackupDescriptor backupDescriptor = backupService.getBackupDescriptors(sourceId, filename);
-      BackupSourceAdapter sourceAdapter = backupService.getBackupSourceAdapter(sourceId);
-
-      in = sourceAdapter.getBackupInputStream(backupDescriptor);
-      out = response.getOutputStream();
+    try (InputStream in = sourceAdapter.getBackupInputStream(backupDescriptor)) {
+      OutputStream out = response.getOutputStream();
       IOUtils.copy(in, out);
       response.flushBuffer();
-      in.close();
-      out.close();
-
-      LOG.info("Finished download of \"{}\"", backupDescriptor.getTableDetails().getGameDisplayName());
-      invalidateCache();
+      LOG.info("Finished download of \"{}\"", backupDescriptor.getFilename());
     }
     catch (IOException ex) {
       LOG.info("Error writing archive to output stream. Filename was '{}'", filename, ex);
@@ -142,10 +145,25 @@ public class BackupResource {
         LOG.error("Archive upload request did not contain a file object.");
         return null;
       }
+      // only the name, a client could send a path
+      String filename = FilenameUtils.getName(file.getOriginalFilename());
+      if (StringUtils.isEmpty(filename) || !"vpa".equalsIgnoreCase(FilenameUtils.getExtension(filename))) {
+        return JobDescriptorFactory.error(ServerMessages.msg("backup.error.invalid_file"));
+      }
+
       BackupSourceAdapter sourceAdapter = backupService.getBackupSourceAdapter(repositoryId);
-      File out = new File(sourceAdapter.getBackupSource().getLocation(), file.getOriginalFilename());
+      if (sourceAdapter == null) {
+        return JobDescriptorFactory.error(ServerMessages.msg("backup.error.upload_failed", "unknown repository " + repositoryId));
+      }
+      File folder = new File(sourceAdapter.getBackupSource().getLocation());
+      if (!folder.isDirectory()) {
+        return JobDescriptorFactory.error(ServerMessages.msg("backup.error.folder_missing", folder.getAbsolutePath()));
+      }
+
+      // an existing backup is never overwritten by an upload
+      File out = FileUtils.uniqueFile(new File(folder, filename));
       if (UploadUtil.upload(file, out)) {
-        backupService.invalidateCache();
+        sourceAdapter.invalidate();
       }
     }
     catch (Exception e) {

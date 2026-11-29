@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.backups.BackupDescriptorRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreDescriptor;
+import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.Studio;
@@ -121,23 +122,23 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
     stage.close();
 
+    // the requests run off the FX thread, only the results are passed back
     new Thread(() -> {
-      Platform.runLater(() -> {
-        try {
-          for (BackupDescriptorRepresentation descriptor : this.backupDescriptors) {
-            restoreDescriptor.setFilename(descriptor.getFilename());
-            restoreDescriptor.setArchiveSourceId(descriptor.getSource().getId());
-            client.getBackupService().restoreTable(restoreDescriptor);
+      try {
+        for (BackupDescriptorRepresentation descriptor : this.backupDescriptors) {
+          restoreDescriptor.setFilename(descriptor.getFilename());
+          restoreDescriptor.setArchiveSourceId(descriptor.getSource().getId());
+          if (!client.getBackupService().restoreTable(restoreDescriptor)) {
+            LOG.error("Restore of \"{}\" was not started by the server.", descriptor.getFilename());
           }
-          JobPoller.getInstance().setPolling();
         }
-        catch (Exception ex) {
-          LOG.error("Failed to restore: " + ex.getMessage(), ex);
-          WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.restore_failed"), Messages.get("msg.failed_to_trigger_import", ex.getMessage()));
-        }
-
-      });
-    }).start();
+        Platform.runLater(() -> JobPoller.getInstance().setPolling());
+      }
+      catch (Exception ex) {
+        LOG.error("Failed to restore: " + ex.getMessage(), ex);
+        Platform.runLater(() -> WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.restore_failed"), Messages.get("msg.failed_to_trigger_import", ex.getMessage())));
+      }
+    }, "Backup Restore Trigger").start();
   }
 
   @FXML
@@ -188,7 +189,8 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
-    BackupSettings backupSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.BACKUP_SETTINGS, BackupSettings.class);
+    // stored separately from the backup settings, a selection here does not change what is backed up
+    BackupSettings backupSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
 
     List<GameEmulatorRepresentation> emulators = client.getEmulatorService().getFilteredEmulatorsWithoutAllVpx(uiSettings);
     ObservableList<GameEmulatorRepresentation> data = FXCollections.observableList(emulators);

@@ -21,15 +21,6 @@ public class BackupDialogs {
     stage.showAndWait();
   }
 
-  public static BackupSourceRepresentation openArchiveSourceHttpDialog(BackupSourceRepresentation source) {
-    Stage stage = Dialogs.createStudioDialogStage(BackupSourceHttpDialogController.class, "dialog-backup-source-http.fxml", Messages.get("dialog.http_repository"));
-    BackupSourceHttpDialogController controller = (BackupSourceHttpDialogController) stage.getUserData();
-    controller.setSource(source);
-    stage.showAndWait();
-
-    return controller.getArchiveSource();
-  }
-
   public static BackupSourceRepresentation openArchiveSourceFolderDialog(BackupSourceRepresentation source) {
     Stage stage = Dialogs.createStudioDialogStage(BackupSourceFolderDialogController.class, "dialog-backup-source-folder.fxml", Messages.get("dialog.backup_folder"));
     BackupSourceFolderDialogController controller = (BackupSourceFolderDialogController) stage.getUserData();

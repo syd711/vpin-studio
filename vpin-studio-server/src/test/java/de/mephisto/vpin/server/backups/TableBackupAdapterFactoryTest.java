@@ -10,6 +10,8 @@ import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.junit.jupiter.api.Test;
+
+import java.util.Locale;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -36,12 +38,12 @@ public class TableBackupAdapterFactoryTest {
   void createAdapter_returnsNonNullAdapter() {
     Game game = mock(Game.class);
     when(game.getId()).thenReturn(1);
-    BackupSource backupSource = mock(BackupSource.class);
+    BackupSourceAdapter sourceAdapter = mock(BackupSourceAdapter.class);
     when(frontendService.getTableDetails(1)).thenReturn(new TableDetails());
     when(preferencesService.getJsonPreference(PreferenceNames.BACKUP_SETTINGS, BackupSettings.class))
         .thenReturn(new BackupSettings());
 
-    TableBackupAdapter adapter = factory.createAdapter(game, backupSource);
+    TableBackupAdapter adapter = factory.createAdapter(game, sourceAdapter, Locale.ENGLISH);
 
     assertThat(adapter).isNotNull();
   }
@@ -50,12 +52,12 @@ public class TableBackupAdapterFactoryTest {
   void createAdapter_toleratesNullTableDetails() {
     Game game = mock(Game.class);
     when(game.getId()).thenReturn(2);
-    BackupSource backupSource = mock(BackupSource.class);
+    BackupSourceAdapter sourceAdapter = mock(BackupSourceAdapter.class);
     when(frontendService.getTableDetails(2)).thenReturn(null);
     when(preferencesService.getJsonPreference(PreferenceNames.BACKUP_SETTINGS, BackupSettings.class))
         .thenReturn(new BackupSettings());
 
-    TableBackupAdapter adapter = factory.createAdapter(game, backupSource);
+    TableBackupAdapter adapter = factory.createAdapter(game, sourceAdapter, Locale.ENGLISH);
 
     assertThat(adapter).isNotNull();
   }
@@ -64,10 +66,10 @@ public class TableBackupAdapterFactoryTest {
   void createAdapter_returnsNullOnException() {
     Game game = mock(Game.class);
     when(game.getId()).thenReturn(3);
-    BackupSource backupSource = mock(BackupSource.class);
+    BackupSourceAdapter sourceAdapter = mock(BackupSourceAdapter.class);
     when(frontendService.getTableDetails(3)).thenThrow(new RuntimeException("service unavailable"));
 
-    TableBackupAdapter adapter = factory.createAdapter(game, backupSource);
+    TableBackupAdapter adapter = factory.createAdapter(game, sourceAdapter, Locale.ENGLISH);
 
     assertThat(adapter).isNull();
   }

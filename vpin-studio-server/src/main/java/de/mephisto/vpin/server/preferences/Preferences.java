@@ -41,6 +41,8 @@ public class Preferences {
 
   private String backupSettings;
 
+  private String backupRestoreSettings;
+
   private String rankingPoints;
 
   private String dofSettings;
@@ -273,6 +275,14 @@ public class Preferences {
 
   public void setBackupSettings(String backupSettings) {
     this.backupSettings = backupSettings;
+  }
+
+  public String getBackupRestoreSettings() {
+    return backupRestoreSettings;
+  }
+
+  public void setBackupRestoreSettings(String backupRestoreSettings) {
+    this.backupRestoreSettings = backupRestoreSettings;
   }
 
   public String getVpuSettings() {

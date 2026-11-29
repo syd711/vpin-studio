@@ -17,6 +17,7 @@ import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
+import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -484,8 +485,13 @@ public class GameMediaService extends MediaService {
         frontendService.autoFill(game, tableDetails, false);
       }
 
-      TableDataUtil.setMappedFieldValue(tableDetails, serverSettings.getMappingPatchVersion(), uploadDescriptor.getPatchVersion());
-      frontendService.saveTableDetails(game.getId(), tableDetails);
+      if (uploadDescriptor.isBackupRestoreMode()) {
+        restoreBackupData(game, uploadDescriptor, analysis, true);
+      }
+      else {
+        TableDataUtil.setMappedFieldValue(tableDetails, serverSettings.getMappingPatchVersion(), uploadDescriptor.getPatchVersion());
+        frontendService.saveTableDetails(game.getId(), tableDetails);
+      }
       LOG.info("Import of \"{}\" successful.", game.getGameDisplayName());
     }
   }
@@ -559,48 +565,70 @@ public class GameMediaService extends MediaService {
           frontendService.saveTableDetails(game.getId(), tableDetails);
         }
         else {
-          //we have read the table details, including the mapping from the VPA file.
-          TableDetails newTableDetails = getTableDetails(game.getId());
-          TableDetails backedUpTableDetails = VpaArchiveUtil.readTableDetails(analysis.getFile());
-          backedUpTableDetails.setGameName(newTableDetails.getGameName());
-          backedUpTableDetails.setGameFileName(newTableDetails.getGameFileName());
-          backedUpTableDetails.setDateAdded(OffsetDateTime.now());
-          backedUpTableDetails.setTourneyId(null);
-          backedUpTableDetails.setLastPlayed(null);
-          backedUpTableDetails.setEmulatorId(uploadDescriptor.getEmulatorId());
-          frontendService.saveTableDetails(game.getId(), backedUpTableDetails);
-
-          BackupSettings backupSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_SETTINGS);
-          if (backupSettings.isB2sSettings()) {
-            DirectB2STableSettings tableSettings = VpaArchiveUtil.readB2STableSettings(analysis.getFile());
-            if (tableSettings != null) {
-              backglassService.saveTableSettings(game, tableSettings);
-              LOG.info("Restored updated table details for {}", game.getGameDisplayName());
-            }
-          }
-
-          if (backupSettings.isStudioData()) {
-            BackupDataStudio backupDataStudio = VpaArchiveUtil.readStudioDetails(analysis.getFile());
-            if (backupDataStudio != null) {
-              game.setComment(backupDataStudio.getComment());
-              game.setCardDisabled(backupDataStudio.isCardsDisabled());
-              game.setIgnoredValidations(ValidationState.toIds(backupDataStudio.getIgnoredValidations()));
-              gameService.save(game);
-              LOG.info("Restored VPin-Studio data for {}", game.getGameDisplayName());
-            }
-          }
-
-          if (backupSettings.isDmdDeviceData()) {
-            DMDBackupData dmdBackupData = VpaArchiveUtil.readDMDDeviceData(analysis.getFile());
-            if (dmdBackupData != null) {
-              dmdDeviceIniService.restore(game, dmdBackupData);
-            }
-          }
+          restoreBackupData(game, uploadDescriptor, analysis, false);
         }
 
 
         uploadDescriptor.setGameId(returningGameId);
         LOG.info("Import of \"{}\" successful.", game.getGameDisplayName());
+      }
+    }
+  }
+
+  /**
+   * Restores the data of a backup that is not a file: the table details of the frontend, the backglass settings,
+   * the VPin Studio data and the DMD device settings.
+   *
+   * @param replaced true when an installed table was replaced, its play statistics and competition are kept then
+   */
+  private void restoreBackupData(Game game, UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, boolean replaced) throws Exception {
+    //we have read the table details, including the mapping from the VPA file.
+    TableDetails newTableDetails = getTableDetails(game.getId());
+    TableDetails backedUpTableDetails = VpaArchiveUtil.readTableDetails(analysis.getFile());
+    if (backedUpTableDetails != null && newTableDetails != null) {
+      backedUpTableDetails.setGameName(newTableDetails.getGameName());
+      backedUpTableDetails.setGameFileName(newTableDetails.getGameFileName());
+      if (replaced) {
+        backedUpTableDetails.setDateAdded(newTableDetails.getDateAdded());
+        backedUpTableDetails.setTourneyId(newTableDetails.getTourneyId());
+        backedUpTableDetails.setLastPlayed(newTableDetails.getLastPlayed());
+      }
+      else {
+        backedUpTableDetails.setDateAdded(OffsetDateTime.now());
+        backedUpTableDetails.setTourneyId(null);
+        backedUpTableDetails.setLastPlayed(null);
+      }
+      backedUpTableDetails.setEmulatorId(uploadDescriptor.getEmulatorId());
+      frontendService.saveTableDetails(game.getId(), backedUpTableDetails);
+    }
+    else {
+      LOG.warn("No table details found in backup \"{}\", keeping the current ones.", analysis.getFile().getName());
+    }
+
+    BackupSettings restoreSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
+    if (restoreSettings.isB2sSettings()) {
+      DirectB2STableSettings tableSettings = VpaArchiveUtil.readB2STableSettings(analysis.getFile());
+      if (tableSettings != null) {
+        backglassService.saveTableSettings(game, tableSettings);
+        LOG.info("Restored updated table details for {}", game.getGameDisplayName());
+      }
+    }
+
+    if (restoreSettings.isStudioData()) {
+      BackupDataStudio backupDataStudio = VpaArchiveUtil.readStudioDetails(analysis.getFile());
+      if (backupDataStudio != null) {
+        game.setComment(backupDataStudio.getComment());
+        game.setCardDisabled(backupDataStudio.isCardsDisabled());
+        game.setIgnoredValidations(ValidationState.toIds(backupDataStudio.getIgnoredValidations()));
+        gameService.save(game);
+        LOG.info("Restored VPin-Studio data for {}", game.getGameDisplayName());
+      }
+    }
+
+    if (restoreSettings.isDmdDeviceData()) {
+      DMDBackupData dmdBackupData = VpaArchiveUtil.readDMDDeviceData(analysis.getFile());
+      if (dmdBackupData != null) {
+        dmdDeviceIniService.restore(game, dmdBackupData);
       }
     }
   }

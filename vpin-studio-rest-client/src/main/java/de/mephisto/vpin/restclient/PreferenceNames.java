@@ -84,6 +84,7 @@ public interface PreferenceNames {
   String PINEMHI_AUTOSTART_ENABLED = "pinemhiAutoStartEnabled";
 
   String BACKUP_SETTINGS = "backupSettings";
+  String BACKUP_RESTORE_SETTINGS = "backupRestoreSettings";
   String VPXZ_SETTINGS = "vpxzSettings";
   String VR_SETTINGS = "vrSettings";
   String WOVP_SETTINGS = "wovpSettings";
@@ -112,6 +113,7 @@ public interface PreferenceNames {
       case PreferenceNames.OVERLAY_SETTINGS -> OverlaySettings.class;
       case PreferenceNames.VPF_SETTINGS -> VPFSettings.class;
       case PreferenceNames.BACKUP_SETTINGS -> BackupSettings.class;
+      case PreferenceNames.BACKUP_RESTORE_SETTINGS -> BackupRestoreSettings.class;
       case PreferenceNames.RECORDER_SETTINGS -> RecorderSettings.class;
       case PreferenceNames.MONITORING_SETTINGS -> MonitoringSettings.class;
       case PreferenceNames.WEBHOOK_SETTINGS -> WebhookSettings.class;

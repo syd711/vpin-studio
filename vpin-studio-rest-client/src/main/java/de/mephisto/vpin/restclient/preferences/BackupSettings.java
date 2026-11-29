@@ -44,6 +44,8 @@ public class BackupSettings extends JsonSettings {
           case DMD_PACK -> dmd;
           case VPX -> vpx;
           case ROM -> rom;
+          // the VPinMAME / Future Pinball machine settings, packed together with the registry entries
+          case CFG, BAM_CFG -> registryData;
           default -> false;
       };
   }

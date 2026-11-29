@@ -259,12 +259,11 @@ public class VpaService implements InitializingBean {
       if (dmdPackage != null && dmdPackage.isValid()) {
         File dmdFolder = dmdService.getDmdFolder(game);
         if (dmdFolder.exists()) {
-          List<File> archiveFiles = new ArrayList<>();
           dmdPackage.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(dmdFolder.lastModified()), ZoneId.systemDefault()));
           if (!zipFile(jobDescriptor, dmdFolder, "DMD/" + dmdPackage.getName() + "/", zipOut)) {
             return;
           }
-          packageInfo.setDmd(BackupFileInfoFactory.create(dmdFolder, archiveFiles));
+          packageInfo.setDmd(BackupFileInfoFactory.create(dmdFolder));
         }
       }
     }
@@ -297,9 +296,9 @@ public class VpaService implements InitializingBean {
       }
     }
 
-    // Cfg
+    // Cfg, the VPinMAME machine settings, packed and restored together with the registry entries
     File cfgFile = folderLookupService.getCfgFile(game);
-    if (cfgFile != null && cfgFile.exists()) {
+    if (backupSettings.isRegistryData() && cfgFile != null && cfgFile.exists()) {
       packageInfo.setCfg(BackupFileInfoFactory.create(cfgFile));
       if (!zipFile(jobDescriptor, cfgFile, MAME_FOLDER + "/cfg/" + cfgFile.getName(), zipOut)) {
         return;
@@ -309,12 +308,9 @@ public class VpaService implements InitializingBean {
     //colored DMD
     File altColorFolder = altColorService.getAltColorFolder(game);
     if (backupSettings.isAltColor() && altColorFolder != null && altColorFolder.exists()) {
-      zipFile(jobDescriptor, altColorFolder, MAME_FOLDER + "/altcolor/" + altColorFolder.getName(), zipOut);
-      File backupsFolder = new File(altColorFolder, "backups");
-      if (backupsFolder.exists()) {
-        if (!zipFile(jobDescriptor, backupsFolder, MAME_FOLDER + "/altcolor/" + altColorFolder.getName() + "/backups", zipOut)) {
-          return;
-        }
+      // zipped recursively, this includes the "backups" subfolder
+      if (!zipFile(jobDescriptor, altColorFolder, MAME_FOLDER + "/altcolor/" + altColorFolder.getName(), zipOut)) {
+        return;
       }
       packageInfo.setAltColor(BackupFileInfoFactory.create(altColorFolder));
     }
@@ -403,6 +399,24 @@ public class VpaService implements InitializingBean {
     DMDPackage dmdPackage = dmdService.getDMDPackage(game);
     if (dmdPackage != null && dmdPackage.isValid()) {
       totalSizeExpected += dmdPackage.getSize();
+    }
+
+    for (File file : new File[]{folderLookupService.getRomFile(game), game.getPOVFile(), game.getResFile(), game.getVBSFile(), game.getIniFile()}) {
+      if (file != null && file.isFile()) {
+        totalSizeExpected += file.length();
+      }
+    }
+
+    if (game.isAltSoundAvailable()) {
+      File altSoundFolder = altSoundService.getAltSoundFolder(game);
+      if (altSoundFolder != null && altSoundFolder.isDirectory()) {
+        totalSizeExpected += org.apache.commons.io.FileUtils.sizeOfDirectory(altSoundFolder);
+      }
+    }
+
+    File altColorFolder = altColorService.getAltColorFolder(game);
+    if (altColorFolder != null && altColorFolder.isDirectory()) {
+      totalSizeExpected += org.apache.commons.io.FileUtils.sizeOfDirectory(altColorFolder);
     }
 
     return totalSizeExpected;

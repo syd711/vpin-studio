@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import de.mephisto.vpin.server.util.ServerMessages;
 import java.util.*;
 
 import static de.mephisto.vpin.server.mcp.McpTableTools.prop;
@@ -270,9 +271,10 @@ public class McpSystemTools implements McpToolProvider {
     descriptor.setGameIds(new ArrayList<>(new LinkedHashSet<>(ids)));
     descriptor.setBackupSourceId(source.getId());
     //the jobs are created per table, so this runs async like the REST resource does
+    Locale locale = ServerMessages.requestLocale();
     new Thread(() -> {
       Thread.currentThread().setName("MCP Backup Runner");
-      backupService.backupTable(descriptor);
+      backupService.backupTable(descriptor, locale);
     }).start();
     LOG.info("MCP: backing up {} tables to \"{}\"", ids.size(), source.getName());
 
@@ -321,7 +323,7 @@ public class McpSystemTools implements McpToolProvider {
     descriptor.setFilename(fileName);
     descriptor.setEmulatorId(emulator.getId());
     LOG.info("MCP: restoring backup \"{}\"", fileName);
-    boolean offered = backupService.restoreBackup(descriptor);
+    boolean offered = backupService.restoreBackup(descriptor, ServerMessages.requestLocale());
     if (!offered) {
       throw new McpToolException("The restore could not be started, see the VPin Studio Server log.");
     }
