@@ -8,6 +8,7 @@ import de.mephisto.vpin.ui.util.ProgressResultModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
@@ -20,10 +21,13 @@ public class DesignerGeneratorProgressModel extends ProgressModel<GameRepresenta
 
   private final VPinStudioClient client;
 
-  public DesignerGeneratorProgressModel(VPinStudioClient client, String title, CardTemplateType templateType) {
+  /**
+   * Generates the cards of the given tables, e.g. all tables shown in the designer
+   */
+  public DesignerGeneratorProgressModel(VPinStudioClient client, String title, List<GameRepresentation> games, CardTemplateType templateType) {
     super(title);
     this.client = client;
-    this.gameInfos = client.getGameService().getVpxGamesCached();
+    this.gameInfos = new ArrayList<>(games);
     iterator = gameInfos.iterator();
     this.templateType = templateType;
   }

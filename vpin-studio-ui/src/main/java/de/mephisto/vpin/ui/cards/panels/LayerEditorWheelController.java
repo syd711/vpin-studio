@@ -47,8 +47,8 @@ public class LayerEditorWheelController extends LayerEditorBaseController {
   }
   @Override
   public void unbindDragBox(PositionResizer dragBox) {
-    LayerSubEditorPositionController.unbindSpinner(wheelImageXSpinner);
-    LayerSubEditorPositionController.unbindSpinner(wheelImageYSpinner);
-    LayerSubEditorPositionController.unbindSpinner(wheelSizeSpinner);
+    LayerSubEditorPositionController.unbindSpinner(wheelImageXSpinner, dragBox.xProperty());
+    LayerSubEditorPositionController.unbindSpinner(wheelImageYSpinner, dragBox.yProperty());
+    LayerSubEditorPositionController.unbindSpinner(wheelSizeSpinner, dragBox.widthProperty());
   }
 }

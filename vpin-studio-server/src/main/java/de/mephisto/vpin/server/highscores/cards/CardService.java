@@ -54,6 +54,16 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
 
   private final static int CARD_GENERATION_TIMEOUT_SECONDS = 15;
 
+  /**
+   * Marker written into every generated PNG, used to identify generated media
+   */
+  private final static String CARD_MARKER = "Highscore Card";
+
+  /**
+   * How long the friends scores of the previews are kept
+   */
+  private final static long FRIENDS_SCORES_CACHE_MS = 5 * 60 * 1000;
+
   @Autowired
   private HighscoreService highscoreService;
 
@@ -83,6 +93,7 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
 
 
   private final Map<Integer, List<Score>> friendsScoreCache = new ConcurrentHashMap<>();
+  private final Map<Integer, Long> friendsScoreCacheTime = new ConcurrentHashMap<>();
 
   public byte[] generateTableCardFile(Game game, CardTemplateType templateType) {
     CardTemplate template = cardTemplatesService.getTemplateForGame(game, templateType);
@@ -135,17 +146,16 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
 
     if (useCache) {
       List<Score> cached = friendsScoreCache.get(game.getId());
-      if (cached != null) {
+      Long cachedAt = friendsScoreCacheTime.get(game.getId());
+      if (cached != null && cachedAt != null && System.currentTimeMillis() - cachedAt < FRIENDS_SCORES_CACHE_MS) {
         return cached;
       }
-    }
-    else {
-      friendsScoreCache.clear();
     }
 
     try {
       List<Score> friendsScores = maniaService.getFriendsScoresFor(game);
       friendsScoreCache.put(game.getId(), friendsScores);
+      friendsScoreCacheTime.put(game.getId(), System.currentTimeMillis());
       return friendsScores;
     }
     catch (Exception e) {
@@ -204,7 +214,7 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
         File highscoreCard = getCardFile(game, screenName);
         if (cardSettings.isBackupAsset()) {
           //Prepend cards and Backup existing asset
-          highscoreCard = ImageUtil.backupPNGByMarker(highscoreCard, "Highscore Card");
+          highscoreCard = ImageUtil.backupPNGByMarker(highscoreCard, CARD_MARKER);
         }
 
         if (highscoreCard.exists() && !highscoreCard.delete()) {
@@ -212,9 +222,10 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
           SLOG.info("Writing highscore card " + highscoreCard.getAbsolutePath() + " failed, file is locked.");
         }
         else {
-          ImageUtil.writePNG(bufferedImage, highscoreCard, "Highscore Card");
+          ImageUtil.writePNG(bufferedImage, highscoreCard, CARD_MARKER);
           LOG.info("Written highscore card: {}", highscoreCard.getAbsolutePath());
           SLOG.info("Written highscore card: " + highscoreCard.getAbsolutePath());
+          return true;
         }
       }
     }
@@ -297,7 +308,11 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
     return Arrays.stream(files).sorted().map(f -> FilenameUtils.getBaseName(f.getName())).collect(Collectors.toList());
   }
 
-  public File getImage(String subfolder, String imageName) {
+  @Nullable
+  public File getImage(String subfolder, @Nullable String imageName) {
+    if (StringUtils.isEmpty(imageName)) {
+      return null;
+    }
     String image = imageName.replaceAll("\\+", " ");
     File folder = new File(SystemService.RESOURCES, subfolder);
     File[] files = folder.listFiles((dir, name) -> FilenameUtils.getBaseName(name).equalsIgnoreCase(image));
@@ -307,9 +322,16 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
     return null;
   }
 
-  public byte[] getBytes(String subfolder, String imageName) {
+  @Nullable
+  public byte[] getBytes(String subfolder, @Nullable String imageName) {
     try {
       File file = getImage(subfolder, imageName);
+      if (file == null || !file.exists()) {
+        if (StringUtils.isNotEmpty(imageName)) {
+          LOG.warn("The {} image \"{}\" does not exist (anymore), it is ignored.", subfolder, imageName);
+        }
+        return null;
+      }
       return org.apache.commons.io.FileUtils.readFileToByteArray(file);
     }
     catch (IOException ioe) {
@@ -419,9 +441,9 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
         }
       }
       else if ("wheel".equals(imageName)) {
-        FrontendMediaItem media = frontendService.getDefaultMediaItem(game, VPinScreen.Wheel);
-        if (media != null && media.getFile().exists()) {
-          return org.apache.commons.io.FileUtils.readFileToByteArray(media.getFile());
+        File wheel = getWheelImage(game, template);
+        if (wheel != null) {
+          return org.apache.commons.io.FileUtils.readFileToByteArray(wheel);
         }
       }
       else if ("manufacturerLogo".equals(imageName)) {
@@ -443,6 +465,31 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
     }
     catch (IOException e) {
       LOG.info("Cannot load {} for game {}: {}", imageName, game.getGameDisplayName(), e.getMessage());
+    }
+    return null;
+  }
+
+  /**
+   * Returns the wheel image used as input for the cards.
+   * A wheel template writes its result into the wheel screen, so a generated wheel must never be used as
+   * input of a wheel template, otherwise every generation would be drawn on top of the previous one.
+   */
+  @Nullable
+  private File getWheelImage(Game game, @Nullable CardTemplate template) {
+    boolean wheelTemplate = template != null && CardTemplateType.WHEEL.equals(template.getTemplateType());
+    FrontendMediaItem media = frontendService.getDefaultMediaItem(game, VPinScreen.Wheel);
+    if (media == null || !media.getFile().exists()) {
+      return null;
+    }
+    if (!wheelTemplate || !ImageUtil.hasMarker(media.getFile(), CARD_MARKER)) {
+      return media.getFile();
+    }
+    // the default wheel has been generated, use the original wheel (backup) if there is one
+    for (FrontendMediaItem item : frontendService.getMediaItems(game, VPinScreen.Wheel)) {
+      File file = item.getFile();
+      if (file.exists() && item.getMimeType() != null && item.getMimeType().contains("image") && !ImageUtil.hasMarker(file, CARD_MARKER)) {
+        return file;
+      }
     }
     return null;
   }
@@ -481,8 +528,8 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
 
   @Override
   public void tableExited(TableStatusChangedEvent event) {
-    Game game = event.getGame();
-    generateHighscoreCard(game);
+    // nothing to do: the highscore scan executed on table exit fires highscoreUpdated() when the scores changed,
+    // which generates the card. Generating here too would create the card twice (and first with the old scores).
   }
 
   @Override

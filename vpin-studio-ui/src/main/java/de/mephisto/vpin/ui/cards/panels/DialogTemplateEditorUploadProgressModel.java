@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.cards.panels;
 
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.cards.CardTemplate;
+import de.mephisto.vpin.restclient.cards.CardTemplateType;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.ui.util.UploadProgressModel;
@@ -16,16 +17,18 @@ public class DialogTemplateEditorUploadProgressModel extends UploadProgressModel
   private final static Logger LOG = LoggerFactory.getLogger(DialogTemplateEditorUploadProgressModel.class);
 
   private final String templateName;
+  private final CardTemplateType templateType;
 
-  public DialogTemplateEditorUploadProgressModel(String title, File file, String templateName) {
+  public DialogTemplateEditorUploadProgressModel(String title, File file, String templateName, CardTemplateType templateType) {
     super(file, title);
     this.templateName = templateName;
+    this.templateType = templateType;
   }
 
   @Override
   public void processNext(ProgressResultModel progressResultModel, File next) {
     try {
-      CardTemplate newTemplate = Studio.client.getHighscoreCardTemplatesClient().uploadTemplate(templateName, next);
+      CardTemplate newTemplate = Studio.client.getHighscoreCardTemplatesClient().uploadTemplate(templateName, templateType, next);
       if (newTemplate != null) {
         progressResultModel.addProcessed(newTemplate);
       }

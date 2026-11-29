@@ -6,6 +6,7 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.apache.commons.collections4.ListUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +22,7 @@ public class CardTemplatesService {
 
   /**
    * The current version of CardTemplate. Increment by 1 when incompatible changes
-   * in CardTemplate are introduced and update the checkversion() method
+   * in CardTemplate are introduced and add the migration to {@link #checkVersion(CardTemplate)}
    */
   public static final Integer CURRENT_VERSION = 2;
 
@@ -37,6 +38,12 @@ public class CardTemplatesService {
   @Autowired
   private TemplateMerger templateMerger;
 
+  /**
+   * Saves the template. A template without id is created, a template with an id must exist:
+   * a save of a template that has been deleted in the meantime (e.g. a delayed save of the editor)
+   * must not bring it back, so null is returned in that case.
+   */
+  @Nullable
   public synchronized CardTemplate save(CardTemplate cardTemplate) {
     if (cardTemplate.getId() != null) {
       Optional<TemplateMapping> mapping = templateMappingRepository.findById(cardTemplate.getId());
@@ -46,8 +53,13 @@ public class CardTemplatesService {
         templateMappingRepository.saveAndFlush(m);
         return cardTemplate;
       }
+      LOG.warn("Ignored save of card template {} \"{}\", it does not exist (anymore).", cardTemplate.getId(), cardTemplate.getName());
+      return null;
     }
 
+    if (cardTemplate.getVersion() == null) {
+      cardTemplate.setVersion(CURRENT_VERSION);
+    }
     TemplateMapping m = new TemplateMapping();
     m.setCardTemplate(cardTemplate);
     TemplateMapping updatedMapping = templateMappingRepository.saveAndFlush(m);
@@ -55,12 +67,23 @@ public class CardTemplatesService {
     return getTemplate(updatedMapping.getId());
   }
 
-  public CardTemplate createFromJson(String templateName, String json) {
+  /**
+   * Creates a new template from an exported template file.
+   * The imported template is always a template (an exported table design would become an invisible orphan otherwise)
+   * of the given type, i.e. of the designer tab the import was started from.
+   */
+  @Nullable
+  public synchronized CardTemplate createFromJson(String templateName, String json, @Nullable CardTemplateType templateType) {
     TemplateMapping m = new TemplateMapping();
     try {
       CardTemplate template = CardTemplate.fromJson(CardTemplate.class, json);
       template.setId(null);
+      template.setParentId(null);
       template.setName(templateName);
+      if (templateType != null) {
+        template.setTemplateType(templateType);
+      }
+      checkVersion(template);
       m.setCardTemplate(template);
       TemplateMapping updatedMapping = templateMappingRepository.saveAndFlush(m);
       return getTemplate(updatedMapping.getId());
@@ -71,17 +94,73 @@ public class CardTemplatesService {
     }
   }
 
+  /**
+   * Migrates templates of older versions, templates of newer Studio versions are used as they are.
+   */
+  private void checkVersion(CardTemplate template) {
+    Integer version = template.getVersion();
+    if (version != null && version > CURRENT_VERSION) {
+      LOG.warn("Card template \"{}\" has been created with a newer version ({}), unknown settings are ignored.", template.getName(), version);
+    }
+    // no incompatible changes so far, version 1 and 2 templates can be used as they are
+    template.setVersion(CURRENT_VERSION);
+  }
+
+  /**
+   * Deletes a template, deleting the Default template resets it (it is recreated on the next read).
+   * <ul>
+   * <li>A table design: its table falls back to the template the design was based on.</li>
+   * <li>A template: its tables fall back to the Default template, the table designs based on it are kept and
+   * based on the Default template from now on.</li>
+   * </ul>
+   */
   public synchronized boolean delete(long id) {
     Optional<TemplateMapping> byId = templateMappingRepository.findById(id);
-    if (byId.isPresent()) {
-      //OLE : prevent delete DEFAULT via UI but not via service ? + delete allow sthe reset feature
-      //TemplateMapping templateMapping = byId.get();
-      //if (!templateMapping.getTemplate().getName().equals(CardTemplate.DEFAULT)) {
-      templateMappingRepository.deleteById(id);
-      return true;
-      //}
+    if (byId.isEmpty()) {
+      return false;
     }
-    return false;
+
+    CardTemplate deleted = byId.get().getTemplate();
+    CardTemplateType templateType = deleted.getTemplateType() != null ? deleted.getTemplateType() : CardTemplateType.HIGSCORE_CARD;
+    Long fallbackId = null;
+    if (!deleted.isTemplate()) {
+      CardTemplate parent = getTemplate(deleted.getParentId());
+      if (parent != null && parent.isTemplate() && !parent.isDefault()) {
+        fallbackId = parent.getId();
+      }
+    }
+
+    for (Game game : gameService.getGames()) {
+      Long templateId = game.getTemplateId(templateType);
+      if (templateId != null && templateId == id) {
+        try {
+          game.setTemplateId(templateType, fallbackId);
+          gameService.save(game);
+        }
+        catch (Exception e) {
+          LOG.error("Failed to reset the card template of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+        }
+      }
+    }
+
+    // keep the table designs of a deleted template, they are explicitly based on the Default template now.
+    // On a reset of the Default template nothing is to do: designs pointing to the old id fall back to the new Default.
+    if (deleted.isTemplate() && !deleted.isDefault()) {
+      CardTemplate defaultTemplate = getDefaultTemplate(templateType);
+      for (TemplateMapping mapping : templateMappingRepository.findAll()) {
+        CardTemplate child = mapping.getTemplate();
+        if (!child.isTemplate() && child.getParentId() == id) {
+          // freeze the values of the deleted parent before switching the parent
+          CardTemplate merged = mergeWithParent(child);
+          merged.setParentId(defaultTemplate.getId());
+          mapping.setCardTemplate(merged);
+          templateMappingRepository.saveAndFlush(mapping);
+        }
+      }
+    }
+
+    templateMappingRepository.deleteById(id);
+    return true;
   }
 
   public synchronized List<CardTemplate> getTemplates() {

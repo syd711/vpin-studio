@@ -89,28 +89,36 @@ public class HighscoreCardsServiceClient extends VPinStudioClientService {
       return null;
     }
 
-    if (!client.getImageCache().containsKey(name)) {
+    // backgrounds and frames may have the same name, so the path is part of the key
+    String key = path + "/" + name;
+    if (!client.getImageCache().containsKey(key)) {
       String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8);
       byte[] bytes = getRestClient().readBinary(API + path + "/" + encodedName);
-      client.getImageCache().put(name, bytes);
+      if (bytes == null) {
+        // missing image, do not cache (the cache does not support null values)
+        return null;
+      }
+      client.getImageCache().put(key, bytes);
     }
 
-    return client.getImageCache().get(name);
+    return client.getImageCache().get(key);
   }
 
   public boolean uploadCardsBackgroundImage(File file, FileUploadProgressListener listener) throws Exception {
-    return doUploadImage(file, listener, "cards/backgroundUpload");
+    return doUploadImage(file, listener, "cards/backgroundUpload", "cards/background");
   }
   public boolean uploadCardsFrameImage(File file, FileUploadProgressListener listener) throws Exception {
-    return doUploadImage(file, listener, "cards/frameUpload");
+    return doUploadImage(file, listener, "cards/frameUpload", "cards/frame");
   }
 
-  private boolean doUploadImage(File file, FileUploadProgressListener listener, String path) throws Exception {
+  private boolean doUploadImage(File file, FileUploadProgressListener listener, String path, String imagePath) throws Exception {
     try {
       String url = getRestClient().getBaseUrl() + API + path;
       HttpEntity<MultiValueMap<String, Object>> upload = createUpload(file, -1, null, AssetType.CARD_ASSET, listener);
       new RestTemplate().exchange(url, HttpMethod.POST, upload, Boolean.class);
       finalizeUpload(upload);
+      // an image with the same name may have been replaced
+      client.getImageCache().remove(imagePath + "/" + org.apache.commons.io.FilenameUtils.getBaseName(file.getName()));
       return true;
     }
     catch (Exception e) {

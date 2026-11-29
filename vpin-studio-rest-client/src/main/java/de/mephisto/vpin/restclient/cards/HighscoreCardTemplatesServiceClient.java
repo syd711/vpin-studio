@@ -27,7 +27,11 @@ import java.util.stream.Collectors;
 public class HighscoreCardTemplatesServiceClient extends VPinStudioClientService {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  private Set<CardTemplate> cachedTemplates = new LinkedHashSet<>();
+  /**
+   * Kept in the order of the server (creation order). A list, as the templates are edited in place
+   * and the hashCode of a template depends on its mutable name.
+   */
+  private List<CardTemplate> cachedTemplates = new ArrayList<>();
 
   public HighscoreCardTemplatesServiceClient(VPinStudioClient client) {
     super(client);
@@ -37,7 +41,7 @@ public class HighscoreCardTemplatesServiceClient extends VPinStudioClientService
     if (cachedTemplates.isEmpty()) {
       CardTemplate[] templates = getRestClient().get(API + "cardtemplates", CardTemplate[].class);
       if (templates != null) {
-        cachedTemplates = new HashSet<>(Arrays.asList(templates));
+        cachedTemplates = new ArrayList<>(Arrays.asList(templates));
       }
     }
     return new ArrayList<>(cachedTemplates);
@@ -47,13 +51,16 @@ public class HighscoreCardTemplatesServiceClient extends VPinStudioClientService
     return getTemplates().stream().filter(template -> templateType.equals(template.getTemplateType())).collect(Collectors.toList());
   }
 
-  public void deleteTemplate(Long id) {
+  public synchronized void deleteTemplate(Long id) {
     try {
       getRestClient().delete(API + "cardtemplates/delete/" + id);
-      cachedTemplates.clear();
     }
     catch (Exception e) {
       LOG.error("Failed to delete template: " + e.getMessage(), e);
+      throw new RuntimeException(e);
+    }
+    finally {
+      cachedTemplates.clear();
     }
   }
 
@@ -61,6 +68,10 @@ public class HighscoreCardTemplatesServiceClient extends VPinStudioClientService
     return getRestClient().getBaseUrl() + API + "cardtemplates/" + cardTemplate.getId();
   }
 
+  /**
+   * Returns the saved template, null when the template has been deleted in the meantime
+   */
+  @Nullable
   public CardTemplate save(CardTemplate template) {
     try {
       return getRestClient().post(API + "cardtemplates/save", template, CardTemplate.class);
@@ -70,8 +81,12 @@ public class HighscoreCardTemplatesServiceClient extends VPinStudioClientService
       throw new RuntimeException(e);
     }
     finally {
-      cachedTemplates.clear();
+      clearCache();
     }
+  }
+
+  public synchronized void clearCache() {
+    cachedTemplates.clear();
   }
 
   public CardTemplate getTemplateById(Long id) {
@@ -115,21 +130,23 @@ public class HighscoreCardTemplatesServiceClient extends VPinStudioClientService
       return getRestClient().post(API + "cardtemplates/assign", params, Boolean.class);
     }
     finally {
-      cachedTemplates.clear();
+      clearCache();
     }
   }
 
-  public @Nullable CardTemplate uploadTemplate(String templateName, File templateFile) throws Exception {
+  public @Nullable CardTemplate uploadTemplate(String templateName, CardTemplateType templateType, File templateFile) throws Exception {
     try {
       String url = getRestClient().getBaseUrl() + API + "cardtemplates/upload";
       
       LinkedMultiValueMap<String, Object> map = new LinkedMultiValueMap<>();
       map.add("templateName", templateName);
+      map.add("templateType", templateType.name());
       HttpEntity<MultiValueMap<String, Object>> upload = createUpload(map, templateFile, -1, UploadType.uploadAndImport, AssetType.CARD_ASSET, null);
 
       //new RestTemplate().exchange(url, HttpMethod.POST, upload, Boolean.class);
       ResponseEntity<CardTemplate> ret = createUploadTemplate().exchange(url, HttpMethod.POST, upload, CardTemplate.class);
       finalizeUpload(upload);
+      clearCache();
       return ret.getBody();
     }
     catch (Exception e) {

@@ -2,6 +2,11 @@ package de.mephisto.vpin.server.highscores.cards;
 
 import de.mephisto.vpin.restclient.cards.CardTemplate;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.BeanWrapperImpl;
+
+import java.beans.PropertyDescriptor;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -109,5 +114,43 @@ public class TemplateMergerTest {
     CardTemplate result = merger._merge(card, parent);
 
     assertFalse(result.isRenderFrame());
+  }
+
+  // ---- every property of a template must be covered by a lock group ----
+
+  /** Properties that describe the template itself and are never merged from the parent */
+  private static final Set<String> NOT_MERGED = Set.of("id", "parentId", "name", "templateType", "version", "class");
+
+  @Test
+  void everyTemplatePropertyIsCoveredByALock() {
+    Set<String> locked = TemplateMerger.getLockedProperties();
+    Set<String> missing = new TreeSet<>();
+    for (PropertyDescriptor pd : new BeanWrapperImpl(new CardTemplate()).getPropertyDescriptors()) {
+      if (pd.getReadMethod() == null || pd.getWriteMethod() == null) {
+        continue;
+      }
+      if (!NOT_MERGED.contains(pd.getName()) && !locked.contains(pd.getName())) {
+        missing.add(pd.getName());
+      }
+    }
+    assertTrue(missing.isEmpty(), "CardTemplate properties not covered by a lock group in TemplateMerger: " + missing);
+  }
+
+  @Test
+  void merge_copiesAlignmentFrameAndNames_whenLocked() {
+    CardTemplate parent = template();
+    parent.setLockTitle(true);
+    parent.setTitleAlignment(CardTemplate.LEFT | CardTemplate.TOP);
+    parent.setLockFrame(true);
+    parent.setFrame("myFrame");
+    parent.setLockScores(true);
+    parent.setRenderNames(true);
+
+    CardTemplate card = childCard();
+    CardTemplate result = merger._merge(card, parent);
+
+    assertEquals(CardTemplate.LEFT | CardTemplate.TOP, result.getTitleAlignment());
+    assertEquals("myFrame", result.getFrame());
+    assertTrue(result.isRenderNames());
   }
 }

@@ -97,9 +97,9 @@ public class LayerEditorFrameController extends LayerEditorBaseController implem
     setIconVisibility(cardTemplate.isRenderFrame());
     setIconLock(cardTemplate.isLockFrame(), cardTemplate.isTemplate());
 
-    // wrong old zoom values
+    // wrong old zoom values, the zoom is a percentage
     if (cardTemplate.getZoom() == 0) {
-      cardTemplate.setZoom(1.0);
+      cardTemplate.setZoom(100);
     }
     zoomSlider.setValue(cardTemplate.getZoom());
 
@@ -109,19 +109,13 @@ public class LayerEditorFrameController extends LayerEditorBaseController implem
     factoryY.setValue((int) (cardTemplate.getBackgroundY() * 100));
 
     borderSizeSpinner.getValueFactory().setValue(cardTemplate.getBorderWidth());
-    addIntegerValidation(borderSizeSpinner);
     borderRadiusSpinner.getValueFactory().setValue(cardTemplate.getBorderRadius());
-      addIntegerValidation(borderRadiusSpinner);
     CardTemplateBinder.setColorPickerValue(borderColorSelector, cardTemplate, "borderColor");
 
     marginTopSpinner.getValueFactory().setValue(cardTemplate.getMarginTop());
-      addIntegerValidation(marginTopSpinner);
     marginRightSpinner.getValueFactory().setValue(cardTemplate.getMarginRight());
-      addIntegerValidation(marginRightSpinner);
     marginBottomSpinner.getValueFactory().setValue(cardTemplate.getMarginBottom());
-      addIntegerValidation(marginBottomSpinner);
     marginLeftSpinner.getValueFactory().setValue(cardTemplate.getMarginLeft());
-      addIntegerValidation(marginLeftSpinner);
 
     String frameName = cardTemplate.getFrame();
     if (StringUtils.isEmpty(frameName)) {
@@ -186,6 +180,14 @@ public class LayerEditorFrameController extends LayerEditorBaseController implem
     templateBeanBinder.bindSpinner(marginRightSpinner, "marginRight");
     templateBeanBinder.bindSpinner(marginBottomSpinner, "marginBottom");
     templateBeanBinder.bindSpinner(marginLeftSpinner, "marginLeft");
+
+    // once only, every call adds a listener to the editor
+    addIntegerValidation(borderSizeSpinner);
+    addIntegerValidation(borderRadiusSpinner);
+    addIntegerValidation(marginTopSpinner);
+    addIntegerValidation(marginRightSpinner);
+    addIntegerValidation(marginBottomSpinner);
+    addIntegerValidation(marginLeftSpinner);
 
     // frame image
     imageList = FXCollections.observableList(new ArrayList<>(client.getHighscoreCardsService().getCardsFrameImages()));

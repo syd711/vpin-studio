@@ -90,6 +90,10 @@ public class LayerSubEditorPositionController {
       int cardWith = binder.getWidth();
       int cardHeight = binder.getHeight();
       int size = useWidth ? cardWith: cardHeight;
+      if (size <= 0 || t1 == null) {
+        // resolution not loaded yet, the value cannot be converted
+        return;
+      }
       double val = Double.parseDouble(String.valueOf(t1)) / size;
       binder.setProperty(property, val);
     });
@@ -171,15 +175,18 @@ public class LayerSubEditorPositionController {
 
 
   public void unbindDragBox(PositionResizer dragBox) {
-    unbindSpinner(xSpinner);
-    unbindSpinner(ySpinner);
-    unbindSpinner(widthSpinner);
-    unbindSpinner(heightSpinner);
+    unbindSpinner(xSpinner, dragBox.xProperty());
+    unbindSpinner(ySpinner, dragBox.yProperty());
+    unbindSpinner(widthSpinner, dragBox.widthProperty());
+    unbindSpinner(heightSpinner, dragBox.heightProperty());
   }
 
-  protected static void unbindSpinner(Spinner<Integer> spinner) {
+  /**
+   * The value is bound bidirectionally, which is not released by unbind()
+   */
+  protected static void unbindSpinner(Spinner<Integer> spinner, ObjectProperty<Integer> property) {
     IntegerSpinnerValueFactory factory = (IntegerSpinnerValueFactory) spinner.getValueFactory();
-    factory.valueProperty().unbind();
+    factory.valueProperty().unbindBidirectional(property);
     factory.minProperty().unbind();
     factory.maxProperty().unbind();
   }

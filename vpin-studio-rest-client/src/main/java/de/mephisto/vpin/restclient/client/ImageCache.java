@@ -82,6 +82,10 @@ public class ImageCache extends VPinStudioClientService {
     return imageCache.get(name);
   }
 
+  public void remove(String name) {
+    imageCache.remove(name);
+  }
+
   public void clear(String url) {
     this.imageCache.remove(url);
 

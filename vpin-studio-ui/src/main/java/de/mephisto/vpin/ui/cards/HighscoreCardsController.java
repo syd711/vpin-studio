@@ -3,6 +3,8 @@ package de.mephisto.vpin.ui.cards;
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.restclient.PreferenceNames;
+import de.mephisto.vpin.restclient.cards.CardSettings;
 import de.mephisto.vpin.restclient.cards.CardTemplate;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
@@ -32,6 +34,7 @@ import javafx.scene.layout.VBox;
 import javafx.geometry.Insets;
 import javafx.scene.layout.HBox;
 import javafx.geometry.Pos;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.jspecify.annotations.Nullable;
@@ -82,11 +85,26 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
       return;
     }
     VPinScreen screen = switch (designMode) {
-        case wheel -> VPinScreen.Wheel;
-        case highscoreCard -> VPinScreen.Other2;
-        case instructionCard -> VPinScreen.GameHelp;
+      case wheel -> VPinScreen.Wheel;
+      case highscoreCard -> getCardScreen();
+      case instructionCard -> VPinScreen.GameHelp;
     };
-      TableDialogs.openTableAssetsDialog(null, game, screen);
+    TableDialogs.openTableAssetsDialog(null, game, screen);
+  }
+
+  /**
+   * The screen the highscore cards are written to, Other2 when none is configured yet
+   */
+  private static VPinScreen getCardScreen() {
+    CardSettings cardSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.HIGHSCORE_CARD_SETTINGS, CardSettings.class);
+    String popperScreen = cardSettings != null ? cardSettings.getPopperScreen() : null;
+    if (StringUtils.isNotEmpty(popperScreen)) {
+      VPinScreen screen = VPinScreen.valueOfScreen(popperScreen);
+      if (screen != null) {
+        return screen;
+      }
+    }
+    return VPinScreen.Other2;
   }
 
   private void onHighscoreSettings() {
@@ -167,19 +185,14 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
   public void refreshView(GameRepresentation game) {
     templateEditorPane.setVisible(game != null);
 
-    List<String> breadcrumb = new ArrayList<>(Arrays.asList(Messages.get("navigation.designer"), Messages.get("cards.template_editor.highscore_cards")));
-    if (game != null) {
-      breadcrumb.add(game.getGameDisplayName());
-    }
-    NavigationController.setBreadCrumb(breadcrumb);
-
+    // also refreshes the breadcrumb, which depends on the active tab
     templateEditorController.selectTable(Optional.ofNullable(game));
     tableView.refresh();
   }
 
   @Override
   public void onViewActivated(NavigationOptions options) {
-    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.designer"), Messages.get("cards.template_editor.highscore_cards")));
+    templateEditorController.refreshBreadCrumb();
 
     if (options != null && options.getGameId() > 0) {
       GameRepresentationModel selectedItem = tableView.getItems().stream().filter(g -> g.getGameId() == options.getGameId()).findFirst().orElse(null);
