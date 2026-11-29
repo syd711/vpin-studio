@@ -89,3 +89,24 @@ Severity: **High** = loses/corrupts media, kills the user's game or leaves the c
 3. M1, M2, M6 (don't abort the batch; don't accept bad clips).
 4. M3, M4, M5 (encoder/capture selection + fallbacks).
 5. Unit tests for command building and finalization (L15) before touching the capture logic further.
+
+## 4. Fix status (2026-11-29)
+
+All findings fixed except where noted. Tests: `ScreenRecorderCommandTest` (command building, custom commands, GL exe
+detection) and `GameRecorderFinalizeTest` (write modes, failed/empty/cancelled recordings), 15 tests, green.
+
+- H1-H8, M1-M14, L1-L14: fixed.
+- M15: the capture bounds check now uses DXGI (physical pixels), with a DPI-corrected Java fallback. **Not changed:**
+  `ScreenPreviewService.capture(FrontendPlayerDisplay)` still passes physical coordinates to `Robot`, so previews can
+  show the wrong area on scaled monitors (preview only, recordings are not affected).
+- Behaviour changes worth knowing:
+  - In-game recordings run immediately (`JobService.offerImmediately`), not behind the job queue; cancelling one no
+    longer kills the frontend/game.
+  - `POST /recorder/start` answers 409 while a recording runs; the record button is ignored (with a notification).
+  - Previews (`/recorder/preview*`) answer 204 during recordings, the client keeps the last image.
+  - A recording is only accepted with ffmpeg exit code 0 (`SystemCommandExecutor.executeCommand()` now returns the
+    real exit code; `killProcess()` kills the process tree).
+  - `ifMissing` now writes with `createMedia(append=true)` like `append`; `overwrite` deletes all of the game's media
+    files of the screen in the mp4 folder (including numbered variants).
+  - Removed the unused settings `RecorderSettings.startDelay` and `RecordingScreenOptions.recordAudio`;
+    `openGlCommand`/`nvencCommand` are `@JsonIgnore` now (unknown JSON properties are ignored, old settings load fine).

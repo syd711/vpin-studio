@@ -49,7 +49,7 @@ public class SystemCommandExecutor {
   private final String adminPassword;
   private ThreadedStreamHandler inputStreamHandler;
   private ThreadedStreamHandler errorStreamHandler;
-  private Process process;
+  private volatile Process process;
   private boolean enableLogging = false;
   private String commandError;
   private File dir;
@@ -186,6 +186,7 @@ public class SystemCommandExecutor {
 
       inputStreamHandler.stopThread();
       errorStreamHandler.stopThread();
+      return exitValue;
     }
     catch (Exception e) {
       if (ignoreError) {
@@ -199,8 +200,17 @@ public class SystemCommandExecutor {
     return -1;
   }
 
+  /**
+   * Kills the process including all of its child processes. Commands are run through "cmd.exe /c" by default,
+   * so destroying the process alone would only end cmd.exe and leave the actual command running.
+   */
   public void killProcess() {
-    process.destroyForcibly();
+    Process p = process;
+    if (p == null) {
+      return;
+    }
+    p.descendants().forEach(ProcessHandle::destroyForcibly);
+    p.destroyForcibly();
   }
 
   /**

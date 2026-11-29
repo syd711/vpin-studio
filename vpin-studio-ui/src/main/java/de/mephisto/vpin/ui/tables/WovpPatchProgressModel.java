@@ -163,7 +163,11 @@ public class WovpPatchProgressModel extends ProgressModel<GameRepresentation> {
       WidgetFactory.showInformation(Studio.stage, Messages.get("wovp.patch.summary"), summary);
     }
     else {
-      WidgetFactory.showAlert(Studio.stage, Messages.get("wovp.patch.summary"), summary, String.join("\n", errors));
+      String details = String.join("\n", errors);
+      if (patch) {
+        details = details + "\n\n" + Messages.get("wovp.patch.failed.hint");
+      }
+      WidgetFactory.showAlert(Studio.stage, Messages.get("wovp.patch.summary"), summary, details);
     }
   }
 }

@@ -9,6 +9,7 @@ import java.io.File;
 
 public class RecordingResult {
   private long duration = 0;
+  private int exitCode = -1;
   private String fileName;
   private String command;
   private String infoLog;
@@ -91,12 +92,19 @@ public class RecordingResult {
     this.duration = duration;
   }
 
-  public boolean hasRecorded() {
-    return this.duration > 0;
+  /**
+   * @return the exit code of the last ffmpeg run, -1 if ffmpeg has not been executed
+   */
+  public int getExitCode() {
+    return exitCode;
+  }
+
+  public void setExitCode(int exitCode) {
+    this.exitCode = exitCode;
   }
 
   @Override
   public String toString() {
-    return "Recording of \"" + fileName + "\", duration: " + DurationFormatUtils.formatDuration(duration, "HH 'hours', mm 'minutes', ss 'seconds'");
+    return "Recording of \"" + fileName + "\", exit code " + exitCode + ", duration: " + DurationFormatUtils.formatDuration(duration, "HH 'hours', mm 'minutes', ss 'seconds'");
   }
 }

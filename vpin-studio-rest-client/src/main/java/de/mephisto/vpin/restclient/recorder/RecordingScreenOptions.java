@@ -1,5 +1,7 @@
 package de.mephisto.vpin.restclient.recorder;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public class RecordingScreenOptions {
   private String displayName;
   private int recordingDuration = 10;
@@ -8,7 +10,6 @@ public class RecordingScreenOptions {
   private boolean enabled = true;
   private boolean fps60 = false;
   private boolean inGameRecording = false;
-  private boolean recordAudio = false;
   private boolean rotated = false;
   private boolean openGlCommand = false;
   private boolean nvencCommand = false;
@@ -16,10 +17,15 @@ public class RecordingScreenOptions {
   private boolean expertSettingsEnabled = false;
   private String customFfmpegCommand = null;
 
+  /**
+   * Set by GameRecorder at recording time when an OpenGL renderer is captured, not a persisted user preference.
+   */
+  @JsonIgnore
   public boolean isOpenGlCommand() {
     return openGlCommand;
   }
 
+  @JsonIgnore
   public void setOpenGlCommand(boolean openGlCommand) {
     this.openGlCommand = openGlCommand;
   }
@@ -28,10 +34,12 @@ public class RecordingScreenOptions {
    * Set by GameRecorder at recording time based on NVIDIA GPU detection and
    * RecorderSettings.isNvencEnabled() — not a persisted user preference.
    */
+  @JsonIgnore
   public boolean isNvencCommand() {
     return nvencCommand;
   }
 
+  @JsonIgnore
   public void setNvencCommand(boolean nvencCommand) {
     this.nvencCommand = nvencCommand;
   }
@@ -58,14 +66,6 @@ public class RecordingScreenOptions {
 
   public void setRotated(boolean rotated) {
     this.rotated = rotated;
-  }
-
-  public boolean isRecordAudio() {
-    return recordAudio;
-  }
-
-  public void setRecordAudio(boolean recordAudio) {
-    this.recordAudio = recordAudio;
   }
 
   public boolean isInGameRecording() {

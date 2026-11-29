@@ -107,6 +107,9 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
   private Button recordBtn;
 
   @FXML
+  private Button autoSelectBtn;
+
+  @FXML
   private MenuButton screenMenuButton;
 
   @FXML
@@ -141,48 +144,53 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
 
   @FXML
   private void onAutoSelect(ActionEvent e) {
-    selection.clear();
-
     ValidationSettings validationSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VALIDATION_SETTINGS, ValidationSettings.class);
     ValidationProfile defaultProfile = validationSettings.getDefaultProfile();
-    List<GameRepresentationModel> items = tableView.getItems();
 
-    Set<VPinScreen> vPinScreens = screenColumns.keySet();
-
-    for (GameRepresentationModel item : items) {
-      FrontendMediaRepresentation gameMedia = client.getGameMediaService().getGameMedia(item.getGameId());
-      RecordingData data = null;
-      List<VPinScreen> screens = new ArrayList<>();
-
-      for (VPinScreen screen : vPinScreens) {
-        TableColumn<GameRepresentationModel, GameRepresentationModel> column = screenColumns.get(screen);
-        if (!column.isVisible()) {
-          continue;
-        }
-
-        ValidationConfig config = defaultProfile.getOrCreateConfig(screen.getValidationCode());
-        ValidatorMedia media = config.getMedia();
-
-        if (media.equals(ValidatorMedia.image) || media.equals(ValidatorMedia.audio)) {
-          continue;
-        }
-
-        FrontendMediaItemRepresentation defaultMediaItem = gameMedia.getDefaultMediaItem(screen);
-        if (defaultMediaItem == null && config.getOption().equals(ValidatorOption.mandatory)) {
-          if (data == null) {
-            data = new RecordingData();
-            data.setGameId(item.getGameId());
-          }
-          screens.add(screen);
-        }
+    // collect the visible video screens on the FX thread, the media lookup runs in the background
+    List<VPinScreen> videoScreens = new ArrayList<>();
+    for (Map.Entry<VPinScreen, TableColumn<GameRepresentationModel, GameRepresentationModel>> entry : screenColumns.entrySet()) {
+      if (!entry.getValue().isVisible()) {
+        continue;
       }
-      if (data != null) {
-        data.setScreens(screens);
-        selection.add(data);
+      ValidatorMedia media = defaultProfile.getOrCreateConfig(entry.getKey().getValidationCode()).getMedia();
+      if (!media.equals(ValidatorMedia.image) && !media.equals(ValidatorMedia.audio)) {
+        videoScreens.add(entry.getKey());
       }
     }
+    List<Integer> gameIds = tableView.getItems().stream().map(GameRepresentationModel::getGameId).toList();
 
-    this.doReload(false);
+    autoSelectBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> {
+      List<RecordingData> result = new ArrayList<>();
+      for (Integer gameId : gameIds) {
+        FrontendMediaRepresentation gameMedia = client.getGameMediaService().getGameMedia(gameId);
+        List<VPinScreen> screens = new ArrayList<>();
+        for (VPinScreen screen : videoScreens) {
+          ValidationConfig config = defaultProfile.getOrCreateConfig(screen.getValidationCode());
+          FrontendMediaItemRepresentation defaultMediaItem = gameMedia.getDefaultMediaItem(screen);
+          if (defaultMediaItem == null && config.getOption().equals(ValidatorOption.mandatory)) {
+            screens.add(screen);
+          }
+        }
+        if (!screens.isEmpty()) {
+          RecordingData data = new RecordingData();
+          data.setGameId(gameId);
+          data.setScreens(screens);
+          result.add(data);
+        }
+      }
+      return result;
+    }).thenAcceptLater(result -> {
+      autoSelectBtn.setDisable(false);
+      selection.clear();
+      selection.addAll(result);
+      this.doReload(false);
+    }).onErrorLater(ex -> {
+      autoSelectBtn.setDisable(false);
+      LOG.error("Auto selection failed: {}", ex.getMessage(), ex);
+      WidgetFactory.showAlert(stage, Messages.get("dialog.auto_select_failed"), ex.getMessage());
+    });
   }
 
 
@@ -210,8 +218,10 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     if (recording != null) {
       Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.recorder_active"), Messages.get("dialog.another_recording_is_still_active"), Messages.get("dialog.please_wait_or_cancel_all_active_recordings"), Messages.get("dialog.stop_recordings"));
       if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
-        client.getRecorderService().stopRecording(recording);
+        // the user wants to wait for the active recording
+        return;
       }
+      client.getRecorderService().stopRecording(recording);
     }
     RecorderDialogs.openRecordingDialog(this, this.emulatorCombo.getValue(), selection);
   }

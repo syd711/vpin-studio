@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.recorder.dialogs;
 
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -15,6 +16,7 @@ import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.jobs.JobPoller;
 import de.mephisto.vpin.ui.jobs.JobUpdatesListener;
 import de.mephisto.vpin.ui.recorder.RecorderController;
+import de.mephisto.vpin.ui.recorder.RecorderSettingsUpdater;
 import de.mephisto.vpin.ui.tables.dialogs.TableAssetManagerDialogController;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.application.Platform;
@@ -34,6 +36,7 @@ import org.slf4j.LoggerFactory;
 
 import java.net.URL;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
@@ -104,9 +107,9 @@ public class RecordingProgressDialogController implements Initializable, DialogC
   private RecordingDataSummary recordingDataSummary;
 
   private GameRepresentation game;
-  private JobDescriptor jobDescriptor;
+  private volatile JobDescriptor jobDescriptor;
   private Thread jobRefreshThread;
-  private boolean finished = false;
+  private final AtomicBoolean finished = new AtomicBoolean(false);
   private RecorderSettings settings;
 
   @FXML
@@ -122,6 +125,15 @@ public class RecordingProgressDialogController implements Initializable, DialogC
 
   @FXML
   private void onRecord(ActionEvent e) {
+    try {
+      jobDescriptor = client.getRecorderService().startRecording(recordingDataSummary);
+    }
+    catch (Exception ex) {
+      LOG.error("Failed to start recording: {}", ex.getMessage(), ex);
+      WidgetFactory.showAlert(stage, Messages.get("dialog.recording_failed"), ex.getMessage());
+      return;
+    }
+
     TableAssetManagerDialogController.close();
 
     if (client.getSystemService().isLocal()) {
@@ -134,13 +146,16 @@ public class RecordingProgressDialogController implements Initializable, DialogC
         }
 
         Platform.runLater(() -> {
-          Studio.stage.setIconified(true);
+          // the recording may have failed within the first second
+          if (!finished.get()) {
+            Studio.stage.setIconified(true);
+          }
         });
       }).start();
 
     }
 
-    finished = false;
+    finished.set(false);
     recordBtn.setVisible(false);
     cancelBtn.setVisible(false);
     stopBtn.setVisible(true);
@@ -157,12 +172,11 @@ public class RecordingProgressDialogController implements Initializable, DialogC
 
     progressBar.setProgress(ProgressIndicator.INDETERMINATE_PROGRESS);
 
-    jobDescriptor = client.getRecorderService().startRecording(recordingDataSummary);
     JobPoller.getInstance().setPolling();
     JobPoller.getInstance().addListener(this);
 
     jobRefreshThread = new Thread(() -> {
-      while (!this.jobDescriptor.isFinished() && !this.jobDescriptor.isCancelled()) {
+      while (!this.jobDescriptor.isFinished() && !this.jobDescriptor.isCancelled() && !finished.get()) {
         Platform.runLater(() -> {
           refreshJobStatus();
           progressBar.setProgress(jobDescriptor.getProgress());
@@ -174,11 +188,9 @@ public class RecordingProgressDialogController implements Initializable, DialogC
           //ignore
         }
       }
-
-      if (!finished) {
-        finishRecording(false);
-      }
-    });
+      finishRecording(false);
+    }, "Recording Progress Refresher");
+    jobRefreshThread.setDaemon(true);
     jobRefreshThread.start();
   }
 
@@ -213,12 +225,18 @@ public class RecordingProgressDialogController implements Initializable, DialogC
   }
 
   private void finishRecording(boolean cancelled) {
-    finished = true;
+    // called by the stop button and the refresh thread, only the first call finishes the recording
+    if (!finished.compareAndSet(false, true)) {
+      return;
+    }
     JobPoller.getInstance().removeListener(this);
     jobDescriptor.setProgress(1);
 
     //re-fetch finished job for errors status
-    jobDescriptor = client.getJobsService().getJob(jobDescriptor.getUuid());
+    JobDescriptor finishedJob = client.getJobsService().getJob(jobDescriptor.getUuid());
+    if (finishedJob != null) {
+      jobDescriptor = finishedJob;
+    }
 
     Platform.runLater(() -> {
       Studio.stage.setIconified(false);
@@ -232,19 +250,19 @@ public class RecordingProgressDialogController implements Initializable, DialogC
       //recorderController.doReload();
       progressBar.setProgress(1);
 
-      Platform.runLater(() -> {
-        stage.close();
-        if (game != null) {
-          //give the server some time to detect the new media files
+      stage.close();
+      if (game != null) {
+        int gameId = game.getId();
+        //give the server some time to detect the new media files
+        JFXFuture.runAsync(() -> {
           try {
             Thread.sleep(2000);
           }
           catch (InterruptedException e) {
             //ignore
           }
-          EventManager.getInstance().notifyTableChange(game.getId(), null);
-        }
-      });
+        }).thenLater(() -> EventManager.getInstance().notifyTableChange(gameId, null));
+      }
 
       if (jobDescriptor.getError() != null) {
         WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.recording_failed"), jobDescriptor.getError(), jobDescriptor.getErrorHint());
@@ -352,7 +370,7 @@ public class RecordingProgressDialogController implements Initializable, DialogC
         else {
           frontendRecordingPanel.getStyleClass().remove("sm-option-card-selected");
         }
-        client.getPreferenceService().setJsonPreference(settings);
+        saveSettings();
       }
     });
 
@@ -369,7 +387,7 @@ public class RecordingProgressDialogController implements Initializable, DialogC
         else {
           emulatorRecordingPanel.getStyleClass().remove("sm-option-card-selected");
         }
-        client.getPreferenceService().setJsonPreference(settings);
+        saveSettings();
       }
     });
 
@@ -378,7 +396,7 @@ public class RecordingProgressDialogController implements Initializable, DialogC
       @Override
       public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
         settings.setNvencEnabled(!newValue);
-        client.getPreferenceService().setJsonPreference(settings);
+        saveSettings();
       }
     });
 
@@ -393,7 +411,7 @@ public class RecordingProgressDialogController implements Initializable, DialogC
         settings.setCustomLauncherEnabled(newValue);
         launcherCombo.setDisable(!newValue);
         primaryCheckbox.setDisable(!newValue);
-        client.getPreferenceService().setJsonPreference(settings);
+        saveSettings();
       }
     });
 
@@ -402,7 +420,7 @@ public class RecordingProgressDialogController implements Initializable, DialogC
       @Override
       public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
         settings.setPrimaryParam(newValue);
-        client.getPreferenceService().setJsonPreference(settings);
+        saveSettings();
       }
     });
 
@@ -412,8 +430,26 @@ public class RecordingProgressDialogController implements Initializable, DialogC
       @Override
       public void changed(ObservableValue<? extends String> observable, String oldValue, String newValue) {
         settings.setCustomLauncher(newValue);
-        client.getPreferenceService().setJsonPreference(settings);
+        saveSettings();
       }
+    });
+  }
+
+  /**
+   * Writes the options of this dialog without overwriting other recorder settings with this dialog's copy.
+   */
+  private void saveSettings() {
+    RecordingMode recordingMode = settings.getRecordingMode();
+    boolean nvencEnabled = settings.isNvencEnabled();
+    boolean customLauncherEnabled = settings.isCustomLauncherEnabled();
+    String customLauncher = settings.getCustomLauncher();
+    boolean primaryParam = settings.isPrimaryParam();
+    RecorderSettingsUpdater.update(s -> {
+      s.setRecordingMode(recordingMode);
+      s.setNvencEnabled(nvencEnabled);
+      s.setCustomLauncherEnabled(customLauncherEnabled);
+      s.setCustomLauncher(customLauncher);
+      s.setPrimaryParam(primaryParam);
     });
   }
 

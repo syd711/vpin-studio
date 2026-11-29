@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.recorder.dialogs;
 
+import de.mephisto.vpin.ui.recorder.RecorderSettingsUpdater;
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
@@ -52,11 +53,9 @@ public class FFMpegOptionsDialogController implements DialogController, Initiali
 
   @FXML
   private void onDialogSubmit(ActionEvent e) {
-    RecorderSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.RECORDER_SETTINGS, RecorderSettings.class);
-    RecordingScreenOptions option = settings.getRecordingScreenOption(vPinScreen);
-    option.setCustomFfmpegCommand(this.commandTextField.getText().trim());
-
-    client.getPreferenceService().setJsonPreference(settings);
+    String command = this.commandTextField.getText().trim();
+    // an empty command is stored as "not set", so that the default command is used
+    RecorderSettingsUpdater.updateScreenOption(vPinScreen, o -> o.setCustomFfmpegCommand(command.isEmpty() ? null : command));
 
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
     stage.close();
