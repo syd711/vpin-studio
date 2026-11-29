@@ -159,11 +159,12 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   public void setData(List<BackupDescriptorRepresentation> archiveDescriptors) {
     this.backupDescriptors = archiveDescriptors;
 
-    String title = "Restore " + this.backupDescriptors.size() + " Tables?";
     if (this.backupDescriptors.size() == 1) {
-      title = "Restore \"" + this.backupDescriptors.getFirst().getTableDetails().getGameDisplayName() + "\"?";
+      titleLabel.setText(this.backupDescriptors.getFirst().getTableDetails().getGameDisplayName());
     }
-    titleLabel.setText(title);
+    else {
+      titleLabel.setText(Messages.get("backups.backup_restore.restore_n_tables", this.backupDescriptors.size()));
+    }
 
     emuGrid.setVisible(true);
   }

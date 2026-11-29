@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.system;
 
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.UIDefaults;
 import de.mephisto.vpin.commons.utils.NirCmd;
@@ -37,9 +38,13 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.zip.ZipOutputStream;
 
@@ -109,7 +114,7 @@ public class SystemResource {
   @ResponseBody
   public String logs() {
     try {
-      Path filePath = Path.of("./vpin-studio-server.log");
+      Path filePath = Path.of(SystemInfo.LOGS, SystemInfo.SERVER_LOG_FILE);
       List<String> lines = Files.readAllLines(filePath);
       List<String> filtered = lines.stream().filter(l -> l.trim().startsWith("at ") || l.trim().contains("ERROR")).collect(Collectors.toList());
       return String.join("\n", filtered);
@@ -118,6 +123,33 @@ public class SystemResource {
       LOG.error("Error reading log: {}", e.getMessage(), e);
     }
     return "";
+  }
+
+  /**
+   * The files of the logs folder. Log files that a client of an older version still writes into the working
+   * directory are added when they are recent and their name is not taken by a file of the logs folder.
+   */
+  private List<File> getLogFiles() {
+    List<File> result = new ArrayList<>();
+    Set<String> names = new HashSet<>();
+    File[] logFiles = new File(SystemInfo.LOGS).listFiles((dir, name) -> name.endsWith(".log"));
+    if (logFiles != null) {
+      for (File logFile : logFiles) {
+        result.add(logFile);
+        names.add(logFile.getName());
+      }
+    }
+
+    long recent = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(3);
+    File[] legacyLogFiles = new File("./").listFiles((dir, name) -> name.endsWith(".log"));
+    if (legacyLogFiles != null) {
+      for (File logFile : legacyLogFiles) {
+        if (logFile.lastModified() > recent && names.add(logFile.getName())) {
+          result.add(logFile);
+        }
+      }
+    }
+    return result;
   }
 
   @GetMapping("/download/logs")
@@ -133,9 +165,7 @@ public class SystemResource {
       FileOutputStream fos = new FileOutputStream(target);
       ZipOutputStream zipOut = new ZipOutputStream(fos);
 
-      File logs = new File("./");
-      File[] logFiles = logs.listFiles((dir, name) -> name.endsWith(".log"));
-      for (File logFile : logFiles) {
+      for (File logFile : getLogFiles()) {
         ZipUtil.zipFile(logFile, logFile.getName(), zipOut);
       }
 

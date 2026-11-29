@@ -187,7 +187,7 @@ private static final Logger LOG = LoggerFactory.getLogger(MyClass.class);
 ```
 
 - Log level: INFO (default)
-- Log file: `vpin-studio-server.log`
+- Log files: `logs/` subfolder of the working directory (`vpin-studio-server.log`, `vpin-studio-ui.log`, `vpin-studio-app.log`; macOS UI: `~/Library/Application Support/VPin-Studio/Logs`). `SystemInfo.LOGS`; bundled by `/api/v1/system/download/logs`
 
 ## Common Development Tasks
 

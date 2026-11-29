@@ -1,6 +1,8 @@
 package de.mephisto.vpin.app;
 
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.fx.OverlayController;
+import de.mephisto.vpin.commons.utils.LogFolderMigration;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.controller.GameController;
@@ -27,9 +29,17 @@ import java.lang.invoke.MethodHandles;
  * A standalone Overlay window
  */
 public class VPinStudioApp extends Application implements GameControllerInputListener {
+  static {
+    // before the Logger field: logback must not have opened the log files yet, "vpin-studio-menu" was the old rollover name
+    LogFolderMigration.migrate("vpin-studio-app", "vpin-studio-menu");
+  }
+
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   public static void main(String[] args) {
+    if (!LogFolderMigration.getMoved().isEmpty()) {
+      LOG.info("Moved old log files into {}: {}", SystemInfo.LOGS, LogFolderMigration.getMoved());
+    }
     launch(args);
   }
 

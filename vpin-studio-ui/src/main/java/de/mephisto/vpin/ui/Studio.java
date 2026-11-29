@@ -1,7 +1,9 @@
 package de.mephisto.vpin.ui;
 
 import de.mephisto.vpin.ui.util.ThemeColors;
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.fx.ConfirmationResult;
+import de.mephisto.vpin.commons.utils.LogFolderMigration;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.apng.ApngImageLoaderFactory;
 import de.mephisto.vpin.commons.utils.*;
@@ -76,6 +78,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Studio extends Application {
+  static {
+    // before the Logger field: logback must not have opened the log files yet, macOS logs into OSLOG_PATH
+    if (System.getProperty("OSLOG_PATH") == null) {
+      LogFolderMigration.migrate("vpin-studio-ui");
+    }
+  }
+
   private final static Logger LOG = LoggerFactory.getLogger(Studio.class);
   private static final String MACOS_APP_NAME = "vpin-studio.app";
 
@@ -101,6 +110,9 @@ public class Studio extends Application {
   private static SplashScreenController splashController;
 
   public static void main(String[] args) {
+    if (!LogFolderMigration.getMoved().isEmpty()) {
+      LOG.info("Moved old log files into {}: {}", SystemInfo.LOGS, LogFolderMigration.getMoved());
+    }
     launch(args);
   }
 

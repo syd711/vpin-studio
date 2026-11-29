@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.ui.util.ProgressDialog;
+import de.mephisto.vpin.ui.util.SegmentedToggles;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -16,7 +17,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.RadioButton;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -71,10 +72,13 @@ public class BackglassBulkImportDialogController implements Initializable, Dialo
   private int preselectedEmulatorId = -1;
 
   @FXML
-  private RadioButton backglassRadio;
+  private ToggleButton backglassRadio;
 
   @FXML
-  private RadioButton dmdRadio;
+  private ToggleButton dmdRadio;
+
+  @FXML
+  private Label summaryLabel;
 
   @FXML
   private ToggleGroup importTypeGroup;
@@ -106,6 +110,7 @@ public class BackglassBulkImportDialogController implements Initializable, Dialo
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     tableView.setEditable(true);
+    SegmentedToggles.keepSelected(backglassRadio, dmdRadio);
     updateTypeTexts();
 
     selectAllCheckbox = new CheckBox();
@@ -116,6 +121,7 @@ public class BackglassBulkImportDialogController implements Initializable, Dialo
       tableView.getItems().forEach(item -> item.selectedProperty().set(selected));
     });
     columnSelected.setGraphic(selectAllCheckbox);
+    updateSelection();
     columnSelected.setCellValueFactory(cell -> cell.getValue().selectedProperty());
     columnSelected.setCellFactory(col -> new TableCell<>() {
       private final CheckBox checkBox = new CheckBox();
@@ -160,7 +166,6 @@ public class BackglassBulkImportDialogController implements Initializable, Dialo
       }
     });
 
-    importBtn.setDisable(true);
     emulatorCombo.setDisable(true);
     emulatorCombo.valueProperty().addListener((obs, oldValue, newValue) -> {
       if (newValue != null) {
@@ -193,15 +198,23 @@ public class BackglassBulkImportDialogController implements Initializable, Dialo
     tableView.setPlaceholder(new Label(Messages.get(dmd ? "backglass.bulk_import.no_tables_dmd" : "backglass.bulk_import.no_tables")));
   }
 
-  private void updateSelectAllCheckbox() {
+  /**
+   * Updates the select all check box, the footer summary and the import button for the current selection.
+   */
+  private void updateSelection() {
     List<BackglassBulkImportItem> items = tableView.getItems();
-    selectAllCheckbox.setSelected(!items.isEmpty() && items.stream().allMatch(BackglassBulkImportItem::isSelected));
+    long selected = items.stream().filter(BackglassBulkImportItem::isSelected).count();
+    selectAllCheckbox.setSelected(!items.isEmpty() && selected == items.size());
+    selectAllCheckbox.setIndeterminate(selected > 0 && selected < items.size());
+    summaryLabel.setText(items.isEmpty() ? "" : Messages.get("tables.table_import.summary", selected, items.size()));
+    importBtn.setText(selected > 0 ? Messages.get("backglass.bulk_import.import_count", selected) : Messages.get("backglass.bulk_import.import"));
+    importBtn.setDisable(selected == 0);
   }
 
   private void loadTables(GameEmulatorRepresentation emulator) {
     int counter = ++loadCounter;
-    importBtn.setDisable(true);
     tableView.setItems(FXCollections.observableArrayList());
+    updateSelection();
     statusLabel.setText(Messages.get("backglass.bulk_import.loading"));
 
     JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getBackglasses().stream()
@@ -219,11 +232,10 @@ public class BackglassBulkImportDialogController implements Initializable, Dialo
 
       List<BackglassBulkImportItem> items = model.getResult();
       items.sort((i1, i2) -> i1.getDisplayName().compareToIgnoreCase(i2.getDisplayName()));
-      items.forEach(item -> item.selectedProperty().addListener((obs, o, n) -> updateSelectAllCheckbox()));
+      items.forEach(item -> item.selectedProperty().addListener((obs, o, n) -> updateSelection()));
       tableView.setItems(FXCollections.observableList(items));
-      importBtn.setDisable(items.isEmpty());
       statusLabel.setText(Messages.get("backglass.bulk_import.found", items.size()));
-      updateSelectAllCheckbox();
+      updateSelection();
     }).onErrorLater(ex -> {
       LOG.error("Failed to load tables for backglass bulk import: {}", ex.getMessage(), ex);
       statusLabel.setText("");

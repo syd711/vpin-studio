@@ -94,6 +94,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIconFull}"; GroupDescription
 [Dirs]
 Name: "{app}\resources"; Permissions: users-full
 Name: "{app}\config"; Permissions: users-full
+Name: "{app}\logs"; Permissions: users-full
 Name: "{app}"; Permissions: users-full
 
 [Files]
@@ -120,6 +121,7 @@ Type: files; Name: "{app}\server.vbs"
 Type: files; Name: "{app}\VPin-Studio-Server.l4j.ini"
 Type: files; Name: "{app}\VPin-Studio-Server.bat"
 Type: files; Name: "{app}\*.log"
+Type: filesandordirs; Name: "{app}\logs"
 Type: files; Name: "{app}\*.bat"
 Type: filesandordirs; Name: "{app}\win32"
 Type: filesandordirs; Name: "{app}\resources"

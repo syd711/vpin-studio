@@ -87,6 +87,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Dirs]
 Name: "{app}\resources"; Permissions: users-full
 Name: "{app}\config"; Permissions: users-full
+Name: "{app}\logs"; Permissions: users-full
 Name: "{app}"; Permissions: users-full
 
 [Files]
@@ -108,6 +109,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 
 [UninstallDelete]
 Type: files; Name: "{app}\*.log"
+Type: filesandordirs; Name: "{app}\logs"
 Type: files; Name: "{app}\*.exe"
 Type: files; Name: "{app}\*.bat"
 Type: filesandordirs; Name: "{app}\win32"

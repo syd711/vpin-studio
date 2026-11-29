@@ -72,7 +72,9 @@ public class ManiaTableSynchronizationDialogController implements DialogControll
 
   @Override
   public void initialize(URL location, ResourceBundle resources) {
-    tableView.setPlaceholder(new Label(Messages.get("mania.mania_table_synchronization_dialog.no_data_found")));
+    Label placeholder = new Label(Messages.get("mania.mania_table_synchronization_dialog.no_data_found"));
+    placeholder.getStyleClass().add("sm-hint");
+    tableView.setPlaceholder(placeholder);
     tableView.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
 
     statusColumn.setCellValueFactory(cellData -> {

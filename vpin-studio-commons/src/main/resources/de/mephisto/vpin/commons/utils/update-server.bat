@@ -1,6 +1,7 @@
 @echo off
 timeout /T 8 /nobreak
 cd /d %~dp0
+if not exist logs mkdir logs
 
 set retries=0
 
@@ -9,7 +10,7 @@ del VPin-Studio-Server.exe >nul 2>&1
 if exist VPin-Studio-Server.exe (
     set /a retries+=1
     if %retries% geq 15 (
-        echo %date% %time% ERROR: Failed to delete VPin-Studio-Server.exe after 15 retries >> vpin-studio-server.log
+        echo %date% %time% ERROR: Failed to delete VPin-Studio-Server.exe after 15 retries >> logs\vpin-studio-server.log
         pause
         exit /b 1
     )
@@ -26,7 +27,7 @@ resources\7z.exe -aoa x "VPin-Studio-Server.zip"
 if errorlevel 1 (
     set /a retries+=1
     if %retries% geq 3 (
-        echo %date% %time% ERROR: 7-Zip extraction failed after %retries% attempts - the downloaded archive is corrupt, not locked, so retrying extraction cannot fix it. >> vpin-studio-server.log
+        echo %date% %time% ERROR: 7-Zip extraction failed after %retries% attempts - the downloaded archive is corrupt, not locked, so retrying extraction cannot fix it. >> logs\vpin-studio-server.log
         del VPin-Studio-Server.zip >nul 2>&1
         echo.
         echo Update failed: the downloaded update archive is corrupt.
