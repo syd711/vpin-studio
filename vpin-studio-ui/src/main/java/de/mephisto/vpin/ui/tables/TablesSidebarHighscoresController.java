@@ -21,6 +21,7 @@ import de.mephisto.vpin.ui.mania.util.ManiaUrlFactory;
 import de.mephisto.vpin.ui.tables.dialogs.HighscoreBackupProgressModel;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
+import de.mephisto.vpin.ui.util.ThemeColors;
 import eu.hansolo.tilesfx.Tile;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -33,6 +34,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -459,6 +461,12 @@ public class TablesSidebarHighscoresController implements Initializable {
       if (!scoreHistory.getScores().isEmpty()) {
         try {
           Tile highscoresGraphTile = ScoreGraphUtil.createGraph(scoreHistory);
+          if (highscoresGraphTile != null) {
+            // the tile is the only wrapper: black background, no border
+            highscoresGraphTile.setBackgroundColor(Color.web(ThemeColors.BLACK));
+            highscoresGraphTile.setBorderColor(Color.TRANSPARENT);
+            highscoresGraphTile.setBorderWidth(0);
+          }
           scoreGraph.setCenter(highscoresGraphTile);
         }
         catch (Exception e) {

@@ -193,18 +193,15 @@
                         <VBox fx:id="scoreGraphWrapper" styleClass="sidebar-section">
                            <children>
                               <Label styleClass="sm-caption" text="%tables.tables_sidebar_highscores.score_graph" />
-                              <BorderPane fx:id="scoreGraph" styleClass="sm-inset">
-                                 <padding>
-                                    <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
-                                 </padding>
-                              </BorderPane>
+                              <!-- the graph tile brings its own black background, no extra inset -->
+                              <BorderPane fx:id="scoreGraph" />
                            </children>
                         </VBox>
 
                         <VBox fx:id="rawScoreWrapper" styleClass="sidebar-section">
                            <children>
                               <Label fx:id="rawTitleLabel" styleClass="sm-caption" text="%tables.tables_sidebar_highscores.raw_highscore" />
-                              <ScrollPane maxHeight="350.0" styleClass="sm-inset, sm-transparent-scroll">
+                              <ScrollPane maxHeight="350.0" styleClass="sm-black-scroll">
                                  <content>
                                     <!-- font set by the controller (score font) -->
                                     <Label fx:id="rawScoreLabel" styleClass="c-text-white" text="-" />
