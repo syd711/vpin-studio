@@ -9,8 +9,10 @@ import de.mephisto.vpin.restclient.games.descriptors.VPXZExportDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.restclient.preferences.VPXZSettings;
 import de.mephisto.vpin.restclient.vpxz.VPXMobileClient;
+import de.mephisto.vpin.restclient.vpxz.VPXZInstallStatus;
 import de.mephisto.vpin.restclient.vpxz.VPXZSourceRepresentation;
 import de.mephisto.vpin.restclient.vpxz.VPXZSourceType;
+import de.mephisto.vpin.restclient.vpxz.VPXZType;
 import de.mephisto.vpin.restclient.vpxz.models.Table;
 import de.mephisto.vpin.restclient.vpxz.models.Tables;
 import de.mephisto.vpin.restclient.vpxz.models.Version;
@@ -19,6 +21,8 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.util.ServerMessages;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -30,16 +34,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
-import java.io.FilenameFilter;
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
-import de.mephisto.vpin.server.util.ServerMessages;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-import jakarta.servlet.http.HttpServletRequest;
-import java.util.Locale;
+import java.util.stream.Stream;
 
 @Service
 public class VPXZService implements InitializingBean {
@@ -47,6 +50,11 @@ public class VPXZService implements InitializingBean {
 
   private static final String REPO_URL = "https://github.com/jsm174/vpx-standalone-scripts";
   public final static String VPX_SCRIPTS_FOLDER = SystemInfo.RESOURCES + "/vpxscripts";
+
+  public final static File DEFAULT_FOLDER = new File(SystemService.RESOURCES, VPXZType.VPXZ.name().toLowerCase() + "/");
+
+  private static final Comparator<VPXZDescriptor> DESCRIPTOR_COMPARATOR = Comparator.comparing(
+      (VPXZDescriptor d) -> d.getFilename() != null ? d.getFilename() : "", String.CASE_INSENSITIVE_ORDER);
 
   @Autowired
   private GameService gameService;
@@ -66,86 +74,189 @@ public class VPXZService implements InitializingBean {
   @Autowired
   private PreferencesService preferencesService;
 
-  private final Map<Long, VPXZSourceAdapter> vpxMobileSourcesCache = new LinkedHashMap<>();
+  private final Map<Long, VPXZSourceAdapter> vpxMobileSourcesCache = new ConcurrentHashMap<>();
 
-  private double progress = 0;
+  //------------------------------- device installation, one at a time --------------------------------------------------
 
-  public Version ping() {
-    VPXZSettings vpxzSettings = preferencesService.getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
-    if (!vpxzSettings.isEnabled() || StringUtils.isEmpty(vpxzSettings.getWebserverHost())) {
+  private final Object installLock = new Object();
+  private volatile VPXZInstallStatus installStatus = new VPXZInstallStatus();
+  private volatile VPXMobileClient installClient;
+  private volatile boolean installCancelled = false;
+
+  @Nullable
+  private VPXMobileClient createMobileClient() {
+    VPXZSettings vpxzSettings = getSettings();
+    if (!vpxzSettings.isEnabled() || StringUtils.isBlank(vpxzSettings.getWebserverHost())) {
       return null;
     }
-    VPXMobileClient client = new VPXMobileClient(vpxzSettings.getWebserverHost(), vpxzSettings.getWebserverPort());
-    return client.getInfo();
+    return new VPXMobileClient(vpxzSettings.getWebserverHost(), vpxzSettings.getWebserverPort());
   }
 
+  private VPXZSettings getSettings() {
+    return preferencesService.getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
+  }
+
+  @Nullable
+  public Version ping() {
+    VPXMobileClient client = createMobileClient();
+    return client != null ? client.getInfo() : null;
+  }
+
+  @Nullable
   public Tables getMobileDeviceTables() {
-    VPXZSettings vpxzSettings = preferencesService.getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
-    VPXMobileClient client = new VPXMobileClient(vpxzSettings.getWebserverHost(), vpxzSettings.getWebserverPort());
-    return client.getTables();
+    VPXMobileClient client = createMobileClient();
+    return client != null ? client.getTables() : null;
   }
 
-  public boolean deleteFromDevice(String uuid) {
-    VPXZSettings vpxzSettings = preferencesService.getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
-    VPXMobileClient client = new VPXMobileClient(vpxzSettings.getWebserverHost(), vpxzSettings.getWebserverPort());
+  /**
+   * Deletes the folder of the table from the device.
+   *
+   * @return false if the table was not found or could not be deleted
+   */
+  public boolean deleteFromDevice(@NonNull String uuid) {
+    VPXMobileClient client = createMobileClient();
+    if (client == null) {
+      return false;
+    }
     Tables tables = client.getTables();
-    Optional<Table> table = tables.getTables().stream().filter(t -> t.getUuid().equalsIgnoreCase(uuid)).findFirst();
-    if (table.isPresent()) {
-      String name = table.get().getName();
-      client.deleteTable(name);
-      client.refreshTables();
-      return true;
+    Optional<Table> table = tables != null ? tables.findByUuid(uuid) : Optional.empty();
+    if (table.isEmpty() || StringUtils.isEmpty(table.get().getDeletePath())) {
+      LOG.warn("No table with uuid {} found on the mobile device.", uuid);
+      return false;
     }
-    return false;
-  }
 
-  public String install(VPXZDescriptor descriptor) {
-    progress = 0;
-    VPXZSettings vpxzSettings = preferencesService.getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
-    VPXMobileClient client = new VPXMobileClient(vpxzSettings.getWebserverHost(), vpxzSettings.getWebserverPort());
-
-    String targetFolder = FilenameUtils.getBaseName(descriptor.getFilename());
-    client.createFolder(targetFolder);
-
-    File vpxzfile = new File(descriptor.getAbsoluteFileName());
-    if (vpxzfile.exists()) {
-
-      new Thread(() -> {
-        Thread.currentThread().setName("VPXZ Uploader for " + descriptor.getFilename());
-        long start = System.currentTimeMillis();
-        try {
-          client.uploadFile(vpxzfile, targetFolder, new VPXMobileClient.UploadProgressListener() {
-            @Override
-            public void onProgress(long bytesUploaded, long totalBytes) {
-              progress = (double) (bytesUploaded * 100) / totalBytes;
-              LOG.info("Upload progress: {}%", progress);
-            }
-          });
-
-          client.extract(targetFolder, descriptor.getFilename());
-          client.refreshTables();
-        }
-        catch (Exception e) {
-          LOG.error("VPXZ upload failed: {}", e.getMessage(), e);
-        }
-        finally {
-          progress = -1;
-          LOG.error("VPXZ upload finished, took {}ms", System.currentTimeMillis() - start);
-        }
-      }).start();
+    try {
+      String path = table.get().getDeletePath();
+      LOG.info("Deleting \"{}\" from the mobile device", path);
+      client.delete(path);
     }
-    return null;
-  }
-
-  public boolean cancelInstall() {
-    progress = -1;
+    catch (IOException e) {
+      LOG.error("Failed to delete table {} from the mobile device: {}", table.get().getName(), e.getMessage(), e);
+      return false;
+    }
+    refreshDeviceTables(client);
     return true;
   }
 
-  public double progressInstall() {
-    return progress;
+  private void refreshDeviceTables(VPXMobileClient client) {
+    try {
+      client.refreshTables();
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to refresh the tables of the mobile device: {}", e.getMessage());
+    }
   }
 
+  /**
+   * Starts the upload and extraction of a .vpxz file on the mobile device.
+   *
+   * @return the initial status, {@link VPXZInstallStatus.State#FAILED} if the installation could not be started
+   */
+  @NonNull
+  public VPXZInstallStatus install(long sourceId, @NonNull String filename, @NonNull Locale locale) {
+    synchronized (installLock) {
+      if (installStatus.isRunning()) {
+        return failedStatus(filename, ServerMessages.get("vpxz.error.install_running", locale, installStatus.getFilename()));
+      }
+
+      VPXZDescriptor descriptor = getVPXZDescriptor(sourceId, filename);
+      VPXZSourceAdapter adapter = getVPXMobileSourceAdapter(sourceId);
+      File vpxzFile = adapter != null ? adapter.getFile(filename) : null;
+      if (descriptor == null || vpxzFile == null || !vpxzFile.isFile()) {
+        return failedStatus(filename, ServerMessages.get("vpxz.error.not_found", locale, filename));
+      }
+
+      VPXMobileClient client = createMobileClient();
+      if (client == null) {
+        return failedStatus(filename, ServerMessages.get("vpxz.error.device_not_configured", locale));
+      }
+
+      installClient = client;
+      installCancelled = false;
+      installStatus = new VPXZInstallStatus(VPXZInstallStatus.State.UPLOADING, filename, 0, null);
+
+      Thread thread = new Thread(() -> runInstallation(client, vpxzFile, locale));
+      thread.setName("VPXZ Uploader for " + filename);
+      thread.setDaemon(true);
+      thread.start();
+      return installStatus;
+    }
+  }
+
+  private void runInstallation(VPXMobileClient client, File vpxzFile, Locale locale) {
+    String filename = vpxzFile.getName();
+    // the folder on the device is named like the .vpxz file, the "installed" check relies on that
+    String targetFolder = FilenameUtils.getBaseName(filename);
+    long start = System.currentTimeMillis();
+    try {
+      try {
+        client.createFolder(targetFolder);
+      }
+      catch (IOException e) {
+        // e.g. the folder exists already, the upload fails if it really is missing
+        LOG.warn("Creating the folder \"{}\" on the mobile device failed: {}", targetFolder, e.getMessage());
+      }
+
+      boolean uploaded = client.uploadFile(vpxzFile, targetFolder, (bytesUploaded, totalBytes) -> {
+        if (totalBytes > 0) {
+          installStatus = new VPXZInstallStatus(VPXZInstallStatus.State.UPLOADING, filename, (double) bytesUploaded / totalBytes, null);
+        }
+      });
+
+      if (!uploaded || installCancelled) {
+        LOG.info("Installation of {} on the mobile device was cancelled.", filename);
+        installStatus = new VPXZInstallStatus(VPXZInstallStatus.State.CANCELLED, filename, 0, null);
+        return;
+      }
+
+      // can't be cancelled anymore
+      installStatus = new VPXZInstallStatus(VPXZInstallStatus.State.EXTRACTING, filename, 1, null);
+      client.extract(targetFolder, filename);
+      refreshDeviceTables(client);
+
+      installStatus = new VPXZInstallStatus(VPXZInstallStatus.State.FINISHED, filename, 1, null);
+      LOG.info("Installed {} on the mobile device, took {}ms", filename, System.currentTimeMillis() - start);
+    }
+    catch (Exception e) {
+      LOG.error("VPXZ installation of {} failed: {}", filename, e.getMessage(), e);
+      installStatus = failedStatus(filename, ServerMessages.get("vpxz.error.install_failed", locale, e.getMessage()));
+    }
+    finally {
+      installClient = null;
+    }
+  }
+
+  private static VPXZInstallStatus failedStatus(String filename, String message) {
+    return new VPXZInstallStatus(VPXZInstallStatus.State.FAILED, filename, 0, message);
+  }
+
+  /**
+   * Stops a running upload, the extraction on the device can't be stopped anymore.
+   *
+   * @return true if the running upload was cancelled
+   */
+  public boolean cancelInstall() {
+    synchronized (installLock) {
+      VPXMobileClient client = installClient;
+      if (client == null || installStatus.getState() != VPXZInstallStatus.State.UPLOADING) {
+        return false;
+      }
+      installCancelled = true;
+      client.cancelUpload();
+      return true;
+    }
+  }
+
+  @NonNull
+  public VPXZInstallStatus getInstallStatus() {
+    return installStatus;
+  }
+
+  //------------------------------- VPX standalone scripts --------------------------------------------------------------
+
+  /**
+   * @return the paths of the scripts relative to the scripts folder, e.g. "Table (Manufacturer 1990)/table.vbs"
+   */
   public List<String> getVpxStandaloneFiles(boolean forceReload) {
     File folder = new File(VPX_SCRIPTS_FOLDER);
     try {
@@ -155,94 +266,96 @@ public class VPXZService implements InitializingBean {
       }
     }
     catch (Exception e) {
-      LOG.error("Failed to download VPX sources: {}", e.getMessage());
+      LOG.error("Failed to download VPX sources: {}", e.getMessage(), e);
     }
 
-    File[] files = folder.listFiles(new FilenameFilter() {
-      @Override
-      public boolean accept(File dir, String name) {
-        return name.endsWith(".vbs");
-      }
-    });
-
-    if (files != null) {
-      return Arrays.stream(files).map(File::getName).collect(Collectors.toList());
+    if (!folder.isDirectory()) {
+      return Collections.emptyList();
     }
-    return Collections.emptyList();
+
+    Path root = folder.toPath();
+    try (Stream<Path> files = Files.walk(root)) {
+      return files.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().toLowerCase().endsWith(".vbs"))
+          .map(p -> root.relativize(p).toString().replace('\\', '/'))
+          .sorted(String.CASE_INSENSITIVE_ORDER)
+          .collect(Collectors.toList());
+    }
+    catch (IOException e) {
+      LOG.error("Failed to read VPX standalone scripts: {}", e.getMessage(), e);
+      return Collections.emptyList();
+    }
   }
+
+  //------------------------------- .vpxz files -------------------------------------------------------------------------
 
   public List<VPXZDescriptor> getVPXZDescriptorForGame(int gameId) {
     Game game = gameService.getGame(gameId);
+    if (game == null) {
+      return Collections.emptyList();
+    }
 
-    return getVPXZDescriptors().stream().filter(vpxMobileDescriptor -> {
-      TableDetails manifest = vpxMobileDescriptor.getTableDetails();
+    return getVPXZDescriptors().stream().filter(descriptor -> {
+      TableDetails manifest = descriptor.getTableDetails();
       if (manifest == null) {
         return false;
       }
-      return (manifest.getGameName() != null && manifest.getGameName().equals(game.getGameDisplayName())) ||
-          (manifest.getGameFileName() != null && manifest.getGameFileName().equals(game.getGameFileName())) ||
+      return (manifest.getGameFileName() != null && manifest.getGameFileName().equals(game.getGameFileName())) ||
+          (manifest.getGameName() != null && manifest.getGameName().equals(game.getGameName())) ||
           (manifest.getGameDisplayName() != null && manifest.getGameDisplayName().equals(game.getGameDisplayName()));
     }).collect(Collectors.toList());
   }
 
+  /**
+   * @return the .vpxz files of all enabled sources
+   */
   @NonNull
   public List<VPXZDescriptor> getVPXZDescriptors() {
     List<VPXZDescriptor> result = new ArrayList<>();
     for (VPXZSourceAdapter adapter : vpxMobileSourcesCache.values()) {
       if (adapter.getVPXZSource().isEnabled()) {
-        Collection<VPXZDescriptor> descriptors = adapter.getVPXZDescriptors();
-        result.addAll(descriptors);
+        result.addAll(adapter.getVPXZDescriptors());
       }
     }
-    result.sort((o1, o2) -> {
-      if (o1.getFilename() != null && o2.getFilename() != null) {
-        return o1.getFilename().compareTo(o2.getFilename());
-      }
-      return o1.getTableDetails().getGameDisplayName().compareTo(o2.getTableDetails().getGameDisplayName());
-    });
+    result.sort(DESCRIPTOR_COMPARATOR);
     return result;
   }
 
+  /**
+   * @return the .vpxz files of the source, empty for an unknown or disabled source
+   */
   @NonNull
   public List<VPXZDescriptor> getVPXZDescriptors(long sourceId) {
     VPXZSourceAdapter adapter = getVPXMobileSourceAdapter(sourceId);
-    List<VPXZDescriptor> VPXZDescriptors = new ArrayList<>(adapter.getVPXZDescriptors());
-    VPXZDescriptors.sort((o1, o2) -> {
-      if (o1.getFilename() != null && o2.getFilename() != null) {
-        return o1.getFilename().compareTo(o2.getFilename());
-      }
-      return o1.getTableDetails().getGameDisplayName().compareTo(o2.getTableDetails().getGameDisplayName());
-    });
-
-    return VPXZDescriptors;
+    if (adapter == null || !adapter.getVPXZSource().isEnabled()) {
+      return Collections.emptyList();
+    }
+    List<VPXZDescriptor> descriptors = new ArrayList<>(adapter.getVPXZDescriptors());
+    descriptors.sort(DESCRIPTOR_COMPARATOR);
+    return descriptors;
   }
 
   @Nullable
-  public VPXZDescriptor getVPXZDescriptors(long sourceId, @NonNull String filename) {
+  public VPXZDescriptor getVPXZDescriptor(long sourceId, @Nullable String filename) {
     VPXZSourceAdapter sourceAdapter = getVPXMobileSourceAdapter(sourceId);
-    Collection<VPXZDescriptor> descriptors = sourceAdapter.getVPXZDescriptors();
-    for (VPXZDescriptor descriptor : descriptors) {
-      String descriptorFilename = descriptor.getFilename();
-      if (filename.equals(descriptorFilename)) {
-        return descriptor;
-      }
+    if (sourceAdapter == null || filename == null) {
+      return null;
     }
-    return null;
+    return sourceAdapter.getVPXZDescriptors().stream().filter(d -> filename.equals(d.getFilename())).findFirst().orElse(null);
   }
 
   public boolean deleteVPXZ(long sourceId, @NonNull String filename) {
-    Collection<VPXZDescriptor> descriptors = vpxMobileSourcesCache.get(sourceId).getVPXZDescriptors();
-    Optional<VPXZDescriptor> first = descriptors.stream().filter(ArchiveDescriptor -> ArchiveDescriptor.getFilename().equals(filename)).findFirst();
-    if (first.isPresent()) {
-      VPXZDescriptor descriptor = first.get();
-      return getVPXMobileSourceAdapter(sourceId).delete(descriptor);
+    VPXZSourceAdapter adapter = getVPXMobileSourceAdapter(sourceId);
+    VPXZDescriptor descriptor = getVPXZDescriptor(sourceId, filename);
+    if (adapter == null || descriptor == null) {
+      return false;
     }
-    return false;
+    return adapter.delete(descriptor);
   }
 
+  //------------------------------- sources -----------------------------------------------------------------------------
+
   public boolean deleteVPXMobileSource(long id) {
-    if (vpxMobileSourcesCache.containsKey(id)) {
-      this.vpxMobileSourcesCache.remove(id);
+    if (vpxMobileSourcesCache.remove(id) != null) {
       this.vpxzSourceRepository.deleteById(id);
       return true;
     }
@@ -250,23 +363,29 @@ public class VPXZService implements InitializingBean {
   }
 
   public List<VPXZSource> getVPXMobileSources() {
-    return vpxMobileSourcesCache.values().stream().map(VPXZSourceAdapter::getVPXZSource).collect(Collectors.toList());
+    return vpxMobileSourcesCache.values().stream().map(VPXZSourceAdapter::getVPXZSource)
+        .sorted(Comparator.comparing(VPXZSource::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+        .collect(Collectors.toList());
   }
 
+  @Nullable
   public VPXZSourceAdapter getVPXMobileSourceAdapter(long sourceId) {
     return vpxMobileSourcesCache.get(sourceId);
   }
 
   public void invalidateCache() {
-    Set<Map.Entry<Long, VPXZSourceAdapter>> entries = vpxMobileSourcesCache.entrySet();
-    for (Map.Entry<Long, VPXZSourceAdapter> entry : entries) {
-      entry.getValue().invalidate();
+    for (VPXZSourceAdapter adapter : vpxMobileSourcesCache.values()) {
+      adapter.invalidate();
     }
   }
 
   public VPXZSource save(VPXZSourceRepresentation representation) {
+    if (!VPXZSourceType.Folder.name().equals(representation.getType())) {
+      throw new UnsupportedOperationException("Unsupported VPXZ source type: " + representation.getType());
+    }
+
     Optional<VPXZSource> byId = vpxzSourceRepository.findById(representation.getId());
-    VPXZSource vpxzSource = null;
+    VPXZSource vpxzSource;
     if (byId.isPresent()) {
       vpxzSource = byId.get();
     }
@@ -285,75 +404,91 @@ public class VPXZService implements InitializingBean {
     vpxzSource.setSettings(representation.getSettings());
 
     VPXZSource updatedSource = vpxzSourceRepository.saveAndFlush(vpxzSource);
-    vpxMobileSourcesCache.remove(updatedSource.getId());
-
-    VPXZSourceAdapter VPXZSourceAdapter = VPXZSourceAdapterFactory.create(this, updatedSource, vpxzFileService);
-    vpxMobileSourcesCache.put(updatedSource.getId(), VPXZSourceAdapter);
+    vpxMobileSourcesCache.put(updatedSource.getId(), VPXZSourceAdapterFactory.create(updatedSource));
     LOG.info("(Re)created vpxz source adapter \"{}\"", updatedSource);
     return updatedSource;
   }
 
-  public void createVpxz(@NonNull VPXZExportDescriptor vpxzDescriptor) {
-    Game game = gameService.getGame(vpxzDescriptor.getGameId());
-    if (game != null && game.getGameFile().exists()) {
-      createVpxz(game, vpxzDescriptor);
-    }
-    else {
-      LOG.error("Cancelled backup for id {}, invalid game data.", game);
-    }
-  }
+  //------------------------------- export ------------------------------------------------------------------------------
 
-  private void createVpxz(@NonNull Game game, @NonNull VPXZExportDescriptor exportDescriptor) {
+  /**
+   * Offers the export job.
+   *
+   * @return the error message when the job could not be started, null otherwise
+   */
+  @Nullable
+  public String createVpxz(@NonNull VPXZExportDescriptor exportDescriptor, @NonNull Locale locale) {
+    Game game = gameService.getGame(exportDescriptor.getGameId());
+    if (game == null || !game.getGameFile().exists()) {
+      LOG.error("Cancelled .vpxz export for game id {}, invalid game data.", exportDescriptor.getGameId());
+      return ServerMessages.get("vpxz.error.invalid_game", locale);
+    }
+
+    VPXZSourceAdapter adapter = getVPXMobileSourceAdapter(exportDescriptor.getSourceId());
+    if (adapter == null || !adapter.getVPXZSource().isEnabled()) {
+      LOG.error("No enabled vpxz source found for {}", exportDescriptor.getSourceId());
+      return ServerMessages.get("vpxz.error.invalid_source", locale);
+    }
+
+    File folder = new File(adapter.getVPXZSource().getLocation());
+    if (!folder.isDirectory()) {
+      return ServerMessages.get("vpxz.error.folder_missing", locale, folder.getAbsolutePath());
+    }
+
     JobDescriptor descriptor = new JobDescriptor(JobType.VPXZ_EXPORT);
     descriptor.setCancelable(true);
-    descriptor.setTitle(ServerMessages.get("vpxz.create.title", resolveLocale(), game.getGameDisplayName()));
+    descriptor.setTitle(ServerMessages.get("vpxz.create.title", locale, game.getGameDisplayName()));
     descriptor.setGameId(game.getId());
 
-    Optional<VPXZSource> source = vpxzSourceRepository.findById(exportDescriptor.getSourceId());
-    if (source.isPresent()) {
-      TableDetails tableDetails = frontendService.getTableDetails(game.getId());
-      VPXZSettings vpxzSettings = preferencesService.getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
-
-      descriptor.setJob(new VPXZCreationJob(vpxzFileService, source.get(), game, tableDetails, vpxzSettings, exportDescriptor.getVpxStandaloneFile()));
-      jobService.offer(descriptor);
-      LOG.info("Offered vpxz export job for '{}'", game.getGameDisplayName());
+    TableDetails tableDetails = frontendService.getTableDetails(game.getId());
+    if (tableDetails == null) {
+      tableDetails = new TableDetails();
     }
-    else {
-      LOG.error("No matching vps source found for {}", exportDescriptor.getSourceId());
-    }
+    descriptor.setJob(new VPXZCreationJob(vpxzFileService, adapter, game, tableDetails, getSettings(), exportDescriptor.getVpxStandaloneFile(), locale));
+    jobService.offer(descriptor);
+    LOG.info("Offered vpxz export job for '{}'", game.getGameDisplayName());
+    return null;
   }
 
   @Override
   public void afterPropertiesSet() {
+    if (!DEFAULT_FOLDER.exists() && !DEFAULT_FOLDER.mkdirs()) {
+      LOG.error("Failed to create default VPXZ folder {}", DEFAULT_FOLDER.getAbsolutePath());
+    }
+
+    // HTTP sources are not supported anymore
+    for (VPXZSource source : vpxzSourceRepository.findAll()) {
+      if (!VPXZSourceAdapterFactory.isSupported(source)) {
+        LOG.warn("Removing unsupported VPXZ source \"{}\" of type {}", source.getName(), source.getType());
+        vpxzSourceRepository.deleteById(source.getId());
+      }
+    }
+
     List<VPXZSource> all = vpxzSourceRepository.findAll();
     if (all.isEmpty()) {
       VPXZSource source = new VPXZSource();
       source.setCreatedAt(Instant.now());
       source.setName("Default VPXZ Folder");
       source.setType(VPXZSourceType.Folder.name());
-      source.setLocation(VPXZSourceImpl.FOLDER.getAbsolutePath());
+      source.setLocation(DEFAULT_FOLDER.getAbsolutePath());
       source.setEnabled(true);
       vpxzSourceRepository.saveAndFlush(source);
+      all = vpxzSourceRepository.findAll();
     }
 
-    all = vpxzSourceRepository.findAll();
-    for (VPXZSource as : all) {
-      VPXZSourceAdapter vpxzSourceAdapter = null;
+    for (VPXZSource source : all) {
       try {
-        vpxzSourceAdapter = VPXZSourceAdapterFactory.create(this, as, vpxzFileService);
+        this.vpxMobileSourcesCache.put(source.getId(), VPXZSourceAdapterFactory.create(source));
       }
       catch (Exception e) {
         LOG.error("Failed to create VPXZ source: {}", e.getMessage(), e);
-        continue;
       }
-      this.vpxMobileSourcesCache.put(as.getId(), vpxzSourceAdapter);
     }
 
     new Thread(() -> {
       Thread.currentThread().setName("VPXZ Service Initializer");
-      Collection<VPXZSourceAdapter> values = vpxMobileSourcesCache.values();
       int count = 0;
-      for (VPXZSourceAdapter value : values) {
+      for (VPXZSourceAdapter value : vpxMobileSourcesCache.values()) {
         count += value.getVPXZDescriptors().size();
       }
       LOG.info("VPXZ Service initialized with {} files.", count);
@@ -361,18 +496,4 @@ public class VPXZService implements InitializingBean {
 
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
   }
-
-  private Locale resolveLocale() {
-    try {
-      ServletRequestAttributes attrs =
-          (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-      if (attrs != null) {
-        String lang = attrs.getRequest().getHeader("Accept-Language");
-        return ServerMessages.parseLocale(lang);
-      }
-    }
-    catch (Exception ignored) {}
-    return Locale.ENGLISH;
-  }
-
 }

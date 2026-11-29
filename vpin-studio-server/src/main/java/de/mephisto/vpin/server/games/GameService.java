@@ -167,27 +167,25 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
    */
   public boolean reload() {
     vpxService.clearCache();
-    gameCachingService.clearCache();
     emulatorService.reloadEmulators();
     List<GameEmulator> emulators = emulatorService.getValidGameEmulators();
     VPinMameRomAliasService.clearCache(emulators);
+    //cleared once the emulators and aliases are reloaded, so no read in between can cache games with the old ones
     gameCachingService.clearCache();
     getKnownGames(-1);
     return true;
   }
 
   /**
-   * Should only be triggered manually
+   * Should only be triggered manually. Only the games of the given emulator are reloaded.
    */
   public boolean reloadEmulator(int emulatorId) {
+    emulatorService.reloadEmulators();
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
     if (emulator != null) {
       VPinMameRomAliasService.clearCache(List.of(emulator));
-      gameCachingService.clearCacheForEmulator(emulatorId);
     }
-
-    emulatorService.reloadEmulators();
-    gameCachingService.clearCache();
+    gameCachingService.clearCacheForEmulator(emulatorId);
     getKnownGames(emulatorId);
     return true;
   }
@@ -382,7 +380,18 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
 
   public Game getGameByDirectB2S(int emuId, String filename) {
     String basefileName = de.mephisto.vpin.restclient.util.FileUtils.baseUniqueFile(filename);
-    return getGameByBaseFilename(emuId, basefileName);
+    Game game = getGameByBaseFilename(emuId, basefileName);
+    if (game == null) {
+      // VPX 10.8.1: backglass named after the folder of the table
+      GameEmulator emulator = emulatorService.getGameEmulator(emuId);
+      if (emulator != null && emulator.isVpxEmulator()) {
+        List<String> gameFileNames = BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), basefileName, emulator.getGameExt());
+        if (gameFileNames.size() == 1) {
+          game = getGameByFilename(emuId, gameFileNames.getFirst());
+        }
+      }
+    }
+    return game;
   }
 
   public File getWheelImage(@NonNull Game game) {

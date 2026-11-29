@@ -2314,7 +2314,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     this.exportBtn.setDisable(!vpxEmulator);
     this.exportBtn.setVisible(vpxEmulator);
     this.deleteBtn.setVisible(vpxOrFpEmulator || emulator.isMameEmulator());
-    this.vpxzBtn.setVisible(vpxEmulator);
+    this.vpxzBtn.setVisible(vpxEmulator && Features.VPXZ_ENABLED && vpxzSettings != null && vpxzSettings.isEnabled());
     this.scanBtn.setVisible(vpxOrFpEmulator);
 
     this.uploadsButtonController.updateVisibility(emulator);

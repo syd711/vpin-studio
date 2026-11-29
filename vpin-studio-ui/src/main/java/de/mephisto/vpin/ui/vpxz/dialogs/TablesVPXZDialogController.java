@@ -19,7 +19,10 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 
 import java.net.URL;
 import java.util.ArrayList;
@@ -52,6 +55,7 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
   private ComboBox<String> filesCombo;
 
   private GameRepresentation game;
+  private VPXZSettings vpxzSettings;
   private List<String> vpxStandaloneFiles;
   private List<String> entries;
 
@@ -59,11 +63,26 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
   private void onExportClick(ActionEvent e) throws Exception {
     VPXZSourceRepresentation source = sourceCombo.getValue();
 
+    // the overwrite option is only stored when the export is started, not when the dialog is cancelled
+    if (vpxzSettings.isOverwriteFile() != overwriteCheckbox.isSelected()) {
+      vpxzSettings.setOverwriteFile(overwriteCheckbox.isSelected());
+      client.getPreferenceService().setJsonPreference(vpxzSettings);
+    }
+
     VPXZExportDescriptor descriptor = new VPXZExportDescriptor();
     descriptor.setSourceId(source.getId());
     descriptor.setGameId(game.getId());
-    descriptor.setVpxStandaloneFile(filesCombo.getSelectionModel().getSelectedItem());
-    Studio.client.getVpxzService().createVpxzFile(descriptor);
+    String script = filesCombo.getValue();
+    if (!StringUtils.isBlank(script) && !entries.contains(script.trim())) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("vpxz.tables_vpxz.unknown_script", script));
+      return;
+    }
+    descriptor.setVpxStandaloneFile(StringUtils.isBlank(script) ? null : script.trim());
+    JobDescriptor result = Studio.client.getVpxzService().createVpxzFile(descriptor);
+    if (result != null && result.getError() != null) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
+      return;
+    }
 
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
     stage.close();
@@ -86,9 +105,10 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
   private void onSynchronize(ActionEvent event) {
     ProgressDialog.createProgressDialog(new VPXZSyncProgressModel(Messages.get("dialog.vpx_standalone_sync")));
     vpxStandaloneFiles = client.getVpxzService().getVpxStandaloneFiles(false);
-    List<String> entries = new ArrayList<>(vpxStandaloneFiles);
-    entries.addFirst( "");
+    entries = new ArrayList<>(vpxStandaloneFiles);
+    entries.addFirst("");
     this.filesCombo.setItems(FXCollections.observableList(entries));
+    suggestScript();
   }
 
   @FXML
@@ -102,24 +122,29 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
     stage.close();
   }
 
-  private void refreshImportsSelection(VPXZSettings vpxzSettings) {
-    overwriteCheckbox.setSelected(vpxzSettings.isOverwriteFile());
+  /**
+   * Preselects the script whose file name matches the table file exactly, a mismatched script breaks the table.
+   */
+  private void suggestScript() {
+    if (game == null || entries == null) {
+      return;
+    }
+    String vbsName = FilenameUtils.getBaseName(game.getGameFileName()) + ".vbs";
+    List<String> matches = entries.stream().filter(e -> FilenameUtils.getName(e).equalsIgnoreCase(vbsName)).collect(Collectors.toList());
+    if (matches.size() == 1) {
+      filesCombo.getSelectionModel().select(matches.getFirst());
+    }
   }
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    List<VPXZSourceRepresentation> repositories = new ArrayList<>(client.getVpxzService().getVPXZSources());
+    List<VPXZSourceRepresentation> repositories = client.getVpxzService().getVPXZSources().stream().filter(VPXZSourceRepresentation::isEnabled).collect(Collectors.toList());
     sourceCombo.setItems(FXCollections.observableList(repositories));
     sourceCombo.getSelectionModel().select(0);
     exportBtn.disableProperty().bind(sourceCombo.valueProperty().isNull());
 
-    VPXZSettings vpxzSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
-    refreshImportsSelection(vpxzSettings);
-
-    overwriteCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
-      vpxzSettings.setOverwriteFile(newValue);
-      client.getPreferenceService().setJsonPreference(vpxzSettings);
-    });
+    vpxzSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
+    overwriteCheckbox.setSelected(vpxzSettings.isOverwriteFile());
 
     vpxStandaloneFiles = client.getVpxzService().getVpxStandaloneFiles(false);
     if (vpxStandaloneFiles.isEmpty()) {
@@ -128,7 +153,7 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
     }
 
     entries = new ArrayList<>(vpxStandaloneFiles);
-    entries.addFirst( "");
+    entries.addFirst("");
     this.filesCombo.setItems(FXCollections.observableList(entries));
 
 
@@ -155,5 +180,6 @@ public class TablesVPXZDialogController implements Initializable, DialogControll
     this.game = game;
     this.titleLabel.setText(game.getGameDisplayName());
     this.fileLabel.setText(game.getGameFileName());
+    suggestScript();
   }
 }

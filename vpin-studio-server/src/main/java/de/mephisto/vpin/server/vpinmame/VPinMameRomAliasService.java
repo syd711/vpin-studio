@@ -31,7 +31,7 @@ public class VPinMameRomAliasService implements InitializingBean {
 
   private final static String VPM_ALIAS = "VPMAlias.txt";
 
-  private final Map<Integer, Map<String, String>> aliasNamToRom = new HashMap<>();
+  private final Map<Integer, Map<String, String>> aliasNamToRom = new java.util.concurrent.ConcurrentHashMap<>();
 
   private GameCachingService gameCachingService;
 
@@ -121,23 +121,47 @@ public class VPinMameRomAliasService implements InitializingBean {
       FileUtils.writeStringToFile(vpmAliasFile, text, Charset.defaultCharset());
       LOG.info("Written alias file {}", vpmAliasFile.getAbsolutePath());
 
+      //the games resolved with an alias that has been removed or changed must be invalidated too
+      Map<Integer, Set<String>> previousNames = getMappedNames();
       clearCache(emulatorService.getVpxGameEmulators());
-      invalidateAliasMappings();
+      invalidateAliasMappings(previousNames);
     }
     catch (IOException e) {
       LOG.error("Error saving {}: {}", vpmAliasFile.getAbsolutePath(), e.getMessage(), e);
     }
   }
 
-  private void invalidateAliasMappings() {
+  /**
+   * All alias and ROM names of the current mappings, by emulator id.
+   */
+  private Map<Integer, Set<String>> getMappedNames() {
+    Map<Integer, Set<String>> names = new HashMap<>();
     for (Map.Entry<Integer, Map<String, String>> entry : aliasNamToRom.entrySet()) {
-      int emulatorId = entry.getKey();
-      Map<String, String> mapping = entry.getValue();
-      for (String s : mapping.keySet()) {
-        gameCachingService.invalidateByRom(emulatorId, s);
-      }
-      for (String s : mapping.values()) {
-        gameCachingService.invalidateByRom(emulatorId, s);
+      Set<String> emulatorNames = names.computeIfAbsent(entry.getKey(), id -> new HashSet<>());
+      emulatorNames.addAll(entry.getValue().keySet());
+      emulatorNames.addAll(entry.getValue().values());
+    }
+    return names;
+  }
+
+  /**
+   * Invalidates the games of the previous and the current mappings.
+   */
+  private void invalidateAliasMappings(@NonNull Map<Integer, Set<String>> previousNames) {
+    if (gameCachingService == null) {
+      return;
+    }
+    Map<Integer, Set<String>> names = getMappedNames();
+    for (Map.Entry<Integer, Set<String>> entry : previousNames.entrySet()) {
+      names.computeIfAbsent(entry.getKey(), id -> new HashSet<>()).addAll(entry.getValue());
+    }
+    for (Map.Entry<Integer, Set<String>> entry : names.entrySet()) {
+      Set<String> invalidated = new HashSet<>();
+      for (String name : entry.getValue()) {
+        //invalidateByRom is case-insensitive
+        if (invalidated.add(name.trim().toLowerCase())) {
+          gameCachingService.invalidateByRom(entry.getKey(), name);
+        }
       }
     }
   }

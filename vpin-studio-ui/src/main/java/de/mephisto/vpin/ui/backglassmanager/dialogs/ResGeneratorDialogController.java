@@ -124,6 +124,11 @@ public class ResGeneratorDialogController implements Initializable, DialogContro
 
   private File uploadedFrame = null;
 
+  /**
+   * The table dedicated screen res, null when the table uses the global one
+   */
+  private DirectB2sScreenRes tableScreenRes;
+
   /** As the generation is quite long, keep in a cache the frames when generated */
   private Map<DirectB2SFrameType, BufferedImage> mapFrames = new HashMap<>();
 
@@ -142,11 +147,24 @@ public class ResGeneratorDialogController implements Initializable, DialogContro
       Messages.get("dialog.generating_and_saving_res_file"),
       () -> {
           DirectB2sScreenRes screenres = client.getBackglassServiceClient().getGlobalScreenRes();
+          if (screenres == null) {
+            throw new IllegalStateException(Messages.get("dialog.cannt_load_res_file") + " ScreenRes.txt");
+          }
           // Mind that the case where globalRes has a frame background is not fully tested...
           int x = screenres.getFullBackglassX();
           int y = screenres.getFullBackglassY();
           int w = screenres.getFullBackglassWidth();
           int h = screenres.getFullBackglassHeight();
+
+          // keep the DMD of the table (e.g. set with the DMD position tool) instead of the global one,
+          // DMD coordinates are relative to the backglass window, the global ones to the full backglass screen
+          DirectB2sScreenRes tableRes = this.tableScreenRes;
+          if (tableRes != null && tableRes.getDmdWidth() > 0 && tableRes.getDmdHeight() > 0) {
+            screenres.setDmdWidth(tableRes.getDmdWidth());
+            screenres.setDmdHeight(tableRes.getDmdHeight());
+            screenres.setDmdX(tableRes.getDmdX() + tableRes.getBackglassX() - x);
+            screenres.setDmdY(tableRes.getDmdY() + tableRes.getBackglassY() - y);
+          }
 
           if (stretchedBackglass) {
             screenres.setBackglassX(x);
@@ -212,6 +230,9 @@ public class ResGeneratorDialogController implements Initializable, DialogContro
 
             screenres.setFrameType(frameTypeCombo.getValue());
 
+            if (backglassImg == null) {
+              throw new IllegalStateException(Messages.get("dialog.res_generator_no_backglass_image"));
+            }
             int backglassFitWidth = w;
             int backglassFitHeight = h;
             // If background is centered, fit new backgroundWidth and backgroundHeight within the screen
@@ -474,6 +495,9 @@ public class ResGeneratorDialogController implements Initializable, DialogContro
 
   public void setData(Stage stage, int emulatorId, String fileName) {
     this.stage = stage;
+    // known even when no screen res file can be read
+    this.emulatorId = emulatorId;
+    this.b2sFileName = fileName;
     titleLabel.setText(FilenameUtils.getName(fileName));
 
     JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getScreenRes(emulatorId, fileName, false))
@@ -515,6 +539,7 @@ public class ResGeneratorDialogController implements Initializable, DialogContro
       this.emulatorId = screenres.getEmulatorId();
       this.b2sFileName = screenres.getB2SFileName();
       this.gameId = screenres.getGameId();
+      this.tableScreenRes = screenres.isGlobal() ? null : screenres;
 
       screenResLabel.setText(screenres.getScreenresFilePath());
       screenResLabel.setTooltip(new Tooltip(screenres.getScreenresFilePath()));

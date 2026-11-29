@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.validation.*;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.games.BackglassNamingHelper;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
@@ -23,7 +24,6 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -60,8 +60,8 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
 
     if (isValidationEnabled(directb2s, CODE_NO_GAME) && !emulator.isZenEmulator()) {
       String mainBaseName = FileUtils.baseUniqueFile(directb2s.getFilename());
-      String gameFilename = mainBaseName + "." + emulator.getGameExt();
-      boolean gameAvailable = new File(emulator.getGamesDirectory(), gameFilename).exists();
+      // the table named like the backglass, or for a backglass named after its folder (VPX 10.8.1), a table of that folder
+      boolean gameAvailable = !BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), mainBaseName, emulator.getGameExt()).isEmpty();
       if (!gameAvailable) {
         result.add(ValidationStateFactory.create(CODE_NO_GAME));
         if (findFirst) {

@@ -36,19 +36,32 @@ public class GameDetailsRepositoryServiceTest {
   }
 
   @Test
-  void findByPupId_deletesFirstDuplicate_andReturnsRemaining_onIncorrectResultSizeException() {
-    GameDetails duplicate = new GameDetails();
-    GameDetails remaining = new GameDetails();
+  void findByPupId_keepsTheDuplicateWithUserData_onIncorrectResultSizeException() {
+    GameDetails older = new GameDetails();
+    older.setId(1L);
+    GameDetails withNotes = new GameDetails();
+    withNotes.setId(2L);
+    withNotes.setNotes("my notes");
+    withNotes.setTemplateId(5L);
 
-    when(gameDetailsRepository.findByPupId(2))
-        .thenThrow(new IncorrectResultSizeDataAccessException(1))
-        .thenReturn(remaining);
-    when(gameDetailsRepository.findAllByPupId(2)).thenReturn(List.of(duplicate));
+    when(gameDetailsRepository.findByPupId(2)).thenThrow(new IncorrectResultSizeDataAccessException(1));
+    when(gameDetailsRepository.findAllByPupId(2)).thenReturn(List.of(older, withNotes));
 
     GameDetails result = service.findByPupId(2);
 
-    verify(gameDetailsRepository).delete(duplicate);
-    assertSame(remaining, result);
+    verify(gameDetailsRepository).delete(older);
+    verify(gameDetailsRepository, never()).delete(withNotes);
+    assertSame(withNotes, result);
+  }
+
+  @Test
+  void selectDuplicateToKeep_prefersTheOldestOnATie() {
+    GameDetails newer = new GameDetails();
+    newer.setId(7L);
+    GameDetails older = new GameDetails();
+    older.setId(3L);
+
+    assertSame(older, GameDetailsRepositoryService.selectDuplicateToKeep(List.of(newer, older)));
   }
 
   @Test

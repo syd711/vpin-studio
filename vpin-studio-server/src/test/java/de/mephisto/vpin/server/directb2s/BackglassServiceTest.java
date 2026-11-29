@@ -146,6 +146,79 @@ public class BackglassServiceTest extends AbstractVPinServerTest {
   }
 
   @Test
+  public void testSetAsDefaultRefreshesData() throws Exception {
+    GameEmulator emu = emulatorService.getGameEmulator(1);
+    File main = new File(emu.getBackglassDirectory(), "SetDefaultTest.directb2s");
+    File version = new File(emu.getBackglassDirectory(), "SetDefaultTest (1).directb2s");
+    try {
+      Files.copy(new File(emu.getGamesDirectory(), "Twister (1996).directb2s").toPath(), main.toPath());
+      Files.copy(new File(emu.getGamesDirectory(), "Twister (1996) (1).directb2s").toPath(), version.toPath());
+
+      assertEquals("STAT, Wildman, bassgeige", backglassService.getDirectB2SData(emu.getId(), "SetDefaultTest.directb2s").getAuthor());
+      assertEquals("RetroBASH", backglassService.getDirectB2SData(emu.getId(), "SetDefaultTest (1).directb2s").getAuthor());
+
+      DirectB2S b2s = backglassService.setAsDefault(emu.getId(), "SetDefaultTest (1).directb2s");
+      assertNotNull(b2s);
+      assertEquals(2, b2s.getVersions().size());
+      assertFalse(new File(version.getAbsolutePath() + ".tmp").exists());
+
+      // the data of both paths follow the swapped files
+      assertEquals("RetroBASH", backglassService.getDirectB2SData(emu.getId(), "SetDefaultTest.directb2s").getAuthor());
+      assertEquals("STAT, Wildman, bassgeige", backglassService.getDirectB2SData(emu.getId(), "SetDefaultTest (1).directb2s").getAuthor());
+    }
+    finally {
+      backglassService.removeDirectB2SAndVersions(emu.getId(), "SetDefaultTest.directb2s");
+      Files.deleteIfExists(main.toPath());
+      Files.deleteIfExists(version.toPath());
+    }
+  }
+
+  @Test
+  public void testRename() throws Exception {
+    GameEmulator emu = emulatorService.getGameEmulator(1);
+    File source = new File(emu.getGamesDirectory(), "Twister (1996).directb2s");
+    File folder = new File(emu.getBackglassDirectory());
+    File main = new File(folder, "RenameTest.directb2s");
+    File version = new File(folder, "RenameTest (1).B2SPro");
+    File conflict = new File(folder, "RenameConflict.directb2s");
+    try {
+      Files.copy(source.toPath(), main.toPath());
+      Files.copy(source.toPath(), version.toPath());
+      Files.copy(source.toPath(), conflict.toPath());
+      backglassService.getDirectB2SAndVersions(emu.getId(), "RenameTest.directb2s");
+
+      DirectB2S b2s = backglassService.rename(emu.getId(), "RenameTest.directb2s", "Renamed");
+      assertNotNull(b2s);
+      assertEquals("Renamed.directb2s", b2s.getFileName());
+      assertEquals(2, b2s.getVersions().size());
+      assertTrue(new File(folder, "Renamed.directb2s").exists());
+      assertTrue(new File(folder, "Renamed (1).B2SPro").exists());
+      assertFalse(main.exists());
+      // the cache follows the new name
+      assertTrue(backglassService.getBackglasses().stream().noneMatch(b -> b.getEmulatorId() == emu.getId() && "RenameTest".equals(b.getName())));
+      assertTrue(backglassService.getBackglasses().stream().anyMatch(b -> b.getEmulatorId() == emu.getId() && "Renamed".equals(b.getName())));
+
+      // a second rename of the same backglass works
+      b2s = backglassService.rename(emu.getId(), "Renamed.directb2s", "Renamed2.directb2s");
+      assertNotNull(b2s);
+      assertEquals("Renamed2.directb2s", b2s.getFileName());
+
+      // an existing name is refused, nothing changed
+      assertThrows(IllegalStateException.class, () -> backglassService.rename(emu.getId(), "Renamed2.directb2s", "RenameConflict"));
+      assertTrue(new File(folder, "Renamed2.directb2s").exists());
+      assertTrue(new File(folder, "Renamed2 (1).B2SPro").exists());
+      assertTrue(conflict.exists());
+    }
+    finally {
+      for (String name : List.of("RenameTest", "Renamed", "Renamed2", "RenameConflict")) {
+        backglassService.removeDirectB2SAndVersions(emu.getId(), name + ".directb2s");
+        Files.deleteIfExists(new File(folder, name + ".directb2s").toPath());
+        Files.deleteIfExists(new File(folder, name + " (1).B2SPro").toPath());
+      }
+    }
+  }
+
+  @Test
   public void testDeleteVersionKeepsOtherType() throws Exception {
     GameEmulator emu = emulatorService.getGameEmulator(1);
     File source = new File(emu.getGamesDirectory(), "Twister (1996).directb2s");
@@ -261,16 +334,17 @@ public class BackglassServiceTest extends AbstractVPinServerTest {
     assertEquals(1, validations.size());
     assertEquals(0, validations.getFirst().getCode());
 
+    // the detail carries all states, the main one first
     detail = backglassService.getBackglassDetail(1, "Counterforce (Gottlieb 1980).directb2s", g);
     validations = detail.getValidations();
-    assertEquals(1, validations.size());
+    assertEquals(2, validations.size());
     assertEquals(BackglassValidationCode.CODE_NO_GAME, validations.getFirst().getCode());
-   
-    // rerun but get all
+
+    // findFirst stops at the main one
     DirectB2ServerSettings serverSettings = backglassService.getServerSettings();
     DirectB2STableSettings tableSettings = backglassService.getTableSettings(g);
-    validations = backglassValidationService.validate(detail, g, tableSettings, serverSettings, false);
-    assertEquals(2, validations.size());
+    validations = backglassValidationService.validate(detail, g, tableSettings, serverSettings, true);
+    assertEquals(1, validations.size());
 
 
     detail = backglassService.getBackglassDetail(1, "Jaws.directb2s", g);

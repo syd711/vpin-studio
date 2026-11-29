@@ -96,7 +96,13 @@ public class B2STableSettingsParser extends DefaultHandler {
       if (settingsNode.getNodeType() == Node.ELEMENT_NODE) {
         String name = settingsNode.getNodeName();
         String value = settingsNode.getTextContent().trim();
-        setter.setValue(settings, name, value);
+        try {
+          setter.setValue(settings, name, value);
+        }
+        catch (NumberFormatException e) {
+          // one bad value must not prevent the parsing of the other settings and tables
+          LOG.warn("Ignored invalid B2S setting {}/{} = \"{}\"", element.getNodeName(), name, value);
+        }
         hasChild = true;
       }
     }
@@ -130,7 +136,12 @@ public class B2STableSettingsParser extends DefaultHandler {
           if(standalone.containsKey("B2S" + prop)) {
             String value = standalone.getString("B2S" + prop);
             if (StringUtils.hasText(value)) {
-              setTableValue(settings, prop, value);
+              try {
+                setTableValue(settings, prop, value);
+              }
+              catch (NumberFormatException e) {
+                LOG.warn("Ignored invalid B2S setting B2S{} = \"{}\" in {}", prop, value, iniFile.getAbsolutePath());
+              }
             }
           }
         }
@@ -139,7 +150,12 @@ public class B2STableSettingsParser extends DefaultHandler {
             if(standalone.containsKey("B2S" + prop)) {
               String value = standalone.getString("B2S" + prop);
               if (StringUtils.hasText(value)) {
-                setServerValue((DirectB2ServerSettings) settings, prop, value);
+                try {
+                  setServerValue((DirectB2ServerSettings) settings, prop, value);
+                }
+                catch (NumberFormatException e) {
+                  LOG.warn("Ignored invalid B2S setting B2S{} = \"{}\" in {}", prop, value, iniFile.getAbsolutePath());
+                }
               }
             }
           }

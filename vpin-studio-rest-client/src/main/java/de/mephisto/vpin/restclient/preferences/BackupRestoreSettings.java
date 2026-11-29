@@ -8,6 +8,19 @@ import de.mephisto.vpin.restclient.PreferenceNames;
  */
 public class BackupRestoreSettings extends BackupSettings {
 
+  /**
+   * True to restore over a table that is still installed (same game file), false to install it a second time.
+   */
+  private boolean replaceExisting = true;
+
+  public boolean isReplaceExisting() {
+    return replaceExisting;
+  }
+
+  public void setReplaceExisting(boolean replaceExisting) {
+    this.replaceExisting = replaceExisting;
+  }
+
   @Override
   public String getSettingsName() {
     return PreferenceNames.BACKUP_RESTORE_SETTINGS;

@@ -69,6 +69,23 @@
                                  </font>
                               </Label>
                               <ComboBox fx:id="emulatorCombo" prefHeight="30.0" prefWidth="258.0" GridPane.columnIndex="1" />
+                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <children>
+                                    <CheckBox fx:id="replaceExistingCheckBox" mnemonicParsing="false" selected="true" styleClass="c-text-white" text="%backups.backup_restore.replace_existing">
+                                       <font>
+                                          <Font size="14.0" />
+                                       </font>
+                                    </CheckBox>
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backups.backup_restore.replace_existing_tooltip" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
                            </children>
                            <VBox.margin>
                               <Insets top="6.0" />

@@ -90,3 +90,22 @@ Severity: **High** = loses data, breaks the feature or the server. **Medium** = 
 3. M1–M5 (device install/delete: status object, real cancel, long extract timeout, path-based matching, encoding).
 4. H4 + L13: remove the Http source type.
 5. M9–M14, then the Low items.
+
+## 4. Status (2026-11-29)
+
+All findings fixed except where noted:
+
+- H1/H2/M6/M10: `VPXZCreationJob` packs into `<target>.tmp` in the target folder, fails on unreadable files, keeps the
+  existing file on cancel/error, moves with `REPLACE_EXISTING`, errors when the folder is missing.
+- H3/M7/L11: `VPXZFileService.collectEntries` (null-safe lookups, settings snapshot) is the single source for packing and
+  progress (input bytes of packed files). Standalone script replaces the table's `.vbs` (was a duplicate zip entry).
+- H4/L13: Http type, adapter, dialog, dead DTOs removed; existing Http rows are deleted at startup.
+- M1/M2/M3/L1/L2: install status object (`VPXZInstallStatus`, `/device/installstatus`), one install at a time, real
+  cancel of the upload, 30 min extract timeout, UI shows failures. `VPXMobileClient` uses HttpURLConnection directly.
+- M4/M5: "installed" and delete match the device folder (`Tables.findByVpxzFilename`, `Table.getDeletePath`); all query
+  values encoded the same way (%20, `/` kept).
+- M8/M9/M11/M12/M13/M14, L3–L10, L14, L15 as suggested. Upload validates the manifest and deletes invalid files.
+- M15: backglass (`<table>.directb2s`) and colorization (`pinmame/altcolor/<rom>/`) added with include flags; music and
+  altsound are still not packaged. Include flags now have a UI (preferences, "Package Content").
+- M16: scripts keep the repository folders, stale ones are removed; the export dialog preselects a script only on an
+  exact `<table>.vbs` name match.

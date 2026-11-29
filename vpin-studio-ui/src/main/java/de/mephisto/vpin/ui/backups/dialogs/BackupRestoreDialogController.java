@@ -111,6 +111,9 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   @FXML
   private ComboBox<GameEmulatorRepresentation> emulatorCombo;
 
+  @FXML
+  private CheckBox replaceExistingCheckBox;
+
   private List<BackupDescriptorRepresentation> backupDescriptors;
 
 
@@ -118,6 +121,7 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   private void onImport(ActionEvent e) {
     BackupRestoreDescriptor restoreDescriptor = new BackupRestoreDescriptor();
     restoreDescriptor.setEmulatorId(emulatorCombo.getValue().getId());
+    restoreDescriptor.setReplaceExisting(replaceExistingCheckBox.isSelected());
 
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
     stage.close();
@@ -190,7 +194,7 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   public void initialize(URL url, ResourceBundle resourceBundle) {
     UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
     // stored separately from the backup settings, a selection here does not change what is backed up
-    BackupSettings backupSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
+    BackupRestoreSettings backupSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
 
     List<GameEmulatorRepresentation> emulators = client.getEmulatorService().getFilteredEmulatorsWithoutAllVpx(uiSettings);
     ObservableList<GameEmulatorRepresentation> data = FXCollections.observableList(emulators);
@@ -219,6 +223,12 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
           client.getPreferenceService().setJsonPreference(backupSettings);
         }
       }
+    });
+
+    replaceExistingCheckBox.setSelected(backupSettings.isReplaceExisting());
+    replaceExistingCheckBox.selectedProperty().addListener((observable, oldValue, newValue) -> {
+      backupSettings.setReplaceExisting(newValue);
+      client.getPreferenceService().setJsonPreference(backupSettings);
     });
 
     directb2sCheckBox.selectedProperty().addListener((observable, oldValue, newValue) -> {

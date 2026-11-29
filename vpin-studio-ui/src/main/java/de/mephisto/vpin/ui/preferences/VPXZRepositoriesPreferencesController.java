@@ -5,7 +5,6 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.VPXZSettings;
 import de.mephisto.vpin.restclient.vpxz.VPXZSourceRepresentation;
-import de.mephisto.vpin.restclient.vpxz.VPXZSourceType;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -60,6 +59,32 @@ public class VPXZRepositoriesPreferencesController implements Initializable {
   private Button testBtn;
 
   @FXML
+  private CheckBox romCheckbox;
+
+  @FXML
+  private CheckBox nvRamCheckbox;
+
+  @FXML
+  private CheckBox vbsCheckbox;
+
+  @FXML
+  private CheckBox iniCheckbox;
+
+  @FXML
+  private CheckBox povCheckbox;
+
+  @FXML
+  private CheckBox resCheckbox;
+
+  @FXML
+  private CheckBox directB2SCheckbox;
+
+  @FXML
+  private CheckBox altColorCheckbox;
+
+  private VPXZSettings vpxzSettings;
+
+  @FXML
   private void onTest() {
     testBtn.setDisable(true);
     JFXFuture.supplyAsync(() -> {
@@ -82,18 +107,7 @@ public class VPXZRepositoriesPreferencesController implements Initializable {
   private void onEdit() {
     VPXZSourceRepresentation selectedItem = tableView.getSelectionModel().getSelectedItem();
     if (selectedItem != null) {
-      VPXZSourceRepresentation sourceRepresentation = null;
-      VPXZSourceType sourceType = VPXZSourceType.valueOf(selectedItem.getType());
-      switch (sourceType) {
-        case Folder: {
-          sourceRepresentation = VPXZDialogs.openVpxzSourceFolderDialog(selectedItem);
-          break;
-        }
-        default: {
-//          sourceRepresentation = VPXZDialogs.openArchiveSourceHttpDialog(selectedItem);
-          break;
-        }
-      }
+      VPXZSourceRepresentation sourceRepresentation = VPXZDialogs.openVpxzSourceFolderDialog(selectedItem);
 
       if (sourceRepresentation != null) {
         try {
@@ -104,20 +118,6 @@ public class VPXZRepositoriesPreferencesController implements Initializable {
         }
         onReload();
       }
-    }
-  }
-
-  @FXML
-  private void onHttpAdd() {
-    VPXZSourceRepresentation sourceRepresentation = null; //BackupDialogs.openArchiveSourceHttpDialog(null);
-    if (sourceRepresentation != null) {
-      try {
-        client.getVpxzService().saveVPXZSource(sourceRepresentation);
-      }
-      catch (Exception e) {
-        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.error_saving_vpxz_repository", e.getMessage()));
-      }
-      onReload();
     }
   }
 
@@ -168,7 +168,17 @@ public class VPXZRepositoriesPreferencesController implements Initializable {
     deleteBtn.setDisable(true);
     editBtn.setDisable(true);
 
-    VPXZSettings vpxzSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
+    vpxzSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
+
+    // the files that go into a .vpxz file, the table itself is always included
+    bindInclude(romCheckbox, vpxzSettings.isRom(), vpxzSettings::setRom);
+    bindInclude(nvRamCheckbox, vpxzSettings.isNvRam(), vpxzSettings::setNvRam);
+    bindInclude(vbsCheckbox, vpxzSettings.isVbs(), vpxzSettings::setVbs);
+    bindInclude(iniCheckbox, vpxzSettings.isIni(), vpxzSettings::setIni);
+    bindInclude(povCheckbox, vpxzSettings.isPov(), vpxzSettings::setPov);
+    bindInclude(resCheckbox, vpxzSettings.isRes(), vpxzSettings::setRes);
+    bindInclude(directB2SCheckbox, vpxzSettings.isDirectB2S(), vpxzSettings::setDirectB2S);
+    bindInclude(altColorCheckbox, vpxzSettings.isAltColor(), vpxzSettings::setAltColor);
 
     enabledCheckbox.selectedProperty().setValue(vpxzSettings.isEnabled());
     enabledCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
@@ -241,6 +251,14 @@ public class VPXZRepositoriesPreferencesController implements Initializable {
 
     onReload();
     updateTestBtn();
+  }
+
+  private void bindInclude(CheckBox checkBox, boolean value, java.util.function.Consumer<Boolean> setter) {
+    checkBox.setSelected(value);
+    checkBox.selectedProperty().addListener((observable, oldValue, newValue) -> {
+      setter.accept(newValue);
+      client.getPreferenceService().setJsonPreference(vpxzSettings);
+    });
   }
 
   private void updateTestBtn() {

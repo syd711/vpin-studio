@@ -196,9 +196,21 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
   @FXML
   public void onBackglassReload(ActionEvent e) {
     DirectB2SModel selectedModel = getSelectedModel();
-    DirectB2S versions = client.getBackglassServiceClient().reloadDirectB2S(selectedModel.getEmulatorId(), selectedModel.getFileName());
-    selectedModel.setBean(versions);
-    reloadSelection();
+    if (selectedModel == null) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().reloadDirectB2S(selectedModel.getEmulatorId(), selectedModel.getFileName()))
+        .thenAcceptLater(versions -> {
+          if (versions != null) {
+            selectedModel.setBean(versions);
+            reloadSelection();
+          }
+          else {
+            // the files are gone
+            delete(selectedModel);
+          }
+        })
+        .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
   }
 
   @FXML
@@ -237,25 +249,24 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
           return;
         }
 
-        try {
-          if (!BackglassFileType.isBackglassFile(newName)) {
-            newName = newName + "." + FilenameUtils.getExtension(selection.getFileName());
-          }
-          DirectB2S b2s = client.getBackglassServiceClient().renameBackglass(selection.getEmulatorId(), selection.getFileName(), newName);
-          if (b2s != null) {
-            selection.setBean(b2s);
-            reloadSelection();
-            applyFilter();
-
-            // then notify changes
-            if (selection.getGameId() > 0) {
-              EventManager.getInstance().notifyTableChange(selection.getGameId(), null);
-            }
-          }
-        }
-        catch (Exception ex) {
-          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_dupliate_backglass", ex.getMessage()));
-        }
+        String targetName = BackglassFileType.isBackglassFile(newName) ? newName : newName + "." + FilenameUtils.getExtension(selection.getFileName());
+        int formerGameId = selection.getGameId();
+        JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().renameBackglass(selection.getEmulatorId(), selection.getFileName(), targetName))
+            .thenAcceptLater(b2s -> {
+              if (b2s != null) {
+                selection.setBean(b2s);
+                reloadSelection();
+                applyFilter();
+              }
+              // then notify changes, the backglass may have moved from a table to another
+              if (formerGameId > 0) {
+                EventManager.getInstance().notifyTableChange(formerGameId, null);
+              }
+              if (b2s != null && b2s.getGameId() > 0 && b2s.getGameId() != formerGameId) {
+                EventManager.getInstance().notifyTableChange(b2s.getGameId(), null);
+              }
+            })
+            .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_rename_backglass", ex.getMessage())));
       }
     }
   }
@@ -264,6 +275,10 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     DirectB2S selectedItem = getSelection();
     if (selectedItem != null) {
       GameEmulatorRepresentation emulatorRepresentation = client.getEmulatorService().getGameEmulator(selectedItem.getEmulatorId());
+      // Zen backglasses are stored in the DOFLinx folder, not next to the tables
+      if (emulatorRepresentation == null || emulatorRepresentation.isFxEmulator() || emulatorRepresentation.getGamesDirectory() == null) {
+        return;
+      }
       File folder = new File(emulatorRepresentation.getGamesDirectory());
       File file = new File(folder, selectedItem.getFileName());
       if (file.exists()) {
@@ -703,20 +718,18 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
   }
 
   public void selectGame(@Nullable GameRepresentation game) {
-    // try to select first backglass of the game, do the selection by name
+    // select the backglass linked to the game
     if (game != null) {
-      String gameBaseName = FilenameUtils.getBaseName(game.getGameFileName());
-
       // at calling time, the list may not have been populated so register a listener in that case
       if (models != null && !models.isEmpty()) {
-        selectGame(gameBaseName, game.getGameDisplayName());
+        selectBackglassOfGame(game);
       }
       else {
         ChangeListener<ObservableList<DirectB2SModel>> listener = new ChangeListener<>() {
           @Override
           public void changed(ObservableValue<? extends ObservableList<DirectB2SModel>> observable,
                               ObservableList<DirectB2SModel> oldValue, ObservableList<DirectB2SModel> newValue) {
-            selectGame(gameBaseName, game.getGameDisplayName());
+            selectBackglassOfGame(game);
             tableView.itemsProperty().removeListener(this);
           }
         };
@@ -725,19 +738,16 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     }
   }
 
-  private void selectGame(String gameBaseName, String gameDisplayName) {
-    for (DirectB2SModel backglass : models) {
-      if (Strings.CI.startsWith(backglass.getFileName(), gameBaseName)) {
-        tableView.scrollTo(backglass);
-        tableView.getSelectionModel().select(backglass);
-        return;
-      }
-      if (gameDisplayName != null && Strings.CI.startsWith(backglass.getFileName(), gameDisplayName)) {
-        tableView.scrollTo(backglass);
-        tableView.getSelectionModel().select(backglass);
-        return;
-      }
-    }
+  private void selectBackglassOfGame(GameRepresentation game) {
+    Optional<DirectB2SModel> byGame = models.stream().filter(m -> m.getGameId() == game.getId()).findFirst();
+    // fallback for backglasses without game link: the exact base name of the table
+    String gameBaseName = FilenameUtils.getBaseName(game.getGameFileName());
+    Optional<DirectB2SModel> match = byGame.isPresent() ? byGame :
+        models.stream().filter(m -> m.getEmulatorId() == game.getEmulatorId() && Strings.CI.equals(m.getName(), gameBaseName)).findFirst();
+    match.ifPresent(backglass -> {
+      tableView.scrollTo(backglass);
+      tableView.getSelectionModel().select(backglass);
+    });
   }
 
   //------------------------------------------------

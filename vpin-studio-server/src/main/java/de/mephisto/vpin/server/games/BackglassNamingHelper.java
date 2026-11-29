@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.server.doflinx.B2SMapping;
 import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -59,6 +60,49 @@ public class BackglassNamingHelper {
       }
     }
     return fileName;
+  }
+
+  /**
+   * The backglass file name relative to the emulator's backglass folder, including the subfolder of the table,
+   * e.g. "Twister (1996)/Twister v1.1.directb2s". Versions, cache keys and the file name based REST calls are
+   * relative to that folder too.
+   */
+  public static String getRelativeBackglassFileName(@NonNull Game game) {
+    String relativeFolder = game.isZenGame() ? "" : FilenameUtils.getPath(game.getGameFileName());
+    return relativeFolder + getBackglassFileName(game);
+  }
+
+  /**
+   * Returns the table files, relative to the games folder, that use the backglass with the given relative base name
+   * (no extension, no version suffix):
+   * <ul>
+   *   <li>the table named like the backglass</li>
+   *   <li>else, for a backglass named after its folder (VPX 10.8.1 fallback), the tables of that folder
+   *   that do not have a backglass of their own</li>
+   * </ul>
+   */
+  public static List<String> findGameFileNames(@Nullable String gamesDirectory, @NonNull String relativeBaseName, @NonNull String gameExt) {
+    List<String> result = new ArrayList<>();
+    String direct = relativeBaseName + "." + gameExt;
+    if (new File(gamesDirectory, direct).exists()) {
+      result.add(direct);
+      return result;
+    }
+
+    File base = new File(gamesDirectory, relativeBaseName);
+    File folder = base.getParentFile();
+    String relativeFolder = FilenameUtils.getPath(relativeBaseName);
+    if (folder != null && !relativeFolder.isEmpty() && folder.getName().equalsIgnoreCase(base.getName())) {
+      File[] tables = folder.listFiles(f -> f.isFile() && FilenameUtils.isExtension(f.getName().toLowerCase(), gameExt.toLowerCase()));
+      if (tables != null) {
+        for (File table : tables) {
+          if (findExistingBackglassFileName(folder, FilenameUtils.getBaseName(table.getName())) == null) {
+            result.add(relativeFolder + table.getName());
+          }
+        }
+      }
+    }
+    return result;
   }
 
   /**
@@ -136,12 +180,24 @@ public class BackglassNamingHelper {
     }
 
     if (mapping != null) {
-      Optional<B2SMapping> first = mapping.stream().filter(m -> {
-        boolean equals = m.getGameName().equals(game.getGameName());
-        boolean contains = m.getGameDisplayName().contains(game.getGameDisplayName());
-        return equals || contains;
-      }).findFirst();
-      return first.orElse(null);
+      // exact matches first, the contains() fallback is only used for a meaningful display name
+      String gameName = game.getGameName();
+      if (StringUtils.isNotEmpty(gameName)) {
+        Optional<B2SMapping> byName = mapping.stream().filter(m -> gameName.equals(m.getGameName())).findFirst();
+        if (byName.isPresent()) {
+          return byName.get();
+        }
+      }
+      String displayName = StringUtils.trimToEmpty(game.getGameDisplayName());
+      if (!displayName.isEmpty()) {
+        Optional<B2SMapping> byDisplayName = mapping.stream().filter(m -> displayName.equalsIgnoreCase(m.getGameDisplayName())).findFirst();
+        if (byDisplayName.isPresent()) {
+          return byDisplayName.get();
+        }
+        if (displayName.length() >= 4) {
+          return mapping.stream().filter(m -> m.getGameDisplayName() != null && m.getGameDisplayName().contains(displayName)).findFirst().orElse(null);
+        }
+      }
     }
     return null;
   }

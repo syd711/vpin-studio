@@ -293,18 +293,22 @@ public class GameMediaService extends MediaService {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getGameFile(), name);
           }
 
-          File directB2SFile = game.getDirectB2SFile();
-          if (directB2SFile.exists()) {
-            // rename the backglass of the other type (.directb2s vs .B2SPro) too
-            for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(directB2SFile)) {
-              de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(sibling, name);
+          // rename all versions of the backglass named after the table, of all types (.directb2s, .B2SPro, "Table (1).directb2s"...)
+          // a backglass named after the folder (VPX 10.8.1) is shared by the tables of the folder, it keeps its name
+          File tableFolder = game.getGameFile().getParentFile();
+          File[] backglassFiles = tableFolder != null ? tableFolder.listFiles(f -> f.isFile()
+              && de.mephisto.vpin.restclient.directb2s.BackglassFileType.isBackglassFile(f.getName())
+              && FileUtils.baseUniqueFile(f.getName()).equalsIgnoreCase(existingName)) : null;
+          if (backglassFiles != null && backglassFiles.length > 0) {
+            for (File backglassFile : backglassFiles) {
+              FileUtils.assetRename(backglassFile, existingName, name);
             }
-            de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(directB2SFile, name);
 
             // update the backglass cache, the backglass versions of the game are resolved from it
             String relativeFolder = FilenameUtils.getPath(game.getGameFileName());
-            backglassService.removeDirectB2SAndVersions(game.getEmulatorId(), relativeFolder + directB2SFile.getName());
-            backglassService.getDirectB2SAndVersions(game.getEmulatorId(), relativeFolder + name + "." + FilenameUtils.getExtension(directB2SFile.getName()));
+            String extension = FilenameUtils.getExtension(backglassFiles[0].getName());
+            backglassService.removeDirectB2SAndVersions(game.getEmulatorId(), relativeFolder + existingName + "." + extension);
+            backglassService.getDirectB2SAndVersions(game.getEmulatorId(), relativeFolder + name + "." + extension);
           }
 
           if (game.getPOVFile().exists()) {
@@ -1081,10 +1085,22 @@ public class GameMediaService extends MediaService {
 
     if (descriptor.isDeleteDirectB2s()) {
       success &= step(game, "default pictures", () -> defaultPictureService.deleteAllPictures(game));
-      for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(game.getDirectB2SFile())) {
-        success &= step(game, "backglass file", () -> SystemUtil.deleteFileOrFolder(sibling));
+      // all versions of all backglass types, else the remaining ones show up as orphans in the backglass manager
+      de.mephisto.vpin.restclient.directb2s.DirectB2S b2s = backglassService.getDirectB2SAndVersions(game);
+      if (b2s != null) {
+        File backglassFolder = game.getDirectB2SFile().getParentFile();
+        for (String version : b2s.getVersions()) {
+          File versionFile = new File(backglassFolder, FilenameUtils.getName(version));
+          success &= step(game, "backglass file", () -> SystemUtil.deleteFileOrFolder(versionFile));
+        }
+        backglassService.removeDirectB2SAndVersions(game.getEmulatorId(), b2s.getFileName());
       }
-      success &= step(game, "directb2s file", () -> SystemUtil.deleteFileOrFolder(game.getDirectB2SFile()));
+      else {
+        for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(game.getDirectB2SFile())) {
+          success &= step(game, "backglass file", () -> SystemUtil.deleteFileOrFolder(sibling));
+        }
+        success &= step(game, "directb2s file", () -> SystemUtil.deleteFileOrFolder(game.getDirectB2SFile()));
+      }
     }
 
     if (descriptor.isDeleteIni()) {

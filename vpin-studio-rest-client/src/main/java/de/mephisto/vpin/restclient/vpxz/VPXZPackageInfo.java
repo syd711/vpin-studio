@@ -14,8 +14,24 @@ public class VPXZPackageInfo {
   private VPXZFileInfo ini;
   private VPXZFileInfo cfg;
   private VPXZFileInfo vpx;
+  private VPXZFileInfo directB2S;
+  private VPXZFileInfo altColor;
 
-  private String thumbnail;
+  public VPXZFileInfo getDirectB2S() {
+    return directB2S;
+  }
+
+  public void setDirectB2S(VPXZFileInfo directB2S) {
+    this.directB2S = directB2S;
+  }
+
+  public VPXZFileInfo getAltColor() {
+    return altColor;
+  }
+
+  public void setAltColor(VPXZFileInfo altColor) {
+    this.altColor = altColor;
+  }
 
   public VPXZFileInfo getCfg() {
     return cfg;
@@ -85,11 +101,11 @@ public class VPXZPackageInfo {
   public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
     VPXZPackageInfo that = (VPXZPackageInfo) o;
-    return Objects.equals(rom, that.rom) && Objects.equals(nvRam, that.nvRam) && Objects.equals(res, that.res) && Objects.equals(vbs, that.vbs) && Objects.equals(pov, that.pov) && Objects.equals(ini, that.ini) && Objects.equals(cfg, that.cfg) && Objects.equals(vpx, that.vpx) && Objects.equals(thumbnail, that.thumbnail);
+    return Objects.equals(rom, that.rom) && Objects.equals(nvRam, that.nvRam) && Objects.equals(res, that.res) && Objects.equals(vbs, that.vbs) && Objects.equals(pov, that.pov) && Objects.equals(ini, that.ini) && Objects.equals(cfg, that.cfg) && Objects.equals(vpx, that.vpx) && Objects.equals(directB2S, that.directB2S) && Objects.equals(altColor, that.altColor);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(rom, nvRam, res, vbs, pov, ini, cfg, vpx, thumbnail);
+    return Objects.hash(rom, nvRam, res, vbs, pov, ini, cfg, vpx, directB2S, altColor);
   }
 }

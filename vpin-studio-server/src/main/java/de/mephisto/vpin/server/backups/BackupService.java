@@ -224,7 +224,7 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
 
     JobDescriptor jobDescriptor = new JobDescriptor(JobType.BACKUP_INSTALL);
     jobDescriptor.setTitle(ServerMessages.get("backup.restore.title", locale) + ": \"" + backupDescriptor.getFilename() + "\"");
-    jobDescriptor.setJob(new BackupInstallerJob(backupDescriptor, universalUploadService, gameService, emulator, cardService, locale));
+    jobDescriptor.setJob(new BackupInstallerJob(backupDescriptor, universalUploadService, gameService, emulator, cardService, locale, installDescriptor.isReplaceExisting()));
     jobService.offer(jobDescriptor);
     LOG.info("Offered restore job for \"{}\"", backupDescriptor.getTableDetails().getGameDisplayName());
     return true;

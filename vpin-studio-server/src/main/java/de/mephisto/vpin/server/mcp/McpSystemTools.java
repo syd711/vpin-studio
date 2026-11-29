@@ -123,12 +123,13 @@ public class McpSystemTools implements McpToolProvider {
         none, args -> createSettingsBackup()));
 
     tools.add(McpTool.delete(McpToolGroup.SYSTEM, "restore_backup", "Restore table backup",
-        "Restores a table backup from list_backups. An installed table with the same file is overwritten, so always "
+        "Restores a table backup from list_backups. By default an installed table with the same file is overwritten, so always "
             + "confirm with the user first. Runs as background job, see list_jobs.",
         schema(Map.of(
             "sourceId", prop("integer", "The backup source, see list_backups."),
             "fileName", prop("string", "The backup file name, see list_backups."),
-            "emulatorId", prop("integer", "The emulator to restore to, default the first Visual Pinball X emulator.")), List.of("sourceId", "fileName")),
+            "emulatorId", prop("integer", "The emulator to restore to, default the first Visual Pinball X emulator."),
+            "replaceExisting", prop("boolean", "True (default) to replace an installed table with the same file, false to install the backup as an additional table.")), List.of("sourceId", "fileName")),
         this::restoreBackup));
 
     tools.add(McpTool.delete(McpToolGroup.SYSTEM, "restart_server", "Restart VPin Studio Server",
@@ -322,6 +323,7 @@ public class McpSystemTools implements McpToolProvider {
     descriptor.setArchiveSourceId(sourceId);
     descriptor.setFilename(fileName);
     descriptor.setEmulatorId(emulator.getId());
+    descriptor.setReplaceExisting(args.getBoolean("replaceExisting", true));
     LOG.info("MCP: restoring backup \"{}\"", fileName);
     boolean offered = backupService.restoreBackup(descriptor, ServerMessages.requestLocale());
     if (!offered) {

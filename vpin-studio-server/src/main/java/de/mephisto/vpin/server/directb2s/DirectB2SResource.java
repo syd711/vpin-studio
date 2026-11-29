@@ -142,7 +142,7 @@ public class DirectB2SResource {
     if (game == null) {
       throw new RuntimeException("No Game found for id " + gameId);
     }
-    return getBackground(game.getEmulatorId(), BackglassNamingHelper.getBackglassFileName(game));
+    return getBackground(game.getEmulatorId(), BackglassNamingHelper.getRelativeBackglassFileName(game));
   }
 
   @GetMapping("/background/{emulatorId}/{fileName}")
@@ -161,7 +161,7 @@ public class DirectB2SResource {
     if (game == null) {
       throw new RuntimeException("No Game found for id " + gameId);
     }
-    return getDmdImage(game.getEmulatorId(), BackglassNamingHelper.getBackglassFileName(game));
+    return getDmdImage(game.getEmulatorId(), BackglassNamingHelper.getRelativeBackglassFileName(game));
   }
 
   @GetMapping("/dmdimage/{emulatorId}/{fileName}")
@@ -284,7 +284,13 @@ public class DirectB2SResource {
     String fileName = (String) values.get("fileName");
     String newName = (String) values.get("newName");
     DirectB2S directb2s = null;
-    Game game = null;
+    // the game of the backglass before the operation, a rename or the deletion of the last version detaches it
+    DirectB2S before = backglassService.getDirectB2SAndVersions(emulatorId, fileName);
+    int formerGameId = before != null ? before.getGameId() : -1;
+    if (formerGameId <= 0) {
+      Game game = gameService.getGameByDirectB2S(emulatorId, fileName);
+      formerGameId = game != null ? game.getId() : -1;
+    }
     try {
       if (values.containsKey("newName") && !StringUtils.isEmpty(newName)) {
         directb2s = backglassService.rename(emulatorId, fileName, newName);
@@ -297,22 +303,25 @@ public class DirectB2SResource {
       }
       else if (values.containsKey("deleteVersion")) {
         directb2s = backglassService.deleteVersion(emulatorId, fileName);
-        // last version deleted, so cannot get game from there
-        if (directb2s == null) {
-          game = gameService.getGameByDirectB2S(emulatorId, fileName);
-        }
       }
       return directb2s;
     }
+    catch (IllegalStateException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+    }
     finally {
-      // generate a game event
-      if (directb2s != null) {
-        gameLifecycleService.notifyGameAssetsChanged(directb2s.getGameId(), AssetType.DIRECTB2S, fileName);
+      // generate a game event for the former and the current game
+      notifyBackglassChanged(formerGameId, fileName);
+      if (directb2s != null && directb2s.getGameId() != formerGameId) {
+        notifyBackglassChanged(directb2s.getGameId(), directb2s.getFileName());
       }
-      else if (game != null) {
-        gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.DIRECTB2S, fileName);
-        gameCachingService.invalidate(game.getId());
-      }
+    }
+  }
+
+  private void notifyBackglassChanged(int gameId, String fileName) {
+    if (gameId > 0) {
+      gameCachingService.invalidate(gameId);
+      gameLifecycleService.notifyGameAssetsChanged(gameId, AssetType.DIRECTB2S, fileName);
     }
   }
 
@@ -368,7 +377,14 @@ public class DirectB2SResource {
       descriptor.setUploadType(UploadType.valueOf(uploadType.replaceAll("\"", ""))); //????
       universalUploadService.importFileBasedAssets(descriptor, AssetType.DIRECTB2S);
       gameService.resetUpdate(gameId, VpsDiffTypes.b2s);
-      backglassService.clearCache();
+      // only the backglass of the game changed, no need for a full re-scan
+      Game game = gameService.getGame(gameId);
+      if (game != null) {
+        backglassService.getDirectB2SAndVersions(game);
+      }
+      else {
+        backglassService.clearCache();
+      }
       gameCachingService.invalidate(gameId);
       return descriptor;
     }
@@ -439,8 +455,14 @@ public class DirectB2SResource {
   public ResponseEntity<StreamingResponseBody> getFrame(@PathVariable("emuId") int emuId, @PathVariable("filename") String filename) {
     // first decoding done by the RestService but an extra one is needed
     filename = URLDecoder.decode(filename, StandardCharsets.UTF_8);
-    File screenRes = new File(filename);
-    return download(screenRes);
+    File frame = new File(filename);
+    // the frame path comes from the client, only serve existing images
+    String mimeType = frame.isFile() ? MimeTypeUtil.determineMimeType(frame) : null;
+    if (mimeType == null || !mimeType.startsWith("image/")) {
+      LOG.warn("Refused to serve frame \"{}\", not an image", filename);
+      return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+    }
+    return download(frame);
   }
 
   @GetMapping("/frame/{emuId}/{filename}/{frameType}")
@@ -450,7 +472,10 @@ public class DirectB2SResource {
 
     if (DirectB2SFrameType.USE_FRAME.equals(frameType)) {
       DirectB2sScreenRes screenres = getScreenRes(emulatorId, filename, false);
-      String filePath = screenres.getBackgroundFilePath();
+      String filePath = screenres != null ? screenres.getBackgroundFilePath() : null;
+      if (StringUtils.isEmpty(filePath) || !new File(filePath).isFile()) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+      }
       return download(new FileSystemResource(filePath), "frame.png", false);
     }
 

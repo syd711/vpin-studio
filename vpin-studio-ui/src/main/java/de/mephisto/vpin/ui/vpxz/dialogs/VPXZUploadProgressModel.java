@@ -21,6 +21,7 @@ public class VPXZUploadProgressModel extends ProgressModel<File> {
   private final long repositoryId;
   private final List<File> files;
   private double percentage = 0;
+  private final List<String> errors = new java.util.ArrayList<>();
 
   private Future<JobDescriptor> currentUploadFuture;
   private final VPXZServiceClient VPXZServiceClient;
@@ -60,15 +61,28 @@ public class VPXZUploadProgressModel extends ProgressModel<File> {
         double total = percentage + percent;
         progressResultModel.setProgress(total / this.files.size());
       });
-      currentUploadFuture.get();
-
-      progressResultModel.addProcessed();
+      JobDescriptor result = currentUploadFuture.get();
+      if (result != null && result.getError() != null) {
+        errors.add(next.getName() + ": " + result.getError());
+        progressResultModel.addError();
+      }
+      else {
+        progressResultModel.addProcessed();
+      }
       percentage++;
     } catch (Exception e) {
-      if (!currentUploadFuture.isCancelled()) {
+      if (currentUploadFuture == null || !currentUploadFuture.isCancelled()) {
         LOG.error(".vpxz upload failed: " + e.getMessage(), e);
+        errors.add(next.getName() + ": " + e.getMessage());
       }
     }
+  }
+
+  /**
+   * @return the upload errors reported by the server, one per file
+   */
+  public List<String> getErrors() {
+    return errors;
   }
 
   @Override

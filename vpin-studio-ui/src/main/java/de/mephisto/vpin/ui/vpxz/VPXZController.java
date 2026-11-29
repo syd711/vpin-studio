@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.vpxz.*;
 import de.mephisto.vpin.restclient.vpxz.models.Table;
 import de.mephisto.vpin.restclient.vpxz.models.Tables;
+import de.mephisto.vpin.restclient.vpxz.models.Version;
 import de.mephisto.vpin.ui.*;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.JobFinishedEvent;
@@ -139,11 +140,9 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
     ObservableList<VPXZModel> selectedItems = tableView.getSelectionModel().getSelectedItems();
     if (!selectedItems.isEmpty()) {
       VPXZDescriptorRepresentation descriptor = selectedItems.getFirst().getBean();
-      VPXZSourceRepresentation source = sourceCombo.getValue();
-
-      File file = new File(source.getLocation(), descriptor.getFilename());
-      if (file.exists()) {
-        SystemUtil.openFile(file);
+      VPXZSourceRepresentation source = descriptor.getSource() != null ? descriptor.getSource() : sourceCombo.getValue();
+      if (source != null) {
+        SystemUtil.openFolder(new File(source.getLocation()));
       }
     }
   }
@@ -169,8 +168,15 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
     }
 
     VPXZDescriptorRepresentation descriptor = selectedItem.getBean();
-    ProgressDialog.createProgressDialog(new VPXZInstallationProgressModel(Messages.get("dialog.upload_and_install"), descriptor));
-    doReload(Optional.empty());
+    VPXZInstallationProgressModel model = new VPXZInstallationProgressModel(Messages.get("dialog.upload_and_install"), descriptor);
+    ProgressDialog.createProgressDialog(model);
+
+    VPXZInstallStatus status = model.getFinalStatus();
+    if (status == null || status.getState() == VPXZInstallStatus.State.FAILED || status.getState() == VPXZInstallStatus.State.IDLE) {
+      String message = status != null && status.getMessage() != null ? status.getMessage() : Messages.get("dialog.please_check_the_log_file_for_details");
+      WidgetFactory.showAlert(Studio.stage, Messages.get("vpxz.vpxz.installation_failed"), message);
+    }
+    refreshConnection();
   }
 
   @FXML
@@ -199,8 +205,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       return;
     }
 
-    String baseName = FilenameUtils.getBaseName(selectedItem.getBean().getFilename());
-    Optional<Table> installedTable = this.installedTables.getTables().stream().filter(t -> t.getName().equalsIgnoreCase(baseName)).findFirst();
+    Optional<Table> installedTable = findInstalledTable(selectedItem);
     if (installedTable.isEmpty()) {
       WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.no_installation_found_for_this_table"));
       return;
@@ -208,8 +213,13 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
 
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_the_table_from_your_device", selectedItem.getName()));
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      client.getVpxzService().deleteFromDevice(installedTable.get().getUuid());
-      doReload(Optional.empty());
+      String uuid = installedTable.get().getUuid();
+      JFXFuture.supplyAsync(() -> client.getVpxzService().deleteFromDevice(uuid)).thenAcceptLater(deleted -> {
+        if (!deleted) {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("vpxz.vpxz.delete_from_device_failed"));
+        }
+        refreshConnection();
+      });
     }
   }
 
@@ -255,8 +265,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
         client.getVpxzService().invalidateVPXZCache();
       }
 
-      VPXZSourceRepresentation vpxMobileSource = sourceCombo.getValue();
-      data = client.getVpxzService().getVPXZForSource(vpxMobileSource.getId());
+      data = selectedItem != null ? client.getVpxzService().getVPXZForSource(selectedItem.getId()) : new ArrayList<>();
       List<VPXZDescriptorRepresentation> filteredVpxz = filterFiles(data);
       return filteredVpxz;
     }).thenAcceptLater((filtered) -> {
@@ -435,13 +444,10 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
 
     tableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
     tableView.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
-      VPXZSourceRepresentation vpxzSource = sourceCombo.getValue();
-
       installBtn.setDisable(newSelection == null);
       deleteDeviceBtn.setDisable(newSelection == null || !isInstalled(newSelection));
-      deleteBtn.setDisable(!vpxzSource.getType().equals(VPXZSourceType.Folder.name()) || newSelection == null);
-      addVpxzButton.setDisable(!vpxzSource.getType().equals(VPXZSourceType.Folder.name()));
-      downloadBtn.setDisable(!vpxzSource.getType().equals(VPXZSourceType.Folder.name()) || tableView.getSelectionModel().getSelectedItems().size() == 0);
+      deleteBtn.setDisable(newSelection == null);
+      downloadBtn.setDisable(tableView.getSelectionModel().getSelectedItems().isEmpty());
       openFolderButton.setDisable(newSelection == null);
 
 
@@ -450,19 +456,8 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       }
     });
 
-    tableView.setRowFactory(tv -> {
-      TableRow<VPXZModel> row = new TableRow<>();
-      row.setOnMouseClicked(event -> {
-        if (event.getClickCount() == 2 && (!row.isEmpty())) {
-//          onRestore();
-        }
-      });
-      return row;
-    });
-
     sourceComboChangeListener = (observable, oldValue, newValue) -> {
-      addVpxzButton.setDisable(!newValue.getType().equals(VPXZSourceType.Folder.name()));
-      downloadBtn.setDisable(!newValue.getType().equals(VPXZSourceType.Folder.name()));
+      addVpxzButton.setDisable(newValue == null);
 
       VPXZModel selectedItem = tableView.getSelectionModel().getSelectedItem();
       tableView.getSelectionModel().clearSelection();
@@ -479,16 +474,18 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
   }
 
   private boolean isInstalled(@Nullable VPXZModel model) {
-    if (model == null) {
-      return false;
-    }
+    return findInstalledTable(model).isPresent();
+  }
 
-    String baseName = FilenameUtils.getBaseName(model.getBean().getFilename());
-    if (this.installedTables != null) {
-      Optional<Table> installedTable = this.installedTables.getTables().stream().filter(t -> t.getName().equalsIgnoreCase(baseName)).findFirst();
-      return installedTable.isPresent();
+  /**
+   * A .vpxz file is installed into a folder named like the file, see {@link Tables#findByVpxzFilename(String)}.
+   */
+  private Optional<Table> findInstalledTable(@Nullable VPXZModel model) {
+    Tables tables = this.installedTables;
+    if (model == null || tables == null) {
+      return Optional.empty();
     }
-    return false;
+    return tables.findByVpxzFilename(model.getBean().getFilename());
   }
 
   public void refreshConnection() {
@@ -498,8 +495,11 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
     }
 
     JFXFuture.supplyAsync(() -> {
-      return client.getVpxzService().ping();
-    }).thenAcceptLater(version -> {
+      Version version = client.getVpxzService().ping();
+      Tables tables = version != null ? client.getVpxzService().getTables() : null;
+      return new DeviceState(version, tables);
+    }).thenAcceptLater(state -> {
+      Version version = state.version();
       if (version == null) {
         connectionVersionLabel.setText("-");
         connectionStatusLabel.setText(Messages.get("vpxz.vpxz.not_connected"));
@@ -511,12 +511,14 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
         connectionStatusLabel.getStyleClass().setAll("label", "sm-pill", "sm-pill-ok");
       }
 
-      if (version != null) {
-        Tables tables = client.getVpxzService().getTables();
-        this.installedTables = tables;
-        tableView.refresh();
-      }
+      this.installedTables = state.tables();
+      tableView.refresh();
+      VPXZModel selection = tableView.getSelectionModel().getSelectedItem();
+      deleteDeviceBtn.setDisable(selection == null || !isInstalled(selection));
     });
+  }
+
+  private record DeviceState(@Nullable Version version, @Nullable Tables tables) {
   }
 
   @Override
@@ -573,7 +575,10 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
           continue;
         }
 
-        if (filename.contains(filterValue.toLowerCase())) {
+        String term = filterValue.toLowerCase();
+        TableDetails tableDetails = descriptor.getTableDetails();
+        String displayName = tableDetails != null && tableDetails.getGameDisplayName() != null ? tableDetails.getGameDisplayName().toLowerCase() : "";
+        if (filename.contains(term) || displayName.contains(term)) {
           filtered.add(descriptor);
         }
       }
@@ -586,7 +591,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
     JobType jobType = event.getJobType();
     if (jobType.equals(JobType.VPXZ_EXPORT)) {
       Platform.runLater(() -> {
-        onReload();
+        doReload(Optional.empty());
       });
     }
   }
@@ -600,9 +605,17 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
 
   private void refreshRepositoryCombo() {
     sourceCombo.valueProperty().removeListener(sourceComboChangeListener);
-    List<VPXZSourceRepresentation> repositories = new ArrayList<>(client.getVpxzService().getVPXZSources());
+    VPXZSourceRepresentation selected = sourceCombo.getValue();
+    List<VPXZSourceRepresentation> repositories = client.getVpxzService().getVPXZSources().stream().filter(VPXZSourceRepresentation::isEnabled).collect(Collectors.toList());
     sourceCombo.setItems(FXCollections.observableList(repositories));
-    sourceCombo.getSelectionModel().select(0);
+    Optional<VPXZSourceRepresentation> previous = selected != null ? repositories.stream().filter(r -> r.getId() == selected.getId()).findFirst() : Optional.empty();
+    if (previous.isPresent()) {
+      sourceCombo.getSelectionModel().select(previous.get());
+    }
+    else {
+      sourceCombo.getSelectionModel().select(0);
+    }
+    addVpxzButton.setDisable(sourceCombo.getValue() == null);
     sourceCombo.valueProperty().addListener(sourceComboChangeListener);
   }
 

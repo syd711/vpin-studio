@@ -5,6 +5,7 @@ import de.mephisto.vpin.connectors.wovp.Wovp;
 import de.mephisto.vpin.connectors.wovp.models.*;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.competitions.CompetitionScore;
+import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.GameStatus;
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
@@ -42,8 +43,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -326,6 +329,25 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
     }
   }
 
+  /**
+   * The tables of the weekly competitions and the tables that still carry a weekly competition id.
+   */
+  private Set<Integer> getWeeklyCompetitionGameIds() {
+    Set<Integer> gameIds = new HashSet<>();
+    try {
+      for (Competition competition : competitionService.getWeeklyCompetitions()) {
+        if (competition.getGameId() > 0) {
+          gameIds.add(competition.getGameId());
+        }
+      }
+      gameIds.addAll(frontendService.getCompetedGamesIds(CompetitionType.WEEKLY));
+    }
+    catch (Exception e) {
+      LOG.error("Failed to determine the WOVP competition tables: {}", e.getMessage(), e);
+    }
+    return gameIds;
+  }
+
   public boolean clearCache() {
     Wovp.clearCache();
     wovpSettings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
@@ -356,9 +378,15 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
         validateKey(apiKey);
       }
       if (wovpSettings.isEnabled()) {
+        //only the tables of weekly competitions are touched by the sync (competition ids, wheel badges, telemetry
+        //patches), so these are invalidated before and after instead of rebuilding the complete game cache
+        Set<Integer> affectedGameIds = getWeeklyCompetitionGameIds();
         synchronize(true);
-        gameCachingService.clearCache();
-        LOG.info("Initial WOVP sync finished, took {}ms", (System.currentTimeMillis() - start));
+        affectedGameIds.addAll(getWeeklyCompetitionGameIds());
+        for (Integer gameId : affectedGameIds) {
+          gameCachingService.invalidate(gameId);
+        }
+        LOG.info("Initial WOVP sync finished, invalidated {} tables, took {}ms", affectedGameIds.size(), (System.currentTimeMillis() - start));
       }
     }).start();
 

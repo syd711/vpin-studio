@@ -28,19 +28,22 @@ public class BackupInstallerJob implements Job {
   private final GameEmulator gameEmulator;
   private final CardService cardService;
   private final Locale locale;
+  private final boolean replaceExisting;
 
   public BackupInstallerJob(@NonNull BackupDescriptor backupDescriptor,
                             @NonNull UniversalUploadService universalUploadService,
                             @NonNull GameService gameService,
                             @NonNull GameEmulator gameEmulator,
                             @NonNull CardService cardService,
-                            @NonNull Locale locale) {
+                            @NonNull Locale locale,
+                            boolean replaceExisting) {
     this.backupDescriptor = backupDescriptor;
     this.universalUploadService = universalUploadService;
     this.gameService = gameService;
     this.gameEmulator = gameEmulator;
     this.cardService = cardService;
     this.locale = locale;
+    this.replaceExisting = replaceExisting;
   }
 
   @Override
@@ -64,8 +67,8 @@ public class BackupInstallerJob implements Job {
       uploadDescriptor.setAutoFill(false);
       uploadDescriptor.setAsync(false);
 
-      // a table that is still installed is replaced instead of being installed a second time
-      Game existingGame = gameService.getGameByFilename(gameEmulator.getId(), gameFileName);
+      // a table that is still installed is replaced, unless it should be installed a second time
+      Game existingGame = replaceExisting ? gameService.getGameByFilename(gameEmulator.getId(), gameFileName) : null;
       if (existingGame != null) {
         LOG.info("Restoring backup \"{}\" over the existing table \"{}\"", backupDescriptor.getFilename(), existingGame.getGameDisplayName());
         uploadDescriptor.setGameId(existingGame.getId());

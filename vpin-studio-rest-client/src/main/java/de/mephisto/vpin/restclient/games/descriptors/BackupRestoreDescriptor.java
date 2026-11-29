@@ -4,6 +4,18 @@ public class BackupRestoreDescriptor {
   private int emulatorId = -1;
   private long archiveSourceId;
   private String filename;
+  private boolean replaceExisting = true;
+
+  /**
+   * @return true when an installed table with the same game file is replaced, false to install the backup as a new table
+   */
+  public boolean isReplaceExisting() {
+    return replaceExisting;
+  }
+
+  public void setReplaceExisting(boolean replaceExisting) {
+    this.replaceExisting = replaceExisting;
+  }
 
   public String getFilename() {
     return filename;

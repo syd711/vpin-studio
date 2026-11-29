@@ -33,6 +33,7 @@ import de.mephisto.vpin.ui.util.StudioFolderChooser;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import javafx.application.Platform;
+import java.util.function.Consumer;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
 import javafx.embed.swing.SwingFXUtils;
@@ -82,6 +83,16 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private final static Logger LOG = LoggerFactory.getLogger(BackglassManagerController.class);
 
   private final Debouncer debouncer = new Debouncer();
+
+  /**
+   * Incremented on each setData(), to detect answers of a former selection
+   */
+  private int setDataGeneration = 0;
+
+  /**
+   * The game whose table settings are loaded, to detect answers of a former selection
+   */
+  private int requestedSettingsGameId = -1;
   public static final int DEBOUNCE_MS = 100;
 
   @FXML
@@ -316,8 +327,11 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       if (selection != null && selectedVersion != null) {
         Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_backglass"), Messages.get("msg.delete_backglass_file", String.valueOf(selectedVersion)), null, Messages.get("common.delete"));
         if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-          client.getBackglassServiceClient().deleteBackglassVersion(getEmulatorId(), selectedVersion);
-          BackglassManagerControllerUtils.notifyChange(getEmulatorId(), selectedVersion, game);
+          int emulatorId = getEmulatorId();
+          GameRepresentation targetGame = game;
+          JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().deleteBackglassVersion(emulatorId, selectedVersion))
+              .thenAcceptLater(b2s -> BackglassManagerControllerUtils.notifyChange(emulatorId, selectedVersion, targetGame))
+              .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_delete_backglass_file", ex.getMessage())));
         }
       }
     }
@@ -606,8 +620,17 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       latestSelection = n;
       String selectedVersion = getSelectedVersion();
       if (selectedVersion != null) {
-        tableData = client.getBackglassServiceClient().getDirectB2SData(getEmulatorId(), selectedVersion);
-        refreshTableData(tableData);
+        int emulatorId = getEmulatorId();
+        // parsing a big backglass takes time, never on the FX thread
+        JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getDirectB2SData(emulatorId, selectedVersion))
+            .thenAcceptLater(data -> {
+              // ignore the answer when another version has been selected meanwhile
+              if (data != null && selectedVersion.equals(getSelectedVersion())) {
+                tableData = data;
+                refreshTableData(tableData);
+              }
+            })
+            .onErrorLater(ex -> LOG.error("Cannot load backglass {}: {}", selectedVersion, ex.getMessage()));
       }
       refreshStatusCheckbox();
     });
@@ -615,26 +638,26 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     hideGrill.setItems(FXCollections.observableList(TablesSidebarDirectB2SController.VISIBILITIES));
     hideGrill.valueProperty().addListener((observableValue, aBoolean, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setHideGrill(t1.getId()));
+        save(s -> s.setHideGrill(t1.getId()));
       }
     });
 
     hideB2SDMD.selectedProperty().addListener((observable, oldValue, newValue) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setHideB2SDMD(newValue));
+        save(s -> s.setHideB2SDMD(newValue));
       }
     });
 
     hideB2SBackglass.selectedProperty().addListener((observable, oldValue, newValue) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setHideB2SBackglass(newValue));
+        save(s -> s.setHideB2SBackglass(newValue));
       }
     });
 
     hideDMD.setItems(FXCollections.observableList(TablesSidebarDirectB2SController.VISIBILITIES));
     hideDMD.valueProperty().addListener((observableValue, aBoolean, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setHideDMD(t1.getId()));
+        save(s -> s.setHideDMD(t1.getId()));
       }
     });
 
@@ -642,7 +665,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     skipLampFrames.setValueFactory(factory);
     skipLampFrames.valueProperty().addListener((observableValue, integer, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        debounceAndSave("skipLampFrames", () -> tableSettings.setLampsSkipFrames(t1));
+        debounceAndSave("skipLampFrames", s -> s.setLampsSkipFrames(t1));
       }
     });
 
@@ -650,7 +673,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     skipGIFrames.setValueFactory(factory);
     factory.valueProperty().addListener((observableValue, integer, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        debounceAndSave("skipGIFrames", () -> tableSettings.setGiStringsSkipFrames(t1));
+        debounceAndSave("skipGIFrames", s -> s.setGiStringsSkipFrames(t1));
       }
     });
 
@@ -658,7 +681,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     skipSolenoidFrames.setValueFactory(factory);
     factory.valueProperty().addListener((observableValue, integer, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        debounceAndSave("skipSolenoidFrames", () -> tableSettings.setSolenoidsSkipFrames(t1));
+        debounceAndSave("skipSolenoidFrames", s -> s.setSolenoidsSkipFrames(t1));
       }
     });
 
@@ -666,35 +689,35 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     skipLEDFrames.setValueFactory(factory);
     factory.valueProperty().addListener((observableValue, integer, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        debounceAndSave("skipLEDFrames", () -> tableSettings.setLedsSkipFrames(t1));
+        debounceAndSave("skipLEDFrames", s -> s.setLedsSkipFrames(t1));
       }
     });
 
     glowing.setItems(FXCollections.observableList(TablesSidebarDirectB2SController.GLOWINGS));
     glowing.valueProperty().addListener((observableValue, aBoolean, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setGlowIndex(t1.getId()));
+        save(s -> s.setGlowIndex(t1 != null ? t1.getId() : -1));
       }
     });
 
     startAsExe.setItems(FXCollections.observableList(TablesSidebarDirectB2SController.START_AS_EXE));
     startAsExe.valueProperty().addListener((observable, oldValue, newValue) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setStartAsEXE(newValue.getId()));
+        save(s -> s.setStartAsEXE(newValue != null ? newValue.getId() : 2));
       }
     });
 
     lightBulbOn.selectedProperty().addListener((observable, oldValue, newValue) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setGlowBulbOn(newValue));
+        save(s -> s.setGlowBulbOn(newValue));
       }
     });
 
     usedLEDType.setItems(FXCollections.observableList(TablesSidebarDirectB2SController.LED_TYPES));
     usedLEDType.valueProperty().addListener((observableValue, aBoolean, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> {
-          tableSettings.setUsedLEDType(t1 != null ? t1.getId() : 0);
+        save(s -> {
+          s.setUsedLEDType(t1 != null ? t1.getId() : 0);
           glowing.setDisable(t1 != null && t1.getId() == 1);
           lightBulbOn.setDisable(t1 != null && t1.getId() == 1);
           lightBulbOn.setSelected(false);
@@ -705,8 +728,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     dualModes.setItems(FXCollections.observableList(TablesSidebarDirectB2SController.DUAL_MODES));
     dualModes.valueProperty().addListener((observableValue, aBoolean, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> {
-          tableSettings.setDualMode(t1 != null ? t1.getId() : 0);
+        save(s -> {
+          s.setDualMode(t1 != null ? t1.getId() : 0);
         });
       }
     });
@@ -714,20 +737,20 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     startBackground.setItems(FXCollections.observableList(TablesSidebarDirectB2SController.VISIBILITIES));
     startBackground.valueProperty().addListener((observableValue, aBoolean, t1) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setStartBackground(t1.getId()));
+        save(s -> s.setStartBackground(t1.getId()));
       }
     });
 
     formToPosition.setItems(FXCollections.observableList(TablesSidebarDirectB2SController.FORM_POSITIONS));
     formToPosition.valueProperty().addListener((observable, oldValue, newValue) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setFormToPosition(newValue.getId()));
+        save(s -> s.setFormToPosition(newValue.getId()));
       }
     });
 
     formNoFocus.selectedProperty().addListener((observable, oldValue, newValue) -> {
       if (refreshingCounter == 0 && tableSettings != null) {
-        save(() -> tableSettings.setFormNoFocus(newValue));
+        save(s -> s.setFormNoFocus(newValue));
       }
     });
 
@@ -964,18 +987,28 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
     refreshTableData(null);
 
-    if (directb2s != null && getSelectedVersion() != null) {
+    int generation = ++setDataGeneration;
+    String requestedVersion = getSelectedVersion();
+    if (directb2s != null && requestedVersion != null) {
       refreshingCounter++;
-      JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getDirectB2SData(getEmulatorId(), getSelectedVersion()))
+      int emulatorId = getEmulatorId();
+      JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getDirectB2SData(emulatorId, requestedVersion))
         .thenAcceptLater(data -> {
-          // Ignore this old answer as a new backglass is now selected
-          if (getEmulatorId() != data.getEmulatorId() || !getSelectedVersion().equals(data.getFilename())) {
+          // Ignore this old answer as a new backglass is now selected, setData() reset the counter then
+          if (generation != setDataGeneration) {
             return;
           }
-
-          this.tableData = data;
-          refreshTableData(tableData);
           refreshingCounter--;
+          if (data != null && requestedVersion.equals(getSelectedVersion())) {
+            this.tableData = data;
+            refreshTableData(tableData);
+          }
+        })
+        .onErrorLater(ex -> {
+          if (generation == setDataGeneration) {
+            refreshingCounter--;
+          }
+          LOG.error("Cannot load backglass {}: {}", requestedVersion, ex.getMessage());
         });
 
       refreshStatusCheckbox();
@@ -986,6 +1019,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
   protected void refreshTableSettings(int gameId) {
     this.tableSettings = null;
+    this.requestedSettingsGameId = gameId;
 
     dualModes.setDisable(true);
     usedLEDType.setDisable(true);
@@ -1020,7 +1054,12 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
               () -> client.getBackglassServiceClient().getTableSettings(gameId),
               () -> client.getBackglassServiceClient().getServerSettings())
           .thenAcceptLater((objs) -> {
+            // another backglass has been selected meanwhile
+            if (requestedSettingsGameId != gameId) {
+              return;
+            }
             this.refreshingCounter++;
+            try {
 
             this.tableSettings = (DirectB2STableSettings) objs[0];
             DirectB2ServerSettings serverSettings = (DirectB2ServerSettings) objs[1];
@@ -1029,7 +1068,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             startAsExeServerLabel.setText(Messages.get(serverLaunchAsExe ? "backglass.sidebar.server_default_exe_on" : "backglass.sidebar.server_default_exe_off"));
 
             startAsExe.setDisable(false);
-            startAsExe.setValue(TablesSidebarDirectB2SController.START_AS_EXE.stream().filter(v -> v.getId() == tableSettings.getStartAsEXE()).findFirst().get());
+            startAsExe.setValue(TablesSidebarDirectB2SController.START_AS_EXE.stream().filter(v -> v.getId() == tableSettings.getStartAsEXE()).findFirst().orElse(null));
 
             hideB2SBackglass.setDisable(false);
             hideB2SBackglass.setSelected(tableSettings.isHideB2SBackglass());
@@ -1053,7 +1092,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             lightBulbOn.setDisable(usedLEDType.getValue() != null && usedLEDType.getValue().getId() == 1);
             lightBulbOn.selectedProperty().setValue(tableSettings.isGlowBulbOn());
             glowing.setDisable(usedLEDType.getValue() != null && usedLEDType.getValue().getId() == 1);
-            glowing.setValue(TablesSidebarDirectB2SController.GLOWINGS.stream().filter(v -> v.getId() == tableSettings.getGlowIndex()).findFirst().get());
+            glowing.setValue(TablesSidebarDirectB2SController.GLOWINGS.stream().filter(v -> v.getId() == tableSettings.getGlowIndex()).findFirst().orElse(null));
 
             startBackground.setDisable(false);
             startBackground.setValue(TablesSidebarDirectB2SController.VISIBILITIES.stream().filter(v -> v.getId() == tableSettings.getStartBackground()).findFirst().orElse(null));
@@ -1062,8 +1101,10 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             formToPosition.setValue(TablesSidebarDirectB2SController.FORM_POSITIONS.stream().filter(v -> v.getId() == tableSettings.getFormToPosition()).findFirst().orElse(null));
             formNoFocus.setDisable(false);
             formNoFocus.selectedProperty().setValue(tableSettings.isFormNoFocus());
-
-            this.refreshingCounter--;
+            }
+            finally {
+              this.refreshingCounter--;
+            }
           });
     }
   }
@@ -1182,22 +1223,32 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   public void setVisible(boolean visible) {
   }
 
-  private void debounceAndSave(String debounceKey, Runnable modifications) {
-    debouncer.debounce(debounceKey, () -> {
-      save(modifications);
-    }, DEBOUNCE_MS);
+  /**
+   * The game and its settings are captured when the change is made: when the debounced save runs,
+   * another backglass may be selected already.
+   */
+  private void debounceAndSave(String debounceKey, Consumer<DirectB2STableSettings> modifications) {
+    GameRepresentation targetGame = this.game;
+    DirectB2STableSettings targetSettings = this.tableSettings;
+    if (targetGame != null && targetSettings != null) {
+      debouncer.debounce(debounceKey + "@" + targetGame.getId(), () -> save(targetGame, targetSettings, modifications), DEBOUNCE_MS, true);
+    }
   }
 
-  private void save(Runnable modifications) {
-    if (this.game != null) {
-      modifications.run();
-      JFXFuture.runAsync(() -> client.getBackglassServiceClient().saveTableSettings(game.getId(), this.tableSettings))
-        .thenLater(() -> BackglassManagerControllerUtils.notifyChange(getEmulatorId(), getSelectedVersion(), game))
-        .onErrorLater(e -> {
-          LOG.error("Failed to save B2STableSettings.xml: " + e.getMessage());
-          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_save_b2stablesettings_xml", e.getMessage()));
-        });
+  private void save(Consumer<DirectB2STableSettings> modifications) {
+    if (this.game != null && this.tableSettings != null) {
+      save(this.game, this.tableSettings, modifications);
     }
+  }
+
+  private void save(GameRepresentation targetGame, DirectB2STableSettings targetSettings, Consumer<DirectB2STableSettings> modifications) {
+    modifications.accept(targetSettings);
+    JFXFuture.runAsync(() -> client.getBackglassServiceClient().saveTableSettings(targetGame.getId(), targetSettings))
+      .thenLater(() -> BackglassManagerControllerUtils.notifyChange(targetGame.getEmulatorId(), null, targetGame))
+      .onErrorLater(e -> {
+        LOG.error("Failed to save B2STableSettings.xml: " + e.getMessage());
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_save_b2stablesettings_xml", e.getMessage()));
+      });
   }
 
   //---------------------------------------------

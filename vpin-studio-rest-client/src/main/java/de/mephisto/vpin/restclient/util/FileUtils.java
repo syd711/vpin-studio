@@ -296,7 +296,8 @@ public class FileUtils {
 
   //----------------------------------
 
-  static Pattern filePattern = Pattern.compile(" \\(\\d\\d?\\)$");
+  // up to 3 digits, a year like "(1996)" stays part of the name
+  static Pattern filePattern = Pattern.compile(" \\(\\d{1,3}\\)$");
 
   public static boolean equalsUniqueFile(String file1, String file2) {
     return Strings.CI.equals(fromUniqueFile(file1), fromUniqueFile(file2));

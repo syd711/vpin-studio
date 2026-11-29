@@ -1,27 +1,32 @@
 package de.mephisto.vpin.server.games;
 
-import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
+/**
+ * The cached games of one emulator, thread safe and indexed by game id.
+ * A cache is either fully loaded (built from the complete game list of the emulator) or a partial stub that only
+ * contains the games fetched one by one through {@link GameCachingService#getGame(int)}.
+ */
 class GameEmulatorCache {
-  private final List<Game> games = new ArrayList<>();
+  private final Map<Integer, Game> games = new ConcurrentHashMap<>();
   private final List<Integer> pendingNewGameIds = new ArrayList<>();
-  private EmulatorType emulatorType;
-  private int emulatorId;
-  private boolean fullyLoaded = false;
+  private final boolean fullyLoaded;
 
-  public GameEmulatorCache(EmulatorType emulatorType, int emulatorId) {
-    this.emulatorType = emulatorType;
-    this.emulatorId = emulatorId;
+  public GameEmulatorCache() {
+    this.fullyLoaded = false;
   }
 
-  public GameEmulatorCache(EmulatorType emulatorType, int emulatorId, List<Game> gamesByEmulator) {
-    this(emulatorType, emulatorId);
-    this.games.addAll(gamesByEmulator);
+  public GameEmulatorCache(@NonNull List<Game> gamesByEmulator) {
+    for (Game game : gamesByEmulator) {
+      games.put(game.getId(), game);
+    }
     this.fullyLoaded = true;
   }
 
@@ -29,59 +34,41 @@ class GameEmulatorCache {
     return fullyLoaded;
   }
 
-  public EmulatorType getEmulatorType() {
-    return emulatorType;
+  @Nullable
+  public Game get(int gameId) {
+    return games.get(gameId);
   }
 
-  public void addGame(Game game) {
-    if (!this.games.contains(game)) {
-      this.games.add(game);
-    }
+  public boolean contains(int gameId) {
+    return games.containsKey(gameId);
   }
 
-  public void removeGame(Game game) {
-    this.games.remove(game);
+  /**
+   * Adds the game or replaces the cached instance with the same id, so the game never disappears from the list.
+   */
+  public void put(@NonNull Game game) {
+    games.put(game.getId(), game);
   }
 
-  @Override
-  public boolean equals(Object o) {
-    if (o == null || getClass() != o.getClass()) return false;
-    GameEmulatorCache that = (GameEmulatorCache) o;
-    return emulatorId == that.emulatorId;
+  public void delete(int gameId) {
+    games.remove(gameId);
   }
 
-  public void addPendingNewGameId(int gameId) {
+  public synchronized void addPendingNewGameId(int gameId) {
     pendingNewGameIds.add(gameId);
   }
 
-  public List<Integer> drainPendingNewGameIds() {
+  public synchronized List<Integer> drainPendingNewGameIds() {
     List<Integer> ids = new ArrayList<>(pendingNewGameIds);
     pendingNewGameIds.clear();
     return ids;
   }
 
   public List<Game> getGames() {
-    return new ArrayList<>(games);
+    return new ArrayList<>(games.values());
   }
 
-  public void delete(int gameId) {
-    Optional<Game> first = games.stream().filter(g -> g.getId() == gameId).findFirst();
-    first.ifPresent(games::remove);
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hashCode(emulatorId);
-  }
-
-  public List<Game> invalidateByRom(String rom) {
-    List<Game> invalidated = new ArrayList<>();
-    for (Game game : new ArrayList<>(games)) {
-      if (rom.trim().equals(game.getRom()) || rom.trim().equals(game.getRomAlias())) {
-        games.remove(game);
-        invalidated.add(game);
-      }
-    }
-    return invalidated;
+  public List<Game> findGames(@NonNull Predicate<Game> filter) {
+    return games.values().stream().filter(filter).toList();
   }
 }

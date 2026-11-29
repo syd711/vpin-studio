@@ -24,15 +24,6 @@ public class VPXZDialogs {
     stage.showAndWait();
   }
 
-//  public static VPXZSourceRepresentation openArchiveSourceHttpDialog(VPXZSourceRepresentation source) {
-//    Stage stage = Dialogs.createStudioDialogStage(VPXZSourceHttpDialogController.class, "dialog-vpxmobile-source-http.fxml", "HTTP Repository");
-//    VPXZSourceHttpDialogController controller = (VPXZSourceHttpDialogController) stage.getUserData();
-//    controller.setSource(source);
-//    stage.showAndWait();
-//
-//    return controller.getArchiveSource();
-//  }
-
   public static VPXZSourceRepresentation openVpxzSourceFolderDialog(VPXZSourceRepresentation source) {
     Stage stage = Dialogs.createStudioDialogStage(VPXZSourceFolderDialogController.class, "dialog-vpxz-source-folder.fxml", Messages.get("dialog.vpxz_folder"));
     VPXZSourceFolderDialogController controller = (VPXZSourceFolderDialogController) stage.getUserData();

@@ -35,11 +35,19 @@ public class GithubFileDownloaderTest {
 
     for (File file : files) {
       assertTrue(file.exists(), "Extracted file should exist: " + file);
-      assertEquals(TARGET_DIR.getCanonicalPath(), file.getParentFile().getCanonicalPath(),
-          "File should be directly in targetDir, not in a subfolder");
+      assertTrue(file.getCanonicalPath().startsWith(TARGET_DIR.getCanonicalPath() + File.separator),
+          "File should be located below targetDir: " + file);
       assertTrue(file.getName().endsWith(".vbs"), "File should be a .vbs file: " + file.getName());
 //      assertFalse(file.getName().matches("^\\d+.*"), "Filename should not start with a number: " + file.getName());
       assertTrue(file.length() > 0, "Extracted file should not be empty: " + file.getAbsolutePath());
     }
+  }
+
+  @Test
+  void testToRelativePath() {
+    assertEquals("Table (Bally 1990)/table.vbs", GithubFileDownloader.toRelativePath("repo-master/Table (Bally 1990)/table.vbs"));
+    assertEquals("table.vbs", GithubFileDownloader.toRelativePath("repo-master/table.vbs"));
+    assertNull(GithubFileDownloader.toRelativePath("repo-master/"));
+    assertNull(GithubFileDownloader.toRelativePath("README.md"));
   }
 }

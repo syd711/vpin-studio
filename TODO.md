@@ -3,14 +3,22 @@ run a deep analysis of the designer, not the layout, only the functionality
 run a deep analysis of the media recorder, not the layout, only the functionality
 run a deep analysis of the backups, not the layout, only the functionality
 run a deep analysis of the vpxz management, not the layout, only the functionality
-- run a deep analysis of the backglasses management, not the layout, only the functionality
-- run a deep analysis of the server game caching, not the layout, only the functionality
-- run a deep analysis of the VR modus, not the layout, only the functionality
-- run a deep analysis of the webhooks, not the layout, only the functionality
+run a deep analysis of the backglasses management, not the layout, only the functionality
+run a deep analysis of the server game caching, not the layout, only the functionality
+run a deep analysis of the VR modus, not the layout, only the functionality
+run a deep analysis of the webhooks, not the layout, only the functionality
 - run a deep analysis of the discord integration, not the layout, only the functionality
 - run a deep analysis of the notifications integration, not the layout, only the functionality
 - run a deep analysis of the overlay integration, not the layout, only the functionality
 - run a deep analysis of the remote file editing and the embedded editor, the layout and the functionality
+- move all log files to the subfolder logs, including the ui and the server. make sure the the log bundling is still working.
+- redesign all upload dialogs according to the styleguide. skip the table upload dialog and the .dif dialog since these are already covered.
+- for the server and ui maven modules, check if the files located in the root folder of the modules (next to the pom.xml) are actually required. if they are required, think about a better location for these files.
+- redesign the dialogs in C:\workspace\vpin-studio\vpin-studio-ui\src\main\resources\de\mephisto\vpin\ui\backglassmanager\dialogs according to the styleguide. skip the res-generator which has already been changed.
+- redesign the dialogs in C:\workspace\vpin-studio\vpin-studio-ui\src\main\resources\de\mephisto\vpin\ui\backups\dialogs according to the styleguide.
+- redesign the dialogs in C:\workspace\vpin-studio\vpin-studio-ui\src\main\resources\de\mephisto\vpin\ui\components\dialogs according to the styleguide.
+- redesign the dialogs in C:\workspace\vpin-studio\vpin-studio-ui\src\main\resources\de\mephisto\vpin\ui\mania\dialogs according to the styleguide.
+- redesign the dialogs in C:\workspace\vpin-studio\vpin-studio-ui\src\main\resources\de\mephisto\vpin\ui\vpxz\dialogs according to the styleguide.
 
 ## Designer: open questions (from the functional analysis, 2026-11-29)
 
