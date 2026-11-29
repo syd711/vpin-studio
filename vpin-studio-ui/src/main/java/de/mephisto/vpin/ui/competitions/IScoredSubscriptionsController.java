@@ -194,6 +194,10 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
     IScoredGameRoom value = gameRoomsCombo.getValue();
     if (value != null) {
       GameRoom gameRoom = IScored.getGameRoom(value.getUrl(), false);
+      if (gameRoom == null) {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("pref.iscored_gameroom.load_failed"), value.getUrl());
+        return;
+      }
       ProgressDialog.createProgressDialog(new IScoredGameRoomGamesSynchronizationProgressModel(value, gameRoom.getGames(), false));
       this.iScoredSubscriptions = null;
       doReload(false);

@@ -69,6 +69,11 @@ public class IScoredHighscoreChangeListener implements HighscoreChangeListener, 
     for (IScoredGameRoom gameRoom : gameRooms) {
       //a reload is not required, since the synchronizer will take care of that
       GameRoom gr = IScored.getGameRoom(gameRoom.getUrl(), false);
+      if (gr == null) {
+        LOG.warn("Skipped iScored game room {}, it could not be loaded.", gameRoom.getUrl());
+        SLOG.warn("Skipped iScored game room " + gameRoom.getUrl() + ", it could not be loaded.");
+        continue;
+      }
       List<IScoredGame> games = gr.getGames();
       for (IScoredGame iScoredGame : games) {
         if (!iScoredGame.isVpsTagged()) {
@@ -112,11 +117,12 @@ public class IScoredHighscoreChangeListener implements HighscoreChangeListener, 
   }
 
   /**
-   * We have the list of eligible game room game. Check if there is a matching subscription, only post then.
+   * We have the list of eligible game room game. Check if there is a matching subscription of the same game room,
+   * only post then. A subscription of another game room for the same table does not count.
    */
   private boolean filterForMatchingCompetitions(List<Competition> iScoredSubscriptions, IScoredGame iScoredGame) {
     for (Competition c : iScoredSubscriptions) {
-      if (iScoredGame.matches(c.getVpsTableId(), c.getVpsTableVersionId())) {
+      if (c.getUrl() != null && c.getUrl().equals(iScoredGame.getGameRoomUrl()) && iScoredGame.matches(c.getVpsTableId(), c.getVpsTableVersionId())) {
         return true;
       }
     }

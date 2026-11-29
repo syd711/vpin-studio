@@ -193,7 +193,7 @@ public class WidgetCompetitionController extends WidgetController implements Ini
 
       if (competition.isActive()) {
         ScoreListRepresentation competitionScores = ServerFX.client.getCompetitionService().getCompetitionScoreList(competition.getId());
-        if (!competitionScores.getScores().isEmpty()) {
+        if (competitionScores != null && !competitionScores.getScores().isEmpty()) {
           if (highscoresGraphTile != null) {
             statsWidget.getChildren().remove(highscoresGraphTile);
           }
@@ -202,9 +202,10 @@ public class WidgetCompetitionController extends WidgetController implements Ini
           statsWidget.getChildren().add(highscoresGraphTile);
         }
 
-        if (competitionScores.getLatestScore() != null) {
-          ScoreSummaryRepresentation latestScore = competitionScores.getLatestScore();
-          List<ScoreRepresentation> scores = latestScore.getScores();
+        //the current standings: only the scores made during the competition, the same the winner is determined from
+        ScoreSummaryRepresentation standings = ServerFX.client.getCompetitionService().getCompetitionScore(competition.getId());
+        if (standings != null && standings.getScores() != null) {
+          List<ScoreRepresentation> scores = standings.getScores();
           if (!scores.isEmpty()) {
             ScoreRepresentation currentScore = scores.getFirst();
             Platform.runLater(() -> {

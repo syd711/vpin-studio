@@ -1,7 +1,6 @@
 package de.mephisto.vpin.server.competitions.wovp;
 
 import de.mephisto.vpin.server.util.ServerMessages;
-import de.mephisto.vpin.connectors.mania.CabinetClient;
 import de.mephisto.vpin.connectors.wovp.Wovp;
 import de.mephisto.vpin.connectors.wovp.models.*;
 import de.mephisto.vpin.connectors.wovp.patcher.WovpPatchStatus;
@@ -13,20 +12,15 @@ import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.restclient.wovp.WOVPSettings;
 import de.mephisto.vpin.restclient.wovp.WovpPatchResult;
 import de.mephisto.vpin.server.competitions.Competition;
+import de.mephisto.vpin.server.competitions.CompetitionHighscoreResetter;
 import de.mephisto.vpin.server.competitions.CompetitionIdUpdater;
 import de.mephisto.vpin.server.competitions.CompetitionLifecycleService;
 import de.mephisto.vpin.server.competitions.CompetitionService;
-import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
-import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
 import de.mephisto.vpin.server.games.Game;
-import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.GameStatusService;
-import de.mephisto.vpin.server.highscores.HighscoreBackupService;
-import de.mephisto.vpin.server.highscores.HighscoreService;
-import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpx.VPXUtil;
 import de.mephisto.vpin.server.wovp.WovpPatchService;
@@ -37,17 +31,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.ApplicationListener;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Synchronizes the WOVP challenges into competitions of type {@link CompetitionType#WEEKLY}.
+ * The synchronization is triggered by the WovpService (startup, settings changes, periodic sync, UI).
+ */
 @Service
-public class WOVPCompetitionSynchronizer implements InitializingBean, ApplicationListener<ApplicationReadyEvent>, PreferenceChangedListener {
+public class WOVPCompetitionSynchronizer implements InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(WOVPCompetitionSynchronizer.class);
 
   @Autowired
@@ -63,10 +60,7 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
   private FrontendService frontendService;
 
   @Autowired
-  private HighscoreBackupService highscoreBackupService;
-
-  @Autowired
-  private HighscoreService highscoreService;
+  private CompetitionHighscoreResetter highscoreResetter;
 
   @Autowired
   private GameService gameService;
@@ -76,9 +70,6 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
 
   @Autowired
   private CompetitionIdUpdater competitionIdUpdater;
-
-  @Autowired
-  private GameCachingService gameCachingService;
 
   @Autowired
   private WovpPatchService wovpPatchService;
@@ -95,17 +86,20 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
         Challenges challenges = wovp.getChallenges(forceReload);
         if (challenges != null) {
           List<Competition> weeklyCompetitions = competitionService.getWeeklyCompetitions();
+          List<String> challengeIds = challenges.getItems().stream().map(Challenge::getId).toList();
+          //every competition is assigned to one challenge only
+          Set<Long> assignedCompetitionIds = new HashSet<>();
           for (Challenge challenge : challenges.getItems()) {
             LOG.info("------------------------------> Sync of {}", challenge.getName());
             try {
-              synchronizeChallenge(challenge, weeklyCompetitions, wovpSettings, forceReload);
+              synchronizeChallenge(challenge, weeklyCompetitions, challengeIds, assignedCompetitionIds, wovpSettings, forceReload);
             }
             catch (Exception e) {
               LOG.error("Failed to synchronize WOVP challenge \"{}\": {}", challenge.getName(), e.getMessage(), e);
             }
           }
 
-          runCompetitionCleanupCheck(challenges, weeklyCompetitions);
+          runCompetitionCleanupCheck(challengeIds, weeklyCompetitions);
           runGameCleanupCheck();
           runTelemetryPatchCheck(wovpSettings);
           runTelemetryCleanupCheck(wovpSettings);
@@ -122,8 +116,7 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
     return false;
   }
 
-  private void runCompetitionCleanupCheck(Challenges challenges, List<Competition> weeklyCompetitions) {
-    List<String> challengesIds = challenges.getItems().stream().map(c -> c.getId()).toList();
+  private void runCompetitionCleanupCheck(List<String> challengesIds, List<Competition> weeklyCompetitions) {
     for (Competition weeklyCompetition : weeklyCompetitions) {
       String uuid = weeklyCompetition.getUuid();
       if (!challengesIds.contains(uuid)) {
@@ -143,12 +136,17 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
 
   private void runGameCleanupCheck(List<Competition> weeklyCompetitions, int gameId) {
     TableDetails tableDetails = frontendService.getTableDetails(gameId);
+    if (tableDetails == null) {
+      return;
+    }
     LOG.info("Running WOVP tournament id cleanup check for {}", tableDetails.getGameDisplayName());
     if (!competitionIdUpdater.isCompeted(tableDetails, weeklyCompetitions, false)) {
       competitionIdUpdater.unsetTourneyId(tableDetails, CompetitionType.WEEKLY, gameId);
       LOG.info("Cleared {} competition id from {}", CompetitionType.WEEKLY, tableDetails.getGameDisplayName());
       Game game = gameService.getGame(gameId);
-      frontendStatusService.deAugmentWheel(game);
+      if (game != null && !competitionService.isWheelBadgeClaimed(game, (Long) null)) {
+        frontendStatusService.deAugmentWheel(game);
+      }
     }
   }
 
@@ -221,38 +219,62 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
     }
   }
 
-  private void synchronizeChallenge(Challenge challenge, List<Competition> weeklyCompetitions, WOVPSettings wovpSettings, boolean forceReload) {
+  /**
+   * Resolves the competition of the challenge:
+   * <ol>
+   *   <li>the competition that has been created for the challenge</li>
+   *   <li>an outdated competition of the same mode, whose challenge does not exist anymore (the challenge has been
+   *   replaced by the next one)</li>
+   *   <li>a new competition</li>
+   * </ol>
+   * Matching the challenge id first ensures that two simultaneous challenges of the same mode do not take turns on
+   * the same competition.
+   */
+  private void synchronizeChallenge(@NonNull Challenge challenge, @NonNull List<Competition> weeklyCompetitions, @NonNull List<String> challengeIds,
+                                    @NonNull Set<Long> assignedCompetitionIds, @NonNull WOVPSettings wovpSettings, boolean forceReload) {
     String challengeId = challenge.getId();
-    ChallengeTypeCode challengeTypeCode = challenge.getChallengeTypeCode();
-    for (Competition competition : weeklyCompetitions) {
-      //The competition ids and games might change, but the mode remains
-      if (challengeTypeCode.name().equals(competition.getMode())) {
-        Game game = gameService.getGame(competition.getGameId());
-        //When the challenge id has changed, it means that the existing competition is outdated.
-        if (!challengeId.equals(competition.getUuid()) || game == null || forceReload) {
-          //run de-augmentation for finished competitions
-          competition.setEndDate(Instant.now());
-//          competitionService.save(competition);//TOOD required?
-          competitionLifecycleService.notifyCompetitionDeleted(competition);
-          refreshTags(game, wovpSettings, false);
+    String mode = challenge.getChallengeTypeCode().name();
 
-          updateCompetition(competition, challenge, wovpSettings);
-          if (game != null && competition.isHighscoreReset() && !challengeId.equals(competition.getUuid())) {
-            if (highscoreBackupService.backup(game) != null) {
-              highscoreService.resetHighscore(game);
-            }
-          }
-          //the telemetry of the previous table is removed by runTelemetryCleanupCheck, unless it has been selected again
-        }
-        return;
-      }
+    Competition competition = weeklyCompetitions.stream()
+        .filter(c -> challengeId.equals(c.getUuid()) && !assignedCompetitionIds.contains(c.getId()))
+        .findFirst().orElse(null);
+    boolean outdated = false;
+    if (competition == null) {
+      competition = weeklyCompetitions.stream()
+          .filter(c -> mode.equals(c.getMode()) && !challengeIds.contains(c.getUuid()) && !assignedCompetitionIds.contains(c.getId()))
+          .findFirst().orElse(null);
+      outdated = competition != null;
     }
 
-    Competition competition = new Competition();
-    updateCompetition(competition, challenge, wovpSettings);
+    if (competition == null) {
+      updateCompetition(new Competition(), challenge, wovpSettings);
+      return;
+    }
+
+    assignedCompetitionIds.add(competition.getId());
+    Game game = gameService.getGame(competition.getGameId());
+    //winner initials are not used for weekly competitions, they are set by older versions which finished them locally
+    boolean legacyFinished = !StringUtils.isEmpty(competition.getWinnerInitials());
+    if (outdated || game == null || forceReload || legacyFinished) {
+      //run de-augmentation and id cleanup, they are applied again when the competition is saved
+      competitionLifecycleService.notifyCompetitionDeleted(competition);
+      refreshTags(game, wovpSettings, false);
+      updateCompetition(competition, challenge, wovpSettings);
+      //the telemetry of the previous table is removed by runTelemetryCleanupCheck, unless it has been selected again
+    }
   }
 
   private void updateCompetition(@NonNull Competition competition, @NonNull Challenge challenge, @NonNull WOVPSettings wovpSettings) {
+    boolean newChallenge = competition.getId() == null || !challenge.getId().equals(competition.getUuid());
+    int previousGameId = newChallenge ? -1 : competition.getGameId();
+    if (newChallenge) {
+      //the competition now belongs to another challenge, its state starts from scratch
+      competition.setHighscoreResetDone(false);
+      competition.setStarted(false);
+    }
+    competition.setWinnerInitials(null);
+    competition.setScore(null);
+
     competition.setIssues(null);
     competition.setUrl("https://worldofvirtualpinball.com/en/challenge/ranking?tab=challenges");
     competition.setUuid(challenge.getId());
@@ -261,11 +283,10 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
     competition.setOwner("World Of Virtual Pinball");
     competition.setVpsTableId(challenge.getPinballTable().getExternalId());
 
-    String tableChallengeVersion = challenge.getPinballTableVersion().getExternalId();
-    if (tableChallengeVersion != null) {
-      competition.setVpsTableVersionId(tableChallengeVersion);
-    }
-    else {
+    PinballTableVersion pinballTableVersion = challenge.getPinballTableVersion();
+    String vpsVersion = pinballTableVersion != null ? pinballTableVersion.getExternalId() : null;
+    competition.setVpsTableVersionId(vpsVersion);
+    if (vpsVersion == null) {
       LOG.warn("WOVP did not set a VPS version id for challenge {}", challenge.getName());
       addIssue(competition, "WOVP did not set a VPS version id for this challenge.");
     }
@@ -277,10 +298,7 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
     competition.setMode(challenge.getChallengeTypeCode().name());
     competition.setHighscoreReset(wovpSettings.isResetHighscores());
 
-    PinballTable pinballTable = challenge.getPinballTable();
-    PinballTableVersion pinballTableVersion = challenge.getPinballTableVersion();
-    String vpsVersion = pinballTableVersion != null ? pinballTableVersion.getExternalId() : null;
-    List<Game> gameMatches = findMatchingGame(pinballTable, vpsVersion);
+    List<Game> gameMatches = findMatchingGame(challenge.getPinballTable(), vpsVersion);
     if (gameMatches.isEmpty()) {
       LOG.info("No matching game found for weekly challenge \"{}\"", challenge.getChallengeTypeCode());
       addIssue(competition, ServerMessages.msg("competition.issue.no_matching_weekly_game", getModeName(challenge)));
@@ -296,6 +314,10 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
       List<String> scriptMatchKeywords = challenge.getScriptMatchKeywords();
       if (validateGameScript(game, scriptMatchKeywords)) {
         LOG.info("WOVP game validation successful, found phrase \"{}\" in VPX file {}", scriptMatchKeywords, game.getGameFileName());
+        if (!highscoreResetter.applyResetOnce(competition, game, previousGameId)) {
+          //not saved, the next synchronization applies the challenge and its reset
+          return;
+        }
         competition.setGameId(game.getId());
         refreshTags(game, wovpSettings, true);
         LOG.info("Applying game \"{}\" for weekly challenge \"{}\"", game.getGameDisplayName(), challenge.getChallengeTypeCode());
@@ -320,7 +342,7 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
         return false;
       }
       TableDetails tableDetails = frontendService.getTableDetails(g.getId());
-      return tableDetails.getStatus() > 0;
+      return tableDetails != null && tableDetails.getStatus() > 0;
     }).collect(Collectors.toList());
 
     filteredMatches.sort(Comparator.comparing(Game::getModified, Comparator.nullsLast(Comparator.reverseOrder())));
@@ -353,6 +375,9 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
     if (game != null) {
       if (wovpSettings.isTaggingEnabled()) {
         TableDetails tableDetails = frontendService.getTableDetails(game.getId());
+        if (tableDetails == null) {
+          return;
+        }
         String tags = tableDetails.getTags();
         List<String> tagList = TaggingUtil.getTags(tags);
         List<String> weeklyTags = wovpSettings.getTags();
@@ -403,31 +428,6 @@ public class WOVPCompetitionSynchronizer implements InitializingBean, Applicatio
       return "Monthly Contracts";
     }
     return StringUtils.capitalize(challenge.getChallengeTypeCode().name());
-  }
-
-  @Override
-  public void onApplicationEvent(ApplicationReadyEvent event) {
-    WOVPSettings settings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
-    if (settings.isEnabled()) {
-      new Thread(() -> {
-        long start = System.currentTimeMillis();
-        Thread.currentThread().setName("Wovp Initial Sync");
-        LOG.info("----------------------------- Initial WOVP Sync --------------------------------------------------");
-        synchronizeWovp(settings.getAnyApiKey(), true);
-        LOG.info("----------------------------- /Initial WOVP Sync -------------------------------------------------");
-        LOG.info("Initial sync finished, took {}ms", (System.currentTimeMillis() - start));
-        gameCachingService.clearCache();
-      }).start();
-
-    }
-  }
-
-  @Override
-  public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
-    if (PreferenceNames.WOVP_SETTINGS.equals(propertyName)) {
-      WOVPSettings settings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
-      synchronizeWovp(settings.getAnyApiKey(), false);
-    }
   }
 
   @Override

@@ -171,7 +171,7 @@ public class GameMediaService extends MediaService {
 
   /**
    * Finishes the installation of a new table: when it uses the VPX 10.8.1 file layout, the VPS id of its information
-   * file is linked and a missing ROM is copied from the shared VPinMAME roms folder into its pinmame/roms folder.
+   * file is linked and a missing ROM, ALT sound and ALT color is copied from the shared VPinMAME folder next to it.
    */
   public void completePerTableInstallation(@NonNull Game game) {
     if (!game.isVpxGame() || !folderLookupService.isPerTableFileStructure(game)) {
@@ -189,6 +189,16 @@ public class GameMediaService extends MediaService {
     File rom = folderLookupService.copySharedRomToTableFolder(game);
     if (rom != null) {
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ROM, FilenameUtils.getBaseName(rom.getName()));
+    }
+
+    File altSound = folderLookupService.copySharedAltSoundToTableFolder(game);
+    if (altSound != null) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_SOUND, altSound.getName());
+    }
+
+    List<File> altColor = folderLookupService.copySharedAltColorToTableFolder(game);
+    if (!altColor.isEmpty()) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_COLOR, altColor.get(0).getName());
     }
   }
 

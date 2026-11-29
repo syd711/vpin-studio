@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @RestController
@@ -108,7 +109,13 @@ public class CompetitionResource {
 
   @GetMapping("/{type}/active")
   public Competition getActiveCompetition(@PathVariable("type") String type) {
-    CompetitionType ct = CompetitionType.valueOf(type);
+    CompetitionType ct;
+    try {
+      ct = CompetitionType.valueOf(type);
+    }
+    catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(BAD_REQUEST, "Unknown competition type " + type);
+    }
     return competitionService.getActiveCompetition(ct);
   }
 
@@ -124,14 +131,19 @@ public class CompetitionResource {
 
   @PutMapping("/finish/{id}")
   public boolean finishCompetition(@PathVariable("id") int id) {
-    return competitionService.finishCompetition(id) != null;
+    if (competitionService.finishCompetition(id) == null) {
+      throw new ResponseStatusException(NOT_FOUND, "Not competition found for id " + id);
+    }
+    return true;
   }
 
   @PostMapping("/save")
   public Competition save(@RequestBody Competition c) {
     Competition save = competitionService.save(c);
     competitionService.runCompetitionsFinishedAndStartedCheck();
-    return save;
+    //the check may have started or finished the competition
+    Competition updated = competitionService.getCompetition(save.getId());
+    return updated != null ? updated : save;
   }
 
   @DeleteMapping("/{id}")

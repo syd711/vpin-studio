@@ -110,7 +110,7 @@ public class OfflineCompetitionChangeListenerImpl extends DefaultCompetitionChan
           }
         }
 
-        if (competition.getBadge() != null && competition.isActive()) {
+        if (game != null && competition.getBadge() != null && competition.isActive()) {
           frontendStatusService.augmentWheel(game, competition.getBadge());
         }
       } catch (Exception e) {
@@ -139,13 +139,20 @@ public class OfflineCompetitionChangeListenerImpl extends DefaultCompetitionChan
               discordService.sendMessage(serverId, channelId, message);
             }
             else {
-              Platform.runLater(() -> {
-                byte[] image = assetService.getCompetitionFinishedCard(competition, game, winner, scoreSummary);
-                List<Score> scores = highscoreParsingService.parseScores(Instant.now(), scoreSummary.getRaw(), game, -1);
-                String highscoreList = DiscordChannelMessageFactory.createHighscoreList(scores, -1);
-                String imageMessage = "Here are the final results:\n" + highscoreList + "\nYou can duplicate the competition to continue it with another table or duration.";
-                discordService.sendMessage(serverId, channelId, message, image, competition.getName() + ".png", imageMessage);
-              });
+              //the final results are the competition scores, not the raw highscore list which may contain older scores
+              String highscoreList = DiscordChannelMessageFactory.createHighscoreList(scoreSummary.getScores(), -1);
+              String imageMessage = "Here are the final results:\n" + highscoreList + "\nYou can duplicate the competition to continue it with another table or duration.";
+              try {
+                Platform.runLater(() -> {
+                  byte[] image = assetService.getCompetitionFinishedCard(competition, game, winner, scoreSummary);
+                  discordService.sendMessage(serverId, channelId, message, image, competition.getName() + ".png", imageMessage);
+                });
+              }
+              catch (IllegalStateException e) {
+                //the JavaFX toolkit is not running (e.g. on a headless server), send the results without the card
+                LOG.warn("Failed to render the competition finished card, sending the results without it: {}", e.getMessage());
+                discordService.sendMessage(serverId, channelId, message + "\n\n" + imageMessage);
+              }
             }
           }
           else {

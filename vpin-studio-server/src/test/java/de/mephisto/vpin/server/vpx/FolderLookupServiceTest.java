@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -520,6 +521,89 @@ public class FolderLookupServiceTest {
     assertThat(new File(tableFolder, FolderLookupService.PINMAME_FOLDER)).doesNotExist();
   }
 
+  // ---- copySharedAltSoundToTableFolder / copySharedAltColorToTableFolder ----
+
+  @Test
+  void copySharedAltSoundToTableFolder_perTableTableWithoutAltSound_copiesTheSharedAltSound() throws Exception {
+    File shared = createSharedFile("altsound/twst_405/altsound.csv");
+    createSharedFile("altsound/twst_405/sub/a.ogg");
+    Game game = perTableGame("twst_405");
+
+    File copied = folderLookupService.copySharedAltSoundToTableFolder(game);
+
+    File expected = tempDir.resolve("Tables/Twister/altsound/twst_405").toFile();
+    assertThat(copied).isEqualTo(expected);
+    assertThat(new File(expected, "altsound.csv")).exists();
+    assertThat(new File(expected, "sub/a.ogg")).exists();
+    assertThat(shared).exists();
+  }
+
+  @Test
+  void copySharedAltSoundToTableFolder_altSoundAlreadyNextToTheTable_copiesNothing() throws Exception {
+    createSharedFile("altsound/twst_405/altsound.csv");
+    Game game = perTableGame("twst_405");
+    File existing = tempDir.resolve("Tables/Twister/altsound/twst_405/g-sound.csv").toFile();
+    existing.getParentFile().mkdirs();
+    existing.createNewFile();
+
+    assertThat(folderLookupService.copySharedAltSoundToTableFolder(game)).isNull();
+    assertThat(existing.getParentFile().listFiles()).containsExactly(existing);
+  }
+
+  @Test
+  void copySharedAltSoundToTableFolder_noSharedAltSound_copiesNothing() throws Exception {
+    createSharedFile("altsound/other/altsound.csv");
+    Game game = perTableGame("twst_405");
+
+    assertThat(folderLookupService.copySharedAltSoundToTableFolder(game)).isNull();
+    assertThat(tempDir.resolve("Tables/Twister/altsound").toFile()).doesNotExist();
+  }
+
+  @Test
+  void copySharedAltColorToTableFolder_perTableTableWithoutAltColor_splitsSerumAndVni() throws Exception {
+    createSharedFile("altcolor/twst_405/twst_405.cRZ");
+    createSharedFile("altcolor/twst_405/pin2dmd.pal");
+    createSharedFile("altcolor/twst_405/pin2dmd.vni");
+    Game game = perTableGame("twst_405");
+
+    List<File> copied = folderLookupService.copySharedAltColorToTableFolder(game);
+
+    File serum = tempDir.resolve("Tables/Twister/serum/twst_405").toFile();
+    File vni = tempDir.resolve("Tables/Twister/vni/twst_405").toFile();
+    assertThat(copied).containsExactlyInAnyOrder(serum, vni);
+    assertThat(serum.list()).containsExactly("twst_405.cRZ");
+    assertThat(vni.list()).containsExactlyInAnyOrder("pin2dmd.pal", "pin2dmd.vni");
+  }
+
+  @Test
+  void copySharedAltColorToTableFolder_altColorAlreadyNextToTheTable_copiesNothing() throws Exception {
+    createSharedFile("altcolor/twst_405/pin2dmd.pal");
+    Game game = perTableGame("twst_405");
+    File existing = tempDir.resolve("Tables/Twister/serum/twst_405/twst_405.cRZ").toFile();
+    existing.getParentFile().mkdirs();
+    existing.createNewFile();
+
+    assertThat(folderLookupService.copySharedAltColorToTableFolder(game)).isEmpty();
+    assertThat(tempDir.resolve("Tables/Twister/vni").toFile()).doesNotExist();
+  }
+
+  @Test
+  void copySharedAltColorToTableFolder_tableWithoutRom_copiesNothing() throws Exception {
+    createSharedFile("altcolor/twst_405/pin2dmd.pal");
+    Game game = perTableGame(null);
+
+    assertThat(folderLookupService.copySharedAltColorToTableFolder(game)).isEmpty();
+  }
+
+  private File createSharedFile(String path) throws Exception {
+    File mameFolder = tempDir.resolve("VPinMAME").toFile();
+    lenient().when(vPinMameService.getMameFolder()).thenReturn(mameFolder);
+    File file = new File(mameFolder, path);
+    file.getParentFile().mkdirs();
+    file.createNewFile();
+    return file;
+  }
+
   private File createSharedRom(String name) throws Exception {
     File sharedRomFolder = tempDir.resolve("VPinMAME/roms").toFile();
     sharedRomFolder.mkdirs();
@@ -552,6 +636,7 @@ public class FolderLookupServiceTest {
     GameEmulator emulator = mock(GameEmulator.class);
     // not consulted on Windows, where the legacy layout is always used
     lenient().when(emulator.getMameDirectory()).thenReturn(tempDir.resolve("VPinMAME").toString());
+    lenient().when(emulator.getMameFolder()).thenReturn(tempDir.resolve("VPinMAME").toFile());
     return emulator;
   }
 

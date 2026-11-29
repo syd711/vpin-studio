@@ -15,6 +15,7 @@ import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.mania.ManiaSettings;
 import de.mephisto.vpin.server.competitions.Competition;
+import de.mephisto.vpin.server.competitions.CompetitionHighscoreResetter;
 import de.mephisto.vpin.server.competitions.CompetitionIdUpdater;
 import de.mephisto.vpin.server.competitions.CompetitionLifecycleService;
 import de.mephisto.vpin.server.competitions.CompetitionService;
@@ -22,8 +23,6 @@ import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
-import de.mephisto.vpin.server.highscores.HighscoreBackupService;
-import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.mania.ManiaService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.apache.commons.lang3.StringUtils;
@@ -36,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -79,10 +79,7 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
   private ManiaService maniaService;
 
   @Autowired
-  private HighscoreBackupService highscoreBackupService;
-
-  @Autowired
-  private HighscoreService highscoreService;
+  private CompetitionHighscoreResetter highscoreResetter;
 
   public synchronized boolean synchronizeChallenges(boolean forceReload) {
     return doSynchronize(forceReload) != null;
@@ -318,11 +315,17 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
 
   private void runGameCleanupCheck(List<Competition> challengeCompetitions, int gameId) {
     TableDetails tableDetails = frontendService.getTableDetails(gameId);
+    if (tableDetails == null) {
+      return;
+    }
     LOG.info("Running VPin Mania challenge id cleanup check for {}", tableDetails.getGameDisplayName());
     if (!competitionIdUpdater.isCompeted(tableDetails, challengeCompetitions, false)) {
       competitionIdUpdater.unsetTourneyId(tableDetails, CompetitionType.MANIA_CHALLENGE, gameId);
       LOG.info("Cleared {} competition id from {}", CompetitionType.MANIA_CHALLENGE, tableDetails.getGameDisplayName());
-      frontendStatusService.deAugmentWheel(gameService.getGame(gameId));
+      Game game = gameService.getGame(gameId);
+      if (game != null && !competitionService.isWheelBadgeClaimed(game, (Long) null)) {
+        frontendStatusService.deAugmentWheel(game);
+      }
     }
   }
 
@@ -346,6 +349,9 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
 
   private void updateCompetition(@NonNull Competition competition, @NonNull DiscordChallenge challenge, @NonNull ManiaSettings maniaSettings) {
     int previousGameId = competition.getId() != null ? competition.getGameId() : -1;
+    //challenge competitions are not finished locally, older versions did and left winner initials behind
+    competition.setWinnerInitials(null);
+    competition.setScore(null);
     competition.setIssues(null);
     competition.setUrl(challenge.getMessageUrl());
     competition.setUuid(String.valueOf(challenge.getId()));
@@ -374,19 +380,13 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
       }
       else {
         Game game = gameMatches.getFirst();
+        //the highscore is only reset once per challenge, when a table is matched for the first time,
+        //and never while a table is played: the competition is not saved then, the next sync applies it.
+        if (!highscoreResetter.applyResetOnce(competition, game, previousGameId)) {
+          return;
+        }
         competition.setGameId(game.getId());
         LOG.info("Applying game \"{}\" for VPin Mania challenge \"{}\"", game.getGameDisplayName(), challenge.getTableName());
-
-        //the highscore is only reset once per challenge, when a table is matched for the first time,
-        //so a table that drops out of the matching and comes back (or a re-match on another table) keeps its scores.
-        //Competitions matched before this flag existed have previousGameId == game id and are only marked as done.
-        if (competition.isHighscoreReset() && !competition.isHighscoreResetDone() && previousGameId != game.getId()) {
-          if (highscoreBackupService.backup(game) != null) {
-            highscoreService.resetHighscore(game);
-            LOG.info("Reset highscore of \"{}\" for VPin Mania challenge \"{}\"", game.getGameDisplayName(), challenge.getTableName());
-          }
-        }
-        competition.setHighscoreResetDone(true);
       }
     }
 
@@ -401,7 +401,7 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
       return tableDetails != null && tableDetails.getStatus() > 0;
     }).collect(Collectors.toList());
 
-    filteredMatches.sort((o1, o2) -> o2.getModified().compareTo(o1.getModified()));
+    filteredMatches.sort(Comparator.comparing(Game::getModified, Comparator.nullsLast(Comparator.reverseOrder())));
     return filteredMatches;
   }
 

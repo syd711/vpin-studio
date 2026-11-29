@@ -16,11 +16,10 @@ import de.mephisto.vpin.server.competitions.CompetitionService;
 import de.mephisto.vpin.server.competitions.wovp.WOVPCompetitionSynchronizer;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
-import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.GameStatusService;
-import de.mephisto.vpin.server.games.TableStatusChangedEvent;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.recorder.ScreenshotService;
@@ -34,9 +33,12 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -45,8 +47,16 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
-public class WovpService implements InitializingBean, PreferenceChangedListener, TableStatusChangeListener {
+public class WovpService implements InitializingBean, PreferenceChangedListener {
   private final static Logger LOG = LoggerFactory.getLogger(WovpService.class);
+
+  private static final Duration SYNC_INTERVAL = Duration.ofMinutes(15);
+
+  @Autowired
+  private ThreadPoolTaskScheduler scheduler;
+
+  @Autowired
+  private GameCachingService gameCachingService;
 
   @Autowired
   private PreferencesService preferencesService;
@@ -162,6 +172,12 @@ public class WovpService implements InitializingBean, PreferenceChangedListener,
       return result;
     }
 
+    if (challenges == null) {
+      SLOG.info("[WOVP simulate=" + simulate + "] " + "Fetching challenges failed.");
+      result.setErrorMessage(ServerMessages.msg("wovp.error.sync_failed"));
+      return result;
+    }
+
     Optional<Challenge> challenge = challenges.getItems().stream().filter(c -> c.getId().equals(competition.get().getUuid())).findFirst();
     if (challenge.isEmpty()) {
       SLOG.info("[WOVP simulate=" + simulate + "] " + "Challenge synchronization failed.");
@@ -217,6 +233,9 @@ public class WovpService implements InitializingBean, PreferenceChangedListener,
       if (anyApiKey != null) {
         Wovp wovp = Wovp.create(anyApiKey);
         Challenges challenges = wovp.getChallenges(true);
+        if (challenges == null) {
+          return Collections.emptyList();
+        }
         Optional<Challenge> first = challenges.getItems().stream().filter(c -> c.getId().equals(uuid)).findFirst();
         if (first.isPresent()) {
           Challenge challenge = first.get();
@@ -324,32 +343,45 @@ public class WovpService implements InitializingBean, PreferenceChangedListener,
     LOG.info("Initialized {}", this.getClass().getSimpleName());
   }
 
+  /**
+   * The initial sync re-matches all tables (forced), afterwards new challenges are picked up periodically.
+   */
   @EventListener(ApplicationReadyEvent.class)
   public void onApplicationReady() {
     new Thread(() -> {
       Thread.currentThread().setName("WOVP Synchronizer");
+      long start = System.currentTimeMillis();
       List<String> apiKeys = wovpSettings.getApiKeys();
       for (String apiKey : apiKeys) {
         validateKey(apiKey);
       }
-      synchronize(false);
-
-      frontendStatusService.addTableStatusChangeListener(this);
+      if (wovpSettings.isEnabled()) {
+        synchronize(true);
+        gameCachingService.clearCache();
+        LOG.info("Initial WOVP sync finished, took {}ms", (System.currentTimeMillis() - start));
+      }
     }).start();
+
+    scheduler.scheduleAtFixedRate(this::runPeriodicSync, Instant.now().plus(SYNC_INTERVAL), SYNC_INTERVAL);
   }
 
-  @Override
-  public void tableLaunched(TableStatusChangedEvent event) {
-    Game game = event.getGame();
-    TableDetails tableDetails = frontendService.getTableDetails(game.getId());
-    String tourneyId = tableDetails.getTourneyId();
-    if (!StringUtils.isEmpty(tourneyId) && tourneyId.contains("vps://")) {
-      Thread.currentThread().setName("WOVP Synchronizer");
-      List<String> apiKeys = wovpSettings.getApiKeys();
-      for (String apiKey : apiKeys) {
-        validateKey(apiKey);
+  /**
+   * Picks up challenges that have been replaced by new ones. Never runs while a table is played,
+   * since the sync may reset highscores and patch or re-tag tables.
+   */
+  private void runPeriodicSync() {
+    try {
+      if (!wovpSettings.isEnabled()) {
+        return;
       }
-      synchronize(true);
+      if (SystemService.isPinballEmulatorRunning()) {
+        LOG.info("Skipped periodic WOVP sync, an emulator is running.");
+        return;
+      }
+      synchronize(false);
+    }
+    catch (Exception e) {
+      LOG.error("Periodic WOVP sync failed: {}", e.getMessage(), e);
     }
   }
 }

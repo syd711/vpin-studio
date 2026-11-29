@@ -48,7 +48,8 @@ public class CompetitionChangeListenerImpl extends DefaultCompetitionChangeListe
       game = gameService.getGameByVpsTable(competition.getVpsTableId(), competition.getVpsTableVersionId());
     }
 
-    if (game != null) {
+    //the wheel has a single badge, keep it if another active competition of the table still uses it
+    if (game != null && !competitionService.isWheelBadgeClaimed(game, competition.getId())) {
       frontendStatusService.deAugmentWheel(game);
     }
   }
@@ -64,7 +65,7 @@ public class CompetitionChangeListenerImpl extends DefaultCompetitionChangeListe
       if (setBadge && !wheelAugmented) {
         frontendStatusService.augmentWheel(game, competition.getBadge());
       }
-      else if (!setBadge && wheelAugmented) {
+      else if (!setBadge && wheelAugmented && !competitionService.isWheelBadgeClaimed(game, competition.getId())) {
         frontendStatusService.deAugmentWheel(game);
       }
     }

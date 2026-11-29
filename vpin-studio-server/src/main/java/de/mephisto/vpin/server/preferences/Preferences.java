@@ -117,6 +117,16 @@ public class Preferences {
     this.mcpSettings = mcpSettings;
   }
 
+  private String iScoredResetState;
+
+  public String getIScoredResetState() {
+    return iScoredResetState;
+  }
+
+  public void setIScoredResetState(String iScoredResetState) {
+    this.iScoredResetState = iScoredResetState;
+  }
+
   private String discordClientSettings;
 
   @Column(length = 1024)

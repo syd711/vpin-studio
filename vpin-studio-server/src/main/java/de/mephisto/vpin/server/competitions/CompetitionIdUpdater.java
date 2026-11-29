@@ -81,6 +81,11 @@ public class CompetitionIdUpdater implements CompetitionChangeListener, Initiali
 
   @Override
   public void competitionChanged(@NonNull Competition competition) {
+    //finished competitions must not get their id back, iScored subscriptions are not bound to a single game id
+    if (!StringUtils.isEmpty(competition.getWinnerInitials()) || competition.getGameId() <= 0
+        || CompetitionType.ISCORED.name().equals(competition.getType())) {
+      return;
+    }
     TableDetails tableDetails = gameMediaService.getTableDetails(competition.getGameId());
     if (tableDetails != null) {
       setTourneyId(competition, tableDetails, competition.getGameId());
@@ -117,6 +122,9 @@ public class CompetitionIdUpdater implements CompetitionChangeListener, Initiali
   }
 
   public void unsetTourneyId(@Nullable TableDetails tableDetails, @NonNull CompetitionType competitionType, int gameId) {
+    if (tableDetails == null || tableDetails.getTourneyId() == null) {
+      return;
+    }
     String tournamentId = tableDetails.getTourneyId();
     String[] split = tournamentId.split(",");
     List<String> updated = new ArrayList<>();
@@ -188,7 +196,10 @@ public class CompetitionIdUpdater implements CompetitionChangeListener, Initiali
     }
   }
 
-  public boolean isCompeted(TableDetails tableDetails, List<Competition> weeklyCompetitions, boolean isOwner) {
+  public boolean isCompeted(@Nullable TableDetails tableDetails, List<Competition> weeklyCompetitions, boolean isOwner) {
+    if (tableDetails == null) {
+      return false;
+    }
     String tournamentId = tableDetails.getTourneyId();
     if (!StringUtils.isEmpty(tournamentId)) {
       for (Competition competition : weeklyCompetitions) {

@@ -289,8 +289,9 @@ public class HighscoreService implements InitializingBean {
     }
     scoreList.getScores().sort(Comparator.comparing(ScoreSummary::getCreatedAt));
 
+    //sorted ascending by creation date, so the latest version is the last one
     if (!scoreList.getScores().isEmpty()) {
-      scoreList.setLatestScore(scoreList.getScores().getFirst());
+      scoreList.setLatestScore(scoreList.getScores().getLast());
     }
     return scoreList;
   }
@@ -742,7 +743,13 @@ public class HighscoreService implements InitializingBean {
     events.sort((o1, o2) -> Long.compare(o2.getNewScore().getScore(), o1.getNewScore().getScore()));
     for (HighscoreChangeEvent event : events) {
       for (HighscoreChangeListener listener : listeners) {
-        listener.highscoreChanged(event);
+        //a failing listener (e.g. a network error) must not suppress the other listeners
+        try {
+          listener.highscoreChanged(event);
+        }
+        catch (Exception e) {
+          LOG.error("Highscore change listener {} failed: {}", listener.getClass().getSimpleName(), e.getMessage(), e);
+        }
       }
     }
   }
