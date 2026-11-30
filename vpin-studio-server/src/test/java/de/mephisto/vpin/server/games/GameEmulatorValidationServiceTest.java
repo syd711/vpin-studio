@@ -29,6 +29,14 @@ public class GameEmulatorValidationServiceTest {
   private File existingFolder;
   private File missingFolder;
 
+  private void stubGameExt(String gameExt) {
+    GameEmulator real = new GameEmulator();
+    real.setGameExt(gameExt);
+    when(emulator.getGameExt()).thenReturn(gameExt);
+    when(emulator.getGameExtensions()).thenReturn(real.getGameExtensions());
+    when(emulator.isGameFile(any())).thenAnswer(i -> real.isGameFile(i.getArgument(0)));
+  }
+
   @BeforeEach
   void setUp() {
     emulator = mock(GameEmulator.class);
@@ -47,7 +55,7 @@ public class GameEmulatorValidationServiceTest {
     when(emulator.isMameEmulator()).thenReturn(false);
     when(emulator.getType()).thenReturn(EmulatorType.VisualPinball);
     when(emulator.getInstallationDirectory()).thenReturn("");
-    when(emulator.getGameExt()).thenReturn("vpx");
+    stubGameExt("vpx");
     when(emulator.getGamesDirectory()).thenReturn(null);
     when(emulator.getRomDirectory()).thenReturn(null);
     when(emulator.getMediaDirectory()).thenReturn(null);
@@ -65,7 +73,7 @@ public class GameEmulatorValidationServiceTest {
     when(emulator.getType()).thenReturn(EmulatorType.VisualPinball);
     when(emulator.getInstallationDirectory()).thenReturn("C:/VPX");
     when(emulator.getInstallationFolder()).thenReturn(missingFolder);
-    when(emulator.getGameExt()).thenReturn("vpx");
+    stubGameExt("vpx");
     when(emulator.getGamesDirectory()).thenReturn(null);
     when(emulator.getRomDirectory()).thenReturn(null);
     when(emulator.getMediaDirectory()).thenReturn(null);
@@ -86,7 +94,7 @@ public class GameEmulatorValidationServiceTest {
     when(emulator.getInstallationDirectory()).thenReturn("C:/VPX");
     when(emulator.getInstallationFolder()).thenReturn(existingFolder);
     when(emulator.isZaccariaEmulator()).thenReturn(false);
-    when(emulator.getGameExt()).thenReturn("");
+    stubGameExt("");
     when(emulator.getGamesDirectory()).thenReturn(null);
     when(emulator.getRomDirectory()).thenReturn(null);
     when(emulator.getMediaDirectory()).thenReturn(null);
@@ -103,7 +111,7 @@ public class GameEmulatorValidationServiceTest {
     when(emulator.isMameEmulator()).thenReturn(false);
     when(emulator.getType()).thenReturn(EmulatorType.Zaccaria);
     when(emulator.isZaccariaEmulator()).thenReturn(true);
-    when(emulator.getGameExt()).thenReturn("");
+    stubGameExt("");
     when(emulator.getGamesDirectory()).thenReturn(null);
     when(emulator.getRomDirectory()).thenReturn(null);
     when(emulator.getMediaDirectory()).thenReturn(null);
@@ -124,7 +132,7 @@ public class GameEmulatorValidationServiceTest {
     when(emulator.getInstallationDirectory()).thenReturn("C:/VPX");
     when(emulator.getInstallationFolder()).thenReturn(existingFolder);
     when(emulator.isZaccariaEmulator()).thenReturn(false);
-    when(emulator.getGameExt()).thenReturn("vpx");
+    stubGameExt("vpx");
     when(emulator.getGamesDirectory()).thenReturn(null);
     when(emulator.getRomDirectory()).thenReturn("C:/NonExistentROMs");
     when(emulator.getMediaDirectory()).thenReturn(null);
@@ -143,7 +151,7 @@ public class GameEmulatorValidationServiceTest {
     when(emulator.getInstallationDirectory()).thenReturn("C:/VPX");
     when(emulator.getInstallationFolder()).thenReturn(existingFolder);
     when(emulator.isZaccariaEmulator()).thenReturn(false);
-    when(emulator.getGameExt()).thenReturn("vpx");
+    stubGameExt("vpx");
     when(emulator.getGamesDirectory()).thenReturn(null);
     when(emulator.getRomDirectory()).thenReturn("");
     when(emulator.getMediaDirectory()).thenReturn(null);
@@ -164,7 +172,7 @@ public class GameEmulatorValidationServiceTest {
     when(emulator.getInstallationDirectory()).thenReturn("C:/VPX");
     when(emulator.getInstallationFolder()).thenReturn(existingFolder);
     when(emulator.isZaccariaEmulator()).thenReturn(false);
-    when(emulator.getGameExt()).thenReturn("vpx");
+    stubGameExt("vpx");
     when(emulator.getGamesDirectory()).thenReturn(null);
     when(emulator.getRomDirectory()).thenReturn(null);
     when(emulator.getMediaDirectory()).thenReturn("C:/NonExistentMedia");
@@ -199,7 +207,7 @@ public class GameEmulatorValidationServiceTest {
     when(emulator.isMameEmulator()).thenReturn(false);
     when(emulator.getType()).thenReturn(EmulatorType.ZenFX);
     when(emulator.isZaccariaEmulator()).thenReturn(false);
-    when(emulator.getGameExt()).thenReturn("pxp");
+    stubGameExt("pxp");
     when(emulator.getGamesDirectory()).thenReturn(null);
     when(emulator.getRomDirectory()).thenReturn(null);
     when(emulator.getMediaDirectory()).thenReturn(null);
