@@ -182,6 +182,10 @@ public class PositionResizer {
   }
 
   public void addToPane(Pane pane) {
+    // positioned absolutely: the box (and the halo of its outline) must never count in the size of the pane,
+    // otherwise a box spanning the full width grows the pane, the layout changes and the box gets unloaded again
+    srFill.setManaged(false);
+    overlay.setManaged(false);
     pane.getChildren().add(srFill);
     pane.getChildren().add(overlay);
     pane.addEventFilter(MouseEvent.MOUSE_PRESSED, eventHandler);

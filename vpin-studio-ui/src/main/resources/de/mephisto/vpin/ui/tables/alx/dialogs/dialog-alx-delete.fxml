@@ -78,7 +78,7 @@
                         <Font name="System Bold" size="14.0" />
                      </font>
                      <BorderPane.margin>
-                        <Insets />
+                        <Insets top="12.0" />
                      </BorderPane.margin>
                   </CheckBox>
                </bottom>

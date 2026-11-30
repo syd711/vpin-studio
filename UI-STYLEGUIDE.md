@@ -134,7 +134,7 @@ and 30px height, so always set the class. `sm-button` on a MenuButton / SplitMen
 | `sm-button, sm-button-icon, sm-stop-button` | `#AA2222` fill (red), `#DD3333` border, white `mdi2s-stop` icon, same size as the play button | Stops / kills a running process or job; the counterpart of the green play button. Not for deletes (`sm-danger-button`) |
 | `sm-button, link-component` | `#3399FF` fill (blue), white text and icon | Opens a **website or file** (ini editor), files use icon `mdi2c-card-text-outline` |
 | `sm-alert-button` / `sm-alert-close` | transparent with red border | Only inside `sm-alert` |
-| `sm-filter-pill` (ToggleButton) | round, 14px, faint `#FFFFFF0A` outline; hover `-c-button`, selected = `-c-button-hover` fill + border, bold white label | Status filters above a list (built with `FilterPills`: dot + label + `#9A9A9A` count), option toggles |
+| `sm-filter-pill` (ToggleButton) | round, 14px, `-c-muted` text in a `-c-button-hover-border` outline; hover `-c-button-hover` fill + `-c-border` outline, white; keyboard focus = `-c-border-strong` outline only; selected = `-c-info-border` fill + `-c-info` outline, white (FilterPills label bold) | Status filters above a list (built with `FilterPills`: dot + label + `#9A9A9A` count), option toggles |
 | `sm-chip` | round `#222222` with border, 12px | Small clickable tags (e.g. screen shortcuts) |
 | `sm-link` (Hyperlink) | `#7FB2FF`, underline on hover | External links, with `mdi2o-open-in-new` 14px icon |
 | `sm-section-header` | transparent, hand cursor | Show / hide toggle of a section inside a card (chevron + `sm-text` + `sm-small` state); whole collapsible panels use the common look of section 6 |

@@ -133,7 +133,7 @@ public class LayerSubEditorPositionController {
       IntegerSpinnerValueFactory factory = (IntegerSpinnerValueFactory) spinner.getValueFactory();
 
       double percent = (double) PropertyUtils.getProperty(cardTemplate, property);
-      int val = (int) (percent * size);
+      int val = (int) Math.round(percent * size);
 
       if (!factory.maxProperty().isBound()) {
         factory.maxProperty().set(size);

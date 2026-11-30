@@ -29,14 +29,18 @@
     -fx-opacity: 0.6;
 }
 
+/* vertical padding 4 (modena: 0.333em = 4.67px): at 30px height and 14px font more would cut off descenders ("g"),
+   same as the sm-button padding in stylesheet-button.css */
 .combo-box > .list-cell,
 .combo-box > .list-cell:hover {
     -fx-text-fill: -c-white;
     -fx-background-color: transparent;
+    -fx-padding: 4 8 4 8;
 }
 
 .color-picker > .color-picker-label {
     -fx-text-fill: -c-white;
+    -fx-padding: 4 8 4 8;
 }
 
 /* the editor of an editable combo box / date picker: the combo box draws the box */
@@ -44,6 +48,7 @@
 .combo-box-base > .text-field:focused {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
+    -fx-padding: 4 8 4 8;
 }
 
 .combo-box-base > .arrow-button,

@@ -97,7 +97,7 @@ public class PinballXTableParser extends DefaultHandler {
   }
 
   protected void doPreParsing(TableDetails detail, GameEmulator emu, String name) {
-    String gameFileName =  name + "." + emu.getGameExt();
+    String gameFileName =  name + "." + emu.getPrimaryGameExt();
     detail.setGameFileName(gameFileName);
     detail.setGameName(name);
     detail.setEmulatorId(emu.getId());
@@ -252,7 +252,7 @@ public class PinballXTableParser extends DefaultHandler {
         TableDetails detail = mapTableDetails.get(PinballXConnector.compose(emu.getId(), entry.getFilename()));
         if (detail!=null) {
           // <game name= /> stores the filename without extension 
-          String gameFileName =Strings.CI.removeEnd(entry.getFilename(), "." + emu.getGameExt());
+          String gameFileName =Strings.CI.removeEnd(entry.getFilename(), "." + emu.getPrimaryGameExt());
           writer.append("  <game name=\"").append(escapeXml(gameFileName)).append("\">\n");
 
           appendDescription(writer, detail);

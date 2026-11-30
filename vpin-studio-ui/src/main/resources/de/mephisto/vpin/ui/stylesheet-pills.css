@@ -67,13 +67,14 @@
 }
 
 /* filter pill: a rounded ToggleButton above a list, built with FilterPills (optional status dot, label, muted count),
-   also used text-only for option toggles; unselected = faint outline, selected = button-hover fill */
+   also used text-only for option toggles; unselected = muted text in a button outline, selected = info-tinted fill
+   with an -c-info outline (the selection color, like a selected row), so on / off reads at a glance on a tile */
 .sm-filter-pill {
     -fx-font-size: 14px;
-    -fx-text-fill: -c-text-secondary;
+    -fx-text-fill: -c-muted;
     -fx-background-color: transparent;
     -fx-background-radius: 15;
-    -fx-border-color: -c-pill-border;
+    -fx-border-color: -c-button-hover-border;
     -fx-border-radius: 15;
     -fx-padding: 3 12 3 12;
     -fx-graphic-text-gap: 6;
@@ -82,7 +83,7 @@
 
 .sm-filter-pill .sm-filter-pill-label {
     -fx-font-size: 14px;
-    -fx-text-fill: -c-text-secondary;
+    -fx-text-fill: -c-muted;
 }
 
 .sm-filter-pill .sm-filter-pill-count {
@@ -90,11 +91,15 @@
     -fx-text-fill: -c-subtle;
 }
 
-.toggle-button.sm-filter-pill:hover,
-.toggle-button.sm-filter-pill:focused {
+.toggle-button.sm-filter-pill:hover {
     -fx-text-fill: -c-white;
-    -fx-background-color: -c-button;
-    -fx-border-color: -c-pill-border;
+    -fx-background-color: -c-button-hover;
+    -fx-border-color: -c-border;
+}
+
+/* keyboard focus on an unselected pill: stronger outline only, it must not look selected */
+.toggle-button.sm-filter-pill:focused {
+    -fx-border-color: -c-border-strong;
 }
 
 .toggle-button.sm-filter-pill:hover .sm-filter-pill-label {
@@ -105,8 +110,8 @@
 .toggle-button.sm-filter-pill:selected:hover,
 .toggle-button.sm-filter-pill:selected:focused {
     -fx-text-fill: -c-white;
-    -fx-background-color: -c-button-hover;
-    -fx-border-color: -c-button-hover-border;
+    -fx-background-color: -c-info-border;
+    -fx-border-color: -c-info;
 }
 
 .toggle-button.sm-filter-pill:selected .sm-filter-pill-label {

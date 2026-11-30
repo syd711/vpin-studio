@@ -191,8 +191,17 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
    */
   public Game getGameByBaseFilename(int emulatorId, String filename) {
     GameEmulator emu = emulatorService.getGameEmulator(emulatorId);
-    String gameFilename = filename + "." + emu.getGameExt();
-    return getGameByFilename(emulatorId, gameFilename);
+    if (emu == null) {
+      return null;
+    }
+    // the frontend may define several extensions, e.g. "vpx,bat"
+    for (String ext : emu.getGameExtensions()) {
+      Game game = getGameByFilename(emulatorId, filename + "." + ext);
+      if (game != null) {
+        return game;
+      }
+    }
+    return null;
   }
 
   public List<Game> getGamesByEmulator(int emulatorId) {

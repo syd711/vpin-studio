@@ -1132,10 +1132,11 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       dragBox.setZoomX(zoomX);
       dragBox.setZoomY(zoomY);
 
-      dragBox.setWidth((int) (layer.getWidth() / zoomX));
-      dragBox.setHeight((int) (layer.getHeight() / zoomY));
-      dragBox.setX((int) (layer.getLocX() / zoomX));
-      dragBox.setY((int) (layer.getLocY() / zoomY));
+      // rounded, a truncation (666.9999 -> 666) would move the layer by one pixel on every selection
+      dragBox.setWidth((int) Math.round(layer.getWidth() / zoomX));
+      dragBox.setHeight((int) Math.round(layer.getHeight() / zoomY));
+      dragBox.setX((int) Math.round(layer.getLocX() / zoomX));
+      dragBox.setY((int) Math.round(layer.getLocY() / zoomY));
 
       // call this once width and height have been set
       dragBox.setBounds(0, 0, (int) WIDTH, (int) HEIGHT);

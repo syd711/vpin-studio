@@ -61,7 +61,7 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
     if (isValidationEnabled(directb2s, CODE_NO_GAME) && !emulator.isZenEmulator()) {
       String mainBaseName = FileUtils.baseUniqueFile(directb2s.getFilename());
       // the table named like the backglass, or for a backglass named after its folder (VPX 10.8.1), a table of that folder
-      boolean gameAvailable = !BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), mainBaseName, emulator.getGameExt()).isEmpty();
+      boolean gameAvailable = !BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), mainBaseName, emulator.getGameExtensions()).isEmpty();
       if (!gameAvailable) {
         result.add(ValidationStateFactory.create(CODE_NO_GAME));
         if (findFirst) {

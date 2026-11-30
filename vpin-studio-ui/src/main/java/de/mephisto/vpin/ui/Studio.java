@@ -113,7 +113,7 @@ public class Studio extends Application {
   public static HostServices hostServices;
 
   private static ServerSocket ss;
-  private static final double SPLASH_CORNER_RADIUS = 12;
+  private static final double SPLASH_CORNER_RADIUS = 6;
   private static Stage splash;
   private static SplashScreenController splashController;
 

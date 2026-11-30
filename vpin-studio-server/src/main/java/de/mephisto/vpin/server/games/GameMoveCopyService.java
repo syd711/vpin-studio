@@ -453,8 +453,8 @@ public class GameMoveCopyService {
         return;
       }
 
-      String gameExt = StringUtils.defaultIfEmpty(emulator.getGameExt(), "vpx");
-      File[] otherTables = tableFolder.listFiles((dir, name) -> FilenameUtils.isExtension(name.toLowerCase(), gameExt.toLowerCase()));
+      boolean noExt = emulator.getGameExtensions().isEmpty();
+      File[] otherTables = tableFolder.listFiles((dir, name) -> noExt ? FilenameUtils.isExtension(name.toLowerCase(), "vpx") : emulator.isGameFile(name));
       if (otherTables != null && otherTables.length > 0) {
         LOG.info("Kept table folder \"{}\", it still contains {} table file(s)", tableFolder.getAbsolutePath(), otherTables.length);
         return;

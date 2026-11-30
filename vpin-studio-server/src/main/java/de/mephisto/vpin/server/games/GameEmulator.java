@@ -5,6 +5,7 @@ import de.mephisto.vpin.connectors.vps.model.VpsFeatures;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.validation.ValidationState;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -53,6 +54,7 @@ public class GameEmulator {
   private String exeName;
   private String exeParameters;
   private String gameExt;
+  private List<String> gameExtensions = new ArrayList<>();
 
   private GameEmulatorScript launchScript = new GameEmulatorScript();
   private GameEmulatorScript exitScript = new GameEmulatorScript();
@@ -139,26 +141,57 @@ public class GameEmulator {
     this.exeParameters = exeParameters;
   }
 
+  /**
+   * The raw frontend value is kept as is, so that saving the emulator does not change the frontend setting.
+   * Popper allows a list here (e.g. "vpx,bat"); file name lookups must use {@link #getGameExtensions()}.
+   */
   public void setGameExt(String gameExt) {
-    this.gameExt = normalizeGameExt(gameExt);
+    this.gameExt = gameExt;
+    this.gameExtensions = parseGameExtensions(gameExt);
   }
 
   /**
-   * The frontend value is used as is by the callers ("name." + ext), so it is cleaned up once here:
-   * " .vpx " becomes "vpx", and of a list like "vpx,vpt" only the first entry is used.
+   * All extensions of the frontend value, cleaned up: " .vpx " becomes "vpx", "vpx,bat" becomes [vpx, bat].
    */
-  @Nullable
-  static String normalizeGameExt(@Nullable String gameExt) {
+  @JsonIgnore
+  @NonNull
+  public List<String> getGameExtensions() {
+    return gameExtensions;
+  }
+
+  /**
+   * The first extension of the frontend value, or an empty string.
+   */
+  @JsonIgnore
+  @NonNull
+  public String getPrimaryGameExt() {
+    return gameExtensions.isEmpty() ? "" : gameExtensions.getFirst();
+  }
+
+  /**
+   * True if the file name ends with one of the game extensions (case-insensitive).
+   */
+  public boolean isGameFile(@Nullable String fileName) {
+    if (fileName == null) {
+      return false;
+    }
+    String ext = FilenameUtils.getExtension(fileName);
+    return gameExtensions.stream().anyMatch(e -> e.equalsIgnoreCase(ext));
+  }
+
+  @NonNull
+  static List<String> parseGameExtensions(@Nullable String gameExt) {
+    List<String> result = new ArrayList<>();
     if (gameExt == null) {
-      return null;
+      return result;
     }
     for (String part : gameExt.split("[,;|\\s]+")) {
       String ext = StringUtils.stripStart(part.trim(), ".*").trim();
-      if (!ext.isEmpty()) {
-        return ext;
+      if (!ext.isEmpty() && result.stream().noneMatch(ext::equalsIgnoreCase)) {
+        result.add(ext);
       }
     }
-    return "";
+    return result;
   }
 
   public EmulatorType getType() {

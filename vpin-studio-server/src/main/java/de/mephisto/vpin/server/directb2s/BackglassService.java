@@ -788,16 +788,15 @@ public class BackglassService implements InitializingBean {
   }
 
   private void addGameInfo(DirectB2S currentDirectB2S, GameEmulator gameEmulator, String mainBaseName) {
-    String gameFilename = mainBaseName + "." + gameEmulator.getGameExt();
     if (gameEmulator.isZenEmulator()) {
       Game g = frontendService.getGameByDisplayName(gameEmulator.getId(), mainBaseName);
       currentDirectB2S.setGameId(g != null ? g.getId() : -1);
     }
     else {
-      Game g = frontendService.getGameByFilename(gameEmulator.getId(), gameFilename);
+      Game g = frontendService.getGameByBaseFilename(gameEmulator.getId(), mainBaseName);
       if (g == null) {
         // VPX 10.8.1: backglass named after the folder of the table
-        List<String> gameFileNames = BackglassNamingHelper.findGameFileNames(gameEmulator.getGamesDirectory(), mainBaseName, gameEmulator.getGameExt());
+        List<String> gameFileNames = BackglassNamingHelper.findGameFileNames(gameEmulator.getGamesDirectory(), mainBaseName, gameEmulator.getGameExtensions());
         if (gameFileNames.size() == 1) {
           g = frontendService.getGameByFilename(gameEmulator.getId(), gameFileNames.getFirst());
         }
@@ -982,7 +981,7 @@ public class BackglassService implements InitializingBean {
     File resFile = new File(folder, baseName + ".res");
     File newResFile = new File(folder, newBaseName + ".res");
     boolean tableExists = !emulator.isZenEmulator()
-        && !BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), baseName, emulator.getGameExt()).isEmpty();
+        && !BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), baseName, emulator.getGameExtensions()).isEmpty();
     if (resFile.exists() && !tableExists && (caseOnly || !newResFile.exists())) {
       if (resFile.renameTo(newResFile)) {
         LOG.info("Renamed \"{}\" to \"{}\"", resFile, newResFile);

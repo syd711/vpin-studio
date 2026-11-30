@@ -52,16 +52,16 @@
                               <Label text="%tables.tables.backglasses" />
                            </children>
                         </HBox>
-                        <HBox fx:id="vpsTablesBtn" alignment="CENTER_LEFT" onMousePressed="#onVpsTablesClick" spacing="12.0" styleClass="nav-item">
-                           <children>
-                              <FontIcon iconLiteral="mdi2d-database-search-outline" iconSize="18" />
-                              <Label text="%tables.tables.vps_tables" />
-                           </children>
-                        </HBox>
                          <HBox fx:id="emulatorsBtn" alignment="CENTER_LEFT" onMousePressed="#onEmulatorsClick" spacing="12.0" styleClass="nav-item">
                              <children>
                                  <FontIcon iconLiteral="mdi2c-controller" iconSize="18" />
                                  <Label text="%components.components.emulators" />
+                             </children>
+                         </HBox>
+                         <HBox fx:id="vpsTablesBtn" alignment="CENTER_LEFT" onMousePressed="#onVpsTablesClick" spacing="12.0" styleClass="nav-item">
+                             <children>
+                                 <FontIcon iconLiteral="mdi2d-database-search-outline" iconSize="18" />
+                                 <Label text="%tables.tables.vps_tables" />
                              </children>
                          </HBox>
                         <HBox fx:id="statisticsBtn" alignment="CENTER_LEFT" onMousePressed="#onStatisticsClick" spacing="12.0" styleClass="nav-item">

@@ -81,19 +81,21 @@ public class BackglassNamingHelper {
    *   that do not have a backglass of their own</li>
    * </ul>
    */
-  public static List<String> findGameFileNames(@Nullable String gamesDirectory, @NonNull String relativeBaseName, @NonNull String gameExt) {
+  public static List<String> findGameFileNames(@Nullable String gamesDirectory, @NonNull String relativeBaseName, @NonNull List<String> gameExtensions) {
     List<String> result = new ArrayList<>();
-    String direct = relativeBaseName + "." + gameExt;
-    if (new File(gamesDirectory, direct).exists()) {
-      result.add(direct);
-      return result;
+    for (String gameExt : gameExtensions) {
+      String direct = relativeBaseName + "." + gameExt;
+      if (new File(gamesDirectory, direct).exists()) {
+        result.add(direct);
+        return result;
+      }
     }
 
     File base = new File(gamesDirectory, relativeBaseName);
     File folder = base.getParentFile();
     String relativeFolder = FilenameUtils.getPath(relativeBaseName);
     if (folder != null && !relativeFolder.isEmpty() && folder.getName().equalsIgnoreCase(base.getName())) {
-      File[] tables = folder.listFiles(f -> f.isFile() && FilenameUtils.isExtension(f.getName().toLowerCase(), gameExt.toLowerCase()));
+      File[] tables = folder.listFiles(f -> f.isFile() && gameExtensions.stream().anyMatch(ext -> FilenameUtils.isExtension(f.getName().toLowerCase(), ext.toLowerCase())));
       if (tables != null) {
         for (File table : tables) {
           if (findExistingBackglassFileName(folder, FilenameUtils.getBaseName(table.getName())) == null) {

@@ -385,7 +385,7 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
       // VPX 10.8.1: backglass named after the folder of the table
       GameEmulator emulator = emulatorService.getGameEmulator(emuId);
       if (emulator != null && emulator.isVpxEmulator()) {
-        List<String> gameFileNames = BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), basefileName, emulator.getGameExt());
+        List<String> gameFileNames = BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), basefileName, emulator.getGameExtensions());
         if (gameFileNames.size() == 1) {
           game = getGameByFilename(emuId, gameFileNames.getFirst());
         }
@@ -416,8 +416,8 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     else if (emulator.isFpEmulator()) {
       files.addAll(FileUtils.listFiles(gamesFolder, new String[]{"fpt"}, true));
     }
-    else if (!StringUtils.isEmpty(emulator.getGameExt())) {
-      files.addAll(FileUtils.listFiles(gamesFolder, new String[]{emulator.getGameExt()}, true));
+    else if (!emulator.getGameExtensions().isEmpty()) {
+      files.addAll(FileUtils.listFiles(gamesFolder, emulator.getGameExtensions().toArray(new String[0]), true));
     }
 
     List<Game> games = frontendService.getGamesByEmulator(emulator.getId());
