@@ -212,7 +212,8 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
       BufferedImage bufferedImage = doGenerateCardImage(game, summary, template);
       if (bufferedImage != null) {
         File highscoreCard = getCardFile(game, screenName);
-        if (cardSettings.isBackupAsset()) {
+        // the original wheel is always kept: it is the wheel icon input of the next generation (see getWheelImage)
+        if (wheelTemplate || cardSettings.isBackupAsset()) {
           //Prepend cards and Backup existing asset
           highscoreCard = ImageUtil.backupPNGByMarker(highscoreCard, CARD_MARKER);
         }

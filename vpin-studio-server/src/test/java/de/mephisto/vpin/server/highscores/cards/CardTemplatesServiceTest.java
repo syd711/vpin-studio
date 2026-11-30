@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.highscores.cards;
 
 import de.mephisto.vpin.restclient.cards.CardTemplate;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
+import de.mephisto.vpin.restclient.cards.CardTemplateVersionException;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -124,12 +126,7 @@ public class CardTemplatesServiceTest {
 
   // ---- createFromJson ----
 
-  @Test
-  void createFromJson_tableDesign_isImportedAsTemplateOfTheGivenType() throws Exception {
-    CardTemplate exported = new CardTemplate();
-    exported.setId(5L);
-    exported.setParentId(2L);
-    exported.setTemplateType(CardTemplateType.HIGSCORE_CARD);
+  private void mockSave() {
     TemplateMapping[] saved = {null};
     when(templateMappingRepository.saveAndFlush(any())).thenAnswer(inv -> {
       TemplateMapping m = inv.getArgument(0);
@@ -138,14 +135,33 @@ public class CardTemplatesServiceTest {
       return m;
     });
     when(templateMappingRepository.findById(9L)).thenAnswer(inv -> Optional.of(saved[0]));
+  }
+
+  @Test
+  void createFromJson_tableDesign_isImportedAsTemplateKeepingTheTypeOfTheFile() throws Exception {
+    CardTemplate exported = new CardTemplate();
+    exported.setId(5L);
+    exported.setParentId(2L);
+    exported.setTemplateType(CardTemplateType.HIGSCORE_CARD);
+    mockSave();
 
     CardTemplate imported = service.createFromJson("Imported", exported.toJson(), CardTemplateType.WHEEL);
 
     assertThat(imported).isNotNull();
     assertThat(imported.isTemplate()).isTrue();
     assertThat(imported.getName()).isEqualTo("Imported");
-    assertThat(imported.getTemplateType()).isEqualTo(CardTemplateType.WHEEL);
+    assertThat(imported.getTemplateType()).isEqualTo(CardTemplateType.HIGSCORE_CARD);
     assertThat(imported.getVersion()).isEqualTo(CardTemplatesService.CURRENT_VERSION);
+  }
+
+  @Test
+  void createFromJson_newerVersion_isRejected() {
+    CardTemplate exported = new CardTemplate();
+    exported.setVersion(CardTemplatesService.CURRENT_VERSION + 1);
+
+    assertThatThrownBy(() -> service.createFromJson("Imported", exported.toJson(), CardTemplateType.HIGSCORE_CARD))
+        .isInstanceOf(CardTemplateVersionException.class);
+    verify(templateMappingRepository, never()).saveAndFlush(any());
   }
 
   // ---- assignTemplate ----

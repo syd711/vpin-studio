@@ -3,6 +3,9 @@ package de.mephisto.vpin.server.highscores.cards;
 import de.mephisto.vpin.restclient.JsonArg;
 import de.mephisto.vpin.restclient.cards.CardTemplate;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
+import de.mephisto.vpin.restclient.cards.CardTemplateVersionException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -55,6 +58,11 @@ public class CardTemplatesResource {
       return null;
     }
     String json = new String(file.getBytes(), java.nio.charset.StandardCharsets.UTF_8);
-    return cardTemplatesService.createFromJson(templateName, json, templateType);
+    try {
+      return cardTemplatesService.createFromJson(templateName, json, templateType);
+    }
+    catch (CardTemplateVersionException e) {
+      throw new ResponseStatusException(HttpStatus.valueOf(CardTemplateVersionException.HTTP_STATUS), e.getMessage());
+    }
   }
 }

@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.highscores.cards;
 
 import de.mephisto.vpin.restclient.cards.CardTemplate;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
+import de.mephisto.vpin.restclient.cards.CardTemplateVersionException;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -69,19 +70,36 @@ public class CardTemplatesService {
 
   /**
    * Creates a new template from an exported template file.
-   * The imported template is always a template (an exported table design would become an invisible orphan otherwise)
-   * of the given type, i.e. of the designer tab the import was started from.
+   * The imported template is always a template (an exported table design would become an invisible orphan otherwise).
+   * It keeps the type of the file, the given type (of the designer tab the import was started from) is only used
+   * when the file has none.
+   *
+   * @throws CardTemplateVersionException when the template has been created with a newer VPin Studio version
    */
   @Nullable
-  public synchronized CardTemplate createFromJson(String templateName, String json, @Nullable CardTemplateType templateType) {
+  public synchronized CardTemplate createFromJson(String templateName, String json, @Nullable CardTemplateType templateType) throws CardTemplateVersionException {
     TemplateMapping m = new TemplateMapping();
+    CardTemplate template;
     try {
-      CardTemplate template = CardTemplate.fromJson(CardTemplate.class, json);
+      template = CardTemplate.fromJson(CardTemplate.class, json);
+    }
+    catch (Exception e) {
+      LOG.error("Cannot create form json", e);
+      return null;
+    }
+
+    Integer version = template.getVersion();
+    if (version != null && version > CURRENT_VERSION) {
+      throw new CardTemplateVersionException("The card template has been created with a newer version (" + version
+          + ") of VPin Studio, the current version supports version " + CURRENT_VERSION + ".");
+    }
+
+    try {
       template.setId(null);
       template.setParentId(null);
       template.setName(templateName);
-      if (templateType != null) {
-        template.setTemplateType(templateType);
+      if (template.getTemplateType() == null) {
+        template.setTemplateType(templateType != null ? templateType : CardTemplateType.HIGSCORE_CARD);
       }
       checkVersion(template);
       m.setCardTemplate(template);
@@ -95,13 +113,9 @@ public class CardTemplatesService {
   }
 
   /**
-   * Migrates templates of older versions, templates of newer Studio versions are used as they are.
+   * Migrates templates of older versions, templates of newer Studio versions are rejected before.
    */
   private void checkVersion(CardTemplate template) {
-    Integer version = template.getVersion();
-    if (version != null && version > CURRENT_VERSION) {
-      LOG.warn("Card template \"{}\" has been created with a newer version ({}), unknown settings are ignored.", template.getName(), version);
-    }
     // no incompatible changes so far, version 1 and 2 templates can be used as they are
     template.setVersion(CURRENT_VERSION);
   }

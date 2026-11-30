@@ -3,6 +3,7 @@ package de.mephisto.vpin.ui.cards.panels;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.cards.CardTemplate;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
+import de.mephisto.vpin.restclient.cards.CardTemplateVersionException;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.ui.util.UploadProgressModel;
@@ -35,6 +36,12 @@ public class DialogTemplateEditorUploadProgressModel extends UploadProgressModel
       else {
         progressResultModel.addError();
       }
+    }
+    catch (CardTemplateVersionException e) {
+      progressResultModel.addError();
+      Platform.runLater(() -> {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.cards_template_newer_version"));
+      });
     }
     catch (Exception e) {
       LOG.error("template upload failed: " + e.getMessage(), e);

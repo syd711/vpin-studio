@@ -367,6 +367,11 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
   }
 
   public void doOnCreate(CardTemplate newTemplate) {
+    // an imported template keeps the type of its file, so it may belong to another tab
+    Tab templateTab = templateTypeToTab(newTemplate.getTemplateType());
+    if (templateTab != null && templateTab != tabPane.getSelectionModel().getSelectedItem()) {
+      tabPane.getSelectionModel().select(templateTab);
+    }
     refreshTemplates(newTemplate);
     selectTemplateInCombo(newTemplate);
     // a table design of the table is replaced by the new template which is based on it, so no confirmation here
@@ -446,8 +451,13 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
     }
   }
 
+  /**
+   * Applies the font to all templates of the selected tab. Table designs are not changed: they get the font of
+   * their template when the layer is locked in the template, otherwise they keep their own font.
+   */
   public void applyFontOnAllTemplates(Consumer<CardTemplate> font) {
-    List<CardTemplate> items = client.getHighscoreCardTemplatesClient().getTemplates(getSelectedTemplateType());
+    List<CardTemplate> items = client.getHighscoreCardTemplatesClient().getTemplates(getSelectedTemplateType())
+        .stream().filter(CardTemplate::isTemplate).collect(Collectors.toList());
     for (CardTemplate item : items) {
       font.accept(item);
     }
@@ -927,6 +937,18 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
         tab == instructionCardsTab ? CardTemplateType.INSTRUCTIONS_CARD :
             tab == wheelsTab ? CardTemplateType.WHEEL :
                 null;
+  }
+
+  @Nullable
+  private Tab templateTypeToTab(@Nullable CardTemplateType templateType) {
+    if (templateType == null) {
+      return null;
+    }
+    return switch (templateType) {
+      case HIGSCORE_CARD -> highscoreCardsTab;
+      case INSTRUCTIONS_CARD -> instructionCardsTab;
+      case WHEEL -> wheelsTab;
+    };
   }
 
   private void initBindings() {

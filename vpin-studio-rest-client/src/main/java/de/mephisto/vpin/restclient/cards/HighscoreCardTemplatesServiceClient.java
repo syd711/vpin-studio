@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -148,6 +149,14 @@ public class HighscoreCardTemplatesServiceClient extends VPinStudioClientService
       finalizeUpload(upload);
       clearCache();
       return ret.getBody();
+    }
+    catch (HttpStatusCodeException e) {
+      if (e.getStatusCode().value() == CardTemplateVersionException.HTTP_STATUS) {
+        LOG.warn("Upload of card template \"{}\" rejected: {}", templateName, e.getMessage());
+        throw new CardTemplateVersionException(e.getMessage());
+      }
+      LOG.error("Upload failed: " + e.getMessage(), e);
+      throw e;
     }
     catch (Exception e) {
       LOG.error("Upload failed: " + e.getMessage(), e);
