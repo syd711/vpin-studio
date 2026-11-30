@@ -138,8 +138,6 @@
     -c-folder-border: #E0AD4D;
     -c-cyan: #00C4EC;
     -c-teal: #008080;
-    -c-wol: #B2DFEE;                        /* wake on LAN button */
-    -c-wol-hover: #80C7D7;
     -c-selection-handle: #00FF00;           /* drag handles of position selections */
     -c-drag-area: #00E5FF;                  /* drag boxes of position editors (DMD position, card designer) */
     -c-on-drag-area: #06232A;               /* text on -c-drag-area */
@@ -167,12 +165,20 @@
     -c-chart-magenta: #C64BE8;
     -c-chart-gray: #444444;
 
-    /* Script editor syntax highlighting */
-    -c-syntax-keyword: #800080;
-    -c-syntax-paren: #B22222;
-    -c-syntax-bracket: #006400;
-    -c-syntax-string: #0000FF;
-    -c-editor-caret-line: #E2E9EC;
+    /* Text editor (richtext.css): dedicated syntax palette for the dark -c-inset editor background */
+    -c-syntax-keyword: #6FA8FF;
+    -c-syntax-paren: #E0E0E0;
+    -c-syntax-string: #E3A27A;
+    -c-syntax-comment: #7FA66B;
+    -c-syntax-number: #B5CEA8;
+    -c-syntax-section: #E8C26A;
+    -c-syntax-key: #9CDCFE;
+    -c-syntax-tag: #6FA8FF;
+    -c-syntax-attribute: #9CDCFE;
+    -c-syntax-label: #DCDCAA;
+    -c-syntax-variable: #C792EA;
+    -c-editor-caret-line: #FFFFFF0A;
+    -c-editor-selection: #264F78;
 
     /* Aliases */
     -c-row-selected: -c-info-border;

@@ -130,7 +130,6 @@
     </right>
     <stylesheets>
         <URL value="@../stylesheet.css" />
-        <URL value="@../richtext.css" />
     </stylesheets>
    <padding>
       <Insets bottom="12.0" />

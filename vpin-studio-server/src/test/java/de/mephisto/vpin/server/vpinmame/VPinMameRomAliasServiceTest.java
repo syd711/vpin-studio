@@ -102,7 +102,7 @@ public class VPinMameRomAliasServiceTest {
     var monitoredFile = service.loadAliasFile(emulator);
 
     assertNotNull(monitoredFile);
-    assertNull(monitoredFile.getContent()); // no file → null content
+    assertEquals("", monitoredFile.getContent()); // no file → empty content, the editor creates it on save
   }
 
   // ---- clearCache (with emulator list) ----

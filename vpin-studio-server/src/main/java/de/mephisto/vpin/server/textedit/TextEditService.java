@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.textedit;
 
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
@@ -9,30 +10,33 @@ import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
-import org.jspecify.annotations.Nullable;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.VPXService;
 import de.mephisto.vpin.server.vpx.VPXUtil;
-import org.apache.commons.io.FileUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
-import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class TextEditService {
@@ -64,191 +68,220 @@ public class TextEditService {
 
   public TextEditorFile getText(TextEditorFile textEditorFile) throws Exception {
     try {
-      ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
-
-      TextEditorFileTypes textEditorFileTypes = textEditorFile.getFile() != null
-                ? textEditorFile.getFile()
-                : TextEditorFileTypes.valueOf(textEditorFile.getContent());
-
-      switch (textEditorFileTypes) {
+      TextEditorFileTypes type = getType(textEditorFile);
+      switch (type) {
         case DmdDeviceIni: {
-          File mameFolder = vPinMameService.getMameFolder();
-          File init = new File(mameFolder, "DmdDevice.ini");
-          String iniText = TextFileContent.read(init).text();
-          textEditorFile.setContent(iniText);
-          textEditorFile.setPath(init.getAbsolutePath());
-          textEditorFile.setSize(init.length());
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(init.lastModified()), ZoneId.systemDefault()));
-            
-          break;
+          return load(textEditorFile, getDmdDeviceIni());
         }
         case DOFLinxINI: {
-          File init = dofLinxService.getDOFLinxINI();
-          String iniText = TextFileContent.read(init).text();
-          textEditorFile.setContent(iniText);
-          textEditorFile.setPath(init.getAbsolutePath());
-          textEditorFile.setSize(init.length());
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(init.lastModified()), ZoneId.systemDefault()));
-          break;
+          return load(textEditorFile, dofLinxService.getDOFLinxINI());
         }
         case VPinballXIni: {
-          File init = vpxService.getVPXFile(getVpxEmulator(textEditorFile));
-          String iniText = TextFileContent.read(init).text();
-          textEditorFile.setContent(iniText);
-          textEditorFile.setPath(init.getAbsolutePath());
-          textEditorFile.setSize(init.length());
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(init.lastModified()), ZoneId.systemDefault()));
-          break;
+          return load(textEditorFile, vpxService.getVPXFile(getVpxEmulator(textEditorFile)));
         }
         case VPMAliasTxt: {
-          GameEmulator defaultGameEmulator = emulatorService.getGameEmulator(textEditorFile.getEmulatorId());
-          return VPinMameRomAliasService.loadAliasFile(defaultGameEmulator);
+          GameEmulator emulator = getEmulator(textEditorFile);
+          TextEditorFile alias = VPinMameRomAliasService.loadAliasFile(emulator);
+          alias.setFile(TextEditorFileTypes.VPMAliasTxt);
+          alias.setEmulatorId(textEditorFile.getEmulatorId());
+          return alias;
         }
         case VBScript: {
-          Game game = frontendService.getOriginalGame(Integer.parseInt(textEditorFile.getFileId()));
-          File gameFile = game.getGameFile();
-          String vbs = VPXUtil.exportVBS(gameFile, serverSettings.isKeepVbsFiles());
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(gameFile.lastModified()), ZoneId.systemDefault()));
+          ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
+          File gameFile = getGameFile(textEditorFile);
+          TextFileContent script = VPXUtil.exportVBSContent(gameFile, serverSettings.isKeepVbsFiles());
+          textEditorFile.setContent(script.normalizedText());
+          textEditorFile.setCharset(script.charset().name());
+          textEditorFile.setLineSeparator(script.lineSeparator());
           textEditorFile.setPath(gameFile.getAbsolutePath());
-          textEditorFile.setSize(vbs.getBytes().length);
-          textEditorFile.setContent(vbs);
+          // the size of the script, the last modified date and the version of the table file it is stored in
+          textEditorFile.setSize(script.bytes().length);
+          textEditorFile.setLastModified(lastModified(gameFile));
+          textEditorFile.setVersion(TextFileContent.version(gameFile));
           return textEditorFile;
         }
         case LOCAL_GAME_FILE: {
-          textEditorFile.setLastModified(OffsetDateTime.now());
-          File f = new File(textEditorFile.getPath());
+          File f = getLocalFile(textEditorFile);
           if (!f.exists()) {
-            throw new UnsupportedOperationException("No such file: " + f.getAbsolutePath());
+            throw new ResponseStatusException(NOT_FOUND, "No such file: " + f.getAbsolutePath());
           }
-          String iniText = TextFileContent.read(f).text();
-          textEditorFile.setContent(iniText);
-          textEditorFile.setPath(f.getAbsolutePath());
-          textEditorFile.setSize(f.length());
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(f.lastModified()), ZoneId.systemDefault()));
-          return textEditorFile;
+          return load(textEditorFile, f);
         }
         default: {
-          throw new UnsupportedOperationException("Unknown VPin file: " + textEditorFileTypes);
+          throw new ResponseStatusException(BAD_REQUEST, "Unknown file type: " + type);
         }
       }
-
     }
     catch (Exception e) {
       LOG.error("Error reading text file: {}", e.getMessage(), e);
       throw e;
     }
-    return textEditorFile;
   }
 
   public TextEditorFile save(TextEditorFile textEditorFile) {
     try {
-      ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
-      textEditorFile.setLastModified(OffsetDateTime.now());
+      TextEditorFileTypes type = getType(textEditorFile);
+      if (textEditorFile.getContent() == null) {
+        throw new ResponseStatusException(BAD_REQUEST, "No content to save");
+      }
 
-        TextEditorFileTypes textEditorFileTypes = textEditorFile.getFile() != null
-                ? textEditorFile.getFile()
-                : TextEditorFileTypes.valueOf(textEditorFile.getContent());
-
-      switch (textEditorFileTypes) {
+      switch (type) {
         case DmdDeviceIni: {
-          File mameFolder = vPinMameService.getMameFolder();
-          File iniFile = new File(mameFolder, "DmdDevice.ini");
-          File backup = new File(mameFolder, "DmdDevice.ini.bak");
-          if (!backup.exists()) {
-            FileUtils.copyFile(iniFile, backup);
-          }
-
-          if (iniFile.delete()) {
-            BufferedWriter out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(iniFile), StandardCharsets.UTF_8));
-            out.write('\ufeff');
-            out.write(textEditorFile.getContent());
-            out.close();
-            LOG.info("Written {}", iniFile.getAbsolutePath());
-          }
-          else {
-            throw new IOException("Failed to delete target file.");
-          }
-          textEditorFile.setSize(iniFile.length());
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(iniFile.lastModified()), ZoneId.systemDefault()));
-          return textEditorFile;
+          return write(textEditorFile, getDmdDeviceIni());
         }
         case DOFLinxINI: {
-          File dofLinxIni = dofLinxService.getDOFLinxINI();
-          File backup = new File(dofLinxIni.getParentFile(), "DOFLinx.INI.bak");
-          if (!backup.exists()) {
-            FileUtils.copyFile(dofLinxIni, backup);
-          }
-
-          if (dofLinxIni.delete()) {
-            BufferedWriter out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(dofLinxIni), StandardCharsets.UTF_8));
-            out.write('\ufeff');
-            out.write(textEditorFile.getContent());
-            out.close();
-            LOG.info("Written {}", dofLinxIni.getAbsolutePath());
-          }
-          else {
-            throw new IOException("Failed to delete target file.");
-          }
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(dofLinxIni.lastModified()), ZoneId.systemDefault()));
-          textEditorFile.setSize(dofLinxIni.length());
-          return textEditorFile;
-        }
-        case VPMAliasTxt: {
-          GameEmulator defaultGameEmulator = emulatorService.getGameEmulator(textEditorFile.getEmulatorId());
-          String[] lines = textEditorFile.getContent().split("\n");
-          List<String> sorted = Arrays.asList(lines);
-          sorted.sort(Comparator.comparing(String::toLowerCase));
-          String content = String.join("\n", sorted);
-
-          VPinMameRomAliasService.saveAliasFile(defaultGameEmulator, content);
-          return VPinMameRomAliasService.loadAliasFile(defaultGameEmulator);
-        }
-        case VBScript: {
-          Game game = frontendService.getOriginalGame(Integer.parseInt(textEditorFile.getFileId()));
-          if (game != null) {
-            File gameFile = game.getGameFile();
-            VPXUtil.importVBS(gameFile, textEditorFile.getContent(), serverSettings.isKeepVbsFiles());
-            textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(gameFile.lastModified()), ZoneId.systemDefault()));
-            textEditorFile.setSize(textEditorFile.getContent().getBytes().length);
-            LOG.info("Saved {}, performing table table.", gameFile.getAbsolutePath());
-            gameService.scanGame(game.getId(), true);
-            return textEditorFile;
-          }
-          else {
-            LOG.error("No game found with game name '{}'", textEditorFile.getFileId());
-          }
-        }
-        case LOCAL_GAME_FILE: {
-          File f = new File(textEditorFile.getPath());
-          String[] lines = textEditorFile.getContent().split("\n");
-          List<String> allLines = Arrays.asList(lines);
-          String content = String.join("\n", allLines);
-          TextFileContent.write(f, content);
-          LOG.info("Written {}", f.getAbsolutePath());
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(f.lastModified()), ZoneId.systemDefault()));
-          textEditorFile.setSize(textEditorFile.getContent().getBytes().length);
-          return textEditorFile;
+          return write(textEditorFile, dofLinxService.getDOFLinxINI());
         }
         case VPinballXIni: {
-          File f = vpxService.getVPXFile(getVpxEmulator(textEditorFile));
-          String[] lines = textEditorFile.getContent().split("\n");
-          List<String> allLines = Arrays.asList(lines);
-          String content = String.join("\n", allLines);
-          TextFileContent.write(f, content);
-          LOG.info("Written {}", f.getAbsolutePath());
-          textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(f.lastModified()), ZoneId.systemDefault()));
-          textEditorFile.setSize(textEditorFile.getContent().getBytes().length);
+          return write(textEditorFile, vpxService.getVPXFile(getVpxEmulator(textEditorFile)));
+        }
+        case LOCAL_GAME_FILE: {
+          return write(textEditorFile, getLocalFile(textEditorFile));
+        }
+        case VPMAliasTxt: {
+          GameEmulator emulator = getEmulator(textEditorFile);
+          File aliasFile = new File(VPinMameRomAliasService.loadAliasFile(emulator).getPath());
+          checkVersion(textEditorFile, aliasFile);
+          VPinMameRomAliasService.writeAliasFile(emulator, sortAliasLines(textEditorFile.getContent()));
+          TextEditorFile alias = VPinMameRomAliasService.loadAliasFile(emulator);
+          alias.setFile(TextEditorFileTypes.VPMAliasTxt);
+          alias.setEmulatorId(textEditorFile.getEmulatorId());
+          return alias;
+        }
+        case VBScript: {
+          ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
+          Game game = getGame(textEditorFile);
+          File gameFile = game.getGameFile();
+          checkVersion(textEditorFile, gameFile);
+
+          String lineSeparator = textEditorFile.getLineSeparator() != null ? textEditorFile.getLineSeparator() : TextFileContent.CRLF;
+          String script = TextFileContent.withLineSeparator(textEditorFile.getContent(), lineSeparator);
+          Charset charset = toCharset(textEditorFile.getCharset());
+          VPXUtil.importVBS(gameFile, script, charset, serverSettings.isKeepVbsFiles());
+
+          textEditorFile.setSize(script.getBytes(TextFileContent.charsetFor(script, charset != null ? charset : TextFileContent.WINDOWS_1252)).length);
+          textEditorFile.setLastModified(lastModified(gameFile));
+          textEditorFile.setVersion(TextFileContent.version(gameFile));
+          textEditorFile.setForce(false);
+          LOG.info("Saved script of {}, rescanning the table.", gameFile.getAbsolutePath());
+          gameService.scanGame(game.getId(), true);
           return textEditorFile;
         }
         default: {
-          throw new UnsupportedOperationException("Unknown VPin file: " + textEditorFileTypes);
+          throw new ResponseStatusException(BAD_REQUEST, "Unknown file type: " + type);
         }
       }
     }
     catch (IOException e) {
-      LOG.error("Error reading text file: {}", e.getMessage(), e);
+      LOG.error("Error writing text file: {}", e.getMessage(), e);
       throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage());
     }
+  }
+
+  //---------------------------------------------- helpers
+
+  private static TextEditorFileTypes getType(TextEditorFile textEditorFile) {
+    if (textEditorFile.getFile() == null) {
+      throw new ResponseStatusException(BAD_REQUEST, "The file type is missing");
+    }
+    return textEditorFile.getFile();
+  }
+
+  private File getDmdDeviceIni() {
+    return new File(vPinMameService.getMameFolder(), "DmdDevice.ini");
+  }
+
+  private TextEditorFile load(TextEditorFile textEditorFile, File file) throws IOException {
+    TextFileContent content = TextFileContent.read(file);
+    textEditorFile.setContent(content.normalizedText());
+    textEditorFile.setCharset(content.charset().name());
+    textEditorFile.setLineSeparator(content.lineSeparator());
+    textEditorFile.setPath(file.getAbsolutePath());
+    textEditorFile.setSize(file.length());
+    textEditorFile.setLastModified(lastModified(file));
+    textEditorFile.setVersion(TextFileContent.version(file));
+    return textEditorFile;
+  }
+
+  /**
+   * Writes the text in the encoding and with the line separators the file already has, the previous version is kept
+   * as .bak.
+   */
+  private TextEditorFile write(TextEditorFile textEditorFile, File file) throws IOException {
+    checkVersion(textEditorFile, file);
+    TextFileContent.write(file, textEditorFile.getContent(), true);
+    LOG.info("Written {}", file.getAbsolutePath());
+    TextFileContent written = TextFileContent.read(file);
+    textEditorFile.setPath(file.getAbsolutePath());
+    textEditorFile.setCharset(written.charset().name());
+    textEditorFile.setLineSeparator(written.lineSeparator());
+    textEditorFile.setSize(file.length());
+    textEditorFile.setLastModified(lastModified(file));
+    textEditorFile.setVersion(TextFileContent.version(file));
+    textEditorFile.setForce(false);
+    return textEditorFile;
+  }
+
+  /**
+   * Rejects the save with 409 when the file has been changed since it was loaded (VPX rewrites its ini files on exit,
+   * an external editor may have been open for a long time).
+   */
+  private static void checkVersion(TextEditorFile textEditorFile, File file) {
+    String expected = textEditorFile.getVersion();
+    if (textEditorFile.isForce() || expected == null) {
+      return;
+    }
+    String current = TextFileContent.version(file);
+    if (!expected.equals(current)) {
+      LOG.info("Rejected saving {}: changed since it was loaded ({} vs. {})", file.getAbsolutePath(), expected, current);
+      throw new ResponseStatusException(CONFLICT, "The file \"" + file.getName() + "\" has been changed since it was opened.");
+    }
+  }
+
+  private static OffsetDateTime lastModified(File file) {
+    return OffsetDateTime.ofInstant(Instant.ofEpochMilli(file.lastModified()), ZoneId.systemDefault());
+  }
+
+  @Nullable
+  private static Charset toCharset(@Nullable String name) {
+    if (StringUtils.isEmpty(name)) {
+      return null;
+    }
+    try {
+      return Charset.forName(name);
+    }
+    catch (Exception e) {
+      LOG.warn("Unknown charset \"{}\", using the default", name);
+      return null;
+    }
+  }
+
+  private Game getGame(TextEditorFile textEditorFile) {
+    int gameId;
+    try {
+      gameId = Integer.parseInt(textEditorFile.getFileId());
+    }
+    catch (NumberFormatException e) {
+      throw new ResponseStatusException(BAD_REQUEST, "Invalid table id: " + textEditorFile.getFileId());
+    }
+    Game game = frontendService.getOriginalGame(gameId);
+    if (game == null || game.getGameFile() == null || !game.getGameFile().exists()) {
+      LOG.error("No table found for id {}", gameId);
+      throw new ResponseStatusException(NOT_FOUND, "The table (id " + gameId + ") was not found, it may have been deleted or renamed.");
+    }
+    return game;
+  }
+
+  private File getGameFile(TextEditorFile textEditorFile) {
+    return getGame(textEditorFile).getGameFile();
+  }
+
+  private GameEmulator getEmulator(TextEditorFile textEditorFile) {
+    GameEmulator emulator = emulatorService.getGameEmulator(textEditorFile.getEmulatorId());
+    if (emulator == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No emulator found for id " + textEditorFile.getEmulatorId());
+    }
+    return emulator;
   }
 
   /**
@@ -263,5 +296,116 @@ public class TextEditService {
       }
     }
     return null;
+  }
+
+  //---------------------------------------------- local files
+
+  /**
+   * @return the file of a LOCAL_GAME_FILE request, only files inside the known folders (emulators, tables, VPinMAME,
+   * frontend, VPX settings, Studio resources) can be read and written
+   */
+  File getLocalFile(TextEditorFile textEditorFile) {
+    if (StringUtils.isEmpty(textEditorFile.getPath())) {
+      throw new ResponseStatusException(BAD_REQUEST, "The file path is missing");
+    }
+    File file = new File(textEditorFile.getPath());
+    if (!isAllowed(file, getAllowedFolders())) {
+      LOG.warn("Rejected text editor access to {}", file.getAbsolutePath());
+      throw new ResponseStatusException(FORBIDDEN, "Access to \"" + file.getAbsolutePath() + "\" is not allowed.");
+    }
+    return file;
+  }
+
+  List<File> getAllowedFolders() {
+    List<File> folders = new ArrayList<>();
+    folders.add(new File(SystemInfo.RESOURCES));
+    for (GameEmulator emulator : emulatorService.getGameEmulators()) {
+      addFolder(folders, emulator.getInstallationDirectory());
+      addFolder(folders, emulator.getGamesDirectory());
+      addFolder(folders, emulator.getMameDirectory());
+      if (emulator.isVpxEmulator()) {
+        addFolder(folders, vpxService.getVPXFile(emulator).getParentFile());
+      }
+    }
+    addFolder(folders, vpxService.getVPXFile().getParentFile());
+    addFolder(folders, vPinMameService.getMameFolder());
+    addFolder(folders, dofLinxService.getDOFLinxINI().getParentFile());
+    try {
+      addFolder(folders, frontendService.getFrontendInstallationFolder());
+    }
+    catch (Exception e) {
+      LOG.info("No frontend folder for the text editor: {}", e.getMessage());
+    }
+    return folders;
+  }
+
+  private static void addFolder(List<File> folders, @Nullable String path) {
+    if (!StringUtils.isEmpty(path)) {
+      addFolder(folders, new File(path));
+    }
+  }
+
+  private static void addFolder(List<File> folders, @Nullable File folder) {
+    if (folder != null && !folder.getPath().isEmpty() && !folder.getPath().equals(".") && !folder.getPath().equals("./")) {
+      folders.add(folder);
+    }
+  }
+
+  static boolean isAllowed(File file, List<File> folders) {
+    Path path;
+    try {
+      path = file.getCanonicalFile().toPath();
+    }
+    catch (IOException e) {
+      return false;
+    }
+    for (File folder : folders) {
+      try {
+        if (path.startsWith(folder.getCanonicalFile().toPath())) {
+          return true;
+        }
+      }
+      catch (IOException e) {
+        // ignore folder
+      }
+    }
+    return false;
+  }
+
+  //---------------------------------------------- VPMAlias.txt
+
+  /**
+   * Sorts the alias entries case-insensitively. Comment and blank lines stay attached to the entry that follows them,
+   * a leading header and trailing comments stay where they are.
+   */
+  static String sortAliasLines(String content) {
+    String[] lines = TextFileContent.normalize(content).split("\n", -1);
+    List<String> header = new ArrayList<>();
+    List<List<String>> entries = new ArrayList<>();
+    List<String> pending = new ArrayList<>();
+
+    int i = 0;
+    while (i < lines.length && isAliasCommentOrBlank(lines[i])) {
+      header.add(lines[i]);
+      i++;
+    }
+    for (; i < lines.length; i++) {
+      pending.add(lines[i]);
+      if (!isAliasCommentOrBlank(lines[i])) {
+        entries.add(pending);
+        pending = new ArrayList<>();
+      }
+    }
+    entries.sort(Comparator.comparing(block -> block.getLast().trim().toLowerCase(Locale.ROOT)));
+
+    List<String> result = new ArrayList<>(header);
+    entries.forEach(result::addAll);
+    result.addAll(pending);
+    return String.join("\n", result);
+  }
+
+  private static boolean isAliasCommentOrBlank(String line) {
+    String trimmed = line.trim();
+    return trimmed.isEmpty() || trimmed.startsWith(";") || trimmed.startsWith("#") || trimmed.startsWith("'") || trimmed.startsWith("//");
   }
 }

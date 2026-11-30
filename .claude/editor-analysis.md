@@ -1,5 +1,36 @@
 # Text editing analysis: remote file editing + embedded editor (2026-11-29)
 
+## Status (2026-11-30): all findings E1–E20, the low items and the layout notes are fixed
+
+| Item | Fix |
+|---|---|
+| E1 | `Studio.edit`: scripts and files without a text association open with the Windows "edit" verb (`Desktop.edit`), Notepad as fallback; .txt/.ini/… keep `start` |
+| E2 | `FileMonitoringService` keys temp files by name (`<base> [<gameId>].<real ext>`, counter on collisions), each entry keeps type/path/version of its server file |
+| E3 | VBScript save/open: unknown table → 404, nothing is written |
+| E4 | `VPXUtil.exportVBSContent` detects the charset (`TextFileContent`), `importVBS(…, charset, …)` re-encodes (windows-1252 default, UTF-8 if not encodable); `setNvOffset` keeps the charset |
+| E5 | `importVBS` throws on exit code ≠ 0 or unchanged .vpx (stderr in the message) |
+| E6 | async save, the dialog closes only after success; `saved` only set on success |
+| E7 | debounce key per temp file |
+| E8 | SHA-256 of the bytes last written/pushed per temp file, matching events are ignored (no pause flag anymore) |
+| E9 | ENTRY_CREATE watched too (atomic saves), OVERFLOW rechecks all files |
+| E10 | `TextEditorFile.version` (`mtime:size`), server answers 409 on mismatch → `TextEditorConflictException`, the user can overwrite (`force`) |
+| E11 | `VBSManager` no longer pre-loads the script for the embedded editor |
+| E12 | load (incl. highlighting) and save run in the background, loading placeholder |
+| E13 | dirty flag from the undo manager mark: "(*)" in the header, "Modified" pill, confirmation on Close / Esc / header X / OS close |
+| E14 | permanent search toolbar: search as you type, match case, prev/next with wrap, match count, replace / replace all, go to line; Ctrl+F/H/G/S, F3/Shift+F3 |
+| E15 | Robot hack removed |
+| E16 | `util/Syntax` (VBS case-insensitive, comments/Rem anywhere, strings first; INI; XML; BAT; plain), whole-text highlighting in the background (ReactFX task stream) |
+| E17 | LOCAL_GAME_FILE only inside emulator install/games/MAME folders, VPinMAME, VPX ini folders, DOFLinx, frontend, Studio resources (canonical paths) → else 403 |
+| E18 | `TextFileContent.writeBytes`: `.bak` of the previous version + temp file + atomic move, used for all types (VBS via vpxtool) |
+| E19 | content is LF-normalized, `lineSeparator` sent along and restored on save; trailing newlines kept; VPMAlias sort keeps header/comments/blank lines |
+| E20 | `TextEditorFile(String)` removed, `readOnlyText()` + `readOnly` flag, no `valueOf(content)` fallback (400) |
+| Low | only the changed table is refreshed after a VBS save; `text-temp` cleaned on first use, saves of old temp files warn once; sanitized names; ConcurrentHashMap / synchronized singleton; `Studio.edit` returns success; overview VBS column no longer requires "keep VBS files"; read-only auto-indent fixed; VBS size = script bytes in its charset; `TableScriptEditorController` + `editor-tablescript.fxml` + `richtext.css` import removed |
+| Layout | toolbar/status bar/footer per styleguide (section "Text editor"), dark `-c-syntax-*` palette, tab size 4, context menu (Cut/Copy/Paste/Select all/Find/Go to line/Fold/Unfold/Unfold all), clickable fold chevron in the gutter, own `text_editor.*` keys |
+
+Tests: `TextEditServiceTest` (charset + CRLF round trip, conflict, path restriction, VBS 404, alias sort), `SyntaxTest`.
+Not verified in the running app yet: syntax color contrast, fold chevron refresh, Windows edit verb for .vbs/.pov/.res.
+
+
 ## How it works
 
 | Layer | Class | Role |

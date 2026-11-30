@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.server.textedit.TextFileContent;
 import de.mephisto.vpin.commons.POV;
 import de.mephisto.vpin.commons.utils.FileVersion;
 import de.mephisto.vpin.commons.utils.VPXKeyManager;
@@ -379,7 +380,8 @@ public class VPXService implements InitializingBean {
 
   public boolean setNvOffset(Game game, int nvOffset, boolean keepVbsFiles) throws Exception {
     if (game.isVpxGame() && game.getNvOffset() != nvOffset) {
-      String script = VPXUtil.exportVBS(game.getGameFile(), true);
+      TextFileContent exported = VPXUtil.exportVBSContent(game.getGameFile(), true);
+      String script = exported.text();
       List<String> lines = Arrays.stream(script.split("\n")).filter(l -> !l.contains("NVOffset(") && !l.contains("NVOffset (")).toList();
 
       boolean replaced = nvOffset == 0;
@@ -400,7 +402,7 @@ public class VPXService implements InitializingBean {
       }
 
       if (replaced) {
-        VPXUtil.importVBS(game.getGameFile(), builder.toString(), keepVbsFiles);
+        VPXUtil.importVBS(game.getGameFile(), builder.toString(), exported.charset(), keepVbsFiles);
         return true;
       }
     }

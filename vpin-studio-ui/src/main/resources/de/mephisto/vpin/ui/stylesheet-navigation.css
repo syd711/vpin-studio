@@ -108,7 +108,7 @@
 
 .pref-nav .button.pref-nav-item {
     -fx-font-size: 14px;
-    -fx-font-weight: normal;
+    -fx-font-weight: bold;
     -fx-text-fill: -c-white;
     -fx-background-color: transparent;
     -fx-background-insets: 0;
@@ -204,6 +204,7 @@
 
 .nav-item .label {
     -fx-font-size: 14px;
+    -fx-font-weight: bold;
     -fx-text-fill: -c-white;
 }
 

@@ -349,7 +349,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `pref-nav-header` (20px `pref-nav-title`, optional `sm-search-field` "Find a setting…" that also matches the texts of
   the pages, Ctrl+F focuses it), below it the `pref-nav` ScrollPane with collapsible sections (`pref-nav-section-header`:
   uppercase 12px caption + chevron, collapsed state kept per session; a section without visible entries is hidden) and
-  `pref-nav-item` entries = 18px icon + short sentence-case label (`pref-nav-item-selected`). The rules are scoped
+  `pref-nav-item` entries = 18px icon + short sentence-case bold 14px label (`pref-nav-item-selected`). The rules are scoped
   `.pref-nav .button.…` so the global `.button` / `.scroll-pane` defaults (imported later) do not override them.
 - **Toolbars**: every `ToolBar` gets `styleClass="floating-toolbar"` (flat `#222222`, no border, radius 6; `floating-toolbar-inverted`
   on a `#222222` background). Every toolbar that sits directly on a tile, in particular all toolbars of a `tile-tabs`
@@ -440,6 +440,18 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   icon + `sm-text` subject + `sm-pill-ok` / `sm-pill-error` state, vertical `Separator`, `sm-hint` key + `sm-text` value,
   spacer, `sm-hint` item count and an `sm-button-icon` settings button. The state is a pill class, never an inline
   background color.
+
+### Text editor (`text-editor.fxml`, `util/RichText`, `richtext.css`)
+- One `floating-toolbar` above the editor: search field, `sm-button-icon` match case toggle / previous / next, `sm-hint`
+  match count, separator, replace field + `sm-button` Replace / Replace All (hidden when read-only), separator, Go to line.
+- Code area (`text-editor-area` in a `text-editor-pane`): `-c-inset` background, Consolas 14px `-c-text-light`, `-c-panel`
+  gutter with `-c-disabled` line numbers and an orange fold chevron, tab size 4. Syntax classes are `syn-<token>`
+  (`util/Syntax`: VBS, INI, XML, BAT, plain); their colors are the dedicated `-c-syntax-*` palette in
+  `stylesheet-colors.css` (the only place besides rarity / badges / medals with its own palette).
+- Status bar = the status footer row above: file icon, `sm-text` path (grows), `sm-pill-warn` "Modified" /
+  `sm-pill-unknown` "Read-only", `sm-text` "Ln, Col", `sm-hint` encoding and line separator (CRLF / LF).
+- Footer = `sm-footer`: `sm-hint` "Last modified · size", `default-button` Close (`cancelButton`), `default-button` Save,
+  `submit-button` Save & Close (`defaultButton`).
 
 ### Info tiles (`InfoTile` / `InfoTileRow` in `ui/util/tiles`, e.g. `competitions/dialogs/dialog-offline-competition-edit.fxml`)
 - Short facts or rules shown up front in a dialog or view (instead of a bullet list in an `sm-inset`): an `sm-caption`
@@ -600,6 +612,16 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   (`sm-text` check boxes with an `sm-small, sm-checkbox-hint` description below instead of tooltip icons).
 - The avatar `StackPane` is snapshotted on save to create the initials avatar: keep it a bare 200×200 stack.
 - Footer = `sm-footer` with `default-button` Cancel and the `submit-button` Save.
+
+### Launcher (`launcher/scene-launcher.fxml`)
+- Page padding `12 16 14 16`, two `sm-tile, sm-tile-bordered` tiles (gap 14): a 250px branding tile (padding 18: 96px
+  logo, Impact name, `sm-hint` version and intro text, pinned at the bottom the "THIS PC" `sm-caption` section with an
+  `sm-small` hint, the full-width `sm-button` "Install Service" and an `sm-link` help link; hidden without a local server exe)
+  and the growing connections tile.
+- Connections tile: `sm-divider` header (`sm-caption` + `sm-hint`, `sm-button` "New Connection" + refresh `sm-button-icon`),
+  the roomy `sm-table` (40px round avatar, bold name, mono host, status = `sm-pill-ok` Online / `sm-pill-unknown` Offline
+  + muted "discovered" antenna icon + `sm-button-small` wake-on-LAN, `sm-danger-button, sm-button-icon` delete), and an
+  `sm-footer` with an info hint and the `sm-accent-button` "Connect".
 
 ## 7. Checklist for a new view
 

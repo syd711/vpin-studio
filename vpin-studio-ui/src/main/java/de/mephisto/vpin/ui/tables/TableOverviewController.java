@@ -1249,15 +1249,8 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
           @Override
           public void handle(ActionEvent event) {
             try {
-              ServerSettings serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
-              if (!serverSettings.isKeepVbsFiles()) {
-                WidgetFactory.showAlert(stage, Messages.get("dialog.vbs_file_deletion_enabled"), Messages.get("dialog.the_given_vbs_file_is_deleted_after"),
-                    Messages.get("dialog.enable_keep_vbs_files_flag_in_the"));
-                return;
-              }
-
-              GameRepresentation gameRepresentation = value;
-              VBSManager.getInstance().edit(Optional.of(gameRepresentation));
+              // the script is extracted from the table like in the Script sidebar, the .vbs next to it is not needed
+              VBSManager.getInstance().edit(Optional.of(value));
             }
             catch (Exception e) {
               LOG.error("Failed to open .vbs file: {}", e.getMessage(), e);

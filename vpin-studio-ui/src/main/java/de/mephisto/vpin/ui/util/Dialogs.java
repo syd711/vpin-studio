@@ -93,7 +93,7 @@ public class Dialogs {
     return true;
   }
 
-  public static boolean openTextEditor(TextEditorFile file, String title) throws Exception {
+  public static boolean openTextEditor(TextEditorFile file, String title) {
     return openTextEditor("text-editor", Studio.stage, file, title);
   }
 
@@ -105,7 +105,7 @@ public class Dialogs {
       stage.setMinWidth(800);
       stage.setMinHeight(600);
       TextEditorController controller = (TextEditorController) stage.getUserData();
-      controller.load(file);
+      controller.load(stage, file);
 
       FXResizeHelper.install(stage, 30, 6);
 

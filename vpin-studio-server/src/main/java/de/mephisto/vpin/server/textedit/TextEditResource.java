@@ -21,6 +21,9 @@ public class TextEditResource {
     try {
       return textEditService.getText(textEditorFile);
     }
+    catch (ResponseStatusException e) {
+      throw e;
+    }
     catch (Exception e) {
       throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Reading file failed: " + e.getMessage());
     }

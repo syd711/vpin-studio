@@ -143,8 +143,6 @@ public final class ThemeColors {
   public static final String FOLDER = hex("-c-folder");
   public static final String CYAN = hex("-c-cyan");
   public static final String TEAL = hex("-c-teal");
-  public static final String WOL = hex("-c-wol");
-  public static final String WOL_HOVER = hex("-c-wol-hover");
   public static final String SELECTION_HANDLE = hex("-c-selection-handle");
   public static final String DRAG_AREA = hex("-c-drag-area");
   public static final String DEBUG = hex("-c-debug");
@@ -172,8 +170,8 @@ public final class ThemeColors {
   // Script editor syntax highlighting
   public static final String SYNTAX_KEYWORD = hex("-c-syntax-keyword");
   public static final String SYNTAX_PAREN = hex("-c-syntax-paren");
-  public static final String SYNTAX_BRACKET = hex("-c-syntax-bracket");
   public static final String SYNTAX_STRING = hex("-c-syntax-string");
+  public static final String SYNTAX_COMMENT = hex("-c-syntax-comment");
   public static final String EDITOR_CARET_LINE = hex("-c-editor-caret-line");
 
   // Aliases

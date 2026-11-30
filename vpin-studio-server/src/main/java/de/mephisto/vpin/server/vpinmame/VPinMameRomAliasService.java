@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpinmame;
 
+import de.mephisto.vpin.server.textedit.TextFileContent;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -82,11 +83,19 @@ public class VPinMameRomAliasService implements InitializingBean {
     File vpmAliasFile = getVPMAliasFile(emulator);
     try {
       if (vpmAliasFile.exists()) {
+        TextFileContent content = TextFileContent.read(vpmAliasFile);
         textEditorFile.setSize(vpmAliasFile.length());
-        textEditorFile.setPath(vpmAliasFile.getAbsolutePath());
         textEditorFile.setLastModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(vpmAliasFile.lastModified()), ZoneId.systemDefault()));
-        textEditorFile.setContent(FileUtils.readFileToString(vpmAliasFile, Charset.defaultCharset()));
+        textEditorFile.setContent(content.normalizedText());
+        textEditorFile.setCharset(content.charset().name());
+        textEditorFile.setLineSeparator(content.lineSeparator());
       }
+      else {
+        textEditorFile.setContent("");
+        textEditorFile.setLineSeparator(TextFileContent.CRLF);
+      }
+      textEditorFile.setPath(vpmAliasFile.getAbsolutePath());
+      textEditorFile.setVersion(TextFileContent.version(vpmAliasFile));
     }
     catch (IOException e) {
       LOG.error("Error loading {}: {}", vpmAliasFile.getAbsolutePath(), e.getMessage(), e);
@@ -106,29 +115,35 @@ public class VPinMameRomAliasService implements InitializingBean {
   }
 
   public void saveAliasFile(@NonNull GameEmulator emulator, @NonNull String text) {
-    File vpmAliasFile = getVPMAliasFile(emulator);
     try {
-      if (vpmAliasFile.exists()) {
-        File backup = new File(vpmAliasFile.getParentFile(), vpmAliasFile.getName() + ".bak");
-        if (backup.exists()) {
-          backup.delete();
-        }
-        FileUtils.copyFile(vpmAliasFile, backup);
-        vpmAliasFile.delete();
-      }
-
-      text = text.replaceAll("\n", "\r\n");
-      FileUtils.writeStringToFile(vpmAliasFile, text, Charset.defaultCharset());
-      LOG.info("Written alias file {}", vpmAliasFile.getAbsolutePath());
-
-      //the games resolved with an alias that has been removed or changed must be invalidated too
-      Map<Integer, Set<String>> previousNames = getMappedNames();
-      clearCache(emulatorService.getVpxGameEmulators());
-      invalidateAliasMappings(previousNames);
+      writeAliasFile(emulator, text);
     }
     catch (IOException e) {
-      LOG.error("Error saving {}: {}", vpmAliasFile.getAbsolutePath(), e.getMessage(), e);
+      LOG.error("Error saving {}: {}", getVPMAliasFile(emulator).getAbsolutePath(), e.getMessage(), e);
     }
+  }
+
+  /**
+   * Writes the alias file (the previous version is kept as .bak) and invalidates the affected mappings.
+   * VPinMAME is a Windows program: the file is written with CRLF line separators, an existing charset is kept.
+   */
+  public void writeAliasFile(@NonNull GameEmulator emulator, @NonNull String text) throws IOException {
+    File vpmAliasFile = getVPMAliasFile(emulator);
+    Charset charset = TextFileContent.WINDOWS_1252;
+    boolean bom = false;
+    if (vpmAliasFile.exists()) {
+      TextFileContent existing = TextFileContent.read(vpmAliasFile);
+      charset = existing.charset();
+      bom = existing.bom();
+    }
+    String content = TextFileContent.withLineSeparator(text, TextFileContent.CRLF);
+    TextFileContent.writeBytes(vpmAliasFile, TextFileContent.encode(content, TextFileContent.charsetFor(content, charset), bom), true);
+    LOG.info("Written alias file {}", vpmAliasFile.getAbsolutePath());
+
+    //the games resolved with an alias that has been removed or changed must be invalidated too
+    Map<Integer, Set<String>> previousNames = getMappedNames();
+    clearCache(emulatorService.getVpxGameEmulators());
+    invalidateAliasMappings(previousNames);
   }
 
   /**
