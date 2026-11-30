@@ -154,7 +154,7 @@ public class VpsAutomatcherTest {
 
     doMatch(matcher, vpsDatabase, "Pirates of the Caribbean (Stern 2006)", "", null, null, "fhehIu6i", null, "", debug);
     doMatch(matcher, vpsDatabase, "Pirates of the Caribean (Stern 2006) Siggis Mod 1.0", "", null, null, "fhehIu6i", "rOx6ED7h", "1.0", debug);
-    doMatch(matcher, vpsDatabase, "Pirates of the Caribbean (Stern 2006)1.1", "", null, null, "fhehIu6i", "_Xbzc1ag", "1.1", debug);
+    doMatch(matcher, vpsDatabase, "Pirates of the Caribbean (Stern 2006)1.1", "", null, null, "fhehIu6i", "lL-dm_by", "1.1", debug);
 
     doMatch(matcher, vpsDatabase, "Stephen King's Pet Sematary (Original 2019)", "", null, null, "uP4_P2lE", "nnDQCFrX", "", debug);
     doMatch(matcher, vpsDatabase, "Pet Sematary (TBA 2019)", "", null, null, "uP4_P2lE", "nnDQCFrX", "", debug);
