@@ -1,5 +1,15 @@
 ## Release Notes 5.8.0
 
+### New Design
+
+VPin Studio comes with a completely new look. A new design system brings consistent colors, typography and
+components to the whole application.
+
+- **Revamped UI**: All dialogs, components, sections and navigations have been reworked for a cleaner and more
+  consistent appearance.
+- **Improved progress views**: Long-running operations show clearer and more informative progress.
+- **Enhanced UX**: Many small improvements make everyday workflows faster and easier to use.
+
 ### Achievements
 
 The **VPX Achievement Watcher** is now built into VPin Studio. The new **Achievements** section replaces the
@@ -11,7 +21,7 @@ A huge shoutout to @Solters for building the original tool and helping with this
   More than 120 global achievements plus generated achievements for every supported ROM. Rule sets for more than
   1,500 ROMs ship with the release.
 - **Overview, Tables, Badges and Leaderboards tabs**: player level and prestige, achievements closest to
-  unlocking, per-table progress, 31 badges (one can be showqqn next to your name), global and per-table
+  unlocking, per-table progress, 31 badges (one can be shown next to your name), global and per-table
   leaderboards with rarity information.
 - **Players**: The player dialog has a new "Track achievements" option (on by default). All tracked players of
   the cabinet are credited for a game. Multiplayer games only count towards global achievements.
@@ -68,3 +78,4 @@ answer questions about your cabinet, e.g. "Which tables have no ROM?", "Which ta
 - **Overlay**: The overlay shown on startup no longer prevents the idle shutdown of the cabinet.
 - **Overlay**: An external page is unloaded when the overlay is hidden, so its videos or audio stop playing. URLs
   without "https://" are loaded too.
+- **Text Editing**: Fixed and improved the embedded text editor.

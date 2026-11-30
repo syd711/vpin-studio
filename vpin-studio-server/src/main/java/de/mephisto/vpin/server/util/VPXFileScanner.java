@@ -67,7 +67,13 @@ public class VPXFileScanner {
   private static final Pattern SINGLE_LINE_IF_PATTERN = Pattern.compile("If\\s+(.+?)\\s+Then\\s+(.+)", Pattern.CASE_INSENSITIVE);
   private static final Pattern END_IF_SUFFIX_PATTERN = Pattern.compile("(?:^|\\s)End\\s+If$", Pattern.CASE_INSENSITIVE);
   private static final Pattern CONDITION_PATTERN = Pattern.compile("\\(?\\s*(\\w+)\\s*(=|<>)\\s*([^()]+?)\\s*\\)?");
-  private static final Pattern VAR_PATTERN =Pattern.compile("(?:Set *)?(\\w*)\\s*=\\s*(.*)");
+  private static final Pattern VAR_PATTERN = Pattern.compile("(?:Set\\s+)?(\\w*)\\s*=\\s*(.*)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern CONST_PATTERN = Pattern.compile("(?:(?:Private|Public)\\s+)?Const\\s+(.*)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern SELECT_CASE_PATTERN = Pattern.compile("Select\\s+Case\\s+(.+)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern CASE_ELSE_PATTERN = Pattern.compile("Case\\s+Else", Pattern.CASE_INSENSITIVE);
+  private static final Pattern CASE_PATTERN = Pattern.compile("Case\\s+(.+)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern END_SELECT_PATTERN = Pattern.compile("End\\s+Select", Pattern.CASE_INSENSITIVE);
+  private static final Pattern END_PROCEDURE_PATTERN = Pattern.compile("End\\s+(Sub|Function|Property)", Pattern.CASE_INSENSITIVE);
 
   /**
    * all lower case !
@@ -379,6 +385,7 @@ public class VPXFileScanner {
 
     int nbline = 0;
     String prevLine = "";
+    Deque<SelectCase> selects = new ArrayDeque<>();
     for (String fulline : allLines) {
       String[] statements = stripComments(fulline);
       if (prevLine.isEmpty()) {
@@ -390,7 +397,10 @@ public class VPXFileScanner {
         }
         else {
           prevLine += statement;
-          detectLine(result, includedScripts, evalctxt, nbline, prevLine);
+          if (!applySelectCase(prevLine, selects, evalctxt)) {
+            boolean selected = selects.stream().allMatch(select -> select.active);
+            detectLine(result, includedScripts, evalctxt, nbline, prevLine, selected);
+          }
           // new real line
           prevLine = "";
         }
@@ -532,16 +542,121 @@ public class VPXFileScanner {
       return null;
     }
 
-    boolean equals;
+    return "=".equals(matcher.group(2)) == valuesEqual(left, right);
+  }
+
+  private static boolean valuesEqual(Object left, Object right) {
     BigDecimal leftNumber = toNumber(left);
     BigDecimal rightNumber = toNumber(right);
     if (leftNumber != null && rightNumber != null) {
-      equals = leftNumber.compareTo(rightNumber) == 0;
+      return leftNumber.compareTo(rightNumber) == 0;
     }
-    else {
-      equals = left.toString().equalsIgnoreCase(right.toString());
+    return left.toString().equalsIgnoreCase(right.toString());
+  }
+
+  /**
+   * State of a Select Case block
+   */
+  static class SelectCase {
+    /** the selector value, null when it cannot be evaluated */
+    final Object selector;
+    /** true when a previous Case matched */
+    boolean matched;
+    /** true when a Case could not be evaluated, the following branches can then not be excluded */
+    boolean uncertain;
+    /** true when the statements of the current branch are (or may be) executed */
+    boolean active = false;
+
+    SelectCase(Object selector) {
+      this.selector = selector;
+      this.uncertain = selector == null;
     }
-    return "=".equals(matcher.group(2)) == equals;
+  }
+
+  /**
+   * Track Select Case blocks, e.g. used as ROM selector:
+   * <pre>Select Case RomSet
+   *   Case 0: cGameName = "tz_94ch"
+   *   Case 1: cGameName = "tz_94h"
+   * End Select</pre>
+   * When the selector and the Case values can be evaluated, only the matching branch is active.
+   * Else every branch is active, as the scanner did before.
+   * @return true if the statement is a Select / Case / End Select statement
+   */
+  static boolean applySelectCase(String statement, Deque<SelectCase> selects, EvaluationContext evalctxt) {
+    statement = statement.trim();
+    Matcher matcher = SELECT_CASE_PATTERN.matcher(statement);
+    if (matcher.matches()) {
+      selects.push(new SelectCase(evaluateOperand(matcher.group(1).trim(), evalctxt)));
+      return true;
+    }
+    if (END_SELECT_PATTERN.matcher(statement).matches()) {
+      selects.poll();
+      return true;
+    }
+    if (END_PROCEDURE_PATTERN.matcher(statement).matches()) {
+      // a Select block never spans procedures, protects against a missed End Select
+      selects.clear();
+      return false;
+    }
+    SelectCase select = selects.peek();
+    if (select == null) {
+      return false;
+    }
+    if (CASE_ELSE_PATTERN.matcher(statement).matches()) {
+      select.active = !select.matched || select.uncertain;
+      return true;
+    }
+    matcher = CASE_PATTERN.matcher(statement);
+    if (matcher.matches()) {
+      if (select.uncertain) {
+        select.active = true;
+        return true;
+      }
+      Boolean matches = false;
+      for (String value : splitCaseValues(matcher.group(1))) {
+        Object caseValue = evaluateOperand(value, evalctxt);
+        if (caseValue == null) {
+          // e.g. Case Is > 2 or Case 1 To 5
+          matches = null;
+          break;
+        }
+        if (valuesEqual(select.selector, caseValue)) {
+          matches = true;
+          break;
+        }
+      }
+      if (matches == null) {
+        select.uncertain = true;
+        select.active = true;
+      }
+      else {
+        select.active = matches && !select.matched;
+        select.matched |= matches;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private static List<String> splitCaseValues(String values) {
+    List<String> parts = new ArrayList<>();
+    StringBuilder current = new StringBuilder();
+    boolean inString = false;
+    for (char c : values.toCharArray()) {
+      if (c == '"') {
+        inString = !inString;
+      }
+      if (c == ',' && !inString) {
+        parts.add(current.toString().trim());
+        current.setLength(0);
+      }
+      else {
+        current.append(c);
+      }
+    }
+    parts.add(current.toString().trim());
+    return parts;
   }
 
   private static Object evaluateOperand(String operand, EvaluationContext evalctxt) {
@@ -579,11 +694,16 @@ public class VPXFileScanner {
     return null;
   }
 
-  private static void detectLine(ScanResult result,List<String> includedScripts, EvaluationContext evalctxt, int nbline, String line) {
+  /**
+   * @param selected false when the line is in a Case branch that is not selected, its assignments are then ignored
+   */
+  private static void detectLine(ScanResult result, List<String> includedScripts, EvaluationContext evalctxt, int nbline, String line, boolean selected) {
     try {
       lineDetectWith(line, evalctxt);
-      lineEvaluateVars(line, evalctxt);
-      lineSearchGameName(result, line, evalctxt);
+      if (selected) {
+        lineEvaluateVars(line, evalctxt);
+        lineSearchGameName(result, line, evalctxt);
+      }
 
 //      lineSearchRom(result, line);
 //      lineSearchPupPack(result, line);
@@ -650,8 +770,9 @@ public class VPXFileScanner {
   }
 
   private static void lineEvaluateVars(String line, EvaluationContext evalctxt) {
-    if (Strings.CI.startsWith(line, "const ")) {
-      final String varargs = line.substring(6);
+    Matcher constMatcher = CONST_PATTERN.matcher(line);
+    if (constMatcher.matches()) {
+      final String varargs = constMatcher.group(1);
       evalctxt.onEvaluateList("TO_ARRAY(" + varargs + ")", list -> {
         //LOG.info("line parsed {}", varargs);
       });
@@ -868,7 +989,15 @@ public class VPXFileScanner {
     if (Strings.CI.contains(line, "GetTextFile")) {
       String script = StringUtils.substringAfter(line, "GetTextFile");
       script = StringUtils.substringBetween(script, "(", ")").trim();
-      evalctxt.onEvaluateString(script, includedScripts::add);
+      // the consumer is called again when the value changes, the latest value replaces the previous one
+      String[] previous = {null};
+      evalctxt.onEvaluateString(script, res -> {
+        if (previous[0] != null) {
+          includedScripts.remove(previous[0]);
+        }
+        includedScripts.add(res);
+        previous[0] = res;
+      });
     }
   }
 
