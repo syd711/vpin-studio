@@ -123,6 +123,9 @@
     -c-green: #338800;                      /* buttons starting a system program */
     -c-green-hover: #339900;
     -c-green-border: #33AA00;
+    -c-stop: #AA2222;                       /* stop button next to the green play button */
+    -c-stop-hover: #C02828;
+    -c-stop-border: #DD3333;
     -c-feature: #338033;                    /* selected VPS feature badge */
     -c-toggle-selected: #116611;
     -c-toggle-selected-border: #44AA44;

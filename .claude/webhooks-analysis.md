@@ -186,7 +186,7 @@ settings are not mutated by dispatch; player listener registered; `remove` by uu
 | W5 | fixed | one bounded (200) single-thread queue per endpoint (event order kept, daemon, idle timeout); JDK `HttpClient` with 5 s connect / 10 s request timeout, HTTP/1.1; one retry on `ConnectException` only; executors shut down on `destroy` |
 | W6 | fixed | success = 2xx status, response body discarded |
 | W7 | fixed | only `WebhookUtil.maskUrl` (scheme://host:port/***) is logged, error messages are masked too |
-| W8 | fixed | `type`, `event`, `timestamp`, `webhookSet`, `data`, `test`; custom parameters win over added fields, `id` wins over all; score `data` has position/score/initials/player/old score + game; DELETE sends the custom parameters as query parameters (no body, as before). Contract in `documentation/webhooks/README.md` |
+| W8 | fixed | `type`, `event`, `timestamp`, `webhookSet`, `data`, `test`; custom parameters win over added fields, `id` wins over all; score `data` has position/score/initials/player/old score + game; DELETE sends the custom parameters as query parameters (no body, as before). Contract in the wiki page `Webhooks` |
 | W9 | fixed | `gameUpdated` ignored by webhooks; `notifyGameEdited` fired by `GamesResource.save`, `FrontendResource` (table details save, VPS link, fix version) and the MCP write tools (enable, update, tags) |
 | W10 | fixed | `WebhookSettings.remove` matches the uuid |
 | W11 | fixed | uuid generated when missing, name required (400), `Objects.equals`, fresh read of the stored settings, `delete` returns false for unknown uuids, `GET /webhooks`; missing uuids of stored sets are assigned at startup |

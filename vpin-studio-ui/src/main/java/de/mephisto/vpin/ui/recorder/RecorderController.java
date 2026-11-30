@@ -625,6 +625,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       playButtonController.setDisable(true);
       int i = actionBar.getChildren().indexOf(stopBtn);
       actionBar.getChildren().add(i, playBtnRoot);
+      PlayButtonController.attachStopButton(stopBtn);
     }
     catch (IOException e) {
       LOG.error("Failed to load play button: " + e.getMessage(), e);

@@ -17,6 +17,8 @@ import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.layout.HBox;
@@ -51,6 +53,15 @@ public class PlayButtonController implements Initializable, ChangeListener<Launc
   @Override
   public void initialize(URL location, ResourceBundle resources) {
     this.root.managedProperty().bindBidirectional(this.root.visibleProperty());
+  }
+
+  /**
+   * Moves the stop button that directly follows the play button closer to it: the toolbars use an item spacing of 8px,
+   * the negative left margin leaves the same 2px gap as between the launch combo and the play button.
+   * Works for ToolBar items (laid out by an HBox) and plain HBox children.
+   */
+  public static void attachStopButton(Node stopBtn) {
+    HBox.setMargin(stopBtn, new Insets(0, 0, 0, -6));
   }
 
   public void setVisible(boolean b) {

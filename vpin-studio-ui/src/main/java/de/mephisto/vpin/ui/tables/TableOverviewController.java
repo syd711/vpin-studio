@@ -2190,6 +2190,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       playButtonController = loader.getController();
       int i = toolbar.getItems().indexOf(stopBtn);
       toolbar.getItems().add(i, playBtn);
+      PlayButtonController.attachStopButton(stopBtn);
     }
     catch (IOException e) {
       LOG.error("failed to load play button: " + e.getMessage(), e);

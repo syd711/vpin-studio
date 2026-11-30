@@ -202,6 +202,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- The Java runtime manifest of this build, read by RuntimeUpdater -->
+            <resource>
+                <directory>${project.basedir}/..</directory>
+                <targetPath>de/mephisto/vpin/commons/utils</targetPath>
+                <includes>
+                    <include>runtime.json</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

@@ -32,7 +32,8 @@ public class WikiHelpIndex {
 
   private static final Pattern PAGE_LINK = Pattern.compile("https://github\\.com/syd711/vpin-studio/wiki(?:/([^)#\\s]+))?");
   private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s+(.*)$");
-  private static final Pattern IMAGE = Pattern.compile("<img[^>]*>|!\\[[^]]*]\\([^)]*\\)", Pattern.CASE_INSENSITIVE);
+  //HTML images, markdown images and GitHub wiki images ([[logo.png|alt=]])
+  private static final Pattern IMAGE = Pattern.compile("<img[^>]*>|!\\[[^]]*]\\([^)]*\\)|\\[\\[[^]]*\\.(?:png|jpe?g|gif|svg)[^]]*]]", Pattern.CASE_INSENSITIVE);
   private static final Pattern HTML_TAG = Pattern.compile("</?[a-zA-Z][^>]*>");
   private static final Set<String> STOP_WORDS = Set.of("the", "and", "for", "how", "can", "what", "with", "does", "do", "is", "are",
       "to", "of", "in", "on", "a", "an", "my", "i", "it", "be", "set", "up", "use", "vpin", "studio");
@@ -146,9 +147,15 @@ public class WikiHelpIndex {
     String title = page.replace('-', ' ');
     String anchor = null;
     StringBuilder text = new StringBuilder();
+    boolean codeBlock = false;
     for (String line : markdown.split("\\r?\\n")) {
+      String trimmed = line.trim();
+      //a fence opens or closes a code block, unless the code is closed on the same line (```code```)
+      if (trimmed.startsWith("```") && !trimmed.substring(3).contains("```")) {
+        codeBlock = !codeBlock;
+      }
       Matcher heading = HEADING.matcher(line);
-      if (heading.matches()) {
+      if (!codeBlock && heading.matches()) {
         addSection(result, page, title, anchor, text);
         title = clean(heading.group(2)).trim();
         anchor = anchor(title);

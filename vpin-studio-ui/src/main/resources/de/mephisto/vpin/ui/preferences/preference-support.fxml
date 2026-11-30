@@ -6,8 +6,13 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.SupportPreferencesController">
    <center>
@@ -44,6 +49,66 @@
                         <Insets top="12.0" />
                      </VBox.margin>
                   </Button>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+            <VBox spacing="6.0" styleClass="sm-tile">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.support.runtime_title" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.support.runtime_description" wrapText="true" />
+                  <GridPane hgap="12.0" vgap="10.0">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="NEVER" minWidth="140.0" prefWidth="140.0" />
+                        <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
+                     </columnConstraints>
+                     <rowConstraints>
+                        <RowConstraints valignment="TOP" vgrow="NEVER" />
+                        <RowConstraints valignment="TOP" vgrow="NEVER" />
+                        <RowConstraints valignment="TOP" vgrow="NEVER" />
+                     </rowConstraints>
+                     <children>
+                        <Label styleClass="sm-text" text="%pref.support.runtime_server" />
+                        <VBox spacing="2.0" GridPane.columnIndex="1">
+                           <children>
+                              <Label fx:id="serverRuntimeLabel" styleClass="sm-text" text="-" wrapText="true" />
+                              <Label fx:id="serverRuntimeStatusLabel" managed="false" styleClass="sm-text" text="" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <Label styleClass="sm-text" text="%pref.support.runtime_client" GridPane.rowIndex="1" />
+                        <VBox spacing="2.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                           <children>
+                              <Label fx:id="clientRuntimeLabel" styleClass="sm-text" text="-" wrapText="true" />
+                              <Label fx:id="clientRuntimeStatusLabel" managed="false" styleClass="sm-text" text="" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <Label styleClass="sm-text" text="%pref.support.runtime_latest" GridPane.rowIndex="2" />
+                        <Label fx:id="latestRuntimeLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                     </children>
+                  </GridPane>
+                  <HBox alignment="CENTER_LEFT" spacing="6.0">
+                     <children>
+                        <Button fx:id="serverRuntimeBtn" disable="true" mnemonicParsing="false" onAction="#onServerRuntimeUpdate" styleClass="sm-button" text="%pref.support.runtime_update_server">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2a-arrow-up-bold-hexagon-outline" iconSize="18" />
+                           </graphic>
+                        </Button>
+                        <Button fx:id="clientRuntimeBtn" disable="true" mnemonicParsing="false" onAction="#onClientRuntimeUpdate" styleClass="sm-button" text="%pref.support.runtime_update_client">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2a-arrow-up-bold-hexagon-outline" iconSize="18" />
+                           </graphic>
+                        </Button>
+                        <Button fx:id="runtimeCheckBtn" mnemonicParsing="false" onAction="#onRuntimeCheck" styleClass="sm-button" text="%pref.support.runtime_check">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
+                           </graphic>
+                        </Button>
+                     </children>
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </HBox>
                </children>
                <padding>
                   <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

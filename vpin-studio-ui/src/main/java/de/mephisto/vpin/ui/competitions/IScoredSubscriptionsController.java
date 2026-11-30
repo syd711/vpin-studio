@@ -643,6 +643,7 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
       playButtonController = loader.getController();
       playButtonController.setDisable(true);
       toolbar.getItems().add(toolbar.getItems().indexOf(playBtnSeparator) + 1, playBtnRoot);
+      PlayButtonController.attachStopButton(stopBtn);
     }
     catch (IOException e) {
       LOG.error("Failed to load play button: " + e.getMessage(), e);

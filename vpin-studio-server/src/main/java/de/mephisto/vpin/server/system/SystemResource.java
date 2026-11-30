@@ -6,6 +6,8 @@ import de.mephisto.vpin.commons.fx.UIDefaults;
 import de.mephisto.vpin.commons.utils.NirCmd;
 import de.mephisto.vpin.commons.utils.Updater;
 import de.mephisto.vpin.commons.utils.WindowsVolumeControl;
+import de.mephisto.vpin.commons.utils.runtime.RuntimeManifest;
+import de.mephisto.vpin.commons.utils.runtime.RuntimeUpdater;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.system.*;
@@ -315,11 +317,72 @@ public class SystemResource {
     return b;
   }
 
+  /**
+   * The release the server update was downloaded for, its runtime manifest decides if a runtime swap is mandatory.
+   */
+  private volatile String downloadedUpdateVersion;
+
   @GetMapping("/update/{version}/download/start")
   public boolean downloadUpdate(@PathVariable("version") String version) {
     new Thread(() -> {
       Thread.currentThread().setName("Server Update Downloader");
+      downloadedUpdateVersion = version;
+      // the new jars need a newer runtime: stage it first, the update script swaps it before the new jar starts
+      RuntimeManifest manifest = RuntimeUpdater.loadManifest(version);
+      RuntimeInfo runtimeInfo = RuntimeUpdater.getRuntimeInfo(manifest);
+      if (runtimeInfo.isUpdateRequired() && !runtimeInfo.isPendingSwap()) {
+        LOG.info("Release {} requires runtime {}, staging it before the update: {}", version, runtimeInfo.getMinimumDistroVersion(), runtimeInfo);
+        RuntimeUpdater.stage(manifest);
+      }
       Updater.downloadUpdate(version, Updater.SERVER_ZIP);
+    }).start();
+    return true;
+  }
+
+  @GetMapping("/runtime")
+  public RuntimeInfo getRuntimeInfo(@RequestParam(value = "reload", required = false, defaultValue = "false") boolean reload) {
+    return RuntimeUpdater.getRuntimeInfo(RuntimeUpdater.loadLatestManifest(reload));
+  }
+
+  /**
+   * Downloads and stages the runtime of the latest release's manifest, the swap happens with {@link #installRuntimeUpdate()}.
+   */
+  @GetMapping("/runtime/download/start")
+  public boolean downloadRuntimeUpdate() {
+    RuntimeManifest manifest = RuntimeUpdater.loadLatestManifest(false);
+    RuntimeInfo info = RuntimeUpdater.getRuntimeInfo(manifest);
+    if (!info.isUpdateAvailable() && !info.isUpdateRequired()) {
+      LOG.info("No runtime update available: {}", info);
+      return false;
+    }
+    return RuntimeUpdater.stageAsync(manifest);
+  }
+
+  @GetMapping("/runtime/download/status")
+  public RuntimeUpdateStatus runtimeUpdateStatus() {
+    return RuntimeUpdater.getStatus();
+  }
+
+  /**
+   * Restarts the server through the update script, which swaps the staged runtime.
+   */
+  @GetMapping("/runtime/install")
+  public boolean installRuntimeUpdate() throws IOException {
+    RuntimeInfo info = RuntimeUpdater.getRuntimeInfo(RuntimeUpdater.loadLatestManifest(false));
+    if (!info.isPendingSwap()) {
+      LOG.info("No staged runtime found, skipping runtime installation: {}", info);
+      return false;
+    }
+    LOG.info("Installing staged runtime {}, restarting the server.", info.getLatestDistroVersion());
+    Updater.installServerUpdate();
+    new Thread(() -> {
+      try {
+        Thread.sleep(2000);
+        systemService.shutdown();
+      }
+      catch (InterruptedException e) {
+        //ignore
+      }
     }).start();
     return true;
   }
@@ -372,6 +435,15 @@ public class SystemResource {
       return false;
     }
     LOG.info("{} file found, installing update.", Updater.SERVER_ZIP);
+
+    // never start new jars on a runtime they do not support
+    RuntimeInfo runtimeInfo = RuntimeUpdater.getRuntimeInfo(RuntimeUpdater.loadManifest(downloadedUpdateVersion));
+    if (runtimeInfo.isUpdateRequired() && !runtimeInfo.isPendingSwap()) {
+      LOG.error("Update aborted: release {} requires runtime {}, but it could not be staged: {}",
+          downloadedUpdateVersion, runtimeInfo.getMinimumDistroVersion(), RuntimeUpdater.getStatus().getError());
+      serverUpdate.delete();
+      return false;
+    }
 
     Updater.installServerUpdate();
     new Thread(() -> {

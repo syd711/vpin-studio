@@ -46,7 +46,7 @@ vpin-studio-dev/
 ├── vpin-studio-app/            # Additional app utilities
 ├── vpin-tools/                 # Developer tools
 ├── vps-bot/                    # VPS bot integration
-├── documentation/              # User documentation
+├── documentation/              # Screenshots for the wiki (user docs: github.com/syd711/vpin-studio/wiki)
 ├── resources/                  # Themes, backgrounds, scripts
 └── pom.xml                     # Parent Maven POM
 ```
@@ -311,11 +311,38 @@ Derives the game-specific music subfolder from the stored asset paths:
 - `getMp3Files(Game)` — returns all `File` objects matching the stored asset patterns. Exact names use `File.exists()`; wildcard patterns use `Files.walk` + `FilenameUtils.wildcardMatch` on relativized paths.
 - `getMissingMp3Files(Game)` — same loop, collects patterns for which no matching file was found. Bogus patterns like `/*.mp3` (pure-variable paths with no literal prefix) are skipped.
 
+## Java Runtime Updates
+
+`runtime.json` in the repo root is the only place the bundled Zulu FX JRE is defined: `distroVersion` (recommended),
+`javaVersion`, `minimumDistroVersion` (what this release's jars need) and per platform (`windows-x64`, `linux-x64`,
+`macos-x64`, `macos-aarch64`) `url`, `sha256`, exact `size`. Consumers: `vpin-studio-ui/pom.xml` (gmavenplus
+`read-runtime-manifest` → `zulu.jre.*` properties, sha256-checked download), `workflow.yml` (`jq`), the commons jar
+(bundled copy) and every GitHub release (`runtime.json` asset). Never hardcode a `zulu…` file name elsewhere.
+
+- `RuntimeUpdater` (commons `utils/runtime/`): `RuntimeInfo` of the own JVM, managed only for `win32/java`,
+  `jre/` (or a legacy `zulu*-linux_x64/`) and the macOS bundle's `Contents/runtime`; the cabinet client is
+  `shared` (server owns `win32\java`). Staging: download → sha256/size → extract to `*.staging` → `java -version` +
+  `release` check → rename to `*.new`. The update scripts (`commons/utils/update-*.bat|sh`) swap `*.new` → runtime,
+  roll back if it does not start; the first healthy start (`RuntimeStartupCleanup`, `Studio`) deletes `*.old`.
+- UI: "Preferences → Help & Support → Java Runtime". The update buttons are enabled only if the latest release's
+  `runtime.json` has a newer `distroVersion` of the **same Java major**. A new major only comes with an app update:
+  raise `minimumDistroVersion`, the server update then stages the runtime first and `update-server.bat` aborts the
+  app update if the swap fails (`.required` marker).
+- REST: `GET /system/runtime`, `/system/runtime/download/start`, `/system/runtime/download/status`, `/system/runtime/install`.
+
+**Configuring a new runtime update:**
+1. Run the "Bump Java Runtime" workflow (`bump-jre.yml`, input `java_major`) — it queries the Azul Metadata API and
+   opens a PR with the new `runtime.json` (or edit the file by hand: sha256 from the API, size from the CDN's
+   `Content-Length`, the API size is rounded). Keep `minimumDistroVersion` unless the jars need the new runtime.
+2. Merge it and mention the runtime in `RELEASE_NOTES.md`; the next release ships it and enables the buttons.
+3. Between releases (security patch): upload the new `runtime.json` as asset of the current latest GitHub release
+   (replace the old one). Installed clients pick it up within an hour or on "Check".
+
 ## Achievements
 
 Java port of the Python **VPX Achievement Watcher** (AW). The "Achievements" navigation item replaced the
 Dashboard. Player identity is the VPin Mania account; Firebase is only a one-time migration source.
-User docs: `documentation/achievements/README.md`.
+User docs: wiki page `Achievements` (clone at `C:\workspace\vpin-studio.wiki`).
 
 ### Code locations
 
@@ -371,4 +398,5 @@ Spring tests (e.g. `AchievementsServiceIntegrationTest`) modify `testsystem/vpin
 - `README.md` - Project overview
 - `GETSTARTED.md` - Developer setup guide
 - `RELEASE_NOTES.md` - Version history
-- `documentation/` - User documentation
+- `documentation/` - Screenshots used by the wiki; the user documentation is the GitHub wiki
+  (`C:\workspace\vpin-studio.wiki`, also read by the MCP `search_help` tool via its `_Sidebar.md`)

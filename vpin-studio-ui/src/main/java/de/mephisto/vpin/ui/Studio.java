@@ -4,6 +4,7 @@ import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.fx.ConfirmationResult;
 import de.mephisto.vpin.commons.utils.LogFolderMigration;
+import de.mephisto.vpin.commons.utils.runtime.RuntimeUpdater;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.apng.ApngImageLoaderFactory;
 import de.mephisto.vpin.commons.utils.*;
@@ -47,7 +48,11 @@ import javafx.scene.Scene;
 import javafx.scene.control.ButtonType;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Screen;
@@ -108,6 +113,7 @@ public class Studio extends Application {
   public static HostServices hostServices;
 
   private static ServerSocket ss;
+  private static final double SPLASH_CORNER_RADIUS = 12;
   private static Stage splash;
   private static SplashScreenController splashController;
 
@@ -135,6 +141,12 @@ public class Studio extends Application {
 
     // Set OS-specific system properties (e.g. MAC_WRITE_PATH) BEFORE anything that might rely on them, such as logging
     runOperatingSystemChecks();
+
+    // the client only updates its own runtime if it does not share it with the server, see RuntimeUpdater
+    RuntimeUpdater.markAsClient();
+    Thread runtimeCleanup = new Thread(RuntimeUpdater::cleanup, "Runtime Cleanup");
+    runtimeCleanup.setDaemon(true);
+    runtimeCleanup.start();
 
     // Initialize i18n locale from local settings BEFORE any UI or FXMLLoader usage
     if (StringUtils.isBlank(LocalUISettings.getString(LocalUISettings.LANGUAGE))) {
@@ -531,7 +543,14 @@ public class Studio extends Application {
       }
     }
 
-    Scene scene = new Scene(root, imgWidth, imgHeight, Paint.valueOf(ThemeColors.CARD_BACKGROUND)); // Set solid background color
+    // rounded corners: transparent scene, root clipped to a rounded rectangle
+    Rectangle clip = new Rectangle(imgWidth, imgHeight);
+    clip.setArcWidth(SPLASH_CORNER_RADIUS * 2);
+    clip.setArcHeight(SPLASH_CORNER_RADIUS * 2);
+    root.setClip(clip);
+    root.setBackground(new Background(new BackgroundFill(Paint.valueOf(ThemeColors.CARD_BACKGROUND), new CornerRadii(SPLASH_CORNER_RADIUS), null)));
+
+    Scene scene = new Scene(root, imgWidth, imgHeight, Color.TRANSPARENT);
     Rectangle2D screenBounds = Screen.getPrimary().getBounds();
 
     Stage stage = new Stage(StageStyle.TRANSPARENT);

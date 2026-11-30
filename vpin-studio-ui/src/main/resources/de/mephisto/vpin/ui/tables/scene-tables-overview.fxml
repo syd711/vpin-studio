@@ -344,12 +344,12 @@
                      </tooltip>
                   </Button>
                   <Separator fx:id="deleteSeparator" layoutX="682.0" layoutY="10.0" orientation="VERTICAL" />
-                  <Button fx:id="stopBtn" layoutX="700.0" layoutY="11.0" mnemonicParsing="false" onAction="#onStop" styleClass="sm-danger-button">
+                  <Button fx:id="stopBtn" layoutX="700.0" layoutY="11.0" mnemonicParsing="false" onAction="#onStop" styleClass="sm-button, sm-button-icon, sm-stop-button">
                      <font>
                            <Font size="14.0" />
                      </font>
                      <graphic>
-                           <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2s-stop" iconSize="18" />
+                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2s-stop" iconSize="18" />
                      </graphic>
                      <tooltip>
                            <Tooltip text="%competitions.competitions_iscored.kill_all_emulator_and_frontend_processes_ctrl_k" />

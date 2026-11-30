@@ -126,12 +126,12 @@
                             </items>
                         </MenuButton>
                         <Separator orientation="VERTICAL" />
-                        <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" styleClass="sm-danger-button, sm-button-icon, c-text-danger">
+                        <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" styleClass="sm-button, sm-button-icon, sm-stop-button">
                             <font>
                                 <Font size="14.0" />
                             </font>
                             <graphic>
-                                <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2s-stop" iconSize="18" />
+                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2s-stop" iconSize="18" />
                             </graphic>
                             <tooltip>
                                 <Tooltip text="%competitions.competitions_iscored.kill_all_emulator_and_frontend_processes_ctrl_k" />

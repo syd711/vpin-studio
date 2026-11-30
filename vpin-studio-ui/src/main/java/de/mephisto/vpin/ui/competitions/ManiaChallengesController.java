@@ -521,6 +521,7 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
       playButtonController = loader.getController();
       playButtonController.setDisable(true);
       toolbar.getItems().add(toolbar.getItems().size() - 1, playBtnRoot);
+      PlayButtonController.attachStopButton(stopBtn);
     }
     catch (IOException e) {
       LOG.error("Failed to load play button: " + e.getMessage(), e);

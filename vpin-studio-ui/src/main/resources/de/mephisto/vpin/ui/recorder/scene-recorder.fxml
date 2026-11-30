@@ -110,9 +110,9 @@
                                        </tooltip>
                                     </Button>
                                     <!-- the play button is inserted here by the controller -->
-                                    <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" styleClass="sm-danger-button, sm-button-icon">
+                                    <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" styleClass="sm-button, sm-button-icon, sm-stop-button">
                                        <graphic>
-                                          <FontIcon iconLiteral="mdi2s-stop" iconSize="18" styleClass="c-icon-error" />
+                                          <FontIcon iconLiteral="mdi2s-stop" iconSize="18" styleClass="c-icon-white" />
                                        </graphic>
                                        <tooltip>
                                           <Tooltip text="%competitions.competitions_iscored.kill_all_emulator_and_frontend_processes_ctrl_k" />

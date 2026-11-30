@@ -62,6 +62,28 @@ class McpToolsHelpersTest {
   }
 
   @Test
+  void ignoresHeadingsInCodeBlocksAndCleansWikiImages() {
+    String markdown = """
+        [[https://github.com/syd711/vpin-studio/blob/main/logo-128.png|alt=]]
+
+        ## Installation
+
+        ```bash
+        # download the release
+        unzip vpin-studio-server.zip
+        ```
+
+        Run ```./VPin-Studio-Server-linux_x64.sh```.
+
+        ## Things to know
+        """;
+    List<WikiHelpIndex.Section> sections = WikiHelpIndex.sections("Linux", markdown);
+    assertThat(sections).extracting(WikiHelpIndex.Section::title).containsExactly("Linux", "Installation");
+    assertThat(sections.get(0).text()).isEqualTo("[image]");
+    assertThat(sections.get(1).text()).contains("# download the release", "Run");
+  }
+
+  @Test
   void searchRanksMatchingSectionsFirst() {
     WikiHelpIndex index = new WikiHelpIndex() {
       @Override

@@ -78,7 +78,7 @@
                                     <Label styleClass="sm-text" text="%pref.shortcuts.toggles_between_the_asset_and_table_management_view" GridPane.columnIndex="1" GridPane.rowIndex="15" wrapText="true" />
                                     <Label styleClass="sm-text" text="%pref.shortcuts.ctrl_d" GridPane.rowIndex="10" wrapText="true" />
                                     <Label styleClass="sm-text" text="%pref.shortcuts.open_the_virtual_pinball_spreadsheet_website_for_the" GridPane.columnIndex="1" GridPane.rowIndex="10" wrapText="true" />
-                                    <Label styleClass="sm-text" text="%pref.shortcuts.ctrl_t" GridPane.rowIndex="18" wrapText="true" />
+                                    <Label styleClass="sm-text" text="%pref.shortcuts.ctrl_j" GridPane.rowIndex="18" wrapText="true" />
                                     <Label styleClass="sm-text" text="%pref.shortcuts.perform_table_scan" GridPane.columnIndex="1" GridPane.rowIndex="18" wrapText="true" />
                                     <Label styleClass="sm-text" text="%pref.shortcuts.ctrl_u" GridPane.rowIndex="19" wrapText="true" />
                                     <Label styleClass="sm-text" text="%pref.shortcuts.ctrl_r" GridPane.rowIndex="17" wrapText="true" />

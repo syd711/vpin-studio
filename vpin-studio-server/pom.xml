@@ -661,7 +661,6 @@
                                         <include>*.dll</include>
                                         <include>*.vbs</include>
                                         <include>sendKeys.bat</include>
-                                        <include>update-runtime.bat</include>
                                         <include>highscore-card-background-*.jpg</include>
                                         <include>mame-gamelist.txt</include>
                                         <include>logos.txt</include>

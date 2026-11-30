@@ -20,13 +20,11 @@ jobs:
           - arch: x64
             java_arch: x64
             os: macos-15-intel
-            jre_bundle: zulu25.34.17-ca-fx-jre25.0.3-macosx_x64.tar.gz
-            jre_folder: zulu25.34.17-ca-fx-jre25.0.3-macosx_x64
+            runtime_platform: macos-x64
           - arch: arm64
             java_arch: aarch64
             os: macos-15
-            jre_bundle: zulu25.34.17-ca-fx-jre25.0.3-macosx_aarch64.tar.gz
-            jre_folder: zulu25.34.17-ca-fx-jre25.0.3-macosx_aarch64
+            runtime_platform: macos-aarch64
 
     steps:
       - name: Checkout VPin Studio
@@ -70,7 +68,6 @@ jobs:
 
       - name: Build Java 25 sub-modules and popper client
         run: |
-          run: |
           mvn -f vpin-mania-rest-client/pom.xml clean install -DskipTests
           mvn -f java-pinmame-nvmaps/pom.xml clean install -DskipTests
           mvn -f vpin-connector-assets/pom.xml clean install -DskipTests
@@ -80,20 +77,20 @@ jobs:
         id: project
         run: echo "version=$(mvn -q -Dexec.executable=echo -Dexec.args='${project.version}' --non-recursive exec:exec)" >> $GITHUB_OUTPUT
 
+      # The runtime is defined in runtime.json, see "Java Runtime Updates" in CLAUDE.md
       - name: Download Zulu JRE for macOS
+        id: jre
         run: |
-          curl -L -o ${{ matrix.jre_bundle }} https://cdn.azul.com/zulu/bin/${{ matrix.jre_bundle }}
-
-      - name: Copy JRE tarball to Output directory
-        run: |
-          mkdir -p Output/VPin-Studio
-          cp ${{ matrix.jre_bundle }} Output/VPin-Studio
+          URL=$(jq -r '.platforms["${{ matrix.runtime_platform }}"].url' runtime.json)
+          SHA=$(jq -r '.platforms["${{ matrix.runtime_platform }}"].sha256' runtime.json)
+          BUNDLE=$(basename "$URL")
+          curl -fL -o "$BUNDLE" "$URL"
+          echo "$SHA  $BUNDLE" | shasum -a 256 -c -
+          echo "folder=${BUNDLE%.tar.gz}" >> $GITHUB_OUTPUT
+          tar -xzf "$BUNDLE"
 
       - name: Build with Maven
-        run: mvn --batch-mode --update-snapshots clean package -DskipMacOSBuild=false -DmacOSBuild=true -DskipTests -Dzulu.jre.bundle=${{ matrix.jre_bundle }}
-
-      - name: Prepare Java Runtime
-        run: tar -xzf ${{ matrix.jre_bundle }}
+        run: mvn --batch-mode --update-snapshots clean package -DskipMacOSBuild=false -DmacOSBuild=true -DskipTests
 
       - name: Build structure for packaging
         run: |
@@ -113,7 +110,7 @@ jobs:
             --type app-image \
             --icon ../mac-package/package/macos/VpinStudioIcon.icns \
             --dest ./ \
-            --runtime-image ../${{ matrix.jre_folder }} \
+            --runtime-image ../${{ steps.jre.outputs.folder }} \
             @../jpackage_log.txt
 
       - name: Update Info.plist version
@@ -124,15 +121,6 @@ jobs:
             VPin-Studio.app/Contents/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" \
             VPin-Studio.app/Contents/Info.plist
-
-      - name: Create JRE Update Artifact from App Bundle
-        working-directory: ./mac-build
-        run: |
-          mkdir -p jre-artifact
-          # Sourcing runtime exactly as it appears in the bundle
-          cp -R VPin-Studio.app/Contents/runtime ./jre-artifact/runtime
-          cd jre-artifact
-          zip -r ../../java-runtime-mac-${{ matrix.arch }}.zip runtime
 
       - name: Add Dynamic App Icon to App Bundle
         working-directory: ./mac-build
@@ -191,13 +179,6 @@ jobs:
           path: |
             ./mac-build/VPin-Studio-Client-MacOS-${{ matrix.arch }}.dmg
 
-      - name: Upload Build Artifact2
-        uses: actions/upload-artifact@v7
-        with:
-          name: java-runtime-mac-${{ matrix.arch }}
-          path: |
-            ./java-runtime-mac-${{ matrix.arch }}.zip
-
   ######################################################################################################################
   # Linux Server Build and Packaging
   ######################################################################################################################
@@ -251,15 +232,23 @@ jobs:
       - name: Build Linux server jar
         run: mvn --batch-mode --update-snapshots -pl vpin-studio-server -am -Plinux package -DskipTests
 
+      # The runtime is defined in runtime.json, the launcher unpacks it into jre/ on the first start
       - name: Download Zulu JRE for Linux
-        run: curl -L -o zulu25.34.17-ca-fx-jre25.0.3-linux_x64.tar.gz https://cdn.azul.com/zulu/bin/zulu25.34.17-ca-fx-jre25.0.3-linux_x64.tar.gz
+        id: jre
+        run: |
+          URL=$(jq -r '.platforms["linux-x64"].url' runtime.json)
+          SHA=$(jq -r '.platforms["linux-x64"].sha256' runtime.json)
+          BUNDLE=$(basename "$URL")
+          curl -fL -o "$BUNDLE" "$URL"
+          echo "$SHA  $BUNDLE" | sha256sum -c -
+          echo "bundle=$BUNDLE" >> $GITHUB_OUTPUT
 
       - name: Assemble Linux server package
         run: |
           mkdir -p linux-server-build/resources
           cp vpin-studio-server/target/vpin-studio-server.jar linux-server-build/
           cp vpin-studio-server/VPin-Studio-Server-linux_x64.sh linux-server-build/
-          cp zulu25.34.17-ca-fx-jre25.0.3-linux_x64.tar.gz linux-server-build/
+          cp ${{ steps.jre.outputs.bundle }} linux-server-build/
           cp -r resources/. linux-server-build/resources/
           chmod +x linux-server-build/VPin-Studio-Server-linux_x64.sh
 
@@ -380,9 +369,7 @@ jobs:
             ./Output/VPin-Studio/VPin-Studio-Client-MacOS-arm64.dmg
             ./Output/VPin-Studio/VPin-Studio-Client-MacOS-x64.dmg
             ./Output/VPin-Studio/vpin-studio-ui-jar.zip
-            ./java-runtime-win.zip
-            ./Output/VPin-Studio/java-runtime-mac-x64.zip
-            ./Output/VPin-Studio/java-runtime-mac-arm64.zip
+            ./runtime.json
         env:
           GITHUB_REPOSITORY: https://github.com/syd711/vpin-studio
 

@@ -94,7 +94,6 @@ Name: "{app}"; Permissions: users-full
 Source: "..\..\..\Output\VPin-Studio\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\resources\7z.exe"; DestDir: "{app}\resources"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\resources\7z.dll"; DestDir: "{app}\resources"; Flags: ignoreversion; Permissions: everyone-full
-Source: "..\..\..\Output\VPin-Studio\resources\update-runtime.bat"; DestDir: "{app}\resources"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\resources\vpsdb.json"; DestDir: "{app}\resources"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\config\info.txt"; DestDir: "{app}\config"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: everyone-full
 Source: "..\..\..\Output\Vpin-Studio\win32\*"; DestDir: "{app}\win32"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: everyone-full

@@ -63,6 +63,10 @@ answer questions about your cabinet, e.g. "Which tables have no ROM?", "Which ta
 
 ### Changes
 
+- **Java Runtime Updates**: The Java runtime bundled with VPin Studio can now be updated without a reinstall
+  (Windows, Linux and macOS). "Preferences → Help & Support" shows the runtime of the server and the client, and an
+  update button becomes available as soon as a newer runtime is published. The runtime is downloaded, verified and
+  installed with a restart.
 - **Players**: Removed the "Discord Players" tab. The players view now only shows the built-in players.
 - **System Manager**: The Visual Pinball updates tab has a new emulator selection when multiple VPX emulators are
   configured. Release checks, simulations and installations as well as the "VPinballX.ini" button work on the

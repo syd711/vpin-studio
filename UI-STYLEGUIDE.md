@@ -113,24 +113,25 @@ field labels above inputs are `sm-small`.
 ## 4. Buttons
 
 There are exactly these button types. Every `Button`, `MenuButton` and `SplitMenuButton` gets one of them in its
-`styleClass` (icon-only buttons: `sm-button, sm-button-icon`; icon-only delete / stop: `sm-danger-button, sm-button-icon`).
+`styleClass` (icon-only buttons: `sm-button, sm-button-icon`; icon-only delete: `sm-danger-button, sm-button-icon`; icon-only stop: `sm-button, sm-button-icon, sm-stop-button` with a white `mdi2s-stop` icon).
 As a safety net, a button without any class (e.g. created in Java) already gets the `sm-button` colors from the
 global `.button` / `.menu-button` / `.split-menu-button` rules at the top of `stylesheet-button.css` — but not its 14px font
 and 30px height, so always set the class. `sm-button` on a MenuButton / SplitMenuButton works too (padding moves to its parts).
 
 | Class | Look | Use |
 |-------|------|-----|
-| `sm-button` | `-c-button` fill, `-c-button-border` border, white 14px, padding `5 12` | Default action, also every button in an `sm-actionbar` (styled automatically) |
-| `sm-button, sm-button-icon` | same, square padding `5 7` | Icon-only actions (refresh, copy) next to inputs |
+| `sm-button` | `-c-button` fill, `-c-button-border` border, white 14px, padding `4 12` (fixed 30px height: 5px would clip descenders like "g") | Default action, also every button in an `sm-actionbar` (styled automatically) |
+| `sm-button, sm-button-icon` | same, square padding `4 7` | Icon-only actions (refresh, copy) next to inputs |
 | `sm-collapsible-button` | default button look, 10px font, default padding (no fixed height) | Icon actions in a collapsible header, optionally with `folder-component` / `external-component` / `link-component` |
-| `sm-button, sm-button-small` | same look, 12px, padding `3 9` | Secondary inline actions next to small text / pills, e.g. "Set as installed", "Reset version", "Ignore version" |
-| `sm-accent-button` | orange fill `#DD9646`, dark text `#1A1305`, bold, padding `5 14` | The **one** primary action of a panel (install, save) — at most one per panel, usually in the `sm-footer` |
+| `sm-button, sm-button-small` | same look, 12px, padding `2 9` | Secondary inline actions next to small text / pills, e.g. "Set as installed", "Reset version", "Ignore version" |
+| `sm-accent-button` | orange fill `#DD9646`, dark text `#1A1305`, bold, padding `4 14` | The **one** primary action of a panel (install, save) — at most one per panel, usually in the `sm-footer` |
 | `submit-button` | same as `sm-accent-button` | Primary button of a dialog footer (OK, Save, Save & close); also the commons alert / confirmation dialogs |
 | `default-button` | same as `sm-button` | Secondary buttons of a dialog footer (Cancel, alternative save actions) |
 | `sm-simulate-button` / `sm-install-button` | the original System Manager component tab look: neutral button with padding `5 12` / yellow `-c-warn` fill, dark bold text, no border, padding `8 14`; no fixed height | Only the "Simulate" and "Install <version>" buttons of the System Manager component tabs |
-| `sm-danger-button` | `#3A1C1F` fill, `#6E2B30` border (`#FF6B70` on hover, fill `#4A2326`), `#FF6B70` bold 14px text and icons, padding `5 12` | Destructive actions (restart server, shutdown system, delete cabinet) and buttons flagging a problem (asset filter with excluded assets). Never a filled bright red. |
+| `sm-danger-button` | `#3A1C1F` fill, `#6E2B30` border (`#FF6B70` on hover, fill `#4A2326`), `#FF6B70` bold 14px text and icons, padding `4 12` | Destructive actions (restart server, shutdown system, delete cabinet) and buttons flagging a problem (asset filter with excluded assets). Never a filled bright red. |
 | `sm-button, folder-component` | `#CC9933` fill (yellow), white text and icon | Opens a **folder** in the file explorer, icon `mdi2f-folder-open` |
 | `sm-button, external-component` | `#338800` fill (green), white text and icon | Starts a **system program** (setup exe, config tool), icon `mdi2o-open-in-new` |
+| `sm-button, sm-button-icon, sm-stop-button` | `#AA2222` fill (red), `#DD3333` border, white `mdi2s-stop` icon, same size as the play button | Stops / kills a running process or job; the counterpart of the green play button. Not for deletes (`sm-danger-button`) |
 | `sm-button, link-component` | `#3399FF` fill (blue), white text and icon | Opens a **website or file** (ini editor), files use icon `mdi2c-card-text-outline` |
 | `sm-alert-button` / `sm-alert-close` | transparent with red border | Only inside `sm-alert` |
 | `sm-filter-pill` (ToggleButton) | round, 14px, faint `#FFFFFF0A` outline; hover `-c-button`, selected = `-c-button-hover` fill + border, bold white label | Status filters above a list (built with `FilterPills`: dot + label + `#9A9A9A` count), option toggles |
@@ -469,7 +470,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 ### Media recorder (`recorder/scene-recorder.fxml`, `recorder/panels/screen-recorder-panel.fxml`)
 - Same split view as the backglass manager: table list with two `sm-actionbar` rows (filter / reload / search /
   emulator / playlist, then the screens menu, auto-select, table actions, `sm-danger-button` "Start" (recording stays red), play button,
-  `sm-danger-button` stop and the `sm-hint` selection count right-aligned), then the table.
+  `sm-stop-button` stop and the `sm-hint` selection count right-aligned), then the table.
 - Settings `sm-panel`: `sm-divider` header (`sm-caption` + `sm-hint`, preview refresh spinner right), then one `sm-tile`
   card per enabled screen: `sm-divider` header (muted monitor icon, `sm-title` screen name, `sm-small` resolution),
   option rows (150px `sm-text` label, help icon tooltips, `sm-button-small` "Edit command") and an `sm-caption`

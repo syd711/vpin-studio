@@ -4,7 +4,7 @@ Status as of 2026-11-27. The code lives in `vpin-studio-server/.../server/mcp/`.
 
 ## Implementation status (2026-11-27): all phases implemented
 
-66 tools in total. User docs: `documentation/mcp/README.md`. Tests: `McpResourceTest`, `McpSecretsTest`, `McpSettingsToolsTest`.
+66 tools in total. User docs: wiki page `AI-Assistants`. Tests: `McpResourceTest`, `McpSecretsTest`, `McpSettingsToolsTest`.
 
 - Permission groups: `McpToolGroup` (TABLES, COMPETITIONS, PLAYLISTS, MEDIA, SETTINGS, SYSTEM) with `McpSettings.allow*`;
   SETTINGS and SYSTEM default off, the others default on (keeps the behaviour of existing installations).
@@ -16,7 +16,7 @@ Status as of 2026-11-27. The code lives in `vpin-studio-server/.../server/mcp/`.
   achievements and `update_competition` in `McpPlayerTools`; `create_settings_backup` writes the system backup JSON to
   `resources/backups`. Restoring a settings backup is not offered (needs the UI's restore descriptor).
 - Fixed on the way: `PreferenceNames.getClassFromKey(ASSET_SOURCES_SETTINGS)` returned `AuthenticationSettings`.
-- Open: the wiki page (copy `documentation/mcp/README.md` to the GitHub wiki so `search_help` finds it); a live test
+- Open: a live test
   against a real cabinet.
 
 ## Current state

@@ -55,6 +55,30 @@ Assuming you use IDEA:
 - Close all resolved tickets on github.
 - Clear the RELEASE_NOTES.md afterwards to start with the next version by created the corresponding **rc** branch.
 
+## How to update the Java runtime
+
+The bundled Zulu JRE (with JavaFX) is defined only in **runtime.json** in the repository root: `distroVersion`
+(recommended runtime), `javaVersion`, `minimumDistroVersion` (what the release's jars need) and, for every platform
+(`windows-x64`, `linux-x64`, `macos-x64`, `macos-aarch64`), the download `url`, `sha256` and exact `size`. The Maven
+build, the GitHub workflow and the Studio updater all read this file, so never hardcode a `zulu…` file name anywhere
+else. Installed clients compare their runtime with the `runtime.json` of the latest GitHub release: the
+"Update Server Runtime" / "Update Client Runtime" buttons in **Preferences → Help & Support → Java Runtime** are only
+enabled when it contains a newer `distroVersion` of the same Java major version.
+
+- Go to github actions and trigger the **Bump Java Runtime** workflow (input: the Java major version, e.g. 25). It
+  looks up the latest Zulu JRE in the Azul Metadata API and opens a pull request with the new **runtime.json**.
+  - To edit the file by hand instead: take the `sha256` from the Azul Metadata API
+    (`https://api.azul.com/metadata/v1/zulu/packages/<package_uuid>`), but the `size` from the `Content-Length` of the
+    download URL (the size reported by the API is rounded and would fail the verification).
+- Leave `minimumDistroVersion` unchanged, unless the new jars really need the new runtime (e.g. a new Java major
+  version). In that case the runtime is installed together with the app update, and the app update is aborted if the
+  runtime cannot be installed. A new Java major version is never offered as a runtime-only update.
+- Merge the pull request and mention the runtime update in the RELEASE_NOTES.md.
+- Release as usual: **runtime.json** is attached to every release, users get the update buttons after the release.
+- For a runtime-only update between two releases (e.g. a security patch): upload the new **runtime.json** to the
+  current latest GitHub release, replacing the existing asset. Installed clients pick it up within an hour or when
+  "Check" is pressed in the Java Runtime preferences.
+
 
 
 ## How to update nvrams

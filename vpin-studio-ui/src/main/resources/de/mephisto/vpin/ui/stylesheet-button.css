@@ -25,12 +25,12 @@
 
 .menu-button > .label {
     -fx-text-fill: -c-white;
-    -fx-padding: 5 4 5 12;
+    -fx-padding: 4 4 4 12;
 }
 
 .menu-button > .arrow-button {
     -fx-background-color: transparent;
-    -fx-padding: 5 10 5 4;
+    -fx-padding: 4 10 4 4;
 }
 
 .menu-button > .arrow-button > .arrow,
@@ -43,14 +43,14 @@
     -fx-text-fill: -c-white;
     -fx-background-color: transparent;
     -fx-background-radius: 4 0 0 4;
-    -fx-padding: 5 10 5 12;
+    -fx-padding: 4 10 4 12;
 }
 
 .split-menu-button > .arrow-button {
     -fx-background-color: transparent;
     -fx-background-radius: 0 4 4 0;
     -fx-border-color: transparent transparent transparent -c-button-border;
-    -fx-padding: 5 8 5 8;
+    -fx-padding: 4 8 4 8;
 }
 
 .split-menu-button > .label:hover,
@@ -305,7 +305,7 @@
     -fx-border-color: -c-button-border;
     -fx-border-width: 1;
     -fx-border-radius: 4;
-    -fx-padding: 5 12 5 12;
+    -fx-padding: 4 12 4 12;
     -fx-min-height: 30;
     -fx-pref-height: 30;
     -fx-cursor: hand;
@@ -400,7 +400,7 @@
     -fx-background-radius: 4;
     -fx-border-color: -c-button-border;
     -fx-border-radius: 4;
-    -fx-padding: 5 12 5 12;
+    -fx-padding: 4 12 4 12;
     /* same height as a .combo-box-base (stylesheet-combobox.css), so buttons and combos line up in a row */
     -fx-min-height: 30;
     -fx-pref-height: 30;
@@ -413,7 +413,7 @@
 }
 
 .sm-button-icon, .sm-actionbar .button.sm-button-icon {
-    -fx-padding: 5 7 5 7;
+    -fx-padding: 4 7 4 7;
 }
 
 /* sm-button on a MenuButton / SplitMenuButton: the label and arrow parts carry the padding (see top of this file) */
@@ -422,7 +422,7 @@
 }
 
 .sm-button-icon.split-menu-button > .label {
-    -fx-padding: 5 7 5 7;
+    -fx-padding: 4 7 4 7;
 }
 
 /* SplitMenuButtons in an .sm-actionbar: global split-menu-button look (top of this file) plus the sm-button font and height */
@@ -462,6 +462,17 @@
     -fx-background-color: -c-green-hover;
 }
 
+/* stop button: the filled red counterpart of the green play button (external-component), used with
+   sm-button, sm-button-icon so both have the same size; not the sm-danger-button look of delete buttons */
+.button.sm-stop-button, .sm-actionbar .button.sm-stop-button {
+    -fx-background-color: -c-stop;
+    -fx-border-color: -c-stop-border;
+}
+
+.button.sm-stop-button:hover, .sm-actionbar .button.sm-stop-button:hover {
+    -fx-background-color: -c-stop-hover;
+}
+
 .button.link-component, .menu-button.link-component, .split-menu-button.link-component {
     -fx-background-color: -c-link-base;
     -fx-border-color: -c-link-base-border;
@@ -481,7 +492,7 @@
 /* secondary inline actions (e.g. "Set as installed"), same look, fits next to 12px text and pills */
 .sm-button-small {
     -fx-font-size: 12px;
-    -fx-padding: 3 9 3 9;
+    -fx-padding: 2 9 2 9;
     -fx-min-height: 24;
     -fx-pref-height: 24;
     -fx-graphic-text-gap: 5;
@@ -497,7 +508,7 @@
     -fx-border-color: -c-warn;
     -fx-border-width: 1;
     -fx-border-radius: 4;
-    -fx-padding: 5 14 5 14;
+    -fx-padding: 4 14 4 14;
     -fx-min-height: 30;
     -fx-pref-height: 30;
     -fx-cursor: hand;
@@ -579,7 +590,7 @@
     -fx-background-radius: 4;
     -fx-border-color: -c-error-border;
     -fx-border-radius: 4;
-    -fx-padding: 5 12 5 12;
+    -fx-padding: 4 12 4 12;
     -fx-min-height: 30;
     -fx-pref-height: 30;
     -fx-cursor: hand;
@@ -592,7 +603,7 @@
 
 /* icon-only delete / stop buttons */
 .sm-danger-button.sm-button-icon, .sm-actionbar .button.sm-danger-button.sm-button-icon {
-    -fx-padding: 5 7 5 7;
+    -fx-padding: 4 7 4 7;
 }
 
 .sm-danger-button .ikonli-font-icon {
@@ -608,13 +619,13 @@
 .split-menu-button.sm-danger-button > .label {
     -fx-text-fill: -c-error;
     -fx-background-radius: 3 0 0 3;
-    -fx-padding: 5 9 5 10;
+    -fx-padding: 4 9 4 10;
 }
 
 .split-menu-button.sm-danger-button > .arrow-button {
     -fx-background-radius: 0 3 3 0;
     -fx-border-color: transparent transparent transparent -c-error-border;
-    -fx-padding: 5 10 5 9;
+    -fx-padding: 4 10 4 9;
 }
 
 .split-menu-button.sm-danger-button > .arrow-button > .arrow {
