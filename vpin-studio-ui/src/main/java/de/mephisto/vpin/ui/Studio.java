@@ -34,6 +34,7 @@ import de.mephisto.vpin.ui.tables.TableReloadProgressModel;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
 import de.mephisto.vpin.ui.util.FileMonitoringService;
 import de.mephisto.vpin.ui.util.ProgressDialog;
+import de.mephisto.vpin.ui.util.WindowsFileAssociations;
 import javafx.application.Application;
 import javafx.application.HostServices;
 import javafx.application.Platform;
@@ -681,8 +682,9 @@ public class Studio extends Application {
 
   /**
    * Opens the file with the text editor of the OS.
-   * On Windows scripts are opened with their "edit" verb (Notepad as fallback) so that they are not executed, other
-   * files without a text association too.
+   * On Windows text files and scripts whose type is associated with an editor (e.g. .vbs → VS Code) are opened with
+   * that program. Scripts that would be executed and files without a text association are opened with their "edit"
+   * verb, Notepad as fallback.
    *
    * @return true if an editor was started
    */
@@ -693,7 +695,10 @@ public class Studio extends Application {
     String osName = System.getProperty("os.name");
     if (osName.contains("Windows")) {
       String extension = FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT);
-      if (TEXT_EXTENSIONS.contains(extension) && !SCRIPT_EXTENSIONS.contains(extension)) {
+      boolean openWithAssociation = SCRIPT_EXTENSIONS.contains(extension)
+          ? WindowsFileAssociations.isOpenedByProgram(extension)
+          : TEXT_EXTENSIONS.contains(extension);
+      if (openWithAssociation) {
         try {
           new ProcessBuilder("cmd", "/c", "start", "", file.getAbsolutePath()).start();
           return true;

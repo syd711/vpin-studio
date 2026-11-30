@@ -4,7 +4,7 @@
 
 | Item | Fix |
 |---|---|
-| E1 | `Studio.edit`: scripts and files without a text association open with the Windows "edit" verb (`Desktop.edit`), Notepad as fallback; .txt/.ini/… keep `start` |
+| E1 | `WindowsFileAssociations` resolves the open command with `AssocQueryString` (respects the per-user "Open with" choice). `.vbs` associated with an editor → opened there; executed (WScript/CScript, `"%1"`) or no program → "Edit script" opens the Studio editor (`VBSManager`). `Studio.edit`: scripts without an editor association and non-text files use the "edit" verb, Notepad as fallback; .txt/.ini/… keep `start` |
 | E2 | `FileMonitoringService` keys temp files by name (`<base> [<gameId>].<real ext>`, counter on collisions), each entry keeps type/path/version of its server file |
 | E3 | VBScript save/open: unknown table → 404, nothing is written |
 | E4 | `VPXUtil.exportVBSContent` detects the charset (`TextFileContent`), `importVBS(…, charset, …)` re-encodes (windows-1252 default, UTF-8 if not encodable); `setNvOffset` keeps the charset |
@@ -28,7 +28,7 @@
 | Layout | toolbar/status bar/footer per styleguide (section "Text editor"), dark `-c-syntax-*` palette, tab size 4, context menu (Cut/Copy/Paste/Select all/Find/Go to line/Fold/Unfold/Unfold all), clickable fold chevron in the gutter, own `text_editor.*` keys |
 
 Tests: `TextEditServiceTest` (charset + CRLF round trip, conflict, path restriction, VBS 404, alias sort), `SyntaxTest`.
-Not verified in the running app yet: syntax color contrast, fold chevron refresh, Windows edit verb for .vbs/.pov/.res.
+Not verified in the running app yet: syntax color contrast, fold chevron refresh, edit verb for .pov/.res. Note: with a per-user choice the "edit" verb of .vbs is gone (HRESULT 80070483), hence the association check.
 
 
 ## How it works

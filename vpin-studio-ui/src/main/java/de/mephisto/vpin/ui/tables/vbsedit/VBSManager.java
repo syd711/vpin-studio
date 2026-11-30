@@ -9,6 +9,8 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FileMonitoringService;
+import de.mephisto.vpin.ui.util.WindowsFileAssociations;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import javafx.application.Platform;
 import javafx.scene.Cursor;
 import org.apache.commons.lang3.StringUtils;
@@ -49,6 +51,12 @@ public class VBSManager {
     GameRepresentation g = game.get();
     TextEditorFile textEditorFile = new TextEditorFile(TextEditorFileTypes.VBScript);
     textEditorFile.setFileId(String.valueOf(g.getId()));
+
+    if (!embeddedEditor && OSUtil.isWindows() && !WindowsFileAssociations.isOpenedByProgram("vbs")) {
+      // opening a .vbs would run it (default WScript association) or ask for a program: use the Studio editor
+      LOG.info("No editor is associated with .vbs files, opening the script of \"{}\" in the Studio editor", g.getGameDisplayName());
+      embeddedEditor = true;
+    }
 
     if (embeddedEditor) {
       // the editor extracts the script in the background
