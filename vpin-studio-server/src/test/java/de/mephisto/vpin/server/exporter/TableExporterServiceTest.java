@@ -1,18 +1,25 @@
 package de.mephisto.vpin.server.exporter;
 
+import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameService;
+import de.mephisto.vpin.server.puppack.PupPacksService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.File;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -24,69 +31,106 @@ public class TableExporterServiceTest {
   @Mock
   private EmulatorService emulatorService;
 
+  @Mock
+  private GameService gameService;
+
+  @Mock
+  private PupPacksService pupPacksService;
+
   @InjectMocks
   private TableExporterService service;
 
-  // ---- export — empty emulator list produces headers only ----
-
-  @Test
-  void export_returnsNonEmptyString_whenNoEmulators() throws Exception {
-    when(emulatorService.getValidGameEmulators()).thenReturn(Collections.emptyList());
-
-    String result = service.export(new HashMap<>());
-
-    assertNotNull(result);
-    assertFalse(result.isEmpty());
+  private Game game(int id, String name) {
+    Game game = new Game();
+    game.setId(id);
+    game.setGameDisplayName(name);
+    game.setGameFileName(name + ".vpx");
+    game.setEmulatorId(1);
+    game.setGameFile(new File("does-not-exist/" + name + ".vpx"));
+    return game;
   }
 
   @Test
-  void export_returnsNonEmptyString_whenNoGamesForEmulator() throws Exception {
-    when(frontendService.getGamesByEmulator(99)).thenReturn(Collections.emptyList());
-    Map<String, String> query = new HashMap<>();
-    query.put("emulatorId", "99");
+  void export_headersOnly_whenNoEmulators() throws Exception {
+    when(emulatorService.getValidGameEmulators()).thenReturn(Collections.emptyList());
 
-    String result = service.export(query);
+    ExportTable table = service.exportTable(ExportOptions.parse(new HashMap<>()));
 
-    assertNotNull(result);
-    assertFalse(result.isEmpty());
+    assertThat(table.getHeaders()).contains("gameDisplayName", pupColumn(), "POVFileExists");
+    assertThat(table.getHeaders()).doesNotHaveDuplicates();
+    assertThat(table.getRows()).isEmpty();
+  }
+
+  private static String pupColumn() {
+    return TableExporterService.COLUMN_PUP_PACK_INSTALLED;
+  }
+
+  @Test
+  void export_specificEmulator_doesNotLoadAllEmulators() throws Exception {
+    when(gameService.getKnownGames(99)).thenReturn(Collections.emptyList());
+
+    service.exportTable(ExportOptions.parse(Map.of("emulatorId", "99")));
+
     verify(emulatorService, never()).getValidGameEmulators();
   }
 
-  // ---- resolveSources — custom source param ----
-
   @Test
-  void export_withSourceStudio_doesNotThrow() throws Exception {
-    when(emulatorService.getValidGameEmulators()).thenReturn(Collections.emptyList());
-    Map<String, String> query = new HashMap<>();
-    query.put("source", "studio");
+  void export_rowsMatchHeaders_andFrontendDuplicatesArePrefixed() throws Exception {
+    when(gameService.getKnownGames(1)).thenReturn(List.of(game(1, "Attack;From \"Mars\""), game(2, "Medieval")));
+    TableDetails details = new TableDetails();
+    details.setGameDisplayName("Frontend Name");
+    when(frontendService.getTableDetails(anyInt())).thenReturn(details);
+    when(pupPacksService.hasPupPack(any())).thenReturn(true);
 
-    String result = service.export(query);
+    ExportTable table = service.exportTable(ExportOptions.parse(Map.of("emulatorId", "1")));
 
-    assertNotNull(result);
+    assertThat(table.getHeaders()).doesNotHaveDuplicates();
+    assertThat(table.getRows()).hasSize(2);
+    List<String> row = table.getRows().get(0);
+    assertThat(row).hasSameSizeAs(table.getHeaders());
+    assertThat(row.get(table.getHeaders().indexOf("gameDisplayName"))).isEqualTo("Attack;From \"Mars\"");
+    assertThat(row.get(table.getHeaders().indexOf(TableExporterService.FRONTEND_PREFIX + "gameDisplayName"))).isEqualTo("Frontend Name");
+    assertThat(row.get(table.getHeaders().indexOf(pupColumn()))).isEqualTo("true");
   }
 
   @Test
-  void export_withSourceFrontend_doesNotThrow() throws Exception {
-    when(emulatorService.getValidGameEmulators()).thenReturn(Collections.emptyList());
-    Map<String, String> query = new HashMap<>();
-    query.put("source", "frontend");
+  void export_sourceStudio_doesNotReadFrontendData() throws Exception {
+    when(gameService.getKnownGames(1)).thenReturn(List.of(game(1, "Medieval")));
 
-    String result = service.export(query);
+    ExportTable table = service.exportTable(ExportOptions.parse(Map.of("emulatorId", "1", "source", "studio")));
 
-    assertNotNull(result);
+    verify(frontendService, never()).getTableDetails(anyInt());
+    assertThat(table.getHeaders()).noneMatch(h -> h.startsWith(TableExporterService.FRONTEND_PREFIX));
+    assertThat(table.getRows().get(0)).hasSameSizeAs(table.getHeaders());
   }
 
-  // ---- custom delimiter ----
+  @Test
+  void export_sourceFrontend_hasNoStudioColumns() throws Exception {
+    when(gameService.getKnownGames(1)).thenReturn(List.of(game(1, "Medieval")));
+    when(frontendService.getTableDetails(1)).thenReturn(null);
+
+    ExportTable table = service.exportTable(ExportOptions.parse(Map.of("emulatorId", "1", "source", "frontend")));
+
+    assertThat(table.getHeaders()).doesNotContain(pupColumn(), "POVFileExists");
+    assertThat(table.getRows().get(0)).hasSameSizeAs(table.getHeaders());
+    verifyNoInteractions(pupPacksService);
+  }
 
   @Test
-  void export_withCustomDelimiter_appliesDelimiter() throws Exception {
+  void export_ignoreList_removesColumns() throws Exception {
     when(emulatorService.getValidGameEmulators()).thenReturn(Collections.emptyList());
-    Map<String, String> query = new HashMap<>();
-    query.put("delimiter", "|");
 
-    String result = service.export(query);
+    ExportTable table = service.exportTable(ExportOptions.parse(Map.of("ignoreList", "rom, POVFileExists," + pupColumn())));
 
-    assertNotNull(result);
-    assertTrue(result.contains("|"));
+    assertThat(table.getHeaders()).doesNotContain("rom", "POVFileExists", pupColumn());
+  }
+
+  @Test
+  void export_csv_customDelimiter() throws Exception {
+    when(emulatorService.getValidGameEmulators()).thenReturn(Collections.emptyList());
+
+    String csv = service.export(Map.of("delimiter", "|"));
+
+    assertThat(csv).contains("|gameDisplayName|");
   }
 }

@@ -1,72 +1,66 @@
 package de.mephisto.vpin.server.exporter;
 
-import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.restclient.frontend.FrontendMedia;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.server.games.Game;
-import org.apache.commons.csv.CSVPrinter;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
+/**
+ * Exports the media of the tables, one column per frontend screen. A cell contains the number of media files, or
+ * with the parameter "details=true" their file names.
+ */
 @Service
 public class MediaExportService extends ExporterService {
   private final static Logger LOG = LoggerFactory.getLogger(MediaExportService.class);
 
-  public String export(Map<String, String> customQuery) throws IOException {
-    try {
-      StringBuilder builder = new StringBuilder();
-      List<String> headers = new ArrayList<>(Arrays.asList("gameId", "gameDisplayName"));
+  static final String PARAM_DETAILS = "details";
 
-      List<VPinScreen> screens = frontendService.getFrontend().getSupportedScreens();
-      for (VPinScreen screen : screens) {
-        headers.add(screen.name());
-      }
+  @NonNull
+  @Override
+  public String getName() {
+    return "table-media";
+  }
 
-      CSVPrinter printer = createPrinter(customQuery, headers, builder);
+  @NonNull
+  @Override
+  public ExportTable exportTable(@NonNull ExportOptions options) {
+    boolean details = options.isFlagSet(PARAM_DETAILS);
+    List<VPinScreen> screens = frontendService.getFrontend().getSupportedScreens();
 
-      List<Integer> emulatorIds = getEmulatorIds(customQuery);
-      List<Integer> gameIds = getGameIds(customQuery);
-      for (Integer emulatorId : emulatorIds) {
-        List<Game> knownGames = frontendService.getGamesByEmulator(emulatorId);
-        for (Game game : knownGames) {
-          try {
-            if (!gameIds.isEmpty() && !gameIds.contains(game.getId())) {
-              continue;
-            }
+    List<String> headers = new ArrayList<>(List.of("gameId", "gameDisplayName"));
+    for (VPinScreen screen : screens) {
+      headers.add(screen.name());
+    }
 
-            List<String> records = new ArrayList<>();
+    ExportTable table = new ExportTable(headers);
+    for (Game game : getGames(options)) {
+      try {
+        List<String> row = new ArrayList<>(headers.size());
+        row.addAll(cells(game.getId(), game.getGameDisplayName()));
 
-            records.add(String.valueOf(game.getId()));
-            records.add(game.getGameDisplayName());
-
-            FrontendMedia gameMedia = frontendService.getGameMedia(game);
-
-            for (VPinScreen screen : screens) {
-              List<FrontendMediaItem> mediaItems = gameMedia.getMediaItems(screen);
-              records.add(String.valueOf(mediaItems.size()));
-            }
-
-            printer.printRecord(records);
+        FrontendMedia gameMedia = frontendService.getGameMedia(game);
+        for (VPinScreen screen : screens) {
+          List<FrontendMediaItem> mediaItems = gameMedia != null ? gameMedia.getMediaItems(screen) : List.of();
+          if (details) {
+            row.add(ExportEntityConverter.convert(mediaItems.stream().map(FrontendMediaItem::getName).toList()));
           }
-          catch (Exception e) {
-            LOG.error("Export failed for table \"{}\":{}", game.getGameDisplayName(), e.getMessage(), e);
+          else {
+            row.add(String.valueOf(mediaItems.size()));
           }
         }
+        table.addRow(row);
       }
-
-      return builder.toString();
+      catch (Exception e) {
+        LOG.error("Media export failed for table \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      }
     }
-    catch (Exception e) {
-      LOG.error("Failed to export media data: {}", e.getMessage(), e);
-      return ServerMessages.msg("export.error.media", e.getMessage());
-    }
+    return table;
   }
 }
