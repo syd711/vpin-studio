@@ -51,6 +51,7 @@ public class SystemCommandExecutor {
   private ThreadedStreamHandler errorStreamHandler;
   private volatile Process process;
   private boolean enableLogging = false;
+  private boolean logCommand = true;
   private String commandError;
   private File dir;
   private boolean ignoreError;
@@ -115,6 +116,13 @@ public class SystemCommandExecutor {
     this.enableLogging = b;
   }
 
+  /**
+   * @param b false to skip the "System Command: …" info line written for every execution
+   */
+  public void setLogCommand(boolean b) {
+    this.logCommand = b;
+  }
+
   public void executeCommandAsync() {
     Thread t = new Thread() {
       @Override
@@ -150,7 +158,9 @@ public class SystemCommandExecutor {
         }
       }
 
-      LOG.info("System Command: " + (this.dir != null ? dir.getAbsolutePath() : "") + "> " + String.join(" ", commandInformation));
+      if (logCommand) {
+        LOG.info("System Command: " + (this.dir != null ? dir.getAbsolutePath() : "") + "> " + String.join(" ", commandInformation));
+      }
 
       ProcessBuilder pb = new ProcessBuilder(commandInformation);
       pb.environment().putAll(env);

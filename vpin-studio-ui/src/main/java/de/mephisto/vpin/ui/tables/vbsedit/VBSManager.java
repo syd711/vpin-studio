@@ -83,7 +83,12 @@ public class VBSManager {
           throw ex.getCause() != null ? ex.getCause() : ex;
         }
         String name = StringUtils.defaultIfEmpty(g.getGameName(), g.getGameFileName());
-        FileMonitoringService.getInstance().openExternal(value, g.getId(), name + ".vbs");
+        if (FileMonitoringService.getInstance().openExternal(value, g.getId(), name + ".vbs") == null) {
+          LOG.info("No external editor could be started, opening the script of \"{}\" in the Studio editor", g.getGameDisplayName());
+          if (Dialogs.openTextEditor(textEditorFile, g.getGameFileName())) {
+            EventManager.getInstance().notifyTableChange(g.getId(), g.getRom());
+          }
+        }
       }
       catch (Throwable e) {
         LOG.error("Failed to open table script: {}", e.getMessage(), e);

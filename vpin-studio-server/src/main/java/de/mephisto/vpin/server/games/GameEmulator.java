@@ -140,7 +140,25 @@ public class GameEmulator {
   }
 
   public void setGameExt(String gameExt) {
-    this.gameExt = gameExt;
+    this.gameExt = normalizeGameExt(gameExt);
+  }
+
+  /**
+   * The frontend value is used as is by the callers ("name." + ext), so it is cleaned up once here:
+   * " .vpx " becomes "vpx", and of a list like "vpx,vpt" only the first entry is used.
+   */
+  @Nullable
+  static String normalizeGameExt(@Nullable String gameExt) {
+    if (gameExt == null) {
+      return null;
+    }
+    for (String part : gameExt.split("[,;|\\s]+")) {
+      String ext = StringUtils.stripStart(part.trim(), ".*").trim();
+      if (!ext.isEmpty()) {
+        return ext;
+      }
+    }
+    return "";
   }
 
   public EmulatorType getType() {

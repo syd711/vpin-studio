@@ -10,6 +10,7 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import javafx.application.Platform;
 import javafx.scene.control.ButtonType;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -90,8 +91,10 @@ public class FileMonitoringService {
    * @param loaded   the file as returned by the server (type, path, version, content, line separator)
    * @param gameId   the table the file belongs to (its table is refreshed after a save), -1 for none
    * @param fileName the name for the temp file, the extension selects the external program
-   * @return the temp file
+   * @return the temp file, null if no external editor could be started (nothing is monitored then, the caller should
+   * fall back to the Studio editor)
    */
+  @Nullable
   public File openExternal(TextEditorFile loaded, int gameId, String fileName) throws IOException {
     String baseName = sanitize(FilenameUtils.getBaseName(fileName));
     String extension = sanitize(FilenameUtils.getExtension(fileName));
@@ -109,8 +112,11 @@ public class FileMonitoringService {
     Files.write(tempFile.toPath(), bytes);
     LOG.info("Written {} for external editing of {}", tempFile.getAbsolutePath(), loaded.getPath());
 
-    if (!Studio.edit(tempFile)) {
-      throw new IOException(Messages.get("msg.failed_to_open_file", tempFile.getAbsolutePath()));
+    if (!Studio.edit(tempFile, false)) {
+      LOG.warn("No external editor could be started for {}", tempFile.getAbsolutePath());
+      monitoredFiles.remove(name);
+      FileUtils.deleteQuietly(tempFile);
+      return null;
     }
     return tempFile;
   }

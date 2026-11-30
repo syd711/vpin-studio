@@ -61,15 +61,14 @@ public class VidUtil {
                 outputFile.getAbsolutePath()
         );
 
-        LOG.info("Executing: {}", String.join(" ", commandList));
         SystemCommandExecutor executor = new SystemCommandExecutor(commandList);
-        executor.enableLogging(true);
+        executor.setLogCommand(false);
         executor.setDir(resources);
         executor.executeCommand();
 
-        LOG.info("Frame extraction output: {}", executor.getStandardOutputFromCommand());
         if (!outputFile.exists() || outputFile.length() == 0) {
-            throw new IOException("FFmpeg did not produce output for: " + file.getAbsolutePath());
+            throw new IOException("FFmpeg did not produce output for: " + file.getAbsolutePath()
+                    + " (" + String.join(" ", commandList) + "): " + executor.getStandardErrorFromCommand());
         }
     }
 }

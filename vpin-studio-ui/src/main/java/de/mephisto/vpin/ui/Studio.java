@@ -32,6 +32,7 @@ import de.mephisto.vpin.ui.launcher.LauncherController;
 import de.mephisto.vpin.ui.tables.ClearCacheProgressModel;
 import de.mephisto.vpin.ui.tables.TableReloadProgressModel;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
+import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FileMonitoringService;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.WindowsFileAssociations;
@@ -667,7 +668,12 @@ public class Studio extends Application {
     textEditorFile.setPath(filePath);
     TextEditorFile loaded = client.getTextEditorService().getText(textEditorFile);
     String fileName = FilenameUtils.getName(filePath.replace('\\', '/'));
-    FileMonitoringService.getInstance().openExternal(loaded, game.getId(), fileName);
+    if (FileMonitoringService.getInstance().openExternal(loaded, game.getId(), fileName) == null) {
+      LOG.info("No external editor could be started for {}, using the Studio editor", fileName);
+      if (Dialogs.openTextEditor(textEditorFile, fileName)) {
+        EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+      }
+    }
     return true;
   }
 
@@ -689,6 +695,14 @@ public class Studio extends Application {
    * @return true if an editor was started
    */
   public static boolean edit(@Nullable File file) {
+    return edit(file, true);
+  }
+
+  /**
+   * @param showErrors false if the caller handles a failed start itself (e.g. with the Studio editor as fallback)
+   * @return true if an editor was started
+   */
+  public static boolean edit(@Nullable File file, boolean showErrors) {
     if (file == null || !file.exists()) {
       return false;
     }
@@ -732,7 +746,9 @@ public class Studio extends Application {
       }
       catch (IOException e) {
         LOG.error("Error opening editor: " + e.getMessage(), e);
-        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.error_opening_browser", e.getMessage()));
+        if (showErrors) {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.error_opening_browser", e.getMessage()));
+        }
       }
     }
     else if (osName.toLowerCase().contains("nux")) {
@@ -742,10 +758,12 @@ public class Studio extends Application {
       }
       catch (IOException e) {
         LOG.error("Error opening editor: " + e.getMessage(), e);
-        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.error_opening_browser", e.getMessage()));
+        if (showErrors) {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.error_opening_browser", e.getMessage()));
+        }
       }
     }
-    else {
+    else if (showErrors) {
       WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_determine_operating_system_for_name", String.valueOf(osName)));
     }
     return false;
