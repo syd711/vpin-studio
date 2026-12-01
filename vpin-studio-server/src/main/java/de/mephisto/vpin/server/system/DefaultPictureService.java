@@ -46,8 +46,11 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
-import java.util.List;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
 
 @Service
 public class DefaultPictureService implements ApplicationListener<ApplicationReadyEvent>, InitializingBean, GameDataChangedListener {
@@ -131,6 +134,10 @@ public class DefaultPictureService implements ApplicationListener<ApplicationRea
           // the backglass may be named after the table's folder, so use the file really used by the game
           String data = backglassService.getBackgroundBase64(game);
           DirectB2SImageExporter.export(target, data);
+          if (target.exists()) {
+            // the backglass image wins, the frontend media below is only a fallback
+            return;
+          }
         }
         catch (VPinStudioException e) {
           LOG.error("Failed to extract background image: {}", e.getMessage(), e);
@@ -287,8 +294,38 @@ public class DefaultPictureService implements ApplicationListener<ApplicationRea
   }
 
   public boolean isMediaIndexAvailable() {
-    return systemService.getRawImageExtractionFolder().exists()
-        && !org.apache.commons.io.FileUtils.listFiles(systemService.getRawImageExtractionFolder(), null, false).isEmpty();
+    File folder = systemService.getRawImageExtractionFolder();
+    if (!folder.isDirectory()) {
+      return false;
+    }
+    try (DirectoryStream<Path> stream = Files.newDirectoryStream(folder.toPath(), Files::isRegularFile)) {
+      return stream.iterator().hasNext();
+    }
+    catch (IOException e) {
+      LOG.warn("Cannot read {}: {}", folder.getAbsolutePath(), e.getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * Deletes every extracted picture of every game, they are extracted again on demand.
+   * @return the number of deleted files
+   */
+  public int deleteAllCachedPictures() {
+    File folder = systemService.getRawImageExtractionFolder();
+    File[] files = folder.listFiles(File::isFile);
+    int count = 0;
+    if (files != null) {
+      for (File f : files) {
+        if (f.delete()) {
+          count++;
+        }
+        else {
+          LOG.warn("Failed to delete cached picture {}", f.getAbsolutePath());
+        }
+      }
+    }
+    return count;
   }
 
   //-------------------------
@@ -426,7 +463,7 @@ public class DefaultPictureService implements ApplicationListener<ApplicationRea
   }
 
   private void clearImages() {
-    List<Integer> gameIds = frontendService.getGameIds();
+    Set<Integer> gameIds = new HashSet<>(frontendService.getGameIds());
 
     for (File f : org.apache.commons.io.FileUtils.listFiles(systemService.getRawImageExtractionFolder(), null, false)) {
       try {

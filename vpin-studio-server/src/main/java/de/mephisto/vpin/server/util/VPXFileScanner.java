@@ -23,6 +23,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -80,7 +81,19 @@ public class VPXFileScanner {
    */
   private final static List<String> IGNORED_SCRIPTS = Arrays.asList("core.vbs", "controller.vbs", "vpmkeys.vbs");
 
-  private static final ExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+  /**
+   * Number of table files that can be scanned at the same time. The scan only reads files, no database is involved,
+   * so callers may run up to this many scans in parallel.
+   */
+  public static final int MAX_PARALLEL_SCANS = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
+
+  private static final AtomicInteger threadCounter = new AtomicInteger();
+
+  private static final ExecutorService scheduler = Executors.newFixedThreadPool(MAX_PARALLEL_SCANS, r -> {
+    Thread thread = new Thread(r, "vpx-file-scanner-" + threadCounter.incrementAndGet());
+    thread.setDaemon(true);
+    return thread;
+  });
 
   VPXFileScanner() {
     //force scan method

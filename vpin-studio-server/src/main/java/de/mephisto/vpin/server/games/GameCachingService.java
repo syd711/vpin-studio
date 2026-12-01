@@ -37,6 +37,7 @@ import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.roms.RomService;
 import de.mephisto.vpin.server.roms.ScanResult;
 import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.util.VPXFileScanner;
 import de.mephisto.vpin.server.vps.VpsService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -55,6 +56,8 @@ import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -230,7 +233,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
         GameDetailsInfo gameDetailsInfo;
         gamesInBuild.add(gameId);
         try {
-          gameDetailsInfo = applyGameDetails(game, forceScan, true, null);
+          gameDetailsInfo = applyGameDetails(game, forceScan, true, null, null);
         }
         finally {
           gamesInBuild.remove(gameId);
@@ -499,10 +502,16 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
   private GameEmulatorCache fetchEmulatorGames(@NonNull GameEmulator emulator, @NonNull List<Game> gamesByEmulator,
                                                @NonNull Map<Integer, GameDetails> resolvedMap, boolean findFirstIssueOnly,
                                                @NonNull AtomicInteger progress, long start) {
+    //the table files of new games are scanned in parallel up front, everything that touches a database stays sequential
+    Map<Integer, ScanResult> preScanned = preScanNewGames(gamesByEmulator, resolvedMap, progress);
     List<GameDetailsInfo> infos = gamesByEmulator.stream()
         .map(game -> {
-          GameDetailsInfo info = applyGameDetails(game, false, false, resolvedMap.get(game.getId()));
-          progress.incrementAndGet();
+          ScanResult scanResult = preScanned.get(game.getId());
+          GameDetailsInfo info = applyGameDetails(game, false, false, resolvedMap.get(game.getId()), scanResult);
+          if (scanResult == null) {
+            //pre-scanned games have been counted by the scan already
+            progress.incrementAndGet();
+          }
           return info;
         })
         .toList();
@@ -540,6 +549,45 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
   }
 
   /**
+   * Scans the table files of the games that have no {@link GameDetails} yet, in parallel. The file scan is the
+   * expensive part of the initial table scan and does not use any database, so it is safe to run concurrently.
+   * A game that is missing in the result (e.g. a failed scan) is scanned again by {@link #applyGameDetails}.
+   */
+  private Map<Integer, ScanResult> preScanNewGames(@NonNull List<Game> games, @NonNull Map<Integer, GameDetails> resolvedMap,
+                                                   @NonNull AtomicInteger progress) {
+    List<Game> newGames = games.stream()
+        .filter(game -> !resolvedMap.containsKey(game.getId()))
+        .filter(game -> game.isVpxGame() || game.isFpGame())
+        .toList();
+    if (newGames.size() < 2 || VPXFileScanner.MAX_PARALLEL_SCANS < 2) {
+      return Collections.emptyMap();
+    }
+
+    long start = System.currentTimeMillis();
+    Map<Integer, ScanResult> results = new ConcurrentHashMap<>();
+    AtomicInteger threadCounter = new AtomicInteger();
+    try (ExecutorService executor = Executors.newFixedThreadPool(VPXFileScanner.MAX_PARALLEL_SCANS, r -> {
+      Thread thread = new Thread(r, "game-pre-scan-" + threadCounter.incrementAndGet());
+      thread.setDaemon(true);
+      return thread;
+    })) {
+      for (Game game : newGames) {
+        executor.submit(() -> {
+          try {
+            results.put(game.getId(), romService.scanGameFile(game));
+            progress.incrementAndGet();
+          }
+          catch (Exception e) {
+            LOG.error("Pre-scan of \"{}\" failed: {}", game.getGameDisplayName(), e.getMessage(), e);
+          }
+        });
+      }
+    } //close() waits for all scans
+    LOG.info("Pre-scan of {} new games took {}ms ({} threads).", newGames.size(), System.currentTimeMillis() - start, VPXFileScanner.MAX_PARALLEL_SCANS);
+    return results;
+  }
+
+  /**
    * Builds the game with the given id from the frontend data, or null if it does not exist or has no emulator.
    */
   @Nullable
@@ -550,7 +598,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     }
     gamesInBuild.add(gameId);
     try {
-      GameDetailsInfo info = applyGameDetails(game, false, forceScoreScan, null);
+      GameDetailsInfo info = applyGameDetails(game, false, forceScoreScan, null, null);
       applyGameValidation(info, true);
       return info;
     }
@@ -608,7 +656,8 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     }
   }
 
-  private GameDetailsInfo applyGameDetails(@NonNull Game game, boolean forceScan, boolean forceScoreScan, @Nullable GameDetails gameDetails) {
+  private GameDetailsInfo applyGameDetails(@NonNull Game game, boolean forceScan, boolean forceScoreScan, @Nullable GameDetails gameDetails,
+                                           @Nullable ScanResult preScanned) {
     if (gameDetails == null) {
       gameDetails = gameDetailsRepositoryService.findByPupId(game.getId());
     }
@@ -624,7 +673,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
       tableDetails = frontendService.getTableDetails(game.getId());
 
       if (game.isVpxGame() || game.isFpGame()) {
-        ScanResult scanResult = romService.scanGameFile(game);
+        ScanResult scanResult = preScanned != null ? preScanned : romService.scanGameFile(game);
         String scannedRomName = scanResult.getRom();
         String scannedTableName = scanResult.getTableName();
 

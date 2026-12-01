@@ -72,7 +72,9 @@ public class StandaloneConnector extends BaseConnector {
   /** The resolved execution file, cannot be null but can be dummy ! */
   private File vpxExe;
 
-  private static final String[] WINDOWS_EXES = {"VPinballX64.exe", "VPinballX.exe", "VPinball995.exe"};
+  /** VPX 10.8.1+ may only ship the BGFX or GL build, e.g. "Visual Pinball X 10.8.1" contains just VPinballX_BGFX64.exe */
+  static final String[] WINDOWS_EXES = {"VPinballX64.exe", "VPinballX_BGFX64.exe", "VPinballX_GL64.exe",
+      "VPinballX.exe", "VPinballX_BGFX.exe", "VPinballX_GL.exe", "VPinball995.exe"};
   /** Names of the standalone builds, BGFX first as it is the default renderer since 10.8.1 */
   private static final String[] STANDALONE_EXES = {"VPinballX_BGFX", "VPinballX_GL", "VPinballX"};
 

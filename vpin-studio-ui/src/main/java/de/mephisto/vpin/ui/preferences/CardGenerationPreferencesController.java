@@ -11,7 +11,6 @@ import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.puppacks.PupPackRepresentation;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
-import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -253,10 +252,8 @@ public class CardGenerationPreferencesController implements Initializable {
       Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.change_highscore_card_size"), Messages.get("msg.change_the_default_highscore_card_size_to", String.valueOf(newValue)), Messages.get("dialog.card_size_change_hint"), Messages.get("dialog.change_resolution"));
       if (result.isPresent() && result.get().equals(ButtonType.OK)) {
         cardSettings.setCardResolution(CardResolution.valueOfString(newValue));
+        // the default backgrounds do not depend on the card resolution, they are scaled when a card is rendered
         client.getPreferenceService().setJsonPreference(cardSettings);
-        Platform.runLater(() -> {
-          ProgressDialog.createProgressDialog(new RegenerateMediaCacheProgressModel(client.getGameService().getVpxGamesCached()));
-        });
       }
       else {
         cardSizeCombo.valueProperty().removeListener(resolutionChangeListener);

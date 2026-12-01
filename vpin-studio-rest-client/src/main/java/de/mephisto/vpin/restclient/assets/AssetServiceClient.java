@@ -55,6 +55,20 @@ public class AssetServiceClient extends VPinStudioClientService {
     }
   }
 
+  /**
+   * Deletes all extracted default pictures and competition backgrounds, the server recreates them on demand.
+   */
+  public boolean clearMediaCache() {
+    try {
+      getRestClient().delete(API + "assets/cache");
+      return true;
+    }
+    catch (Exception e) {
+      LOG.error("Clearing the media cache failed: " + e.getMessage(), e);
+      throw e;
+    }
+  }
+
   @Nullable
   public ByteArrayInputStream getGameMediaItem(int id, @Nullable VPinScreen screen) {
     return getGameMediaItem(id, screen, null);

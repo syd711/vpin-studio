@@ -31,6 +31,10 @@ import java.util.ResourceBundle;
 public class InstallationDialogController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(InstallationDialogController.class);
 
+  /** VPX 10.8.1+ may only ship the BGFX or GL build, keep in sync with the server's StandaloneConnector */
+  private static final String[] VPX_EXES = {"VPinballX64.exe", "VPinballX_BGFX64.exe", "VPinballX_GL64.exe",
+      "VPinballX.exe", "VPinballX_BGFX.exe", "VPinballX_GL.exe", "VPinball995.exe"};
+
   @FXML
   private Label studioLabel;
 
@@ -248,8 +252,12 @@ public class InstallationDialogController implements Initializable, DialogContro
   }
 
   private String validateStandaloneInstallation() {
-    return hasValidExe("VPinballX.exe") || hasValidExe("VPinballX64.exe") ? null :
-        Messages.get("dialog.no_vpx_installation");
+    for (String exe : VPX_EXES) {
+      if (hasValidExe(exe)) {
+        return null;
+      }
+    }
+    return Messages.get("dialog.no_vpx_installation");
   }
 
   private boolean hasValidExe(String s) {

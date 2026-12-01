@@ -7,10 +7,10 @@ import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.preferences.dialogs.PreferencesDialogs;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.StudioFolderChooser;
-import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -82,9 +82,15 @@ public class ServerSettingsPreferencesController implements Initializable {
   private void onMediaIndex() {
     Optional<ButtonType> result = WidgetFactory.showAlertOption(Studio.stage, Messages.get("dialog.media_cache"), Messages.get("common.cancel"), Messages.get("dialog.regenerate_media_cache"), Messages.get("dialog.regenerate_the_media_cache"), null);
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      Platform.runLater(() -> {
-        ProgressDialog.createProgressDialog(new RegenerateMediaCacheProgressModel(client.getGameService().getVpxGamesCached()));
-      });
+      // the server only drops the cached pictures, they are extracted again when requested
+      try {
+        client.getAssetService().clearMediaCache();
+        EventManager.getInstance().notifyTablesChanged();
+      }
+      catch (Exception e) {
+        LOG.error("Failed to clear the media cache: {}", e.getMessage(), e);
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+      }
     }
   }
 
