@@ -1,12 +1,14 @@
 package de.mephisto.vpin.server.frontend.pinballx;
 
 import de.mephisto.vpin.connectors.assets.TableAsset;
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Disabled("needs gameex.com FTP credentials and network access")
 public class PinballXAssetsAdapterTest {
 
   PinballXAssetsAdapter createAdapter() {

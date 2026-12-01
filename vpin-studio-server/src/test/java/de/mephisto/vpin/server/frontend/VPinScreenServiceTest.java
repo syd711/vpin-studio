@@ -12,7 +12,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.MessageSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,8 +40,19 @@ public class VPinScreenServiceTest {
   @Mock
   private SystemService systemService;
 
+  @Spy
+  private MessageSource messageSource = createMessageSource();
+
   @InjectMocks
   private VPinScreenService service;
+
+  private static MessageSource createMessageSource() {
+    ResourceBundleMessageSource source = new ResourceBundleMessageSource();
+    source.setBasename("messages/messages");
+    source.setDefaultEncoding("UTF-8");
+    source.setFallbackToSystemLocale(false);
+    return source;
+  }
 
   // ---- checkMonitors ----
 

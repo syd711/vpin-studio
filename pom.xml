@@ -37,7 +37,6 @@
 
         <!-- Test library versions -->
         <juni-jupiter.version>6.0.3</juni-jupiter.version>
-        <junit4.version>4.13.2</junit4.version>
         <assertj.version>3.27.7</assertj.version>
         <mockito.version>5.15.2</mockito.version>
 

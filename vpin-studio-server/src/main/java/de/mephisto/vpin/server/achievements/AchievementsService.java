@@ -48,6 +48,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.type.TypeReference;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -1016,6 +1017,23 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
    */
   public synchronized void deletePlayerData(long playerId) {
     unlockRepository.deleteAll(unlockRepository.findByPlayerId(playerId));
+    // sessions are shared by all players of a game, SQLite reuses the id of a deleted player for the next one
+    String key = String.valueOf(playerId);
+    for (AchievementSession session : sessionRepository.findAll()) {
+      Map<String, Integer> playerUnlocks = AchievementStateStore.read(session.getPlayerUnlocks(), new TypeReference<LinkedHashMap<String, Integer>>() {
+      });
+      if (playerUnlocks == null || !playerUnlocks.containsKey(key)) {
+        continue;
+      }
+      playerUnlocks.remove(key);
+      if (playerUnlocks.isEmpty()) {
+        sessionRepository.delete(session);
+      }
+      else {
+        session.setPlayerUnlocks(AchievementStateStore.write(playerUnlocks));
+        sessionRepository.save(session);
+      }
+    }
     if (stateRepository.existsById(playerId)) {
       stateRepository.deleteById(playerId);
     }

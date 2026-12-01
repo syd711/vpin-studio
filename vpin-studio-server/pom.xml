@@ -38,7 +38,6 @@
         <!-- Test library versions -->
         <assertj.version>3.27.7</assertj.version>
         <mockito.version>5.15.2</mockito.version>
-        <junit4.version>4.13.2</junit4.version>
 
         <!-- Third-party library versions -->
         <htmlunit.version>4.9.0</htmlunit.version>
@@ -494,12 +493,6 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>junit</groupId>
-            <artifactId>junit</artifactId>
-            <version>${junit4.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

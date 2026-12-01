@@ -1,14 +1,17 @@
 package de.mephisto.vpin.commons.fx.cards;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.cfg.EnumFeature;
@@ -30,7 +33,9 @@ public class CardGraphicsTest extends Application {
   @Test
   public void generateHighscoreCard() throws Exception {
     CountDownLatch countDownLatch = new CountDownLatch(1);
-    Platform.startup(() -> {
+    // a failure on the FX thread does not reach JUnit, so it is passed back to the test thread
+    AtomicReference<Throwable> error = new AtomicReference<>();
+    Runnable test = () -> {
       try {
         CardResolution res = CardResolution.HDReady;
         CardGraphicsHighscore graphics = generateHighscore(true);
@@ -45,15 +50,24 @@ public class CardGraphicsTest extends Application {
         assertNotNull(image);
         //ImageUtil.write(image, new File("c:/temp/highscord.png"));
       }
-      catch (Exception e) {
-        // make the test fail in case of Execption
-        fail(e);
+      catch (Throwable e) {
+        error.set(e);
       }
       finally {
         countDownLatch.countDown();
       }
-    });
-    countDownLatch.await();
+    };
+    try {
+      Platform.startup(test);
+    }
+    catch (IllegalStateException e) {
+      // toolkit already started by another test in this JVM
+      Platform.runLater(test);
+    }
+    assertTrue(countDownLatch.await(60, TimeUnit.SECONDS), "card generation timed out");
+    if (error.get() != null) {
+      fail(error.get());
+    }
   }
 
   public CardTemplate loadTemplate(String filename) throws IOException {
@@ -70,16 +84,9 @@ public class CardGraphicsTest extends Application {
 
   public CardGraphicsHighscore generateHighscore(boolean useRawScore) throws IOException {
     CardGraphicsHighscore graphics = new CardGraphicsHighscore(true);
-    try {
-      CardTemplate template = loadTemplate("template.json");
-      template.setRawScore(useRawScore);
-
-      graphics.setTemplate(template);
-    }
-    catch (Exception e) {
-      System.err.println("Cannot load template");
-      e.printStackTrace(System.err);
-    }
+    CardTemplate template = loadTemplate("template.json");
+    template.setRawScore(useRawScore);
+    graphics.setTemplate(template);
 
     CardData data = CardDataMock.create();
     graphics.setData(data, CardResolution.HD.toWidth(), CardResolution.HD.toHeight());

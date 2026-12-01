@@ -24,6 +24,7 @@ import de.mephisto.vpin.server.highscores.HighscoreBackupService;
 import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.mania.ManiaService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.VPinStudioServer;
 import de.mephisto.vpin.server.system.SystemService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,9 +75,14 @@ public class ManiaChallengeCompetitionSynchronizerTest {
   private ManiaChallengeCompetitionSynchronizer synchronizer;
 
   private MockedStatic<SystemService> systemService;
+  private boolean maniaEnabled;
 
   @BeforeEach
   void setUp() {
+    // the static feature flag is switched off by other tests (AbstractVPinServerTest) running in the same JVM
+    maniaEnabled = VPinStudioServer.Features.MANIA_ENABLED;
+    VPinStudioServer.Features.MANIA_ENABLED = true;
+
     //the real resetter, backed by the highscore mocks
     CompetitionHighscoreResetter resetter = new CompetitionHighscoreResetter();
     ReflectionTestUtils.setField(resetter, "highscoreBackupService", highscoreBackupService);
@@ -90,6 +96,7 @@ public class ManiaChallengeCompetitionSynchronizerTest {
   @AfterEach
   void tearDown() {
     systemService.close();
+    VPinStudioServer.Features.MANIA_ENABLED = maniaEnabled;
   }
 
   private ManiaSettings buildSettings(boolean registered, boolean badgeEnabled) {

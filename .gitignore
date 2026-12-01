@@ -167,3 +167,6 @@ win32/java/bin/jinput-dx8_64.dll
 /resources/vpxz/*.vpxz
 /PUPDatabase.db
 __pycache__/
+
+# extracted by the GitHub connector tests
+vpin-connector-github/test/
