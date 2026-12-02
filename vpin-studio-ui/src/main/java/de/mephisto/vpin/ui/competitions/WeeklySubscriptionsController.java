@@ -349,6 +349,9 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       if (!StringUtils.isEmpty(keyStatus.getErrorMessage())) {
         errors.add(Messages.get("competitions.competitions_weekly.status.api_key_unreachable", keyStatus.getIndex(), keyStatus.getErrorMessage()));
       }
+      else if (keyStatus.getStatusCode() == 429) {
+        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_too_many_requests", keyStatus.getIndex()));
+      }
       else {
         keyRejected = true;
         errors.add(Messages.get("competitions.competitions_weekly.status.api_key_invalid", keyStatus.getIndex()));

@@ -229,10 +229,33 @@ public class WOVPPreferencesController implements Initializable {
           WidgetFactory.showInformation(Studio.stage, Messages.get("common.information"), Messages.get("dialog.api_key_validation_successful"), Messages.get("msg.the_user_has_been_authenticated", test.getName()));
         }
         else {
-          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.api_key_validation_failed"));
+          WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.api_key_validation_failed"), getValidationFailure(test));
         }
       }
     }
+  }
+
+  /**
+   * Explains why WOVP did not accept the key: unreachable, rate limited, rejected or another HTTP status.
+   */
+  private static String getValidationFailure(ApiKeyValidationResponse test) {
+    if (test == null) {
+      return null;
+    }
+    if (!StringUtils.isEmpty(test.getErrorMessage())) {
+      return Messages.get("dialog.api_key_validation_failed.unreachable", test.getErrorMessage());
+    }
+    int statusCode = test.getStatusCode();
+    if (statusCode == 429) {
+      return Messages.get("dialog.api_key_validation_failed.too_many_requests");
+    }
+    if (statusCode == 400 || statusCode == 401 || statusCode == 403 || statusCode == 404) {
+      return Messages.get("dialog.api_key_validation_failed.rejected", String.valueOf(statusCode));
+    }
+    if (statusCode > 0) {
+      return Messages.get("dialog.api_key_validation_failed.status", String.valueOf(statusCode));
+    }
+    return null;
   }
 
   @Override

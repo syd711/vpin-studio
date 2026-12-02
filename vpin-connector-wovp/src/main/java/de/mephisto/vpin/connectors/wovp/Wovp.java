@@ -13,6 +13,7 @@ import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.util.Timeout;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.DeserializationFeature;
@@ -168,7 +169,8 @@ public class Wovp {
         String responseJson = response.body();
 
         if (response.statusCode() != 200) {
-          LOG.warn("WOVP API key validation failed with status code {}", response.statusCode());
+          LOG.warn("WOVP API key validation failed with status code {}{}: {}", response.statusCode(),
+              response.statusCode() == 429 ? " (too many requests)" : "", StringUtils.abbreviate(responseJson, 500));
           r.setSuccess(false);
           r.setStatusCode(response.statusCode());
           return r;
