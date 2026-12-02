@@ -13,77 +13,63 @@ components to the whole application.
 ### Achievements
 
 The **VPX Achievement Watcher** is now built into VPin Studio. The new **Achievements** section replaces the
-Dashboard. 
+Dashboard. A huge shoutout to @Solters for building the original tool and helping with this migration!
 
-A huge shoutout to @Solters for building the original tool and helping with this migration!
-
-- **Automatic tracking**: Achievements are evaluated from the NVRAM audits after every game of a ROM-based table.
-  More than 120 global achievements plus generated achievements for every supported ROM. Rule sets for more than
-  1,500 ROMs ship with the release.
-- **Overview, Tables, Badges and Leaderboards tabs**: player level and prestige, achievements closest to
-  unlocking, per-table progress, 31 badges (one can be shown next to your name), global and per-table
-  leaderboards with rarity information.
-- **Players**: The player dialog has a new "Track achievements" option (on by default). All tracked players of
-  the cabinet are credited for a game. Multiplayer games only count towards global achievements.
-- **Played games**: Shows the tracked games of a table with session highlights and the unlocks of each game.
-- **Notifications**: Pop-ups for achievements, badges and level-ups (can be switched off in the Notifications
-  preferences).
-- **Pause menu**: A new "Achievements" entry shows the table progress, the last game and the next achievements
-  (can be switched off in the Pause Menu preferences).
-- **VPin Mania**: Achievements are synced to your VPin Mania account and power the cloud rank and
-  leaderboards. The cabinet must be registered for VPin Mania for the cloud features.
-- **Migration**: Existing Achievement Watcher data (cloud Player ID + Recovery Key, or a local Watcher
-  installation) can be imported in the new "Achievements" page of the preferences. See the
+- **Tracking**: Achievements are evaluated from the NVRAM audits after every game of a ROM-based table: 120+ global
+  achievements, rule sets for 1,500+ ROMs. Optional live tracking for VPX 10.8.1 (score-server plugin).
+- **Views**: Overview, Tables, Badges and Leaderboards tabs with levels, 31 badges, per-table progress, rarity and
+  played games with session highlights.
+- **Players**: New "Track achievements" option (on by default). All tracked players are credited for a game,
+  multiplayer games only count towards global achievements.
+- **Notifications and Pause Menu**: Pop-ups for unlocks, badges and level-ups and a new "Achievements" pause menu
+  entry (both can be switched off).
+- **VPin Mania**: Achievements are synced to your VPin Mania account for the cloud rank and leaderboards.
+- **Migration**: Existing Achievement Watcher data can be imported in "Preferences → Achievements", see the
   [migration guide](https://github.com/syd711/vpin-studio/wiki/Achievements#migration-from-the-achievement-watcher).
-- **Live tracking (optional, VPX 10.8.1)**: When enabled, VPin Studio installs a score-server plugin for VPX that
-  checks achievements while you play and records your best ball.
 
 ### AI Assistants (MCP)
 
-The VPin Studio Server can now offer an **MCP (Model Context Protocol)** endpoint, so AI assistants like Claude can
-answer questions about your cabinet, e.g. "Which tables have no ROM?", "Which tables use the PUP pack X?",
-"Why are my scores not submitted to iScored?" or "How do I set up an offline competition?".
+The VPin Studio Server can offer an **MCP (Model Context Protocol)** endpoint, so AI assistants like Claude can
+answer questions about your cabinet, e.g. "Which tables have no ROM?" or "Why are my scores not submitted to iScored?".
 
-- **Preferences**: Enable the endpoint in the new "AI Assistants (MCP)" page of the preferences. It is disabled by
-  default. The page shows the endpoint URL and the command to add the cabinet to Claude Code:
-  `claude mcp add --transport http vpin-studio http://<cabinet>:8089/mcp`
-- **Tables**: Search tables by name, ROM, emulator, tag, PUP pack, backglass / PUP pack / ALT sound / ALT color,
-  missing frontend media, validation issue, disabled state or VPS updates. Table details, highscores and all assets
-  of a table (table files, ROM, NVRAM, backglass versions, PUP pack, ALT sound, ALT color, DMD, music and the frontend
-  media of every screen).
-- **Competitions**: All competition types (offline, iScored, World of Virtual Pinball, VPin Mania challenges) with
-  their scores, plus an iScored check that shows per game room whether it accepts score entries and which games are
-  linked with which tables.
-- **Documentation**: The assistant searches the VPin Studio wiki to answer "how do I…" questions and links the pages.
-- **Read-only mode**: On by default, the assistant can then only look up data. When switched off, it can also
-  enable or disable tables, update ratings, tags and notes, launch tables, delete tables or backglasses, create,
-  finish and delete offline competitions, add or remove iScored game rooms and synchronize competitions. The
-  assistant is told to ask for confirmation before deleting anything.
-- Like the REST API, the endpoint has no password, so everyone in your network can use it while it is enabled.
+- **Setup**: Enable it in "Preferences → AI Assistants (MCP)" (off by default), the page shows the command to add
+  the cabinet: `claude mcp add --transport http vpin-studio http://<cabinet>:8089/mcp`
+- **Content**: Table search, details, highscores and assets, all competition types with an iScored check, and the
+  VPin Studio wiki for "how do I…" questions.
+- **Read-only mode**: On by default. When switched off, the assistant can also change, launch and delete tables and
+  manage competitions (it asks before deleting anything).
+- Like the REST API, the endpoint has no password: everyone in your network can use it while it is enabled.
 
 ### Changes
 
-- **Java Runtime Updates**: The Java runtime bundled with VPin Studio can now be updated without a reinstall
-  (Windows, Linux and macOS). "Preferences → Help & Support" shows the runtime of the server and the client, and an
-  update button becomes available as soon as a newer runtime is published. The runtime is downloaded, verified and
-  installed with a restart.
-- **Players**: Removed the "Discord Players" tab. The players view now only shows the built-in players.
-- **System Manager**: The Visual Pinball updates tab has a new emulator selection when multiple VPX emulators are
-  configured. Release checks, simulations and installations as well as the "VPinballX.ini" button work on the
-  selected emulator, so every VPX installation can be updated separately.
-- **System Manager**: The overview lists the installed version of every configured VPX emulator.
-- **Overlay**: The overlay preferences have a new "Test Overlay" button that shows the overlay on the cabinet for
-  10 seconds.
-- **Overlay**: Changes to the overlay settings are applied the next time the overlay is shown, a server restart is
-  no longer needed. The overlay is now shown on the selected overlay screen (it was always shown on the primary
-  monitor before), and an unplugged overlay screen falls back to the primary monitor.
-- **Overlay**: The overlay is hidden when a table is started without a key press (e.g. from the Studio) or when the
-  frontend is closed. It can still be opened during a game with the overlay key.
-- **Overlay**: The overlay shown on startup no longer prevents the idle shutdown of the cabinet.
-- **Overlay**: An external page is unloaded when the overlay is hidden, so its videos or audio stop playing. URLs
-  without "https://" are loaded too.
-- **Text Editing**: Fixed and improved the embedded text editor.
-- **Playlist Manager (PinUP Popper)**: 
-  - Playlists can now be nested by drag and drop: drop a playlist onto another one to make it a child playlist, or onto the upper/lower edge of a playlist to reorder it.
-  - Playlists with child playlists can now be deleted. The child playlists are deleted too, so a second confirmation is required.
-  - Deleting a playlist now also deletes its media files.
+- **Java Runtime**: The bundled Java runtime can be updated without a reinstall ("Preferences → Help & Support").
+- **Players**: Removed the "Discord Players" tab.
+- **System Manager**: VPX updates per emulator (new emulator selection), the overview shows the version of every VPX
+  emulator, downloaded component archives are cached.
+- **VPX 10.8.1**: The table information file (`<table>.info`) is written from the table details and the VPS link.
+- **VPinMAME**: ROM options changed during a game (F1 menu) now refresh the table validation.
+- **Overlay**: New "Test Overlay" button. Settings apply without a server restart, the selected overlay screen is
+  used, the overlay hides on table launch and frontend exit and no longer blocks the idle shutdown.
+- **Notifications**: Fixed notifications stopping after a failed one, "new highscore" floods on the first scan and
+  toasts on top of a starting table.
+- **Discord**: Fixed the ignored "Bot commands enabled" toggle and allow list, case-sensitive `/hs` and `/find`,
+  dropped long replies and duplicate highscore posts. Changing the bot token keeps the server and channels.
+- **Webhooks**: Fixed player webhooks and the ignored "Enabled" flag and event types. New "Send Test" button with
+  delivery status, selectable HTTP method and custom headers, more data in the payload.
+- **Media Recorder**: Failed recordings are no longer saved, in-game recordings start immediately and cancelling one
+  no longer kills the game.
+- **Backglasses**: Fixed lost animation settings, broken rename/activate/delete for Zen and subfolder tables and the
+  ScreenRes writer. The Backglass Manager opens faster.
+- **VR Mode**: Fixed lost or stuck desktop launch scripts and ini files when toggling VR mode.
+- **VPXZ**: Packages are written safely, install progress and errors are shown, backglass and ALT color can be
+  included. Removed the HTTP source.
+- **Competitions**: Highscore resets of WOVP and VPin Mania competitions are applied only once.
+- **Highscore Cards**: Fixed template import, template deletion and wheel generation.
+- **Table Deletion**: The dialog only offers the options that apply to the emulators of the selected tables.
+- **Table Cache**: Fixed stale highscores and race conditions, fewer full reloads.
+- **Text Editor**: Fixed encoding and line ending losses, added conflict detection, search/replace and an
+  unsaved-changes check.
+- **Logs**: All log files are written into the `logs` subfolder.
+- **Export API**: CSV follows RFC 4180, downloads are `.csv` instead of `.xls`, the `filepath` parameter was removed.
+- **Playlist Manager (PinUP Popper)**: Playlists can be nested and reordered by drag and drop. Playlists with
+  children can be deleted, deleting a playlist also deletes its media.

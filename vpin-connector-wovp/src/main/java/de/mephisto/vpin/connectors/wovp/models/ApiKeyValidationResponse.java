@@ -3,6 +3,8 @@ package de.mephisto.vpin.connectors.wovp.models;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Date;
+
 public class ApiKeyValidationResponse {
   private boolean success;
   private String userId;
@@ -16,6 +18,18 @@ public class ApiKeyValidationResponse {
    * Set if WOVP could not be reached.
    */
   private String errorMessage;
+  /**
+   * Set if WOVP answered "Too many requests" (now or before): no request is sent to WOVP until then.
+   */
+  private Date blockedUntil;
+
+  public Date getBlockedUntil() {
+    return blockedUntil;
+  }
+
+  public void setBlockedUntil(Date blockedUntil) {
+    this.blockedUntil = blockedUntil;
+  }
 
   public int getStatusCode() {
     return statusCode;
