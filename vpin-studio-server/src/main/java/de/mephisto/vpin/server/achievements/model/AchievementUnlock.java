@@ -10,6 +10,7 @@ import java.time.Instant;
  * {@code achKey} = sha1(title)[:12] is the key used in VPin Mania and for rarity.
  */
 @Entity
+@EntityListeners(AchievementsRevision.class)
 @Table(name = "AchievementUnlocks", uniqueConstraints = @UniqueConstraint(columnNames = {"playerId", "title"}))
 public class AchievementUnlock {
   public static final String SOURCE_STUDIO = "studio";

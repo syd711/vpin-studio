@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.achievements.TableAchievementsDetails;
 import de.mephisto.vpin.restclient.achievements.VpxPluginStatus;
 import de.mephisto.vpin.server.achievements.cloud.AchievementsCloudService;
 import de.mephisto.vpin.server.achievements.migration.AchievementsMigrationService;
+import de.mephisto.vpin.server.achievements.model.AchievementsRevision;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,6 +36,14 @@ public class AchievementsResource {
 
   @Autowired
   private AchievementsMigrationService migrationService;
+
+  /**
+   * Changes whenever an achievement was unlocked, restored or removed, polled by clients.
+   */
+  @GetMapping("/revision")
+  public long getRevision() {
+    return AchievementsRevision.get();
+  }
 
   @GetMapping("/players")
   public List<PlayerAchievements> getPlayers() {

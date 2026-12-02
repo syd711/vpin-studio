@@ -24,6 +24,14 @@ public class AchievementsServiceClient extends VPinStudioClientService {
     super(client);
   }
 
+  /**
+   * Changes whenever achievements were unlocked, restored or removed, null if the server is not reachable.
+   */
+  @Nullable
+  public Long getRevision() {
+    return getRestClient().getQuietly(API + "achievements/revision", Long.class);
+  }
+
   @NonNull
   public List<PlayerAchievements> getPlayers() {
     PlayerAchievements[] players = getRestClient().get(API + "achievements/players", PlayerAchievements[].class);

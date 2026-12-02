@@ -99,6 +99,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
@@ -389,6 +392,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   /** achievement progress of the default player by lower case ROM, null while not loaded */
   private volatile Map<String, TableAchievements> achievementsByRom;
   private final AtomicLong achievementsLoadId = new AtomicLong();
+  /** server revision of the loaded achievement progress, polled to update the column straight away */
+  private volatile Long achievementsRevision;
+  private volatile boolean achievementsColumnVisible;
+  private static final int ACHIEVEMENTS_POLL_SECONDS = 5;
 
   private UISettings uiSettings;
   private VpsSettings vpsSettings;
@@ -2262,6 +2269,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     }
 
     EventManager.getInstance().addListener(this);
+    startAchievementsPolling();
   }
 
   private void refreshToolbars() {
@@ -2384,6 +2392,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     columnB2S.setVisible((vpxMode || fpMode || zenEmulator) && !assetManagerMode && uiSettings.isColumnBackglass());
     columnRating.setVisible((vpxMode || fpMode) && !assetManagerMode && Features.RATINGS && uiSettings.isColumnRating());
     columnAchievements.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnAchievements());
+    achievementsColumnVisible = columnAchievements.isVisible();
     if (columnAchievements.isVisible() && achievementsByRom == null) {
       refreshAchievements();
     }
@@ -2415,6 +2424,8 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     }
     long loadId = achievementsLoadId.incrementAndGet();
     JFXFuture.supplyAsync(() -> {
+      // read before the data, a change in between is picked up by the next poll
+      Long revision = client.getAchievementsService().getRevision();
       Map<String, TableAchievements> result = new HashMap<>();
       PlayerRepresentation player = client.getPlayerService().getDefaultPlayer();
       if (player != null && player.isAchievementsEnabled()) {
@@ -2424,16 +2435,47 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
           }
         }
       }
-      return result;
+      return new AchievementsProgress(revision, result);
     }).onErrorSupply(e -> {
       LOG.error("Loading achievement progress failed: {}", e.getMessage(), e);
-      return new HashMap<>();
-    }).thenAcceptLater(result -> {
+      return new AchievementsProgress(null, new HashMap<>());
+    }).thenAcceptLater(progress -> {
       if (loadId == achievementsLoadId.get()) {
-        achievementsByRom = result;
+        achievementsRevision = progress.revision();
+        achievementsByRom = progress.byRom();
         tableView.refresh();
       }
     });
+  }
+
+  private record AchievementsProgress(@Nullable Long revision, Map<String, TableAchievements> byRom) {
+  }
+
+  /**
+   * The server has no push channel, so the achievements column polls the cheap revision endpoint
+   * and reloads the progress as soon as achievements were unlocked (e.g. after a game on the cabinet).
+   */
+  private void startAchievementsPolling() {
+    ScheduledExecutorService poller = Executors.newSingleThreadScheduledExecutor(r -> {
+      Thread t = new Thread(r, "Achievements Column Poller");
+      t.setDaemon(true);
+      return t;
+    });
+    poller.scheduleWithFixedDelay(() -> {
+      try {
+        if (!achievementsColumnVisible || achievementsByRom == null || Studio.stage == null || Studio.stage.isIconified()) {
+          return;
+        }
+        Long revision = client.getAchievementsService().getRevision();
+        if (revision != null && !revision.equals(achievementsRevision)) {
+          achievementsRevision = revision;
+          Platform.runLater(this::refreshAchievements);
+        }
+      }
+      catch (Exception e) {
+        LOG.debug("Achievements revision check failed: {}", e.getMessage());
+      }
+    }, ACHIEVEMENTS_POLL_SECONDS, ACHIEVEMENTS_POLL_SECONDS, TimeUnit.SECONDS);
   }
 
   @Nullable

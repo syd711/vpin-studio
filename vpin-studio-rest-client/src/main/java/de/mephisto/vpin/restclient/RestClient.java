@@ -6,6 +6,7 @@ import tools.jackson.databind.cfg.EnumFeature;
 import tools.jackson.databind.json.JsonMapper; // Using JsonMapper for Jackson 3
 import de.mephisto.vpin.restclient.client.VPinStudioClient;
 import de.mephisto.vpin.restclient.client.VPinStudioClientErrorHandler;
+import org.jspecify.annotations.Nullable;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
@@ -174,6 +175,20 @@ public class RestClient implements ClientHttpRequestInterceptor {
       cache.put(path, t);
     }
     return t;
+  }
+
+  /**
+   * GET for frequent polling: neither logged nor passed to the error handler.
+   */
+  @Nullable
+  public <T> T getQuietly(String path, Class<T> entityType) {
+    try {
+      return restTemplate.getForObject(baseUrl + path, entityType);
+    }
+    catch (Exception e) {
+      LOG.debug("GET request failed: " + e.getMessage());
+      return null;
+    }
   }
 
   public <T> T get(String path, Class<T> entityType, Map<String, ?> urlVariables) {
