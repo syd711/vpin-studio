@@ -9,6 +9,8 @@ components to the whole application.
   consistent appearance.
 - **Improved progress views**: Long-running operations show clearer and more informative progress.
 - **Enhanced UX**: Many small improvements make everyday workflows faster and easier to use.
+- **Scalable font size**: Make the text larger or smaller with Ctrl +/Ctrl − (Ctrl+0 resets it) or in "Preferences →
+  Client Settings". Icons, the navigation and the toolbars scale along.
 
 ### Achievements
 

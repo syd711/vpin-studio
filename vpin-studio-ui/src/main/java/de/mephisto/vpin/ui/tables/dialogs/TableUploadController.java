@@ -112,6 +112,8 @@ public class TableUploadController implements Initializable, DialogController {
   @FXML
   private TextField subfolderText;
 
+  private ServerSettings serverSettings;
+
   @FXML
   private Button uploadBtn;
 
@@ -388,7 +390,7 @@ public class TableUploadController implements Initializable, DialogController {
             String analyzeVpx = uploaderAnalysis.validateAssetTypeInArchive(AssetType.VPX);
             String analyzeVpt = uploaderAnalysis.validateAssetTypeInArchive(AssetType.VPT);
             String _analyzeFpt = uploaderAnalysis.validateAssetTypeInArchive(AssetType.FPT);
-            subfolderCheckbox.setDisable(analyzeVpx != null);
+            refreshSubfolderOptions(analyzeVpx == null);
 
             uploadBtn.setDisable(false);
             // If the analysis failed.
@@ -440,8 +442,7 @@ public class TableUploadController implements Initializable, DialogController {
           return;
         }
         EmulatorType emulatorType = this.uploaderAnalysis.getEmulatorType();
-        this.subfolderCheckbox.setDisable(emulatorType == null || !emulatorType.isVpxEmulator());
-        this.subfolderText.setDisable(emulatorType == null || !emulatorType.isVpxEmulator() || !subfolderCheckbox.isSelected());
+        refreshSubfolderOptions(emulatorType != null && emulatorType.isVpxEmulator());
         this.fileNameField.setText(this.selection.getAbsolutePath());
         this.tableNameLabel.setText(this.selection.getName());
         this.subfolderText.setText(FilenameUtils.getBaseName(this.selection.getName()));
@@ -454,6 +455,24 @@ public class TableUploadController implements Initializable, DialogController {
     else {
       this.fileNameField.setText("");
     }
+  }
+
+  /**
+   * VPX 10.8.1+ keeps the files of a table next to it, so a table uploaded to such an emulator always gets its own
+   * subfolder (the server enforces it too), only its name can be chosen.
+   */
+  private boolean isSubfolderRequired() {
+    return emulatorRepresentation != null && emulatorRepresentation.isVpxEmulator() && emulatorRepresentation.isPerTableFileStructureSupported();
+  }
+
+  /**
+   * @param enabled false if no subfolder can be used for the selection at all, e.g. for a Future Pinball table
+   */
+  private void refreshSubfolderOptions(boolean enabled) {
+    boolean required = enabled && isSubfolderRequired();
+    subfolderCheckbox.setSelected(required || serverSettings.isUseSubfolders());
+    subfolderCheckbox.setDisable(!enabled || required);
+    subfolderText.setDisable(!enabled || !subfolderCheckbox.isSelected());
   }
 
   private boolean selectMatchingEmulator() {
@@ -642,7 +661,7 @@ public class TableUploadController implements Initializable, DialogController {
       setSelection(true);
     }));
 
-    ServerSettings serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
+    serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
     Frontend frontend = client.getFrontendService().getFrontendCached();
 
     tableNameLabel.setText("–");
@@ -662,7 +681,7 @@ public class TableUploadController implements Initializable, DialogController {
     emulatorCombo.setValue(emulatorRepresentation);
     emulatorCombo.valueProperty().addListener((observableValue, gameEmulatorRepresentation, t1) -> {
       emulatorRepresentation = t1;
-      subfolderCheckbox.setDisable(t1 == null || t1.isFpEmulator());
+      refreshSubfolderOptions(t1 != null && t1.isVpxEmulator() && selection != null);
       if (this.game != null) {
         boolean sameEmulator = t1.getId() == game.getEmulatorId();
         uploadAndImportRadio.setSelected(true);
@@ -721,9 +740,12 @@ public class TableUploadController implements Initializable, DialogController {
     subfolderCheckbox.setSelected(serverSettings.isUseSubfolders());
     subfolderText.setDisable(!subfolderCheckbox.isSelected());
     subfolderCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
-      serverSettings.setUseSubfolders(t1);
       subfolderText.setDisable(!t1);
-      client.getPreferenceService().setJsonPreference(serverSettings);
+      // a subfolder forced by the emulator is not the user's choice, it must not change the preference
+      if (!isSubfolderRequired() && t1 != serverSettings.isUseSubfolders()) {
+        serverSettings.setUseSubfolders(t1);
+        client.getPreferenceService().setJsonPreference(serverSettings);
+      }
     });
 
     uploadAndCloneRadio.selectedProperty().addListener(new ChangeListener<Boolean>() {

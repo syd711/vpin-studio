@@ -558,9 +558,10 @@ public class GameMediaService extends MediaService {
       LOG.info("Using folder based import, the archive uses the VPX 10.8.1 file layout.");
       tablesFolder = new File(tablesFolder, subFolderName);
     }
-    else if (gameEmulator.isPerTableFileStructure()) {
-      // without the legacy file structure, the table files live next to the table, so it always needs its own folder
-      LOG.info("Using folder based import, the emulator does not use the legacy file structure.");
+    else if (gameEmulator.isPerTableFileStructureSupported()) {
+      // VPX 10.8.1+ (and emulators without the legacy file structure) keep the table files next to the table,
+      // so it always needs its own folder
+      LOG.info("Using folder based import, the emulator supports the VPX 10.8.1 file layout.");
       tablesFolder = new File(tablesFolder, FilenameUtils.getBaseName(tableFileName));
     }
     File targetVPXFile = FileUtils.uniqueFile(new File(tablesFolder, tableFileName));
@@ -710,8 +711,9 @@ public class GameMediaService extends MediaService {
     File target = new File(existingVPXFile.getParentFile(), existingVPXFile.getName());
     File targetSubFolder = null;
     String fileName = target.getName();
-    // without the legacy file structure, the clone always needs its own folder
-    boolean folderBased = uploadDescriptor.isFolderBasedImport() || gameEmulator.isPerTableFileStructure();
+    // VPX 10.8.1+ (and emulators without the legacy file structure) keep the table files next to the table,
+    // so the clone always needs its own folder
+    boolean folderBased = uploadDescriptor.isFolderBasedImport() || gameEmulator.isPerTableFileStructureSupported();
     if (folderBased) {
       String subFolderName = uploadDescriptor.isFolderBasedImport() ? uploadDescriptor.getSubfolderName() : null;
       if (StringUtils.isEmpty(subFolderName)) {
@@ -879,9 +881,18 @@ public class GameMediaService extends MediaService {
             new WheelIconDelete(gameMediaFile).delete();
           }
 
-          if (de.mephisto.vpin.restclient.util.FileUtils.assetRename(gameMediaFile, oldBaseName, newBaseName)) {
+          // media of the new name may already exist (e.g. left behind by a deleted table): it is never overwritten,
+          // the renamed asset takes the next free numbered name instead, otherwise the game would lose its media
+          String baseName = FilenameUtils.getBaseName(gameMediaFile.getName());
+          String baseNameSuffix = StringUtils.startsWithIgnoreCase(baseName, oldBaseName) ? baseName.substring(oldBaseName.length()) : "";
+          File target = new File(gameMediaFile.getParentFile(), newBaseName + baseNameSuffix + "." + FilenameUtils.getExtension(gameMediaFile.getName()));
+          if (target.exists()) {
+            target = de.mephisto.vpin.restclient.util.FileUtils.uniqueAsset(new File(gameMediaFile.getParentFile(), newBaseName + "." + FilenameUtils.getExtension(gameMediaFile.getName())));
+            LOG.info("[{}] Media asset \"{}\" already exists, using \"{}\" instead.", screen, newBaseName + baseNameSuffix, target.getName());
+          }
+          if (de.mephisto.vpin.restclient.util.FileUtils.rename(gameMediaFile, target)) {
             assetRenameCounter++;
-            LOG.info("[{}] Renamed media asset from \"{}\" to name \"{}\"", screen, gameMediaFile.getName(), newBaseName);
+            LOG.info("[{}] Renamed media asset from \"{}\" to \"{}\"", screen, gameMediaFile.getName(), target.getName());
           }
           else {
             LOG.warn("[{}] Renaming media asset from \"{}\" to name \"{}\" failed.", screen, gameMediaFile.getName(), newBaseName);
