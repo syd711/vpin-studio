@@ -476,6 +476,14 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
     return getFrontendConnector().deleteGame(id);
   }
 
+  public void copyStats(int sourceGameId, int targetGameId) {
+    getFrontendConnector().copyStats(sourceGameId, targetGameId);
+  }
+
+  public void restoreStats(int gameId, @Nullable Integer numberPlays, @Nullable OffsetDateTime lastPlayed) {
+    getFrontendConnector().restoreStats(gameId, numberPlays, lastPlayed);
+  }
+
   public void deleteGames(int emuId) {
     getFrontendConnector().deleteGames(emuId);
   }

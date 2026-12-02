@@ -34,10 +34,8 @@ vpin-studio-server/resources/system.properties
 vpin-studio-server/target/
 vpin-studio-ui/target/
 
-zulu25.34.17-ca-fx-jre25.0.3-linux_x64.tar.gz
-zulu25.34.17-ca-fx-jre25.0.3-win_x64.zip
-zulu25.34.17-ca-fx-jre25.0.3-macosx_x64.tar.gz
-zulu25.34.17-ca-fx-jre25.0.3-macosx_aarch64.tar.gz
+/zulu*-fx-jre*.zip
+/zulu*-fx-jre*.tar.gz
 
 java-runtime/
 java-runtime-linux/
@@ -165,3 +163,4 @@ win32/java/bin/jinput-dx8_64.dll
 
 /resources/vpxz/*.vpxz
 /PUPDatabase.db
+/resources/achievements/

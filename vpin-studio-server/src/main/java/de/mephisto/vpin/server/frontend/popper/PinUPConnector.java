@@ -71,6 +71,7 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
   public static final int DB_VERSION = 64;
   public static final String IS_FAV = "isFav";
   private static final String DELETE_PLAYLIST_DETAILS_FOR_EMULATOR = "DELETE FROM PlayListDetails WHERE GameID IN (SELECT GameID FROM Games WHERE EMUID = ?)";
+  private static final String DELETE_STATS_FOR_EMULATOR = "DELETE FROM GamesStats WHERE GameID IN (SELECT GameID FROM Games WHERE EMUID = ?)";
   public static final String POPPER_DATE_FORMAT = "yyyy-MM-dd HH:mm:ss.SSS";
   public static final String PIN_UP_MENU = "PinUpMenu";
   public String dbFilePath;
@@ -930,7 +931,10 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
       LOG.info("Added game entry for '{}', file name '{}', emulator {}", tableDetails.getGameName(), tableDetails.getGameFileName(), tableDetails.getEmulatorId());
       try (ResultSet keys = preparedStatement.getGeneratedKeys()) {
         if (keys.next()) {
-          return keys.getInt(1);
+          int gameId = keys.getInt(1);
+          //create the stats row right away, otherwise custom SQL playlists joining GamesStats won't find the game until it is played
+          createStats(connect, gameId);
+          return gameId;
         }
         //Move this to AFTER we get the id
         preparedStatement.close();
@@ -968,6 +972,76 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
     }
     catch (Exception e) {
       LOG.error("Failed to update game table: {}", e.getMessage(), e);
+    }
+    finally {
+      this.disconnect(connect);
+    }
+  }
+
+  /**
+   * Creates an empty GamesStats row for the given game, unless one exists already.
+   * GamesStats.GameID has no unique constraint, so the existence check is part of the statement.
+   */
+  private void createStats(@NonNull Connection connect, int gameId) {
+    try (PreparedStatement preparedStatement = connect.prepareStatement(
+        "INSERT INTO GamesStats (GameID, NumberPlays, TimePlayedSecs) SELECT ?, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM GamesStats WHERE GameID = ?)")) {
+      preparedStatement.setInt(1, gameId);
+      preparedStatement.setInt(2, gameId);
+      preparedStatement.executeUpdate();
+    }
+    catch (SQLException e) {
+      LOG.error("Failed to create game stats entry for game {}: {}", gameId, e.getMessage(), e);
+    }
+  }
+
+  @Override
+  public void copyStats(int sourceGameId, int targetGameId) {
+    Connection connect = this.connect();
+    try {
+      createStats(Objects.requireNonNull(connect), targetGameId);
+      try (PreparedStatement preparedStatement = connect.prepareStatement(
+          "UPDATE GamesStats SET (LastPlayed, NumberPlays, TimePlayedSecs) = " +
+              "(SELECT LastPlayed, NumberPlays, TimePlayedSecs FROM GamesStats WHERE GameID = ? ORDER BY UniqueID LIMIT 1) " +
+              "WHERE GameID = ? AND EXISTS (SELECT 1 FROM GamesStats WHERE GameID = ?)")) {
+        preparedStatement.setInt(1, sourceGameId);
+        preparedStatement.setInt(2, targetGameId);
+        preparedStatement.setInt(3, sourceGameId);
+        int updated = preparedStatement.executeUpdate();
+        LOG.info("Copied game stats from game {} to game {} ({} rows updated)", sourceGameId, targetGameId, updated);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy game stats from game {} to game {}: {}", sourceGameId, targetGameId, e.getMessage(), e);
+    }
+    finally {
+      this.disconnect(connect);
+    }
+  }
+
+  @Override
+  public void restoreStats(int gameId, @Nullable Integer numberPlays, @Nullable OffsetDateTime lastPlayed) {
+    if (numberPlays == null && lastPlayed == null) {
+      return;
+    }
+    Connection connect = this.connect();
+    try {
+      createStats(Objects.requireNonNull(connect), gameId);
+      try (PreparedStatement preparedStatement = connect.prepareStatement("UPDATE GamesStats SET NumberPlays = ?, LastPlayed = ? WHERE GameID = ?")) {
+        preparedStatement.setInt(1, numberPlays != null ? numberPlays : 0);
+        if (lastPlayed != null) {
+          DateTimeFormatter dtf = DateTimeFormatter.ofPattern(POPPER_DATE_FORMAT);
+          preparedStatement.setString(2, dtf.format(lastPlayed.atZoneSameInstant(ZoneId.systemDefault())));
+        }
+        else {
+          preparedStatement.setNull(2, Types.VARCHAR);
+        }
+        preparedStatement.setInt(3, gameId);
+        preparedStatement.executeUpdate();
+        LOG.info("Restored game stats for game {}: {} plays, last played {}", gameId, numberPlays, lastPlayed);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to restore game stats for game {}: {}", gameId, e.getMessage(), e);
     }
     finally {
       this.disconnect(connect);
@@ -1445,12 +1519,18 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
       preparedStatement.close();
       LOG.info("Deleted emulator {}", emulatorId);
 
-      // must run before the games are deleted, otherwise orphaned (fav) playlist entries remain
+      // must run before the games are deleted, otherwise orphaned (fav) playlist entries and stats remain
       PreparedStatement preparedStatementPlaylists = Objects.requireNonNull(connect).prepareStatement(DELETE_PLAYLIST_DETAILS_FOR_EMULATOR);
       preparedStatementPlaylists.setInt(1, emulatorId);
       preparedStatementPlaylists.executeUpdate();
       preparedStatementPlaylists.close();
       LOG.info("Deleted playlist entries of emulator {}", emulatorId);
+
+      PreparedStatement preparedStatementStats = Objects.requireNonNull(connect).prepareStatement(DELETE_STATS_FOR_EMULATOR);
+      preparedStatementStats.setInt(1, emulatorId);
+      preparedStatementStats.executeUpdate();
+      preparedStatementStats.close();
+      LOG.info("Deleted game stats of emulator {}", emulatorId);
 
       PreparedStatement preparedStatementGames = Objects.requireNonNull(connect).prepareStatement("DELETE FROM Games WHERE EMUID = ?");
       preparedStatementGames.setInt(1, emulatorId);
@@ -2016,6 +2096,11 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
       playlistStatement.setInt(1, emuId);
       playlistStatement.executeUpdate();
       playlistStatement.close();
+
+      PreparedStatement statsStatement = Objects.requireNonNull(connect).prepareStatement(DELETE_STATS_FOR_EMULATOR);
+      statsStatement.setInt(1, emuId);
+      statsStatement.executeUpdate();
+      statsStatement.close();
 
       Statement statement = Objects.requireNonNull(connect).createStatement();
       statement.execute("DELETE FROM Games WHERE EMUID = " + emuId);

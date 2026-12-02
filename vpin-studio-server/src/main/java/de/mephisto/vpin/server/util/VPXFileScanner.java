@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.util;
 
+import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.server.roms.ScanResult;
 import de.mephisto.vpin.server.scripteval.EvaluationContext;
 import de.mephisto.vpin.server.vpx.VPXUtil;
@@ -825,7 +826,12 @@ public class VPXFileScanner {
 
       // cf UltraDMD_Options.vbs
       result.setDMDType("UltraDMD");
-      evalctxt.onEvaluateString(folder, res -> result.setDMDProjectFolder(res + ".UltraDMD"));
+      evalctxt.onEvaluateString(folder, res -> {
+        String prjFolder = res + ".UltraDMD";
+        if (isValidDMDProjectFolder(prjFolder)) {
+          result.setDMDProjectFolder(prjFolder);
+        }
+      });
     }
   }
 
@@ -843,7 +849,7 @@ public class VPXFileScanner {
       int quoteIdx = upToFolder.lastIndexOf('"');
       if (quoteIdx != -1) {
         String folder = upToFolder.substring(quoteIdx + 1);
-        if (!StringUtils.isEmpty(folder)) {
+        if (isValidDMDProjectFolder(folder)) {
           result.setDMDProjectFolder(folder);
         }
       }
@@ -859,10 +865,20 @@ public class VPXFileScanner {
           res = StringUtils.substring(res, 2);
           res = Strings.CI.removeEnd(res, "/");
         }
-        result.setDMDProjectFolder(res);
+        if (isValidDMDProjectFolder(res)) {
+          result.setDMDProjectFolder(res);
+        }
       });
     }
   }
+
+  /**
+   * The DMD project folder must be a sub folder of the tables folder, never the tables folder itself or anything outside.
+   */
+  static boolean isValidDMDProjectFolder(String folder) {
+    return FileUtils.isSafeRelativePath(folder);
+  }
+
 
   private static void lineSearchScript(List<String> includedScripts, String line, EvaluationContext evalctxt) {
     if (Strings.CI.contains(line, "GetTextFile")) {

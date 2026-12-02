@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.dmd;
 import de.mephisto.vpin.restclient.components.ComponentSummary;
 import de.mephisto.vpin.restclient.dmd.DMDPackage;
 import de.mephisto.vpin.restclient.dmd.DMDPackageTypes;
+import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
@@ -12,6 +13,7 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -31,6 +33,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  *
@@ -42,9 +45,23 @@ public class DMDService implements InitializingBean {
   @Autowired
   private VPinMameService vPinMameService;
 
+  /**
+   * Returns the DMD project folder of the game, or null if the configured project folder does not
+   * resolve to a real subfolder of the table folder (e.g. ".", "..", empty or absolute paths).
+   */
+  @Nullable
   public File getDmdFolder(Game game) {
+    String projectFolder = game.getDMDProjectFolder();
+    if (StringUtils.isBlank(projectFolder)) {
+      return null;
+    }
     File tablesFolder = game.getGameFile().getParentFile();
-    return new File(tablesFolder, game.getDMDProjectFolder());
+    File dmdFolder = new File(tablesFolder, projectFolder);
+    if (!FileUtils.isStrictlyBelow(tablesFolder, dmdFolder)) {
+      LOG.warn("Ignoring invalid DMD project folder \"{}\" of {}, it is not a subfolder of \"{}\"", projectFolder, game, tablesFolder.getAbsolutePath());
+      return null;
+    }
+    return dmdFolder;
   }
 
 
@@ -53,7 +70,10 @@ public class DMDService implements InitializingBean {
       DMDPackage dmdPackage = getDMDPackage(game);
       if (dmdPackage != null && dmdPackage.isValid()) {
         File dir = getDmdFolder(game);
-        if (dir.exists()) {
+        if (dir != null && dir.exists()) {
+          if (!isDeletableDmdFolder(game, dir)) {
+            return false;
+          }
           return SystemUtil.deleteFileOrFolder(dir);
         }
       }
@@ -64,16 +84,39 @@ public class DMDService implements InitializingBean {
     return false;
   }
 
+  /**
+   * Final safety check before a DMD folder is deleted: it must be a folder strictly below the folder of the
+   * table file and must not contain any table files (e.g. the folder of another table).
+   */
+  private boolean isDeletableDmdFolder(@NonNull Game game, @NonNull File dir) {
+    File tableFolder = game.getGameFile().getParentFile();
+    if (!dir.isDirectory() || !FileUtils.isStrictlyBelow(tableFolder, dir)) {
+      LOG.error("Refusing to delete DMD folder \"{}\" of {}, it is not a subfolder of \"{}\"", dir.getAbsolutePath(), game, tableFolder.getAbsolutePath());
+      return false;
+    }
+    try (Stream<Path> walk = Files.walk(dir.toPath())) {
+      if (walk.anyMatch(p -> Strings.CI.endsWith(p.getFileName().toString(), ".vpx"))) {
+        LOG.error("Refusing to delete DMD folder \"{}\" of {}, it contains table files", dir.getAbsolutePath(), game);
+        return false;
+      }
+    }
+    catch (IOException e) {
+      LOG.error("Refusing to delete DMD folder \"{}\" of {}, failed to check its content: {}", dir.getAbsolutePath(), game, e.getMessage());
+      return false;
+    }
+    return true;
+  }
+
   @Nullable
   public DMDPackage getDMDPackage(@NonNull Game game) {
     if (game.getDMDType() != null && !DMDPackageTypes.Standard.equals(game.getDMDType())) {
       DMDPackage dmdPackage = new DMDPackage();
       dmdPackage.setDmdPackageTypes(game.getDMDType());
 
-      if (StringUtils.isNotEmpty(game.getDMDProjectFolder())) {
+      File dmdFolder = getDmdFolder(game);
+      if (dmdFolder != null) {
         dmdPackage.setName(game.getDMDProjectFolder());
 
-        File dmdFolder = getDmdFolder(game);
         if (dmdFolder.exists()) {
           dmdPackage.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(dmdFolder.lastModified()), ZoneId.systemDefault()));
           try {
@@ -106,7 +149,7 @@ public class DMDService implements InitializingBean {
   }
 
   public void installDMDPackage(@NonNull File archive, UploaderAnalysis analysis, @NonNull Game game) {
-    File dmdFolder = game.getDMDProjectFolder() != null ? getDmdFolder(game) :
+    File dmdFolder = StringUtils.isNotBlank(game.getDMDProjectFolder()) ? getDmdFolder(game) :
         analysis.getDMDPath() != null ? new File(game.getGameFile().getParentFile(), analysis.getDMDPath()) :
             null;
 
