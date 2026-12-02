@@ -10,7 +10,7 @@
 
 <BorderPane fx:id="header" styleClass="dialog-header" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.commons.fx.DialogHeaderResizeableController">
    <left>
-      <Label fx:id="titleLabel" text="%launcher.installer.vpin_studio" textFill="WHITE" BorderPane.alignment="TOP_LEFT" style="-fx-font-size: 1.286em; -fx-font-family: 'Impact';">
+      <Label fx:id="titleLabel" text="%launcher.installer.vpin_studio" BorderPane.alignment="TOP_LEFT" style="-fx-font-size: 1.286em; -fx-font-family: 'Impact';" styleClass="c-text-white">
          <BorderPane.margin>
             <Insets left="12.0" top="6.0" />
          </BorderPane.margin>
@@ -27,17 +27,17 @@
          <children>
 	         <Button fx:id="minimizeBtn" mnemonicParsing="false" onAction="#onHideClick" prefHeight="24.0" prefWidth="24.0" styleClass="header-button" stylesheets="@stylesheet.css">
 	            <graphic>
-	               <FontIcon iconColor="WHITE" iconLiteral="mdi2w-window-minimize" iconSize="16" />
+	               <FontIcon iconLiteral="mdi2w-window-minimize" iconSize="16" styleClass="c-icon-white"/>
 	            </graphic>
 	         </Button>
 	         <Button fx:id="maximizeBtn" mnemonicParsing="false" onAction="#onMaximize" prefHeight="24.0" prefWidth="24.0" styleClass="header-button" stylesheets="@stylesheet.css">
 	            <graphic>
-	               <FontIcon iconColor="WHITE" iconLiteral="mdi2w-window-maximize" iconSize="16" />
+	               <FontIcon iconLiteral="mdi2w-window-maximize" iconSize="16" styleClass="c-icon-white"/>
 	            </graphic>
 	         </Button>
             <Button fx:id="modalBtn" mnemonicParsing="false" onAction="#onModalToggle" prefHeight="24.0" prefWidth="24.0" styleClass="header-button" stylesheets="@stylesheet.css">
                <graphic>
-                  <FontIcon iconColor="WHITE" iconLiteral="mdi2p-pin" iconSize="16" />
+                  <FontIcon iconLiteral="mdi2p-pin" iconSize="16" styleClass="c-icon-white"/>
                </graphic>
                <tooltip>
                   <Tooltip text="%dialog_pinable_header.toggle_modal_behaviour_of_this_dialog" />
@@ -45,7 +45,7 @@
             </Button>
             <Button mnemonicParsing="false" onAction="#onCloseClick" prefHeight="24.0" prefWidth="24.0" styleClass="header-button" stylesheets="@stylesheet.css">
                <graphic>
-                  <FontIcon iconColor="WHITE" iconLiteral="mdi2w-window-close" iconSize="16" />
+                  <FontIcon iconLiteral="mdi2w-window-close" iconSize="16" styleClass="c-icon-white"/>
                </graphic>
             </Button>
          </children>

@@ -13,7 +13,9 @@ import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
+import de.mephisto.vpin.ui.util.ClientTheme;
 import de.mephisto.vpin.ui.util.StudioFolderChooser;
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.ui.util.SystemUtil;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -24,6 +26,7 @@ import javafx.fxml.Initializable;
 import javafx.collections.FXCollections;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +50,12 @@ public class ClientSettingsPreferencesController implements Initializable {
 
   @FXML
   private Label languageRestartHint;
+
+  @FXML
+  private ComboBox<ClientTheme> themeComboBox;
+
+  @FXML
+  private Label themeRestartHint;
 
   @FXML
   private Spinner<Integer> fontSizeSpinner;
@@ -293,6 +302,7 @@ public class ClientSettingsPreferencesController implements Initializable {
 
     // ---- Language chooser ----
     initLanguageChooser();
+    initThemeChooser();
 
     // ---- Font size ----
     fontSizeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(LocalUISettings.MIN_FONT_SIZE, LocalUISettings.MAX_FONT_SIZE, LocalUISettings.getFontSize()));
@@ -798,6 +808,55 @@ public class ClientSettingsPreferencesController implements Initializable {
           de.mephisto.vpin.ui.Studio.stage,
           Messages.get("pref.client.language.restart_confirm"),
           Messages.get("pref.client.language.restart_message")
+      );
+      if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+        Updater.restartClient(de.mephisto.vpin.ui.Studio::releaseInstanceLock);
+      }
+    });
+  }
+
+  // -----------------------------------------------------------------------
+  // Theme chooser
+  // -----------------------------------------------------------------------
+
+  /**
+   * Populates the theme {@link ComboBox}. The theme is a local setting of this client, applied after a restart.
+   */
+  private void initThemeChooser() {
+    themeComboBox.setItems(FXCollections.observableArrayList(ClientTheme.values()));
+    themeComboBox.setConverter(new StringConverter<>() {
+      @Override
+      public String toString(ClientTheme theme) {
+        return theme == null ? "" : Messages.get(theme.getMessageKey());
+      }
+
+      @Override
+      public ClientTheme fromString(String string) {
+        return null;
+      }
+    });
+    // the stored theme, which differs from the theme in use (ThemeColors.THEME) until the restart
+    themeComboBox.getSelectionModel().select(ClientTheme.current());
+    boolean pending = ClientTheme.current() != ThemeColors.THEME;
+    themeRestartHint.setManaged(pending);
+    themeRestartHint.setVisible(pending);
+
+    themeComboBox.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+      if (newVal == null || newVal.equals(oldVal)) {
+        return;
+      }
+      LocalUISettings.saveProperty(LocalUISettings.THEME, newVal.getId());
+      boolean changed = newVal != ThemeColors.THEME;
+      themeRestartHint.setManaged(changed);
+      themeRestartHint.setVisible(changed);
+      if (!changed) {
+        return;
+      }
+
+      Optional<ButtonType> result = WidgetFactory.showConfirmation(
+          de.mephisto.vpin.ui.Studio.stage,
+          Messages.get("pref.client.theme.restart_confirm"),
+          Messages.get("pref.client.theme.restart_message")
       );
       if (result.isPresent() && result.get().equals(ButtonType.OK)) {
         Updater.restartClient(de.mephisto.vpin.ui.Studio::releaseInstanceLock);

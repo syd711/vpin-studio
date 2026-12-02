@@ -58,6 +58,22 @@
                   </VBox>
                   <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
+                        <!-- ============ Theme ============ -->
+                        <Label styleClass="preference-subtitle" text="%pref.client.theme.title" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.client.theme.description" wrapText="true" />
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <ComboBox fx:id="themeComboBox" prefWidth="200.0" />
+                              <Label fx:id="themeRestartHint" managed="false" styleClass="sm-text, sm-version-warn" text="%pref.client.theme.restart_hint" visible="false" wrapText="true" />
+                           </children>
+                        </HBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
                         <!-- ============ Font size ============ -->
                         <Label styleClass="preference-subtitle" text="%pref.client.font_size.title" wrapText="true" />
                         <Label styleClass="preference-description" text="%pref.client.font_size.description" wrapText="true" />

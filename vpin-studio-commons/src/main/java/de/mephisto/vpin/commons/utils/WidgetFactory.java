@@ -64,6 +64,7 @@ import org.slf4j.LoggerFactory;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.net.URL;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -80,19 +81,21 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 public class WidgetFactory {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  public static final String DISABLED_TEXT_STYLE = "-fx-font-color: #B0ABAB;-fx-text-fill:#B0ABAB;";
-  public static final String DEFAULT_TEXT_STYLE = "-fx-font-color: #FFFFFF;-fx-text-fill:#FFFFFF;";
-  public static final String DEFAULT_COLOR = "#FFFFFF";
-  public static final String DISABLED_COLOR = "#767272";
+  // the colors of the Studio palette in the client's color theme (ThemePalette), the fallbacks are used on the server
+  private static final String DISABLED_TEXT_COLOR = ThemePalette.hex("-c-warm-gray", "#B0ABAB");
+  public static final String DISABLED_TEXT_STYLE = "-fx-font-color: " + DISABLED_TEXT_COLOR + ";-fx-text-fill:" + DISABLED_TEXT_COLOR + ";";
+  public static final String DEFAULT_COLOR = ThemePalette.hex("-c-white", "#FFFFFF");
+  public static final String DEFAULT_TEXT_STYLE = "-fx-font-color: " + DEFAULT_COLOR + ";-fx-text-fill:" + DEFAULT_COLOR + ";";
+  public static final String DISABLED_COLOR = ThemePalette.hex("-c-icon-disabled", "#767272");
   public static final String LOCAL_FAVS_COLOR = "#ffcc00";
   public static final String GLOBAL_FAVS_COLOR = "#cc6600";
-  public static final String ERROR_COLOR = "#FF3333";
+  public static final String ERROR_COLOR = ThemePalette.hex("-c-danger", "#FF3333");
   public static final String ERROR_STYLE = "-fx-font-color: " + ERROR_COLOR + ";-fx-text-fill:" + ERROR_COLOR + ";";
-  public static final String UPDATE_COLOR = "#CCFF66";
+  public static final String UPDATE_COLOR = ThemePalette.hex("-c-update", "#CCFF66");
   public static final String TODO_COLOR = UPDATE_COLOR;
-  public static final String OUTDATED_COLOR = "#FFCC66";
-  public static final String OK_COLOR = "#66FF66";
-  public static final String OK_DARK_COLOR = "#11aa11";
+  public static final String OUTDATED_COLOR = ThemePalette.hex("-c-outdated", "#FFCC66");
+  public static final String OK_COLOR = ThemePalette.hex("-c-success-light", "#66FF66");
+  public static final String OK_DARK_COLOR = ThemePalette.hex("-c-success-darker", "#11AA11");
   public static final String OK_STYLE = "-fx-font-color: " + OK_COLOR + ";-fx-text-fill:" + OK_COLOR + ";";
   public static final String MEDIA_CONTAINER_LABEL = "-fx-font-size: 1em;-fx-text-fill: #666666;";
   public static final int DEFAULT_ICON_SIZE = 18;
@@ -217,7 +220,7 @@ public class WidgetFactory {
     FontIcon fontIcon = new FontIcon();
     fontIcon.setIconSize(DEFAULT_ICON_SIZE);
     fontIcon.setIconLiteral("mdi2f-file-document-edit-outline");
-    fontIcon.setIconColor(Paint.valueOf("#FFFFFF"));
+    fontIcon.setIconColor(Paint.valueOf(DEFAULT_COLOR));
     if (color != null) {
       fontIcon.setIconColor(Paint.valueOf(color));
     }
@@ -594,6 +597,36 @@ public class WidgetFactory {
   private static boolean popupFontSizeListenerInstalled;
 
   /**
+   * Applies the client's color theme and font size to a window root. Called for the main window, every dialog
+   * ({@link #createDialogStage}) and the launcher; popups get both when they are shown.
+   */
+  public static void applyClientStyle(Parent root) {
+    String themeClass = themeStyleClass();
+    if (themeClass != null) {
+      if (!root.getStyleClass().contains(themeClass)) {
+        root.getStyleClass().add(themeClass);
+      }
+      // the Studio stylesheet imports the themes, the dialogs of this module have their own stylesheet
+      String themeResource = ThemePalette.themeResource(ThemePalette.THEME);
+      URL themeStylesheet = themeResource != null ? WidgetFactory.class.getResource(themeResource) : null;
+      if (themeStylesheet != null && !root.getStylesheets().contains(themeStylesheet.toExternalForm())) {
+        root.getStylesheets().add(themeStylesheet.toExternalForm());
+      }
+    }
+    applyFontSize(root);
+  }
+
+  /**
+   * @return the style class of the client's color theme ({@link LocalUISettings#getTheme()}), null for the default theme
+   */
+  @Nullable
+  public static String themeStyleClass() {
+    // the theme read at startup: ThemePalette and the Java colors of the ui module keep it until the restart
+    String theme = ThemePalette.THEME;
+    return LocalUISettings.DEFAULT_THEME.equals(theme) ? null : "theme-" + theme;
+  }
+
+  /**
    * Applies the client's base text size ({@link LocalUISettings#getFontSize()}) to a window root as
    * inline "-fx-font-size", keeping the other inline declarations of the root. -fx-font-size is
    * inherited and the font sizes of the studio stylesheets are em multiples of it, so this rescales the
@@ -743,7 +776,8 @@ public class WidgetFactory {
 
   /**
    * Menus, context menus, tooltips and combo box dropdowns are {@link PopupControl}s with their own
-   * window, outside of the window root {@link #applyFontSize} styles, so each one gets the size when it is shown.
+   * window, outside of the window root {@link #applyFontSize} styles, so each one gets the size and the theme
+   * style class (the color tokens are defined on the popups too, see stylesheet-colors.css) when it is shown.
    */
   private static void installPopupFontSizeListener() {
     if (popupFontSizeListenerInstalled) {
@@ -755,6 +789,10 @@ public class WidgetFactory {
         for (Window window : change.getAddedSubList()) {
           if (window instanceof PopupControl popup) {
             popup.setStyle(withFontSize(popup.getStyle()));
+            String themeClass = themeStyleClass();
+            if (themeClass != null && !popup.getStyleClass().contains(themeClass)) {
+              popup.getStyleClass().add(themeClass);
+            }
           }
         }
       }
@@ -918,7 +956,7 @@ public class WidgetFactory {
     Scene scene = new Scene(root, Color.TRANSPARENT);
     stage.setScene(scene);
     scene.getRoot().setStyle("-fx-border-width: 1;-fx-border-color: #605E5E;");
-    applyFontSize(scene.getRoot());
+    applyClientStyle(scene.getRoot());
     scene.addEventHandler(KeyEvent.KEY_PRESSED, t -> {
       if (t.getCode() == KeyCode.ESCAPE) {
         if (controller != null) {

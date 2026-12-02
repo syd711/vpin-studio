@@ -87,6 +87,32 @@ Rules:
 - Every error message box is an `sm-alert` (see section 5a). Never use a filled red background (`#FF3333`, the removed
   `error-container` / `error-message` / `error-title` classes or the `#validationError` / `#validationContainer` id styles).
 
+### Color themes
+"Preferences → Client Settings → Theme" (`ClientTheme`: Dark, Midnight, OLED Black, Graphite, Light; local setting
+`theme`, applied after a restart). A theme is `themes/theme-<id>.css`: it overrides `-c-*` tokens for
+`.root.theme-<id>` and the popup classes; `WidgetFactory.applyClientStyle` puts the `theme-<id>` class on every window
+root and popup and adds the theme stylesheet. `ThemePalette` (commons) reads the palette plus the theme once, `ThemeColors`
+and the `WidgetFactory` color constants are built on it. The values above are the default theme (Dark).
+- Use the tokens for their **role**, never for their value. In the Light theme the "dark" surfaces are light and the
+  text tokens dark:
+  - `-c-white` (`c-text-white`, `c-icon-white`, `ThemeColors.WHITE`) is the **primary foreground**: text and icons on
+    surfaces, arrows, check marks. It is dark in the Light theme.
+  - `-c-on-color` (`ThemeColors.ON_COLOR`): text and icons on **saturated fills** (folder / external / link / stop
+    buttons, danger and edit buttons, `-c-highlight`), white in every theme.
+  - `-c-on-bright` (`ThemeColors.ON_BRIGHT`) and `-c-on-warn`: text on **bright fills** (rank medals, accent button),
+    dark in every theme.
+  - `-c-primary` and the `-bg` / `-banner` / `-c-table-selected` tokens are **tints** with foreground text on them.
+  - `-c-black` is real black (media, designer canvas), `-c-black-box` a black text box that becomes light.
+- Status and accent colors keep their hue; the Light theme darkens them for text on white. The selection tints
+  (`-c-warn-bg`, `-c-table-selected`) are `-c-warn` mixed over the theme's surfaces.
+- `ThemeColorsTest` checks every theme: only palette tokens with hex values, a stylesheet import, the popup selectors,
+  visible selections (`selectionIsVisibleInEveryTheme`) and readable text (`textIsReadableInEveryTheme`, WCAG ratios).
+- A new theme: add the css file, its `@import` in `stylesheet.css`, a `ClientTheme` constant and the
+  `pref.client.theme.<id>` text.
+- The commons dialogs and the shared dialog header use the commons `fx/stylesheet.css`: it holds default values of the
+  tokens they use (equal to the default theme, `ThemeColorsTest`) and the `c-text-*` / `c-icon-*` classes. A new token
+  used there needs a default in that file. Don't use `textFill` / `iconColor` attributes there either.
+
 ## 2. Typography
 
 Default font size is **14px**. Allowed sizes:

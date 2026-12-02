@@ -23,6 +23,15 @@
 
 
 /**
+ * FXML color classes (same as in the Studio UI stylesheet-colors.css), replace the textFill / iconColor attributes.
+ * They come first in the cascade, so like the former FXML attributes they lose against every other matching rule.
+ */
+.c-text-white { -fx-text-fill: -c-white; }
+.c-text-danger { -fx-text-fill: -c-danger; }
+.c-icon-white { -fx-icon-color: -c-white; }
+.c-icon-danger { -fx-icon-color: -c-danger; }
+
+/**
  * Main
  */
 .main, .root {
@@ -34,18 +43,44 @@
 }
 
 .dialog-header {
-    -fx-background-color: -fx-base-7;
+    -fx-background-color: -c-darkest;
     -fx-border-radius: 6px 6px 0 0;
     -fx-background-radius: 6px 6px 0 0;
 }
 
 /**
- * Dialogs (dialog-*.fxml): same look as the dialogs of the Studio UI. The colors are the values of the
- * -c-* tokens of the Studio UI (vpin-studio-ui stylesheet-colors.css), the rules are scoped to .dialog-root
+ * Default values of the -c-* tokens of the Studio UI (vpin-studio-ui stylesheet-colors.css) that the dialogs
+ * (dialog-*.fxml), the dialog header and the dialog buttons use, for windows without the Studio palette (the
+ * dialogs of this module). Must equal the default theme, guarded by ThemeColorsTest; a color theme overrides them
+ * with ".root.theme-<id>" (WidgetFactory.applyClientStyle adds the theme stylesheet to the dialog root).
+ */
+.root, .context-menu, .tooltip, .combo-box-popup, .date-picker-popup, .popover {
+    -c-darkest: #111111;
+    -c-inset: #161616;
+    -c-panel: #1A1A1A;
+    -c-border: #444444;
+    -c-button: #FFFFFF08;
+    -c-button-border: #FFFFFF12;
+    -c-button-hover: #FFFFFF12;
+    -c-button-hover-border: #FFFFFF1F;
+    -c-disabled: #7A7A7A;
+    -c-white: #FFFFFF;
+    -c-warn: #DD9646;
+    -c-warn-hover: #E8A55C;
+    -c-on-warn: #1A1305;
+    -c-primary: #333366;
+    -c-danger: #FF3333;
+    -c-warm-gray: #B0ABAB;
+    -c-warm-white: #FFF8F8;
+    -c-text-soft: #DDDDDD;
+}
+
+/**
+ * Dialogs (dialog-*.fxml): same look as the dialogs of the Studio UI, the rules are scoped to .dialog-root
  * because this stylesheet is also used by the overlays and the maintenance screen.
  */
 .dialog-root {
-    -fx-background-color: #1A1A1A;            /* -c-panel */
+    -fx-background-color: -c-panel;
     -fx-background-radius: 6;
     -fx-border-radius: 6;
 }
@@ -53,22 +88,22 @@
 /* text inputs: dark box with border (stylesheet-textfield.css) */
 .dialog-root .text-input {
     -fx-font-size: 1em;
-    -fx-text-fill: #FFFFFF;
-    -fx-prompt-text-fill: #7A7A7A;            /* -c-disabled */
-    -fx-highlight-fill: #333366;              /* -c-primary */
-    -fx-highlight-text-fill: #FFFFFF;
-    -fx-control-inner-background: #161616;    /* -c-inset */
-    -fx-background-color: #161616;
+    -fx-text-fill: -c-white;
+    -fx-prompt-text-fill: -c-disabled;
+    -fx-highlight-fill: -c-primary;
+    -fx-highlight-text-fill: -c-white;
+    -fx-control-inner-background: -c-inset;
+    -fx-background-color: -c-inset;
     -fx-background-insets: 0;
     -fx-background-radius: 4;
-    -fx-border-color: #444444;                /* -c-border */
+    -fx-border-color: -c-border;
     -fx-border-radius: 4;
     -fx-focus-color: transparent;
     -fx-faint-focus-color: transparent;
 }
 
 .dialog-root .text-input:focused {
-    -fx-border-color: #7A7A7A;
+    -fx-border-color: -c-disabled;
 }
 
 .dialog-root .text-input:disabled {
@@ -76,23 +111,23 @@
 }
 
 .dialog-root .text-area .content {
-    -fx-background-color: #161616;
+    -fx-background-color: -c-inset;
     -fx-background-radius: 4;
 }
 
 /* check boxes: dark box with border, white check mark (stylesheet-checkbox.css) */
 .dialog-root .check-box > .box {
-    -fx-background-color: #161616;
+    -fx-background-color: -c-inset;
     -fx-background-insets: 0;
     -fx-background-radius: 3;
-    -fx-border-color: #444444;
+    -fx-border-color: -c-border;
     -fx-border-radius: 3;
     -fx-padding: 3;
 }
 
 .dialog-root .check-box:hover > .box,
 .dialog-root .check-box:focused > .box {
-    -fx-border-color: #7A7A7A;
+    -fx-border-color: -c-disabled;
 }
 
 .dialog-root .check-box > .box > .mark {
@@ -101,7 +136,11 @@
 
 .dialog-root .check-box:selected > .box > .mark,
 .dialog-root .check-box:indeterminate > .box > .mark {
-    -fx-background-color: #FFFFFF;
+    -fx-background-color: -c-white;
+}
+
+.dialog-root .check-box {
+    -fx-text-fill: -c-white;
 }
 
 .dialog-root .check-box:disabled > * {
@@ -113,13 +152,14 @@
 }
 
 .dialog-root .check-box:disabled > .box {
-    -fx-background-color: #161616;
+    -fx-background-color: -c-inset;
 }
 
 /* font sizes in em of the dialog root, which carries the client font size (WidgetFactory.applyFontSize);
  * the px sizes of the unscoped rules stay for the overlays */
 .dialog-root .preference-description {
     -fx-font-size: 1.071em;
+    -fx-text-fill: -c-warm-gray;
 }
 
 .dialog-root .button.submit-button,
@@ -258,16 +298,17 @@
 /**
  * Window Toolbar
  */
+/* title bar buttons of the dialog header (scene-dialog-header*.fxml, also in the dialogs of the Studio UI) */
 .header-button {
-    -fx-background-color: -fx-base-7;
+    -fx-background-color: -c-darkest;
     -fx-border-style: hidden hidden hidden hidden;
-    -fx-text-fill: #DDDDDD;
+    -fx-text-fill: -c-text-soft;
 }
 
 .header-button:hover {
-    -fx-background-color: #333366;
+    -fx-background-color: -c-primary;
     -fx-border-style: hidden hidden hidden hidden;
-    -fx-text-fill: #fff8f8;
+    -fx-text-fill: -c-warm-white;
     -fx-cursor: hand;
 }
 
@@ -301,10 +342,10 @@
 .button.submit-button {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #1A1305;
-    -fx-background-color: #DD9646;
+    -fx-text-fill: -c-on-warn;
+    -fx-background-color: -c-warn;
     -fx-background-radius: 4;
-    -fx-border-color: #DD9646;
+    -fx-border-color: -c-warn;
     -fx-border-width: 1;
     -fx-border-radius: 4;
     -fx-padding: 5 14 5 14;
@@ -314,21 +355,21 @@
 }
 
 .button.submit-button:hover {
-    -fx-background-color: #E8A55C;
-    -fx-border-color: #E8A55C;
+    -fx-background-color: -c-warn-hover;
+    -fx-border-color: -c-warn-hover;
 }
 
 .button.submit-button .ikonli-font-icon {
-    -fx-icon-color: #1A1305;
+    -fx-icon-color: -c-on-warn;
 }
 
 /* secondary dialog button: same as .default-button / .sm-button of the Studio UI */
 .button.default-button {
     -fx-font-size: 14px;
-    -fx-text-fill: #FFFFFF;
-    -fx-background-color: #FFFFFF08;          /* -c-button */
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-button;
     -fx-background-radius: 4;
-    -fx-border-color: #FFFFFF12;              /* -c-button-border */
+    -fx-border-color: -c-button-border;
     -fx-border-width: 1;
     -fx-border-radius: 4;
     -fx-padding: 5 12 5 12;
@@ -338,8 +379,8 @@
 }
 
 .button.default-button:hover {
-    -fx-background-color: #FFFFFF12;          /* -c-button-hover */
-    -fx-border-color: #FFFFFF1F;              /* -c-button-hover-border */
+    -fx-background-color: -c-button-hover;
+    -fx-border-color: -c-button-hover-border;
 }
 
 .warn-button {
@@ -401,6 +442,12 @@
 .base-component {
     -fx-text-fill: #FFFFFF;
     -fx-base : #111111;
+}
+
+/* dialogs: the theme colors (the base color also derives the text of the JavaFX default controls) */
+.dialog-root.base-component {
+    -fx-text-fill: -c-white;
+    -fx-base : -c-darkest;
 }
 
 .combo-box {

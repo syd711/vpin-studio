@@ -227,7 +227,7 @@ public final class AchievementsUI {
       p.setMaxSize(24, 24);
       p.setStyle("-fx-background-color: " + medals[rank - 1][0] + "; -fx-background-radius: 24; -fx-border-radius: 24; -fx-border-color: "
           + medals[rank - 1][1] + "; -fx-border-width: 2;");
-      p.getChildren().add(colored(String.valueOf(rank), ThemeColors.DARKEST, 14, true));
+      p.getChildren().add(colored(String.valueOf(rank), ThemeColors.ON_BRIGHT, 14, true));
       return p;
     }
     return bold(rank > 0 ? "#" + rank : "-");

@@ -3,6 +3,11 @@
  * imported in cascade order: later imports win over earlier ones at equal specificity.
  */
 @import "stylesheet-colors.css";
+/* color themes (ClientTheme), active through the theme-<id> class on the window root; one import per theme */
+@import "themes/theme-midnight.css";
+@import "themes/theme-oled.css";
+@import "themes/theme-graphite.css";
+@import "themes/theme-light.css";
 @import "stylesheet-base.css";
 @import "stylesheet-navigation.css";
 @import "stylesheet-preferences.css";

@@ -1,0 +1,51 @@
+/**
+ * Graphite: lighter gray surfaces with less contrast to the text.
+ * Overrides -c-* tokens of stylesheet-colors.css: WidgetFactory.applyClientStyle adds the class
+ * "theme-graphite" to the window roots and popups, two classes beat the single class selectors of the base palette.
+ * Only tokens of stylesheet-colors.css, literal hex values (ThemeColors parses this file, see ClientTheme).
+ */
+.root.theme-graphite,
+.context-menu.theme-graphite,
+.tooltip.theme-graphite,
+.combo-box-popup.theme-graphite,
+.date-picker-popup.theme-graphite,
+.popover.theme-graphite,
+.theme-graphite .context-menu,
+.theme-graphite .tooltip,
+.theme-graphite .combo-box-popup,
+.theme-graphite .date-picker-popup,
+.theme-graphite .popover {
+    -c-darkest: #1E1E1E;                    /* window headers */
+    -c-feature-off: #242424;
+    -c-inset: #252525;                      /* inset boxes, logs, text inputs */
+    -c-footer: #2A2A2A;
+    -c-inset-hover: #2E2E2E;
+    -c-card-background: #30343A;
+    -c-panel: #2A2A2A;                      /* page background */
+    -c-row-hover: #363636;
+    -c-separator: #3A3E42;
+    -c-tile: #333333;                       /* cards / tiles */
+    -c-panel-border: #3E3E3E;
+    -c-collapsible-header: #2E2E2E;
+    -c-collapsible-header-hover: #353535;
+    -c-control: #444444;
+    -c-bar-button-border: #474747;
+    -c-selected: #4A4A4A;
+    -c-control-hover: #4D4D4D;
+    -c-border: #555555;
+    -c-bar-button: #595959;
+    -c-monitor-border: #5A5A5A;
+    -c-border-strong: #6A6A6A;
+    -c-warm-gray-darker: #6E6C6C;           /* window border */
+    -c-table-divider: #3C3C3C;
+    -c-table-hover: #3C3C3C;
+    -c-table-header-background: #222222;
+    -c-table-header-border: #4A4A4A;
+    -c-disabled: #8A8A8A;                   /* more contrast on the lighter surfaces */
+    -c-icon-disabled: #858181;
+    -c-icon-inactive: #999999;
+    -c-subtle: #A8A8A8;
+    -c-warn-bg: #4E4336;                    /* selection tint: 16% -c-warn over -c-tile, navigation + warning pills */
+    -c-table-selected: #4C4236;             /* selected table row: 15% -c-warn over the rows */
+    -c-primary: #3F3F80;                    /* combo box popup selection, visible on the lighter tiles */
+}

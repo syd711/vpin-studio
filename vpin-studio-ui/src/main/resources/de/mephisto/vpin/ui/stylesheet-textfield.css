@@ -45,7 +45,7 @@
 }
 
 .text-area .content {
-    -fx-background-color: -c-black;
+    -fx-background-color: -c-black-box;
     -fx-font-size: 1em;
 }
 

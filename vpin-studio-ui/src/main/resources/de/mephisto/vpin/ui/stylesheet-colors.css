@@ -6,7 +6,8 @@
  */
 .root, .context-menu, .tooltip, .combo-box-popup, .date-picker-popup, .popover {
     /* Surfaces, dark to light (see UI-STYLEGUIDE.md, section 1) */
-    -c-black: #000000;
+    -c-black: #000000;                      /* media and design areas, black in every theme */
+    -c-black-box: #000000;                  /* black inset boxes with text (raw highscores, text area content, selected media button) */
     -c-darkest: #111111;                    /* window headers, legacy -fx-base-7 */
     -c-feature-off: #151515;                /* unselected VPS feature badge */
     -c-inset: #161616;                      /* inset boxes, logs, text inputs, progress track */
@@ -46,7 +47,9 @@
     -c-text-secondary: #CCCCCC;
     -c-text-soft: #DDDDDD;
     -c-text-light: #E0E0E0;                 /* log and script text */
-    -c-white: #FFFFFF;                      /* titles, values, body text */
+    -c-white: #FFFFFF;                      /* primary foreground: titles, values, body text, icons (dark in a light theme) */
+    -c-on-color: #FFFFFF;                   /* text / icons on saturated fills (green, link, folder, danger buttons), white in every theme */
+    -c-on-bright: #111111;                  /* text on bright fills (rank medals), dark in every theme */
     -c-link: #7FB2FF;                       /* hyperlinks */
 
     /* Legacy warm grays (formerly -fx-base-1 .. -fx-base-5) */

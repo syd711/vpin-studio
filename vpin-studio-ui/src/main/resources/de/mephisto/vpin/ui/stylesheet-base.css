@@ -115,12 +115,12 @@
 }
 
 .external-component .arrow {
-    -fx-background-color: -c-white;
+    -fx-background-color: -c-on-color;
 }
 
 .external-component {
-    -fx-font-color: -c-white;
-    -fx-text-fill: -c-white;
+    -fx-font-color: -c-on-color;
+    -fx-text-fill: -c-on-color;
     -fx-background-color: -c-green;
     -fx-border-color: -c-green-border;
     -fx-border-style: solid;
@@ -129,15 +129,15 @@
 }
 
 .external-component:hover {
-    -fx-font-color: -c-white;
-    -fx-text-fill: -c-white;
+    -fx-font-color: -c-on-color;
+    -fx-text-fill: -c-on-color;
     -fx-border-color: -c-green-border;
     -fx-background-color: -c-green-hover;
 }
 
 .folder-component {
-    -fx-font-color: -c-white;
-    -fx-text-fill: -c-white;
+    -fx-font-color: -c-on-color;
+    -fx-text-fill: -c-on-color;
     -fx-base : -c-folder;
 }
 
@@ -157,7 +157,7 @@
 }
 
 .action-selected, .action-selected:hover {
-    -fx-text-fill: -c-white;
+    -fx-text-fill: -c-on-color;
     -fx-background-color: -c-danger;
     -fx-border-color: -c-danger-darker;
     -fx-border-style: solid solid solid solid;

@@ -76,12 +76,12 @@
    The titled-pane variant must out-specify the "transparent inside a card" rule of stylesheet-titledpane.css */
 .scroll-pane.sm-black-scroll,
 .titled-pane > .content .scroll-pane.sm-black-scroll {
-    -fx-background-color: -c-black;
-    -fx-background: -c-black;
+    -fx-background-color: -c-black-box;
+    -fx-background: -c-black-box;
     -fx-background-radius: 4;
 }
 
 .scroll-pane.sm-black-scroll > .viewport,
 .titled-pane > .content .scroll-pane.sm-black-scroll > .viewport {
-    -fx-background-color: -c-black;
+    -fx-background-color: -c-black-box;
 }

@@ -16,12 +16,12 @@
    <center>
       <VBox BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label fx:id="textLabel" text="%competitions.discord_competition_edit.label" textFill="WHITE" style="-fx-font-size: 1.286em;">
+            <Label fx:id="textLabel" text="%competitions.discord_competition_edit.label" style="-fx-font-size: 1.286em;" styleClass="c-text-white">
                <VBox.margin>
                   <Insets />
                </VBox.margin>
             </Label>
-            <Label fx:id="descriptionLabel" styleClass="preference-description" text="%competitions.discord_competition_edit.label" textFill="WHITE" wrapText="true">
+            <Label fx:id="descriptionLabel" styleClass="preference-description, c-text-white" text="%competitions.discord_competition_edit.label" wrapText="true">
                <VBox.margin>
                   <Insets top="12.0" />
                </VBox.margin></Label>

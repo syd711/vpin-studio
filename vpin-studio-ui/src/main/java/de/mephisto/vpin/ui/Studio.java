@@ -321,7 +321,7 @@ public class Studio extends Application {
       FXMLLoader loader = new FXMLLoader(LauncherController.class.getResource("scene-launcher.fxml"));
       loader.setResources(Messages.getBundle());
       Parent root = loader.load();
-      WidgetFactory.applyFontSize(root);
+      WidgetFactory.applyClientStyle(root);
 
       Scene scene = new Scene(root);
       scene.setFill(javafx.scene.paint.Color.TRANSPARENT);
@@ -472,7 +472,7 @@ public class Studio extends Application {
               return;
             }
 
-            WidgetFactory.applyFontSize(root);
+            WidgetFactory.applyClientStyle(root);
 
             Rectangle position = LocalUISettings.getPosition();
 

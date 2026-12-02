@@ -1,34 +1,22 @@
 package de.mephisto.vpin.ui.util;
 
+import de.mephisto.vpin.commons.utils.ThemePalette;
 import javafx.scene.control.Labeled;
 import javafx.scene.paint.Color;
 import org.kordamp.ikonli.javafx.FontIcon;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Java access to the central color palette defined in {@code stylesheet-colors.css}. The constants hold the hex value
- * of the matching {@code -c-*} token, e.g. {@link #ERROR} is {@code -c-error}. Don't hard code colors in Java code,
- * add a token to the stylesheet and a constant here instead.
+ * of the matching {@code -c-*} token, e.g. {@link #ERROR} is {@code -c-error}, with the overrides of the client's
+ * {@link ClientTheme} applied. Don't hard code colors in Java code, add a token to the stylesheet and a constant here instead.
  */
 public final class ThemeColors {
-  private static final Logger LOG = LoggerFactory.getLogger(ThemeColors.class);
+  public static final String RESOURCE = ThemePalette.COLORS_RESOURCE;
 
-  public static final String RESOURCE = "/de/mephisto/vpin/ui/stylesheet-colors.css";
-
-  private static final Pattern TOKEN_PATTERN = Pattern.compile("(?<![\\w-])(-c-[\\w-]+)\\s*:\\s*([^;]+);");
-  private static final Pattern HEX_PATTERN = Pattern.compile("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?");
-
-  private static final Map<String, String> TOKENS = load();
+  /** The theme in use, read once at startup: a theme change needs a restart. */
+  public static final ClientTheme THEME = ClientTheme.fromId(ThemePalette.THEME);
 
   // Surfaces, dark to light (see UI-STYLEGUIDE.md, section 1)
   public static final String BLACK = hex("-c-black");
@@ -62,7 +50,12 @@ public final class ThemeColors {
   public static final String TEXT_SECONDARY = hex("-c-text-secondary");
   public static final String TEXT_SOFT = hex("-c-text-soft");
   public static final String TEXT_LIGHT = hex("-c-text-light");
+  /** primary foreground (text, icons), white in the dark themes */
   public static final String WHITE = hex("-c-white");
+  /** text / icons on saturated fills, white in every theme */
+  public static final String ON_COLOR = hex("-c-on-color");
+  /** text on bright fills (rank medals), dark in every theme */
+  public static final String ON_BRIGHT = hex("-c-on-bright");
   public static final String LINK = hex("-c-link");
 
   // Legacy warm grays (formerly -fx-base-1 .. -fx-base-5)
@@ -185,18 +178,10 @@ public final class ThemeColors {
 
   /**
    * @param token a -c-* token of stylesheet-colors.css, e.g. "-c-error"
-   * @return the hex value of the token, aliases are resolved
+   * @return the hex value of the token in the active theme, aliases are resolved
    */
   public static String hex(String token) {
-    String value = TOKENS.get(token);
-    int depth = 0;
-    while (value != null && value.startsWith("-c-") && depth++ < 10) {
-      value = TOKENS.get(value);
-    }
-    if (value == null || !HEX_PATTERN.matcher(value).matches()) {
-      throw new IllegalStateException("Color token " + token + " is not defined as hex color in " + RESOURCE);
-    }
-    return value;
+    return ThemePalette.resolve(ThemePalette.getTokens(), token);
   }
 
   /**
@@ -225,25 +210,17 @@ public final class ThemeColors {
   }
 
   public static Map<String, String> getTokens() {
-    return Collections.unmodifiableMap(TOKENS);
+    return ThemePalette.getTokens();
   }
 
-  private static Map<String, String> load() {
-    Map<String, String> result = new HashMap<>();
-    try (InputStream in = ThemeColors.class.getResourceAsStream(RESOURCE)) {
-      if (in == null) {
-        throw new IllegalStateException("Missing color stylesheet " + RESOURCE);
-      }
-      String css = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("(?s)/\\*.*?\\*/", "");
-      Matcher m = TOKEN_PATTERN.matcher(css);
-      while (m.find()) {
-        result.putIfAbsent(m.group(1), m.group(2).trim());
-      }
-    }
-    catch (IOException e) {
-      LOG.error("Failed to read color stylesheet {}: {}", RESOURCE, e.getMessage(), e);
-      throw new IllegalStateException(e);
-    }
-    return result;
+  /**
+   * Reads the -c-* tokens of stylesheet-colors.css, overridden by those of the theme stylesheet.
+   */
+  static Map<String, String> load(ClientTheme theme) {
+    return ThemePalette.load(theme.getId());
+  }
+
+  static Map<String, String> readTokens(String resource, boolean required) {
+    return ThemePalette.readTokens(resource, required);
   }
 }

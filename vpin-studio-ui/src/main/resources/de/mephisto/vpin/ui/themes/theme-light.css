@@ -1,0 +1,133 @@
+/**
+ * Light: white tiles on a light grey page, dark text. -c-white is the primary foreground (dark here), text on
+ * saturated fills uses -c-on-color, on bright fills -c-on-bright; media, the designer canvas and the rendered
+ * highscore cards keep their colors. Overrides -c-* tokens of stylesheet-colors.css: WidgetFactory.applyClientStyle
+ * adds the class "theme-light" to the window roots and popups, two classes beat the single class selectors of the base palette.
+ * Only tokens of stylesheet-colors.css, literal hex values (ThemeColors parses this file, see ClientTheme).
+ */
+.root.theme-light,
+.context-menu.theme-light,
+.tooltip.theme-light,
+.combo-box-popup.theme-light,
+.date-picker-popup.theme-light,
+.popover.theme-light,
+.theme-light .context-menu,
+.theme-light .tooltip,
+.theme-light .combo-box-popup,
+.theme-light .date-picker-popup,
+.theme-light .popover {
+    /* Surfaces: white tiles on a light grey page, headers and inputs slightly grey */
+    -c-darkest: #E3E6EA;                    /* window headers */
+    -c-feature-off: #E8EAED;
+    -c-inset: #F6F7F9;                      /* inputs, logs */
+    -c-footer: #ECEEF1;
+    -c-inset-hover: #ECEEF2;
+    -c-panel: #EEF0F3;                      /* page background */
+    -c-row-hover: #ECEEF2;
+    -c-separator: #DADDE2;
+    -c-tile: #FFFFFF;                       /* cards / tiles */
+    -c-panel-border: #DDE0E5;
+    -c-collapsible-header: #F3F4F6;
+    -c-collapsible-header-hover: #EAECEF;
+    -c-control: #E3E6EA;                    /* hover, neutral pill */
+    -c-button: #0000000A;                   /* translucent black instead of white */
+    -c-button-border: #0000001F;
+    -c-button-hover: #00000014;
+    -c-button-hover-border: #0000002E;
+    -c-bar-button-border: #C9CDD3;
+    -c-selected: #DCE3EE;                   /* selected list row */
+    -c-control-hover: #D7DBE0;
+    -c-border: #C6CBD2;
+    -c-bar-button: #D5D9DF;
+    -c-monitor-border: #B8BEC6;
+    -c-border-strong: #9AA1AB;
+    -c-black-box: #F6F7F9;                  /* the black text boxes become inputs */
+
+    /* Text and icons: dark greys */
+    -c-white: #1B1E23;                      /* primary foreground */
+    -c-disabled: #80868F;
+    -c-icon-disabled: #9AA0A8;
+    -c-icon-inactive: #7C838C;
+    -c-subtle: #666D78;
+    -c-text-placeholder: #80868F;
+    -c-muted: #555C66;
+    -c-nav-text: #3A4049;
+    -c-text-secondary: #3F4650;
+    -c-text-soft: #2F343B;
+    -c-text-light: #262A30;
+    -c-link: #1F5FBF;
+    -c-warm-white: #1B1E23;                 /* legacy text */
+    -c-warm-gray-light: #4A4F57;
+    -c-warm-gray: #5E636B;
+    -c-warm-gray-dark: #7A7F87;
+    -c-warm-gray-darker: #B7BCC3;           /* window border */
+
+    /* Status: darker for text on white, light tints for pills and banners */
+    -c-ok: #2E8540;
+    -c-ok-bg: #DDF2E1;
+    -c-ok-banner: #EEF8F0;
+    -c-warn: #B86A12;                       /* accent: 4.1 on white, 4.5 with -c-on-warn on it */
+    -c-warn-hover: #C97A1E;
+    -c-warn-bg: #EEDBC6;                    /* selection tint (24% -c-warn over white), warning pill */
+    -c-on-warn: #0F0A02;                    /* text on the accent button, 4.8 */
+    -c-warn-banner: #FCF3E8;
+    -c-error: #C62828;
+    -c-error-bg: #FBE1E2;
+    -c-error-banner: #FDEEEE;
+    -c-error-border: #F0B4B7;
+    -c-error-hover: #F8D7D9;
+    -c-error-text: #7A1F24;
+    -c-error-text-light: #8E2A30;
+    -c-error-icon: #D93036;
+    -c-error-dim: #C77478;
+    -c-info: #4B4BC4;
+    -c-info-banner: #EEEEFB;
+    -c-info-border: #C9CAF0;                /* info border, selected achievement row */
+
+    /* Tables */
+    -c-table-divider: #E6E8EC;
+    -c-table-hover: #F2F4F7;
+    -c-table-selected: #F6E6D3;             /* selected row, -c-warn bar */
+    -c-table-header-background: #F3F4F6;
+    -c-table-header-border: #D5D9DF;
+    -c-table-header: #5E6570;
+
+    /* Achievements, legacy accents and other text colors readable on white */
+    -c-rarity-common: #7A7F87;
+    -c-primary: #DADBF5;                    /* selection tint with dark text (toggles, combo popup, text selection) */
+    -c-primary-hover-border: #7C7CD6;
+    -c-danger: #D32F2F;
+    -c-danger-dark: #B71C1C;
+    -c-danger-darker: #7F0000;
+    -c-danger-border: #E9A0A0;
+    -c-delete-soft: #C0392B;
+    -c-success: #2E7D32;
+    -c-success-light: #1B7F2A;              /* OK icons */
+    -c-success-dark: #1B7F1D;
+    -c-success-darker: #11771A;
+    -c-update: #4F7A00;                     /* update available */
+    -c-outdated: #8A5A00;
+    -c-orange: #B85C00;
+    -c-orange-bright: #B86200;
+    -c-amber: #A86400;
+    -c-orange-named: #A86400;
+    -c-yellow-light: #8A7400;
+    -c-cyan: #00789A;
+    -c-row-hover-faint: #0000000A;
+    -c-shadow: #00000040;                   /* drop shadow of popups */
+
+    /* Text editor: light syntax palette */
+    -c-syntax-keyword: #0033B3;
+    -c-syntax-paren: #1B1E23;
+    -c-syntax-string: #9A3E0B;
+    -c-syntax-comment: #4E7A35;
+    -c-syntax-number: #116644;
+    -c-syntax-section: #8A6100;
+    -c-syntax-key: #0A6A8F;
+    -c-syntax-tag: #0033B3;
+    -c-syntax-attribute: #0A6A8F;
+    -c-syntax-label: #795E26;
+    -c-syntax-variable: #7A3E9D;
+    -c-editor-caret-line: #0000000A;
+    -c-editor-selection: #ADD6FF;
+}

@@ -16,16 +16,16 @@
    <center>
       <VBox alignment="TOP_LEFT" maxWidth="600.0" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label fx:id="textLabel" text="%competitions.discord_competition_edit.label" textFill="WHITE" style="-fx-font-size: 1.286em;">
+            <Label fx:id="textLabel" text="%competitions.discord_competition_edit.label" style="-fx-font-size: 1.286em;" styleClass="c-text-white">
                <VBox.margin>
                   <Insets />
                </VBox.margin>
             </Label>
-            <Label fx:id="helpLabel1" maxWidth="800.0" prefWidth="600.0" styleClass="preference-description" text="%competitions.discord_competition_edit.label" textFill="WHITE" wrapText="true">
+            <Label fx:id="helpLabel1" maxWidth="800.0" prefWidth="600.0" styleClass="preference-description, c-text-white" text="%competitions.discord_competition_edit.label" wrapText="true">
                <VBox.margin>
                   <Insets top="12.0" />
                </VBox.margin></Label>
-            <Label fx:id="helpLabel2" layoutX="10.0" layoutY="43.0" maxWidth="800.0" styleClass="preference-description" text="%competitions.discord_competition_edit.label" textFill="WHITE" wrapText="true" />
+            <Label fx:id="helpLabel2" layoutX="10.0" layoutY="43.0" maxWidth="800.0" styleClass="preference-description, c-text-white" text="%competitions.discord_competition_edit.label" wrapText="true" />
          </children>
          <BorderPane.margin>
             <Insets bottom="24.0" left="24.0" right="24.0" top="12.0" />
@@ -47,9 +47,9 @@
       </HBox>
    </bottom>
    <left>
-      <Label fx:id="alertLabel" textFill="#ff3333" BorderPane.alignment="TOP_LEFT">
+      <Label fx:id="alertLabel" BorderPane.alignment="TOP_LEFT" styleClass="c-text-danger">
          <graphic>
-            <FontIcon iconColor="#ff3333" iconLiteral="bi-exclamation-circle-fill" iconSize="48" />
+            <FontIcon iconLiteral="bi-exclamation-circle-fill" iconSize="48" styleClass="c-icon-danger"/>
          </graphic>
          <BorderPane.margin>
             <Insets bottom="24.0" left="24.0" top="24.0" />

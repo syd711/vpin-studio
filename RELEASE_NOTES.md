@@ -11,6 +11,7 @@ components to the whole application.
 - **Enhanced UX**: Many small improvements make everyday workflows faster and easier to use.
 - **Scalable font size**: Make the text larger or smaller with Ctrl +/Ctrl − (Ctrl+0 resets it) or in "Preferences →
   Client Settings". Icons, the navigation and the toolbars scale along.
+- **Color themes**: Choose between Dark, Midnight, OLED Black, Graphite and Light in "Preferences → Client Settings".
 
 ### Achievements
 

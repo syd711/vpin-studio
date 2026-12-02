@@ -165,7 +165,7 @@
 
 .table-media-button-selected, .table-media-button-selected:hover {
     -fx-font-color: -c-warm-white;
-    -fx-background-color: -c-black;
+    -fx-background-color: -c-black-box;
     -fx-border-style: solid solid solid solid;
     -fx-border-color: -c-debug;
     -fx-border-width: 1px;
@@ -209,14 +209,14 @@
 .bar-button-left:hover,.bar-button-right:hover,.bar-button-left:selected,.bar-button-right:selected {
     -fx-background-color: -fx-font-hover;
     -fx-background-color: -c-bar-button-hover;
-    -fx-text-fill: -c-warm-white;
+    -fx-text-fill: -c-on-color;
     -fx-cursor: hand;
 }
 
 .bar-button-selected, .bar-button-selected:hover {
     -fx-background-color: -fx-font-hover;
     -fx-background-color: -c-highlight;
-    -fx-text-fill: -c-warm-white;
+    -fx-text-fill: -c-on-color;
     -fx-cursor: hand;
 }
 
@@ -322,7 +322,7 @@
     -fx-border-width: 1;
     -fx-font-size: 1em;
     -fx-background-color: -c-danger-dark;
-    -fx-text-fill: -c-text-soft;
+    -fx-text-fill: -c-on-color;
 }
 
 .warn-button:hover {
@@ -330,7 +330,7 @@
     -fx-border-width: 1;
     -fx-font-size: 1em;
     -fx-background-color: -c-danger;
-    -fx-text-fill: -c-text-soft;
+    -fx-text-fill: -c-on-color;
     -fx-cursor: hand;
 }
 
@@ -378,8 +378,8 @@
     -fx-font-weight: bold;
     -fx-border-radius: 3 3 3 3;
     -fx-font-size: 1em;
-    -fx-border-color: -c-white;
-    -fx-text-fill: -c-text-soft;
+    -fx-border-color: -c-on-color;
+    -fx-text-fill: -c-on-color;
 }
 
 .edit-button:hover {
@@ -482,6 +482,18 @@
     -fx-background-color: -c-link-base-hover;
 }
 
+/* text and icons on the colored fills above: white in every theme */
+.button.folder-component, .menu-button.folder-component, .split-menu-button.folder-component,
+.button.external-component, .menu-button.external-component, .split-menu-button.external-component,
+.button.sm-stop-button, .button.link-component, .menu-button.link-component, .split-menu-button.link-component {
+    -fx-text-fill: -c-on-color;
+}
+
+.folder-component .ikonli-font-icon, .external-component .ikonli-font-icon,
+.sm-stop-button .ikonli-font-icon, .link-component .ikonli-font-icon {
+    -fx-icon-color: -c-on-color;
+}
+
 /* small icon button in a collapsible header (stylesheet-titledpane.css), size of the original sidebar buttons
    (10px font, default padding), combinable with folder-/external-/link-component for the color */
 .button.sm-collapsible-button {
@@ -562,7 +574,7 @@
 /* window title bar buttons (minimize / maximize / pin / close): their own original look, the global .button defaults
    above do not apply (values = the former JavaFX default) */
 .button.header-button {
-    -fx-background-color: -fx-base-7;
+    -fx-background-color: -c-darkest;
     -fx-background-insets: 0 0 -1 0;
     -fx-background-radius: 3;
     -fx-border-color: transparent;

@@ -1,0 +1,44 @@
+/**
+ * OLED Black: true black surfaces for OLED screens and dark rooms.
+ * Overrides -c-* tokens of stylesheet-colors.css: WidgetFactory.applyClientStyle adds the class
+ * "theme-oled" to the window roots and popups, two classes beat the single class selectors of the base palette.
+ * Only tokens of stylesheet-colors.css, literal hex values (ThemeColors parses this file, see ClientTheme).
+ */
+.root.theme-oled,
+.context-menu.theme-oled,
+.tooltip.theme-oled,
+.combo-box-popup.theme-oled,
+.date-picker-popup.theme-oled,
+.popover.theme-oled,
+.theme-oled .context-menu,
+.theme-oled .tooltip,
+.theme-oled .combo-box-popup,
+.theme-oled .date-picker-popup,
+.theme-oled .popover {
+    -c-darkest: #000000;                    /* window headers */
+    -c-feature-off: #0A0A0A;
+    -c-inset: #050505;                      /* inset boxes, logs, text inputs */
+    -c-footer: #0A0A0A;
+    -c-inset-hover: #121212;
+    -c-card-background: #101214;
+    -c-panel: #000000;                      /* page background */
+    -c-row-hover: #161616;
+    -c-separator: #1C1F22;
+    -c-tile: #0E0E0E;                       /* cards / tiles */
+    -c-panel-border: #1F1F1F;
+    -c-collapsible-header: #0A0A0A;
+    -c-collapsible-header-hover: #141414;
+    -c-control: #262626;
+    -c-bar-button-border: #2A2A2A;
+    -c-selected: #2C2C2C;
+    -c-control-hover: #303030;
+    -c-border: #383838;
+    -c-bar-button: #3C3C3C;
+    -c-monitor-border: #3E3E3E;
+    -c-border-strong: #4E4E4E;
+    -c-warm-gray-darker: #3A3A3A;           /* window border */
+    -c-table-divider: #1E1E1E;
+    -c-table-hover: #1A1A1A;
+    -c-table-header-background: #000000;
+    -c-table-header-border: #303030;
+}

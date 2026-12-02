@@ -32,6 +32,14 @@ public class LocalUISettings {
   public static final int MIN_FONT_SIZE = 10;
   public static final int MAX_FONT_SIZE = 18;
 
+  /**
+   * Color theme id of this client, e.g. "midnight". Every theme except the default adds the style class
+   * "theme-&lt;id&gt;" to the window roots and popups ({@link de.mephisto.vpin.commons.utils.WidgetFactory#applyClientStyle}),
+   * the ui module's themes/theme-&lt;id&gt;.css overrides the -c-* color tokens for it. Applied on restart.
+   */
+  public static final String THEME = "theme";
+  public static final String DEFAULT_THEME = "dark";
+
   private static PropertiesStore store;
 
   private static List<LocalSettingsChangeListener> listeners;
@@ -143,6 +151,18 @@ public class LocalUISettings {
 
   public static int clampFontSize(int size) {
     return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size));
+  }
+
+  /**
+   * The client's color theme id, {@link #DEFAULT_THEME} if none or an invalid one is stored.
+   */
+  @NonNull
+  public static String getTheme() {
+    String value = getString(THEME);
+    if (value != null && value.trim().matches("[a-z0-9-]+")) {
+      return value.trim();
+    }
+    return DEFAULT_THEME;
   }
 
   public static void saveLastFolderLocation(@Nullable File file) {

@@ -38,17 +38,17 @@
 /* rank pills #1-#3 in the gold/silver/bronze medal colors, other ranks use sm-pill-unknown */
 .sm-pill-rank-1 {
     -fx-background-color: -c-medal-gold;
-    -fx-text-fill: -c-darkest;
+    -fx-text-fill: -c-on-bright;
 }
 
 .sm-pill-rank-2 {
     -fx-background-color: -c-medal-silver;
-    -fx-text-fill: -c-darkest;
+    -fx-text-fill: -c-on-bright;
 }
 
 .sm-pill-rank-3 {
     -fx-background-color: -c-medal-bronze;
-    -fx-text-fill: -c-darkest;
+    -fx-text-fill: -c-on-bright;
 }
 
 .sm-chip {

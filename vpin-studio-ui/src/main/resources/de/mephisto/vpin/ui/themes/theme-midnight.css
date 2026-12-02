@@ -1,0 +1,48 @@
+/**
+ * Midnight: dark theme with blue-slate surfaces.
+ * Overrides -c-* tokens of stylesheet-colors.css: WidgetFactory.applyClientStyle adds the class
+ * "theme-midnight" to the window roots and popups, two classes beat the single class selectors of the base palette.
+ * Only tokens of stylesheet-colors.css, literal hex values (ThemeColors parses this file, see ClientTheme).
+ */
+.root.theme-midnight,
+.context-menu.theme-midnight,
+.tooltip.theme-midnight,
+.combo-box-popup.theme-midnight,
+.date-picker-popup.theme-midnight,
+.popover.theme-midnight,
+.theme-midnight .context-menu,
+.theme-midnight .tooltip,
+.theme-midnight .combo-box-popup,
+.theme-midnight .date-picker-popup,
+.theme-midnight .popover {
+    -c-darkest: #0D1117;                    /* window headers */
+    -c-feature-off: #121822;
+    -c-inset: #111722;                      /* inset boxes, logs, text inputs */
+    -c-footer: #161D29;
+    -c-inset-hover: #1A2230;
+    -c-card-background: #1C2533;
+    -c-panel: #151C27;                      /* page background */
+    -c-row-hover: #222C3B;
+    -c-separator: #243042;
+    -c-tile: #1C2432;                       /* cards / tiles */
+    -c-panel-border: #29344A;
+    -c-collapsible-header: #18202D;
+    -c-collapsible-header-hover: #1F2837;
+    -c-control: #2C3A50;
+    -c-bar-button-border: #314058;
+    -c-selected: #33425A;
+    -c-control-hover: #374760;
+    -c-border: #3D4D66;
+    -c-bar-button: #435574;
+    -c-monitor-border: #455774;
+    -c-border-strong: #566A8A;
+    -c-warm-gray-darker: #4A5568;           /* window border */
+    -c-table-divider: #263043;
+    -c-table-hover: #263245;
+    -c-table-header-background: #0F151F;
+    -c-table-header-border: #34425A;
+    -c-info-border: #2E3A55;                /* info banner border, selected rows */
+    -c-info-banner: #18203A;
+    -c-warn-bg: #3F3936;                    /* selection tint: 18% -c-warn over -c-tile, navigation + warning pills */
+    -c-table-selected: #3F3936;             /* selected table row: 18% -c-warn over the rows */
+}

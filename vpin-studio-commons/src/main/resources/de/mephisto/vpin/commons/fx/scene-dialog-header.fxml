@@ -8,7 +8,7 @@
 
 <BorderPane fx:id="header" styleClass="dialog-header" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.commons.fx.DialogHeaderController">
    <left>
-      <Label fx:id="titleLabel" text="%launcher.installer.vpin_studio" textFill="WHITE" BorderPane.alignment="TOP_LEFT" style="-fx-font-size: 1.286em; -fx-font-family: 'Impact';">
+      <Label fx:id="titleLabel" text="%launcher.installer.vpin_studio" BorderPane.alignment="TOP_LEFT" style="-fx-font-size: 1.286em; -fx-font-family: 'Impact';" styleClass="c-text-white">
          <BorderPane.margin>
             <Insets left="12.0" top="6.0" />
          </BorderPane.margin>
@@ -20,7 +20,7 @@
    <right>
       <Button mnemonicParsing="false" onAction="#onCloseClick" prefHeight="24.0" prefWidth="24.0" styleClass="header-button" stylesheets="@stylesheet.css" BorderPane.alignment="CENTER">
          <graphic>
-            <FontIcon iconColor="WHITE" iconLiteral="mdi2w-window-close" iconSize="16" />
+            <FontIcon iconLiteral="mdi2w-window-close" iconSize="16" styleClass="c-icon-white"/>
          </graphic>
          <BorderPane.margin>
             <Insets bottom="3.0" left="3.0" right="6.0" top="6.0" />

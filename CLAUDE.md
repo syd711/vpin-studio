@@ -145,7 +145,8 @@ public class GameServiceClient { ... }
   order); the generic `sm-*` classes live in the matching widget file (`-button`, `-textfield`, `-listview`, …) or in
   `stylesheet-panels/-typography/-pills/-alerts/-toolbars.css`.
   **Colors are never hard coded**: `-c-*` tokens in `stylesheet-colors.css`, `c-text-*`/`c-icon-*` classes in FXML,
-  `ThemeColors` constants in Java (guarded by `ThemeColorsTest`)
+  `ThemeColors` constants in Java (guarded by `ThemeColorsTest`); client color themes override the tokens in
+  `themes/theme-<id>.css` (`ClientTheme`, styleguide "Color themes")
 
 ```java
 // Controller pattern
