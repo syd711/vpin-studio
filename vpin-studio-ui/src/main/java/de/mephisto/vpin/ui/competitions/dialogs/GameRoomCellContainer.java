@@ -29,12 +29,12 @@ public class GameRoomCellContainer extends HBox {
 
     Label title = new Label(gameName);
     title.setTooltip(new Tooltip(gameName));
-    title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 14px;-fx-font-weight : bold;" + customStyle);
+    title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 1em;-fx-font-weight : bold;" + customStyle);
     column.getChildren().add(title);
 
     HBox row = new HBox(6);
     Label titleLabel = new Label(name);
-    titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;-fx-font-weight : bold;" + customStyle);
+    titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;-fx-font-weight : bold;" + customStyle);
     row.getChildren().add(titleLabel);
     column.getChildren().add(row);
 
@@ -42,9 +42,9 @@ public class GameRoomCellContainer extends HBox {
     row = new HBox(6);
     titleLabel = new Label(Messages.get("pref.iscored_gameroom.public_scores_enabled"));
     titleLabel.setPrefWidth(TITLE_WIDTH);
-    titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;-fx-font-weight : bold;" + customStyle);
+    titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;-fx-font-weight : bold;" + customStyle);
     Label valueLabel = new Label(String.valueOf(publicScoreEnabled));
-    valueLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;" + customStyle);
+    valueLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;" + customStyle);
     row.getChildren().addAll(titleLabel, valueLabel);
     column.getChildren().add(row);
 
@@ -53,15 +53,15 @@ public class GameRoomCellContainer extends HBox {
     row = new HBox(6);
     titleLabel = new Label(Messages.get("pref.iscored_gameroom.long_names_enabled"));
     titleLabel.setPrefWidth(TITLE_WIDTH);
-    titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;-fx-font-weight : bold;" + customStyle);
+    titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;-fx-font-weight : bold;" + customStyle);
     valueLabel = new Label(String.valueOf(longNamesEnabled));
-    valueLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;" + customStyle);
+    valueLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;" + customStyle);
     row.getChildren().addAll(titleLabel, valueLabel);
     column.getChildren().add(row);
 
 
     Hyperlink hyperlink = new Hyperlink(gameRoom.getUrl());
-    hyperlink.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;" + customStyle);
+    hyperlink.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;" + customStyle);
     hyperlink.setOnAction(event -> {
       Studio.browse(gameRoom.getUrl());
     });

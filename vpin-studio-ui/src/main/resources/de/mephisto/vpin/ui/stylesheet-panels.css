@@ -84,7 +84,7 @@
 }
 
 .sm-row-header .label {
-    -fx-font-size: 11px;
+    -fx-font-size: 0.786em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-table-header;
 }
@@ -184,7 +184,7 @@
     -fx-background-color: -c-drag-area;
     -fx-background-radius: 3;
     -fx-text-fill: -c-on-drag-area;
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-padding: 1 6 1 6;
 }
 
@@ -259,7 +259,7 @@
 }
 
 .am-screen-status {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-text-fill: -c-subtle;
 }
 
@@ -315,7 +315,7 @@
 
 /* file type badge of a search result (MP4, PNG, …) and the type icon box of an installed file */
 .am-format-badge {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-text-light;
     -fx-background-color: -c-control;
@@ -338,7 +338,7 @@
 
 /* frontend chip in the selection bar, the dot uses the frontend color */
 .am-frontend-chip {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-padding: 4 12 4 10;
     -fx-graphic-text-gap: 8;
     -fx-text-fill: -c-muted;

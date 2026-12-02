@@ -1,5 +1,5 @@
 .hyperlink, .hyperlink:hover {
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-border-color: transparent;
     -fx-font-weight: normal;
@@ -15,7 +15,7 @@
 
 /* plain blue link without underline, underlined on hover */
 .sm-link, .sm-link:hover, .sm-link:visited {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-link;
     -fx-underline: false;
     -fx-border-color: transparent;

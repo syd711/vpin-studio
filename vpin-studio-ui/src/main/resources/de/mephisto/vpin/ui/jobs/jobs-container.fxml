@@ -10,7 +10,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="450.0" minHeight="-Infinity" minWidth="450.0" prefWidth="450.0" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.jobs.JobsContainerController">
@@ -22,10 +21,7 @@
          <center>
             <VBox fx:id="dataPanel" prefWidth="350.0">
                <children>
-                  <Label fx:id="nameLabel" text="%components.doftester.toy_container.file_name" styleClass="c-text-white">
-                     <font>
-                        <Font size="18.0" />
-                     </font>
+                  <Label fx:id="nameLabel" text="%components.doftester.toy_container.file_name" styleClass="c-text-white" style="-fx-font-size: 1.286em;">
                      <VBox.margin>
                         <Insets bottom="3.0" />
                      </VBox.margin>
@@ -58,9 +54,6 @@
       <ToolBar fx:id="actionToolbar" styleClass="floating-toolbar" BorderPane.alignment="CENTER">
          <items>
             <Button fx:id="openBtn" mnemonicParsing="false" onAction="#onOpen" styleClass="sm-button, sm-button-icon">
-               <font>
-                  <Font size="13.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-pencil" iconSize="18" />
                </graphic>
@@ -69,9 +62,6 @@
                </tooltip>
             </Button>
             <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" styleClass="sm-button, sm-button-icon, sm-stop-button">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2s-stop" iconSize="18" />
                </graphic>
@@ -96,9 +86,6 @@
          </BorderPane.margin>
          <right>
             <Button fx:id="removeBtn" mnemonicParsing="false" onAction="#onRemove" BorderPane.alignment="CENTER" styleClass="sm-button, sm-button-icon">
-               <font>
-                  <Font size="10.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-close" iconSize="13" />
                </graphic>

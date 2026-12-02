@@ -146,6 +146,8 @@
                               <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                               <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                               <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                            </rowConstraints>
                            <children>
                               <Label styleClass="sm-text-bold" text="%pref.shortcuts.shortcut" GridPane.rowIndex="1" wrapText="true" />
@@ -158,6 +160,10 @@
                               <Label prefWidth="68.0" styleClass="sm-text" text="%pref.shortcuts.ctrl_alt_s" GridPane.rowIndex="5" wrapText="true" />
                               <Label styleClass="sm-text" text="%pref.shortcuts.resize_studio_client_window_to_wqhd_2560x1440" GridPane.columnIndex="1" GridPane.rowIndex="4" wrapText="true" />
                               <Label styleClass="sm-text" text="%pref.shortcuts.resize_studio_client_window_to_hd_ready_1280x720" GridPane.columnIndex="1" GridPane.rowIndex="5" wrapText="true" />
+                              <Label styleClass="sm-text" text="%pref.shortcuts.ctrl_plus_minus" GridPane.rowIndex="6" wrapText="true" />
+                              <Label styleClass="sm-text" text="%pref.shortcuts.change_the_font_size" GridPane.columnIndex="1" GridPane.rowIndex="6" wrapText="true" />
+                              <Label styleClass="sm-text" text="%pref.shortcuts.ctrl_0" GridPane.rowIndex="7" wrapText="true" />
+                              <Label styleClass="sm-text" text="%pref.shortcuts.reset_the_font_size" GridPane.columnIndex="1" GridPane.rowIndex="7" wrapText="true" />
                            </children>
                         </GridPane>
                      </children>

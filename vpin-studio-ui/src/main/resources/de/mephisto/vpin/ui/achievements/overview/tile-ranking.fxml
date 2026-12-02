@@ -12,7 +12,7 @@
    <children>
       <HBox alignment="CENTER_LEFT" spacing="8.0">
          <children>
-            <Label style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -c-white;" text="%widgets.widget_player_rank.player_ranking" />
+            <Label style="-fx-font-size: 1.143em; -fx-font-weight: bold; -fx-text-fill: -c-white;" text="%widgets.widget_player_rank.player_ranking" />
             <Region HBox.hgrow="ALWAYS" />
             <HBox alignment="CENTER_LEFT" styleClass="sm-segmented">
                <children>

@@ -14,7 +14,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.vpxz.VPXZController">
@@ -45,9 +44,6 @@
           <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent" fx:id="toolbar" BorderPane.alignment="CENTER">
               <items>
                   <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
-                      <font>
-                          <Font size="14.0" />
-                      </font>
                       <graphic>
                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                       </graphic>
@@ -56,14 +52,8 @@
                   <StackPane alignment="CENTER_RIGHT">
                       <children>
                           <TextField fx:id="searchTextField" onKeyPressed="#onSearchKeyPressed" prefHeight="30.0" prefWidth="200.0" promptText="%vpxz.vpxz.search_vpxz_file">
-                              <font>
-                                  <Font size="14.0" />
-                              </font>
                           </TextField>
                           <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button, c-text-white">
-                              <font>
-                                  <Font size="14.0" />
-                              </font>
                               <graphic>
                                   <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2c-close-thick" iconSize="18" />
                               </graphic>
@@ -74,9 +64,6 @@
                   <ComboBox fx:id="sourceCombo" prefHeight="30.0" prefWidth="220.0" />
                   <Separator layoutX="264.0" layoutY="10.0" orientation="VERTICAL" />
             <Button fx:id="installBtn" layoutX="511.0" layoutY="11.0" mnemonicParsing="false" onAction="#onInstall" text="%vpxz.vpxz.install_on_device" styleClass="sm-button, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload-circle" iconSize="18" />
                </graphic>
@@ -85,18 +72,12 @@
                </tooltip>
             </Button>
             <Button fx:id="deleteDeviceBtn" layoutX="877.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDeviceDelete" text="%vpxz.vpxz.delete_from_device" styleClass="sm-danger-button, c-text-danger">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" />
                </graphic>
             </Button>
             <Separator layoutX="500.0" layoutY="10.0" orientation="VERTICAL" />
                   <Button fx:id="addVpxzButton" layoutX="298.0" layoutY="10.0" mnemonicParsing="false" onAction="#onVPXZUpload" text="%backups.backup_upload.upload" styleClass="sm-button, c-text-white">
-                      <font>
-                          <Font size="14.0" />
-                      </font>
                       <graphic>
                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
                       </graphic>
@@ -105,9 +86,6 @@
                       </tooltip>
                   </Button>
                   <Button fx:id="downloadBtn" layoutX="376.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDownload" text="%backups.backup_download.download" styleClass="sm-button, c-text-white">
-                      <font>
-                          <Font size="14.0" />
-                      </font>
                       <graphic>
                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-download" iconSize="18" />
                       </graphic>
@@ -117,18 +95,12 @@
                   </Button>
                   <Separator layoutX="1022.0" layoutY="10.0" orientation="VERTICAL" />
                   <Button fx:id="deleteBtn" layoutX="379.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDelete" text="%backups.backups.delete" styleClass="sm-danger-button, c-text-danger">
-                      <font>
-                          <Font size="14.0" />
-                      </font>
                       <graphic>
                           <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" />
                       </graphic>
                   </Button>
                   <Separator fx:id="endSeparator" layoutX="806.0" layoutY="10.0" orientation="VERTICAL" />
                   <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="sm-button, folder-component, c-text-white" text="%backups.backups.open">
-                      <font>
-                          <Font size="14.0" />
-                      </font>
                       <graphic>
                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                       </graphic>

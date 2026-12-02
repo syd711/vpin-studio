@@ -9,7 +9,6 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 <TitledPane fx:id="settingsPane" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18"
             xmlns:fx="http://javafx.com/fxml/1"
@@ -56,9 +55,6 @@
                         </Label>
 
                         <Label text="%cards.template_editor_overlay.screen" styleClass="c-text-white">
-                            <font>
-                                <Font size="14.0"/>
-                            </font>
                             <padding>
                                 <Insets top="12.0"/>
                             </padding>
@@ -68,9 +64,6 @@
                             <children>
                                 <ComboBox fx:id="screensComboBox" prefWidth="150.0"/>
                                 <Label>
-                                    <font>
-                                        <Font size="14.0"/>
-                                    </font>
                                     <graphic>
                                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline"
                                                   iconSize="18" text="󰘥"/>

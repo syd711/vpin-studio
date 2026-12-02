@@ -4,7 +4,6 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <HBox fx:id="root" alignment="CENTER_LEFT" spacing="2.0" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.panels.PlayButtonController">
@@ -17,9 +16,6 @@
          <tooltip>
               <Tooltip text="%tables.play_btn.launch_the_table_with_the_selected_emulator" />
          </tooltip>
-         <font>
-            <Font size="14.0" />
-         </font>
       </Button>
    </children>
 </HBox>

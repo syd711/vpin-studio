@@ -14,7 +14,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.PINemHiPreferencesController">
@@ -34,10 +33,7 @@
                         <Label styleClass="preference-description" text="%pref.pinemhi.note_that_all_text_here_were_copied_from" wrapText="true" />
                         <CheckBox fx:id="autoStart" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.pinemhi.auto_start_pinemhi_rom_monitor" />
                         <Label styleClass="checkbox-description" text="%pref.pinemhi.if_enabled_the_monitor_process_will_automatically_be" wrapText="true" />
-                        <Label styleClass="checkbox-description" text="%pref.pinemhi.note_that_the_monitor_will_consume_key_events" wrapText="true">
-                           <font>
-                              <Font name="System Bold" size="12.0" />
-                           </font></Label>
+                        <Label styleClass="checkbox-description" text="%pref.pinemhi.note_that_the_monitor_will_consume_key_events" wrapText="true" />
                         <HBox spacing="6.0">
                            <VBox.margin>
                               <Insets top="24.0" />

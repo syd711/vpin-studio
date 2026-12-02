@@ -235,7 +235,7 @@ public class AchievementsPreferencesController implements Initializable {
             HBox row = new HBox(12);
             row.setAlignment(Pos.CENTER_LEFT);
             CheckBox tracked = new CheckBox(p.getName() + (p.getInitials() != null ? " (" + p.getInitials() + ")" : ""));
-            tracked.setStyle("-fx-text-fill: " + ThemeColors.WHITE + "; -fx-font-size: 14px;");
+            tracked.setStyle("-fx-text-fill: " + ThemeColors.WHITE + "; -fx-font-size: 1em;");
             tracked.setMinWidth(260);
             tracked.setSelected(p.isAchievementsEnabled());
             tracked.selectedProperty().addListener((obs, o, n) -> {
@@ -249,7 +249,7 @@ public class AchievementsPreferencesController implements Initializable {
             });
             boolean linked = data.linkedPlayerIds().contains(p.getId());
             Label mania = new Label(linked ? Messages.get("pref.achievements.linked") : Messages.get("pref.achievements.not_linked"));
-            mania.setStyle("-fx-text-fill: " + (linked ? ThemeColors.OK : ThemeColors.MUTED) + "; -fx-font-size: 12px;");
+            mania.setStyle("-fx-text-fill: " + (linked ? ThemeColors.OK : ThemeColors.MUTED) + "; -fx-font-size: 0.857em;");
             row.getChildren().addAll(tracked, mania);
             playersBox.getChildren().add(row);
           }

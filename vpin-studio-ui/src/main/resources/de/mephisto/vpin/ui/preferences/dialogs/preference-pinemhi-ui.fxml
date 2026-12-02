@@ -14,7 +14,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane prefHeight="1000.0" prefWidth="900.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.dialogs.PINemHiUIPreferenceController">
@@ -33,17 +32,11 @@
             <HBox spacing="6.0" BorderPane.alignment="CENTER">
                <children>
                   <Button fx:id="restartBtn" mnemonicParsing="false" onAction="#onRestart" text="%pref.pinemhi_ui.re_start_pinemhi_monitor" styleClass="sm-button, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-restart" />
                      </graphic>
                   </Button>
                   <Button fx:id="stopBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onStop" text="%pref.pinemhi_ui.stop_pinemhi_monitor" styleClass="sm-button, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2s-skull-crossbones-outline" />
                      </graphic>
@@ -71,36 +64,21 @@
                      </rowConstraints>
                      <children>
                         <Label text="%pref.pinemhi_ui.font_color" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <ColorPicker fx:id="fontColorSelector" GridPane.columnIndex="1" />
                         <Label styleClass="preference-description, c-text-white" text="%pref.pinemhi_ui.select_the_overlay_font_color_here" wrapText="true" GridPane.columnIndex="2" />
                         <Label layoutX="10.0" layoutY="15.0" text="%pref.pinemhi_ui.background_color" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <ColorPicker fx:id="backgroundColorSelector" layoutX="157.0" layoutY="12.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                         <Label layoutX="306.0" layoutY="14.0" styleClass="preference-description, c-text-white" text="%pref.pinemhi_ui.select_the_overlay_background_color_here" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="1" />
                         <Button mnemonicParsing="false" onAction="#onFontSelect" prefHeight="30.0" prefWidth="30.0" GridPane.columnIndex="1" GridPane.rowIndex="2" styleClass="sm-button, sm-button-icon">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="bi-fonts" />
                            </graphic>
                         </Button>
                         <Label layoutX="10.0" layoutY="15.0" text="%pref.pinemhi_ui.font" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label fx:id="sampleLabel" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                      <VBox.margin>
@@ -112,33 +90,18 @@
                         <Insets bottom="12.0" top="6.0" />
                      </VBox.margin></Label>
                   <CheckBox fx:id="noBackground" mnemonicParsing="false" styleClass="preference-checkbox, c-text-white" text="%pref.pinemhi_ui.no_background">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                   <Label styleClass="checkbox-description, c-text-white" text="%pref.pinemhi_ui.if_checked_there_will_be_no_background_for" wrapText="true" />
                   <CheckBox fx:id="noBadgesBackground" layoutX="22.0" layoutY="125.0" mnemonicParsing="false" styleClass="preference-checkbox, c-text-white" text="%pref.pinemhi_ui.no_badges_background">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                   <Label layoutX="22.0" layoutY="164.0" styleClass="checkbox-description, c-text-white" text="%pref.pinemhi_ui.if_checked_there_will_be_no_background_for_2" wrapText="true" />
                   <CheckBox fx:id="cabinetView" layoutX="22.0" layoutY="185.0" mnemonicParsing="false" styleClass="preference-checkbox, c-text-white" text="%pref.pinemhi_ui.cabinet_view">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                   <Label layoutX="22.0" layoutY="224.0" styleClass="checkbox-description, c-text-white" text="%pref.pinemhi_ui.if_checked_the_overlay_rotates_the_output_270" wrapText="true" />
                   <CheckBox fx:id="onAtStart" layoutX="22.0" layoutY="245.0" mnemonicParsing="false" styleClass="preference-checkbox, c-text-white" text="%pref.pinemhi_ui.on_at_start">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                   <Label layoutX="22.0" layoutY="284.0" styleClass="checkbox-description, c-text-white" text="%pref.pinemhi_ui.check_if_you_want_the_popup_to_be" wrapText="true" />
                   <CheckBox fx:id="autoRotate" layoutX="22.0" layoutY="267.0" mnemonicParsing="false" styleClass="preference-checkbox, c-text-white" text="%pref.pinemhi_ui.auto_rotate">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                   <Label layoutX="22.0" layoutY="365.0" styleClass="checkbox-description, c-text-white" text="%pref.pinemhi_ui.if_enabled_this_will_rotate_between_popups_handy" wrapText="true" />
                   <Label layoutX="22.0" layoutY="305.0" styleClass="checkbox-description, c-text-white" text="%pref.pinemhi_ui.when_using_this_feature_the_popups_will_not" wrapText="true" />
@@ -152,9 +115,6 @@
                      </rowConstraints>
                      <children>
                         <Label text="%pref.pinemhi_ui.autorotate_seconds" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Spinner fx:id="autoRotateSeconds" GridPane.columnIndex="1" />
                      </children>
@@ -173,9 +133,6 @@
                      </rowConstraints>
                      <children>
                         <Label text="%cards.template_editor_overlay.screen" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <ComboBox fx:id="screenInfoComboBox" prefHeight="30.0" prefWidth="93.0" GridPane.columnIndex="1" />
                      </children>
@@ -199,24 +156,12 @@
                      </rowConstraints>
                      <children>
                         <Label text="%pref.pinemhi_ui.manual_offset" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="10.0" layoutY="15.0" text="%pref.pinemhi_ui.x" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="311.0" layoutY="15.0" text="%pref.pinemhi_ui.y" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="5">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <CheckBox fx:id="manualOffset" mnemonicParsing="false" styleClass="c-text-white" GridPane.columnIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                         <Spinner GridPane.columnIndex="3" fx:id="x" />
                         <Spinner fx:id="y" GridPane.columnIndex="6" />
@@ -246,31 +191,16 @@
                      </rowConstraints>
                      <children>
                         <Label text="%pref.pinemhi_ui.manual_offset_x_centered" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="10.0" layoutY="15.0" text="%pref.pinemhi_ui.x_start" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="311.0" layoutY="15.0" text="%pref.pinemhi_ui.x_end" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="5">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <CheckBox fx:id="manualoffsetXCentered" mnemonicParsing="false" styleClass="c-text-white" GridPane.columnIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                         <Spinner GridPane.columnIndex="3" fx:id="xStart" />
                         <Spinner layoutX="362.0" layoutY="12.0" GridPane.columnIndex="6" fx:id="xEnd" />
                         <Label layoutX="492.0" layoutY="15.0" text="%pref.pinemhi_ui.y_value" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="8">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Spinner fx:id="yValue" layoutX="553.0" layoutY="12.0" GridPane.columnIndex="9" />
                      </children>
@@ -299,31 +229,16 @@
                      </rowConstraints>
                      <children>
                         <Label text="%pref.pinemhi_ui.manual_offset_y_centered" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="10.0" layoutY="15.0" text="%pref.pinemhi_ui.y_start" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="311.0" layoutY="15.0" text="%pref.pinemhi_ui.y_end" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="5">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <CheckBox fx:id="manualoffsetYCentered" mnemonicParsing="false" styleClass="c-text-white" GridPane.columnIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                         <Spinner fx:id="yStart" GridPane.columnIndex="3" />
                         <Spinner fx:id="yEnd" layoutX="362.0" layoutY="12.0" GridPane.columnIndex="6" />
                         <Label text="%pref.pinemhi_ui.x_value" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="8">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Spinner GridPane.columnIndex="9" fx:id="xValue" />
                      </children>
@@ -333,15 +248,9 @@
                   </GridPane>
                   <Label layoutX="22.0" layoutY="807.0" styleClass="preference-description, c-text-white" text="%pref.pinemhi_ui.enable_manual_offset_y_centered_to_turn_on" wrapText="true" />
                   <CheckBox fx:id="onBetweenRotation" layoutX="22.0" layoutY="765.0" mnemonicParsing="false" styleClass="preference-checkbox, c-text-white" text="%pref.pinemhi_ui.on_between_rotation">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                   <Label layoutX="22.0" layoutY="804.0" styleClass="checkbox-description, c-text-white" text="%pref.pinemhi_ui.if_enabled_the_overlay_will_stay_on_between" wrapText="true" />
                   <CheckBox fx:id="extraBackground" mnemonicParsing="false" styleClass="preference-checkbox, c-text-white" text="%pref.pinemhi_ui.extra_background">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                   <Label styleClass="checkbox-description, c-text-white" text="%pref.pinemhi_ui.this_can_be_used_to_hide_frontend_images" wrapText="true" />
                   <GridPane layoutX="22.0" layoutY="670.0" prefHeight="30.0" prefWidth="807.0" vgap="3.0">
@@ -363,24 +272,12 @@
                      </rowConstraints>
                      <children>
                         <Label text="%pref.pinemhi_ui.x_pos" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="10.0" layoutY="15.0" text="%pref.pinemhi_ui.y_pos" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="3">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="311.0" layoutY="15.0" text="%pref.pinemhi_ui.x_size" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="6">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label layoutX="393.0" layoutY="15.0" text="%pref.pinemhi_ui.y_size" styleClass="c-text-white" wrapText="true" GridPane.columnIndex="9">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Spinner GridPane.columnIndex="1" fx:id="xPos" />
                         <Spinner fx:id="yPos" GridPane.columnIndex="4" />

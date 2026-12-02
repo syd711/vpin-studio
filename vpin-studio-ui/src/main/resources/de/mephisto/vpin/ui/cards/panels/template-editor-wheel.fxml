@@ -10,9 +10,10 @@
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <TitledPane fx:id="settingsPane" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.cards.panels.LayerEditorWheelController">
@@ -42,53 +43,40 @@
       </HBox>
   </graphic>
    <content>
-      <ScrollPane hbarPolicy="NEVER">
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container">
               <children>
 
-                <HBox spacing="12.0">
+                <GridPane hgap="12.0" vgap="12.0">
+                  <columnConstraints>
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="80.0" percentWidth="50.0" />
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="80.0" percentWidth="50.0" />
+                  </columnConstraints>
                   <children>
                       <VBox spacing="3.0">
                         <children>
                             <Label text="%cards.template_editor_wheel.position_x" styleClass="c-text-white">
-                              <font>
-                                  <Font size="14.0" />
-                              </font>
                             </Label>
-                            <Spinner fx:id="wheelImageXSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                            <Spinner fx:id="wheelImageXSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
                         </children>
                       </VBox>
-                      <VBox spacing="3.0">
+                      <VBox spacing="3.0" GridPane.columnIndex="1">
                         <children>
                             <Label text="%cards.template_editor_wheel.position_y" styleClass="c-text-white">
-                              <font>
-                                  <Font size="14.0" />
-                              </font>
                             </Label>
-                            <Spinner fx:id="wheelImageYSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                            <Spinner fx:id="wheelImageYSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
+                        </children>
+                      </VBox>
+                      <VBox spacing="3.0" GridPane.rowIndex="1">
+                        <children>
+                            <Label text="%cards.template_editor_wheel.wheel_size" styleClass="c-text-white">
+                            </Label>
+                            <Spinner fx:id="wheelSizeSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
                         </children>
                       </VBox>
                   </children>
-                </HBox>
-
-                <HBox alignment="CENTER_LEFT" spacing="6.0">
-                    <children>
-                      <Label text="%cards.template_editor_wheel.wheel_size" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
-                      </Label>
-                    </children>
-                    <VBox.margin>
-                      <Insets top="12.0" />
-                    </VBox.margin>
-                </HBox>
-                <Spinner fx:id="wheelSizeSpinner" editable="true" prefWidth="70.0" styleClass="widget-default">
-                    <VBox.margin>
-                      <Insets top="3.0" />
-                    </VBox.margin>
-                </Spinner>
+                </GridPane>
 
 
               </children>

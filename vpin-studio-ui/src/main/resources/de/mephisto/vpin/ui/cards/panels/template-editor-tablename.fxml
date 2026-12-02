@@ -13,7 +13,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <TitledPane fx:id="settingsPane" stylesheets="@../../stylesheet.css" text="" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.cards.panels.LayerEditorTableNameController">
@@ -43,14 +42,11 @@
       </HBox>
   </graphic>
    <content>
-      <ScrollPane hbarPolicy="NEVER">
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container">
                <children>
-                  <Label text="%cards.template_editor_tablename.table_font" styleClass="c-text-white">
-                    <font>
-                      <Font name="System Bold" size="14.0" />
-                    </font>
+                  <Label text="%cards.template_editor_tablename.table_font" styleClass="c-text-white" style="-fx-font-weight: bold;">
                     <VBox.margin>
                       <Insets top="6.0" />
                     </VBox.margin>
@@ -58,26 +54,17 @@
                   <BorderPane>
                     <left>
                       <Label fx:id="tableFontLabel" prefHeight="20.0" prefWidth="170.0" styleClass="sm-text" BorderPane.alignment="CENTER">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </Label>
                     </left>
                     <right>
                       <HBox spacing="3.0" BorderPane.alignment="CENTER">
                           <children>
                             <Button mnemonicParsing="false" onAction="#onFontTableSelect" styleClass="sm-button, sm-button-icon">
-                                <font>
-                                  <Font size="14.0" />
-                                </font>
                                 <graphic>
                                   <FontIcon styleClass="c-icon-white" iconLiteral="bi-fonts" onDragDetected="#onFontTableSelect" />
                                 </graphic>
                             </Button>
                             <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontTableApplyAll" styleClass="sm-button, sm-button-icon">
-                                <font>
-                                  <Font size="14.0" />
-                                </font>
                                 <graphic>
                                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-all" onDragDetected="#onFontTableSelect" />
                                 </graphic>
@@ -93,9 +80,6 @@
                   <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <CheckBox fx:id="tableUseDefaultColor" mnemonicParsing="false" text="%cards.template_editor_tablename.use_default_color" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </CheckBox>
                       <Label>
                           <graphic>
@@ -114,9 +98,6 @@
                   <VBox fx:id="tableColorBox" spacing="3.0">
                      <children>
                         <Label text="%cards.template_editor_tablename.table_name_color" styleClass="c-text-white">
-                        <font>
-                           <Font size="14.0" />
-                        </font>
                         </Label>
                         <ColorPicker fx:id="tableFontColorSelector">
                         </ColorPicker>
@@ -129,9 +110,6 @@
                   <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <CheckBox fx:id="tableUseVpsNameCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.use_vps_name" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </CheckBox>
                       <Label>
                           <graphic>
@@ -150,9 +128,6 @@
                   <HBox fx:id="tableRenderManufacturerBox" alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <CheckBox fx:id="tableRenderManufacturerCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.render_manufacturer" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </CheckBox>
                       <Label>
                           <graphic>
@@ -171,9 +146,6 @@
                   <HBox fx:id="tableRenderYearBox" alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <CheckBox fx:id="tableRenderYearCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.render_year" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </CheckBox>
                       <Label>
                           <graphic>

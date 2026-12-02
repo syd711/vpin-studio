@@ -128,7 +128,7 @@ public class BadgesGridTileController implements Initializable {
     String state = b.earned ? (b.selected ? Messages.get("achievements.badge_shown") : Messages.get("achievements.badge_earned"))
         : Messages.get("achievements.badge_locked", b.progressText);
     selectedStateLabel.setText(state);
-    selectedStateLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + (b.earned ? GREEN : ORANGE) + ";");
+    selectedStateLabel.setStyle("-fx-font-size: 1em; -fx-font-weight: bold; -fx-text-fill: " + (b.earned ? GREEN : ORANGE) + ";");
     String display = player.selectedBadge != null
         ? player.badges.stream().filter(x -> x.id.equals(player.selectedBadge)).map(x -> x.name).findFirst().orElse("-") : "-";
     displayBadgeLabel.setText(Messages.get("achievements.display_badge", display));

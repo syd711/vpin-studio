@@ -22,7 +22,7 @@
     -fx-font-weight: bold;
     -fx-font-color: -fx-base-1;
     -fx-text-fill: -fx-base-1;
-    -fx-font-size : 24px;
+    -fx-font-size: 1.714em;
 }
 
 
@@ -48,7 +48,7 @@
 }
 
 .pref-nav-title {
-    -fx-font-size: 20px;
+    -fx-font-size: 1.429em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
 }
@@ -87,7 +87,7 @@
 }
 
 .pref-nav-section-label {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-subtle;
 }
@@ -107,7 +107,7 @@
 }
 
 .pref-nav .button.pref-nav-item {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-nav-text;
     -fx-background-color: transparent;
@@ -149,7 +149,7 @@
 }
 
 .pref-nav-empty {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-subtle;
     -fx-padding: 14 12 0 12;
 }
@@ -157,10 +157,11 @@
 /**
  * Navigation sidebar (see UI-STYLEGUIDE.md, section 6)
  */
+/* widths in em (230px / 64px at 14px) so that the labels fit at every client font size */
 .nav-sidebar {
-    -fx-min-width: 230px;
-    -fx-pref-width: 230px;
-    -fx-max-width: 230px;
+    -fx-min-width: 16.429em;
+    -fx-pref-width: 16.429em;
+    -fx-max-width: 16.429em;
     -fx-background-color: -c-tile;
     -fx-background-radius: 6;
     -fx-border-color: -c-panel-border;
@@ -169,9 +170,9 @@
 }
 
 .nav-sidebar-collapsed {
-    -fx-min-width: 64px;
-    -fx-pref-width: 64px;
-    -fx-max-width: 64px;
+    -fx-min-width: 4.571em;
+    -fx-pref-width: 4.571em;
+    -fx-max-width: 4.571em;
     -fx-padding: 0 8 10 8;
 }
 
@@ -182,7 +183,7 @@
 }
 
 .nav-section-caption {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-subtle;
     -fx-padding: 14 12 4 12;
@@ -203,7 +204,7 @@
 }
 
 .nav-item .label {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-nav-text;
 }
@@ -234,7 +235,7 @@
 }
 
 .nav-item .label.nav-badge {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-warn;
     -fx-background-color: -c-warn-bg;

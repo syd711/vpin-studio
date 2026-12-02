@@ -1,29 +1,39 @@
 /**
+ * Base text size of every studio window. WidgetFactory.applyFontSize overrides it inline on each
+ * window root (and popup) with the client's font size (Ctrl +/-, Preferences > Client Settings).
+ * All other font sizes are em multiples of it (original px / 14), so they scale with it; an em
+ * font size resolves against the parent's size, so never give a container an em size other than 1.
+ */
+.root, .context-menu, .tooltip, .combo-box-popup, .date-picker-popup {
+    -fx-font-size: 14px;
+}
+
+/**
  * Text classes for labels (see UI-STYLEGUIDE.md "Font sizes")
  */
 .sm-title {
-    -fx-font-size: 16px;
+    -fx-font-size: 1.143em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
 }
 
 .sm-text {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
 }
 
 .sm-hint {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-muted;
 }
 
 .sm-small {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-text-fill: -c-subtle;
 }
 
 .sm-caption {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-subtle;
 }
@@ -38,20 +48,20 @@
 
 /* VPS sidebar: 20px display name of the selected table, orange monospaced version of a download entry */
 .vps-sidebar-title {
-    -fx-font-size: 20px;
+    -fx-font-size: 1.429em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
 }
 
 .vps-entry-version {
     -fx-font-family: "Consolas";
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-warn;
 }
 
 .hyperlink.vps-entry-installed, .hyperlink.vps-entry-installed:hover {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-ok;
     -fx-underline: false;
@@ -63,14 +73,14 @@
 }
 /* big number of a KPI tile, see AchievementsUI.big() */
 .sm-kpi-value {
-    -fx-font-size: 26px;
+    -fx-font-size: 1.857em;
     -fx-font-weight: bold;
     -fx-font-family: 'Monospaced';
     -fx-text-fill: -c-white;
 }
 
 .sm-text-bold {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
 }

@@ -14,7 +14,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.DOFTesterController">
@@ -48,9 +47,6 @@
                                 <ToolBar styleClass="floating-toolbar" fx:id="toolbar">
                                     <items>
                                         <Button fx:id="filterBtn" mnemonicParsing="false" onAction="#onFilter" styleClass="sm-button, sm-button-icon, c-text-white">
-                                            <font>
-                                                <Font size="14.0" />
-                                            </font>
                                             <tooltip>
                                                 <Tooltip text="%backglass.directb2s_admin.toggle_filter_view" />
                                             </tooltip>
@@ -59,9 +55,6 @@
                                             </graphic>
                                         </Button>
                                         <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
-                                            <font>
-                                                <Font size="14.0" />
-                                            </font>
                                             <graphic>
                                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                                             </graphic>
@@ -73,14 +66,8 @@
                                         <StackPane alignment="CENTER_RIGHT">
                                             <children>
                                                 <TextField fx:id="searchTextField" onKeyPressed="#onSearchKeyPressed" prefHeight="30.0" prefWidth="200.0" promptText="%cards.highscore_cards.search_table">
-                                                    <font>
-                                                        <Font size="14.0" />
-                                                    </font>
                                                 </TextField>
                                                 <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button, c-text-white" visible="false">
-                                                    <font>
-                                                        <Font size="14.0" />
-                                                    </font>
                                                     <graphic>
                                                         <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2c-close-thick" iconSize="18" />
                                                     </graphic>
@@ -94,17 +81,11 @@
                                             <graphic>
                                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2t-table-edit" iconSize="18" />
                                             </graphic>
-                                            <font>
-                                                <Font size="14.0" />
-                                            </font>
                                             <tooltip>
                                                 <Tooltip text="%cards.highscore_cards.open_table_in_table_overview" />
                                             </tooltip>
                                         </Button>
                               <Button fx:id="scriptBtn" mnemonicParsing="false" onAction="#onScriptEdit" styleClass="sm-button, sm-button-icon, c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" />
                                  </graphic>
@@ -113,9 +94,6 @@
                                  </tooltip>
                               </Button>
                               <Button fx:id="tableOpenBtn" mnemonicParsing="false" onAction="#onTableData" styleClass="sm-button, sm-button-icon, c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
                                  </graphic>
@@ -128,9 +106,6 @@
                                 <ToolBar styleClass="floating-toolbar" prefHeight="40.0" prefWidth="200.0">
                                     <items>
                                         <Label text="%cards.highscore_cards.emulator" styleClass="c-text-white">
-                                            <font>
-                                                <Font size="14.0" />
-                                            </font>
                                             <padding>
                                                 <Insets right="3.0" />
                                             </padding>

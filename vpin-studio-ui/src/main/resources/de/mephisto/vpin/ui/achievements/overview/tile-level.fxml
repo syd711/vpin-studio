@@ -15,12 +15,12 @@
                <children>
                   <HBox alignment="BASELINE_LEFT" spacing="10.0">
                      <children>
-                        <Label fx:id="nameLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -c-white;" />
-                        <Label fx:id="prestigeLabel" style="-fx-font-size: 14px; -fx-text-fill: -c-warn;" />
+                        <Label fx:id="nameLabel" style="-fx-font-size: 1.429em; -fx-font-weight: bold; -fx-text-fill: -c-white;" />
+                        <Label fx:id="prestigeLabel" style="-fx-font-size: 1em; -fx-text-fill: -c-warn;" />
                      </children>
                   </HBox>
                   <StackPane fx:id="progressBox" />
-                  <Label fx:id="nextLabel" style="-fx-font-size: 14px; -fx-text-fill: -c-muted;" />
+                  <Label fx:id="nextLabel" style="-fx-font-size: 1em; -fx-text-fill: -c-muted;" />
                </children>
             </VBox>
          </children>

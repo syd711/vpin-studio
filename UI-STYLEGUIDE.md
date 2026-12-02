@@ -102,6 +102,26 @@ Default font size is **14px**. Allowed sizes:
 Don't use 11, 13, 15, 17 or 18px. In particular, labels are never 13px; use 14px (or 12px for captions). Section captions above form groups are `sm-caption` (12px bold `#9A9A9A`),
 field labels above inputs are `sm-small`.
 
+### Scalable font size
+
+The user can change the client's base font size (10–18px, default 14px) with Ctrl +/Ctrl −/Ctrl+0 or in Preferences →
+Client Settings. `WidgetFactory.applyFontSize` sets it inline on every window root (main window, `createDialogStage`
+dialogs, launcher) and on every popup (menus, tooltips, combo box lists); all other sizes are relative to it.
+The px sizes in the table above are the sizes at the default of 14px. So:
+
+- **Write font sizes in `em`** = px / 14, 3 decimals: 12px → `0.857em`, 16px → `1.143em`, 20px → `1.429em`,
+  26px → `1.857em`. This applies to stylesheets, inline FXML `style` and `setStyle(…)` in Java. Never write `px`.
+- **No `<font><Font … /></font>` in FXML.** A font set in FXML pins the node: the base size doesn't reach it. Use a
+  class (`sm-text-bold`, `sm-title`, …) or an inline `-fx-font-weight` / `-fx-font-size: …em`. (Scene Builder adds
+  `<Font size="14.0"/>` when a font is touched; delete it.)
+- **No font size on containers.** An em size resolves against the parent's size, so a `VBox`/`HBox` with `sm-small`
+  or `checkbox-description` shrinks the em-sized text inside it. Put the class on the labels, and use
+  `sm-checkbox-hint` for the indentation only.
+- Widths that must fit text (e.g. the navigation sidebar) can be em too; icons are px, but
+  `WidgetFactory.bindIconSizesToFontSize(node)` scales them (navigation sidebar, toolbar).
+- Cabinet screens (overlays, pause menu, notifications, highscore cards) and the commons `fx/stylesheet.css` rules
+  they use stay in px. The commons dialogs (`fx/dialog-*.fxml`) get em sizes only via `.dialog-root`-scoped rules.
+
 ## 3. Spacing & shape
 
 - Tile padding `14 16 14 16`; split-view panel content padding `18`; inset padding `10 12 10 12`.
@@ -505,7 +525,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `preference-subtitle` (16px bold, no margin), then `preference-description` lines (14px `-c-muted`) and the controls.
   A container that is shown / hidden by the controller (`fx:id`) is the card itself, never wrapped in another card;
   content added in Java goes into the card (`PinVolPreferencesController#pinVolSettingsCard`).
-- Check box options: `preference-checkbox` (12 above) + `checkbox-description` below it (12px `-c-subtle`, indented 28
+- Check box options: `preference-checkbox` (12 above) + `checkbox-description` below it (same size as the check box, `-c-subtle`, indented 28
   like `sm-checkbox-hint`). Form rows: `sm-text` / `preference-label` labels in a GridPane, help icons 16px
   `c-icon-muted` with a tooltip, links `sm-link`, toolbars in a card `floating-toolbar, floating-toolbar-transparent`.
 - Buttons: `sm-button`, open-folder / program / file buttons with their color class, destructive ones
@@ -632,7 +652,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 ## 7. Checklist for a new view
 
 1. Page background stays the default; content goes into `sm-tile` cards or `sm-panel` split views.
-2. Only colors from section 1, only font sizes from section 2.
+2. Only colors from section 1, only font sizes from section 2, written in `em`; no `<Font>` tags in FXML ("Scalable font size").
 3. Status = pill/banner variant by meaning; at most one `sm-accent-button` per panel.
 4. Errors = `sm-alert` box (or `sm-field-error` next to a field), never a filled red background.
 5. No default-styled or borderless buttons; small inline actions use `sm-button-small`.

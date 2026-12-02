@@ -7,7 +7,6 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <VBox spacing="8.0" styleClass="sm-tile" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.achievements.tables.TableSummaryTileController">
    <children>
@@ -16,17 +15,17 @@
             <StackPane fx:id="wheelBox" maxHeight="112.0" maxWidth="112.0" minHeight="112.0" minWidth="112.0" prefHeight="112.0" prefWidth="112.0" />
             <VBox spacing="3.0" HBox.hgrow="ALWAYS">
                <children>
-                  <Label fx:id="nameLabel" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -c-white;" />
-                  <Label fx:id="metaLabel" style="-fx-font-size: 14px; -fx-text-fill: -c-muted;" />
+                  <Label fx:id="nameLabel" style="-fx-font-size: 1.429em; -fx-font-weight: bold; -fx-text-fill: -c-white;" />
+                  <Label fx:id="metaLabel" style="-fx-font-size: 1em; -fx-text-fill: -c-muted;" />
                </children>
             </VBox>
             <VBox fx:id="progressBox" minWidth="260.0" spacing="6.0">
                <children>
                   <HBox spacing="8.0">
                      <children>
-                        <Label fx:id="countLabel" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -c-white;" />
+                        <Label fx:id="countLabel" style="-fx-font-size: 1em; -fx-font-weight: bold; -fx-text-fill: -c-white;" />
                         <Region HBox.hgrow="ALWAYS" />
-                        <Label fx:id="pctLabel" style="-fx-font-size: 14px; -fx-text-fill: -c-warn; -fx-font-weight: bold;" />
+                        <Label fx:id="pctLabel" style="-fx-font-size: 1em; -fx-text-fill: -c-warn; -fx-font-weight: bold;" />
                      </children>
                   </HBox>
                   <StackPane fx:id="progressBarBox" />
@@ -35,18 +34,9 @@
             </VBox>
             <VBox fx:id="buttonsBox" alignment="CENTER" spacing="6.0">
                <children>
-                  <Button maxWidth="Infinity" mnemonicParsing="false" onAction="#onOpen" text="%achievements.open_in_tables" styleClass="sm-button">
-                     <font>
-                        <Font size="14.0" />
-                     </font></Button>
-                  <Button fx:id="sessionsBtn" maxWidth="Infinity" mnemonicParsing="false" onAction="#onSessions" text="%achievements.played_games" styleClass="sm-button">
-                     <font>
-                        <Font size="14.0" />
-                     </font></Button>
-                  <Button fx:id="leaderboardBtn" maxWidth="Infinity" mnemonicParsing="false" onAction="#onLeaderboard" text="%achievements.show_leaderboard" styleClass="sm-button">
-                     <font>
-                        <Font size="14.0" />
-                     </font></Button>
+                  <Button maxWidth="Infinity" mnemonicParsing="false" onAction="#onOpen" text="%achievements.open_in_tables" styleClass="sm-button" />
+                  <Button fx:id="sessionsBtn" maxWidth="Infinity" mnemonicParsing="false" onAction="#onSessions" text="%achievements.played_games" styleClass="sm-button" />
+                  <Button fx:id="leaderboardBtn" maxWidth="Infinity" mnemonicParsing="false" onAction="#onLeaderboard" text="%achievements.show_leaderboard" styleClass="sm-button" />
                </children>
             </VBox>
          </children>

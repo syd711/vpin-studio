@@ -53,7 +53,7 @@
 .tab-pane > .tab-header-area > .headers-region > .tab .tab-label {
     -fx-alignment: CENTER;
     -fx-text-fill: -c-muted;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: normal;
     -fx-graphic-text-gap: 6;
 }
@@ -134,7 +134,7 @@
 
 .tab-pane.primary-tabs > .tab-header-area > .headers-region > .tab .tab-label {
     -fx-text-fill: -c-muted;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
 }
 

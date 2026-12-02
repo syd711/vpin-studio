@@ -45,16 +45,16 @@
 
 .sm-loading-title {
     -fx-text-fill: -c-white;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
 }
 
 .sm-loading-progress {
     -fx-text-fill: -c-subtle;
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
 }
 
 .sm-loading-hint {
     -fx-text-fill: -c-muted;
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
 }

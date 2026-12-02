@@ -1,6 +1,6 @@
 /* spinners: same dark box, transparent editor, muted arrows */
 .spinner {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-background-color: -c-inset;
     -fx-background-insets: 0;
     -fx-background-radius: 4;

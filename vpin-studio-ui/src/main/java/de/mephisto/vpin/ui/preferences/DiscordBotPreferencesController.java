@@ -289,7 +289,7 @@ public class DiscordBotPreferencesController implements Initializable {
       root.setAlignment(Pos.BASELINE_LEFT);
       root.setSpacing(3);
       Label label = new Label("- " + user.getName());
-      label.setStyle("-fx-font-size: 14px;-fx-text-fill: " + ThemeColors.WHITE + ";");
+      label.setStyle("-fx-font-size: 1em;-fx-text-fill: " + ThemeColors.WHITE + ";");
       root.getChildren().add(label);
       allowListPane.getChildren().add(root);
     }
@@ -297,7 +297,7 @@ public class DiscordBotPreferencesController implements Initializable {
     if (allowList.isEmpty()) {
       Label label = new Label(Messages.get("pref.discord_bot.no_users_filtered"));
       label.setWrapText(true);
-      label.setStyle("-fx-font-size: 14px;-fx-text-fill: " + ThemeColors.WHITE + ";");
+      label.setStyle("-fx-font-size: 1em;-fx-text-fill: " + ThemeColors.WHITE + ";");
       allowListPane.getChildren().add(label);
     }
   }

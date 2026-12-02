@@ -13,7 +13,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.achievements.AchievementsController">
@@ -25,18 +24,12 @@
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
                <tooltip>
                   <Tooltip text="%achievements.reload" />
                </tooltip>
             </Button>
             <Separator orientation="VERTICAL" />
             <Label text="%achievements.player" styleClass="c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
             </Label>
             <ComboBox fx:id="playerCombo" prefWidth="240.0" />
             <Separator fx:id="syncSeparator" orientation="VERTICAL" />
@@ -44,18 +37,12 @@
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2s-sync" iconSize="18" />
                </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
             </Button>
             <Separator fx:id="tableSeparator" orientation="VERTICAL" />
             <Button fx:id="openTableBtn" mnemonicParsing="false" onAction="#onOpenTable" styleClass="sm-button, sm-button-icon, c-text-white">
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2t-table-edit" iconSize="18" />
                </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
                <tooltip>
                   <Tooltip text="%backglass.directb2s_sidebar.show_table_in_table_overview" />
                </tooltip>
@@ -64,9 +51,6 @@
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-movie-edit-outline" iconSize="18" />
                </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
                <tooltip>
                   <Tooltip text="%dialog.asset_manager" />
                </tooltip>
@@ -75,27 +59,18 @@
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
                </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
                <tooltip>
                   <Tooltip text="%backglass.directb2s_sidebar.edit_table_data" />
                </tooltip>
             </Button>
             <Region HBox.hgrow="ALWAYS" />
             <Label fx:id="statusLabel" styleClass="c-text-muted">
-               <font>
-                  <Font size="14.0" />
-               </font>
             </Label>
             <Separator orientation="VERTICAL" />
             <Button mnemonicParsing="false" onAction="#onSettings" styleClass="sm-button, sm-button-icon, c-text-white">
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
                </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
                <tooltip>
                   <Tooltip text="%achievements.settings" />
                </tooltip>

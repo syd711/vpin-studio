@@ -6,18 +6,14 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <VBox spacing="8.0" styleClass="sm-tile" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.achievements.tables.TableAchievementsTileController">
    <children>
       <HBox alignment="CENTER_LEFT" spacing="8.0">
          <children>
-            <Label style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -c-white;" text="%achievements.achievements" />
+            <Label style="-fx-font-size: 1.143em; -fx-font-weight: bold; -fx-text-fill: -c-white;" text="%achievements.achievements" />
             <Region HBox.hgrow="ALWAYS" />
-            <CheckBox fx:id="showLockedCheckbox" mnemonicParsing="false" selected="true" style="-fx-text-fill: -c-white;" text="%achievements.show_locked">
-               <font>
-                  <Font size="14.0" />
-               </font></CheckBox>
+            <CheckBox fx:id="showLockedCheckbox" mnemonicParsing="false" selected="true" style="-fx-text-fill: -c-white;" text="%achievements.show_locked" />
          </children>
       </HBox>
       <HBox fx:id="headerRow" spacing="10.0" styleClass="sm-row-header">

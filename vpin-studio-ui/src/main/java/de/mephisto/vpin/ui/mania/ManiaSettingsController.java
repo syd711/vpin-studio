@@ -233,7 +233,7 @@ public class ManiaSettingsController extends SettingsSceneController implements 
     navigation.select(lastScreen);
 
     versionLink.setText(Messages.get("studio.vpin_studio_version", Studio.getVersion()));
-    versionLink.setStyle("-fx-font-size : 12px;-fx-font-color: " + ThemeColors.WARM_GRAY + ";");
+    versionLink.setStyle("-fx-font-size: 0.857em;-fx-font-color: " + ThemeColors.WARM_GRAY + ";");
     hostLabel.setText(System.getProperty("os.name"));
 
     Image image6 = new Image(Studio.class.getResourceAsStream("ko-fi.png"));

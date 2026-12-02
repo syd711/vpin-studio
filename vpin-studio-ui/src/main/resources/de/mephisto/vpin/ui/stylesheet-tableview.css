@@ -16,7 +16,7 @@
 
 .table-view,
 .tree-table-view {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-text-background-color: -c-white;
     -fx-background-color: -c-table-background;
@@ -59,7 +59,7 @@
 }
 .table-view .column-header .label,
 .tree-table-view .column-header .label {
-    -fx-font-size: 11px;
+    -fx-font-size: 0.786em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-table-header;
     -fx-alignment: CENTER_LEFT;

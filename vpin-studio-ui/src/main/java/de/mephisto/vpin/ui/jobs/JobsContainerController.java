@@ -97,10 +97,10 @@ public class JobsContainerController implements Initializable {
     this.jobDescriptor = jobDescriptor;
     Platform.runLater(() -> {
       nameLabel.setText(this.jobDescriptor.getTitle());
-      nameLabel.setStyle("-fx-font-size: 15px;-fx-font-weight: bold;");
+      nameLabel.setStyle("-fx-font-size: 1.071em;-fx-font-weight: bold;");
       nameLabel.setTooltip(new Tooltip(jobDescriptor.getTitle()));
       infoLabel.setText(jobDescriptor.getStatus());
-      infoLabel.setStyle("-fx-font-size: 13px");
+      infoLabel.setStyle("-fx-font-size: 0.929em");
       openBtn.setVisible(jobDescriptor.getGameId() > 0);
 
       if (!jobDescriptor.isCancelable()) {

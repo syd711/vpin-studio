@@ -54,9 +54,9 @@ public class PlaylistManagerController implements Initializable, DialogControlle
 
   private static final DataFormat PLAYLIST_FORMAT = new DataFormat("application/x-vpin-studio-playlist");
 
-  private static final String CELL_DEFAULT_STYLE = "-fx-font-size: 14px; -fx-text-fill: -c-white;";
-  private static final String CELL_DISABLED_STYLE = "-fx-font-size: 14px; -fx-text-fill: -c-disabled;";
-  private static final String CELL_ERROR_STYLE = "-fx-font-size: 14px; -fx-text-fill: -c-error;";
+  private static final String CELL_DEFAULT_STYLE = "-fx-font-size: 1em; -fx-text-fill: -c-white;";
+  private static final String CELL_DISABLED_STYLE = "-fx-font-size: 1em; -fx-text-fill: -c-disabled;";
+  private static final String CELL_ERROR_STYLE = "-fx-font-size: 1em; -fx-text-fill: -c-error;";
 
   private enum DropPosition {
     BEFORE("-fx-border-color: " + ThemeColors.HIGHLIGHT + "; -fx-border-width: 2 0 0 0;"),

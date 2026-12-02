@@ -22,6 +22,16 @@ public class LocalUISettings {
   public static final String LANGUAGE = "language";
   public static final String ASSET_MANAGER_DESELECTED_SOURCES = "assetManagerDeselectedSources";
 
+  /**
+   * Base UI text size in px of this client, applied as inline "-fx-font-size" on every window root
+   * by {@link de.mephisto.vpin.commons.utils.WidgetFactory#applyFontSize}; changed with Ctrl +/- or
+   * in Preferences > Client Settings.
+   */
+  public static final String FONT_SIZE = "fontSize";
+  public static final int DEFAULT_FONT_SIZE = 14;
+  public static final int MIN_FONT_SIZE = 10;
+  public static final int MAX_FONT_SIZE = 18;
+
   private static PropertiesStore store;
 
   private static List<LocalSettingsChangeListener> listeners;
@@ -112,6 +122,27 @@ public class LocalUISettings {
       return store.get(key);
     }
     return null;
+  }
+
+  /**
+   * The client's base UI text size, clamped to [{@link #MIN_FONT_SIZE}, {@link #MAX_FONT_SIZE}].
+   */
+  public static int getFontSize() {
+    int size = DEFAULT_FONT_SIZE;
+    String value = getString(FONT_SIZE);
+    if (!StringUtils.isEmpty(value)) {
+      try {
+        size = Integer.parseInt(value.trim());
+      }
+      catch (NumberFormatException e) {
+        LOG.warn("Invalid font size '{}', using {}", value, DEFAULT_FONT_SIZE);
+      }
+    }
+    return clampFontSize(size);
+  }
+
+  public static int clampFontSize(int size) {
+    return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size));
   }
 
   public static void saveLastFolderLocation(@Nullable File file) {

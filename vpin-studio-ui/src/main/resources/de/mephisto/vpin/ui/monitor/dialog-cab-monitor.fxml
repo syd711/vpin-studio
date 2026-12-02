@@ -12,7 +12,6 @@
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="480.0" prefHeight="700.0" prefWidth="1024.0" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.monitor.CabMonitorController">
@@ -29,26 +28,17 @@
               <items>
                   <ComboBox fx:id="monitoringModeCombo" prefWidth="200.0" />
                 <Button mnemonicParsing="false" onAction="#zoomIn" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-magnify-plus" iconSize="18" />
                      </graphic>
                   </Button>
                   <Button layoutX="10.0" layoutY="11.0" mnemonicParsing="false" onAction="#zoomOut" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-magnify-minus" iconSize="18" />
                      </graphic>
                   </Button>
                   <Separator layoutX="297.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
                   <Button layoutX="256.0" layoutY="11.0" mnemonicParsing="false" onAction="#onScreenshot" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-camera-plus-outline" iconSize="18" />
                      </graphic>
@@ -58,9 +48,6 @@
                   </Button>
                   <Separator orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
                   <MenuButton fx:id="screenMenuButton" mnemonicParsing="false" text="%components.components.screens" styleClass="sm-button, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-monitor-edit" iconSize="18" />
                      </graphic>
@@ -77,9 +64,6 @@
                      </children>
                   </HBox>
                   <Button layoutX="256.0" layoutY="11.0" mnemonicParsing="false" onAction="#onClearCache" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
                      </graphic>

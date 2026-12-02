@@ -16,7 +16,11 @@ import de.mephisto.vpin.restclient.util.DateUtil;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.ReadOnlyIntegerProperty;
+import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.value.ChangeListener;
+import javafx.collections.ListChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.event.EventHandler;
@@ -49,6 +53,7 @@ import javafx.stage.Modality;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
@@ -89,7 +94,7 @@ public class WidgetFactory {
   public static final String OK_COLOR = "#66FF66";
   public static final String OK_DARK_COLOR = "#11aa11";
   public static final String OK_STYLE = "-fx-font-color: " + OK_COLOR + ";-fx-text-fill:" + OK_COLOR + ";";
-  public static final String MEDIA_CONTAINER_LABEL = "-fx-font-size: 14px;-fx-text-fill: #666666;";
+  public static final String MEDIA_CONTAINER_LABEL = "-fx-font-size: 1em;-fx-text-fill: #666666;";
   public static final int DEFAULT_ICON_SIZE = 18;
 
 
@@ -131,7 +136,7 @@ public class WidgetFactory {
 
   public static Label createDefaultLabel(String msg) {
     Label label = new Label(msg);
-    label.setStyle("-fx-font-size: 14px;");
+    label.setStyle("-fx-font-size: 1em;");
     return label;
   }
 
@@ -579,6 +584,200 @@ public class WidgetFactory {
     }
   }
 
+  //---------------------------------------------
+  // Client font size (Ctrl +/-, Preferences > Client Settings)
+
+  private static final String FONT_SIZE_STYLE = "-fx-font-size";
+  /** Marks the window roots {@link #applyFontSizeToAllOpenWindows()} updates. */
+  private static final String FONT_SIZE_ROOT_KEY = "vpin.fontSizeRoot";
+  private static final ReadOnlyIntegerWrapper fontSize = new ReadOnlyIntegerWrapper(LocalUISettings.getFontSize());
+  private static boolean popupFontSizeListenerInstalled;
+
+  /**
+   * Applies the client's base text size ({@link LocalUISettings#getFontSize()}) to a window root as
+   * inline "-fx-font-size", keeping the other inline declarations of the root. -fx-font-size is
+   * inherited and the font sizes of the studio stylesheets are em multiples of it, so this rescales the
+   * whole window. Called for the main window, every dialog ({@link #createDialogStage}) and the launcher.
+   */
+  public static void applyFontSize(Parent root) {
+    root.getProperties().put(FONT_SIZE_ROOT_KEY, Boolean.TRUE);
+    root.setStyle(withFontSize(root.getStyle()));
+    installPopupFontSizeListener();
+  }
+
+  /**
+   * The client's base text size in px, for sizes that can't be expressed in a stylesheet.
+   */
+  public static ReadOnlyIntegerProperty fontSizeProperty() {
+    return fontSize.getReadOnlyProperty();
+  }
+
+  /**
+   * Scales {@code size}, authored for {@link LocalUISettings#DEFAULT_FONT_SIZE}, to the current font size.
+   */
+  public static double scaleToFontSize(double size) {
+    return size * fontSize.get() / LocalUISettings.DEFAULT_FONT_SIZE;
+  }
+
+  /**
+   * Makes {@code icon} scale with the client font size; its current size is taken as the size for
+   * {@link LocalUISettings#DEFAULT_FONT_SIZE}. A stylesheet can't do this: an em based "-fx-icon-size"
+   * resolves against the icon's own font, which derives from the icon size, so it compounds.
+   */
+  public static void bindIconSizeToFontSize(FontIcon icon) {
+    if (icon.iconSizeProperty().isBound()) {
+      return;
+    }
+    int base = icon.getIconSize();
+    icon.iconSizeProperty().bind(Bindings.createIntegerBinding(
+        () -> (int) Math.round(base * fontSize.get() / (double) LocalUISettings.DEFAULT_FONT_SIZE), fontSize));
+  }
+
+  /**
+   * {@link #bindIconSizeToFontSize(FontIcon)} for bitmap icons: scales the fit size.
+   */
+  public static void bindIconSizeToFontSize(ImageView icon) {
+    if (icon.fitWidthProperty().isBound()) {
+      return;
+    }
+    double baseWidth = icon.getFitWidth();
+    double baseHeight = icon.getFitHeight();
+    icon.fitWidthProperty().bind(Bindings.createDoubleBinding(() -> baseWidth * fontSize.get() / LocalUISettings.DEFAULT_FONT_SIZE, fontSize));
+    icon.fitHeightProperty().bind(Bindings.createDoubleBinding(() -> baseHeight * fontSize.get() / LocalUISettings.DEFAULT_FONT_SIZE, fontSize));
+  }
+
+  /**
+   * {@link #bindIconSizeToFontSize(FontIcon)} for every FontIcon below {@code node}, including the
+   * graphics of labeled controls and of menu items of menu buttons (not part of the scene graph until shown).
+   */
+  public static void bindIconSizesToFontSize(Node node) {
+    if (node instanceof FontIcon icon) {
+      bindIconSizeToFontSize(icon);
+    }
+    if (node instanceof Labeled labeled && labeled.getGraphic() != null) {
+      bindIconSizesToFontSize(labeled.getGraphic());
+    }
+    if (node instanceof MenuButton menuButton) {
+      bindIconSizesToFontSize(menuButton.getItems());
+    }
+    if (node instanceof Parent parent) {
+      for (Node child : parent.getChildrenUnmodifiable()) {
+        bindIconSizesToFontSize(child);
+      }
+    }
+  }
+
+  private static void bindIconSizesToFontSize(List<MenuItem> items) {
+    for (MenuItem item : items) {
+      if (item.getGraphic() != null) {
+        bindIconSizesToFontSize(item.getGraphic());
+      }
+      if (item instanceof Menu menu) {
+        bindIconSizesToFontSize(menu.getItems());
+      }
+    }
+  }
+
+  /**
+   * Changes the client font size by {@code delta} px (clamped), persists it and applies it to every open window.
+   */
+  public static void changeFontSize(int delta) {
+    setFontSize(LocalUISettings.getFontSize() + delta);
+  }
+
+  /**
+   * Sets the client font size (clamped), persists it and applies it to every open window.
+   */
+  public static void setFontSize(int size) {
+    int clamped = LocalUISettings.clampFontSize(size);
+    if (clamped == LocalUISettings.getFontSize() && clamped == fontSize.get()) {
+      return;
+    }
+    LocalUISettings.saveProperty(LocalUISettings.FONT_SIZE, String.valueOf(clamped));
+    applyFontSizeToAllOpenWindows();
+  }
+
+  /**
+   * Ctrl+Plus / Ctrl+Minus (main keyboard and numpad; '=' counts as plus for layouts where '+' is Shift+'=')
+   * change the font size, Ctrl+0 resets it. Ctrl+Alt+Plus/Minus is left to the scaling of the main window.
+   *
+   * @return true if the event was a font size shortcut, it is consumed then
+   */
+  public static boolean handleFontSizeShortcut(KeyEvent ke) {
+    if (!ke.isShortcutDown() || ke.isAltDown()) {
+      return false;
+    }
+    KeyCode code = ke.getCode();
+    if (code == KeyCode.PLUS || code == KeyCode.ADD || code == KeyCode.EQUALS) {
+      changeFontSize(1);
+    }
+    else if (code == KeyCode.MINUS || code == KeyCode.SUBTRACT) {
+      changeFontSize(-1);
+    }
+    else if (code == KeyCode.DIGIT0 || code == KeyCode.NUMPAD0) {
+      setFontSize(LocalUISettings.DEFAULT_FONT_SIZE);
+    }
+    else {
+      return false;
+    }
+    ke.consume();
+    return true;
+  }
+
+  /**
+   * Re-applies {@link LocalUISettings#getFontSize()} to the roots of all open studio windows and to all open popups.
+   */
+  public static void applyFontSizeToAllOpenWindows() {
+    fontSize.set(LocalUISettings.getFontSize());
+    for (Window window : Window.getWindows()) {
+      if (window instanceof PopupControl popup) {
+        popup.setStyle(withFontSize(popup.getStyle()));
+        continue;
+      }
+      Scene scene = window.getScene();
+      if (scene != null && scene.getRoot() != null && scene.getRoot().getProperties().containsKey(FONT_SIZE_ROOT_KEY)) {
+        applyFontSize(scene.getRoot());
+      }
+    }
+  }
+
+  /**
+   * Menus, context menus, tooltips and combo box dropdowns are {@link PopupControl}s with their own
+   * window, outside of the window root {@link #applyFontSize} styles, so each one gets the size when it is shown.
+   */
+  private static void installPopupFontSizeListener() {
+    if (popupFontSizeListenerInstalled) {
+      return;
+    }
+    popupFontSizeListenerInstalled = true;
+    Window.getWindows().addListener((ListChangeListener<Window>) change -> {
+      while (change.next()) {
+        for (Window window : change.getAddedSubList()) {
+          if (window instanceof PopupControl popup) {
+            popup.setStyle(withFontSize(popup.getStyle()));
+          }
+        }
+      }
+    });
+  }
+
+  /**
+   * Returns {@code style} with its "-fx-font-size" declaration replaced by the client font size.
+   */
+  static String withFontSize(@Nullable String style) {
+    StringBuilder result = new StringBuilder();
+    if (style != null) {
+      for (String declaration : style.split(";")) {
+        String trimmed = declaration.strip();
+        if (!trimmed.isEmpty() && !trimmed.startsWith(FONT_SIZE_STYLE)) {
+          result.append(trimmed).append("; ");
+        }
+      }
+    }
+    result.append(FONT_SIZE_STYLE).append(": ").append(LocalUISettings.getFontSize()).append("px;");
+    return result.toString();
+  }
+
   public static Stage createStage() {
     Stage stage = new Stage();
     if (!OSUtil.isMac()) {//Let MacOS handle this to use dynamic icons
@@ -625,7 +824,7 @@ public class WidgetFactory {
             TextField textarea = new TextField(label.getText());
             textarea.setEditable(false);
             textarea.setPrefHeight(label.getHeight());
-            textarea.setStyle("-fx-font-size: 14px;");
+            textarea.setStyle("-fx-font-size: 1em;");
             label.setUserData(textarea);
             int i = ((Pane) label.getParent()).getChildren().indexOf(label);
             ((Pane) label.getParent()).getChildren().add(i, textarea);
@@ -719,6 +918,7 @@ public class WidgetFactory {
     Scene scene = new Scene(root, Color.TRANSPARENT);
     stage.setScene(scene);
     scene.getRoot().setStyle("-fx-border-width: 1;-fx-border-color: #605E5E;");
+    applyFontSize(scene.getRoot());
     scene.addEventHandler(KeyEvent.KEY_PRESSED, t -> {
       if (t.getCode() == KeyCode.ESCAPE) {
         if (controller != null) {
@@ -738,6 +938,9 @@ public class WidgetFactory {
           public void handle(KeyEvent ke) {
             if (ke.getCode() == KeyCode.S && ke.isAltDown() && ke.isControlDown()) {
               LOG.info("Stage Size " + stage.getWidth() + " x " + stage.getHeight());
+            }
+            else {
+              handleFontSizeShortcut(ke);
             }
           }
         }
@@ -966,7 +1169,7 @@ public class WidgetFactory {
 
   public static void createNoMediaLabel(BorderPane parent) {
     Label label = new Label(Messages.get("dialog.no_media_found"));
-    label.setStyle("-fx-font-size: 14px;-fx-text-fill: #444444;");
+    label.setStyle("-fx-font-size: 1em;-fx-text-fill: #444444;");
     parent.setCenter(label);
   }
 

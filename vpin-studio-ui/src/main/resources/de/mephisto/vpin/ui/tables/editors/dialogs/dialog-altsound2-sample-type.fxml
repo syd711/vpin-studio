@@ -12,7 +12,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.editors.dialogs.AltSound2SampleTypeDialogController">
@@ -67,17 +66,11 @@
                            </GridPane.margin>
                            <children>
                               <Label text="%tables.editors.altsound2_sample_type.group_volume" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <padding>
                                     <Insets right="6.0" />
                                  </padding>
                               </Label>
                               <Label styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                                  </graphic>
@@ -87,10 +80,7 @@
                               </Label>
                            </children>
                         </HBox>
-                        <Label fx:id="volumeLabel" layoutX="85.0" layoutY="15.0" text="-" styleClass="c-text-white">
-                           <font>
-                              <Font name="System Bold" size="36.0" />
-                           </font>
+                        <Label fx:id="volumeLabel" layoutX="85.0" layoutY="15.0" text="-" styleClass="c-text-white" style="-fx-font-size: 2.571em; -fx-font-weight: bold;">
                            <padding>
                               <Insets right="6.0" />
                            </padding>
@@ -128,29 +118,14 @@
                         <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
                            <children>
                               <CheckBox fx:id="ducksCallout" layoutX="10.0" layoutY="50.0" mnemonicParsing="false" text="%tables.editors.altsound2_sample_type.callout" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                               <CheckBox fx:id="ducksMusic" mnemonicParsing="false" text="%backups.backup_restore.music" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                               <CheckBox fx:id="ducksOverlay" layoutX="10.0" layoutY="70.0" mnemonicParsing="false" text="%cards.template_editor_overlay.overlay" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                               <CheckBox fx:id="ducksSfx" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" text="%tables.editors.altsound2_profile.sfx" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                               <CheckBox fx:id="ducksSolo" layoutX="10.0" layoutY="36.0" mnemonicParsing="false" text="%tables.editors.altsound2_sample_type.solo" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                            </children>
                            <GridPane.margin>
@@ -167,29 +142,14 @@
                               <VBox spacing="6.0">
                                  <children>
                                     <CheckBox fx:id="stopsCallout" layoutX="10.0" layoutY="50.0" mnemonicParsing="false" text="%tables.editors.altsound2_sample_type.callout" styleClass="c-text-white">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </CheckBox>
                                     <CheckBox fx:id="stopsMusic" mnemonicParsing="false" text="%backups.backup_restore.music" styleClass="c-text-white">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </CheckBox>
                                     <CheckBox fx:id="stopsOverlay" layoutX="10.0" layoutY="70.0" mnemonicParsing="false" text="%cards.template_editor_overlay.overlay" styleClass="c-text-white">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </CheckBox>
                                     <CheckBox fx:id="stopsSfx" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" text="%tables.editors.altsound2_profile.sfx" styleClass="c-text-white">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </CheckBox>
                                     <CheckBox fx:id="stopsSolo" layoutX="10.0" layoutY="36.0" mnemonicParsing="false" text="%tables.editors.altsound2_sample_type.solo" styleClass="c-text-white">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </CheckBox>
                                  </children>
                               </VBox>
@@ -200,9 +160,6 @@
                            <children>
                               <Label fx:id="sampleTypeLabel" prefHeight="0.0" prefWidth="100.0" styleClass="sm-text" text="-" />
                               <Label styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                                  </graphic>
@@ -218,29 +175,14 @@
                         <VBox layoutX="123.0" layoutY="71.0" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="3">
                            <children>
                               <CheckBox fx:id="pausesCallout" layoutX="10.0" layoutY="50.0" mnemonicParsing="false" text="%tables.editors.altsound2_sample_type.callout" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                               <CheckBox fx:id="pausesMusic" mnemonicParsing="false" text="%backups.backup_restore.music" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                               <CheckBox fx:id="pausesOverlay" layoutX="10.0" layoutY="70.0" mnemonicParsing="false" text="%cards.template_editor_overlay.overlay" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                               <CheckBox fx:id="pausesSfx" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" text="%tables.editors.altsound2_profile.sfx" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                               <CheckBox fx:id="pausesSolo" layoutX="10.0" layoutY="36.0" mnemonicParsing="false" text="%tables.editors.altsound2_sample_type.solo" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </CheckBox>
                            </children>
                            <GridPane.margin>

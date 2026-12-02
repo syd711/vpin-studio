@@ -35,6 +35,7 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import org.apache.commons.lang3.StringUtils;
@@ -58,6 +59,9 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
   public static final int DEBOUNCE_MS = 200;
 
   private boolean monitorOpen = false;
+
+  @FXML
+  private HBox toolbarHBox;
 
   @FXML
   private Button updateBtn;
@@ -351,6 +355,7 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
     dropInsBtn.managedProperty().bindBidirectional(dropInsBtn.visibleProperty());
     vrModeButton.managedProperty().bindBidirectional(vrModeButton.visibleProperty());
     vrModeButton.setVisible(false);
+    WidgetFactory.bindIconSizesToFontSize(toolbarHBox);
 
     // system mute/volume is controlled server-side via a Windows-only audio API
     muteSystemEntry.setVisible(Studio.isServerWindows());

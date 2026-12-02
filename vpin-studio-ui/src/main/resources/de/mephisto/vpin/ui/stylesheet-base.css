@@ -36,7 +36,7 @@
 .version-label {
     -fx-font-color: -fx-font-2;
     -fx-text-fill: -fx-font-2;
-    -fx-font-size : 12px;
+    -fx-font-size: 0.857em;
 }
 
 .highscore-screen {
@@ -49,7 +49,7 @@
  * Widgets
  */
 .widget-title {
-    -fx-font-size : 28px;
+    -fx-font-size: 2em;
     -fx-font-weight : bold;
     -fx-text-fill: -c-white;
 }
@@ -111,7 +111,7 @@
 }
 
 .tooltip {
-    -fx-font-size: 14;
+    -fx-font-size: 1em;
 }
 
 .external-component .arrow {
@@ -143,7 +143,7 @@
 
 .default-headline {
     -fx-text-fill: -c-white;
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-font-weight : bold;
 }
 
@@ -153,7 +153,7 @@
 
 .help-text {
     -fx-text-fill: -c-white;
-    -fx-font-size : 12px;
+    -fx-font-size: 0.857em;
 }
 
 .action-selected, .action-selected:hover {
@@ -173,7 +173,7 @@
 .orange-label {
     -fx-text-fill: -c-orange;
     -fx-font-weight : bold;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
 }
 
 
@@ -184,7 +184,7 @@
 .green-label {
     -fx-text-fill: -c-green;
     -fx-font-weight : bold;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
 }
 
 .tile {

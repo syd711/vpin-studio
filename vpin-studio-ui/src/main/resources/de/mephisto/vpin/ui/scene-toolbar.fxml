@@ -13,7 +13,6 @@
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.ToolbarController">
@@ -43,14 +42,8 @@
                            <HBox.margin>
                               <Insets />
                            </HBox.margin>
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Button>
                         <ToggleButton fx:id="vrModeButton" mnemonicParsing="false" styleClass="sm-button" onAction="#onVrToggle" text="%toolbar.vr_mode">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-icon-inactive" iconLiteral="mdi2c-circle-slice-8" iconSize="18" />
                            </graphic>
@@ -59,9 +52,6 @@
                            <HBox.margin>
                               <Insets />
                            </HBox.margin>
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </ToggleButton>
                         <MenuButton fx:id="jobBtn" mnemonicParsing="false" styleClass="sm-button" text="%toolbar.no_active_jobs">
                            <tooltip>
@@ -77,25 +67,16 @@
                            <HBox.margin>
                               <Insets />
                            </HBox.margin>
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </MenuButton>
                         <MenuButton fx:id="dropInsBtn" layoutX="200.0" layoutY="12.0" mnemonicParsing="false" styleClass="sm-button" text="%toolbar.drop_in_assets">
                            <tooltip>
                               <Tooltip text="%toolbar.shows_the_available_assets_to_install" />
                            </tooltip>
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-success-light" iconLiteral="mdi2a-asterisk" iconSize="18" visible="false" />
                            </graphic>
                         </MenuButton>
                         <Button fx:id="monitorBtn" layoutX="533.0" layoutY="12.0" mnemonicParsing="false" onAction="#toggleMonitor" styleClass="sm-button, sm-button-icon, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <tooltip>
                               <Tooltip text="%toolbar.toggle_cabinet_monitor" />
                            </tooltip>
@@ -104,9 +85,6 @@
                            </graphic>
                         </Button>
                         <Button fx:id="frontendMenuBtn" mnemonicParsing="false" onAction="#onFrontendMenu" styleClass="sm-button, sm-button-icon, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <tooltip>
                               <Tooltip text="%toolbar.open_frontend_configuration" />
                            </tooltip>
@@ -157,9 +135,6 @@
                                  </graphic>
                               </MenuItem>
                           </items>
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
                            </graphic>
@@ -182,10 +157,7 @@
             <Insets />
          </BorderPane.margin>
          <left>
-            <Label fx:id="breadcrumb" maxWidth="800.0" styleClass="breadcrumb, c-text-white" text="/" BorderPane.alignment="CENTER">
-               <font>
-                  <Font name="System Bold" size="18.0" />
-               </font>
+            <Label fx:id="breadcrumb" maxWidth="800.0" styleClass="breadcrumb, c-text-white" text="/" BorderPane.alignment="CENTER" style="-fx-font-weight: bold;">
                <BorderPane.margin>
                   <Insets />
                </BorderPane.margin>

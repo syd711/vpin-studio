@@ -8,7 +8,6 @@
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.ToyContainerController">
@@ -20,10 +19,7 @@
          <center>
             <VBox fx:id="dataPanel" prefWidth="450.0">
                <children>
-                  <Label fx:id="filenameLabel" text="%components.doftester.toy_container.file_name" styleClass="c-text-white">
-                     <font>
-                        <Font size="16.0" />
-                     </font>
+                  <Label fx:id="filenameLabel" text="%components.doftester.toy_container.file_name" styleClass="c-text-white" style="-fx-font-size: 1.143em;">
                      <VBox.margin>
                         <Insets top="3.0" />
                      </VBox.margin>
@@ -44,9 +40,6 @@
                <tooltip>
                   <Tooltip prefWidth="300.0" text="%components.doftester.toy_container.updates_can_only_be_installed_when_vpin_studio" wrapText="true" />
                </tooltip>
-               <font>
-                  <Font size="14.0" />
-               </font>
             </Button>
          </items>
       </ToolBar>

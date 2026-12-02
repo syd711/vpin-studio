@@ -193,6 +193,10 @@ public class HeaderResizeableController implements Initializable {
     iconMedia.setFitHeight(18);
     maniaIconLabel.setGraphic(iconMedia);
 
+    // both bar buttons follow the client font size (Ctrl +/-), the link button has no text that would grow it
+    WidgetFactory.bindIconSizeToFontSize(iconMedia);
+    WidgetFactory.bindIconSizesToFontSize(maniaOpenBtn);
+
     titleLabel.setText("VPin Studio (" + Studio.getVersion() + ")");
     PreferenceEntryRepresentation systemNameEntry = client.getPreferenceService().getPreference(PreferenceNames.SYSTEM_NAME);
     String name = UIDefaults.VPIN_NAME;

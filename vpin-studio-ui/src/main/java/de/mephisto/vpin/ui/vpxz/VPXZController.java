@@ -347,7 +347,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
 
         Label fileName = new Label(value.getFilename());
         fileName.getStyleClass().add("sm-text");
-        fileName.setStyle("-fx-font-size: 12px;");
+        fileName.setStyle("-fx-font-size: 0.857em;");
         vBox.getChildren().add(fileName);
       }
       else {
@@ -358,12 +358,12 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
 
       Label size = new Label(FileUtils.readableFileSize(value.getSize()));
       size.getStyleClass().add("sm-text");
-      size.setStyle("-fx-font-size: 12px;");
+      size.setStyle("-fx-font-size: 0.857em;");
       vBox.getChildren().add(size);
 
       Label created = new Label(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).format(value.getCreatedAt().atZone(ZoneId.systemDefault())));
       created.getStyleClass().add("sm-text");
-      created.setStyle("-fx-font-size: 12px;");
+      created.setStyle("-fx-font-size: 0.857em;");
       vBox.getChildren().add(created);
       return vBox;
     }, this, true);

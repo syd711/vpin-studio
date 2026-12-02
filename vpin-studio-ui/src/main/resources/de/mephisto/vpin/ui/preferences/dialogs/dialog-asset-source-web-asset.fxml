@@ -11,7 +11,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.dialogs.TableAssetSourceWebAssetDialogController">
    <top>
@@ -40,9 +39,6 @@
       <VBox BorderPane.alignment="CENTER">
          <children>
             <Label layoutX="10.0" layoutY="135.0" styleClass="default-headline, c-text-white" text="%pref.asset_source_folder.media_source_configuration" wrapText="true">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <VBox.margin>
                   <Insets bottom="12.0" />
                </VBox.margin>
@@ -59,23 +55,11 @@
               </rowConstraints>
                <children>
                   <Label text="%backglass.directb2s_sidebar.name" styleClass="c-text-white" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
-                  <TextField fx:id="nameField" promptText="%pref.asset_source_folder.enter_the_display_name_of_the_media_folder" GridPane.columnIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font></TextField>
+                  <TextField fx:id="nameField" promptText="%pref.asset_source_folder.enter_the_display_name_of_the_media_folder" GridPane.columnIndex="1" />
                   <Label layoutX="10.0" layoutY="48.0" text="%backups.backup_source_folder.enabled" styleClass="c-text-white" GridPane.rowIndex="1" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" selected="true" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                </children>
                <VBox.margin>
@@ -85,9 +69,6 @@
             <HBox>
                <children>
                   <Label minWidth="120.0" prefWidth="120.0" styleClass="sm-text" text="%pref.asset_source_web_asset.selected_screens" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <HBox.margin>
                         <Insets top="3.0" />
                      </HBox.margin>

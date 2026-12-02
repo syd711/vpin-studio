@@ -40,7 +40,7 @@
                               <CheckBox styleClass="sm-text" fx:id="submitTablesCheckbox" mnemonicParsing="false" text="%mania.mania_registration.submit_installed_tables" />
                               <Label styleClass="checkbox-description" text="%mania.mania_privacy_settings.the_will_push_the_list_of_all_your" />
                               <Label styleClass="checkbox-description" text="%mania.mania_privacy_settings.it_allows_you_a_quicker_access_to_the" />
-                              <VBox styleClass="checkbox-description">
+                              <VBox styleClass="sm-checkbox-hint">
                                  <children>
                                     <CheckBox styleClass="sm-text" fx:id="submitAllRatingsCheckbox" mnemonicParsing="false" text="%mania.mania_registration.submit_table_ratings" />
                                     <Label styleClass="checkbox-description" text="%mania.mania_privacy_settings.this_anonymized_data_will_contribute_to_the_global" />

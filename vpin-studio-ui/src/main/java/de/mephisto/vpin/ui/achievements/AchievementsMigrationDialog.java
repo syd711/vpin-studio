@@ -42,7 +42,7 @@ import static de.mephisto.vpin.ui.achievements.AchievementsUI.*;
  */
 public class AchievementsMigrationDialog implements Initializable, DialogController {
 
-  private static final String FONT_STYLE = "-fx-font-size: 14px;";
+  private static final String FONT_STYLE = "-fx-font-size: 1em;";
 
   @FXML
   private BorderPane root;

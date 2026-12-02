@@ -4,7 +4,6 @@
 <?import javafx.scene.control.SplitMenuButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <HBox fx:id="root" alignment="CENTER_LEFT" spacing="2.0" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.panels.UploadsButtonController">
@@ -97,9 +96,6 @@
                </graphic>
             </MenuItem>
          </items>
-         <font>
-            <Font size="14.0" />
-         </font>
          <tooltip>
             <Tooltip text="%tables.uploads_btn.upload_game_files_to_frontend" />
          </tooltip>

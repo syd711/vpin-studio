@@ -8,7 +8,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="400.0" styleClass="base-component" stylesheets="@../../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="de.mephisto.vpin.ui.tables.alx.dialogs.AlxDeleteStatsDialogController">
@@ -54,14 +53,8 @@
                            </VBox.margin>
                         </HBox>
                         <CheckBox fx:id="numberPlaysCheckbox" mnemonicParsing="false" text="%tables.alx.alx_delete.delete_number_of_plays">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                         <CheckBox fx:id="timePlayedCheckbox" mnemonicParsing="false" text="%tables.alx.alx_delete.delete_time_played">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                      </children>
                      <BorderPane.margin>
@@ -73,10 +66,7 @@
                   <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
                </VBox.margin>
                <bottom>
-                  <CheckBox fx:id="confirmationCheckbox" mnemonicParsing="false" text="%tables.alx.alx_delete.yes_i_know_what_i_m_doing" BorderPane.alignment="TOP_LEFT">
-                     <font>
-                        <Font name="System Bold" size="14.0" />
-                     </font>
+                  <CheckBox fx:id="confirmationCheckbox" mnemonicParsing="false" text="%tables.alx.alx_delete.yes_i_know_what_i_m_doing" BorderPane.alignment="TOP_LEFT" style="-fx-font-weight: bold;">
                      <BorderPane.margin>
                         <Insets top="12.0" />
                      </BorderPane.margin>

@@ -12,7 +12,7 @@
 }
 
 .custom-toggle-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
 }
 
 /* toggle buttons: sm-button look, selected = selection blue */
@@ -74,7 +74,7 @@
 }
 
 .sm-segmented > .toggle-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-muted;
     -fx-background-color: transparent;
     -fx-border-color: transparent;

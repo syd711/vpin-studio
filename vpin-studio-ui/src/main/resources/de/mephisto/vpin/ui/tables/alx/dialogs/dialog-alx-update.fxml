@@ -10,7 +10,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="450.0" styleClass="base-component" stylesheets="@../../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.alx.dialogs.AlxUpdateStatsDialogController">
    <top>
@@ -50,22 +49,13 @@
               </rowConstraints>
                <children>
                   <Label text="%tables.alx.alx_update.time_played" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label layoutX="10.0" layoutY="15.0" text="%tables.alx.alx_update.times_played" styleClass="c-text-white" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
                      <children>
                         <Spinner fx:id="timeSpinner" />
                         <Label text="%pref.settings_cabinet.minutes" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
@@ -83,9 +73,6 @@
             <VBox BorderPane.alignment="CENTER">
                <children>
                   <Label styleClass="preference-description, c-text-white" text="%tables.alx.alx_update.you_can_manually_configure_the_table_statistics_here">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                </children>
             </VBox>

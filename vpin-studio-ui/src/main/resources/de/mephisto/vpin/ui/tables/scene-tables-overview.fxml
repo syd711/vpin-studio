@@ -18,7 +18,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TableOverviewController">
@@ -168,13 +167,13 @@
                               <Label fx:id="validationErrorText" styleClass="sm-alert-text" wrapText="true" />
                            </children>
                         </VBox>
-                        <HBox alignment="TOP_RIGHT" spacing="6.0">
+                        <HBox alignment="TOP_RIGHT" minWidth="-Infinity" spacing="6.0">
                            <children>
-                              <Button fx:id="dismissBtn" mnemonicParsing="false" onAction="#onDismiss" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dismiss">
+                              <Button fx:id="dismissBtn" mnemonicParsing="false" onAction="#onDismiss" minWidth="-Infinity" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dismiss">
                               </Button>
-                              <Button mnemonicParsing="false" onAction="#onDismissAll" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dismiss_all">
+                              <Button mnemonicParsing="false" onAction="#onDismissAll" minWidth="-Infinity" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dismiss_all">
                               </Button>
-                              <Button mnemonicParsing="false" onAction="#onValidationSettings" styleClass="sm-alert-button">
+                              <Button mnemonicParsing="false" onAction="#onValidationSettings" minWidth="-Infinity" styleClass="sm-alert-button">
                                  <graphic>
                                     <FontIcon styleClass="c-icon-error-text-light" iconLiteral="mdi2c-cog" iconSize="16" />
                                  </graphic>
@@ -210,9 +209,6 @@
             <ToolBar fx:id="toolbar" styleClass="sm-actionbar, sm-actionbar-flush">
                <items>
                   <Button fx:id="filterBtn" layoutX="636.0" layoutY="11.0" mnemonicParsing="false" onAction="#onFilter" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <tooltip>
                         <Tooltip text="%backglass.directb2s_admin.toggle_filter_view" />
                      </tooltip>
@@ -221,9 +217,6 @@
                      </graphic>
                   </Button>
                   <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                           <Font size="14.0" />
-                     </font>
                      <graphic>
                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                      </graphic>
@@ -235,14 +228,8 @@
                   <StackPane alignment="CENTER_RIGHT">
                      <children>
                         <TextField fx:id="searchTextField" onKeyPressed="#onSearchKeyPressed" prefHeight="30.0" prefWidth="180.0" promptText="%cards.highscore_cards.search_table">
-                           <font>
-                                 <Font size="14.0" />
-                           </font>
                         </TextField>
                         <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2c-close-thick" iconSize="18" />
                            </graphic>
@@ -255,17 +242,11 @@
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-controller" iconSize="18" />
                      </graphic>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <tooltip>
                         <Tooltip text="%backglass.directb2s_admin.open_emulator_manager" />
                      </tooltip>
                   </Button>
                   <Button layoutX="256.0" layoutY="11.0" mnemonicParsing="false" onAction="#onEmulatorReload" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
                      </graphic>
@@ -280,9 +261,6 @@
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-playlist-edit" iconSize="18" />
                      </graphic>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <tooltip>
                         <Tooltip text="%tables.table_asset_manager.open_playlist_manager" />
                      </tooltip>
@@ -293,9 +271,6 @@
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-format-list-bulleted-type" iconSize="18" />
                      </graphic>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <tooltip>
                         <Tooltip text="%tables.tables_overview.asset_manager_view_ctrl_m" />
                      </tooltip>
@@ -304,9 +279,6 @@
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-movie-edit-outline" iconSize="18" />
                      </graphic>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <tooltip>
                         <Tooltip text="%tables.tables_overview.asset_manager_ctrl_i" />
                      </tooltip>
@@ -315,17 +287,11 @@
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-multiple-image" iconSize="18" />
                      </graphic>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <tooltip>
                         <Tooltip text="%tables.tables_overview.bulk_importer_tooltip" />
                      </tooltip>
                   </Button>
                   <Button fx:id="tableEditBtn" mnemonicParsing="false" onAction="#onTableEdit" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
                      </graphic>
@@ -334,9 +300,6 @@
                      </tooltip>
                   </Button>
                   <Button fx:id="converterBtn" layoutX="833.0" layoutY="11.0" mnemonicParsing="false" onAction="#onConvert" styleClass="sm-button, sm-button-icon, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-rotate-3d-variant" iconSize="18" />
                      </graphic>
@@ -346,9 +309,6 @@
                   </Button>
                   <Separator fx:id="deleteSeparator" layoutX="682.0" layoutY="10.0" orientation="VERTICAL" />
                   <Button fx:id="stopBtn" layoutX="700.0" layoutY="11.0" mnemonicParsing="false" onAction="#onStop" styleClass="sm-button, sm-button-icon, sm-stop-button">
-                     <font>
-                           <Font size="14.0" />
-                     </font>
                      <graphic>
                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2s-stop" iconSize="18" />
                      </graphic>
@@ -360,9 +320,6 @@
                      <children>
                         <Separator fx:id="importSeparator" orientation="VERTICAL" />
                         <Button fx:id="exportBtn" mnemonicParsing="false" onAction="#onBackup" styleClass="sm-button, sm-button-icon, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2a-archive-outline" iconSize="18" />
                            </graphic>
@@ -371,9 +328,6 @@
                            </tooltip>
                         </Button>
                         <Button fx:id="vpxzBtn" mnemonicParsing="false" onAction="#onVpxz" styleClass="sm-button, sm-button-icon, c-text-white">
-                           <font>
-                                 <Font size="14.0" />
-                           </font>
                            <graphic>
                                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cellphone" iconSize="18" />
                            </graphic>
@@ -382,9 +336,6 @@
                            </tooltip>
                         </Button>
                         <Button fx:id="importBtn" mnemonicParsing="false" onAction="#onImport" styleClass="sm-button, sm-button-icon, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-database-import-outline" iconSize="18" />
                            </graphic>
@@ -393,9 +344,6 @@
                            </tooltip>
                         </Button>
                         <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" styleClass="sm-danger-button">
-                           <font>
-                                 <Font size="14.0" />
-                           </font>
                            <graphic>
                                  <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" text="󰧧" />
                            </graphic>
@@ -422,9 +370,6 @@
                            <tooltip>
                               <Tooltip text="%tables.tables_overview.scans_the_selected_tables_to_extract_metadata" />
                            </tooltip>
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </SplitMenuButton>
                         <SplitMenuButton fx:id="validateBtn" mnemonicParsing="false" onAction="#onValidate" styleClass="sm-button, sm-button-icon, c-text-white">
                            <items>
@@ -434,9 +379,6 @@
                                  </graphic>
                               </MenuItem>
                            </items>
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-bold" iconSize="18" />
                            </graphic>

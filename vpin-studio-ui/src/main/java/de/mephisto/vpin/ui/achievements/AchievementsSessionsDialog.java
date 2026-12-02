@@ -80,11 +80,11 @@ public class AchievementsSessionsDialog implements Initializable, DialogControll
     HBox center = new HBox(14, left, right);
     center.setPadding(new Insets(16));
     center.setPrefSize(1060, 640);
-    center.setStyle("-fx-font-size: 14px;");
+    center.setStyle("-fx-font-size: 1em;");
 
     Button close = new Button(Messages.get("achievements.sessions.close"));
     close.getStyleClass().add("default-button");
-    close.setStyle("-fx-font-size: 14px;");
+    close.setStyle("-fx-font-size: 1em;");
     close.setOnAction(e -> ((Stage) root.getScene().getWindow()).close());
     HBox buttons = new HBox(close);
     buttons.setAlignment(Pos.CENTER_RIGHT);

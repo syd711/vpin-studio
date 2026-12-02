@@ -87,7 +87,7 @@ public class DiscordBotAllowListDialogController implements Initializable, Dialo
           checkBox.setUserData(user);
           checkBox.setText(user.getName());
           checkBox.setSelected(allowList.contains(user));
-          checkBox.setStyle("-fx-font-size: 14px;-fx-text-fill: " + ThemeColors.WHITE + ";");
+          checkBox.setStyle("-fx-font-size: 1em;-fx-text-fill: " + ThemeColors.WHITE + ";");
 
           checkBox.selectedProperty().addListener(new ChangeListener<Boolean>() {
             @Override

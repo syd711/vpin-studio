@@ -14,7 +14,7 @@
 }
 .date-picker .cell {
 	-fx-background-color: -c-white;
-	-fx-font-size : 14px;
+	-fx-font-size: 1em;
 }
 .date-picker .cell:hover {
 	-fx-background-color: -fx-base-3;
@@ -32,10 +32,10 @@
 }
 .date-picker-popup  {
 	-fx-border-color: transparent;
-	-fx-font-size : 14px;
+	-fx-font-size: 1em;
 }
 .date-picker .text-field {
-	-fx-font-size : 14px;
+	-fx-font-size: 1em;
 }
 .date-picker-popup .month-year-pane {
 	-fx-background-color: -fx-primary-color;
@@ -52,7 +52,7 @@
 }
 
 .preference-datepicker.date-picker .date-picker-display-node {
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-padding : 2;
 	-fx-background-color: -c-white;
     -fx-background-radius : 2 0 0 2;
@@ -65,7 +65,7 @@
     -fx-background-radius : 0;
     -fx-border-color : -c-white;
     -fx-border-radius : 0 2 2 0;
-    -fx-font-size : 18px;
+    -fx-font-size: 1.286em;
 }
 .preference-datepicker.date-picker .arrow-button * {
 	-fx-background-color: -c-panel;

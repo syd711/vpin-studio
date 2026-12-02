@@ -36,7 +36,7 @@
 
 .titled-pane > .title,
 .accordion > .titled-pane > .title {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-background-radius: 0;
@@ -103,7 +103,7 @@
 
 /* bold header label of a collapsible (a Label in the TitledPane graphic) */
 .sm-collapsible-title {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
 }
@@ -164,7 +164,7 @@
 /* designer layer list (cards/panels/template-editor.fxml): headers = icon + name + eye / lock buttons
    (designer-layer-button), hidden layers are struck through */
 .designer-layer-name {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
 }
@@ -179,27 +179,27 @@
 
 /* field labels inside a layer are small captions, values (sm-text) and hints (sm-hint) keep their look */
 .designer-layers > .titled-pane > .content .label {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-font-weight: normal;
     -fx-text-fill: -c-subtle;
 }
 
 .designer-layers > .titled-pane > .content .label.sm-text {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
 }
 
 .designer-layers > .titled-pane > .content .label.sm-hint {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-muted;
 }
 
 .designer-layers > .titled-pane > .content .check-box {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
 }
 
 .designer-layers > .titled-pane > .content .color-picker .label {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
 }

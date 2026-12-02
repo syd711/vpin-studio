@@ -28,7 +28,7 @@
 
 .slider > .axis {
     -fx-tick-label-fill: -c-subtle;
-    -fx-tick-label-font-size: 12px;
+    -fx-tick-label-font-size: 0.857em;
 }
 
 .slider > .axis > .axis-tick-mark,

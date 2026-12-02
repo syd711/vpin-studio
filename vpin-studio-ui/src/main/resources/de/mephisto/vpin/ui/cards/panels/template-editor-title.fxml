@@ -15,7 +15,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <?import javafx.scene.control.ToggleButton?>
@@ -46,27 +45,18 @@
       </HBox>
   </graphic>
    <content>
-      <ScrollPane hbarPolicy="NEVER">
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container" >
                <children>
-                  <Label text="%cards.template_editor_title.title" styleClass="c-text-white">
-                     <font>
-                        <Font name="System Bold" size="14.0" />
-                     </font>
+                  <Label text="%cards.template_editor_title.title" styleClass="c-text-white" style="-fx-font-weight: bold;">
                   </Label>
                   <TextField fx:id="titleText">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets top="6.0" />
                      </VBox.margin>
                   </TextField>
-                  <Label text="%cards.template_editor_title.title_font" styleClass="c-text-white">
-                     <font>
-                        <Font name="System Bold" size="14.0" />
-                     </font>
+                  <Label text="%cards.template_editor_title.title_font" styleClass="c-text-white" style="-fx-font-weight: bold;">
                      <VBox.margin>
                         <Insets top="12.0" />
                      </VBox.margin>
@@ -74,26 +64,17 @@
                   <BorderPane>
                      <left>
                         <Label fx:id="titleFontLabel" prefHeight="20.0" prefWidth="170.0" styleClass="sm-text" BorderPane.alignment="CENTER">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </left>
                      <right>
                         <HBox spacing="3.0" BorderPane.alignment="CENTER">
                            <children>
                               <Button mnemonicParsing="false" onAction="#onFontTitleSelect" styleClass="sm-button, sm-button-icon">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="bi-fonts" />
                                  </graphic>
                               </Button>
                               <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontTitleApplyAll" styleClass="sm-button, sm-button-icon">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <graphic>
                                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-all" />
                                  </graphic>
@@ -109,9 +90,6 @@
                   <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <CheckBox fx:id="titleUseDefaultColor" mnemonicParsing="false" text="%cards.template_editor_tablename.use_default_color" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </CheckBox>
                       <Label>
                           <graphic>
@@ -130,9 +108,6 @@
                   <VBox fx:id="titleColorBox" spacing="3.0">
                      <children>
                         <Label text="%cards.template_editor_title.title_color" styleClass="c-text-white">
-                        <font>
-                           <Font size="14.0" />
-                        </font>
                         </Label>
                         <ColorPicker fx:id="titleFontColorSelector" >
                         </ColorPicker>

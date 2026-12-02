@@ -549,7 +549,7 @@ public class CompetitionsController implements Initializable, StudioFXController
     CommonImageUtil.setClippedImage(view, (int) (image.getWidth() / 2));
 
     Label label = new Label(model.getServerName());
-    label.setStyle("-fx-font-size: 14px;");
+    label.setStyle("-fx-font-size: 1em;");
     serverBox.getChildren().addAll(view, label);
   }
 

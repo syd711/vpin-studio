@@ -19,7 +19,6 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minWidth="1400" prefHeight="500.0" prefWidth="860.0" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.cards.InstructionsCardsController">
@@ -37,16 +36,10 @@
                   <HBox spacing="6.0" alignment="CENTER_LEFT" >
                      <children>
                         <Label text="%cards.instructions_card.table" styleClass="c-text-white" >
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <StackPane alignment="CENTER_RIGHT" >
                            <children>
                               <TextField fx:id="tableNameField" alignment="BASELINE_LEFT" prefHeight="30.0" prefWidth="412.0" promptText="%cards.instructions_card.enter_table_name">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                               </TextField>
                               <Label textAlignment="JUSTIFY" styleClass="c-text-white" >
                                  <graphic>
@@ -59,15 +52,9 @@
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-link" iconSize="18" />
                            </graphic>
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Button>
 
                         <Label text="%cards.instructions_card.language" styleClass="c-text-white" >
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <ComboBox fx:id="languagesCombo" prefWidth="100.0" />
                      </children>
@@ -80,9 +67,6 @@
                   <HBox spacing="3.0" BorderPane.alignment="CENTER">
                      <children>
                         <Button fx:id="prevBtn" mnemonicParsing="false" onAction="#onPrevImage" styleClass="sm-button, sm-button-icon">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2a-arrow-left-bold" iconSize="18" />
                            </graphic>
@@ -91,9 +75,6 @@
                            </tooltip>
                         </Button>
                         <Button fx:id="nextBtn" mnemonicParsing="false" onAction="#onNextImage" styleClass="sm-button, sm-button-icon">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-forward" iconSize="18" />
                            </graphic>
@@ -102,9 +83,6 @@
                            </tooltip>
                         </Button>
                         <CheckBox fx:id="autosaveCheckbox" mnemonicParsing="false" selected="true" text="%cards.instructions_card.auto_save" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                      </children>
                   </HBox>

@@ -10,7 +10,7 @@
 .preference-title {
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
-    -fx-font-size: 20px;
+    -fx-font-size: 1.429em;
 }
 
 /* section title (dialogs keep the 12px gap above it), on a preference page the first row of a card */
@@ -18,7 +18,7 @@
     -fx-padding: 12 0 0 0;
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
-    -fx-font-size: 16px;
+    -fx-font-size: 1.143em;
 }
 
 .pref-page .preference-subtitle {
@@ -28,11 +28,11 @@
 /* explanation below a section title */
 .preference-description {
     -fx-text-fill: -c-muted;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
 }
 
 /* form label in a preference grid */
 .preference-label {
     -fx-text-fill: -c-white;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
 }

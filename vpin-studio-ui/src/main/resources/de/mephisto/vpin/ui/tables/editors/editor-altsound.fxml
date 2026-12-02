@@ -20,7 +20,6 @@
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="0.0" minWidth="0.0" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.editors.AltSoundEditorController">
@@ -88,38 +87,23 @@
                     </rowConstraints>
                      <children>
                         <Label text="%tables.editors.editor_altsound.loop_2" styleClass="c-text-white" GridPane.rowIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <padding>
                               <Insets right="6.0" />
                            </padding>
                         </Label>
                         <Label layoutX="10.0" layoutY="45.0" prefHeight="20.0" prefWidth="122.0" text="%tables.editors.editor_altsound.selected_entries" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <padding>
                               <Insets right="6.0" />
                            </padding>
                         </Label>
                         <CheckBox fx:id="loopedCheckbox" mnemonicParsing="false" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                         <Label layoutX="10.0" layoutY="49.0" text="%tables.editors.editor_altsound.channel" styleClass="c-text-white" GridPane.rowIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <padding>
                               <Insets right="6.0" />
                            </padding>
                         </Label>
                         <Label fx:id="entriesLabel" layoutX="10.0" layoutY="15.0" prefHeight="20.0" prefWidth="132.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <padding>
                               <Insets right="6.0" />
                            </padding>
@@ -141,17 +125,11 @@
                            </tooltip>
                         </Label>
                         <Label layoutX="10.0" layoutY="83.0" text="%tables.editors.editor_altsound.stop_2" styleClass="c-text-white" GridPane.rowIndex="3">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <padding>
                               <Insets right="6.0" />
                            </padding>
                         </Label>
                         <CheckBox fx:id="stopCheckbox" layoutX="118.0" layoutY="83.0" mnemonicParsing="false" styleClass="c-text-white" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                         <Label layoutX="248.0" layoutY="84.0" GridPane.columnIndex="2" GridPane.rowIndex="3">
                            <graphic>
@@ -162,9 +140,6 @@
                            </tooltip>
                         </Label>
                         <TextField fx:id="channelField" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </TextField>
                      </children>
                   </GridPane>
@@ -187,9 +162,6 @@
                            </GridPane.margin>
                            <children>
                               <Label text="%tables.editors.editor_altsound.duck" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <padding>
                                     <Insets right="6.0" />
                                  </padding>
@@ -210,9 +182,6 @@
                            </GridPane.margin>
                            <children>
                               <Label text="%tables.editors.editor_altsound.gain" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <padding>
                                     <Insets right="6.0" />
                                  </padding>
@@ -227,10 +196,7 @@
                               </Label>
                            </children>
                         </HBox>
-                        <Label fx:id="gainLabel" layoutX="85.0" layoutY="15.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1">
-                           <font>
-                              <Font name="System Bold" size="36.0" />
-                           </font>
+                        <Label fx:id="gainLabel" layoutX="85.0" layoutY="15.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1" style="-fx-font-size: 2.571em; -fx-font-weight: bold;">
                            <padding>
                               <Insets right="6.0" />
                            </padding>
@@ -238,10 +204,7 @@
                               <Insets bottom="24.0" right="22.0" />
                            </GridPane.margin>
                         </Label>
-                        <Label fx:id="duckLabel" layoutX="248.0" layoutY="15.0" text="-" styleClass="c-text-white">
-                           <font>
-                              <Font name="System Bold" size="36.0" />
-                           </font>
+                        <Label fx:id="duckLabel" layoutX="248.0" layoutY="15.0" text="-" styleClass="c-text-white" style="-fx-font-size: 2.571em; -fx-font-weight: bold;">
                            <padding>
                               <Insets right="6.0" />
                            </padding>
@@ -266,15 +229,9 @@
       <ToolBar styleClass="floating-toolbar" BorderPane.alignment="CENTER">
          <items>
             <TextField fx:id="searchText" promptText="%tables.editors.editor_altsound.entry_search">
-               <font>
-                  <Font size="14.0" />
-               </font>
             </TextField>
             <Separator layoutX="316.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
             <Label layoutX="10.0" layoutY="16.0" text="%backglass.directb2s_sidebar.name" styleClass="c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <padding>
                   <Insets right="6.0" />
                </padding>
@@ -282,9 +239,6 @@
             <ComboBox fx:id="nameFilterCombo" layoutX="74.0" layoutY="11.0" prefWidth="200.0" />
             <Separator layoutX="228.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
             <Label layoutX="244.0" layoutY="16.0" text="%backups.backups_sidebar.filename" styleClass="c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <padding>
                   <Insets right="6.0" />
                </padding>
@@ -292,9 +246,6 @@
             <ComboBox fx:id="filenameFilterCombo" layoutX="296.0" layoutY="11.0" prefWidth="240.0" />
             <Separator layoutX="450.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
             <Label layoutX="466.0" layoutY="16.0" text="%tables.editors.editor_altsound.looped" styleClass="c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <padding>
                   <Insets right="6.0" />
                </padding>

@@ -21,7 +21,6 @@
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="0.0" minWidth="0.0" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.editors.AltSound2EditorController">
@@ -34,9 +33,6 @@
             <HBox alignment="CENTER_LEFT" BorderPane.alignment="CENTER">
                <children>
                   <CheckBox fx:id="romVolCtrlCheckbox" mnemonicParsing="false" text="%tables.editors.editor_altsound2.rom_volume_control" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </CheckBox>
                   <Label>
                      <graphic>
@@ -50,9 +46,6 @@
                      </HBox.margin>
                   </Label>
                   <CheckBox fx:id="recordSoundCmdsCheckbox" layoutX="10.0" layoutY="16.0" mnemonicParsing="false" text="%tables.editors.editor_altsound2.record_sound_commands" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <HBox.margin>
                         <Insets left="36.0" />
                      </HBox.margin>
@@ -160,34 +153,22 @@
                           </rowConstraints>
                            <children>
                               <Label layoutX="10.0" layoutY="45.0" prefHeight="20.0" prefWidth="122.0" text="%tables.editors.editor_altsound.selected_entries" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <padding>
                                     <Insets right="6.0" />
                                  </padding>
                               </Label>
                               <Label layoutX="10.0" layoutY="49.0" text="%tables.editors.altsound2_sample_type.sample_type" styleClass="c-text-white" GridPane.rowIndex="1">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <padding>
                                     <Insets right="6.0" />
                                  </padding>
                               </Label>
                               <Label fx:id="entriesLabel" layoutX="10.0" layoutY="15.0" prefHeight="20.0" prefWidth="132.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <padding>
                                     <Insets right="6.0" />
                                  </padding>
                               </Label>
                               <ComboBox fx:id="channelCombo" prefWidth="180.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                               <Label layoutX="10.0" layoutY="49.0" text="%tables.editors.editor_altsound2.ducking_profile_2" styleClass="c-text-white" GridPane.rowIndex="2">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <padding>
                                     <Insets right="6.0" />
                                  </padding>
@@ -215,9 +196,6 @@
                            </GridPane.margin>
                            <children>
                               <Label text="%tables.editors.editor_altsound.gain" styleClass="c-text-white">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
                                  <padding>
                                     <Insets right="6.0" />
                                  </padding>
@@ -232,10 +210,7 @@
                               </Label>
                            </children>
                         </HBox>
-                        <Label fx:id="gainLabel" layoutX="85.0" layoutY="15.0" text="-" styleClass="c-text-white">
-                           <font>
-                              <Font name="System Bold" size="36.0" />
-                           </font>
+                        <Label fx:id="gainLabel" layoutX="85.0" layoutY="15.0" text="-" styleClass="c-text-white" style="-fx-font-size: 2.571em; -fx-font-weight: bold;">
                            <padding>
                               <Insets right="6.0" />
                            </padding>
@@ -260,24 +235,15 @@
       <ToolBar styleClass="floating-toolbar" BorderPane.alignment="CENTER">
          <items>
             <TextField fx:id="searchText" prefWidth="180.0" promptText="%tables.editors.editor_altsound.entry_search">
-               <font>
-                  <Font size="14.0" />
-               </font>
             </TextField>
             <Separator layoutX="264.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
             <Label layoutX="244.0" layoutY="16.0" text="%backups.backups_sidebar.filename" styleClass="c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <padding>
                   <Insets right="6.0" />
                </padding>
             </Label>
             <ComboBox fx:id="filenameFilterCombo" layoutX="296.0" layoutY="11.0" prefWidth="200.0" />
             <Button fx:id="editFileBtn" layoutX="1059.0" layoutY="11.0" mnemonicParsing="false" onAction="#onFileEdit" styleClass="sm-button, sm-button-icon, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" />
                </graphic>
@@ -287,18 +253,12 @@
             </Button>
             <Separator layoutX="316.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
             <Label layoutX="10.0" layoutY="16.0" text="%tables.editors.altsound2_sample_type.sample_type" styleClass="c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <padding>
                   <Insets right="6.0" />
                </padding>
             </Label>
             <ComboBox fx:id="typeFilterCombo" layoutX="74.0" layoutY="11.0" prefWidth="120.0" />
             <Button fx:id="editGroupBtn" layoutX="1232.0" layoutY="11.0" mnemonicParsing="false" onAction="#onSampleTypes" styleClass="sm-button, sm-button-icon, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" />
                </graphic>
@@ -308,18 +268,12 @@
             </Button>
             <Separator layoutX="450.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
             <Label layoutX="466.0" layoutY="16.0" text="%tables.editors.editor_altsound2.ducking_profile_2" styleClass="c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <padding>
                   <Insets right="6.0" />
                </padding>
             </Label>
             <ComboBox fx:id="profilesCombo" layoutX="535.0" layoutY="11.0" prefHeight="30.0" prefWidth="140.0" />
             <Button fx:id="addBtn" mnemonicParsing="false" onAction="#onProfileAdd" styleClass="sm-button, sm-button-icon, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-plus-circle-outline" />
                </graphic>
@@ -328,9 +282,6 @@
                </tooltip>
             </Button>
             <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onProfileEdit" styleClass="sm-button, sm-button-icon, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" />
                </graphic>
@@ -339,9 +290,6 @@
                </tooltip>
             </Button>
             <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onProfileDelete" styleClass="sm-danger-button, sm-button-icon, c-text-danger">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" />
                </graphic>

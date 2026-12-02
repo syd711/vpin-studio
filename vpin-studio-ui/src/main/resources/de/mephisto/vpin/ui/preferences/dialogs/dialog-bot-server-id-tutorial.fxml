@@ -15,25 +15,13 @@
             <VBox>
                <children>
                   <Label layoutX="34.0" layoutY="109.0" styleClass="preference-description" text="%pref.bot_server_id_tutorial.this_tutorial_assumes_that_you_have_successfully_created" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label layoutX="34.0" layoutY="34.0" styleClass="preference-description" text="%pref.bot_server_id_tutorial.it_will_show_you_how_to_get_the" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label styleClass="preference-subtitle" stylesheets="@../../stylesheet.css" text="%pref.bot_server_id_tutorial.1_enable_developer_mode_in_discord" wrapText="true" />
                   <Label layoutX="34.0" layoutY="153.0" styleClass="preference-description" text="%pref.bot_server_id_tutorial.select_edit_server_profile_via_context_menu_click" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label layoutX="34.0" layoutY="72.0" styleClass="preference-description" text="%pref.bot_server_id_tutorial.switch_to_the_advanced_section_and_enable_the" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <HBox>
                      <VBox.margin>
@@ -56,15 +44,9 @@
                      </children>
                   </HBox>
                   <Label layoutX="34.0" layoutY="1879.0" styleClass="preference-description" text="%pref.bot_server_id_tutorial.the_developer_mode_enables_some_additional_features_in" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label layoutX="34.0" layoutY="34.0" styleClass="preference-subtitle" stylesheets="@../../stylesheet.css" text="%pref.bot_server_id_tutorial.2_apply_server_id" wrapText="true" />
                   <Label layoutX="34.0" layoutY="54.0" styleClass="preference-description" text="%pref.bot_server_id_tutorial.you_can_now_execute_a_context_click_on" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <ImageView fitHeight="500.0" fitWidth="258.0" pickOnBounds="true" preserveRatio="true">
                      <image>
@@ -75,9 +57,6 @@
                      </VBox.margin>
                   </ImageView>
                   <Label layoutX="34.0" layoutY="112.0" styleClass="preference-description" text="%pref.bot_server_id_tutorial.paste_the_id_into_the_server_id_field" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <ImageView fitHeight="252.0" fitWidth="746.0" layoutX="34.0" layoutY="724.0" pickOnBounds="true" preserveRatio="true">
                      <image>

@@ -8,7 +8,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="350.0" minWidth="600.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.recorder.dialogs.FFMpegOptionsDialogController">
@@ -32,18 +31,12 @@
             <BorderPane>
                <center>
                   <TextField fx:id="commandTextField" promptText="%recorder.ffmpeg_options.enter_the_full_ffmpeg_exe_command_here" BorderPane.alignment="CENTER">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </TextField>
                </center>
                <right>
                   <HBox alignment="CENTER_LEFT" spacing="6.0" BorderPane.alignment="CENTER">
                      <children>
                         <Button fx:id="resetBtn" mnemonicParsing="false" onAction="#onRestore" styleClass="sm-button, sm-button-icon, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2b-backup-restore" iconSize="18" />
                            </graphic>

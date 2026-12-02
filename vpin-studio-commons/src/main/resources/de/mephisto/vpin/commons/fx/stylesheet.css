@@ -52,7 +52,7 @@
 
 /* text inputs: dark box with border (stylesheet-textfield.css) */
 .dialog-root .text-input {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: #FFFFFF;
     -fx-prompt-text-fill: #7A7A7A;            /* -c-disabled */
     -fx-highlight-fill: #333366;              /* -c-primary */
@@ -114,6 +114,23 @@
 
 .dialog-root .check-box:disabled > .box {
     -fx-background-color: #161616;
+}
+
+/* font sizes in em of the dialog root, which carries the client font size (WidgetFactory.applyFontSize);
+ * the px sizes of the unscoped rules stay for the overlays */
+.dialog-root .preference-description {
+    -fx-font-size: 1.071em;
+}
+
+.dialog-root .button.submit-button,
+.dialog-root .button.default-button,
+.dialog-root .warn-button,
+.dialog-root .combo-box {
+    -fx-font-size: 1em;
+}
+
+.dialog-root .hyperlink {
+    -fx-font-size: 0.857em;
 }
 
 .main-toolbar {

@@ -19,7 +19,6 @@
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import javafx.scene.web.WebView?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
@@ -58,9 +57,6 @@
                             <graphic>
                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2a-arrow-expand-right" iconSize="18" />
                             </graphic>
-                            <font>
-                                <Font size="14.0" />
-                            </font>
                             <tooltip>
                                 <Tooltip text="%competitions.competitions.toggle_sidebar_f3" />
                             </tooltip>
@@ -72,9 +68,6 @@
                             <graphic>
                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
                             </graphic>
-                            <font>
-                                <Font size="14.0" />
-                            </font>
                             <tooltip>
                                 <Tooltip text="%competitions.competitions.open_competition_settings" />
                             </tooltip>
@@ -125,22 +118,13 @@
                                                         <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                                                     </rowConstraints>
                                                     <children>
-                                                        <Label text="%competitions.competitions.id">
-                                                            <font>
-                                                                <Font name="System Bold" size="14.0" />
-                                                            </font>
+                                                        <Label text="%competitions.competitions.id" style="-fx-font-weight: bold;">
                                                         </Label>
-                                                        <Label layoutX="10.0" layoutY="15.0" text="%competitions.competitions.created_at" GridPane.rowIndex="1">
-                                                            <font>
-                                                                <Font name="System Bold" size="14.0" />
-                                                            </font>
+                                                        <Label layoutX="10.0" layoutY="15.0" text="%competitions.competitions.created_at" GridPane.rowIndex="1" style="-fx-font-weight: bold;">
                                                         </Label>
                                           <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
                                              <children>
                                                               <Label fx:id="uuidLabel" text="-">
-                                                                  <font>
-                                                                      <Font size="14.0" />
-                                                                  </font>
                                                               </Label>
                                                 <Button fx:id="copyBtn" mnemonicParsing="false" onAction="#onCopy" styleClass="sm-button, sm-button-icon">
                                                    <graphic>
@@ -153,65 +137,29 @@
                                              </children>
                                           </HBox>
                                                         <Label fx:id="createdAtLabel" layoutX="116.0" layoutY="15.0" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                                                            <font>
-                                                                <Font size="14.0" />
-                                                            </font>
                                                         </Label>
-                                                        <Label layoutX="10.0" layoutY="76.0" text="%competitions.discord_competition_edit.discord_server" GridPane.rowIndex="6">
-                                                            <font>
-                                                                <Font name="System Bold" size="14.0" />
-                                                            </font>
+                                                        <Label layoutX="10.0" layoutY="76.0" text="%competitions.discord_competition_edit.discord_server" GridPane.rowIndex="6" style="-fx-font-weight: bold;">
                                                         </Label>
-                                                        <Label layoutX="10.0" layoutY="49.0" text="%competitions.discord_competition_edit.start_date" GridPane.rowIndex="2">
-                                                            <font>
-                                                                <Font name="System Bold" size="14.0" />
-                                                            </font>
+                                                        <Label layoutX="10.0" layoutY="49.0" text="%competitions.discord_competition_edit.start_date" GridPane.rowIndex="2" style="-fx-font-weight: bold;">
                                                         </Label>
-                                                        <Label layoutX="10.0" layoutY="83.0" text="%competitions.discord_competition_edit.end_date" GridPane.rowIndex="3">
-                                                            <font>
-                                                                <Font name="System Bold" size="14.0" />
-                                                            </font>
+                                                        <Label layoutX="10.0" layoutY="83.0" text="%competitions.discord_competition_edit.end_date" GridPane.rowIndex="3" style="-fx-font-weight: bold;">
                                                         </Label>
                                                         <HBox fx:id="serverBox" alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="6" />
                                                         <Label fx:id="startLabel" layoutX="154.0" layoutY="49.0" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                                                            <font>
-                                                                <Font size="14.0" />
-                                                            </font>
                                                         </Label>
                                                         <Label fx:id="endLabel" layoutX="154.0" layoutY="83.0" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                                                            <font>
-                                                                <Font size="14.0" />
-                                                            </font>
                                                         </Label>
-                                                        <Label layoutX="10.0" layoutY="168.0" text="%competitions.discord_competition_edit.discord_channel" GridPane.rowIndex="7">
-                                                            <font>
-                                                                <Font name="System Bold" size="14.0" />
-                                                            </font>
+                                                        <Label layoutX="10.0" layoutY="168.0" text="%competitions.discord_competition_edit.discord_channel" GridPane.rowIndex="7" style="-fx-font-weight: bold;">
                                                         </Label>
                                                         <Label fx:id="channelLabel" layoutX="154.0" layoutY="116.0" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7">
-                                                            <font>
-                                                                <Font size="14.0" />
-                                                            </font>
                                                         </Label>
-                                                        <Label layoutX="10.0" layoutY="116.0" text="%competitions.discord_competition_edit.score_limit" GridPane.rowIndex="4">
-                                                            <font>
-                                                                <Font name="System Bold" size="14.0" />
-                                                            </font>
+                                                        <Label layoutX="10.0" layoutY="116.0" text="%competitions.discord_competition_edit.score_limit" GridPane.rowIndex="4" style="-fx-font-weight: bold;">
                                                         </Label>
-                                                        <Label layoutX="10.0" layoutY="150.0" text="%competitions.discord_competition_edit.score_validation" GridPane.rowIndex="5">
-                                                            <font>
-                                                                <Font name="System Bold" size="14.0" />
-                                                            </font>
+                                                        <Label layoutX="10.0" layoutY="150.0" text="%competitions.discord_competition_edit.score_validation" GridPane.rowIndex="5" style="-fx-font-weight: bold;">
                                                         </Label>
                                                         <Label fx:id="scoreLimitLabel" layoutX="154.0" layoutY="116.0" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4">
-                                                            <font>
-                                                                <Font size="14.0" />
-                                                            </font>
                                                         </Label>
                                                         <Label fx:id="scoreValidationLabel" layoutX="154.0" layoutY="150.0" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5">
-                                                            <font>
-                                                                <Font size="14.0" />
-                                                            </font>
                                                         </Label>
                                                     </children>
                                                 </GridPane>
@@ -267,26 +215,17 @@
                                                     <graphic>
                                                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="16" />
                                                     </graphic>
-                                                    <font>
-                                                        <Font size="14.0" />
-                                                    </font>
                                                 </Button>
                                     <Button fx:id="rulesBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onRulesOpen" styleClass="sm-button, external-component" text="%competitions.competitions.open_rules">
                                        <graphic>
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="16" />
                                        </graphic>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </Button>
                                                 <Separator orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
                                                 <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onDashboardReload" text="%competitions.competitions.reload" styleClass="sm-button, c-text-white">
                                                     <graphic>
                                                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                                                     </graphic>
-                                                    <font>
-                                                        <Font size="14.0" />
-                                                    </font>
                                                 </Button>
                                             </items>
                                             <BorderPane.margin>

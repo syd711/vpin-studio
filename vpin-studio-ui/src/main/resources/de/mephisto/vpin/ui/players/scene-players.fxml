@@ -52,7 +52,7 @@
                         <Label fx:id="highscoresCaptionLabel" text="%players.players.highscores_caption" styleClass="sm-caption" />
                         <HBox alignment="CENTER_LEFT" spacing="10.0">
                            <children>
-                              <Label fx:id="playerScoreLabel" text="%players.players.player_highscores" style="-fx-font-size: 20px; -fx-font-weight: bold;" styleClass="c-text-white" />
+                              <Label fx:id="playerScoreLabel" text="%players.players.player_highscores" style="-fx-font-size: 1.429em; -fx-font-weight: bold;" styleClass="c-text-white" />
                               <Label fx:id="scoreCountLabel" styleClass="sm-pill, sm-pill-unknown" />
                            </children>
                         </HBox>

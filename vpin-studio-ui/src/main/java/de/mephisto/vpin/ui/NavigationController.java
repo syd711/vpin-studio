@@ -3,6 +3,7 @@ package de.mephisto.vpin.ui;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.UIDefaults;
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -541,6 +542,8 @@ public class NavigationController implements Initializable, StudioEventListener,
     for (Node node : List.of(emulatorsBtn, cardsBtn, recorderBtn, studioCaption, statisticsBtn, backupsBtn, vpxMobileBtn, screensBtn, dofTesterBtn)) {
       node.managedProperty().bindBidirectional(node.visibleProperty());
     }
+
+    WidgetFactory.bindIconSizesToFontSize(sidebar);
 
     avatarView.setClip(new Circle(20, 20, 20));
     staticAvatarView = this.avatarView;

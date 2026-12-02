@@ -40,7 +40,7 @@ public class TagField extends VBox implements AutoCompleteTextFieldChangeListene
     inputField = new TextField();
     autoCompleteTextField = new AutoCompleteTextField(inputField, this, suggestions);
     inputField.setPrefWidth(400);
-    inputField.setStyle("-fx-font-size: 14px");
+    inputField.setStyle("-fx-font-size: 1em");
     inputField.setPromptText(Messages.get("tagfield.hit_enter_to_apply"));
 
     // When Enter is pressed, create a new tag

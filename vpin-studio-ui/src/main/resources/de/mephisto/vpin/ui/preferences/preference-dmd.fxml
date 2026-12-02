@@ -13,7 +13,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.DMDPreferencesController">
@@ -32,9 +31,6 @@
                         <HBox alignment="CENTER_LEFT" spacing="6.0">
                            <children>
                               <Label styleClass="sm-text" text="%pref.dmd.vpx_emulator" wrapText="true">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
                               </Label>
                               <ComboBox fx:id="emulatorCombo" prefWidth="250.0">
                                  <HBox.margin>

@@ -322,7 +322,7 @@ public class ScreensController implements Initializable, StudioFXController {
       header.setPadding(new Insets(6, 14, 6, 14));
       VBox titles = new VBox(1);
       Label title = new Label(Messages.get(source.labelKey));
-      title.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
+      title.setStyle("-fx-font-size: 1em; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
       Label sub = new Label(getSourceDescription(source));
       sub.getStyleClass().add("sm-small");
       titles.getChildren().addAll(title, sub);
@@ -385,7 +385,7 @@ public class ScreensController implements Initializable, StudioFXController {
 
     Label name = new Label(entry.name());
     name.setMaxWidth(Double.MAX_VALUE);
-    name.setStyle("-fx-font-size: 14px; -fx-text-fill: " + (!visible ? ThemeColors.DISABLED : ThemeColors.WHITE) + ";" + (selected ? " -fx-font-weight: bold;" : ""));
+    name.setStyle("-fx-font-size: 1em; -fx-text-fill: " + (!visible ? ThemeColors.DISABLED : ThemeColors.WHITE) + ";" + (selected ? " -fx-font-weight: bold;" : ""));
     HBox.setHgrow(name, Priority.ALWAYS);
 
     Label resolution = new Label(entry.display().getWidth() + " × " + entry.display().getHeight());
@@ -495,7 +495,7 @@ public class ScreensController implements Initializable, StudioFXController {
 
       // two lines limited to the monitor width, so captions of narrow monitors do not overlap their neighbours
       Label name = new Label(monitor.getFormattedName());
-      name.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
+      name.setStyle("-fx-font-size: 0.857em; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
       if (warn) {
         FontIcon icon = new FontIcon("mdi2a-alert-outline");
         icon.setIconSize(14);
@@ -558,12 +558,12 @@ public class ScreensController implements Initializable, StudioFXController {
 
       Label label = new Label(lead.name());
       label.setMinWidth(Region.USE_PREF_SIZE);
-      label.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + color + ";");
+      label.setStyle("-fx-font-size: 0.857em; -fx-font-weight: bold; -fx-text-fill: " + color + ";");
       box.getChildren().add(label);
       if (stacked) {
         Label badge = new Label("+" + (members.size() - 1));
         badge.setMinWidth(Region.USE_PREF_SIZE);
-        badge.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_MAP_BACKGROUND + "; -fx-background-color: " + color
+        badge.setStyle("-fx-font-size: 0.857em; -fx-font-weight: bold; -fx-text-fill: " + COLOR_MAP_BACKGROUND + "; -fx-background-color: " + color
             + "; -fx-background-radius: 8; -fx-padding: 0 5 0 5;");
         box.getChildren().add(badge);
       }
@@ -765,7 +765,7 @@ public class ScreensController implements Initializable, StudioFXController {
 
   private Label createSourceChip(String text, String color) {
     Label chip = new Label(text);
-    chip.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + color + "; -fx-background-color: " + color
+    chip.setStyle("-fx-font-size: 0.857em; -fx-font-weight: bold; -fx-text-fill: " + color + "; -fx-background-color: " + color
         + "26; -fx-background-radius: 11; -fx-padding: 3 10 3 10;");
     return chip;
   }

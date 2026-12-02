@@ -468,7 +468,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     }
 
     Label name = new Label(emu.getName());
-    name.setStyle("-fx-font-size: 14px; -fx-text-fill: " + (emu.isEnabled() ? ThemeColors.WHITE : COLOR_DISABLED) + ";" + (selected ? " -fx-font-weight: bold;" : ""));
+    name.setStyle("-fx-font-size: 1em; -fx-text-fill: " + (emu.isEnabled() ? ThemeColors.WHITE : COLOR_DISABLED) + ";" + (selected ? " -fx-font-weight: bold;" : ""));
     Label meta = new Label(getListMeta(emu));
     meta.getStyleClass().add("sm-small");
     VBox texts = new VBox(1, name, meta);

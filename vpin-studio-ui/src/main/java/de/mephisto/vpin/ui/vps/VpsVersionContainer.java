@@ -38,7 +38,7 @@ public class VpsVersionContainer extends VBox {
       String comment = item.getComment();
       if (comment != null && !comment.trim().isEmpty()) {
         Label title = new Label(comment);
-        title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 14px;-fx-font-weight : bold;" + customStyle);
+        title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 1em;-fx-font-weight : bold;" + customStyle);
         this.getChildren().add(title);
       }
 
@@ -48,12 +48,12 @@ public class VpsVersionContainer extends VBox {
         title.getStyleClass().add("sm-text");
         title.setStyle(customStyle);
         if (comment == null || comment.trim().isEmpty()) {
-          title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 14px;-fx-font-weight : bold;" + customStyle);
+          title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 1em;-fx-font-weight : bold;" + customStyle);
         }
         this.getChildren().add(title);
         if (comment == null || comment.trim().isEmpty()) {
           Label spacer = new Label();
-          spacer.setStyle("-fx-font-size : 14px;");
+          spacer.setStyle("-fx-font-size: 1em;");
           this.getChildren().add(spacer);
         }
       }
@@ -61,9 +61,9 @@ public class VpsVersionContainer extends VBox {
       HBox row = new HBox(6);
       Label titleLabel = new Label(Messages.get("vps.vps_version_container.version_label"));
       titleLabel.setPrefWidth(TITLE_WIDTH);
-      titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;-fx-font-weight : bold;" + customStyle);
+      titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;-fx-font-weight : bold;" + customStyle);
       Label valueLabel = new Label(item.getVersion());
-      valueLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;" + customStyle);
+      valueLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;" + customStyle);
       row.getChildren().addAll(titleLabel, valueLabel);
 
       this.getChildren().add(row);
@@ -71,12 +71,12 @@ public class VpsVersionContainer extends VBox {
       row = new HBox(6);
       titleLabel = new Label(Messages.get("vps.vps_version_container.vps_update_label"));
       titleLabel.setPrefWidth(TITLE_WIDTH);
-      titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;-fx-font-weight : bold;" + customStyle);
+      titleLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;-fx-font-weight : bold;" + customStyle);
       
       DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault());
       valueLabel = new Label(dateTimeFormatter.format(Instant.ofEpochMilli(item.getCreatedAt())));
 
-      valueLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 12px;" + customStyle);
+      valueLabel.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 0.857em;" + customStyle);
       row.getChildren().addAll(titleLabel, valueLabel);
       this.getChildren().add(row);
 
@@ -92,7 +92,7 @@ public class VpsVersionContainer extends VBox {
         icon.setIconSize(8);
         ThemeColors.setIconColor(icon, ThemeColors.WHITE);
         button.setGraphic(icon);
-        button.setStyle("-fx-font-size: 12px;");
+        button.setStyle("-fx-font-size: 0.857em;");
         button.getStyleClass().add("external-component");
         row.getChildren().add(button);
       }

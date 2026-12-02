@@ -61,7 +61,7 @@ public class DOFTesterFilterController extends BaseFilterController<GameRepresen
     List<GameEmulatorRepresentation> emulators = client.getEmulatorService().getBackglassGameEmulators();
     for (GameEmulatorRepresentation gameEmulator: emulators) {
       CheckBox checkBox = new CheckBox(gameEmulator.getName());
-      checkBox.setStyle("-fx-font-size: 14px;-fx-padding: 0 6 0 6;");
+      checkBox.setStyle("-fx-font-size: 1em;-fx-padding: 0 6 0 6;");
       checkBox.setPrefHeight(30);
       checkBox.setSelected(true);
       checkBox.selectedProperty().addListener(new ChangeListener<Boolean>() {

@@ -717,7 +717,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
       ThemeColors.setIconColor(chevron, ThemeColors.MUTED);
 
       Label title = new Label(Messages.get(item.kind().labelKey));
-      title.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
+      title.setStyle("-fx-font-size: 1em; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
       Label count = new Label(String.valueOf(item.count()));
       count.getStyleClass().add("sm-small");
 
@@ -739,7 +739,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
       File file = new File(entry.getFile());
 
       Label name = new Label(file.getName());
-      name.setStyle("-fx-font-size: 14px; -fx-text-fill: " + ThemeColors.WHITE + ";");
+      name.setStyle("-fx-font-size: 1em; -fx-text-fill: " + ThemeColors.WHITE + ";");
       Label path = new Label(entry.getFile());
       path.getStyleClass().add("sm-small");
       path.setTooltip(new Tooltip(entry.getFile()));
@@ -779,7 +779,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
     private Label small(String text, String color) {
       Label label = new Label(text);
-      label.setStyle("-fx-font-size: 12px; -fx-text-fill: " + color + ";");
+      label.setStyle("-fx-font-size: 0.857em; -fx-text-fill: " + color + ";");
       label.setMinWidth(Region.USE_PREF_SIZE);
       return label;
     }

@@ -60,7 +60,7 @@
 
 .ghost-icon-button, .ghost-icon-button:hover {
     -fx-font-color: -fx-base-1;
-    -fx-font-size : 12px;
+    -fx-font-size: 0.857em;
     -fx-background-color: transparent;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-padding: 4;
@@ -69,7 +69,7 @@
 
 .ghost-button {
     -fx-font-color: -fx-font-2;
-    -fx-font-size : 32px;
+    -fx-font-size: 2.286em;
     -fx-background-color: transparent;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-background-radius: 4 4 4 4;
@@ -86,7 +86,7 @@
 
 .ghost-button:hover {
     -fx-font-color: -c-warm-white;
-    -fx-font-size : 32px;
+    -fx-font-size: 2.286em;
     -fx-background-color: transparent;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-background-radius: 4 4 4 4;
@@ -96,7 +96,7 @@
 
 .ghost-button-small {
     -fx-font-color: -fx-font-2;
-    -fx-font-size : 16px;
+    -fx-font-size: 1.143em;
     -fx-background-color: transparent;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-text-fill: -fx-font-2;
@@ -104,7 +104,7 @@
 
 .ghost-button-small:hover {
     -fx-font-color: -c-warm-white;
-    -fx-font-size : 16px;
+    -fx-font-size: 1.143em;
     -fx-background-color: transparent;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-text-fill: -c-warm-white;
@@ -116,7 +116,7 @@
     -fx-max-height: 14px;
     -fx-padding: 0px;
     -fx-font-color: -fx-font-2;
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-background-color: transparent;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-text-fill: -fx-font-2;
@@ -124,7 +124,7 @@
 
 .ghost-button-tiny:hover {
     -fx-font-color: -c-warm-white;
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-background-color: transparent;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-text-fill: -c-warm-white;
@@ -178,29 +178,29 @@
  * Friends Buttons
  */
 .bar-button-left {
-    -fx-min-width: 114px;
-    -fx-min-height: 26px;
+    -fx-min-width: 8.143em; /* 114px at 14px */
+    -fx-min-height: 1.857em; /* 26px at 14px */
     -fx-padding: 2 0 0 0;
     -fx-border-radius: 0 0 0 4;
     -fx-background-radius: 0 0 0 5;
     -fx-background-color: -c-bar-button;
     -fx-border-style: solid;
     -fx-border-width: 1;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-border-color: -c-bar-button-border;
     -fx-text-fill: -c-text-soft;
 }
 .bar-button-right {
-    -fx-min-width: 44px;
-    -fx-min-height: 26px;
+    -fx-min-width: 3.143em; /* 44px at 14px */
+    -fx-min-height: 1.857em; /* 26px at 14px */
     -fx-padding: 2 0 0 0;
     -fx-border-radius: 0 0 4 0;
     -fx-background-radius: 0 0 5 0;
     -fx-background-color: -c-bar-button;
     -fx-border-style: solid;
     -fx-border-width: 1;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-border-color: -c-bar-button-border;
     -fx-text-fill: -c-text-soft;
@@ -230,7 +230,7 @@
     -fx-border-color: transparent;
     -fx-border-radius: 6 6 6 6;
     -fx-border-width: 1;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-border-color:-fx-base-6;
     -fx-text-fill: -c-text-soft;
 }
@@ -238,7 +238,7 @@
 .vps-table-button:hover {
     -fx-border-style: solid solid solid solid;
     -fx-border-width: 1 1 1 1;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-border-radius: 6 6 6 6;
     -fx-border-color: -c-highlight;
     -fx-text-fill: -c-warm-white;
@@ -264,7 +264,7 @@
     -fx-border-style: solid solid solid solid;
     -fx-border-style: solid solid solid solid;
     -fx-border-width: 2;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-border-color: -c-orange;
     -fx-border-radius: 3px;
     -fx-text-fill: -c-text-soft;
@@ -274,7 +274,7 @@
     -fx-background-color: -fx-font-hover;
     -fx-border-style: solid solid solid solid;
     -fx-border-width: 2;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-border-radius: 6 6 6 6;
     -fx-border-color: -c-installer-hover;
     -fx-text-fill: -c-warm-white;
@@ -298,7 +298,7 @@
  * sm-accent-button look (rule below), default-button is a secondary action with the sm-button look
  */
 .button.default-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-background-color: -c-button;
     -fx-background-radius: 4;
@@ -320,7 +320,7 @@
     -fx-border-radius: 3px;
     -fx-border-color: -c-danger-border;
     -fx-border-width: 1;
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-background-color: -c-danger-dark;
     -fx-text-fill: -c-text-soft;
 }
@@ -328,7 +328,7 @@
 .warn-button:hover {
     -fx-border-color: -c-danger-border;
     -fx-border-width: 1;
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-background-color: -c-danger;
     -fx-text-fill: -c-text-soft;
     -fx-cursor: hand;
@@ -339,7 +339,7 @@
     -fx-cursor: hand;
     -fx-font-color: -c-white;
     -fx-font-weight : bold;
-    -fx-font-size : 11px;
+    -fx-font-size: 0.786em;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-background-radius: 3 3 3 3;
     -fx-padding: 2 2 2 2;
@@ -348,7 +348,7 @@
 .vps-badge {
     -fx-font-color: -c-white;
     -fx-font-weight : bold;
-    -fx-font-size : 12px;
+    -fx-font-size: 0.857em;
     -fx-border-style: hidden hidden hidden hidden;
     -fx-background-radius: 3 3 3 3;
     -fx-padding: 2 4 2 4;
@@ -357,7 +357,7 @@
 .vps-badge-button, .vps-badge-button:hover {
     -fx-font-color: -c-white;
     -fx-font-weight : bold;
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-border-style: solid solid solid solid;
     -fx-border-color: -c-feature;
     -fx-border-radius: 3 3 3 3;
@@ -377,7 +377,7 @@
     -fx-border-width: 1;
     -fx-font-weight: bold;
     -fx-border-radius: 3 3 3 3;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-border-color: -c-white;
     -fx-text-fill: -c-text-soft;
 }
@@ -385,7 +385,7 @@
 .edit-button:hover {
     -fx-background-color: -c-edit-button-hover;
     -fx-border-style: solid solid solid solid;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-border-color: -c-highlight;
 }
 
@@ -394,7 +394,7 @@
  */
 /* the default System Manager button, also used for every button in an .sm-actionbar */
 .sm-button, .sm-actionbar .button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-background-color: -c-button;
     -fx-background-radius: 4;
@@ -427,7 +427,7 @@
 
 /* SplitMenuButtons in an .sm-actionbar: global split-menu-button look (top of this file) plus the sm-button font and height */
 .sm-actionbar .split-menu-button, .sm-actionbar .menu-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-min-height: 30;
     -fx-pref-height: 30;
 }
@@ -485,13 +485,13 @@
 /* small icon button in a collapsible header (stylesheet-titledpane.css), size of the original sidebar buttons
    (10px font, default padding), combinable with folder-/external-/link-component for the color */
 .button.sm-collapsible-button {
-    -fx-font-size: 10px;
+    -fx-font-size: 0.714em;
     -fx-padding: 0.333333em 0.666667em 0.333333em 0.666667em;
 }
 
 /* secondary inline actions (e.g. "Set as installed"), same look, fits next to 12px text and pills */
 .sm-button-small {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-padding: 2 9 2 9;
     -fx-min-height: 24;
     -fx-pref-height: 24;
@@ -500,7 +500,7 @@
 
 /* the one primary action of a panel; .submit-button (primary button of the dialogs) shares the look */
 .sm-accent-button, .button.submit-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-on-warn;
     -fx-background-color: -c-warn;
@@ -526,7 +526,7 @@
 /* System Manager component tab ("Simulate" / "Install <version>"): their own original look, no fixed 30px height,
    the install button is the larger yellow (-c-warn) accent without border */
 .button.sm-simulate-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-background-color: -c-button;
     -fx-background-radius: 4;
@@ -544,7 +544,7 @@
 }
 
 .button.sm-install-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-on-warn;
     -fx-background-color: -c-warn;
@@ -583,7 +583,7 @@
 
 /* destructive actions (restart server, shutdown, delete) and actions flagging a problem */
 .sm-danger-button, .sm-actionbar .button.sm-danger-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-error;
     -fx-background-color: -c-error-bg;
@@ -685,7 +685,7 @@
 /* compact square size of the tile actions: fixed 24x24 like sm-button-small, also for the danger and folder
    variants; min = pref = max, so no tile layout can grow a single action */
 .button.sm-button-icon.am-tile-action {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-padding: 3;
     -fx-min-width: 24;
     -fx-pref-width: 24;

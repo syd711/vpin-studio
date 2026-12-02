@@ -7,7 +7,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="400.0" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.commons.fx.ConfirmationDialogController">
    <top>
@@ -16,10 +15,7 @@
    <center>
       <VBox alignment="TOP_LEFT" prefHeight="90.0" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label fx:id="textLabel" text="%competitions.discord_competition_edit.label" textFill="WHITE">
-               <font>
-                  <Font size="18.0" />
-               </font>
+            <Label fx:id="textLabel" text="%competitions.discord_competition_edit.label" textFill="WHITE" style="-fx-font-size: 1.286em;">
                <VBox.margin>
                   <Insets />
                </VBox.margin>

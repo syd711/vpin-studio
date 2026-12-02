@@ -71,25 +71,25 @@ public final class AchievementsUI {
 
   public static Label headline(String text) {
     Label l = new Label(text);
-    l.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
+    l.setStyle("-fx-font-size: 1.143em; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
     return l;
   }
 
   public static Label text(String text) {
     Label l = new Label(text);
-    l.setStyle("-fx-font-size: 14px; -fx-text-fill: " + ThemeColors.WHITE + ";");
+    l.setStyle("-fx-font-size: 1em; -fx-text-fill: " + ThemeColors.WHITE + ";");
     return l;
   }
 
   public static Label bold(String text) {
     Label l = new Label(text);
-    l.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
+    l.setStyle("-fx-font-size: 1em; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + ";");
     return l;
   }
 
   public static Label muted(String text) {
     Label l = new Label(text);
-    l.setStyle("-fx-font-size: 14px; -fx-text-fill: " + MUTED + ";");
+    l.setStyle("-fx-font-size: 1em; -fx-text-fill: " + MUTED + ";");
     return l;
   }
 
@@ -101,7 +101,7 @@ public final class AchievementsUI {
 
   public static Label big(String text) {
     Label l = new Label(text);
-    l.setStyle("-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + "; -fx-font-family: 'Monospaced';");
+    l.setStyle("-fx-font-size: 1.857em; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WHITE + "; -fx-font-family: 'Monospaced';");
     return l;
   }
 
@@ -161,7 +161,7 @@ public final class AchievementsUI {
 
   public static Label chip(String text, String color) {
     Label l = new Label(text);
-    l.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 2 8 2 8; -fx-border-color: " + color + "; -fx-text-fill: " + color + ";");
+    l.setStyle("-fx-font-size: 0.857em; -fx-font-weight: bold; -fx-padding: 2 8 2 8; -fx-border-color: " + color + "; -fx-text-fill: " + color + ";");
     return l;
   }
 
@@ -329,7 +329,7 @@ public final class AchievementsUI {
 
   public static Button registerButton(AchievementsController controller) {
     Button btn = new Button(Messages.get("dialog.register_cabinet"));
-    btn.setStyle("-fx-font-size: 14px;");
+    btn.setStyle("-fx-font-size: 1em;");
     FontIcon icon = new FontIcon("mdi2a-account-plus");
     icon.setIconSize(18);
     ThemeColors.setIconColor(icon, ThemeColors.WHITE);

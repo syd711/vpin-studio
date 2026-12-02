@@ -9,7 +9,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1">
    <top>
@@ -22,30 +21,15 @@
             <VBox>
                <children>
                   <Label layoutX="34.0" layoutY="109.0" styleClass="preference-description" text="%pref.bot_server_id_tutorial.this_tutorial_assumes_that_you_have_successfully_created" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label layoutX="34.0" layoutY="34.0" styleClass="preference-description" text="%pref.bot_token_tutorial.it_will_show_you_how_to_get_the" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label styleClass="preference-subtitle" stylesheets="@../../stylesheet.css" text="%pref.bot_token_tutorial.1_reset_bot_token" wrapText="true" />
                   <Label layoutX="34.0" layoutY="153.0" styleClass="preference-description" text="%pref.bot_token_tutorial.login_into_the_discord_developer_portal" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label layoutX="34.0" layoutY="72.0" styleClass="preference-description" text="%pref.bot_token_tutorial.select_your_bot_from_the_aplication_list_and" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label layoutX="34.0" layoutY="1879.0" styleClass="preference-description" text="%pref.bot_token_tutorial.press_the_reset_token_button_and_copy_the" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <HBox>
                      <VBox.margin>
@@ -61,9 +45,6 @@
                   </HBox>
                   <Label layoutX="34.0" layoutY="34.0" styleClass="preference-subtitle" stylesheets="@../../stylesheet.css" text="%pref.bot_token_tutorial.2_apply_bot_token" wrapText="true" />
                   <Label layoutX="34.0" layoutY="112.0" styleClass="preference-description" text="%pref.bot_token_tutorial.paste_the_newly_created_bot_token_into_the" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <ImageView fitHeight="252.0" fitWidth="600.0" layoutX="34.0" layoutY="724.0" pickOnBounds="true" preserveRatio="true">
                      <image>

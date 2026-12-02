@@ -2,7 +2,7 @@
  * List View: dark inset box like the text inputs (see UI-STYLEGUIDE.md "Text inputs")
  */
 .list-view {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-text-background-color: -c-white;
     -fx-control-inner-background: -c-inset;
@@ -20,7 +20,7 @@
 
 /* low specificity on purpose so that sm-log / sm-keyword-list cell rules still win */
 .list-view .list-cell {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-background-color: transparent;
     -fx-padding: 4 8 4 8;
@@ -95,7 +95,7 @@
     -fx-background-color: transparent;
     -fx-text-fill: -c-text-light;
     -fx-font-family: "Consolas", "monospace";
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-padding: 4 8 4 8;
 }
 

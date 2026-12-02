@@ -14,7 +14,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <TitledPane fx:id="settingsPane" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.cards.panels.LayerEditorScoresController">
@@ -44,38 +43,26 @@
       </HBox>
   </graphic>
    <content>
-      <ScrollPane hbarPolicy="NEVER">
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container">
               <children>
-                <Label text="%cards.template_editor_scores.score_font" styleClass="c-text-white">
-                    <font>
-                      <Font name="System Bold" size="14.0" />
-                    </font>
+                <Label text="%cards.template_editor_scores.score_font" styleClass="c-text-white" style="-fx-font-weight: bold;">
                 </Label>
                 <BorderPane>
                     <left>
                       <Label fx:id="scoreFontLabel" prefWidth="150.0" styleClass="sm-text" BorderPane.alignment="CENTER">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </Label>
                     </left>
                     <right>
                       <HBox spacing="3.0" BorderPane.alignment="CENTER">
                           <children>
                             <Button mnemonicParsing="false" onAction="#onFontScoreSelect" styleClass="sm-button, sm-button-icon">
-                                <font>
-                                  <Font size="14.0" />
-                                </font>
                                 <graphic>
                                   <FontIcon styleClass="c-icon-white" iconLiteral="bi-fonts" />
                                 </graphic>
                             </Button>
                             <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontScoreApplyAll" styleClass="sm-button, sm-button-icon">
-                                <font>
-                                  <Font size="14.0" />
-                                </font>
                                 <graphic>
                                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-all" />
                                 </graphic>
@@ -88,10 +75,7 @@
                     </right>
                 </BorderPane>
 
-                <Label text="%cards.template_editor_scores.font_color" styleClass="c-text-white">
-                    <font>
-                      <Font name="System Bold" size="14.0" />
-                    </font>
+                <Label text="%cards.template_editor_scores.font_color" styleClass="c-text-white" style="-fx-font-weight: bold;">
                     <VBox.margin>
                       <Insets top="12.0" />
                     </VBox.margin>
@@ -102,10 +86,7 @@
                     </VBox.margin>
                 </ColorPicker>
 
-                <Label text="%cards.template_editor_scores.font_color_for_friends" styleClass="c-text-white">
-                    <font>
-                      <Font name="System Bold" size="14.0" />
-                    </font>
+                <Label text="%cards.template_editor_scores.font_color_for_friends" styleClass="c-text-white" style="-fx-font-weight: bold;">
                     <VBox.margin>
                       <Insets top="6.0" />
                     </VBox.margin>
@@ -121,9 +102,6 @@
                 <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <Label text="%cards.template_editor_scores.row_separator" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </Label>
                       <Label>
                           <graphic>
@@ -147,9 +125,6 @@
                 <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <CheckBox fx:id="renderRawHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_raw_highscore_data" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </CheckBox>
                       <Label>
                           <graphic>
@@ -167,9 +142,6 @@
                   <HBox alignment="BASELINE_LEFT" layoutX="22.0" layoutY="417.0" spacing="6.0">
                      <children>
                         <CheckBox fx:id="renderNamesHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_names" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </CheckBox>
                         <Label>
                            <graphic>
@@ -188,9 +160,6 @@
                 <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <CheckBox fx:id="renderFriendsHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_friends_highscore_data" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </CheckBox>
                       <Label>
                           <graphic>
@@ -209,9 +178,6 @@
                 <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
                       <Label text="%cards.template_editor_scores.max_scores" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </Label>
                       <Label>
                           <graphic>
@@ -233,18 +199,12 @@
                 </Spinner>
 
                 <CheckBox fx:id="renderPositionsCheckbox" mnemonicParsing="false" text="%cards.template_editor_scores.render_positions" styleClass="c-text-white">
-                    <font>
-                      <Font size="14.0" />
-                    </font>
                     <VBox.margin>
                       <Insets left="26.0" top="6.0" />
                     </VBox.margin>
                 </CheckBox>
 
                 <CheckBox fx:id="renderScoreDatesCheckbox" mnemonicParsing="false" text="%cards.template_editor_scores.render_creation_dates" styleClass="c-text-white">
-                    <font>
-                      <Font size="14.0" />
-                    </font>
                     <VBox.margin>
                       <Insets left="26.0" top="6.0" />
                     </VBox.margin>

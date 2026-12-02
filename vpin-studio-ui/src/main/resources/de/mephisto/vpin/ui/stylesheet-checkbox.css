@@ -9,12 +9,12 @@
 .preference-checkbox {
     -fx-padding: 12 0 0 0;
     -fx-text-fill: -c-white;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
 }
 
 .checkbox-description {
     -fx-text-fill: -c-subtle;
-    -fx-font-size: 12px;
+    -fx-font-size: 1em;
     -fx-padding: 0 0 0 28;
 }
 

@@ -18,6 +18,7 @@ import de.mephisto.vpin.ui.util.SystemUtil;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
+import javafx.beans.value.WeakChangeListener;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.collections.FXCollections;
@@ -46,6 +47,12 @@ public class ClientSettingsPreferencesController implements Initializable {
 
   @FXML
   private Label languageRestartHint;
+
+  @FXML
+  private Spinner<Integer> fontSizeSpinner;
+
+  /** keeps the spinner in sync with Ctrl +/-; weak, the font size property outlives this page */
+  private final ChangeListener<Number> fontSizeListener = (obs, oldSize, newSize) -> fontSizeSpinner.getValueFactory().setValue(newSize.intValue());
 
   @FXML
   private VBox emulatorList;
@@ -243,6 +250,11 @@ public class ClientSettingsPreferencesController implements Initializable {
     }
   }
 
+  @FXML
+  private void onFontSizeReset() {
+    fontSizeSpinner.getValueFactory().setValue(LocalUISettings.DEFAULT_FONT_SIZE);
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     columnPupPack.managedProperty().bindBidirectional(columnPupPack.visibleProperty());
@@ -281,6 +293,11 @@ public class ClientSettingsPreferencesController implements Initializable {
 
     // ---- Language chooser ----
     initLanguageChooser();
+
+    // ---- Font size ----
+    fontSizeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(LocalUISettings.MIN_FONT_SIZE, LocalUISettings.MAX_FONT_SIZE, LocalUISettings.getFontSize()));
+    fontSizeSpinner.valueProperty().addListener((obs, oldSize, newSize) -> WidgetFactory.setFontSize(newSize));
+    WidgetFactory.fontSizeProperty().addListener(new WeakChangeListener<>(fontSizeListener));
 
     // dropin setup
     ToggleGroup toggleGroup = new ToggleGroup();

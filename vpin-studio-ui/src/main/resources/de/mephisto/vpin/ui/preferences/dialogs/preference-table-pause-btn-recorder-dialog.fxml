@@ -10,7 +10,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.dialogs.BtnRecorderDialogController">
@@ -66,14 +65,8 @@
                   <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.rowIndex="4">
                      <children>
                         <Label text="%pref.table_pause_btn_recorder_dialog.pause_button_key" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                            </graphic>
@@ -84,97 +77,52 @@
                      </children>
                   </HBox>
                   <Label fx:id="usersLabel" text="%pref.table_pause_btn_recorder_dialog.start_key" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="7">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label fx:id="usersLabel1" layoutX="10.0" layoutY="49.0" text="%pref.table_pause_btn_recorder_dialog.navigate_left_key" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="8">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label fx:id="usersLabel11" layoutX="10.0" layoutY="83.0" text="%pref.table_pause_btn_recorder_dialog.navigate_right_key" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="9">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="4">
                      <children>
                         <Label fx:id="keyCodePause" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="7">
                      <children>
                         <Label fx:id="keyCodeStart" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="8">
                      <children>
                         <Label fx:id="keyCodeLeft" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="9">
                      <children>
                         <Label fx:id="keyCodeRight" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <Button fx:id="bindPauseBtn" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="4">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="bindStartBtn" layoutX="274.0" layoutY="10.0" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="7">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="bindLeftBtn" layoutX="274.0" layoutY="44.0" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="8">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="bindRightBtn" layoutX="274.0" layoutY="78.0" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="9">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Label layoutX="10.0" layoutY="49.0" styleClass="default-headline, c-text-white" text="%pref.table_pause_btn_recorder_dialog.input" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <Label layoutX="10.0" layoutY="15.0" styleClass="default-headline, c-text-white" text="%pref.table_pause_btn_recorder_dialog.key_code" wrapText="true" GridPane.columnIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.rowIndex="2">
                      <children>
                         <Label fx:id="usersLabel111" text="%pref.table_pause_btn_recorder_dialog.overlay_key" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                            </graphic>
@@ -187,28 +135,16 @@
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="2">
                      <children>
                         <Label fx:id="keyCodeOverlay" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <Button fx:id="bindOverlayBtn" layoutX="272.0" layoutY="145.0" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="2">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.rowIndex="1">
                      <children>
                         <Label fx:id="usersLabel1111" text="%pref.table_pause_btn_recorder_dialog.reset_key" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                            </graphic>
@@ -221,58 +157,28 @@
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="1">
                      <children>
                         <Label fx:id="keyCodeReset" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <Button fx:id="bindResetBtn" layoutX="272.0" layoutY="78.0" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deleteResetBtn" layoutX="432.0" layoutY="44.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deleteOverlayBtn" layoutX="488.0" layoutY="44.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="2">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deletePauseBtn" layoutX="488.0" layoutY="78.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="4">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deleteStartBtn" layoutX="488.0" layoutY="112.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="7">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deleteLeftBtn" layoutX="488.0" layoutY="145.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="8">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deleteRightBtn" layoutX="488.0" layoutY="179.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="9">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.rowIndex="5">
                      <children>
                         <Label text="%pref.table_pause_btn_recorder_dialog.start_recording_key" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                            </graphic>
@@ -285,33 +191,18 @@
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="5">
                      <children>
                         <Label fx:id="keyCodeRecording" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <Button fx:id="bindRecordingBtn" layoutX="319.0" layoutY="112.0" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="5">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deleteRecordingBtn" layoutX="463.0" layoutY="112.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="5">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <HBox alignment="CENTER_LEFT" layoutX="10.0" layoutY="77.0" spacing="6.0" GridPane.rowIndex="3">
                      <children>
                         <Label fx:id="usersLabel1112" text="%pref.table_pause_btn_recorder_dialog.screenshot_key" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                            </graphic>
@@ -324,45 +215,24 @@
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="3">
                      <children>
                         <Label fx:id="keyCodeScreenshot" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <Button fx:id="bindScreenshotBtn" layoutX="316.0" layoutY="78.0" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="3">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deleteScreenshotBtn" layoutX="460.0" layoutY="78.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="3">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Label layoutX="10.0" layoutY="184.0" text="%pref.table_pause_btn_recorder_dialog.toggle_vr_mode_key" styleClass="c-text-white" wrapText="true" GridPane.rowIndex="6">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <HBox alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="6">
                      <children>
                         <Label fx:id="keyToggleVr" text="-" styleClass="c-text-white" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                      </children>
                   </HBox>
                   <Button fx:id="bindVrButton" layoutX="322.0" layoutY="179.0" mnemonicParsing="false" onAction="#onBindClick" prefWidth="120.0" text="%pref.table_pause_btn_recorder_dialog.bind_key" styleClass="sm-button, c-text-white" GridPane.columnIndex="2" GridPane.rowIndex="6">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                   <Button fx:id="deleteVrBtn" layoutX="463.0" layoutY="179.0" mnemonicParsing="false" onAction="#onDeleteBinding" prefWidth="120.0" text="%backups.backups.delete" styleClass="sm-button, c-text-white" GridPane.columnIndex="3" GridPane.rowIndex="6">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Button>
                </children>
                <VBox.margin>

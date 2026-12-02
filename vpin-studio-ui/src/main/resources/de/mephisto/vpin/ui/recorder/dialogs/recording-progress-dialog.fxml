@@ -15,7 +15,6 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane prefWidth="800.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.recorder.dialogs.RecordingProgressDialogController">
@@ -103,9 +102,6 @@
                                  <children>
                                     <RadioButton fx:id="frontendRecordingRadio" mnemonicParsing="false" styleClass="sm-accent-radio, sm-title" text="%recorder.recording_progress_dialog.frontend_recording" />
                                     <Label>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                        <graphic>
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                                        </graphic>

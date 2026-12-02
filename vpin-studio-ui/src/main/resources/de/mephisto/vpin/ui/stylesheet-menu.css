@@ -28,7 +28,7 @@
 }
 
 .menu-item .label {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
 }
 
@@ -46,7 +46,7 @@
 
 /* shortcut hint on the right */
 .menu-item .accelerator-text {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-text-fill: -c-subtle;
     -fx-padding: 0 0 0 28;
 }
@@ -119,7 +119,7 @@
 }
 
 .menu-item.ctx-caption-item .label, .menu-item.ctx-caption-item:disabled .label {
-    -fx-font-size: 12px;
+    -fx-font-size: 0.857em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-subtle;
 }

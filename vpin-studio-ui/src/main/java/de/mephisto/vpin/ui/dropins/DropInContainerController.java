@@ -113,10 +113,10 @@ public class DropInContainerController implements Initializable {
     installBtn.setVisible(true);
     installSeparator.setVisible(true);
     filenameLabel.setText(file.getName());
-    filenameLabel.setStyle("-fx-font-size: 15px;-fx-font-weight: bold;");
+    filenameLabel.setStyle("-fx-font-size: 1.071em;-fx-font-weight: bold;");
     filenameLabel.setTooltip(new Tooltip(file.getName()));
     sizeLabel.setText(Messages.get("dropins.dropin_container.size_created", FileUtils.readableFileSize(file.length()), DateUtil.formatDateTime(new Date(file.lastModified()))));
-    sizeLabel.setStyle("-fx-font-size: 13px");
+    sizeLabel.setStyle("-fx-font-size: 0.929em");
 
     String suffix = FilenameUtils.getExtension(file.getName()).toLowerCase();
     boolean imagePreview = Arrays.asList("png", "jpg").contains(suffix);

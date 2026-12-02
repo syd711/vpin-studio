@@ -1078,7 +1078,7 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
 
   private static void styleAssetSourceMenuEntry(Labeled entry) {
     entry.getStyleClass().add("sm-text");
-    entry.setStyle("-fx-font-size: 14px;-fx-padding: 0 6 0 6;");
+    entry.setStyle("-fx-font-size: 1em;-fx-padding: 0 6 0 6;");
     entry.setGraphicTextGap(8);
     entry.setMinHeight(30);
     entry.setPrefHeight(30);

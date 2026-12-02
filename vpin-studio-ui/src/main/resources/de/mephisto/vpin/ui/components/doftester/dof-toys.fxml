@@ -11,7 +11,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.DOFToysController">
@@ -21,9 +20,6 @@
       <ToolBar styleClass="floating-toolbar" BorderPane.alignment="CENTER">
          <items>
             <Button mnemonicParsing="false" onAction="#onDOFSettings" styleClass="sm-button, sm-button-icon">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
                </graphic>
@@ -35,18 +31,12 @@
             <HBox alignment="CENTER_LEFT" spacing="3.0">
                <children>
                   <Label text="%components.doftester.dof_toys.test_duration" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <padding>
                         <Insets right="3.0" />
                      </padding>
                   </Label>
                   <Spinner fx:id="durationSpinner" prefWidth="90.0" />
                   <Label layoutX="10.0" layoutY="10.0" text="%components.doftester.dof_toys.ms" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <padding>
                         <Insets right="3.0" />
                      </padding>

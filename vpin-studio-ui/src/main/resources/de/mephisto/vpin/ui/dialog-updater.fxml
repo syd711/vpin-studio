@@ -8,7 +8,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minWidth="-Infinity" prefWidth="640.0" styleClass="base-component" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.UpdateDialogController">
@@ -23,9 +22,6 @@
                   <HBox spacing="6.0">
                      <children>
                         <Label fx:id="titleLabel" text="%updater.vpin_studio_server_update_progress" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <Label>
                            <graphic>
@@ -48,9 +44,6 @@
             <VBox fx:id="remoteClientUpdate" spacing="3.0">
                <children>
                   <Label fx:id="titleLabel111" text="%updater.vpin_studio_remote_client_update_progress" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <ProgressBar fx:id="remoteClientProgress" prefHeight="14.0" prefWidth="630.0" progress="0.0" />
                   <HBox alignment="TOP_RIGHT">
@@ -63,9 +56,6 @@
             <VBox spacing="3.0">
                <children>
                   <Label fx:id="titleLabel11" text="%updater.vpin_studio_client_update_progress" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </Label>
                   <ProgressBar fx:id="clientProgress" prefHeight="14.0" prefWidth="630.0" progress="0.0" />
                   <HBox alignment="TOP_RIGHT">

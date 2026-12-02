@@ -18,7 +18,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <?import javafx.scene.control.ToggleButton?>
@@ -49,14 +48,11 @@
       </HBox>
   </graphic>
    <content>
-      <ScrollPane hbarPolicy="NEVER">
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container">
                <children>
                   <RadioButton fx:id="coloredBackgroundRadio" mnemonicParsing="false" text="%cards.template_editor_background.solid_background" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets bottom="6.0" />
                      </VBox.margin>
@@ -64,9 +60,6 @@
                   <VBox fx:id="coloredBackgroundPane" spacing="6.0">
                      <children>
                         <Label text="%cards.template_editor_background.color" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <ColorPicker fx:id="backgroundColorSelector">
                         </ColorPicker>
@@ -74,9 +67,6 @@
                   </VBox>
 
                   <RadioButton fx:id="defaultBackgroundRadio" mnemonicParsing="false" text="%cards.template_editor_background.default_background" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets bottom="6.0" top="12.0" />
                      </VBox.margin>
@@ -102,22 +92,13 @@
                                        <graphic>
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
                                        </graphic>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </Button>
                                     <Button fx:id="openDefaultPictureBtn" mnemonicParsing="false" onAction="#onOpenDefaultPicture" text="%cards.template_editor_background.view" styleClass="sm-button">
                                        <graphic>
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-eye" iconSize="18" />
                                        </graphic>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </Button>
                                     <Button fx:id="resetBackgroundBtn" mnemonicParsing="false" onAction="#onBackgroundReset" text="%cards.template_editor_background.reset" styleClass="sm-danger-button, c-text-danger">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
                                     </Button>
                                  </items>
                               </ToolBar>
@@ -145,9 +126,6 @@
                   </VBox>
 
                   <RadioButton fx:id="fallbackBackgroundRadio" mnemonicParsing="false" text="%cards.template_editor_background.fallback_background" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets bottom="6.0" top="12.0" />
                      </VBox.margin>
@@ -155,9 +133,6 @@
                   <VBox fx:id="fallbackBackgroundPane" spacing="6.0">
                      <children>
                         <Label text="%cards.template_editor_background.fallback_background_image" styleClass="c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </Label>
                         <HBox alignment="CENTER_LEFT" spacing="6.0">
                            <children>
@@ -177,18 +152,12 @@
                   </VBox>
 
                   <CheckBox fx:id="grayScaleCheckbox" layoutX="20.0" layoutY="20.0" mnemonicParsing="false" text="%cards.template_editor_background.grayscale_background" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets top="24.0" />
                      </VBox.margin>
                   </CheckBox>
 
                   <Label text="%cards.template_editor_background.alpha_percentage" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets top="12.0" />
                      </VBox.margin>
@@ -200,9 +169,6 @@
                   </Slider>
 
                   <Label text="%cards.template_editor_background.brighten_background" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets top="12.0" />
                      </VBox.margin>
@@ -214,9 +180,6 @@
                   </Slider>
 
                   <Label text="%cards.template_editor_background.darken_background" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets top="12.0" />
                      </VBox.margin>
@@ -228,9 +191,6 @@
                   </Slider>
 
                   <Label text="%cards.template_editor_background.blur_background" styleClass="c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <VBox.margin>
                         <Insets top="6.0" />
                      </VBox.margin>

@@ -103,7 +103,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     dropInsBtn.getStyleClass().add("base-component");
 
     HBox.setHgrow(filter, Priority.ALWAYS);
-    filter.setStyle("-fx-font-size: 14px;");
+    filter.setStyle("-fx-font-size: 1em;");
     filter.setPromptText(Messages.get("dialog.filter_for_assets"));
     HBox.setMargin(filter, new Insets(0, 0, 3, 3));
     filter.textProperty().addListener(new ChangeListener<String>() {
@@ -198,7 +198,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     this.dropInsBtn.getItems().addFirst(item);
 
     Label placeholder = new Label(Messages.get("dropins.drop_in_manager.no_drop_in_files_found"));
-    placeholder.setStyle("-fx-text-fill: " + ThemeColors.TEXT_PLACEHOLDER + "; -fx-font-size: 13px;");
+    placeholder.setStyle("-fx-text-fill: " + ThemeColors.TEXT_PLACEHOLDER + "; -fx-font-size: 0.929em;");
     fileListView = new ListView<>();
     fileListView.setPlaceholder(placeholder);
     fileListView.setPrefHeight(50);

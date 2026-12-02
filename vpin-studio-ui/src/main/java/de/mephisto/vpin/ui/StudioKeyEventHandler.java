@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui;
 
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.ui.util.Dialogs;
 import javafx.event.EventHandler;
 import javafx.scene.Parent;
@@ -27,6 +28,9 @@ public class StudioKeyEventHandler implements EventHandler<KeyEvent> {
     if (ke.getCode() == KeyCode.U && ke.isAltDown() && ke.isControlDown()) {
       Dialogs.openUpdateInfoDialog(client.getSystemService().getVersion(), true);
       ke.consume();
+    }
+    if (WidgetFactory.handleFontSizeShortcut(ke)) {
+      return;
     }
     if (ke.getCode() == KeyCode.MINUS && ke.isAltDown() && ke.isControlDown()) {
       Parent r = stage.getScene().getRoot();

@@ -6,7 +6,7 @@
 }
 
 .text-area {
-    -fx-font-size : 14px;
+    -fx-font-size: 1em;
     -fx-background-color: -c-white;
     -fx-background-insets: 0;
     -fx-focus-color: -c-white;
@@ -41,12 +41,12 @@
 }
 
 .text-area {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
 }
 
 .text-area .content {
     -fx-background-color: -c-black;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
 }
 
 
@@ -56,7 +56,7 @@
  * Combo boxes / date pickers / color pickers use the same dark box (see below).
  */
 .text-input {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-prompt-text-fill: -c-disabled;
     -fx-highlight-fill: -c-primary;
@@ -88,7 +88,7 @@
 }
 
 .sm-text-field {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-prompt-text-fill: -c-disabled;
     -fx-background-color: -c-inset;
@@ -103,7 +103,7 @@
 
 .sm-log-text {
     -fx-control-inner-background: -c-inset;
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-text-light;
     -fx-background-radius: 0 0 6 6;
     -fx-background-insets: 0;
@@ -117,7 +117,7 @@
 .sm-script-text {
     -fx-control-inner-background: -c-inset;
     -fx-font-family: "Consolas", "monospace";
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-text-light;
     -fx-background-radius: 4;
     -fx-background-insets: 0;

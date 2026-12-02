@@ -155,7 +155,7 @@ public class LeaderboardsTableTileController implements Initializable {
           }
           for (TableAchievements t : played.subList(0, Math.min(6, played.size()))) {
             Button chip = new Button(t.gameName);
-            chip.setStyle("-fx-font-size: 14px;");
+            chip.setStyle("-fx-font-size: 1em;");
             chip.setOnAction(e -> selectRom(t.rom));
             chipsPane.getChildren().add(chip);
           }

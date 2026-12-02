@@ -12,9 +12,10 @@
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <?import javafx.scene.control.Button?>
@@ -45,7 +46,7 @@
       </HBox>
   </graphic>
    <content>
-      <ScrollPane hbarPolicy="NEVER">
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container">
               <children>
@@ -58,47 +59,39 @@
                     </VBox.margin>
                 </Label>
 
-                <Label text="%cards.template_editor_frame.border" styleClass="c-text-white">
-                    <font>
-                      <Font name="System Bold" size="14.0" />
-                    </font>
+                <Label text="%cards.template_editor_frame.border" styleClass="c-text-white" style="-fx-font-weight: bold;">
                     <VBox.margin>
                       <Insets top="12.0" />
                     </VBox.margin>
                 </Label>
-                <HBox spacing="12.0">
+                <GridPane hgap="12.0" vgap="12.0">
+                  <columnConstraints>
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="80.0" percentWidth="50.0" />
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="80.0" percentWidth="50.0" />
+                  </columnConstraints>
                   <children>
                       <VBox spacing="3.0">
                         <children>
                             <Label text="%cards.template_editor_frame.border_size" styleClass="c-text-white">
-                              <font>
-                                  <Font size="14.0" />
-                              </font>
                             </Label>
-                            <Spinner fx:id="borderSizeSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                            <Spinner fx:id="borderSizeSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
                         </children>
                       </VBox>
-                      <VBox spacing="3.0">
+                      <VBox spacing="3.0" GridPane.columnIndex="1">
                         <children>
                             <Label text="%cards.template_editor_frame.border_radius" styleClass="c-text-white">
-                              <font>
-                                  <Font size="14.0" />
-                              </font>
                             </Label>
-                            <Spinner fx:id="borderRadiusSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                            <Spinner fx:id="borderRadiusSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
                         </children>
                       </VBox>
                   </children>
                   <VBox.margin>
                     <Insets top="3.0" />
                   </VBox.margin>
-                </HBox>
+                </GridPane>
                 <VBox fx:id="borderColorPane" spacing="3.0">
                   <children>
                     <Label text="%cards.template_editor_frame.border_color" styleClass="c-text-white">
-                        <font>
-                          <Font size="14.0" />
-                        </font>
                     </Label>
                     <ColorPicker fx:id="borderColorSelector">
                     </ColorPicker>
@@ -110,10 +103,7 @@
 
                 <HBox alignment="CENTER_LEFT" spacing="6.0">
                     <children>
-                      <Label text="%cards.template_editor_frame.margins" styleClass="c-text-white">
-                          <font>
-                            <Font name="System Bold" size="14.0" />
-                          </font>
+                      <Label text="%cards.template_editor_frame.margins" styleClass="c-text-white" style="-fx-font-weight: bold;">
                       </Label>
                       <Label>
                           <graphic>
@@ -129,68 +119,49 @@
                     </VBox.margin>
                 </HBox>
 
-                <HBox spacing="12.0">
+                <GridPane hgap="12.0" vgap="12.0">
+                  <columnConstraints>
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="80.0" percentWidth="50.0" />
+                    <ColumnConstraints hgrow="ALWAYS" minWidth="80.0" percentWidth="50.0" />
+                  </columnConstraints>
                   <children>
-                      <VBox>
+                      <VBox spacing="3.0">
                         <children>
                           <Label text="%cards.template_editor_frame.top" styleClass="c-text-white">
-                              <font>
-                                <Font size="14.0" />
-                              </font>
                           </Label>
-                          <Spinner fx:id="marginTopSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                          <Spinner fx:id="marginTopSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
                         </children>
                       </VBox>
-                      <VBox>
+                      <VBox spacing="3.0" GridPane.columnIndex="1">
                         <children>
                           <Label text="%cards.template_editor_frame.bottom" styleClass="c-text-white">
-                              <font>
-                                <Font size="14.0" />
-                              </font>
                           </Label>
-                          <Spinner fx:id="marginBottomSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                          <Spinner fx:id="marginBottomSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
                         </children>
                       </VBox>
-                    </children>
-                    <VBox.margin>
-                      <Insets top="3.0" />
-                    </VBox.margin>
-                </HBox>
-
-                <HBox spacing="12.0">
-                  <children>
-                      <VBox>
+                      <VBox spacing="3.0" GridPane.rowIndex="1">
                         <children>
                           <Label text="%cards.template_editor_frame.left" styleClass="c-text-white">
-                              <font>
-                                <Font size="14.0" />
-                              </font>
                           </Label>
-                          <Spinner fx:id="marginLeftSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                          <Spinner fx:id="marginLeftSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
                         </children>
                       </VBox>
-                      <VBox>
+                      <VBox spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
                         <children>
                           <Label text="%cards.template_editor_frame.right" styleClass="c-text-white">
-                              <font>
-                                <Font size="14.0" />
-                              </font>
                           </Label>
-                          <Spinner fx:id="marginRightSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                          <Spinner fx:id="marginRightSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
                         </children>
                       </VBox>
                     </children>
                     <VBox.margin>
                       <Insets top="3.0" />
                     </VBox.margin>
-                </HBox>
+                </GridPane>
 
                 <HBox alignment="CENTER_LEFT" spacing="3.0">
                     <children>
                       <Label text="%cards.template_editor_frame.background_zoom" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </Label>
                       <Label>
                           <graphic>
@@ -216,9 +187,6 @@
                     <HBox alignment="CENTER_LEFT" spacing="6.0">
                         <children>
                           <Label text="%cards.template_editor_frame.background_position" styleClass="c-text-white">
-                              <font>
-                                <Font size="14.0" />
-                              </font>
                           </Label>
                           <Label>
                               <graphic>
@@ -233,24 +201,25 @@
                           <Insets top="6.0" />
                         </VBox.margin>
                     </HBox>
-                    <HBox alignment="BASELINE_LEFT" spacing="12.0">
+                    <GridPane hgap="12.0">
+                        <columnConstraints>
+                          <ColumnConstraints hgrow="ALWAYS" minWidth="80.0" percentWidth="50.0" />
+                          <ColumnConstraints hgrow="ALWAYS" minWidth="80.0" percentWidth="50.0" />
+                        </columnConstraints>
                         <children>
-                          <Spinner fx:id="backgroundXSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
-                          <Spinner fx:id="backgroundYSpinner" editable="true" prefWidth="110.0" styleClass="widget-default" />
+                          <Spinner fx:id="backgroundXSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" />
+                          <Spinner fx:id="backgroundYSpinner" editable="true" maxWidth="1.7976931348623157E308" styleClass="widget-default" GridPane.columnIndex="1" />
                         </children>
                         <VBox.margin>
                           <Insets top="6.0" />
                         </VBox.margin>
-                    </HBox>
+                    </GridPane>
                   </children>
                 </VBox>
 
                 <VBox fx:id="frameImagePane" spacing="3.0">
                     <children>
                       <Label text="%cards.template_editor_frame.frame_image" styleClass="c-text-white">
-                          <font>
-                            <Font size="14.0" />
-                          </font>
                       </Label>
                       <HBox alignment="CENTER_LEFT" spacing="6.0">
                           <children>

@@ -56,7 +56,7 @@ public class VpsGameCellContainer extends HBox {
 
     Label title = new Label(name);
     title.setTooltip(new Tooltip(name));
-    title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 14px;-fx-font-weight : bold;" + customStyles);
+    title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size: 1em;-fx-font-weight : bold;" + customStyles);
     column.getChildren().add(title);
 
     if (games.isEmpty()) {
@@ -73,7 +73,7 @@ public class VpsGameCellContainer extends HBox {
       FontIcon icon = WidgetFactory.createIcon("mdi2n-numeric-" + games.size() + "-box-multiple-outline");
       icon.setIconSize(26);
       label.setGraphic(icon);
-      label.setStyle("-fx-padding: 3 6 3 6; -fx-font-size: 24px;");
+      label.setStyle("-fx-padding: 3 6 3 6; -fx-font-size: 1.714em;");
       column.getChildren().add(label);
     }
   }

@@ -11,7 +11,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <StackPane fx:id="stack" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.TabVpxController">
@@ -20,9 +19,6 @@
             <ToolBar BorderPane.alignment="CENTER" styleClass="sm-actionbar, sm-actionbar-flush">
             <items>
                <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="sm-button, folder-component, c-text-white" text="%components.b2s.open_folder">
-                  <font>
-                     <Font size="14.0" />
-                  </font>
                   <graphic>
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                   </graphic>
@@ -32,9 +28,6 @@
                </Button>
                <Separator fx:id="folderSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
                <Button fx:id="openBtn" mnemonicParsing="false" onAction="#onOpen" styleClass="sm-button, link-component, c-text-white" text="%components.vpx.vpinballx_ini">
-                  <font>
-                     <Font size="14.0" />
-                  </font>
                   <graphic>
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-card-text-outline" iconSize="18" />
                   </graphic>

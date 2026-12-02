@@ -11,7 +11,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.scene.layout.HBox?>
 
@@ -39,9 +38,6 @@
                 <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
                     <items>
                         <Button layoutX="280.0" layoutY="12.0" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
-                            <font>
-                                <Font size="14.0" />
-                            </font>
                             <graphic>
                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                             </graphic>
@@ -50,14 +46,8 @@
                   <StackPane alignment="CENTER_RIGHT">
                      <children>
                               <TextField fx:id="textfieldSearch" prefHeight="26.0" prefWidth="200.0" promptText="%competitions.competitions_discord.competition_search">
-                                  <font>
-                                      <Font size="14.0" />
-                                  </font>
                               </TextField>
                         <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button, c-text-white">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                            <graphic>
                               <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2c-close-thick" iconSize="18" />
                            </graphic>
@@ -66,43 +56,28 @@
                   </StackPane>
                         <Separator orientation="VERTICAL" />
                         <Button layoutX="280.0" layoutY="11.0" mnemonicParsing="false" onAction="#onCompetitionCreate" text="%competitions.competitions_discord.add" styleClass="sm-button, c-text-white">
-                            <font>
-                                <Font size="14.0" />
-                            </font>
                             <graphic>
                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-plus-circle-outline" iconSize="18" />
                             </graphic>
                         </Button>
                         <Button fx:id="editBtn" layoutX="280.0" layoutY="11.0" mnemonicParsing="false" onAction="#onEdit" text="%competitions.competitions_discord.edit" styleClass="sm-button, c-text-white">
-                            <font>
-                                <Font size="14.0" />
-                            </font>
                             <graphic>
                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
                             </graphic>
                         </Button>
                         <Button fx:id="duplicateBtn" layoutX="547.0" layoutY="11.0" mnemonicParsing="false" onAction="#onDuplicate" text="%competitions.competitions_discord.duplicate" styleClass="sm-button, c-text-white">
-                            <font>
-                                <Font size="14.0" />
-                            </font>
                             <graphic>
                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-forwardburger" iconSize="18" />
                             </graphic>
                         </Button>
                   <Separator layoutX="364.0" layoutY="10.0" orientation="VERTICAL" />
                         <Button fx:id="finishBtn" layoutX="610.0" layoutY="11.0" mnemonicParsing="false" onAction="#onFinish" text="%competitions.competitions_discord.finish" styleClass="sm-button, c-text-white">
-                            <font>
-                                <Font size="14.0" />
-                            </font>
                             <graphic>
                                 <FontIcon styleClass="c-icon-white" iconLiteral="bi-stop" iconSize="18" />
                             </graphic>
                         </Button>
                         <Separator layoutX="364.0" layoutY="10.0" orientation="VERTICAL" />
                         <Button fx:id="deleteBtn" layoutX="464.0" layoutY="11.0" mnemonicParsing="false" onAction="#onDelete" text="%backups.backups.delete" styleClass="sm-danger-button, c-text-danger">
-                            <font>
-                                <Font size="14.0" />
-                            </font>
                             <graphic>
                                 <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" />
                             </graphic>

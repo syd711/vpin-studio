@@ -650,7 +650,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       CheckBox checkBox = new CheckBox();
       checkBox.setText(recordingScreen.getName());
       checkBox.getStyleClass().add("sm-text");
-      checkBox.setStyle("-fx-font-size: 14px;-fx-padding: 0 6 0 6;");
+      checkBox.setStyle("-fx-font-size: 1em;-fx-padding: 0 6 0 6;");
       checkBox.setPrefHeight(30);
       checkBox.setSelected(recorderSettings.isEnabled(screen));
       item.setContent(checkBox);

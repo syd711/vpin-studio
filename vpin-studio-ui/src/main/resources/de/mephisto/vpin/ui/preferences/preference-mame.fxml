@@ -7,7 +7,6 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.MamePreferencesController">
    <center>
@@ -55,9 +54,6 @@
                               <CheckBox fx:id="forceStereo" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.mame.force_stereo" />
                               <Label styleClass="checkbox-description" text="%pref.mame.relevant_for_7_1_systems_if_checked_it" wrapText="true" />
                               <Label styleClass="sm-text" text="%pref.mame.sound_mode" wrapText="true">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
                                  <VBox.margin>
                                     <Insets top="12.0" />
                                  </VBox.margin>

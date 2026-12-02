@@ -9,7 +9,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.util.FolderChooserDialogController">
    <top>
@@ -45,9 +44,6 @@
                      <children>
                         <Label styleClass="sm-text" text="%util.folder_chooser.selected_folder" />
                         <TextField fx:id="pathField" editable="false" minWidth="350.0">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
                         </TextField>
                      </children>
                   </HBox>

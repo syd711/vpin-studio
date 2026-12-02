@@ -14,25 +14,25 @@
 }
 
 .sm-alert-title {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-font-weight: bold;
     -fx-text-fill: -c-white;
 }
 
 .sm-alert-text {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-error-text;
 }
 
 /* inline error below / next to a form field (icon graphic mdi2a-alert-circle-outline c-icon-error 16px) */
 .sm-field-error {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-error;
     -fx-graphic-text-gap: 6;
 }
 
 .sm-alert-button {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-error-text-light;
     -fx-background-color: transparent;
     -fx-background-radius: 4;

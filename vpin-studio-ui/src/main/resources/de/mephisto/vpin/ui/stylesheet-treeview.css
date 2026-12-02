@@ -2,7 +2,7 @@
  * Tree View: same look as the List View below (dark inset box, see UI-STYLEGUIDE.md "Text inputs")
  */
 .tree-view {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-text-background-color: -c-white;
     -fx-control-inner-background: -c-inset;
@@ -20,7 +20,7 @@
 }
 
 .tree-view .tree-cell {
-    -fx-font-size: 14px;
+    -fx-font-size: 1em;
     -fx-text-fill: -c-white;
     -fx-background-color: transparent;
     -fx-border-color: transparent;

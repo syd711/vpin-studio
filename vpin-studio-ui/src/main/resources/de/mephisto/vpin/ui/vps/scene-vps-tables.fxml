@@ -13,7 +13,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.vps.VpsTablesController">
@@ -55,9 +54,6 @@
       <ToolBar fx:id="toolbar" styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
          <items>
             <Button fx:id="filterBtn" mnemonicParsing="false" onAction="#onFilter" styleClass="sm-button, sm-button-icon, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <tooltip>
                   <Tooltip text="%backglass.directb2s_admin.toggle_filter_view" />
                </tooltip>
@@ -66,9 +62,6 @@
                </graphic>
             </Button>
             <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                </graphic>
@@ -80,14 +73,8 @@
             <StackPane alignment="CENTER_RIGHT">
                <children>
                   <TextField fx:id="searchTextField" onKeyPressed="#onSearchKeyPressed" prefHeight="30.0" prefWidth="200.0" promptText="%cards.highscore_cards.search_table">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                   </TextField>
                   <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button, c-text-white">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
                      <graphic>
                         <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2c-close-thick" iconSize="18" />
                      </graphic>
@@ -98,9 +85,6 @@
 
             <ComboBox fx:id="emulatorCombo" prefWidth="150.0" />
             <Button fx:id="tableDataBtn" layoutX="245.0" layoutY="11.0" mnemonicParsing="false" onAction="#onTableEdit" styleClass="sm-button, sm-button-icon, c-text-white">
-               <font>
-                  <Font size="14.0" />
-               </font>
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
                </graphic>
@@ -112,9 +96,6 @@
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2t-table-edit" iconSize="18" />
                </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
                <tooltip>
                   <Tooltip text="%cards.highscore_cards.open_table_in_table_overview" />
                </tooltip>
@@ -124,9 +105,6 @@
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-link" iconSize="18" text="󰌷" />
                </graphic>
-               <font>
-                  <Font size="14.0" />
-               </font>
                <tooltip>
                   <Tooltip text="%backglass.directb2s_admin.open_table_information_on_vps" />
                </tooltip>

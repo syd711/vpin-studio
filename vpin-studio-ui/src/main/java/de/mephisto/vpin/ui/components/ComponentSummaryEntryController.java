@@ -36,7 +36,7 @@ public class ComponentSummaryEntryController implements Initializable {
 
     if (!entry.isValid()) {
       String color = ThemeColors.DANGER;
-      valueLabel.setStyle("-fx-font-color: " + color + ";-fx-text-fill: " + color + ";-fx-font-weight: bold;-fx-font-size: 14px;");
+      valueLabel.setStyle("-fx-font-color: " + color + ";-fx-text-fill: " + color + ";-fx-font-weight: bold;-fx-font-size: 1em;");
     }
 
     if (!StringUtils.isEmpty(entry.getStatus())) {
