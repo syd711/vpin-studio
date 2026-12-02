@@ -44,7 +44,7 @@ public class GameEmulatorValidationService implements InitializingBean {
       }
     }
 
-    if (frontendType.equals(FrontendType.Popper) && StringUtils.isEmpty(emulator.getGameExt()) && !emulator.isZaccariaEmulator()) {
+    if (frontendType.equals(FrontendType.Popper) && emulator.getGameExtensions().isEmpty() && !emulator.isZaccariaEmulator()) {
       result.add(ValidationStateFactory.create(GameEmulatorValidationCode.CODE_NO_GAME_EXTENSION));
       if (findFirst) {
         return result;
@@ -67,9 +67,9 @@ public class GameEmulatorValidationService implements InitializingBean {
       }
     }
 
-    if ((emulator.isFpEmulator() || emulator.isVpxEmulator() || emulator.isMameEmulator()) && !StringUtils.isEmpty(emulator.getGamesDirectory()) && !StringUtils.isEmpty(emulator.getGameExt())) {
+    if ((emulator.isFpEmulator() || emulator.isVpxEmulator() || emulator.isMameEmulator()) && !StringUtils.isEmpty(emulator.getGamesDirectory()) && !emulator.getGameExtensions().isEmpty()) {
       File folder = new File(emulator.getGamesDirectory());
-      if (folder.isDirectory() && !containsGameFiles(folder.toPath(), emulator.getGameExt())) {
+      if (folder.isDirectory() && !containsGameFiles(folder.toPath(), emulator)) {
         result.add(ValidationStateFactory.create(GameEmulatorValidationCode.CODE_NO_GAMES_FOUND));
         if (findFirst) {
           return result;
@@ -92,10 +92,9 @@ public class GameEmulatorValidationService implements InitializingBean {
    * Subfolders are searched as well, since VPX 10.8.1+ stores every table in its own
    * subfolder of the tables folder. The walk stops at the first match.
    */
-  private boolean containsGameFiles(@NonNull Path gamesFolder, @NonNull String gameExt) {
-    String ext = gameExt.toLowerCase();
+  private boolean containsGameFiles(@NonNull Path gamesFolder, @NonNull GameEmulator emulator) {
     try (Stream<Path> paths = Files.find(gamesFolder, GAMES_SEARCH_DEPTH,
-        (path, attrs) -> attrs.isRegularFile() && path.getFileName().toString().toLowerCase().endsWith(ext))) {
+        (path, attrs) -> attrs.isRegularFile() && emulator.isGameFile(path.getFileName().toString()))) {
       return paths.findAny().isPresent();
     }
     catch (IOException | UncheckedIOException e) {

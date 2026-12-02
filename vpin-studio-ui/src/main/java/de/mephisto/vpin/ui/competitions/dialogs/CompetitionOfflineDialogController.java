@@ -102,6 +102,8 @@ public class CompetitionOfflineDialogController implements Initializable, Dialog
 
   private long serverId;
 
+  private List<CompetitionRepresentation> allCompetitions;
+
   @FXML
   private void onCancelClick(ActionEvent e) {
     this.competition = null;
@@ -259,21 +261,23 @@ public class CompetitionOfflineDialogController implements Initializable, Dialog
       return;
     }
 
-//    GameRepresentation game = this.tableCombo.getValue();
-//    Date startSelection = Date.from(startDatePicker.getValue().atStartOfDay(ZoneId.systemDefault()).toInstant());
-//    Date endSelection = Date.from(endDatePicker.getValue().atStartOfDay(ZoneId.systemDefault()).toInstant());
-//    for (CompetitionRepresentation existingCompetition : this.allCompetitions) {
-//      if (competition.isFinished()) {
-//        continue;
-//      }
-//
-//      GameRepresentation cGame = client.getGame(competition.getGameId());
-//      if (existingCompetition.isOverlappingWith(startSelection, endSelection) && String.valueOf(cGame.getRom()).equals(game.getRom()) ) {
-//        validationTitle.setText("Invalid table selected");
-//        validationDescription.setText("This table is already used for another competition in the selected time span.");
-//        return;
-//      }
-//    }
+    //competitions on the same table share its highscore, the reset of one would wipe the scores of the other
+    if (!competition.isFinished() && allCompetitions != null) {
+      for (CompetitionRepresentation existingCompetition : allCompetitions) {
+        if (existingCompetition.getId() != null && existingCompetition.getId().equals(competition.getId())) {
+          continue;
+        }
+        if (existingCompetition.isFinished() || existingCompetition.getGameId() != competition.getGameId()
+            || existingCompetition.getStartDate() == null || existingCompetition.getEndDate() == null) {
+          continue;
+        }
+        if (existingCompetition.getStartDate().isBefore(endDate) && startDate.isBefore(existingCompetition.getEndDate())) {
+          validationTitle.setText(Messages.get("competitions.discord_competition_edit.table_already_used"));
+          validationDescription.setText(Messages.get("competitions.discord_competition_edit.table_already_used_description", existingCompetition.getName()));
+          return;
+        }
+      }
+    }
 
     GameRepresentation game = this.tableCombo.getValue();
     CompetitionsDialogHelper.refreshResetStatusIcon(game, nvRamList, nvramLabel);
@@ -292,6 +296,15 @@ public class CompetitionOfflineDialogController implements Initializable, Dialog
   }
 
   public void setCompetition(List<CompetitionRepresentation> all, CompetitionRepresentation selectedCompetition) {
+    //the passed list may be filtered by the view, the overlap check needs all offline competitions
+    try {
+      this.allCompetitions = client.getCompetitionService().getOfflineCompetitions();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to load offline competitions: {}", e.getMessage(), e);
+      this.allCompetitions = all;
+    }
+
     if (selectedCompetition != null) {
       GameRepresentation game = client.getGameService().getGame(selectedCompetition.getGameId());
 
@@ -321,6 +334,7 @@ public class CompetitionOfflineDialogController implements Initializable, Dialog
       String badge = selectedCompetition.getBadge();
       refreshPreview(game, badge);
     }
+    validate();
   }
 
   public static class CompetitionImageListCell extends ListCell<String> {

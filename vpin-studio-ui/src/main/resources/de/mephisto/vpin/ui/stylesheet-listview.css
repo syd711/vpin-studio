@@ -1,0 +1,145 @@
+/**
+ * List View: dark inset box like the text inputs (see UI-STYLEGUIDE.md "Text inputs")
+ */
+.list-view {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-white;
+    -fx-text-background-color: -c-white;
+    -fx-control-inner-background: -c-inset;
+    -fx-background-color: -c-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 4;
+    -fx-padding: 1;
+}
+
+.list-view:focused {
+    -fx-border-color: -c-disabled;
+}
+
+/* low specificity on purpose so that sm-log / sm-keyword-list cell rules still win */
+.list-view .list-cell {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-white;
+    -fx-background-color: transparent;
+    -fx-padding: 4 8 4 8;
+}
+
+.list-view .list-cell:filled:hover {
+    -fx-background-color: -c-row-hover;
+}
+
+.list-view .list-cell:filled:selected,
+.list-view .list-cell:filled:selected:hover {
+    -fx-text-fill: -c-white;
+    -fx-font-weight: bold;
+    -fx-background-color: -c-selected;
+}
+
+.list-view .placeholder .label {
+    -fx-text-fill: -c-disabled;
+}
+
+.list-view:disabled {
+    -fx-opacity: 0.6;
+}
+
+/* log viewer (System Manager) */
+.sm-log, .sm-log > .virtual-flow > .clipped-container > .sheet {
+    -fx-background-color: -c-inset;
+}
+
+.sm-log {
+    -fx-background-radius: 0 0 6 6;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+.sm-log .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.sm-log .list-cell:filled:hover {
+    -fx-background-color: -c-inset-hover;
+}
+
+.sm-log-row {
+    -fx-border-color: transparent transparent -c-panel transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.sm-log-group {
+    -fx-background-color: -c-footer;
+    -fx-border-color: transparent transparent -c-panel-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-cursor: hand;
+}
+
+.sm-keyword-list, .sm-keyword-list > .virtual-flow > .clipped-container > .sheet {
+    -fx-background-color: -c-inset;
+}
+
+.sm-keyword-list {
+    -fx-background-radius: 4;
+    -fx-background-insets: 0;
+    -fx-border-color: -c-selected;
+    -fx-border-radius: 4;
+    -fx-padding: 2;
+}
+
+.sm-keyword-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -c-text-light;
+    -fx-font-family: "Consolas", "monospace";
+    -fx-font-size: 14px;
+    -fx-padding: 4 8 4 8;
+}
+
+.sm-keyword-list .list-cell:filled:hover {
+    -fx-background-color: -c-row-hover;
+}
+
+.sm-keyword-list .list-cell:filled:selected {
+    -fx-background-color: -c-selected;
+    -fx-text-fill: -c-white;
+}
+
+/* flat row list (asset manager, achievement tables): no box, 1px dividers, selected row like a table row (amber tint, orange bar) */
+.list-view.am-list, .list-view.sm-flat-list {
+    -fx-background-color: transparent;
+    -fx-control-inner-background: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+.list-view.am-list .list-cell, .list-view.sm-flat-list .list-cell {
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -c-table-divider transparent;
+    -fx-border-width: 0 0 1 3;
+}
+
+.list-view.am-list .list-cell:empty, .list-view.sm-flat-list .list-cell:empty {
+    -fx-border-color: transparent;
+}
+
+.list-view.am-list .list-cell:filled:hover, .list-view.sm-flat-list .list-cell:filled:hover {
+    -fx-background-color: -c-table-hover;
+}
+
+.list-view.am-list .list-cell:filled:selected, .list-view.sm-flat-list .list-cell:filled:selected,
+.list-view.am-list .list-cell:filled:selected:hover, .list-view.sm-flat-list .list-cell:filled:selected:hover {
+    -fx-font-weight: normal;
+    -fx-background-color: -c-table-selected;
+    -fx-border-color: transparent transparent -c-table-divider -c-warn;
+}
+
+.list-view.am-list .placeholder .label, .list-view.sm-flat-list .placeholder .label {
+    -fx-text-fill: -c-subtle;
+    -fx-text-alignment: center;
+}

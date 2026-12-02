@@ -2,6 +2,7 @@ package de.mephisto.vpin.commons.fx.widgets;
 
 import de.mephisto.vpin.commons.fx.LoadingOverlayController;
 import de.mephisto.vpin.commons.fx.ServerFX;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.ScoreGraphUtil;
 import de.mephisto.vpin.restclient.assets.AssetRepresentation;
 import de.mephisto.vpin.restclient.assets.AssetType;
@@ -15,7 +16,6 @@ import eu.hansolo.tilesfx.TileBuilder;
 import eu.hansolo.tilesfx.events.TileEvt;
 import eu.hansolo.tilesfx.tools.Rank;
 import eu.hansolo.tilesfx.tools.Ranking;
-import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
@@ -44,7 +44,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import java.util.ResourceBundle;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
@@ -81,6 +80,9 @@ public class WidgetCompetitionController extends WidgetController implements Ini
   private Parent loadingOverlay;
 
   private WidgetCompetitionSummaryController summaryWidgetController;
+
+  /** FX thread only */
+  private int refreshRequest = 0;
 
   public WidgetCompetitionController() {
   }
@@ -159,9 +161,47 @@ public class WidgetCompetitionController extends WidgetController implements Ini
     }
   }
 
-  private void setCompetition(CompetitionRepresentation competition) {
+  /**
+   * The competition data that requires server requests, loaded off the FX thread.
+   */
+  private record CompetitionData(ScoreListRepresentation scoreList, ScoreRepresentation leader, Image leaderAvatar) {
+  }
+
+  private static CompetitionData loadData(CompetitionRepresentation competition) {
+    if (competition == null || !competition.isActive()) {
+      return new CompetitionData(null, null, null);
+    }
+    ScoreListRepresentation scoreList = ServerFX.client.getCompetitionService().getCompetitionScoreList(competition.getId());
+
+    //the current standings: only the scores made during the competition, the same the winner is determined from
+    ScoreRepresentation leader = null;
+    Image leaderAvatar = null;
+    ScoreSummaryRepresentation standings = ServerFX.client.getCompetitionService().getCompetitionScore(competition.getId());
+    if (standings != null && standings.getScores() != null && !standings.getScores().isEmpty()) {
+      leader = standings.getScores().getFirst();
+      if (leader.getPlayer() != null) {
+        String avatarUrl = leader.getPlayer().getAvatarUrl();
+        if (!StringUtils.isEmpty(avatarUrl)) {
+          InputStream cachedUrlImage = ServerFX.client.getCachedUrlImage(avatarUrl);
+          if (cachedUrlImage == null) {
+            cachedUrlImage = ServerFX.class.getResourceAsStream("avatar-blank.png");
+          }
+          leaderAvatar = new Image(cachedUrlImage);
+        }
+        else if (leader.getPlayer().getAvatar() != null) {
+          AssetRepresentation avatar = leader.getPlayer().getAvatar();
+          InputStream asset = ServerFX.client.getAssetService().getAsset(AssetType.AVATAR, avatar.getUuid());
+          if (asset != null) {
+            leaderAvatar = new Image(asset);
+          }
+        }
+      }
+    }
+    return new CompetitionData(scoreList, leader, leaderAvatar);
+  }
+
+  private void setCompetition(CompetitionRepresentation competition, CompetitionData data) {
     summaryWidgetController.setCompetition(competitionType, competition);
-    root.setVisible(competition != null);
 
     if (competition != null) {
       LocalDate end = LocalDate.ofInstant(competition.getEndDate(), ZoneId.systemDefault());
@@ -191,70 +231,61 @@ public class WidgetCompetitionController extends WidgetController implements Ini
         countdownTile.setText(Messages.get("widgets.widget_competition.competition_end", DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(competition.getEndDate().atZone(ZoneId.systemDefault()))));
       }
 
-      if (competition.isActive()) {
-        ScoreListRepresentation competitionScores = ServerFX.client.getCompetitionService().getCompetitionScoreList(competition.getId());
-        if (!competitionScores.getScores().isEmpty()) {
-          if (highscoresGraphTile != null) {
-            statsWidget.getChildren().remove(highscoresGraphTile);
-          }
-
-          highscoresGraphTile = ScoreGraphUtil.createGraph(competitionScores);
-          statsWidget.getChildren().add(highscoresGraphTile);
+      ScoreListRepresentation competitionScores = data.scoreList();
+      if (competitionScores != null && !competitionScores.getScores().isEmpty()) {
+        if (highscoresGraphTile != null) {
+          statsWidget.getChildren().remove(highscoresGraphTile);
         }
 
-        if (competitionScores.getLatestScore() != null) {
-          ScoreSummaryRepresentation latestScore = competitionScores.getLatestScore();
-          List<ScoreRepresentation> scores = latestScore.getScores();
-          if (!scores.isEmpty()) {
-            ScoreRepresentation currentScore = scores.getFirst();
-            Platform.runLater(() -> {
-              turnoverTile.setTitle(Messages.get("widgets.widget_competition.first_place"));
-              turnoverTile.setValue(currentScore.getScore());
+        highscoresGraphTile = ScoreGraphUtil.createGraph(competitionScores);
+        statsWidget.getChildren().add(highscoresGraphTile);
+      }
 
-              if (currentScore.getPlayer() != null) {
-                turnoverTile.setText(currentScore.getPlayer().getName());
-                String avatarUrl = currentScore.getPlayer().getAvatarUrl();
-                if (!StringUtils.isEmpty(avatarUrl)) {
-                  InputStream cachedUrlImage = ServerFX.client.getCachedUrlImage(avatarUrl);
-                  if (cachedUrlImage == null) {
-                    cachedUrlImage = ServerFX.class.getResourceAsStream("avatar-blank.png");
-                  }
-                  Image image = new Image(cachedUrlImage);
-                  turnoverTile.setImage(image);
-                }
-                else if (currentScore.getPlayer().getAvatar() != null) {
-                  AssetRepresentation avatar = currentScore.getPlayer().getAvatar();
-                  turnoverTile.setImage(new Image(ServerFX.client.getAssetService().getAsset(AssetType.AVATAR, avatar.getUuid())));
-                }
-              }
-              else {
-                turnoverTile.setText(currentScore.getPlayerInitials());
-              }
-            });
+      ScoreRepresentation currentScore = data.leader();
+      if (currentScore != null) {
+        turnoverTile.setTitle(Messages.get("widgets.widget_competition.first_place"));
+        turnoverTile.setValue(currentScore.getScore());
+
+        if (currentScore.getPlayer() != null) {
+          turnoverTile.setText(currentScore.getPlayer().getName());
+          if (data.leaderAvatar() != null) {
+            turnoverTile.setImage(data.leaderAvatar());
           }
+        }
+        else {
+          turnoverTile.setText(currentScore.getPlayerInitials());
         }
       }
     }
-
   }
 
+  /**
+   * Shows the competition, or the "no competition" title with the empty summary panel for null.
+   */
   public void refresh(CompetitionRepresentation competition) {
-    if (!viewStack.getChildren().contains(loadingOverlay)) {
+    if (loadingOverlay != null && !viewStack.getChildren().contains(loadingOverlay)) {
       viewStack.getChildren().add(loadingOverlay);
     }
-    new Thread(() -> {
-      Platform.runLater(() -> {
-        setCompetition(competition);
-        root.setVisible(true);
-        if (competition != null) {
-          titleLabel.setText(Messages.get("widgets.widget_competition.offline", competition.getName()));
-        }
-        else {
-          titleLabel.setText(Messages.get("widgets.widget_competition.no_offline_competition_found"));
-        }
-        viewStack.getChildren().remove(loadingOverlay);
-      });
-    }).start();
+    int request = ++refreshRequest;
+    JFXFuture.supplyAsync(() -> loadData(competition))
+        .thenAcceptLater(data -> {
+          if (request != refreshRequest) {
+            return; //outdated
+          }
+          setCompetition(competition, data);
+          root.setVisible(true);
+          if (competition != null) {
+            titleLabel.setText(Messages.get("widgets.widget_competition.offline", competition.getName()));
+          }
+          else {
+            titleLabel.setText(Messages.get("widgets.widget_competition.no_offline_competition_found"));
+          }
+          viewStack.getChildren().remove(loadingOverlay);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to load competition widget: {}", e.getMessage());
+          viewStack.getChildren().remove(loadingOverlay);
+        });
   }
 
   public void setCompetitionType(CompetitionType competitionType) {

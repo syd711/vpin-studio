@@ -101,7 +101,7 @@ public class DMDDeviceIniServiceTest {
   }
 
   @Test
-  void getStoreName_dotsReplacedWithSpaces() {
+  void getStoreName_keepsDots() {
     Game game = mock(Game.class);
     when(game.getRomAlias()).thenReturn(null);
     when(game.getRom()).thenReturn("rom.with.dots");
@@ -109,7 +109,7 @@ public class DMDDeviceIniServiceTest {
 
     String result = dmdDeviceIniService.getStoreName(game);
 
-    assertThat(result).isEqualTo("rom with dots");
+    assertThat(result).isEqualTo("rom.with.dots");
   }
 
   @Test

@@ -40,6 +40,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -82,8 +83,8 @@ public class AssetService {
         }
 
         if (target.exists()) {
-          BufferedImage bufferedImage = ImageUtil.loadImage(target);
-          return ImageUtil.toBytes(bufferedImage);
+          // served as stored: decoding and re-encoding a full size backglass as PNG takes seconds
+          return Files.readAllBytes(target.toPath());
         }
       }
       else {
@@ -176,6 +177,17 @@ public class AssetService {
     if (game != null) {
       defaultPictureService.deleteDefaultPictures(game);
     }
+    return true;
+  }
+
+  /**
+   * Invalidates the media cache: the extracted default pictures and the generated competition backgrounds.
+   * Nothing is regenerated here, every consumer extracts a missing picture again when it is requested.
+   */
+  public boolean clearMediaCache() {
+    int files = defaultPictureService.deleteAllCachedPictures();
+    long competitionBackgrounds = assetRepository.deleteByAssetType(AssetType.COMPETITION.name());
+    LOG.info("Media cache cleared: {} default picture(s), {} competition background(s) deleted", files, competitionBackgrounds);
     return true;
   }
 
@@ -283,13 +295,14 @@ public class AssetService {
     Asset asset = new Asset();
     asset.setAssetType(assetType);
 
-    asset.setUuid(UUID.randomUUID().toString());
     if (id >= 0) {
       Optional<Asset> byId = assetRepository.findById(id);
       if (byId.isPresent()) {
         asset = byId.get();
       }
     }
+    // a new uuid on every change: the uuid is part of the asset URL, which is served with a long cache lifetime
+    asset.setUuid(UUID.randomUUID().toString());
     asset.setData(data);
     asset.setMimeType(mimeType);
     asset.setExternalId(externalId);

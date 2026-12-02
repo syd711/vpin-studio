@@ -12,6 +12,7 @@ import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
+import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.PackageUtil;
@@ -44,6 +45,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import de.mephisto.vpin.server.vr.VRService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
@@ -118,6 +121,10 @@ public class UniversalUploadService {
   @Autowired
   private FrontendService frontendService;
 
+  @Lazy
+  @Autowired
+  private VRService vrService;
+
   public UploadDescriptor process(@RequestBody UploadDescriptor uploadDescriptor) {
     Thread.currentThread().setName("Universal Upload Thread");
     long start = System.currentTimeMillis();
@@ -140,6 +147,14 @@ public class UniversalUploadService {
       }
 
       processGameAssets(uploadDescriptor, analysis);
+
+      // a table installed in the VPX 10.8.1 layout without its ROM gets the one of the shared VPinMAME folder
+      if (analysis.isVpxTable() && uploadDescriptor.getGameId() > 0 && !uploadDescriptor.isBackupRestoreMode()) {
+        Game game = gameService.getGame(uploadDescriptor.getGameId());
+        if (game != null) {
+          gameMediaService.completePerTableInstallation(game);
+        }
+      }
     }
     catch (Exception e) {
       LOG.error("Processing \"{}\" failed: {}", uploadDescriptor.getTempFilename(), e.getMessage(), e);
@@ -214,8 +229,8 @@ public class UniversalUploadService {
 
   private boolean isImportEnabled(UploadDescriptor uploadDescriptor, @NonNull AssetType assetType) {
     if (uploadDescriptor.isBackupRestoreMode()) {
-      BackupSettings backupSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_SETTINGS, BackupSettings.class);
-      return backupSettings.isAssetEnabled(assetType);
+      BackupSettings restoreSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
+      return restoreSettings.isAssetEnabled(assetType);
     }
     return true;
   }
@@ -394,6 +409,11 @@ public class UniversalUploadService {
     String fileName = FilenameUtils.getBaseName(game.getGameFileName()) + "." + assetType.getExtension();
     File gameAssetFile = new File(game.getGameFile().getParentFile(), fileName);
 
+    if (AssetType.INI.equals(assetType)) {
+      //while the VR ini is swapped in, an uploaded desktop ini would end up as the VR ini
+      vrService.restoreTableIni(game);
+    }
+
     boolean isBackglass = false;
     if (AssetType.DIRECTB2S.equals(assetType) && game.getEmulator().isZenEmulator()) {
       gameAssetFile = dofLinxService.getBackglassFile(game);
@@ -485,22 +505,28 @@ public class UniversalUploadService {
      * BACKUP MODE Restore
      */
     if (uploadDescriptor.isBackupRestoreMode()) {
+      BackupSettings restoreSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
       File tempFile = new File(uploadDescriptor.getTempFilename());
-      ZipFile zipFile = vpaService.createProtectedArchive(tempFile);
-      BackupMameData mameData = VpaArchiveUtil.readMameData(zipFile);
       GameEmulator gameEmulator = emulatorService.getGameEmulator(uploadDescriptor.getEmulatorId());
+      try (ZipFile zipFile = vpaService.createProtectedArchive(tempFile)) {
+        if (restoreSettings.isRegistryData()) {
+          BackupMameData mameData = VpaArchiveUtil.readMameData(zipFile);
+          if (mameData != null) {
+            vPinMameService.saveRegistryData(mameData);
+            VPinMameRomAliasService.writeAlias(gameEmulator, mameData.getRom(), mameData.getAlias());
+          }
+        }
 
-      if (mameData != null) {
-        vPinMameService.saveRegistryData(mameData);
-        VPinMameRomAliasService.writeAlias(gameEmulator, mameData.getRom(), mameData.getAlias());
-      }
-
-      String highscoreBackupZipEntry = analysis.getFileNameWithPathForExtension(HighscoreBackupService.FILE_SUFFIX);
-      Game game = gameService.getGame(uploadDescriptor.getGameId());
-      if (game != null && !StringUtils.isEmpty(highscoreBackupZipEntry)) {
-        File highscoreBackupTempFile = VpaArchiveUtil.extractFile(zipFile, highscoreBackupZipEntry);
-        uploadDescriptor.getTempFiles().add(highscoreBackupTempFile);
-        highscoreBackupService.restoreBackupFile(game, gameEmulator, highscoreBackupTempFile);
+        // the highscore backup contains the NVRAM, both options restore it
+        String highscoreBackupZipEntry = analysis.getFileNameWithPathForExtension(HighscoreBackupService.FILE_SUFFIX);
+        Game game = gameService.getGame(uploadDescriptor.getGameId());
+        if ((restoreSettings.isHighscore() || restoreSettings.isNvRam()) && game != null && !StringUtils.isEmpty(highscoreBackupZipEntry)) {
+          File highscoreBackupTempFile = VpaArchiveUtil.extractFile(zipFile, highscoreBackupZipEntry);
+          if (highscoreBackupTempFile != null) {
+            uploadDescriptor.getTempFiles().add(highscoreBackupTempFile);
+            highscoreBackupService.restoreBackupFile(game, gameEmulator, highscoreBackupTempFile);
+          }
+        }
       }
     }
 

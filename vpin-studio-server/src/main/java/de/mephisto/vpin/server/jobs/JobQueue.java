@@ -20,6 +20,7 @@ public class JobQueue implements InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(JobQueue.class);
 
   private ExecutorService executor;
+  private ExecutorService immediateExecutor;
 
   private final Queue<JobDescriptor> queue = new ConcurrentLinkedQueue<>();
 
@@ -28,7 +29,11 @@ public class JobQueue implements InitializingBean {
   }
 
   private void submitJob(JobDescriptor descriptor) {
-    Callable<JobDescriptor> exec = () -> {
+    executor.submit(createCallable(descriptor));
+  }
+
+  private Callable<JobDescriptor> createCallable(JobDescriptor descriptor) {
+    return () -> {
       Thread.currentThread().setName(descriptor.toString());
       Job job = descriptor.getJob();
       if (job == null) {
@@ -44,7 +49,11 @@ public class JobQueue implements InitializingBean {
       }
       return descriptor;
     };
-    executor.submit(exec);
+  }
+
+  public void submitImmediately(JobDescriptor descriptor) {
+    queue.offer(descriptor);
+    immediateExecutor.submit(createCallable(descriptor));
   }
 
   public void submit(JobDescriptor descriptor) {
@@ -80,6 +89,7 @@ public class JobQueue implements InitializingBean {
   @Override
   public void afterPropertiesSet() throws Exception {
     executor = Executors.newSingleThreadExecutor();
+    immediateExecutor = Executors.newCachedThreadPool();
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
   }
 }

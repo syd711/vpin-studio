@@ -10,7 +10,8 @@ public class VPXZSettings extends JsonSettings {
   private boolean vbs = true;
   private boolean pov = true;
   private boolean ini = true;
-  private boolean vpx = true;
+  private boolean directB2S = true;
+  private boolean altColor = true;
 
   private boolean isOverwriteFile = true;
   private String webserverHost;
@@ -98,12 +99,20 @@ public class VPXZSettings extends JsonSettings {
     this.ini = ini;
   }
 
-  public boolean isVpx() {
-    return vpx;
+  public boolean isDirectB2S() {
+    return directB2S;
   }
 
-  public void setVpx(boolean vpx) {
-    this.vpx = vpx;
+  public void setDirectB2S(boolean directB2S) {
+    this.directB2S = directB2S;
+  }
+
+  public boolean isAltColor() {
+    return altColor;
+  }
+
+  public void setAltColor(boolean altColor) {
+    this.altColor = altColor;
   }
 
   @Override

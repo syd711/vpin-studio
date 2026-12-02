@@ -10,7 +10,8 @@ import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import de.mephisto.vpin.ui.util.SegmentedToggles;
 import org.apache.commons.beanutils.PropertyUtils;
 
 public class LayerSubEditorPositionController {
@@ -25,7 +26,7 @@ public class LayerSubEditorPositionController {
   private Spinner<Integer> heightSpinner;
 
   @FXML
-  private HBox alignBox;
+  private VBox alignBox;
 
   @FXML
   private ToggleButton alignLeftButton;
@@ -60,6 +61,8 @@ public class LayerSubEditorPositionController {
       bindButton(alignTopButton, vgrp, prefix + "Alignment", binder, CardTemplate.TOP, false);
       bindButton(alignMiddleButton, vgrp, prefix + "Alignment", binder, CardTemplate.MIDDLE, false);
       bindButton(alignBottomButton, vgrp, prefix + "Alignment", binder, CardTemplate.BOTTOM, false);
+
+      SegmentedToggles.keepSelected(alignLeftButton, alignCenterButton, alignRightButton, alignTopButton, alignMiddleButton, alignBottomButton);
     }
   }
 
@@ -87,6 +90,10 @@ public class LayerSubEditorPositionController {
       int cardWith = binder.getWidth();
       int cardHeight = binder.getHeight();
       int size = useWidth ? cardWith: cardHeight;
+      if (size <= 0 || t1 == null) {
+        // resolution not loaded yet, the value cannot be converted
+        return;
+      }
       double val = Double.parseDouble(String.valueOf(t1)) / size;
       binder.setProperty(property, val);
     });
@@ -126,7 +133,7 @@ public class LayerSubEditorPositionController {
       IntegerSpinnerValueFactory factory = (IntegerSpinnerValueFactory) spinner.getValueFactory();
 
       double percent = (double) PropertyUtils.getProperty(cardTemplate, property);
-      int val = (int) (percent * size);
+      int val = (int) Math.round(percent * size);
 
       if (!factory.maxProperty().isBound()) {
         factory.maxProperty().set(size);
@@ -168,15 +175,18 @@ public class LayerSubEditorPositionController {
 
 
   public void unbindDragBox(PositionResizer dragBox) {
-    unbindSpinner(xSpinner);
-    unbindSpinner(ySpinner);
-    unbindSpinner(widthSpinner);
-    unbindSpinner(heightSpinner);
+    unbindSpinner(xSpinner, dragBox.xProperty());
+    unbindSpinner(ySpinner, dragBox.yProperty());
+    unbindSpinner(widthSpinner, dragBox.widthProperty());
+    unbindSpinner(heightSpinner, dragBox.heightProperty());
   }
 
-  protected static void unbindSpinner(Spinner<Integer> spinner) {
+  /**
+   * The value is bound bidirectionally, which is not released by unbind()
+   */
+  protected static void unbindSpinner(Spinner<Integer> spinner, ObjectProperty<Integer> property) {
     IntegerSpinnerValueFactory factory = (IntegerSpinnerValueFactory) spinner.getValueFactory();
-    factory.valueProperty().unbind();
+    factory.valueProperty().unbindBidirectional(property);
     factory.minProperty().unbind();
     factory.maxProperty().unbind();
   }

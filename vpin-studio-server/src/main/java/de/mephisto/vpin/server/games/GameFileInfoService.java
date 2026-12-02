@@ -49,7 +49,8 @@ public class GameFileInfoService {
     File gameFolder = game.getGameFolder();
     return switch (type) {
       case TABLE -> file(game.getGameFile(), gameFolder);
-      case DIRECTB2S -> file(game.getDirectB2SFile(), gameFolder);
+      // the backglass of a Zen game lives in the backglass folder of its emulator, not next to the table
+      case DIRECTB2S -> file(game.getDirectB2SFile(), null);
       case POV -> file(game.getPOVFile(), gameFolder);
       case DMD -> StringUtils.isEmpty(game.getDMDProjectFolder()) ? null : folder(dmdService.getDmdFolder(game), gameFolder);
       case PUPPACK -> folder(getPupPackFolder(game), getPupVideosFolder());
@@ -78,13 +79,13 @@ public class GameFileInfoService {
   @NonNull
   private File getPupPackFolder(@NonNull Game game) {
     List<String> names = new ArrayList<>();
-    for (String name : new String[]{game.getPupPackName(), game.getRomAlias(), game.getRom()}) {
+    for (String name : new String[]{game.getPupPackName(), game.getScannedPupPackName(), game.getRomAlias(), game.getRom()}) {
       if (!StringUtils.isEmpty(name)) {
         names.add(name);
       }
     }
 
-    if (folderLookupService.isPerTableFileStructure(game)) {
+    if (game.isVpxGame() && folderLookupService.isPerTableFileStructure(game)) {
       File tablePupVideos = new File(game.getGameFolder(), "pupvideos");
       File pupFolder = findFolder(tablePupVideos, names);
       if (pupFolder != null) {

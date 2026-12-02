@@ -2,30 +2,41 @@ package de.mephisto.vpin.ui.vpxz.dialogs;
 
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.vpxz.VPXZDescriptorRepresentation;
+import de.mephisto.vpin.restclient.vpxz.VPXZInstallStatus;
 import de.mephisto.vpin.ui.util.ProgressModel;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
+/**
+ * Starts the installation of a .vpxz file on the mobile device and follows the server status until it is finished,
+ * failed or cancelled. The final status is available via {@link #getFinalStatus()}.
+ */
 public class VPXZInstallationProgressModel extends ProgressModel<VPXZDescriptorRepresentation> {
   private final static Logger LOG = LoggerFactory.getLogger(VPXZInstallationProgressModel.class);
 
+  private static final long POLL_INTERVAL_MS = 600;
+  /**
+   * The server answers with a running status right away, this only guards against a server that lost the installation.
+   */
+  private static final long MAX_IDLE_MS = 10_000;
+
   private final Iterator<VPXZDescriptorRepresentation> iterator;
-  private final List<VPXZDescriptorRepresentation> fileName;
-  private AtomicBoolean cancelled = new AtomicBoolean(false);
+  private final List<VPXZDescriptorRepresentation> descriptors;
+  private final AtomicBoolean cancelled = new AtomicBoolean(false);
+  private volatile VPXZInstallStatus finalStatus;
 
   public VPXZInstallationProgressModel(String title, VPXZDescriptorRepresentation model) {
     super(title);
-    this.fileName = Arrays.asList(model);
-    this.iterator = fileName.iterator();
+    this.descriptors = List.of(model);
+    this.iterator = descriptors.iterator();
   }
 
   @Override
@@ -45,35 +56,57 @@ public class VPXZInstallationProgressModel extends ProgressModel<VPXZDescriptorR
 
   @Override
   public int getMax() {
-    return fileName.size();
+    return descriptors.size();
   }
 
   @Override
   public void processNext(ProgressResultModel progressResultModel, VPXZDescriptorRepresentation next) {
-    client.getVpxzService().install(next);
-    waitForInstallation(progressResultModel);
-  }
-
-  private void waitForInstallation(ProgressResultModel progressResultModel) {
-    if (cancelled.get()) {
-      return;
-    }
-    double progress = client.getVpxzService().getProgress();
-    Platform.runLater(() -> {
-      progressResultModel.setProgress(progress / 100);
-    });
-
     try {
-      Thread.sleep(600);
+      VPXZInstallStatus status = client.getVpxzService().install(next);
+      long idleSince = System.currentTimeMillis();
+      while (status != null && !cancelled.get() && (status.isRunning() || status.getState() == VPXZInstallStatus.State.IDLE)) {
+        double progress = status.getProgress();
+        boolean extracting = status.getState() == VPXZInstallStatus.State.EXTRACTING;
+        Platform.runLater(() -> {
+          if (extracting) {
+            progressResultModel.setIndeterminate();
+            progressResultModel.setStatusMessage(Messages.get("vpxz.vpxz.extracting_on_device", next.getFilename()));
+          }
+          else {
+            progressResultModel.setProgress(progress);
+          }
+        });
+
+        if (status.getState() != VPXZInstallStatus.State.IDLE) {
+          idleSince = System.currentTimeMillis();
+        }
+        else if (System.currentTimeMillis() - idleSince > MAX_IDLE_MS) {
+          break;
+        }
+
+        Thread.sleep(POLL_INTERVAL_MS);
+        status = client.getVpxzService().getInstallStatus();
+      }
+      finalStatus = status;
+      LOG.info("VPXZ installation finished: {}", status);
     }
     catch (InterruptedException e) {
-      //ignore
+      Thread.currentThread().interrupt();
     }
+    catch (Exception e) {
+      LOG.error("VPXZ installation failed: {}", e.getMessage(), e);
+      finalStatus = new VPXZInstallStatus(VPXZInstallStatus.State.FAILED, next.getFilename(), 0, e.getMessage());
+    }
+  }
 
-    if (progress != 1 && progress != -1) {
-      waitForInstallation(progressResultModel);
+  /**
+   * @return the last status of the installation, null if the server could not be reached
+   */
+  public VPXZInstallStatus getFinalStatus() {
+    if (cancelled.get() && (finalStatus == null || finalStatus.isRunning())) {
+      return new VPXZInstallStatus(VPXZInstallStatus.State.CANCELLED, null, 0, null);
     }
-    LOG.info("VPXZ installation finished: {}", progress);
+    return finalStatus;
   }
 
   @Override

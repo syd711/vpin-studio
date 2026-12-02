@@ -21,46 +21,36 @@
 <?import javafx.scene.control.ToggleButton?>
 <TitledPane fx:id="settingsPane" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.cards.panels.LayerEditorTitleController">
    <graphic>
-      <BorderPane prefWidth="250.0">
-         <left>
-            <Label text="%cards.template_editor_title.title_settings" />
-         </left>
-         <right>
-            <HBox alignment="CENTER_RIGHT" spacing="3.0">
-               <children>
-                  <Button fx:id="eyeBtn" mnemonicParsing="false">
-                     <font>
-                        <Font size="10.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2e-eye-outline" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%cards.template_editor_title.toggle_title_visibility" />
-                     </tooltip>
-                  </Button>
-                  <ToggleButton fx:id="lockBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onLockToggle" styleClass="custom-toggle-button-small">
-                     <font>
-                        <Font size="10.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2l-lock-open-variant-outline" iconSize="13" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%cards.template_editor_background.lock_these_properties_for_custom_templates" />
-                     </tooltip>
-                  </ToggleButton>
-               </children>
-            </HBox>
-         </right>
-      </BorderPane>
-   </graphic>
+      <HBox fx:id="layerHeader" alignment="CENTER_LEFT" spacing="10.0" styleClass="designer-layer-header">
+         <children>
+            <FontIcon iconLiteral="mdi2f-format-title" iconSize="18" styleClass="c-icon-muted" />
+            <Label fx:id="layerNameLabel" styleClass="designer-layer-name" text="%cards.designer.layer_title" />
+            <Pane HBox.hgrow="ALWAYS" />
+            <Button fx:id="eyeBtn" mnemonicParsing="false" styleClass="designer-layer-button">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2e-eye-outline" iconSize="18" styleClass="c-icon-muted" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%cards.template_editor_title.toggle_title_visibility" />
+               </tooltip>
+            </Button>
+            <ToggleButton fx:id="lockBtn" mnemonicParsing="false" onAction="#onLockToggle" styleClass="designer-layer-button">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2l-lock-open-variant-outline" iconSize="18" styleClass="c-icon-muted" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%cards.template_editor_background.lock_these_properties_for_custom_templates" />
+               </tooltip>
+            </ToggleButton>
+         </children>
+      </HBox>
+  </graphic>
    <content>
       <ScrollPane hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container" >
                <children>
-                  <Label text="%cards.template_editor_title.title" textFill="WHITE">
+                  <Label text="%cards.template_editor_title.title" styleClass="c-text-white">
                      <font>
                         <Font name="System Bold" size="14.0" />
                      </font>
@@ -73,7 +63,7 @@
                         <Insets top="6.0" />
                      </VBox.margin>
                   </TextField>
-                  <Label text="%cards.template_editor_title.title_font" textFill="WHITE">
+                  <Label text="%cards.template_editor_title.title_font" styleClass="c-text-white">
                      <font>
                         <Font name="System Bold" size="14.0" />
                      </font>
@@ -83,7 +73,7 @@
                   </Label>
                   <BorderPane>
                      <left>
-                        <Label fx:id="titleFontLabel" prefHeight="20.0" prefWidth="170.0" textFill="WHITE" BorderPane.alignment="CENTER">
+                        <Label fx:id="titleFontLabel" prefHeight="20.0" prefWidth="170.0" styleClass="sm-text" BorderPane.alignment="CENTER">
                            <font>
                               <Font size="14.0" />
                            </font>
@@ -92,20 +82,20 @@
                      <right>
                         <HBox spacing="3.0" BorderPane.alignment="CENTER">
                            <children>
-                              <Button mnemonicParsing="false" onAction="#onFontTitleSelect">
+                              <Button mnemonicParsing="false" onAction="#onFontTitleSelect" styleClass="sm-button, sm-button-icon">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
                                  <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="bi-fonts" />
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="bi-fonts" />
                                  </graphic>
                               </Button>
-                              <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontTitleApplyAll">
+                              <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontTitleApplyAll" styleClass="sm-button, sm-button-icon">
                                  <font>
                                     <Font size="14.0" />
                                  </font>
                                  <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2c-check-all" />
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-all" />
                                  </graphic>
                                  <tooltip>
                                     <Tooltip text="%cards.template_editor_scores.apply_selected_font_settings_to_all_templates" />
@@ -118,14 +108,14 @@
 
                   <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <CheckBox fx:id="titleUseDefaultColor" mnemonicParsing="false" text="%cards.template_editor_tablename.use_default_color" textFill="WHITE">
+                      <CheckBox fx:id="titleUseDefaultColor" mnemonicParsing="false" text="%cards.template_editor_tablename.use_default_color" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </CheckBox>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_title.when_checked_the_title_is_rendered_with_the" />
@@ -139,7 +129,7 @@
 
                   <VBox fx:id="titleColorBox" spacing="3.0">
                      <children>
-                        <Label text="%cards.template_editor_title.title_color" textFill="WHITE">
+                        <Label text="%cards.template_editor_title.title_color" styleClass="c-text-white">
                         <font>
                            <Font size="14.0" />
                         </font>

@@ -41,6 +41,8 @@ public class Preferences {
 
   private String backupSettings;
 
+  private String backupRestoreSettings;
+
   private String rankingPoints;
 
   private String dofSettings;
@@ -97,6 +99,36 @@ public class Preferences {
 
   private String dofTesterSettings;
 
+  private String achievementsSettings;
+
+  public String getAchievementsSettings() {
+    return achievementsSettings;
+  }
+
+  public void setAchievementsSettings(String achievementsSettings) {
+    this.achievementsSettings = achievementsSettings;
+  }
+
+  private String mcpSettings;
+
+  public String getMcpSettings() {
+    return mcpSettings;
+  }
+
+  public void setMcpSettings(String mcpSettings) {
+    this.mcpSettings = mcpSettings;
+  }
+
+  private String iScoredResetState;
+
+  public String getIScoredResetState() {
+    return iScoredResetState;
+  }
+
+  public void setIScoredResetState(String iScoredResetState) {
+    this.iScoredResetState = iScoredResetState;
+  }
+
   private String discordClientSettings;
 
   @Column(length = 1024)
@@ -124,6 +156,9 @@ public class Preferences {
 
   @Column(name = "discordBotCommandsEnabled", nullable = false, columnDefinition = "boolean default true")
   private boolean discordBotCommandsEnabled;
+
+  @Column(name = "discordBotActivityEnabled", nullable = false, columnDefinition = "boolean default true")
+  private boolean discordBotActivityEnabled = true;
 
   public String getDiscordClientSettings() {
     return discordClientSettings;
@@ -243,6 +278,14 @@ public class Preferences {
 
   public void setBackupSettings(String backupSettings) {
     this.backupSettings = backupSettings;
+  }
+
+  public String getBackupRestoreSettings() {
+    return backupRestoreSettings;
+  }
+
+  public void setBackupRestoreSettings(String backupRestoreSettings) {
+    this.backupRestoreSettings = backupRestoreSettings;
   }
 
   public String getVpuSettings() {
@@ -395,6 +438,14 @@ public class Preferences {
 
   public void setDiscordBotCommandsEnabled(boolean discordBotCommandsEnabled) {
     this.discordBotCommandsEnabled = discordBotCommandsEnabled;
+  }
+
+  public boolean isDiscordBotActivityEnabled() {
+    return discordBotActivityEnabled;
+  }
+
+  public void setDiscordBotActivityEnabled(boolean discordBotActivityEnabled) {
+    this.discordBotActivityEnabled = discordBotActivityEnabled;
   }
 
   public boolean getPinemhiAutoStartEnabled() {

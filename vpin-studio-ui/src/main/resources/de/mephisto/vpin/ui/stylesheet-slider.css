@@ -1,0 +1,41 @@
+/* sliders: dark inset track, light round thumb */
+.slider > .track {
+    -fx-background-color: -c-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 3;
+    -fx-padding: 2;
+}
+
+.slider > .thumb {
+    -fx-background-color: -c-muted;
+    -fx-background-insets: 0;
+    -fx-background-radius: 1em;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 1em;
+    -fx-padding: 7;
+}
+
+.slider:hover > .thumb,
+.slider > .thumb:pressed {
+    -fx-background-color: -c-white;
+}
+
+.slider:focused > .thumb {
+    -fx-border-color: -c-info;
+}
+
+.slider > .axis {
+    -fx-tick-label-fill: -c-subtle;
+    -fx-tick-label-font-size: 12px;
+}
+
+.slider > .axis > .axis-tick-mark,
+.slider > .axis > .axis-minor-tick-mark {
+    -fx-stroke: -c-border;
+}
+
+.slider:disabled {
+    -fx-opacity: 0.6;
+}

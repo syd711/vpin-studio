@@ -6,13 +6,17 @@ import de.mephisto.vpin.restclient.recorder.RecordingScreenOptions;
 import de.mephisto.vpin.restclient.util.Ffmpeg;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.server.system.SystemService;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.geom.AffineTransform;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,18 +38,26 @@ import java.util.List;
 public class ScreenRecorder {
   private final static Logger LOG = LoggerFactory.getLogger(ScreenRecorder.class);
 
+  private static final String FILTER_COMPLEX = "-filter_complex \"";
+  private static final String FLIP_FILTER = "hflip,vflip";
+
   @NonNull
   private final FrontendPlayerDisplay recordingScreen;
 
   @NonNull
   private final File temporaryTarget;
 
-  private SystemCommandExecutor executor;
-  private boolean cancelled = false;
+  private volatile SystemCommandExecutor executor;
+  private volatile boolean cancelled = false;
 
   public ScreenRecorder(@NonNull FrontendPlayerDisplay recordingScreen, @NonNull File temporaryTarget) {
     this.recordingScreen = recordingScreen;
     this.temporaryTarget = temporaryTarget;
+  }
+
+  @NonNull
+  public VPinScreen getScreen() {
+    return recordingScreen.getScreen();
   }
 
   public RecordingResult record(@NonNull RecordingScreenOptions options) {
@@ -68,7 +80,7 @@ public class ScreenRecorder {
 
       Rectangle captureArea = new Rectangle(x, y, width, height);
       Rectangle desktopBounds = getVirtualDesktopBounds();
-      if (!desktopBounds.contains(captureArea)) {
+      if (desktopBounds != null && !desktopBounds.contains(captureArea)) {
         String msg = String.format(
             "%s capture area (%d,%d)-(%d,%d) extends outside the desktop bounds (%d,%d)-(%d,%d). " +
                 "This usually means the screen configuration in PinUpPlayer.ini (ScreenXPos/ScreenYPos/ScreenWidth/ScreenHeight for '%s') " +
@@ -96,29 +108,34 @@ public class ScreenRecorder {
       }
 
       long duration = options.getRecordingDuration();
+      boolean openGl = options.isOpenGlCommand();
+      boolean inverted = recordingScreen.isInverted();
 
-      boolean customCommand = options.isExpertSettingsEnabled() && options.getCustomFfmpegCommand() != null;
-      String command = getDefaultCommand(options, options.isOpenGlCommand());
-      if (customCommand) {
-        command = options.getCustomFfmpegCommand();
-      }
-
-      String formattedCommand = formatCommand(command, width, height, x, y, duration);
-      if (options.isOpenGlCommand()) {
-        formattedCommand = formatOpenGlCommand(command, width, height, x, y, duration);
-      }
-
+      String customCommand = getCustomCommand(options);
+      String command = customCommand != null ? customCommand : buildDefaultCommand(getScreen(), inverted, options, openGl, options.isNvencCommand());
+      String formattedCommand = openGl ? formatOpenGlCommand(command, width, height, x, y, duration) : formatCommand(command, width, height, x, y, duration);
       executeCommand(formattedCommand, result, start);
 
-      // ddagrab (desktop duplication) can fail right away, e.g. when the output is lost to an exclusive fullscreen
-      // window or the monitor is attached to another adapter. The playfield is skipped here, because it is the screen
-      // rendered by the GL emulator itself and gdigrab would only produce a black video that replaces existing media.
-      if (options.isOpenGlCommand() && !customCommand && !cancelled && temporaryTarget.length() == 0
-          && !VPinScreen.PlayField.equals(recordingScreen.getScreen())) {
-        LOG.warn("{} produced an empty file with the desktop duplication command, retrying with gdigrab. ffmpeg error log: {}", this, result.getErrorLog());
-        String fallbackCommand = formatCommand(getDefaultCommand(options, false), width, height, x, y, duration);
-        executeCommand(fallbackCommand, result, start);
+      if (customCommand == null && !cancelled && !isValidRecording(result)) {
+        // ddagrab (desktop duplication) can fail right away, e.g. when the output is lost to an exclusive fullscreen
+        // window or the monitor is attached to another adapter. The playfield is skipped here, because it is the screen
+        // rendered by the GL emulator itself and gdigrab would only produce a black video that replaces existing media.
+        if (openGl && !VPinScreen.PlayField.equals(getScreen())) {
+          LOG.warn("{} failed with the desktop duplication command (exit code {}), retrying with gdigrab. ffmpeg error log: {}", this, result.getExitCode(), result.getErrorLog());
+          executeCommand(formatCommand(buildDefaultCommand(getScreen(), inverted, options, false, false), width, height, x, y, duration), result, start);
+        }
+        // NVENC is not available with every driver, GPU or ffmpeg build and consumer cards limit the number of
+        // parallel encoding sessions, so fall back to the software encoder.
+        else if (!openGl && options.isNvencCommand()) {
+          LOG.warn("{} failed with the NVENC encoder (exit code {}), retrying with libx264. ffmpeg error log: {}", this, result.getExitCode(), result.getErrorLog());
+          executeCommand(formatCommand(buildDefaultCommand(getScreen(), inverted, options, false, false), width, height, x, y, duration), result, start);
+        }
       }
+    }
+    catch (InterruptedException e) {
+      LOG.info("{} has been interrupted.", this);
+      Thread.currentThread().interrupt();
+      result.setErrorLog("Recording interrupted.");
     }
     catch (Exception e) {
       LOG.error("Screen recording failed: {}", e.getMessage(), e);
@@ -127,27 +144,64 @@ public class ScreenRecorder {
     return result;
   }
 
-  private Rectangle getVirtualDesktopBounds() {
-    Rectangle bounds = new Rectangle();
+  private boolean isValidRecording(@NonNull RecordingResult result) {
+    return result.getExitCode() == 0 && temporaryTarget.length() > 0;
+  }
+
+  /**
+   * The bounds of all monitors in physical pixels, the coordinate system the frontend screen settings and ffmpeg use.
+   * DXGI reports physical coordinates, Java's GraphicsDevices are DPI scaled and therefore only the fallback.
+   */
+  @Nullable
+  static Rectangle getVirtualDesktopBounds() {
+    Rectangle bounds = null;
+    for (DxgiAdapterUtil.OutputInfo output : DxgiAdapterUtil.getOutputsViaDxgi()) {
+      bounds = bounds == null ? new Rectangle(output.bounds) : bounds.union(output.bounds);
+    }
+    if (bounds != null) {
+      return bounds;
+    }
+
+    if (GraphicsEnvironment.isHeadless()) {
+      return null;
+    }
     for (GraphicsDevice screen : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
-      bounds = bounds.union(screen.getDefaultConfiguration().getBounds());
+      GraphicsConfiguration configuration = screen.getDefaultConfiguration();
+      Rectangle r = configuration.getBounds();
+      AffineTransform transform = configuration.getDefaultTransform();
+      // on Windows the origin is in device pixels while the size is in scaled user space
+      Rectangle device = new Rectangle(r.x, r.y, (int) Math.round(r.width * transform.getScaleX()), (int) Math.round(r.height * transform.getScaleY()));
+      bounds = bounds == null ? device : bounds.union(device);
     }
     return bounds;
   }
 
-  private String getDefaultCommand(RecordingScreenOptions options, boolean openGl) {
+  /**
+   * @return the user's ffmpeg command if the expert settings are enabled and a command has been entered that differs
+   * from the default, so that restoring the default keeps the automatic NVENC / desktop duplication selection.
+   */
+  @Nullable
+  static String getCustomCommand(@NonNull RecordingScreenOptions options) {
+    if (!options.isExpertSettingsEnabled()) {
+      return null;
+    }
+    String custom = StringUtils.normalizeSpace(options.getCustomFfmpegCommand());
+    if (StringUtils.isEmpty(custom) || custom.equals(StringUtils.normalizeSpace(Ffmpeg.DEFAULT_COMMAND))) {
+      return null;
+    }
+    return custom;
+  }
+
+  static String buildDefaultCommand(@Nullable VPinScreen screen, boolean inverted, @NonNull RecordingScreenOptions options, boolean openGl, boolean nvenc) {
     String command;
     if (openGl) {
       command = Ffmpeg.OPEN_GL_COMMAND;
     }
-    else if (options.isNvencCommand()) {
+    else if (nvenc) {
       command = Ffmpeg.DEFAULT_COMMAND_NVENC;
     }
     else {
       command = Ffmpeg.DEFAULT_COMMAND;
-    }
-    if (VPinScreen.PlayField.equals(recordingScreen.getScreen()) && recordingScreen.isInverted()) {
-      command = command + " -vf \"transpose=2,transpose=2\"";
     }
 
     if (options.isFps60()) {
@@ -156,21 +210,42 @@ public class ScreenRecorder {
       command = command.replace("-r 30", "-r 60");
     }
 
-    if (VPinScreen.PlayField.equals(recordingScreen.getScreen()) && options.isRotated()) {
-      command = command.replace("ffmpeg.exe", "ffmpeg.exe -display_rotation 180");
+    // an inverted playfield and the user's rotation option both turn the video by 180 degrees
+    boolean playfield = VPinScreen.PlayField.equals(screen);
+    if (playfield && (inverted ^ options.isRotated())) {
+      command = addFlipFilter(command);
     }
-
     return command;
   }
 
-  private String formatCommand(String cmd, int width, int height, int x, int y, long duration) {
+  /**
+   * Rotates the video by 180 degrees. ffmpeg refuses -vf next to -filter_complex for the same stream,
+   * so commands with a filter graph get the filter appended to that graph.
+   */
+  static String addFlipFilter(@NonNull String command) {
+    int filterStart = command.indexOf(FILTER_COMPLEX);
+    if (filterStart >= 0) {
+      int filterEnd = command.indexOf('"', filterStart + FILTER_COMPLEX.length());
+      if (filterEnd > 0) {
+        return command.substring(0, filterEnd) + "," + FLIP_FILTER + command.substring(filterEnd);
+      }
+    }
+    return command + " -vf " + FLIP_FILTER;
+  }
+
+  static String formatCommand(String cmd, int width, int height, int x, int y, long duration) {
+    return applyPlaceholders(cmd, width, height, x, y, duration, 0, 0);
+  }
+
+  static String applyPlaceholders(String cmd, int width, int height, int x, int y, long duration, int adapterIdx, int outputIdx) {
     String command = cmd;
+    command = command.replace("[output_idx]", String.valueOf(outputIdx));
     command = command.replace("[x]", String.valueOf(x));
     command = command.replace("[y]", String.valueOf(y));
     command = command.replace("[duration]", String.valueOf(duration));
     command = command.replace("[width]", String.valueOf(width));
     command = command.replace("[height]", String.valueOf(height));
-    command = command.replace("[adapter_idx]", "0");
+    command = command.replace("[adapter_idx]", String.valueOf(adapterIdx));
     return command;
   }
 
@@ -188,7 +263,7 @@ public class ScreenRecorder {
       relY = y - output.bounds.y;
       LOG.info("{} resolved DXGI output {}", this, output);
     }
-    else if (cmd.contains("[output_idx]")) {
+    else if (cmd.contains("[output_idx]") && !GraphicsEnvironment.isHeadless()) {
       GraphicsDevice[] screens = GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
       for (int i = 0; i < screens.length; i++) {
         Rectangle bounds = screens[i].getDefaultConfiguration().getBounds();
@@ -200,21 +275,24 @@ public class ScreenRecorder {
         }
       }
     }
+    return applyPlaceholders(cmd, width, height, relX, relY, duration, adapterIdx, outputIdx);
+  }
 
-    String command = cmd;
-    command = command.replace("[output_idx]", String.valueOf(outputIdx));
-    command = command.replace("[x]", String.valueOf(relX));
-    command = command.replace("[y]", String.valueOf(relY));
-    command = command.replace("[duration]", String.valueOf(duration));
-    command = command.replace("[width]", String.valueOf(width));
-    command = command.replace("[height]", String.valueOf(height));
-    command = command.replace("[adapter_idx]", String.valueOf(adapterIdx));
-    return command;
+  /**
+   * Splits the command into arguments. Arguments are split at whitespace only (quotes are passed on as they are),
+   * which works because the command is executed through cmd.exe that re-joins the arguments.
+   */
+  static List<String> toCommandList(@NonNull String command, @NonNull File target) {
+    List<String> commandList = new ArrayList<>(Arrays.asList(command.trim().split("\\s+")));
+    commandList.add("\"" + target.getAbsolutePath() + "\"");
+    return commandList;
   }
 
   private void executeCommand(@NonNull String command, @NonNull RecordingResult result, long start) throws Exception {
-    List<String> commandList = new ArrayList<>(Arrays.asList(command.split(" ")));
-    commandList.add("\"" + temporaryTarget.getAbsolutePath() + "\"");
+    if (cancelled) {
+      return;
+    }
+    List<String> commandList = toCommandList(command, temporaryTarget);
 
     File resources = new File(SystemService.RESOURCES);
     if (!resources.exists()) {
@@ -222,22 +300,27 @@ public class ScreenRecorder {
     }
 
     result.setCommand(String.join(" ", commandList));
-    executor = new SystemCommandExecutor(commandList);
-//    executor.enableLogging(true);
-    executor.setDir(resources);
-    executor.executeCommand();
+    SystemCommandExecutor commandExecutor = new SystemCommandExecutor(commandList);
+    commandExecutor.setDir(resources);
+    executor = commandExecutor;
+    // the recorder may have been cancelled while the executor was created
+    if (cancelled) {
+      return;
+    }
+    int exitCode = commandExecutor.executeCommand();
 
-    String err = executor.getStandardErrorFromCommand().toString();
-    String info = executor.getStandardOutputFromCommand().toString();
-    result.setErrorLog(err);
-    result.setInfoLog(info);
+    result.setExitCode(exitCode);
+    result.setErrorLog(commandExecutor.getStandardErrorFromCommand().toString());
+    result.setInfoLog(commandExecutor.getStandardOutputFromCommand().toString());
     result.setDuration(System.currentTimeMillis() - start);
   }
 
   private void stop() {
     try {
-      if (executor != null) {
-        executor.killProcess();
+      SystemCommandExecutor commandExecutor = executor;
+      if (commandExecutor != null) {
+        // kills cmd.exe and the ffmpeg process started by it
+        commandExecutor.killProcess();
       }
     }
     catch (Exception e) {
@@ -245,13 +328,35 @@ public class ScreenRecorder {
     }
   }
 
+  /**
+   * Stops the recording and deletes the partially generated temporary file.
+   */
   public void cancel() {
     this.cancelled = true;
     stop();
-    if (temporaryTarget.exists()) {
-      temporaryTarget.delete();
+    if (temporaryTarget.exists() && !deleteWithRetry(temporaryTarget)) {
+      LOG.warn("Failed to delete temporary recording file {}", temporaryTarget.getAbsolutePath());
     }
     LOG.info("Finished cancellation of {}", this);
+  }
+
+  /**
+   * The killed ffmpeg process may still hold the file for a moment.
+   */
+  private static boolean deleteWithRetry(File file) {
+    for (int i = 0; i < 10; i++) {
+      if (file.delete() || !file.exists()) {
+        return true;
+      }
+      try {
+        Thread.sleep(200);
+      }
+      catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return false;
+      }
+    }
+    return false;
   }
 
   @Override

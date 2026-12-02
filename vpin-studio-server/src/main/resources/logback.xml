@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
     <appender name="rollingFile" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>./vpin-studio-server.log</file>
+        <file>./logs/vpin-studio-server.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <FileNamePattern>./vpin-studio-server.%d{yyyy-MM-dd}.log</FileNamePattern>
+            <FileNamePattern>./logs/vpin-studio-server.%d{yyyy-MM-dd}.log</FileNamePattern>
             <MaxHistory>2</MaxHistory>
         </rollingPolicy>
         <encoder>

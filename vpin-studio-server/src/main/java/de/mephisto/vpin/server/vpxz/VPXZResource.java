@@ -3,7 +3,10 @@ package de.mephisto.vpin.server.vpxz;
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.restclient.games.descriptors.VPXZExportDescriptor;
 import de.mephisto.vpin.restclient.vpxz.VPXZDescriptorRepresentation;
-import de.mephisto.vpin.restclient.vpxz.VPXZPackageInfo;
+import de.mephisto.vpin.restclient.util.FileUtils;
+import de.mephisto.vpin.restclient.vpxz.VPXZInstallStatus;
+import de.mephisto.vpin.restclient.vpxz.VPXZType;
+import de.mephisto.vpin.restclient.vpxz.VpxzArchiveUtil;
 import de.mephisto.vpin.restclient.vpxz.VPXZSourceRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobDescriptorFactory;
@@ -12,6 +15,10 @@ import de.mephisto.vpin.restclient.vpxz.models.Version;
 import de.mephisto.vpin.server.util.UploadUtil;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -42,13 +49,10 @@ public class VPXZResource {
   private VPXZService vpxzService;
 
   @PostMapping("/create")
-  public Boolean createVPXZ(@RequestBody VPXZExportDescriptor descriptor) {
-    //this triggers the jobs creation and can include hundrets of new jobs, so run async
-    new Thread(() -> {
-      Thread.currentThread().setName("VPXZ Runner for source " + descriptor.getSourceId());
-      vpxzService.createVpxz(descriptor);
-    }).start();
-    return true;
+  public JobDescriptor createVPXZ(@RequestBody VPXZExportDescriptor descriptor) {
+    // only offers a single job, the locale must be resolved on the request thread
+    String error = vpxzService.createVpxz(descriptor, ServerMessages.requestLocale());
+    return JobDescriptorFactory.error(error);
   }
 
   @GetMapping("/vpxfiles/{forceReload}")
@@ -72,8 +76,10 @@ public class VPXZResource {
   }
 
   @PostMapping("/device/install")
-  public String install(@RequestBody VPXZDescriptor descriptor) {
-    return vpxzService.install(descriptor);
+  public VPXZInstallStatus install(@RequestBody VPXZDescriptorRepresentation descriptor) {
+    // the file is resolved by source and name, the absolute path sent by the client is not trusted
+    long sourceId = descriptor.getSource() != null ? descriptor.getSource().getId() : -1;
+    return vpxzService.install(sourceId, descriptor.getFilename(), ServerMessages.requestLocale());
   }
 
   @GetMapping("/device/cancelinstall")
@@ -81,9 +87,9 @@ public class VPXZResource {
     return vpxzService.cancelInstall();
   }
 
-  @GetMapping("/device/progressinstall")
-  public double progressInstall() {
-    return vpxzService.progressInstall();
+  @GetMapping("/device/installstatus")
+  public VPXZInstallStatus getInstallStatus() {
+    return vpxzService.getInstallStatus();
   }
 
   @GetMapping()
@@ -98,7 +104,7 @@ public class VPXZResource {
     return toRepresentation(descriptors);
   }
 
-@NonNull
+  @NonNull
   private List<VPXZDescriptorRepresentation> toRepresentation(List<VPXZDescriptor> descriptors) {
     List<VPXZDescriptorRepresentation> result = new ArrayList<>();
     for (VPXZDescriptor VPXZDescriptor : descriptors) {
@@ -133,7 +139,6 @@ public class VPXZResource {
   @GetMapping("/invalidate")
   public boolean invalidateCache() {
     vpxzService.invalidateCache();
-    getVPXZFiles();
     return true;
   }
 
@@ -141,23 +146,26 @@ public class VPXZResource {
   public void downloadVPXZFile(@PathVariable("sourceId") long sourceId,
                                @PathVariable("filename") String fn,
                                HttpServletResponse response) {
-    InputStream in = null;
-    OutputStream out = null;
+    // the client URL-encodes the name before the URI template encodes it again, so it is decoded twice
     String filename = URLDecoder.decode(fn, StandardCharsets.UTF_8);
+    VPXZDescriptor descriptor = vpxzService.getVPXZDescriptor(sourceId, filename);
+    VPXZSourceAdapter sourceAdapter = vpxzService.getVPXMobileSourceAdapter(sourceId);
+    if (descriptor == null || sourceAdapter == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, ServerMessages.msg("vpxz.error.not_found", filename));
+    }
 
-    try {
-      VPXZDescriptor VPXZDescriptor = vpxzService.getVPXZDescriptors(sourceId, filename);
-      VPXZSourceAdapter sourceAdapter = vpxzService.getVPXMobileSourceAdapter(sourceId);
+    File file = sourceAdapter.getFile(descriptor.getFilename());
+    if (file != null && file.isFile()) {
+      response.setContentLengthLong(file.length());
+    }
+    response.setHeader("Content-Disposition", ContentDisposition.attachment().filename(descriptor.getFilename(), StandardCharsets.UTF_8).build().toString());
 
-      in = sourceAdapter.getVPXMobileInputStream(VPXZDescriptor);
-      out = response.getOutputStream();
+    // a download does not change the folder, so the cache stays valid
+    try (InputStream in = sourceAdapter.getVPXMobileInputStream(descriptor)) {
+      OutputStream out = response.getOutputStream();
       IOUtils.copy(in, out);
       response.flushBuffer();
-      in.close();
-      out.close();
-
-      LOG.info("Finished download of \"{}\"", VPXZDescriptor.getTableDetails().getGameDisplayName());
-      invalidateCache();
+      LOG.info("Finished download of \"{}\"", descriptor.getFilename());
     }
     catch (IOException ex) {
       LOG.info("Error writing archive to output stream. Filename was '{}'", filename, ex);
@@ -168,22 +176,55 @@ public class VPXZResource {
   @PostMapping("/upload")
   public JobDescriptor uploadArchive(@RequestParam(value = "file", required = false) MultipartFile file,
                                      @RequestParam("objectId") Integer repositoryId) {
+    File out = null;
     try {
       if (file == null) {
         LOG.error("VPXZ upload request did not contain a file object.");
-        return null;
+        return JobDescriptorFactory.error(ServerMessages.msg("vpxz.error.upload_failed", "no file"));
       }
+      // only the name, a client could send a path
+      String filename = FilenameUtils.getName(file.getOriginalFilename());
+      if (StringUtils.isEmpty(filename) || !VPXZType.VPXZ.name().equalsIgnoreCase(FilenameUtils.getExtension(filename))) {
+        return JobDescriptorFactory.error(ServerMessages.msg("vpxz.error.invalid_file"));
+      }
+
       VPXZSourceAdapter sourceAdapter = vpxzService.getVPXMobileSourceAdapter(repositoryId);
-      File out = new File(sourceAdapter.getVPXZSource().getLocation(), file.getOriginalFilename());
-      if (UploadUtil.upload(file, out)) {
-        vpxzService.invalidateCache();
+      if (sourceAdapter == null) {
+        return JobDescriptorFactory.error(ServerMessages.msg("vpxz.error.upload_failed", "unknown repository " + repositoryId));
       }
+      File folder = new File(sourceAdapter.getVPXZSource().getLocation());
+      if (!folder.isDirectory()) {
+        return JobDescriptorFactory.error(ServerMessages.msg("vpxz.error.folder_missing", folder.getAbsolutePath()));
+      }
+
+      // an existing file is never overwritten by an upload
+      out = FileUtils.uniqueFile(new File(folder, filename));
+      if (!UploadUtil.upload(file, out)) {
+        return JobDescriptorFactory.error(ServerMessages.msg("vpxz.error.upload_failed", filename));
+      }
+
+      VpxzArchiveUtil.ArchiveInfo info = VpxzArchiveUtil.readArchiveInfo(out);
+      if (info.tableDetails() == null) {
+        LOG.warn("Uploaded file {} is not a valid .vpxz file, deleting it.", out.getAbsolutePath());
+        deleteUpload(out);
+        return JobDescriptorFactory.error(ServerMessages.msg("vpxz.error.invalid_vpxz", filename));
+      }
+      sourceAdapter.refresh(out.getName());
     }
     catch (Exception e) {
       LOG.error("VPXZ upload failed: {}", e.getMessage(), e);
+      if (out != null) {
+        deleteUpload(out);
+      }
       return JobDescriptorFactory.error(ServerMessages.msg("vpxz.error.upload_failed", e.getMessage()));
     }
     return JobDescriptorFactory.error(null);
+  }
+
+  private static void deleteUpload(File out) {
+    if (out.exists() && !out.delete()) {
+      LOG.error("Failed to delete invalid upload {}", out.getAbsolutePath());
+    }
   }
 
   @PostMapping("/save")
@@ -217,7 +258,6 @@ public class VPXZResource {
     representation.setAbsoluteFileName(descriptor.getAbsoluteFileName());
     representation.setArchiveType(FilenameUtils.getExtension(descriptor.getFilename()));
 
-    VPXZPackageInfo packageInfo = descriptor.getPackageInfo();
     representation.setPackageInfo(descriptor.getPackageInfo());
     representation.setSource(source);
     return representation;

@@ -1,5 +1,7 @@
 package de.mephisto.vpin.restclient.vpxz.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.Objects;
 
 /**
@@ -41,6 +43,29 @@ public class Table {
 
   public void setPath(String path) {
     this.path = path;
+  }
+
+  /**
+   * @return the folder of the table relative to the tables folder of the device, e.g. "exampleTable",
+   * null when the table file is located directly in the tables folder
+   */
+  @JsonIgnore
+  public String getFolder() {
+    if (path == null) {
+      return null;
+    }
+    String p = path.replace("\\", "/");
+    int index = p.lastIndexOf('/');
+    return index > 0 ? p.substring(0, index) : null;
+  }
+
+  /**
+   * @return what has to be deleted to remove the table from the device: its folder, or the table file itself
+   */
+  @JsonIgnore
+  public String getDeletePath() {
+    String folder = getFolder();
+    return folder != null ? folder : path;
   }
 
   public long getCreatedAt() {

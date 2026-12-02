@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.cards.panels;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.ConfirmationResult;
 import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.fx.cards.*;
@@ -26,7 +27,6 @@ import de.mephisto.vpin.ui.cards.DesignerGeneratorProgressModel;
 import de.mephisto.vpin.ui.cards.HighscoreCardsController;
 import de.mephisto.vpin.ui.cards.TemplateAssigmentProgressModel;
 import de.mephisto.vpin.ui.events.EventManager;
-import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.util.*;
 import javafx.application.Platform;
@@ -44,7 +44,7 @@ import javafx.scene.image.Image;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.*;
 import javafx.scene.media.Media;
-import javafx.scene.paint.Paint;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
@@ -63,11 +63,14 @@ import java.util.stream.Collectors;
 import static de.mephisto.vpin.ui.Studio.*;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
-public class TemplateEditorController implements Initializable, MediaPlayerListener, StudioEventListener {
+public class TemplateEditorController implements Initializable, MediaPlayerListener {
   private final static Logger LOG = LoggerFactory.getLogger(TemplateEditorController.class);
 
   @FXML
   private TabPane tabPane;
+
+  @FXML
+  private ToolBar toolbar;
 
   @FXML
   private Tab highscoreCardsTab;
@@ -100,9 +103,7 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
   private Button stopBtn;
 
   @FXML
-  private Button assetDeleteBtn;
-  @FXML
-  private Button assetViewBtn;
+  private Button dataManagerBtn;
   @FXML
   private Button assetManagerBtn;
 
@@ -175,8 +176,6 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
   @FXML
   private Pane nagBar;
 
-  @FXML
-  private BorderPane mediaPane;
 
 
   /**
@@ -196,8 +195,18 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
   private double previewWidth = -1;
   private double previewHeight = -1;
 
-  private Optional<GameRepresentation> gameRepresentation;
+  private Optional<GameRepresentation> gameRepresentation = Optional.empty();
   private TemplateComboChangeListener templateComboChangeListener;
+
+  /**
+   * A template selected before the card resolution was known, it is loaded once the resolution is there
+   */
+  private CardTemplate pendingTemplate;
+
+  /**
+   * Incremented with every preview request, so that a slow response for a previous table is ignored
+   */
+  private int previewRequestId = 0;
 
 
   @FXML
@@ -216,63 +225,9 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
 
 
   @FXML
-  private void onAssetDelete(ActionEvent e) {
+  private void onDataManager() {
     if (gameRepresentation.isPresent()) {
-      GameRepresentation game = gameRepresentation.get();
-
-      Stage stage = (Stage) ((Labeled) e.getSource()).getScene().getWindow();
-      FrontendMediaRepresentation frontendMedia = client.getFrontendService().getFrontendMedia(this.gameRepresentation.get().getId());
-      FrontendMediaItemRepresentation defaultMediaItem = null;
-      VPinScreen screen = VPinScreen.Wheel;
-      if (getDesignMode().equals(DesignMode.wheel)) {
-        defaultMediaItem = frontendMedia.getDefaultMediaItem(VPinScreen.Wheel);
-      }
-      else if (getDesignMode().equals(DesignMode.highscoreCard)) {
-        CardSettings cardSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.HIGHSCORE_CARD_SETTINGS, CardSettings.class);
-        String popperScreen = cardSettings.getPopperScreen();
-        screen = StringUtils.isNotEmpty(popperScreen) ? VPinScreen.valueOfScreen(popperScreen) : null;
-        if (screen != null) {
-          defaultMediaItem = frontendMedia.getDefaultMediaItem(screen);
-        }
-      }
-
-      if (defaultMediaItem != null) {
-        Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("msg.delete", defaultMediaItem.getName()), Messages.get("dialog.the_selected_media_will_be_deleted"), null, Messages.get("common.delete"));
-        if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-
-          client.getGameMediaService().deleteMedia(game.getId(), false, screen, defaultMediaItem.getName());
-
-          Platform.runLater(() -> {
-            EventManager.getInstance().notifyTableChange(game.getId(), null);
-            Platform.runLater(() -> {
-              refreshDefaultAssetPreview();
-              refreshPreview(gameRepresentation);
-            });
-          });
-        }
-      }
-    }
-  }
-
-  @FXML
-  private void onAssetPreview() {
-    if (gameRepresentation.isPresent()) {
-      FrontendMediaRepresentation frontendMedia = client.getFrontendService().getFrontendMedia(this.gameRepresentation.get().getId());
-      if (frontendMedia != null) {
-        if (getDesignMode().equals(DesignMode.wheel)) {
-          FrontendMediaItemRepresentation defaultMediaItem = frontendMedia.getDefaultMediaItem(VPinScreen.Wheel);
-          TableDialogs.openMediaDialog(stage, defaultMediaItem);
-        }
-        else if (getDesignMode().equals(DesignMode.highscoreCard)) {
-          CardSettings cardSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.HIGHSCORE_CARD_SETTINGS, CardSettings.class);
-          String popperScreen = cardSettings.getPopperScreen();
-          VPinScreen screen = StringUtils.isNotEmpty(popperScreen) ? VPinScreen.valueOfScreen(popperScreen) : null;
-          if (screen != null) {
-            FrontendMediaItemRepresentation defaultMediaItem = frontendMedia.getDefaultMediaItem(screen);
-            TableDialogs.openMediaDialog(stage, defaultMediaItem);
-          }
-        }
-      }
+      TableDialogs.openTableDataDialog(null, gameRepresentation.get());
     }
   }
 
@@ -284,7 +239,9 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       WidgetFactory.showAlert(stage, Messages.get("dialog.no_target_screen_selected"), Messages.get("dialog.select_a_target_screen_in_the_preferences"));
     }
     else {
-      ProgressDialog.createProgressDialog(new DesignerGeneratorProgressModel(client, Messages.get("cards.template_editor.generating_media"), getSelectedTemplateType()));
+      // the tables shown in the designer, i.e. of the selected emulator
+      List<GameRepresentation> games = highscoreCardsController.getData();
+      ProgressDialog.createProgressDialog(new DesignerGeneratorProgressModel(client, Messages.get("cards.template_editor.generating_media"), games, getSelectedTemplateType()));
     }
   }
 
@@ -300,6 +257,7 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
         break;
       case INSTRUCTIONS_CARD:
         screen = VPinScreen.GameHelp;
+        break;
       case WHEEL:
         screen = VPinScreen.Wheel;
         break;
@@ -324,9 +282,11 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
     }
   }
 
-  //TODO should duplicate check be done on all templates accross templateType like here, or only on templates of same type ?
+  /**
+   * Template names must be unique within a template type (the tabs)
+   */
   public boolean checkDuplicate(String s) {
-    List<CardTemplate> items = client.getHighscoreCardTemplatesClient().getTemplates();
+    List<CardTemplate> items = client.getHighscoreCardTemplatesClient().getTemplates(getSelectedTemplateType());
     Optional<CardTemplate> duplicate = items.stream().filter(t -> t.getName().equals(s)).findFirst();
     if (duplicate.isPresent()) {
       WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.a_template_with_the_name_already_exist", String.valueOf(s)));
@@ -383,11 +343,22 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
     String s = WidgetFactory.showInputDialog(stage, Messages.get("dialog.new_template"), Messages.get("dialog.enter_template_name"), Messages.get("dialog.enter_a_meaningful_name_that_describes_the"), Messages.get("msg.the_values_of_the_selected_template_will", template.getName()), gameName);
     if (!StringUtils.isEmpty(s) && !checkDuplicate(s)) {
-      template.setName(s);
-      template.setParentId(null);
-      template.setId(null);
-      JFXFuture.supplyAsync(() -> client.getHighscoreCardTemplatesClient().save(template))
-          .thenAcceptLater(newTemplate -> doOnCreate(newTemplate))
+      // never change the edited template: a pending save of it would create the new template a second time
+      CardTemplate newTemplate;
+      try {
+        newTemplate = CardTemplate.fromJson(CardTemplate.class, template.toJson());
+      }
+      catch (Exception ex) {
+        LOG.error("Failed to copy template: " + ex.getMessage(), ex);
+        WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.creating_template_failed"), Messages.get("dialog.please_check_the_log_file_for_details"), Messages.get("msg.error", ex.getMessage()));
+        return;
+      }
+      newTemplate.setName(s);
+      newTemplate.setParentId(null);
+      newTemplate.setId(null);
+      newTemplate.setTemplateType(getSelectedTemplateType());
+      JFXFuture.supplyAsync(() -> client.getHighscoreCardTemplatesClient().save(newTemplate))
+          .thenAcceptLater(savedTemplate -> doOnCreate(savedTemplate))
           .onErrorLater(ex -> {
             LOG.error("Failed to create new template: " + ex.getMessage(), ex);
             WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.creating_template_failed"), Messages.get("dialog.please_check_the_log_file_for_details"), Messages.get("msg.error", ex.getMessage()));
@@ -396,12 +367,16 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
   }
 
   public void doOnCreate(CardTemplate newTemplate) {
+    // an imported template keeps the type of its file, so it may belong to another tab
+    Tab templateTab = templateTypeToTab(newTemplate.getTemplateType());
+    if (templateTab != null && templateTab != tabPane.getSelectionModel().getSelectedItem()) {
+      tabPane.getSelectionModel().select(templateTab);
+    }
     refreshTemplates(newTemplate);
     selectTemplateInCombo(newTemplate);
+    // a table design of the table is replaced by the new template which is based on it, so no confirmation here
     assignTemplate(newTemplate);
   }
-
-  ;
 
   @FXML
   private void onRename(ActionEvent e) {
@@ -413,6 +388,7 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
         return;
       }
 
+      String oldName = cardTemplate.getName();
       cardTemplate.setName(s);
 
       JFXFuture.supplyAsync(() -> client.getHighscoreCardTemplatesClient().save(cardTemplate))
@@ -422,6 +398,7 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
             //assignTemplate(updatedTemplate);
           })
           .onErrorLater(ex -> {
+            cardTemplate.setName(oldName);
             LOG.error("Failed to rename template: " + ex.getMessage(), ex);
             WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.renaming_template_failed"), Messages.get("dialog.please_check_the_log_file_for_details"), Messages.get("msg.error", ex.getMessage()));
           });
@@ -444,33 +421,43 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       msg2 = Messages.get("cards.template_editor.default_template_will_reset");
     }
     else if (!cardTemplate.isTemplate()) {
-      msg1 = Messages.get("cards.template_editor.delete_template_for_table_confirm", gameRepresentation.get().getGameDisplayName());
-      msg2 = Messages.get("cards.template_editor.table_will_use_default");
+      msg1 = Messages.get("cards.template_editor.delete_template_for_table_confirm", gameRepresentation.map(GameRepresentation::getGameDisplayName).orElse(""));
+      // the server falls back to the template the design is based on
+      CardTemplate parent = templateCombo.getItems().stream().filter(t -> t.getId().equals(cardTemplate.getParentId())).findFirst().orElse(null);
+      msg2 = parent != null && !parent.isDefault() ?
+          Messages.get("cards.template_editor.table_will_use_parent", parent.getName()) :
+          Messages.get("cards.template_editor.table_will_use_default");
     }
 
     Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, title, msg1, msg2, button);
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      cardTemplateSaveDebouncer.cancel("cardTemplate");
+      cardTemplateSaveDebouncer.cancel(saveKey(cardTemplate));
+      unsetTemplate();
       JFXFuture
           .runAsync(() -> client.getHighscoreCardTemplatesClient().deleteTemplate(cardTemplate.getId()))
           .thenLater(() -> {
-            try {
-              CardTemplate defaultTemplate = client.getHighscoreCardTemplatesClient().getDefaultTemplate(getSelectedTemplateType());
-              refreshTemplates(defaultTemplate);
-              assignTemplate(defaultTemplate);
-            }
-            finally {
-            }
+            // the server has reassigned the tables of the deleted template, reload them with their new templates
+            refreshTemplates(templates -> {
+              loadTemplates(templates, null);
+              highscoreCardsController.doReload(true);
+            });
           })
           .onErrorLater(ex -> {
+            // reload the editor, it was emptied for the deletion
+            selectTable(this.gameRepresentation);
             LOG.error("Failed to delete template: " + ex.getMessage(), ex);
             WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.template_deletion_failed"), Messages.get("dialog.please_check_the_log_file_for_details"), Messages.get("msg.error", ex.getMessage()));
           });
     }
   }
 
+  /**
+   * Applies the font to all templates of the selected tab. Table designs are not changed: they get the font of
+   * their template when the layer is locked in the template, otherwise they keep their own font.
+   */
   public void applyFontOnAllTemplates(Consumer<CardTemplate> font) {
-    List<CardTemplate> items = client.getHighscoreCardTemplatesClient().getTemplates(getSelectedTemplateType());
+    List<CardTemplate> items = client.getHighscoreCardTemplatesClient().getTemplates(getSelectedTemplateType())
+        .stream().filter(CardTemplate::isTemplate).collect(Collectors.toList());
     for (CardTemplate item : items) {
       font.accept(item);
     }
@@ -484,6 +471,7 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
           client.getHighscoreCardTemplatesClient().save(item);
         }));
     WidgetFactory.showConfirmation(stage, Messages.get("dialog.update_finished"), Messages.get("msg.updated_templates", String.valueOf(items.size())));
+    selectTable(this.gameRepresentation);
   }
 
   public CardTemplate getSelectedCardTemplate() {
@@ -496,6 +484,7 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
 
   private void unsetTemplate() {
     unloadDragBoxes();
+    pendingTemplate = null;
 
     templateModeBtn.setDisable(true);
     cardModeBtn.setDisable(true);
@@ -516,6 +505,12 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
   }
 
   private void setTemplate(CardTemplate cardTemplate) {
+    if (!templateBeanBinder.hasResolution()) {
+      // the positions cannot be converted without the resolution, loaded once the resolution is there
+      pendingTemplate = cardTemplate;
+      return;
+    }
+    pendingTemplate = null;
     try {
       // deselect any element if any
       unloadDragBoxes();
@@ -557,7 +552,6 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       templateBeanBinder.setPaused(false);
 
       cardPreview.setTemplate(cardTemplate);
-      refreshDefaultAssetPreview();
       refreshPreview(this.gameRepresentation);
     }
     catch (Exception e) {
@@ -565,68 +559,19 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
     }
   }
 
-  private void refreshDefaultAssetPreview() {
-    assetDeleteBtn.setDisable(true);
-    assetViewBtn.setDisable(true);
-    assetManagerBtn.setDisable(this.gameRepresentation.isEmpty());
-
-    WidgetFactory.disposeMediaPane(mediaPane);
-
-    if (this.gameRepresentation.isPresent()) {
-      GameRepresentation game = this.gameRepresentation.get();
-
-//      client.getImageCache().clearWheelCache();
-      client.getFrontendService().clearCache(game.getId());
-
-      JFXFuture.supplyAsync(() -> {
-        FrontendMediaRepresentation frontendMedia = client.getFrontendService().getFrontendMedia(this.gameRepresentation.get().getId());
-        if (frontendMedia != null) {
-          FrontendMediaItemRepresentation defaultMediaItem = null;
-          if (getDesignMode().equals(DesignMode.wheel)) {
-            return frontendMedia.getDefaultMediaItem(VPinScreen.Wheel);
-          }
-          else if (getDesignMode().equals(DesignMode.highscoreCard)) {
-            CardSettings cardSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.HIGHSCORE_CARD_SETTINGS, CardSettings.class);
-            String popperScreen = cardSettings.getPopperScreen();
-            VPinScreen screen = StringUtils.isNotEmpty(popperScreen) ? VPinScreen.valueOfScreen(popperScreen) : null;
-            if (screen != null) {
-              return frontendMedia.getDefaultMediaItem(screen);
-            }
-          }
-        }
-        return null;
-      }).thenAcceptLater((defaultMediaItem) -> {
-        if (defaultMediaItem == null) {
-          Label label = new Label(Messages.get("dialog.no_media_found"));
-          label.setStyle("-fx-font-size: 14px;-fx-text-fill: #444444;");
-          label.setUserData(null);
-          mediaPane.setCenter(label);
-        }
-        else {
-          assetDeleteBtn.setDisable(false);
-          assetViewBtn.setDisable(false);
-          AssetMediaPlayer sidebarPlayer = WidgetFactory.createAssetMediaPlayer(client, defaultMediaItem, false, false);
-          mediaPane.setCenter(sidebarPlayer);
-        }
-      });
-    }
-  }
-
   private void refreshNagBar(CardTemplate cardTemplate, Optional<GameRepresentation> gameRepresentation) {
-    nagBarLabel.setVisible(gameRepresentation.isPresent());
+    nagBar.setVisible(gameRepresentation.isPresent());
     if (gameRepresentation.isPresent()) {
       if (cardTemplate.isTemplate()) {
-        nagBar.setStyle("-fx-background-color: #333366;");
-        nagBarLabel.setText(Messages.get("cards.template_editor.editing_design_for", gameRepresentation.get().getGameDisplayName(), cardTemplate.getName()));
+        nagBarLabel.setText(Messages.get("cards.designer.info_template", cardTemplate.getName()));
       }
       else {
-        nagBar.setStyle("-fx-background-color: #116611;");
         Optional<CardTemplate> parent = this.templateCombo.getItems().stream().filter(t -> t.getId().equals(cardTemplate.getParentId())).findFirst();
         if (parent.isEmpty()) {
           parent = this.templateCombo.getItems().stream().filter(t -> t.isDefault()).findFirst();
         }
         if (parent.isPresent()) {
-          nagBarLabel.setText(Messages.get("cards.template_editor.editing_custom_design_for", gameRepresentation.get().getGameDisplayName(), parent.get().getName()));
+          nagBarLabel.setText(Messages.get("cards.designer.info_custom", parent.get().getName()));
         }
         else {
           nagBarLabel.setText(Messages.get("cards.template_editor.no_default_template"));
@@ -697,8 +642,14 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
 
       refreshOverlayBackgroundPreview();
 
-      JFXFuture.supplyAsync(() -> client.getCardData(game.get(), getSelectedCardTemplate()))
+      int requestId = ++previewRequestId;
+      CardTemplate template = getSelectedCardTemplate();
+      JFXFuture.supplyAsync(() -> client.getCardData(game.get(), template))
           .thenAcceptLater(cardData -> {
+            if (requestId != previewRequestId) {
+              // another table or template has been selected in the meantime
+              return;
+            }
             int cardWidth = templateBeanBinder.getWidth();
             int cardHeight = templateBeanBinder.getHeight();
 
@@ -712,6 +663,7 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
           });
     }
     else {
+      previewRequestId++;
       this.openImageBtn.setDisable(true);
       this.generateBtn.setDisable(true);
       this.generateAllBtn.setDisable(true);
@@ -787,10 +739,22 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
     }
   }
 
+  /**
+   * The saves are debounced per template: switching to another table or template must not cancel a pending save
+   */
+  private static String saveKey(CardTemplate cardTemplate) {
+    return "cardTemplate-" + cardTemplate.getId();
+  }
+
   private void saveCardTemplate(CardTemplate cardTemplate) {
-    cardTemplateSaveDebouncer.debounce("cardTemplate", () -> {
+    cardTemplateSaveDebouncer.debounce(saveKey(cardTemplate), () -> {
       JFXFuture.runAsync(() -> client.getHighscoreCardTemplatesClient().save(cardTemplate))
-          .thenLater(() -> refreshPreview(this.gameRepresentation))
+          .thenLater(() -> {
+            // only the preview of the template still edited needs a refresh
+            if (getSelectedCardTemplate() == cardTemplate) {
+              refreshPreview(this.gameRepresentation);
+            }
+          })
           .onErrorLater(e -> {
             LOG.error("Failed to save template: {}", e.getMessage(), e);
             WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.failed_to_save_template", e.getMessage()));
@@ -830,7 +794,12 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       WaitOverlayController ctrl = loader.getController();
       ctrl.setLoadingMessage(Messages.get("cards.template_editor.loading_media"));
 
-      previewStack.setBackground(new Background(new BackgroundFill(Paint.valueOf("#000000"), null, null)));
+      SegmentedToggles.keepSelected(templateModeBtn, cardModeBtn);
+      nagBar.managedProperty().bind(nagBar.visibleProperty());
+      mediaPlayerControl.managedProperty().bind(mediaPlayerControl.visibleProperty());
+      mediaPlayerControl.setVisible(false);
+
+      previewStack.setBackground(createCanvasBackground());
       previewPanel.setBackground(Background.EMPTY);
       previewOverlayPanel.setBackground(Background.EMPTY);
 
@@ -869,13 +838,22 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
         @Override
         public void changed(ObservableValue<? extends Toggle> observable, Toggle oldValue, Toggle newValue) {
           if (!templateBeanBinder.isPaused() && gameRepresentation.isPresent() && newValue != null) {
-            //create new card template
+            Runnable revert = () -> {
+              templateBeanBinder.setPaused(true);
+              try {
+                ((ToggleButton) oldValue).setSelected(true);
+              }
+              finally {
+                templateBeanBinder.setPaused(false);
+              }
+            };
             if (newValue.equals(cardModeBtn)) {
-              assignTemplate(null);
+              // create a new table design
+              confirmAndAssign(null, revert);
             }
             else {
-              //switch back to the template
-              assignTemplate(templateCombo.getValue());
+              // switch back to the template, this deletes the table design
+              confirmAndAssign(templateCombo.getValue(), revert);
             }
           }
         }
@@ -884,6 +862,14 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
     catch (Exception e) {
       LOG.error("Failed to initialize template editor: " + e.getMessage(), e);
     }
+  }
+
+  public TabPane getTabPane() {
+    return tabPane;
+  }
+
+  public ToolBar getToolbar() {
+    return toolbar;
   }
 
   public DesignMode getDesignMode() {
@@ -914,15 +900,26 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
     accordion.requestLayout();
 
     unsetTemplate();
+    // the resolution of the new tab is unknown until loaded, templates selected meanwhile wait for it
+    templateBeanBinder.setWidth(0);
+    templateBeanBinder.setHeight(0);
+    CardTemplateType templateType = getSelectedTemplateType();
     JFXFuture
-        .supplyAsync(() -> client.getHighscoreCardsService().getCardResolution(getSelectedTemplateType()))
+        .supplyAsync(() -> client.getHighscoreCardsService().getCardResolution(templateType))
         .thenAcceptLater(res -> {
+          if (templateType != getSelectedTemplateType()) {
+            // tab switched again in the meantime
+            return;
+          }
           templateBeanBinder.setWidth(res.getFirst());
           templateBeanBinder.setHeight(res.get(1));
           // If the resolution changes, the preview must be adjusted
-          resolutionLabel.setText(res.toString());
+          resolutionLabel.setText(Messages.get("cards.designer.resolution", String.valueOf(res.getFirst()), String.valueOf(res.get(1))));
           resizeCardPreview(previewStack.getWidth(), previewStack.getHeight(), true);
           refreshBreadCrumb();
+          if (pendingTemplate != null) {
+            setTemplate(pendingTemplate);
+          }
         });
 
     refreshTemplates(templates -> {
@@ -940,6 +937,18 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
         tab == instructionCardsTab ? CardTemplateType.INSTRUCTIONS_CARD :
             tab == wheelsTab ? CardTemplateType.WHEEL :
                 null;
+  }
+
+  @Nullable
+  private Tab templateTypeToTab(@Nullable CardTemplateType templateType) {
+    if (templateType == null) {
+      return null;
+    }
+    return switch (templateType) {
+      case HIGSCORE_CARD -> highscoreCardsTab;
+      case INSTRUCTIONS_CARD -> instructionCardsTab;
+      case WHEEL -> wheelsTab;
+    };
   }
 
   private void initBindings() {
@@ -1000,7 +1009,7 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       int cardWidth = templateBeanBinder.getWidth();
       int cardHeight = templateBeanBinder.getHeight();
       // make sure the panel is full size always
-      if (width > 0 && height > 0) {
+      if (width > 0 && height > 0 && cardWidth > 0 && cardHeight > 0) {
         double aspectRatio = ((double) cardWidth) / cardHeight;
 
         Insets in1 = previewStack.getInsets();
@@ -1061,6 +1070,13 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
     }
   }
 
+  /**
+   * Black background of the design area, the bottom corners follow the tile
+   */
+  private static Background createCanvasBackground() {
+    return new Background(new BackgroundFill(Color.web(ThemeColors.BLACK), new CornerRadii(0, 0, 6, 6, false), Insets.EMPTY));
+  }
+
   //------------------------------------------- SELECTION ---
 
   public void onDragboxEnter(MouseEvent me) {
@@ -1116,16 +1132,18 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       dragBox.setZoomX(zoomX);
       dragBox.setZoomY(zoomY);
 
-      dragBox.setWidth((int) (layer.getWidth() / zoomX));
-      dragBox.setHeight((int) (layer.getHeight() / zoomY));
-      dragBox.setX((int) (layer.getLocX() / zoomX));
-      dragBox.setY((int) (layer.getLocY() / zoomY));
+      // rounded, a truncation (666.9999 -> 666) would move the layer by one pixel on every selection
+      dragBox.setWidth((int) Math.round(layer.getWidth() / zoomX));
+      dragBox.setHeight((int) Math.round(layer.getHeight() / zoomY));
+      dragBox.setX((int) Math.round(layer.getLocX() / zoomX));
+      dragBox.setY((int) Math.round(layer.getLocY() / zoomY));
 
       // call this once width and height have been set
       dragBox.setBounds(0, 0, (int) WIDTH, (int) HEIGHT);
       dragBox.setAcceptOutsidePart(true, 50);
 
       LayerEditorBaseController controller = layerToController(layer);
+      dragBox.setCaption(controller.getLayerName());
       controller.bindDragBox(dragBox);
       dragBox.setUserData(layer);
 
@@ -1270,6 +1288,9 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
 
     if (cardTemplate == null) {
       CardTemplate baseTemplate = templateCombo.getValue();
+      if (baseTemplate == null) {
+        baseTemplate = client.getHighscoreCardTemplatesClient().getDefaultTemplate(getSelectedTemplateType());
+      }
       ProgressDialog.createProgressDialog(new TemplateAssigmentProgressModel(selection, baseTemplate, true, getSelectedTemplateType()));
     }
     else {
@@ -1283,14 +1304,21 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
 
   public void selectTable(Optional<GameRepresentation> gameRepresentation) {
     this.gameRepresentation = gameRepresentation;
+    dataManagerBtn.setDisable(gameRepresentation.isEmpty());
+    assetManagerBtn.setDisable(gameRepresentation.isEmpty());
     this.refreshBreadCrumb();
     if (this.gameRepresentation.isPresent()) {
       GameRepresentation game = gameRepresentation.get();
+      CardTemplateType templateType = getSelectedTemplateType();
       JFXFuture.supplyAllAsync(
-              () -> client.getHighscoreCardTemplatesClient().getCardTemplateForGame(game, getSelectedTemplateType()),
-              () -> client.getHighscoreCardTemplatesClient().getBaseCardTemplateForGame(game, getSelectedTemplateType())
+              () -> client.getHighscoreCardTemplatesClient().getCardTemplateForGame(game, templateType),
+              () -> client.getHighscoreCardTemplatesClient().getBaseCardTemplateForGame(game, templateType)
           )
           .thenAcceptLater(objs -> {
+            // ignore the result when another table or tab has been selected in the meantime
+            if (templateType != getSelectedTemplateType() || this.gameRepresentation.isEmpty() || this.gameRepresentation.get().getId() != game.getId()) {
+              return;
+            }
             CardTemplate template = (CardTemplate) objs[0];
             if (template != null) {
               CardTemplate baseTemplate = (CardTemplate) objs[1];
@@ -1300,22 +1328,29 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
           });
     }
     else {
+      // without a table, a template can neither be assigned nor edited
+      templateCombo.setDisable(true);
+      templateModeBtn.setDisable(true);
+      cardModeBtn.setDisable(true);
+      createBtn.setDisable(true);
+      renameBtn.setDisable(true);
+      deleteBtn.setDisable(true);
       refreshPreview(Optional.empty());
     }
   }
 
-  private void refreshBreadCrumb() {
-    int selectedIndex = tabPane.getSelectionModel().getSelectedIndex();
+  public void refreshBreadCrumb() {
     List<String> breadcrumb = new ArrayList<>();
-    switch (selectedIndex) {
-      case 0: {
-        breadcrumb = new ArrayList<>(Arrays.asList(Messages.get("navigation.designer"), Messages.get("cards.template_editor.highscore_cards")));
-        break;
-      }
-      case 1: {
-        breadcrumb = new ArrayList<>(Arrays.asList(Messages.get("navigation.designer"), Messages.get("navigation.wheel_designer")));
-        break;
-      }
+    breadcrumb.add(Messages.get("navigation.designer"));
+    CardTemplateType templateType = getSelectedTemplateType();
+    if (CardTemplateType.WHEEL.equals(templateType)) {
+      breadcrumb.add(Messages.get("navigation.wheel_designer"));
+    }
+    else if (CardTemplateType.INSTRUCTIONS_CARD.equals(templateType)) {
+      breadcrumb.add(Messages.get("cards.template_editor.instruction_cards"));
+    }
+    else {
+      breadcrumb.add(Messages.get("cards.template_editor.highscore_cards"));
     }
 
     if (this.gameRepresentation.isPresent()) {
@@ -1340,34 +1375,75 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
   public void onDispose() {
   }
 
-  //-------------- Studio Event Listener
-  @Override
-  public void tableChanged(int id, @Nullable String rom, @Nullable String gameName) {
-    GameRepresentation game = client.getGameService().getGame(id);
-    highscoreCardsController.refreshView(game);
-    refreshNagBar(templateBeanBinder.getBean(), Optional.of(game));
+  /**
+   * Assigns the template to all selected tables, null creates a new table design based on the selected template.
+   * Asks for a confirmation first when existing table designs of the selected tables would be deleted or replaced.
+   */
+  private void confirmAndAssign(@Nullable CardTemplate template, Runnable onCancel) {
+    List<GameRepresentation> selection = new ArrayList<>(highscoreCardsController.getSelections());
+    if (selection.isEmpty()) {
+      onCancel.run();
+      return;
+    }
+    CardTemplateType templateType = getSelectedTemplateType();
+    JFXFuture.supplyAsync(() -> selection.stream()
+            .filter(game -> {
+              CardTemplate existing = client.getHighscoreCardTemplatesClient().getCardTemplateForGame(game, templateType);
+              return existing != null && !existing.isTemplate();
+            })
+            .collect(Collectors.toList()))
+        .thenAcceptLater(customGames -> {
+          if (!customGames.isEmpty()) {
+            String header;
+            String details;
+            if (selection.size() == 1 && template != null) {
+              header = Messages.get("msg.apply_the_template_to_the_table", template.getName(), selection.getFirst().getGameDisplayName());
+              details = Messages.get("dialog.this_will_delete_the_existing_custom_template");
+            }
+            else if (template != null) {
+              header = Messages.get("cards.designer.confirm_apply_template", template.getName(), String.valueOf(selection.size()));
+              details = Messages.get("cards.designer.confirm_apply_template_details", toNameList(customGames));
+            }
+            else {
+              header = Messages.get("cards.designer.confirm_custom", String.valueOf(selection.size()));
+              details = Messages.get("cards.designer.confirm_custom_details", toNameList(customGames));
+            }
+            Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, header, details);
+            if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+              onCancel.run();
+              return;
+            }
+          }
+          unsetTemplate();
+          assignTemplate(template);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to check the table designs of the selection: {}", e.getMessage(), e);
+          onCancel.run();
+        });
+  }
+
+  private static String toNameList(List<GameRepresentation> games) {
+    int max = 10;
+    String names = games.stream().limit(max).map(GameRepresentation::getGameDisplayName).collect(Collectors.joining(", "));
+    if (games.size() > max) {
+      names += ", \u2026";
+    }
+    return names;
   }
 
   class TemplateComboChangeListener implements ChangeListener<CardTemplate> {
     @Override
     public void changed(ObservableValue<? extends CardTemplate> observable, CardTemplate oldValue, CardTemplate newValue) {
-      if (newValue != null) {
-        if (gameRepresentation.isPresent()) {
-          CardTemplate existingTemplate = client.getHighscoreCardTemplatesClient().getCardTemplateForGame(gameRepresentation.get(), getSelectedTemplateType());
-          if (existingTemplate != null && !existingTemplate.isTemplate()) {
-            Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("msg.apply_the_template_to_the_table", newValue.getName(), gameRepresentation.get().getGameDisplayName()), Messages.get("dialog.this_will_delete_the_existing_custom_template"));
-            if (!result.get().equals(ButtonType.OK)) {
-              selectTemplateInCombo(oldValue);
-              return;
-            }
-          }
-        }
-        // all good, assign template
-        unsetTemplate();
-        if (gameRepresentation.isPresent()) {
-          assignTemplate(newValue);
-        }
+      if (newValue == null) {
+        return;
       }
+      if (gameRepresentation.isEmpty()) {
+        // nothing to assign the template to
+        selectTemplateInCombo(oldValue);
+        return;
+      }
+      confirmAndAssign(newValue, () -> selectTemplateInCombo(oldValue));
     }
   }
 }

@@ -22,15 +22,15 @@
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.VPXZRepositoriesPreferencesController">
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
 
-      <VBox maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="subpanel" BorderPane.alignment="TOP_LEFT">
+      <VBox spacing="14.0" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label styleClass="preference-title" text="%pref.asset_sources.vpin_studio_preferences" textFill="WHITE" wrapText="true" />
-                  <HBox prefWidth="200.0" styleClass="info-container">
+            <Label styleClass="preference-title" text="%pref.asset_sources.vpin_studio_preferences" wrapText="true" />
+                  <HBox prefWidth="200.0" styleClass="sm-inset">
                      <children>
-                        <Label styleClass="default-headline" text="%pref.vpxz.this_feature_is_still_in_an_experimental_state" wrapText="true" />
+                        <Label styleClass="sm-text-bold" text="%pref.vpxz.this_feature_is_still_in_an_experimental_state" wrapText="true" />
                      </children>
                      <padding>
                         <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
@@ -39,123 +39,141 @@
                         <Insets top="24.0" />
                      </VBox.margin>
                   </HBox>
-                  <Label layoutX="34.0" layoutY="110.0" styleClass="preference-subtitle" text="%pref.vpxz.vpx_mobile_settings" wrapText="true" />
-            <Label layoutX="34.0" layoutY="105.0" styleClass="preference-description" text="%pref.vpxz.this_section_configures_the_settings_for_the_vpxz" textFill="WHITE" wrapText="true" />
-                  <Label layoutX="34.0" layoutY="105.0" styleClass="preference-description" text="%pref.vpxz.these_files_are_only_used_when_you_intend" textFill="WHITE" wrapText="true" />
-                  <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" styleClass="default-text" text="%pref.vpxz.enable_vpxz_file_support">
-                     <VBox.margin>
-                        <Insets top="24.0" />
-                     </VBox.margin>
-                  </CheckBox>
-                  <Label layoutX="34.0" layoutY="136.0" styleClass="preference-subtitle" text="%pref.vpxz.mobile_device_settings" wrapText="true">
-                     <VBox.margin>
-                        <Insets top="24.0" />
-                     </VBox.margin>
-                  </Label>
-                  <Label layoutX="34.0" layoutY="175.0" styleClass="preference-description" text="%pref.vpxz.you_need_to_input_the_values_from_the" textFill="WHITE" wrapText="true" />
-                  <GridPane hgap="6.0" vgap="3.0">
-                    <columnConstraints>
-                      <ColumnConstraints hgrow="SOMETIMES" />
-                      <ColumnConstraints hgrow="ALWAYS" />
-                    </columnConstraints>
-                    <rowConstraints>
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                    </rowConstraints>
+                  <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
-                        <HBox alignment="CENTER_LEFT" spacing="6.0">
+                        <Label styleClass="preference-subtitle" text="%pref.vpxz.vpx_mobile_settings" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.vpxz.this_section_configures_the_settings_for_the_vpxz" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.vpxz.these_files_are_only_used_when_you_intend" wrapText="true" />
+                        <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.enable_vpxz_file_support">
+                           <VBox.margin>
+                              <Insets top="24.0" />
+                           </VBox.margin>
+                        </CheckBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.vpxz.mobile_device_settings" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.vpxz.you_need_to_input_the_values_from_the" wrapText="true" />
+                        <GridPane hgap="6.0" vgap="3.0">
+                          <columnConstraints>
+                            <ColumnConstraints hgrow="SOMETIMES" />
+                            <ColumnConstraints hgrow="ALWAYS" />
+                          </columnConstraints>
+                          <rowConstraints>
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                          </rowConstraints>
                            <children>
-                              <Label styleClass="default-text" text="%pref.vpxz.mobile_device_webserver_ip" wrapText="true" />
-                              <Label prefHeight="40.0" prefWidth="18.0" wrapText="true">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <tooltip>
-                                    <Tooltip prefWidth="300.0" text="%pref.vpxz.you_can_find_this_ip_in_the_preferences" wrapText="true" />
-                                 </tooltip>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                 </graphic>
-                                 <HBox.margin>
-                                    <Insets top="-2.0" />
-                                 </HBox.margin>
-                              </Label>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%pref.vpxz.mobile_device_webserver_ip" wrapText="true" />
+                                    <Label prefHeight="40.0" prefWidth="18.0" wrapText="true">
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%pref.vpxz.you_can_find_this_ip_in_the_preferences" wrapText="true" />
+                                       </tooltip>
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2h-help-circle-outline" iconSize="16" />
+                                       </graphic>
+                                       <HBox.margin>
+                                          <Insets top="-2.0" />
+                                       </HBox.margin>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <Label styleClass="sm-text" text="%pref.vpxz.mobile_device_webserver_port" wrapText="true" GridPane.rowIndex="1" />
+                              <TextField fx:id="serverHost" promptText="%pref.vpxz.enter_the_ip_address_of_your_mobile_device" GridPane.columnIndex="1" />
+                              <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <children>
+                                    <TextField fx:id="serverPort" prefHeight="30.0" prefWidth="190.0" promptText="%pref.vpxz.enter_the_post_number_here" />
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                 <children>
+                                    <Button fx:id="testBtn" mnemonicParsing="false" onAction="#onTest" text="%pref.pinballx_settings.test_connection" styleClass="sm-button" />
+                                 </children>
+                              </HBox>
                            </children>
-                        </HBox>
-                        <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%pref.vpxz.mobile_device_webserver_port" wrapText="true" GridPane.rowIndex="1" />
-                        <TextField fx:id="serverHost" promptText="%pref.vpxz.enter_the_ip_address_of_your_mobile_device" GridPane.columnIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </TextField>
-                        <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                           <children>
-                              <TextField fx:id="serverPort" prefHeight="30.0" prefWidth="190.0" promptText="%pref.vpxz.enter_the_post_number_here">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </TextField>
-                           </children>
-                        </HBox>
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                           <children>
-                              <Button fx:id="testBtn" mnemonicParsing="false" onAction="#onTest" text="%pref.pinballx_settings.test_connection">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Button>
-                           </children>
-                        </HBox>
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </GridPane>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+            <VBox spacing="6.0" styleClass="sm-tile">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.vpxz.package_content" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.vpxz.package_content_description" wrapText="true" />
+                  <GridPane hgap="24.0" vgap="6.0">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="SOMETIMES" />
+                        <ColumnConstraints hgrow="SOMETIMES" />
+                     </columnConstraints>
+                     <children>
+                        <CheckBox fx:id="romCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_rom" />
+                        <CheckBox fx:id="nvRamCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_nvram" GridPane.columnIndex="1" />
+                        <CheckBox fx:id="vbsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_vbs" GridPane.rowIndex="1" />
+                        <CheckBox fx:id="iniCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_ini" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <CheckBox fx:id="povCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_pov" GridPane.rowIndex="2" />
+                        <CheckBox fx:id="resCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_res" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <CheckBox fx:id="directB2SCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_directb2s" GridPane.rowIndex="3" />
+                        <CheckBox fx:id="altColorCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_altcolor" GridPane.columnIndex="1" GridPane.rowIndex="3" />
                      </children>
                      <VBox.margin>
                         <Insets top="12.0" />
                      </VBox.margin>
                   </GridPane>
-            <Label layoutX="34.0" layoutY="66.0" styleClass="preference-subtitle" text="%pref.vpxz.vpxz_repositories" wrapText="true">
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+            <VBox spacing="6.0" styleClass="sm-tile">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.vpxz.vpxz_repositories" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.vpxz.the_devices_will_be_refreshed_on_reload_in" wrapText="true">
                      <VBox.margin>
-                        <Insets top="24.0" />
+                        <Insets bottom="6.0" />
                      </VBox.margin></Label>
-            <Label layoutX="34.0" layoutY="104.0" styleClass="preference-description" text="%pref.vpxz.the_devices_will_be_refreshed_on_reload_in" textFill="WHITE" wrapText="true">
-               <VBox.margin>
-                  <Insets bottom="6.0" />
-               </VBox.margin></Label>
-            <ToolBar>
-              <items>
-                  <Button layoutX="235.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFolderAdd" text="%competitions.competitions_discord.add" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2p-plus-circle-outline" iconSize="18" />
-                     </graphic>
-                  </Button>
-                <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onEdit" text="%competitions.competitions_discord.edit" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
-                     </graphic>
-                  </Button>
-                  <Separator orientation="VERTICAL" prefWidth="12.0" />
-                  <Button fx:id="deleteBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDelete" text="%backups.backups.delete" textFill="#ff3333">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="#ff3333" iconLiteral="mdi2d-delete-outline" iconSize="18" />
-                     </graphic>
-                  </Button>
-              </items>
-            </ToolBar>
-            <TableView fx:id="tableView" prefWidth="750.0" style="-fx-background-color: #2a2a2a;" styleClass="base-component">
-              <columns>
-                  <TableColumn fx:id="enabledColumn" prefWidth="76.80004501342773" style="-fx-alignment: BASELINE_CENTER;" text="%pref.webhook_set.enabled" />
-                <TableColumn fx:id="nameColumn" prefWidth="324.00001525878906" style="-fx-alignment: BASELINE_LEFT;" text="%backups.backups.name" />
-                <TableColumn fx:id="urlColumn" prefWidth="400.0" style="-fx-alignment: BASELINE_LEFT;" text="%pref.asset_sources.location" />
-              </columns>
-            </TableView>
+                  <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent">
+                    <items>
+                        <Button mnemonicParsing="false" onAction="#onFolderAdd" text="%competitions.competitions_discord.add" styleClass="sm-button">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-plus-circle-outline" iconSize="18" />
+                           </graphic>
+                        </Button>
+                      <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onEdit" text="%competitions.competitions_discord.edit" styleClass="sm-button">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
+                           </graphic>
+                        </Button>
+                        <Separator orientation="VERTICAL" prefWidth="12.0" />
+                        <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" text="%backups.backups.delete" styleClass="sm-danger-button">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-error" iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                           </graphic>
+                        </Button>
+                    </items>
+                  </ToolBar>
+                  <TableView fx:id="tableView" prefWidth="750.0" styleClass="base-component">
+                    <columns>
+                        <TableColumn fx:id="enabledColumn" prefWidth="76.80004501342773" style="-fx-alignment: BASELINE_CENTER;" text="%pref.webhook_set.enabled" />
+                      <TableColumn fx:id="nameColumn" prefWidth="324.00001525878906" style="-fx-alignment: BASELINE_LEFT;" text="%backups.backups.name" />
+                      <TableColumn fx:id="urlColumn" prefWidth="400.0" style="-fx-alignment: BASELINE_LEFT;" text="%pref.asset_sources.location" />
+                    </columns>
+                  </TableView>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
          </children>
          <padding>
             <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />

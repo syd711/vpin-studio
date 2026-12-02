@@ -46,7 +46,7 @@
                      <children>
                         <HBox fx:id="emulatorWrapper" alignment="CENTER_LEFT" spacing="6.0">
                            <children>
-                              <Label styleClass="default-text" text="%cards.highscore_cards.emulator" />
+                              <Label styleClass="sm-text" text="%cards.highscore_cards.emulator" />
                               <ComboBox fx:id="emulatorCombo" prefWidth="150.0" promptText="%tables.alx.alx_delete.all_tables" />
                            </children>
                            <VBox.margin>
@@ -59,11 +59,6 @@
                            </font>
                         </CheckBox>
                         <CheckBox fx:id="timePlayedCheckbox" mnemonicParsing="false" text="%tables.alx.alx_delete.delete_time_played">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <CheckBox fx:id="recordScoresCheckbox" layoutX="10.0" layoutY="96.0" mnemonicParsing="false" text="%tables.alx.alx_delete.delete_record_highscores" visible="false">
                            <font>
                               <Font size="14.0" />
                            </font>
@@ -83,7 +78,7 @@
                         <Font name="System Bold" size="14.0" />
                      </font>
                      <BorderPane.margin>
-                        <Insets />
+                        <Insets top="12.0" />
                      </BorderPane.margin>
                   </CheckBox>
                </bottom>

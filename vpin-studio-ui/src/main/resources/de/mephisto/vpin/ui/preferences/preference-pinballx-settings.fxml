@@ -17,82 +17,60 @@
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.PinballXSettingsPreferencesController">
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
 
-      <VBox maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="subpanel" BorderPane.alignment="TOP_LEFT">
+      <VBox spacing="14.0" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label styleClass="preference-title" text="%pref.pinballx_settings.frontend_preferences" textFill="WHITE" wrapText="true" />
-            <Label styleClass="preference-subtitle" text="%pref.pinballx_settings.pinballx_settings" wrapText="true" />
-            <Label styleClass="preference-description" text="%pref.pinballx_settings.global_settings_for_the_pinballx_frontend" textFill="WHITE" wrapText="true">
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-            </Label>
-            <Label styleClass="preference-subtitle" text="%pref.pinballx_settings.gameex_account" wrapText="true">
-               <VBox.margin>
-                  <Insets top="24.0" />
-               </VBox.margin>
-            </Label>
-            <Hyperlink onAction="#onLink" text="%pref.pinballx_settings.https_online_gameex_com">
-               <VBox.margin>
-                  <Insets left="-6.0" />
-               </VBox.margin>
-            </Hyperlink>
-            <GridPane hgap="6.0" vgap="3.0">
-               <columnConstraints>
-                  <ColumnConstraints hgrow="SOMETIMES" />
-                  <ColumnConstraints hgrow="SOMETIMES" />
-                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
-               </columnConstraints>
-               <rowConstraints>
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
-               </rowConstraints>
+            <Label styleClass="preference-title" text="%pref.pinballx_settings.frontend_preferences" wrapText="true" />
+            <VBox spacing="6.0" styleClass="sm-tile">
                <children>
-                  <Label text="%pref.pinballx_settings.e_mail_address" textFill="WHITE" wrapText="true" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <Label layoutX="10.0" layoutY="15.0" text="%backups.backup_source_http.password" textFill="WHITE" wrapText="true" GridPane.rowIndex="2">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <TextField fx:id="gameExMailText" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </TextField>
-                  <PasswordField fx:id="gameExPasswordText" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </PasswordField>
-                  <Label layoutX="10.0" layoutY="48.0" text="%pref.pinballx_settings.activated" textFill="WHITE" wrapText="true">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <CheckBox fx:id="gameExEnabledCheckbox" mnemonicParsing="false" text="%pref.pinballx_settings.gameex_enabled" textFill="WHITE" GridPane.columnIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </CheckBox>
-                  <Button mnemonicParsing="false" onAction="#onConnectionTest" text="%pref.pinballx_settings.test_connection" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Button>
+                  <Label styleClass="preference-subtitle" text="%pref.pinballx_settings.pinballx_settings" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.pinballx_settings.global_settings_for_the_pinballx_frontend" wrapText="true" />
                </children>
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-            </GridPane>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+            <VBox spacing="6.0" styleClass="sm-tile">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.pinballx_settings.gameex_account" wrapText="true" />
+                  <Hyperlink styleClass="sm-link" onAction="#onLink" text="%pref.pinballx_settings.https_online_gameex_com">
+                     <VBox.margin>
+                        <Insets left="-6.0" />
+                     </VBox.margin>
+                  </Hyperlink>
+                  <GridPane hgap="6.0" vgap="3.0">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="SOMETIMES" />
+                        <ColumnConstraints hgrow="SOMETIMES" />
+                        <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
+                     </columnConstraints>
+                     <rowConstraints>
+                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                        <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
+                        <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
+                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                        <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
+                     </rowConstraints>
+                     <children>
+                        <Label text="%pref.pinballx_settings.e_mail_address" styleClass="sm-text" wrapText="true" GridPane.rowIndex="1" />
+                        <Label text="%backups.backup_source_http.password" styleClass="sm-text" wrapText="true" GridPane.rowIndex="2" />
+                        <TextField fx:id="gameExMailText" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <PasswordField fx:id="gameExPasswordText" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label text="%pref.pinballx_settings.activated" styleClass="sm-text" wrapText="true" />
+                        <CheckBox fx:id="gameExEnabledCheckbox" mnemonicParsing="false" text="%pref.pinballx_settings.gameex_enabled" styleClass="sm-text" GridPane.columnIndex="1" />
+                        <Button mnemonicParsing="false" onAction="#onConnectionTest" text="%pref.pinballx_settings.test_connection" styleClass="sm-button" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                     </children>
+                     <VBox.margin>
+                        <Insets top="12.0" />
+                     </VBox.margin>
+                  </GridPane>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
          </children>
          <padding>
             <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />

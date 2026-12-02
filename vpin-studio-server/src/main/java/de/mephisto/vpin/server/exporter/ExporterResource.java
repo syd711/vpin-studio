@@ -1,29 +1,49 @@
 package de.mephisto.vpin.server.exporter;
 
-import org.apache.commons.io.IOUtils;
+import de.mephisto.vpin.server.util.ServerMessages;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import jakarta.servlet.http.HttpServletResponse;
-import java.io.ByteArrayInputStream;
-import java.io.OutputStream;
-
-import java.util.Map;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
-
+import java.util.Map;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 
+/**
+ * CSV/HTML exports of the tables, highscores, backglasses and media.
+ * <p>
+ * {@code GET /export/<type>} returns a download, {@code GET /export/<type>/plain} returns the export inline (no BOM).
+ * Parameters: "filetype" (csv or html), "delimiter", "quote", "escape", "emulatorId", "gameId" (comma separated ids)
+ * and the exporter specific ones.
+ * <p>
+ * The former parameter "filepath" (write the export to a file on the server) was removed: it allowed any web page or
+ * LAN host to overwrite files on the cabinet.
+ */
 @RestController
 @RequestMapping(API_SEGMENT + "export")
 public class ExporterResource {
+  private final static Logger LOG = LoggerFactory.getLogger(ExporterResource.class);
+
+  static final String PARAM_FILETYPE = "filetype";
+  static final String PARAM_FILEPATH = "filepath";
+  static final String FILETYPE_CSV = "csv";
+  static final String FILETYPE_HTML = "html";
+
+  private static final byte[] UTF8_BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
   @Autowired
-  private TableExporterService exporterService;
+  private TableExporterService tableExporterService;
 
   @Autowired
   private HighscoreExportService highscoreExportService;
@@ -34,133 +54,90 @@ public class ExporterResource {
   @Autowired
   private MediaExportService mediaExportService;
 
-  @RequestMapping(
-      method = RequestMethod.GET,
-      path = "/tables",
-      produces = MediaType.TEXT_PLAIN_VALUE
-  )
-  public void export(
-      @RequestParam Map<String, String> customQuery,
-      @RequestParam(name = "filepath", required = false) String filepath,
-      @RequestParam(name = "filetype", defaultValue = "csv") String filetype,
-      HttpServletResponse response) throws Exception {
+  @GetMapping("/tables")
+  public ResponseEntity<byte[]> exportTables(@RequestParam Map<String, String> query) {
+    return export(tableExporterService, query, true);
+  }
 
-    String csv = exporterService.export(customQuery);
+  @GetMapping("/tables/plain")
+  public ResponseEntity<byte[]> exportTablesPlain(@RequestParam Map<String, String> query) {
+    return export(tableExporterService, query, false);
+  }
 
-    // Normalize slashes
-    if (filepath != null) {
-      filepath = filepath.replace("\\", "/");
+  @GetMapping("/highscores")
+  public ResponseEntity<byte[]> exportScores(@RequestParam Map<String, String> query) {
+    return export(highscoreExportService, query, true);
+  }
+
+  @GetMapping("/highscores/plain")
+  public ResponseEntity<byte[]> exportScoresPlain(@RequestParam Map<String, String> query) {
+    return export(highscoreExportService, query, false);
+  }
+
+  @GetMapping("/backglasses")
+  public ResponseEntity<byte[]> exportBackglasses(@RequestParam Map<String, String> query) {
+    return export(backglassExportService, query, true);
+  }
+
+  @GetMapping("/backglasses/plain")
+  public ResponseEntity<byte[]> exportBackglassesPlain(@RequestParam Map<String, String> query) {
+    return export(backglassExportService, query, false);
+  }
+
+  @GetMapping("/media")
+  public ResponseEntity<byte[]> exportMedia(@RequestParam Map<String, String> query) {
+    return export(mediaExportService, query, true);
+  }
+
+  @GetMapping("/media/plain")
+  public ResponseEntity<byte[]> exportMediaPlain(@RequestParam Map<String, String> query) {
+    return export(mediaExportService, query, false);
+  }
+
+  ResponseEntity<byte[]> export(ExporterService service, Map<String, String> query, boolean download) {
+    if (query.containsKey(PARAM_FILEPATH)) {
+      return error(HttpStatus.BAD_REQUEST, ServerMessages.msg("export.error.filepath", PARAM_FILEPATH));
+    }
+    String filetype = query.getOrDefault(PARAM_FILETYPE, FILETYPE_CSV).toLowerCase();
+    if (!FILETYPE_CSV.equals(filetype) && !FILETYPE_HTML.equals(filetype)) {
+      return error(HttpStatus.BAD_REQUEST, ServerMessages.msg("export.error.invalid_option", PARAM_FILETYPE + "=" + filetype));
     }
 
-    // If no filepath → browser download fallback
-    boolean sendToBrowser = (filepath == null || filepath.isBlank());
+    try {
+      ExportOptions options = ExportOptions.parse(query);
+      ExportTable table = service.exportTable(options);
 
-    // Ensure extension if filetype=html
-    String content = csv;
+      boolean html = FILETYPE_HTML.equals(filetype);
+      String content = html ? ExportWriter.toHtml(table, service.getName()) : ExportWriter.toCsv(table, options);
 
-    // Convert if HTML was requested
-    if ("html".equalsIgnoreCase(filetype)) {
-      content = CsvHtmlConverter.convertCsvToEnhancedHtml(csv);
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      if (download && !html) {
+        // Excel only detects UTF-8 in a CSV file with BOM
+        out.write(UTF8_BOM);
+      }
+      out.write(content.getBytes(StandardCharsets.UTF_8));
+
+      MediaType mediaType = html ? new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8)
+          : new MediaType("text", "csv", StandardCharsets.UTF_8);
+      ResponseEntity.BodyBuilder response = ResponseEntity.ok().contentType(mediaType);
+      if (download) {
+        ContentDisposition disposition = ContentDisposition.attachment().filename(service.getName() + "." + filetype).build();
+        response.header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString());
+      }
+      return response.body(out.toByteArray());
     }
-
-    byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-
-    // -------------------------------------------
-    // CASE 1 — Write file to disk
-    // -------------------------------------------
-    if (!sendToBrowser) {
-      Path path = Paths.get(filepath).normalize();
-
-      Files.createDirectories(path.getParent());
-      Files.write(path, bytes);
-
-      response.getWriter().write("Exported to: " + path.toAbsolutePath());
-      return;
+    catch (IllegalArgumentException e) {
+      return error(HttpStatus.BAD_REQUEST, ServerMessages.msg("export.error.invalid_option", e.getMessage()));
     }
-
-    // -------------------------------------------
-    // CASE 2 — Browser download fallback
-    // -------------------------------------------
-    String filename = "export." + filetype;
-
-    response.reset();
-    response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
-
-    if (filetype.equalsIgnoreCase("html")) {
-      response.setContentType("text/html");
+    catch (Exception e) {
+      LOG.error("Export of {} failed: {}", service.getName(), e.getMessage(), e);
+      return error(HttpStatus.INTERNAL_SERVER_ERROR, ServerMessages.msg("export.error.failed", e.getMessage()));
     }
-    else {
-      response.setContentType("text/csv");
-    }
-
-    response.getOutputStream().write(bytes);
   }
 
-
-  @RequestMapping("/tables/plain")
-  public String exportPlain(@RequestParam Map<String, String> customQuery, HttpServletResponse response) throws Exception {
-    response.setContentType("text/csv");
-    return exporterService.export(customQuery);
+  private static ResponseEntity<byte[]> error(HttpStatus status, String message) {
+    return ResponseEntity.status(status)
+        .contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
+        .body(message.getBytes(StandardCharsets.UTF_8));
   }
-
-  @RequestMapping(method = RequestMethod.GET, path = "/highscores", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
-  public @ResponseBody byte[] exportScores(@RequestParam Map<String, String> customQuery, HttpServletResponse response) throws Exception {
-    OutputStream output = response.getOutputStream();
-    response.reset();
-    response.setHeader("Content-disposition", "attachment; filename=highscores.xls");
-    response.setContentType("application/msexcel");
-
-    String export = highscoreExportService.export(customQuery);
-    output.write(export.getBytes());
-    output.close();
-
-    return IOUtils.toByteArray(new ByteArrayInputStream(export.getBytes()));
-  }
-
-  @RequestMapping("/highscores/plain")
-  public String exportScoresPlain(@RequestParam Map<String, String> customQuery, HttpServletResponse response) throws Exception {
-    response.setContentType("text/csv");
-    return highscoreExportService.export(customQuery);
-  }
-
-  @RequestMapping(method = RequestMethod.GET, path = "/backglasses", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
-  public @ResponseBody byte[] exportBackglasses(@RequestParam Map<String, String> customQuery, HttpServletResponse response) throws Exception {
-    OutputStream output = response.getOutputStream();
-    response.reset();
-    response.setHeader("Content-disposition", "attachment; filename=backglasses.xls");
-    response.setContentType("application/msexcel");
-
-    String export = backglassExportService.export(customQuery);
-    output.write(export.getBytes());
-    output.close();
-
-    return IOUtils.toByteArray(new ByteArrayInputStream(export.getBytes()));
-  }
-
-  @RequestMapping("/backglasses/plain")
-  public String exportBackglassesPlain(@RequestParam Map<String, String> customQuery, HttpServletResponse response) throws Exception {
-    response.setContentType("text/csv");
-    return backglassExportService.export(customQuery);
-  }
-
-  @RequestMapping(method = RequestMethod.GET, path = "/media", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
-  public @ResponseBody byte[] exportMedia(@RequestParam Map<String, String> customQuery, HttpServletResponse response) throws Exception {
-    OutputStream output = response.getOutputStream();
-    response.reset();
-    response.setHeader("Content-disposition", "attachment; filename=table-media.xls");
-    response.setContentType("application/msexcel");
-
-    String export = mediaExportService.export(customQuery);
-    output.write(export.getBytes());
-    output.close();
-
-    return IOUtils.toByteArray(new ByteArrayInputStream(export.getBytes()));
-  }
-
-  @RequestMapping("/media/plain")
-  public String exportMediaPlain(@RequestParam Map<String, String> customQuery, HttpServletResponse response) throws Exception {
-    response.setContentType("text/csv");
-    return mediaExportService.export(customQuery);
-  }
-
 }

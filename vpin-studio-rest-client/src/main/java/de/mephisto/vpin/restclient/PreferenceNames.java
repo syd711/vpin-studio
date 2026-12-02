@@ -67,6 +67,7 @@ public interface PreferenceNames {
   String DISCORD_UPDATES_CHANNEL_ID = "discordUpdatesChannelId";
   String DISCORD_BOT_ALLOW_LIST = "discordBotAllowList";
   String DISCORD_BOT_COMMANDS_ENABLED = "discordBotCommandsEnabled";
+  String DISCORD_BOT_ACTIVITY_ENABLED = "discordBotActivityEnabled";
   String DISCORD_CLIENT_SETTINGS = "discordClientSettings";
   String MANIA_SETTINGS = "maniaSettings";
   String TAGGING_SETTINGS = "taggingSettings";
@@ -84,10 +85,14 @@ public interface PreferenceNames {
   String PINEMHI_AUTOSTART_ENABLED = "pinemhiAutoStartEnabled";
 
   String BACKUP_SETTINGS = "backupSettings";
+  String BACKUP_RESTORE_SETTINGS = "backupRestoreSettings";
   String VPXZ_SETTINGS = "vpxzSettings";
   String VR_SETTINGS = "vrSettings";
   String WOVP_SETTINGS = "wovpSettings";
   String DOF_TESTER_SETTINGS = "dofTesterSettings";
+  String ACHIEVEMENTS_SETTINGS = "achievementsSettings";
+  String MCP_SETTINGS = "mcpSettings";
+  String ISCORED_RESET_STATE = "iScoredResetState";
 
   static Class<? extends JsonSettings> getClassFromKey(String key) {
     return switch (key) {
@@ -109,18 +114,22 @@ public interface PreferenceNames {
       case PreferenceNames.OVERLAY_SETTINGS -> OverlaySettings.class;
       case PreferenceNames.VPF_SETTINGS -> VPFSettings.class;
       case PreferenceNames.BACKUP_SETTINGS -> BackupSettings.class;
+      case PreferenceNames.BACKUP_RESTORE_SETTINGS -> BackupRestoreSettings.class;
       case PreferenceNames.RECORDER_SETTINGS -> RecorderSettings.class;
       case PreferenceNames.MONITORING_SETTINGS -> MonitoringSettings.class;
       case PreferenceNames.WEBHOOK_SETTINGS -> WebhookSettings.class;
       case PreferenceNames.ISCORED_SETTINGS -> IScoredSettings.class;
       case PreferenceNames.VPS_SETTINGS -> VpsSettings.class;
       case PreferenceNames.AUTHENTICATION_SETTINGS -> AuthenticationSettings.class;
-      case PreferenceNames.ASSET_SOURCES_SETTINGS -> AuthenticationSettings.class;
+      case PreferenceNames.ASSET_SOURCES_SETTINGS -> de.mephisto.vpin.restclient.assets.TableAssetSourcesSettings.class;
       case PreferenceNames.TAGGING_SETTINGS -> TaggingSettings.class;
       case PreferenceNames.WOVP_SETTINGS -> WOVPSettings.class;
       case PreferenceNames.VPXZ_SETTINGS -> VPXZSettings.class;
       case PreferenceNames.VR_SETTINGS -> VRSettings.class;
       case PreferenceNames.DOF_TESTER_SETTINGS -> DOFTesterSettings.class;
+      case PreferenceNames.ACHIEVEMENTS_SETTINGS -> de.mephisto.vpin.restclient.achievements.AchievementsSettings.class;
+      case PreferenceNames.MCP_SETTINGS -> de.mephisto.vpin.restclient.mcp.McpSettings.class;
+      case PreferenceNames.ISCORED_RESET_STATE -> de.mephisto.vpin.restclient.iscored.IScoredResetState.class;
       case PreferenceNames.DISCORD_CLIENT_SETTINGS -> DiscordClientSettings.class;
       default -> throw new UnsupportedOperationException("JSON format not supported for preference '" + key + "'");
     };

@@ -62,6 +62,9 @@ public class UniversalUploadServiceTest {
   @Mock private VpaService vpaService;
   @Mock private FrontendService frontendService;
 
+  @Mock
+  private de.mephisto.vpin.server.vr.VRService vrService;
+
   @InjectMocks
   private UniversalUploadService universalUploadService;
 

@@ -8,82 +8,64 @@
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.text.Font?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="550.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableAltColorAdminController">
+<BorderPane maxHeight="600.0" prefWidth="520.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableAltColorAdminController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
-      <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minWidth="-Infinity">
-         <top>
-            <BorderPane styleClass="media-list" BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets left="12.0" right="12.0" top="12.0" />
-               </BorderPane.margin>
-               <top>
-                  <ToolBar prefWidth="400.0" BorderPane.alignment="CENTER">
-                    <items>
-                        <Button fx:id="restoreBtn" layoutX="10.0" layoutY="11.0" mnemonicParsing="false" onAction="#onRestore" text="%backups.backup_restore.restore" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2a-archive-arrow-up-outline" />
-                           </graphic>
-                        </Button>
-                        <Separator layoutX="311.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
-                        <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" text="%backups.backups.delete" textFill="#ff3333">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon iconColor="#ff3333" iconLiteral="mdi2d-delete-outline" />
-                           </graphic>
-                        </Button>
-                    </items>
-                  </ToolBar>
-               </top>
-               <center>
-                  <ListView fx:id="backupList" styleClass="pretty-list-view" BorderPane.alignment="CENTER">
-                     <BorderPane.margin>
-                        <Insets />
-                     </BorderPane.margin></ListView>
-               </center>
-            </BorderPane>
-         </top>
-         <bottom>
-            <HBox styleClass="info-container" BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets bottom="6.0" left="12.0" right="12.0" top="6.0" />
-               </BorderPane.margin>
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
+         <children>
+            <VBox styleClass="sm-tile, sm-tile-bordered" VBox.vgrow="ALWAYS">
                <children>
-                  <Label fx:id="scoreLabel1" text="%tables.altcolor_admin.restoring_will_automatically_create_a_backup_of_the" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <HBox.margin>
-                        <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
-                     </HBox.margin>
-                  </Label>
+                  <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent">
+                     <items>
+                        <Button fx:id="restoreBtn" mnemonicParsing="false" onAction="#onRestore" styleClass="sm-button" text="%backups.backup_restore.restore">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2b-backup-restore" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                        </Button>
+                        <Separator orientation="VERTICAL" />
+                        <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" styleClass="sm-danger-button" text="%backups.backups.delete">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                           </graphic>
+                        </Button>
+                     </items>
+                  </ToolBar>
+                  <ListView fx:id="backupList" minHeight="240.0" prefHeight="300.0" VBox.vgrow="ALWAYS" />
                </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="8.0" />
+               </padding>
+            </VBox>
+            <HBox alignment="TOP_LEFT" spacing="10.0" styleClass="sm-inset">
+               <children>
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                  <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.altcolor_admin.restoring_will_automatically_create_a_backup_of_the" wrapText="true" HBox.hgrow="ALWAYS" />
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
             </HBox>
-         </bottom>
-      </BorderPane>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
    </center>
    <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
          <children>
-            <Button fx:id="cancelBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onCancel" styleClass="submit-button" text="%update_info.close">
-               <HBox.margin>
-                  <Insets />
-               </HBox.margin>
-            </Button>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancel" styleClass="submit-button" text="%update_info.close" />
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="6.0" />
-         </BorderPane.margin>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </HBox>
    </bottom>
 </BorderPane>

@@ -1,204 +1,54 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ProgressIndicator?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
-<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.ComponentsController">
    <center>
-      <BorderPane fx:id="root" styleClass="subpanel">
-      
-          <center>
-              <BorderPane styleClass="subpanel" BorderPane.alignment="CENTER">
-                  <BorderPane.margin>
-                      <Insets bottom="6.0" />
-                  </BorderPane.margin>
+      <BorderPane fx:id="root">
+         <center>
+            <BorderPane styleClass="sm-tile, sm-tile-bordered" BorderPane.alignment="CENTER">
                <center>
-                  <TabPane fx:id="rootTabPane" BorderPane.alignment="CENTER">
+                  <TabPane fx:id="tabPane" styleClass="primary-tabs, tile-tabs" tabClosingPolicy="UNAVAILABLE">
                      <tabs>
-                        <Tab closable="false" text="%components.components.updates">
-                           <content>
-                              <BorderPane>
-                                 <center>
-                                        <TabPane fx:id="tabPane" styleClass="sub-tab" tabClosingPolicy="UNAVAILABLE">
-                                            <tabs>
-                                                <Tab fx:id="overviewTab" closable="false" styleClass="sub-tab" text="%components.components.overview" />
-                                                <Tab fx:id="vpxTab" closable="false" text="%components.components.visual_pinball" />
-                                                <Tab fx:id="mameTab" closable="false" text="%components.components.vpin_mame" />
-                                                <Tab fx:id="b2sTab" closable="false" text="%components.components.b2s_server" />
-                                                <Tab fx:id="freezyTab" closable="false" text="%components.components.freezy" />
-                                                <Tab fx:id="flexDMDTab" closable="false" text="%components.components.flexdmd" />
-                  <!--                        <Tab fx:id="serumTab" closable="false" text="%components.components.serum" />-->
-                                          <Tab fx:id="doflinxTab" closable="false" text="%components.components.doflinx" />
-                                          <Tab fx:id="dofTab" closable="false" text="%components.components.dof" />
-                                            </tabs>
-                                        </TabPane>
-                                 </center>
-                                 <top>
-                                    <VBox fx:id="componentLoader" alignment="CENTER" prefHeight="200.0" prefWidth="100.0" styleClass="base-component" BorderPane.alignment="CENTER">
-                                       <BorderPane.margin>
-                                          <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                                       </BorderPane.margin>
-                                       <children>
-                                          <ProgressIndicator prefHeight="200.0" prefWidth="200.0" />
-                                          <Label fx:id="loaderLabel" text="%components.components.loading_component_information" textFill="WHITE">
-                                             <font>
-                                                <Font size="18.0" />
-                                             </font>
-                                             <VBox.margin>
-                                                <Insets top="24.0" />
-                                             </VBox.margin>
-                                          </Label>
-                                       </children>
-                                    </VBox>
-                                 </top>
-                              </BorderPane>
-                           </content>
-                           <graphic>
-                              <Label>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2u-update" iconSize="18" />
-                                 </graphic>
-                              </Label>
-                           </graphic>
-                        </Tab>
-                        <Tab fx:id="emulatorsTab" closable="false" text="%components.components.emulators">
-                           <graphic>
-                              <Label>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2c-controller" iconSize="18" />
-                                 </graphic>
-                              </Label>
-                           </graphic>
-                        </Tab>
-                        <Tab fx:id="screensTab" closable="false" text="%components.components.screens">
-                           <graphic>
-                              <Label>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2m-monitor" iconSize="18" />
-                                 </graphic>
-                              </Label>
-                           </graphic>
-                        </Tab>
-                        <Tab fx:id="dofTesterTab" closable="false" text="%components.components.dof_tester">
-                           <graphic>
-                              <Label>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2t-test-tube" iconSize="18" />
-                                 </graphic>
-                              </Label>
-                           </graphic>
-                        </Tab>
+                        <Tab fx:id="overviewTab" closable="false" styleClass="sub-tab" text="%components.components.overview" />
+                        <Tab fx:id="vpxTab" closable="false" text="%components.components.visual_pinball" />
+                        <Tab fx:id="mameTab" closable="false" text="%components.components.vpin_mame" />
+                        <Tab fx:id="b2sTab" closable="false" text="%components.components.b2s_server" />
+                        <Tab fx:id="freezyTab" closable="false" text="%components.components.freezy" />
+                        <Tab fx:id="flexDMDTab" closable="false" text="%components.components.flexdmd" />
+                        <!--<Tab fx:id="serumTab" closable="false" text="%components.components.serum" />-->
+                        <Tab fx:id="doflinxTab" closable="false" text="%components.components.doflinx" />
+                        <Tab fx:id="dofTab" closable="false" text="%components.components.dof" />
                      </tabs>
                   </TabPane>
                </center>
-              </BorderPane>
-          </center>
-         <top>
-            <BorderPane fx:id="hint" styleClass="error-message" BorderPane.alignment="CENTER">
-               <left>
-                  <VBox BorderPane.alignment="CENTER">
+               <top>
+                  <VBox fx:id="componentLoader" alignment="CENTER" prefHeight="200.0" prefWidth="100.0" styleClass="base-component" BorderPane.alignment="CENTER">
                      <BorderPane.margin>
                         <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
                      </BorderPane.margin>
                      <children>
-                        <Label>
-                           <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="bi-exclamation-octagon-fill" iconSize="28" />
-                           </graphic>
+                        <ProgressIndicator prefHeight="200.0" prefWidth="200.0" />
+                        <Label fx:id="loaderLabel" styleClass="c-text-white" text="%components.components.loading_component_information">
+                           <font>
+                              <Font size="18.0" />
+                           </font>
                            <VBox.margin>
-                              <Insets left="6.0" top="6.0" />
+                              <Insets top="24.0" />
                            </VBox.margin>
                         </Label>
                      </children>
                   </VBox>
-               </left>
-               <center>
-                  <VBox BorderPane.alignment="CENTER">
-                     <children>
-                        <Label styleClass="error-title" text="%components.components.use_at_your_own_risk" textFill="WHITE">
-                           <VBox.margin>
-                              <Insets />
-                           </VBox.margin>
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="10.0" styleClass="error-title" text="%components.components.read_the_instruction_boxes_carefully" textFill="WHITE">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="30.0" styleClass="error-title" text="%components.components.use_the_installation_simulator_and_check_if_the" textFill="WHITE">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                        <Label styleClass="error-title" text="%components.components.you_found_a_bug_or_have_ideas_for" textFill="WHITE">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                        <HBox spacing="12.0">
-                           <VBox.margin>
-                              <Insets left="9.0" />
-                           </VBox.margin>
-                           <children>
-                              <Hyperlink onAction="#onHyperlink" styleClass="error-title" text="%components.components.https_discord_gg_ampwvazhvy" textFill="WHITE">
-                                 <padding>
-                                    <Insets bottom="2.0" />
-                                 </padding>
-                              </Hyperlink>
-                              <Hyperlink layoutX="10.0" layoutY="10.0" onAction="#onHyperlink" styleClass="error-title" text="%components.components.https_github_com_syd711_vpin_studio_issues" textFill="WHITE">
-                                 <padding>
-                                    <Insets bottom="2.0" />
-                                 </padding>
-                              </Hyperlink>
-                           </children>
-                        </HBox>
-                     </children>
-                     <BorderPane.margin>
-                        <Insets />
-                     </BorderPane.margin>
-                     <padding>
-                        <Insets bottom="12.0" top="12.0" />
-                     </padding>
-                  </VBox>
-               </center>
-               <right>
-                  <VBox BorderPane.alignment="CENTER">
-                     <children>
-                        <Button mnemonicParsing="false" onAction="#onDismiss" styleClass="ghost-button-small">
-                           <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2w-window-close" />
-                           </graphic>
-                        </Button>
-                     </children>
-                     <BorderPane.margin>
-                        <Insets />
-                     </BorderPane.margin>
-                     <padding>
-                        <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
-                     </padding>
-                  </VBox>
-               </right>
-               <BorderPane.margin>
-                  <Insets bottom="12.0" />
-               </BorderPane.margin>
+               </top>
             </BorderPane>
-         </top>
-         <padding>
-            <Insets bottom="6.0" left="12.0" right="12.0" top="12.0" />
-         </padding>
+         </center>
          <BorderPane.margin>
             <Insets bottom="12.0" right="12.0" />
          </BorderPane.margin>

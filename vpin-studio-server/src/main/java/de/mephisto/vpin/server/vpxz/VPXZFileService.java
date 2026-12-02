@@ -1,40 +1,32 @@
 package de.mephisto.vpin.server.vpxz;
 
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.SerializationFeature;
-import tools.jackson.databind.cfg.EnumFeature;
-import tools.jackson.databind.json.JsonMapper;
 import de.mephisto.vpin.commons.fx.ImageUtil;
-import de.mephisto.vpin.restclient.PreferenceNames;
-import de.mephisto.vpin.restclient.dmd.DMDPackage;
-import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
-import de.mephisto.vpin.restclient.frontend.VPinScreen;
-import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.preferences.VPXZSettings;
+import de.mephisto.vpin.restclient.util.ZipUtil;
 import de.mephisto.vpin.restclient.vpxz.VPXZFileInfoFactory;
 import de.mephisto.vpin.restclient.vpxz.VPXZPackageInfo;
-import de.mephisto.vpin.restclient.vpxz.VpxzArchiveUtil;
-import de.mephisto.vpin.server.dmd.DMDService;
+import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.WheelAugmenter;
 import de.mephisto.vpin.server.games.Game;
-import de.mephisto.vpin.server.music.MusicService;
-import de.mephisto.vpin.server.preferences.PreferencesService;
-import de.mephisto.vpin.server.puppack.PupPack;
-import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.resources.ResourceLoader;
 import de.mephisto.vpin.server.util.PngFrameCapture;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import net.lingala.zip4j.ZipFile;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -42,188 +34,213 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.function.BiConsumer;
 
 /**
- *
+ * Determines the content of a .vpxz file and writes its metadata entries.
+ * <p>
+ * Layout of a .vpxz file (the folder layout of a table on VPX standalone):
+ * <pre>
+ *   &lt;table&gt;.vpx, .directb2s, .vbs, .ini, .pov, .res, &lt;table&gt;.png (wheel)
+ *   pinmame/roms, pinmame/nvram, pinmame/cfg, pinmame/altcolor/&lt;rom&gt;/
+ *   table-details.json, package-info.json
+ * </pre>
  */
 @Service
-public class VPXZFileService implements InitializingBean {
+public class VPXZFileService {
   private final static Logger LOG = LoggerFactory.getLogger(VPXZFileService.class);
 
-    private final static JsonMapper objectMapper;
+  private final static JsonMapper objectMapper = JsonMapper.builder()
+      .enable(SerializationFeature.INDENT_OUTPUT)
+      .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+      .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+      .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+      .disable(EnumFeature.WRITE_ENUMS_USING_TO_STRING)
+      .disable(EnumFeature.READ_ENUMS_USING_TO_STRING)
+      .build();
 
   private final static String MAME_FOLDER = "pinmame";
 
-  static {
-      objectMapper = JsonMapper.builder()
-              .enable(SerializationFeature.INDENT_OUTPUT)
-              .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
-              .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-              .disable(EnumFeature.WRITE_ENUMS_USING_TO_STRING)
-              .disable(EnumFeature.READ_ENUMS_USING_TO_STRING)
-              .build();
+  private static final int TARGET_WHEEL_SIZE_WIDTH = 300;
+
+  /**
+   * A file that goes into the .vpxz file.
+   */
+  public record VpxzEntry(@NonNull File file, @NonNull String archiveName) {
   }
 
   @Autowired
   private FrontendService frontendService;
 
   @Autowired
-  private MusicService musicService;
-
-  @Autowired
-  private PupPacksService pupPacksService;
-
-  @Autowired
-  private DMDService dmdService;
-
-  @Autowired
-  private PreferencesService preferencesService;
-
-  @Autowired
   private FolderLookupService folderLookupService;
 
+  @Autowired
+  private AltColorService altColorService;
 
-  private static final int TARGET_WHEEL_SIZE_WIDTH = 300;
-
-
-  public ZipFile createVpxzZip(@NonNull File target) {
-    return VpxzArchiveUtil.createZipFile(target);
-  }
-
-  //-------------------------------
-
-  public void createVpxz(VPXZPackageInfo packageInfo,
-                         JobDescriptor jobDescriptor,
-                         String vpxStandaloneFile,
-                         BiConsumer<File, String> zipOut,
-                         Game game, TableDetails tableDetails) throws IOException {
-    VPXZSettings vpxzSettings = preferencesService.getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
+  /**
+   * Collects the table files that go into the .vpxz file and records them in the package info.
+   * The metadata entries (table details, wheel, package info) are written separately by {@link #writeMetadata}.
+   *
+   * @param vpxStandaloneFile the path of a VPX standalone script, relative to {@link VPXZService#VPX_SCRIPTS_FOLDER}
+   */
+  @NonNull
+  public List<VpxzEntry> collectEntries(@NonNull VPXZPackageInfo packageInfo, @NonNull VPXZSettings vpxzSettings,
+                                        @Nullable String vpxStandaloneFile, @NonNull Game game) {
+    List<VpxzEntry> entries = new ArrayList<>();
+    String baseName = FilenameUtils.getBaseName(game.getGameFileName());
 
     File romFile = folderLookupService.getRomFile(game);
-    if (vpxzSettings.isRom() && romFile != null && romFile.exists()) {
+    if (vpxzSettings.isRom() && isFile(romFile)) {
       packageInfo.setRom(VPXZFileInfoFactory.create(romFile));
-      if (!zipFile(jobDescriptor, romFile, MAME_FOLDER + "/roms/" + romFile.getName(), zipOut)) {
-        return;
-      }
+      entries.add(new VpxzEntry(romFile, MAME_FOLDER + "/roms/" + romFile.getName()));
     }
 
     File nvRamFile = folderLookupService.getNvRamFile(game);
-    if (vpxzSettings.isNvRam() && nvRamFile.exists()) {
+    if (vpxzSettings.isNvRam() && isFile(nvRamFile)) {
       packageInfo.setNvRam(VPXZFileInfoFactory.create(nvRamFile));
-      if (!zipFile(jobDescriptor, nvRamFile, MAME_FOLDER + "/nvram/" + nvRamFile.getName(), zipOut)) {
-        return;
-      }
+      entries.add(new VpxzEntry(nvRamFile, MAME_FOLDER + "/nvram/" + nvRamFile.getName()));
     }
 
     File povFile = game.getPOVFile();
-    if (vpxzSettings.isPov() && povFile.exists()) {
+    if (vpxzSettings.isPov() && isFile(povFile)) {
       packageInfo.setPov(VPXZFileInfoFactory.create(povFile));
-      if (!zipFile(jobDescriptor, povFile, povFile.getName(), zipOut)) {
-        return;
-      }
+      entries.add(new VpxzEntry(povFile, povFile.getName()));
     }
-
 
     File resFile = game.getResFile();
-    if (vpxzSettings.isRes() && resFile.exists()) {
+    if (vpxzSettings.isRes() && isFile(resFile)) {
       packageInfo.setRes(VPXZFileInfoFactory.create(resFile));
-      if (!zipFile(jobDescriptor, resFile, resFile.getName(), zipOut)) {
-        return;
-      }
+      entries.add(new VpxzEntry(resFile, resFile.getName()));
     }
 
-    File vbsFile = game.getVBSFile();
-    if (vpxzSettings.isVbs() && vbsFile.exists()) {
-      packageInfo.setVbs(VPXZFileInfoFactory.create(vbsFile));
-      if (!zipFile(jobDescriptor, vbsFile, vbsFile.getName(), zipOut)) {
-        return;
+    // a VPX standalone script replaces the table's own .vbs file, both are stored as <table>.vbs
+    File vpxStandalone = resolveVpxStandaloneFile(vpxStandaloneFile);
+    if (vpxStandalone != null) {
+      packageInfo.setVbs(VPXZFileInfoFactory.create(vpxStandalone));
+      entries.add(new VpxzEntry(vpxStandalone, baseName + ".vbs"));
+    }
+    else {
+      File vbsFile = game.getVBSFile();
+      if (vpxzSettings.isVbs() && isFile(vbsFile)) {
+        packageInfo.setVbs(VPXZFileInfoFactory.create(vbsFile));
+        entries.add(new VpxzEntry(vbsFile, vbsFile.getName()));
       }
     }
 
     File iniFile = game.getIniFile();
-    if (vpxzSettings.isIni() && iniFile.exists()) {
+    if (vpxzSettings.isIni() && isFile(iniFile)) {
       packageInfo.setIni(VPXZFileInfoFactory.create(iniFile));
-      if (!zipFile(jobDescriptor, iniFile, iniFile.getName(), zipOut)) {
-        return;
-      }
+      entries.add(new VpxzEntry(iniFile, iniFile.getName()));
     }
 
+    // the table itself is always included
     File gameFile = game.getGameFile();
-    if (gameFile.exists()) {
+    if (isFile(gameFile)) {
       packageInfo.setVpx(VPXZFileInfoFactory.create(gameFile));
-      if (!zipFile(jobDescriptor, gameFile, gameFile.getName(), zipOut)) {
-        return;
-      }
+      entries.add(new VpxzEntry(gameFile, gameFile.getName()));
     }
 
-    // Cfg
     File cfgFile = folderLookupService.getCfgFile(game);
-    if (cfgFile != null && cfgFile.exists()) {
+    if (isFile(cfgFile)) {
       packageInfo.setCfg(VPXZFileInfoFactory.create(cfgFile));
-      if (!zipFile(jobDescriptor, cfgFile, MAME_FOLDER + "/cfg/" + cfgFile.getName(), zipOut)) {
-        return;
-      }
+      entries.add(new VpxzEntry(cfgFile, MAME_FOLDER + "/cfg/" + cfgFile.getName()));
     }
 
-    // vpx standalone
-    if(!StringUtils.isEmpty(vpxStandaloneFile)) {
-      File vpxScriptsFolder = new File(VPXZService.VPX_SCRIPTS_FOLDER);
-      File vpxStandalone = new File(vpxScriptsFolder, vpxStandaloneFile);
-      if (vpxStandalone.exists()) {
-        packageInfo.setVbs(VPXZFileInfoFactory.create(vpxStandalone));
-        String fileName = FilenameUtils.getBaseName(game.getGameFileName()) + ".vbs";
-        if (!zipFile(jobDescriptor, vpxStandalone, fileName, zipOut)) {
-          return;
+    File directB2SFile = game.getDirectB2SFile();
+    if (vpxzSettings.isDirectB2S() && isFile(directB2SFile)) {
+      packageInfo.setDirectB2S(VPXZFileInfoFactory.create(directB2SFile));
+      entries.add(new VpxzEntry(directB2SFile, baseName + ".directb2s"));
+    }
+
+    if (vpxzSettings.isAltColor()) {
+      List<File> altColorFiles = new ArrayList<>();
+      for (File altColorFolder : altColorService.getAltColorFolders(game)) {
+        if (altColorFolder == null || !altColorFolder.isDirectory()) {
+          continue;
+        }
+        List<File> files = new ArrayList<>(FileUtils.listFiles(altColorFolder, null, true));
+        files.sort(Comparator.comparing(File::getAbsolutePath));
+        for (File file : files) {
+          String relativePath = altColorFolder.toPath().relativize(file.toPath()).toString().replace('\\', '/');
+          entries.add(new VpxzEntry(file, MAME_FOLDER + "/altcolor/" + altColorFolder.getName() + "/" + relativePath));
+          altColorFiles.add(file);
         }
       }
-    }
-
-    zipTableDetails(jobDescriptor, game, tableDetails, zipOut);
-    zipWheel(jobDescriptor, game, zipOut);
-  }
-
-  public long calculateTotalSize(Game game) {
-    long totalSizeExpected = 0;
-
-    File musicFolder = musicService.getGameMusicFolder(game);
-    if (musicFolder != null && musicFolder.exists()) {
-      totalSizeExpected += org.apache.commons.io.FileUtils.sizeOfDirectory(musicFolder);
-    }
-
-    VPinScreen[] values = VPinScreen.values();
-    for (VPinScreen value : values) {
-      List<FrontendMediaItem> items = frontendService.getMediaItems(game, value);
-      for (FrontendMediaItem mediaItem : items) {
-        totalSizeExpected += mediaItem.getFile().length();
+      if (!altColorFiles.isEmpty()) {
+        packageInfo.setAltColor(VPXZFileInfoFactory.create(altColorFiles.getFirst().getParentFile(), altColorFiles));
       }
     }
 
-    PupPack pupPack = pupPacksService.getPupPack(game);
-    if (pupPack != null) {
-      totalSizeExpected += org.apache.commons.io.FileUtils.sizeOfDirectory(pupPack.getPupPackFolder());
-    }
-
-    if (game.getGameFile().exists()) {
-      totalSizeExpected += game.getGameFile().length();
-    }
-
-    if (game.getDirectB2SFile().exists()) {
-      totalSizeExpected += game.getDirectB2SFile().length();
-    }
-
-    DMDPackage dmdPackage = dmdService.getDMDPackage(game);
-    if (dmdPackage != null && dmdPackage.isValid()) {
-      totalSizeExpected += dmdPackage.getSize();
-    }
-
-    return totalSizeExpected;
+    return entries;
   }
 
-  private void zipWheel(JobDescriptor jobDescriptor, Game game, BiConsumer<File, String> zipOut) throws IOException {
-    String wheelImageName = FilenameUtils.getBaseName(game.getGameFileName()) + ".png";
+  /**
+   * @return the size of all table files of the .vpxz file, used to calculate the progress
+   */
+  public static long getTotalSize(@NonNull List<VpxzEntry> entries) {
+    long total = 0;
+    for (VpxzEntry entry : entries) {
+      total += entry.file().length();
+    }
+    return total;
+  }
 
+  /**
+   * The script names come from the client: only files inside the scripts folder are accepted.
+   */
+  @Nullable
+  File resolveVpxStandaloneFile(@Nullable String vpxStandaloneFile) {
+    if (StringUtils.isBlank(vpxStandaloneFile)) {
+      return null;
+    }
+    try {
+      File scriptsFolder = new File(VPXZService.VPX_SCRIPTS_FOLDER).getCanonicalFile();
+      File script = new File(scriptsFolder, vpxStandaloneFile).getCanonicalFile();
+      if (!script.toPath().startsWith(scriptsFolder.toPath()) || !script.isFile()) {
+        LOG.error("Invalid VPX standalone script \"{}\"", vpxStandaloneFile);
+        return null;
+      }
+      return script;
+    }
+    catch (IOException e) {
+      LOG.error("Invalid VPX standalone script \"{}\": {}", vpxStandaloneFile, e.getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Writes table-details.json, the wheel icon and package-info.json.
+   */
+  public void writeMetadata(@NonNull ZipFile zipOut, @NonNull Game game, @NonNull TableDetails tableDetails, @NonNull VPXZPackageInfo packageInfo) throws IOException {
+    if (StringUtils.isEmpty(tableDetails.getGameFileName())) {
+      tableDetails.setGameFileName(game.getGameFileName());
+    }
+    if (StringUtils.isEmpty(tableDetails.getGameName())) {
+      tableDetails.setGameName(game.getGameName());
+      tableDetails.setGameDisplayName(game.getGameDisplayName());
+    }
+    zipJson(zipOut, objectMapper.writeValueAsString(tableDetails), TableDetails.ARCHIVE_FILENAME);
+    zipWheel(zipOut, game);
+    zipJson(zipOut, objectMapper.writeValueAsString(packageInfo), VPXZPackageInfo.PACKAGE_INFO_JSON_FILENAME);
+  }
+
+  private void zipJson(ZipFile zipOut, String json, String archiveName) throws IOException {
+    File tmp = File.createTempFile(FilenameUtils.getBaseName(archiveName), ".json");
+    try {
+      Files.write(tmp.toPath(), json.getBytes());
+      ZipUtil.zipFileUnencrypted(tmp, archiveName, zipOut);
+    }
+    finally {
+      deleteTempFile(tmp);
+    }
+  }
+
+  private void zipWheel(ZipFile zipOut, Game game) throws IOException {
+    String wheelImageName = FilenameUtils.getBaseName(game.getGameFileName()) + ".png";
+    BufferedImage image = null;
     try {
       //store wheel icon as archive preview
       File mediaFile = frontendService.getWheelImage(game);
@@ -234,71 +251,43 @@ public class VPXZFileService implements InitializingBean {
           mediaFile = augmenter.getBackupWheelIcon();
         }
 
-        String wheelFileName = FilenameUtils.getExtension(mediaFile.getName());
-        if (wheelFileName.equalsIgnoreCase("apng")) {
-          byte[] bytes = PngFrameCapture.captureFirstFrame(mediaFile);
-          BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
-          BufferedImage resizedImage = ImageUtil.resizeImage(image, TARGET_WHEEL_SIZE_WIDTH);
-          File tmp = File.createTempFile(wheelFileName, ".png");
-          tmp.deleteOnExit();
-          ImageUtil.write(resizedImage, tmp);
-          zipFile(jobDescriptor, tmp, wheelImageName, zipOut);
-          tmp.delete();
+        BufferedImage wheel;
+        if (FilenameUtils.getExtension(mediaFile.getName()).equalsIgnoreCase("apng")) {
+          wheel = ImageIO.read(new ByteArrayInputStream(PngFrameCapture.captureFirstFrame(mediaFile)));
         }
         else {
-          BufferedImage image = ImageUtil.loadImage(mediaFile);
-          BufferedImage resizedImage = ImageUtil.resizeImage(image, TARGET_WHEEL_SIZE_WIDTH);
-          File tmp = File.createTempFile(wheelFileName, ".png");
-          tmp.deleteOnExit();
-          ImageUtil.write(resizedImage, tmp);
-          zipFile(jobDescriptor, tmp, wheelImageName, zipOut);
-          tmp.delete();
+          wheel = ImageUtil.loadImage(mediaFile);
         }
+        image = ImageUtil.resizeImage(wheel, TARGET_WHEEL_SIZE_WIDTH);
       }
     }
     catch (Exception e) {
       LOG.error("Failed to write original wheel png as thumbnail, using empty wheel instead: {}", e.getMessage());
-      BufferedImage wheelImage = ResourceLoader.getResource("avatar-default.png");
-      File tmp = File.createTempFile("avatar-default", ".png");
+      image = ResourceLoader.getResource("avatar-default.png");
+    }
+
+    if (image == null) {
+      // no wheel icon
+      return;
+    }
+
+    File tmp = File.createTempFile("wheel", ".png");
+    try {
+      ImageUtil.write(image, tmp);
+      ZipUtil.zipFileUnencrypted(tmp, wheelImageName, zipOut);
+    }
+    finally {
+      deleteTempFile(tmp);
+    }
+  }
+
+  private static boolean isFile(@Nullable File file) {
+    return file != null && file.isFile();
+  }
+
+  private static void deleteTempFile(File tmp) {
+    if (tmp.exists() && !tmp.delete()) {
       tmp.deleteOnExit();
-      ImageUtil.write(wheelImage, tmp);
-      zipFile(jobDescriptor, tmp, wheelImageName, zipOut);
-      tmp.delete();
     }
-  }
-
-  private void zipTableDetails(@NonNull JobDescriptor jobDescriptor, Game game, TableDetails tableDetails, BiConsumer<File, String> zipOut) throws IOException {
-    if (StringUtils.isEmpty(tableDetails.getGameFileName())) {
-      tableDetails.setGameFileName(game.getGameFileName());
-    }
-
-    if (StringUtils.isEmpty(tableDetails.getGameName())) {
-      tableDetails.setGameName(game.getGameName());
-      tableDetails.setGameDisplayName(game.getGameDisplayName());
-    }
-
-    String tableDetailsJson = objectMapper.writeValueAsString(tableDetails);
-
-    File tableDetailsTmpFile = File.createTempFile("table-details", ".json");
-    tableDetailsTmpFile.deleteOnExit();
-    Files.write(tableDetailsTmpFile.toPath(), tableDetailsJson.getBytes());
-    zipFile(jobDescriptor, tableDetailsTmpFile, TableDetails.ARCHIVE_FILENAME, zipOut);
-    if (!tableDetailsTmpFile.delete()) {
-      LOG.warn("Failed to delete temporary table-details file {}", tableDetailsTmpFile.getName());
-    }
-  }
-
-  private boolean zipFile(@NonNull JobDescriptor jobDescriptor, File fileToZip, String fileName, BiConsumer<File, String> zipOut) {
-    if (jobDescriptor.isCancelled()) {
-      LOG.info("Cancelled backup, skipped writing {}", fileToZip.getAbsolutePath());
-      return false;
-    }
-    zipOut.accept(fileToZip, fileName);
-    LOG.info("Zipped archive file: {}", fileToZip);
-    return true;
-  }
-
-  @Override
-  public void afterPropertiesSet() {
   }
 }

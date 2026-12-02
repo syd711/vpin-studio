@@ -4,7 +4,9 @@ import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.server.util.MD5ChecksumUtil;
+import de.mephisto.vpin.server.textedit.TextFileContent;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.poi.poifs.filesystem.*;
@@ -15,6 +17,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.*;
 
 public class VPXUtil {
@@ -172,27 +175,70 @@ public class VPXUtil {
     return content;
   }
 
-  public static void importVBS(@NonNull File vpxFile, String vps, boolean keepVbsFile) throws IOException {
+  /**
+   * Imports the script into the table, encoded in windows-1252 (the ANSI codepage VPX expects) when possible.
+   */
+  public static void importVBS(@NonNull File vpxFile, String vbs, boolean keepVbsFile) throws IOException {
+    importVBS(vpxFile, vbs, null, keepVbsFile);
+  }
+
+  /**
+   * Imports the script into the table.
+   *
+   * @param charset the charset the script was exported with, see {@link #exportVBSContent(File, boolean)};
+   *                null for windows-1252. UTF-8 is used when the charset cannot encode the script.
+   * @throws IOException when vpxtool failed or did not update the table
+   */
+  public static void importVBS(@NonNull File vpxFile, String vbs, @Nullable Charset charset, boolean keepVbsFile) throws IOException {
+    File vbsFile = new File(vpxFile.getParentFile(), FilenameUtils.getBaseName(vpxFile.getName()) + ".vbs");
+    long lastModified = vpxFile.lastModified();
+    long length = vpxFile.length();
     try {
-      File vbsFile = new File(vpxFile.getParentFile(), FilenameUtils.getBaseName(vpxFile.getName()) + ".vbs");
-      if (vbsFile.exists()) {
-        vbsFile.delete();
+      if (vbsFile.exists() && !vbsFile.delete()) {
+        throw new IOException("Failed to delete existing script file " + vbsFile.getAbsolutePath());
       }
-      org.apache.commons.io.FileUtils.writeStringToFile(vbsFile, vps, Charset.defaultCharset());
+      Charset scriptCharset = TextFileContent.charsetFor(vbs, charset != null ? charset : TextFileContent.WINDOWS_1252);
+      Files.write(vbsFile.toPath(), vbs.getBytes(scriptCharset));
 
       SystemCommandExecutor executor = vpxTool("importvbs", vpxFile);
-      executor.executeCommand();
+      int exitCode = executor.executeCommand();
+      StringBuilder err = executor.getStandardErrorFromCommand();
+      String error = err != null ? err.toString().trim() : "";
 
-      if (!keepVbsFile && !vbsFile.delete()) {
-        LOG.error("Failed to delete VBS import file {}", vbsFile.getAbsolutePath());
+      boolean unchanged = vpxFile.lastModified() == lastModified && vpxFile.length() == length;
+      if (exitCode != 0 || unchanged) {
+        throw new IOException("vpxtool failed to import the script into \"" + vpxFile.getName() + "\""
+            + (exitCode != 0 ? " (exit code " + exitCode + ")" : "") + (error.isEmpty() ? "" : ": " + error));
       }
+      if (!error.isEmpty()) {
+        LOG.warn("vpxtool importvbs for {} reported: {}", vpxFile.getAbsolutePath(), error);
+      }
+      LOG.info("Imported script into {} ({})", vpxFile.getAbsolutePath(), scriptCharset);
+    }
+    catch (IOException e) {
+      LOG.error("Importing VBS failed for {}: {}", vpxFile.getAbsolutePath(), e.getMessage(), e);
+      throw e;
     }
     catch (Exception e) {
       LOG.error("Importing VBS failed for {}: {}", vpxFile.getAbsolutePath(), e.getMessage(), e);
+      throw new IOException("Importing the script into \"" + vpxFile.getName() + "\" failed: " + e.getMessage(), e);
+    }
+    finally {
+      if (!keepVbsFile && vbsFile.exists() && !vbsFile.delete()) {
+        LOG.error("Failed to delete VBS import file {}", vbsFile.getAbsolutePath());
+      }
     }
   }
 
   public static String exportVBS(@NonNull File vpxFile, boolean keepVbsFile) throws Exception {
+    return exportVBSContent(vpxFile, keepVbsFile).text();
+  }
+
+  /**
+   * Extracts the script of the table. VPX scripts are usually stored in the ANSI codepage, the charset is detected
+   * (UTF-8, windows-1252) and returned with the text, so that the script can be imported unchanged.
+   */
+  public static TextFileContent exportVBSContent(@NonNull File vpxFile, boolean keepVbsFile) throws Exception {
     String error = null;
     try {
       File vbsFile = new File(vpxFile.getParentFile(), FilenameUtils.getBaseName(vpxFile.getName()) + ".vbs");
@@ -207,7 +253,7 @@ public class VPXUtil {
         error = standardErrorFromCommand.toString();
       }
 
-      String script = org.apache.commons.io.FileUtils.readFileToString(vbsFile, Charset.defaultCharset());
+      TextFileContent script = TextFileContent.read(vbsFile);
       if (!keepVbsFile && !vbsFile.delete()) {
         LOG.error("Failed to delete VBS export file {}", vbsFile.getAbsolutePath());
       }
@@ -215,7 +261,7 @@ public class VPXUtil {
     }
     catch (Exception e) {
       LOG.error("Exporting VBS failed for {}: {} - {}", vpxFile.getAbsolutePath(), error, e.getMessage(), e);
-      throw new Exception("Exporting VBS failed for \"" + vpxFile.getAbsolutePath() + "\": " + error);
+      throw new Exception("Exporting VBS failed for \"" + vpxFile.getAbsolutePath() + "\": " + (error != null && !error.isBlank() ? error : e.getMessage()));
     }
   }
 

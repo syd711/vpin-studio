@@ -65,6 +65,9 @@ public class PinVolPreferencesController implements Initializable {
   private VBox preferenceList;
 
   @FXML
+  private VBox pinVolSettingsCard;
+
+  @FXML
   private VBox errorContainer;
 
   @FXML
@@ -107,7 +110,7 @@ public class PinVolPreferencesController implements Initializable {
       Parent builtInRoot = loader.load();
       pinVolController = loader.getController();
       pinVolController.setData(stage, Collections.emptyList(), true);
-      preferenceList.getChildren().add(builtInRoot);
+      pinVolSettingsCard.getChildren().add(builtInRoot);
       builtInRoot.disableProperty().bind(notvalid);
     }
     catch (IOException e) {

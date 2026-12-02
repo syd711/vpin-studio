@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.notifications;
 
+import de.mephisto.vpin.restclient.notifications.NotificationTestResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,7 +16,7 @@ public class NotificationsResource {
   private NotificationService notificationService;
 
   @GetMapping("test")
-  public boolean test() {
+  public NotificationTestResult test() {
     return notificationService.testNotification();
   }
 }

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.layout.Pane?>
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
@@ -17,46 +18,36 @@
 
 <TitledPane fx:id="settingsPane" stylesheets="@../../stylesheet.css" text="" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.cards.panels.LayerEditorTableNameController">
    <graphic>
-      <BorderPane prefWidth="250.0">
-         <left>
-            <Label text="%cards.template_editor_tablename.table_name_settings" />
-         </left>
-         <right>
-             <HBox alignment="CENTER_RIGHT" spacing="3.0">
-                 <children>
-                     <Button fx:id="eyeBtn" mnemonicParsing="false">
-                         <font>
-                             <Font size="10.0" />
-                         </font>
-                         <graphic>
-                             <FontIcon iconColor="WHITE" iconLiteral="mdi2e-eye-outline" />
-                         </graphic>
-                         <tooltip>
-                             <Tooltip text="%cards.template_editor_tablename.toggle_table_name_visibility" />
-                         </tooltip>
-                     </Button>
-                     <ToggleButton fx:id="lockBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onLockToggle" styleClass="custom-toggle-button-small">
-                         <font>
-                             <Font size="10.0" />
-                         </font>
-                         <graphic>
-                             <FontIcon iconColor="WHITE" iconLiteral="mdi2l-lock-open-variant-outline" iconSize="13" />
-                         </graphic>
-                         <tooltip>
-                             <Tooltip text="%cards.template_editor_background.lock_these_properties_for_custom_templates" />
-                         </tooltip>
-                     </ToggleButton>
-                 </children>
-             </HBox>
-         </right>
-      </BorderPane>
-   </graphic>
+      <HBox fx:id="layerHeader" alignment="CENTER_LEFT" spacing="10.0" styleClass="designer-layer-header">
+         <children>
+            <FontIcon iconLiteral="mdi2f-format-text" iconSize="18" styleClass="c-icon-muted" />
+            <Label fx:id="layerNameLabel" styleClass="designer-layer-name" text="%cards.designer.layer_table_name" />
+            <Pane HBox.hgrow="ALWAYS" />
+            <Button fx:id="eyeBtn" mnemonicParsing="false" styleClass="designer-layer-button">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2e-eye-outline" iconSize="18" styleClass="c-icon-muted" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%cards.template_editor_tablename.toggle_table_name_visibility" />
+               </tooltip>
+            </Button>
+            <ToggleButton fx:id="lockBtn" mnemonicParsing="false" onAction="#onLockToggle" styleClass="designer-layer-button">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2l-lock-open-variant-outline" iconSize="18" styleClass="c-icon-muted" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%cards.template_editor_background.lock_these_properties_for_custom_templates" />
+               </tooltip>
+            </ToggleButton>
+         </children>
+      </HBox>
+  </graphic>
    <content>
       <ScrollPane hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container">
                <children>
-                  <Label text="%cards.template_editor_tablename.table_font" textFill="WHITE">
+                  <Label text="%cards.template_editor_tablename.table_font" styleClass="c-text-white">
                     <font>
                       <Font name="System Bold" size="14.0" />
                     </font>
@@ -66,7 +57,7 @@
                   </Label>
                   <BorderPane>
                     <left>
-                      <Label fx:id="tableFontLabel" prefHeight="20.0" prefWidth="170.0" textFill="WHITE" BorderPane.alignment="CENTER">
+                      <Label fx:id="tableFontLabel" prefHeight="20.0" prefWidth="170.0" styleClass="sm-text" BorderPane.alignment="CENTER">
                           <font>
                             <Font size="14.0" />
                           </font>
@@ -75,20 +66,20 @@
                     <right>
                       <HBox spacing="3.0" BorderPane.alignment="CENTER">
                           <children>
-                            <Button mnemonicParsing="false" onAction="#onFontTableSelect">
+                            <Button mnemonicParsing="false" onAction="#onFontTableSelect" styleClass="sm-button, sm-button-icon">
                                 <font>
                                   <Font size="14.0" />
                                 </font>
                                 <graphic>
-                                  <FontIcon iconColor="WHITE" iconLiteral="bi-fonts" onDragDetected="#onFontTableSelect" />
+                                  <FontIcon styleClass="c-icon-white" iconLiteral="bi-fonts" onDragDetected="#onFontTableSelect" />
                                 </graphic>
                             </Button>
-                            <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontTableApplyAll">
+                            <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontTableApplyAll" styleClass="sm-button, sm-button-icon">
                                 <font>
                                   <Font size="14.0" />
                                 </font>
                                 <graphic>
-                                  <FontIcon iconColor="WHITE" iconLiteral="mdi2c-check-all" onDragDetected="#onFontTableSelect" />
+                                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-all" onDragDetected="#onFontTableSelect" />
                                 </graphic>
                                 <tooltip>
                                   <Tooltip text="%cards.template_editor_scores.apply_selected_font_settings_to_all_templates" />
@@ -101,14 +92,14 @@
 
                   <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <CheckBox fx:id="tableUseDefaultColor" mnemonicParsing="false" text="%cards.template_editor_tablename.use_default_color" textFill="WHITE">
+                      <CheckBox fx:id="tableUseDefaultColor" mnemonicParsing="false" text="%cards.template_editor_tablename.use_default_color" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </CheckBox>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_tablename.when_checked_the_table_name_is_rendered_with" />
@@ -122,7 +113,7 @@
 
                   <VBox fx:id="tableColorBox" spacing="3.0">
                      <children>
-                        <Label text="%cards.template_editor_tablename.table_name_color" textFill="WHITE">
+                        <Label text="%cards.template_editor_tablename.table_name_color" styleClass="c-text-white">
                         <font>
                            <Font size="14.0" />
                         </font>
@@ -137,14 +128,14 @@
 
                   <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <CheckBox fx:id="tableUseVpsNameCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.use_vps_name" textFill="WHITE">
+                      <CheckBox fx:id="tableUseVpsNameCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.use_vps_name" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </CheckBox>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_tablename.use_vps_name_instead_of_display_name_allowing" />
@@ -158,14 +149,14 @@
 
                   <HBox fx:id="tableRenderManufacturerBox" alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <CheckBox fx:id="tableRenderManufacturerCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.render_manufacturer" textFill="WHITE">
+                      <CheckBox fx:id="tableRenderManufacturerCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.render_manufacturer" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </CheckBox>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_tablename.when_checked_the_manufacturer_is_included_in_the" />
@@ -179,14 +170,14 @@
 
                   <HBox fx:id="tableRenderYearBox" alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <CheckBox fx:id="tableRenderYearCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.render_year" textFill="WHITE">
+                      <CheckBox fx:id="tableRenderYearCheckbox" mnemonicParsing="false" text="%cards.template_editor_tablename.render_year" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </CheckBox>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_tablename.when_checked_the_year_is_included_in_the" />

@@ -218,7 +218,7 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
 
     for (Game game : games) {
       LOG.info("Detected highscore file change of \"{}\", triggering highscore scan for \"{}\".", file.getAbsolutePath(), game.getGameDisplayName());
-      highscoreService.scanScore(game, EventOrigin.TABLE_EXIT_EVENT);
+      highscoreService.scanScore(game, EventOrigin.HIGHSCORE_FILE_CHANGE);
     }
   }
 

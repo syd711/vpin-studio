@@ -2,168 +2,117 @@ package de.mephisto.vpin.server.exporter;
 
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.server.games.Game;
-import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
-import org.apache.commons.beanutils.PropertyUtils;
-import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.beans.PropertyDescriptor;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
+/**
+ * Exports the Studio data ({@link Game}) and the frontend data ({@link TableDetails}) of the tables.
+ * <p>
+ * Parameters: "source" (studio, frontend or both, default both), "ignoreList" (comma separated column names).
+ * Frontend columns whose name is also a Studio column get the prefix "frontend.".
+ */
 @Service
 public class TableExporterService extends ExporterService {
   private final static Logger LOG = LoggerFactory.getLogger(TableExporterService.class);
 
-  private final List<String> SYSTEM_IGNORE_LIST = Arrays.asList("class", "defaultBackgroundAvailable", "directB2SPath", "gameFilePath", "gameFileSize", "disabled",
-      "eventLogAvailable", "foundControllerStop", "dateAdded", "dateUpdated", "launcherList", "romExists", "foundTableExit", "gameMedia", "ignoredValidations",
-      "playlists", "pupPack",
-      "romRequired", "wheelImage", "vpxGame", "vpsUpdates", "validationState", "updateAvailable", "templateId");
+  static final List<String> SYSTEM_IGNORE_LIST = List.of("directB2SPath", "gameFilePath",
+      "gameFileSize", "disabled", "eventLogAvailable", "foundControllerStop", "dateAdded", "dateUpdated", "launcherList",
+      "foundTableExit", "ignoredValidations", "pupPack", "romRequired", "wheelImage", "vpxGame", "vpsUpdates", "validationState",
+      "updateAvailable");
 
-  private final List<String> FRONTEND_IGNORE_LIST = Arrays.asList("emulatorId");
+  private static final List<String> FRONTEND_IGNORE_LIST = List.of("emulatorId");
 
-  private final static String PARAM_SOURCE = "source";
-  private final static String PARAM_SOURCE_STUDIO = "studio";
-  private final static String PARAM_SOURCE_FRONTEND = "frontend";
+  static final String PARAM_SOURCE = "source";
+  static final String PARAM_SOURCE_STUDIO = "studio";
+  static final String PARAM_SOURCE_FRONTEND = "frontend";
+  static final String PARAM_IGNORE_LIST = "ignoreList";
 
-  private final static String PARAM_IGNORE_LIST = "ignoreList";
-
-  private final static String COLUMN_PUP_PACK_INSTALLED = "pupPackInstalled";
-
-  @Autowired
-  private GameService gameService;
+  static final String COLUMN_PUP_PACK_INSTALLED = "pupPackInstalled";
+  static final String FRONTEND_PREFIX = "frontend.";
 
   @Autowired
   private PupPacksService pupPacksService;
 
-  public String export(Map<String, String> customQuery) throws Exception {
-    try {
-      List<String> ignoredList = updateIgnoreList(customQuery);
-      List<String> sources = resolveSources(customQuery);
+  @NonNull
+  @Override
+  public String getName() {
+    return "tables";
+  }
 
-      List<String> studioFieldHeaders = new ArrayList<>();
-      if (sources.contains(PARAM_SOURCE_STUDIO)) {
-        PropertyDescriptor[] propertyDescriptors = BeanUtils.getPropertyDescriptors(Game.class);
-        for (PropertyDescriptor propertyDescriptor : propertyDescriptors) {
-          String name = propertyDescriptor.getName();
-          if (ignoredList.contains(name)) {
-            continue;
-          }
-          studioFieldHeaders.add(name);
-        }
-      }
+  @NonNull
+  @Override
+  public ExportTable exportTable(@NonNull ExportOptions options) {
+    Set<String> ignored = getIgnoreList(options);
+    List<String> sources = resolveSources(options);
 
-      boolean exportPupPackInstalled = sources.contains(PARAM_SOURCE_STUDIO) && !ignoredList.contains(COLUMN_PUP_PACK_INSTALLED);
+    BeanColumns<Game> studioColumns = sources.contains(PARAM_SOURCE_STUDIO)
+        ? new BeanColumns<>(Game.class, ignored) : BeanColumns.none();
+    boolean exportPupPackInstalled = sources.contains(PARAM_SOURCE_STUDIO) && !ignored.contains(COLUMN_PUP_PACK_INSTALLED);
 
-      List<String> frontendFieldHeaders = new ArrayList<>();
-      if (sources.contains(PARAM_SOURCE_FRONTEND)) {
-        PropertyDescriptor[] propertyDescriptors = BeanUtils.getPropertyDescriptors(TableDetails.class);
-        for (PropertyDescriptor propertyDescriptor : propertyDescriptors) {
-          String name = propertyDescriptor.getName();
-          if (ignoredList.contains(name) || FRONTEND_IGNORE_LIST.contains(name)) {
-            continue;
-          }
-          frontendFieldHeaders.add(name);
-        }
-      }
+    Set<String> frontendIgnored = new HashSet<>(ignored);
+    frontendIgnored.addAll(FRONTEND_IGNORE_LIST);
+    BeanColumns<TableDetails> frontendColumns = sources.contains(PARAM_SOURCE_FRONTEND)
+        ? new BeanColumns<>(TableDetails.class, frontendIgnored) : BeanColumns.none();
 
-      StringBuilder builder = new StringBuilder();
-      List<String> allHeaders = new ArrayList<>(studioFieldHeaders);
+    List<String> headers = new ArrayList<>(studioColumns.getHeaders());
+    if (exportPupPackInstalled) {
+      headers.add(COLUMN_PUP_PACK_INSTALLED);
+    }
+    for (String header : frontendColumns.getHeaders()) {
+      headers.add(headers.contains(header) ? FRONTEND_PREFIX + header : header);
+    }
+
+    ExportTable table = new ExportTable(headers);
+    for (Game game : getGames(options)) {
+      List<String> row = new ArrayList<>(headers.size());
+      row.addAll(studioColumns.getValues(game));
       if (exportPupPackInstalled) {
-        allHeaders.add(COLUMN_PUP_PACK_INSTALLED);
+        row.add(hasPupPack(game));
       }
-      allHeaders.addAll(frontendFieldHeaders);
-      final CSVPrinter printer = createPrinter(customQuery, allHeaders, builder);
-
-      List<Integer> emulatorIds = getEmulatorIds(customQuery);
-      List<Integer> gameIds = getGameIds(customQuery);
-      for (Integer emulatorId : emulatorIds) {
-        List<Game> knownGames = gameService.getKnownGames(emulatorId);
-        for (Game game : knownGames) {
-          try {
-            if (!gameIds.isEmpty() && !gameIds.contains(game.getId())) {
-              continue;
-            }
-
-            List<Object> records = new ArrayList<>();
-            exportGame(game, studioFieldHeaders, records);
-            if (exportPupPackInstalled) {
-              records.add(String.valueOf(pupPacksService.hasPupPack(game)));
-            }
-            exportTableDetails(game, frontendFieldHeaders, records);
-
-            if (!records.isEmpty()) {
-              printer.printRecord(records);
-            }
-          }
-          catch (Exception e) {
-            LOG.error("Export failed for table \"{}\":{}", game.getGameDisplayName(), e.getMessage(), e);
-          }
-        }
+      if (!frontendColumns.isEmpty()) {
+        row.addAll(frontendColumns.getValues(getTableDetails(game)));
       }
-      return builder.toString();
+      table.addRow(row);
+    }
+    return table;
+  }
+
+  private String hasPupPack(Game game) {
+    try {
+      return String.valueOf(pupPacksService.hasPupPack(game));
     }
     catch (Exception e) {
-      LOG.error("Export failed: {}", e.getMessage(), e);
-      return "Export failed: " + e.getMessage();
+      LOG.warn("Failed to check the PUP pack of \"{}\": {}", game.getGameDisplayName(), e.getMessage());
+      return "";
     }
   }
 
-  private void exportTableDetails(Game knownGame, List<String> frontendFieldHeaders, List<Object> records) {
-    TableDetails tableDetails = frontendService.getTableDetails(knownGame.getId());
-    for (String header : frontendFieldHeaders) {
-      try {
-        Object property = PropertyUtils.getProperty(tableDetails, header);
-        if (property == null) {
-          property = "";
-        }
-        else {
-          property = ExportEntityConverter.convert(header, property);
-        }
-        property = String.valueOf(property).replaceAll(delimiter, ",");
-        records.add(property);
-      }
-      catch (Exception e) {
-      }
+  private TableDetails getTableDetails(Game game) {
+    try {
+      return frontendService.getTableDetails(game.getId());
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to read the frontend data of \"{}\": {}", game.getGameDisplayName(), e.getMessage());
+      return null;
     }
   }
 
-  private void exportGame(Game knownGame, List<String> studioFieldHeaders, List<Object> records) {
-    for (String header : studioFieldHeaders) {
-      try {
-        Object property = PropertyUtils.getProperty(knownGame, header);
-        if (property == null) {
-          property = "";
-        }
-        else {
-          property = ExportEntityConverter.convert(header, property);
-        }
-        property = String.valueOf(property).replaceAll(delimiter, escape + delimiter);
-        records.add(property);
-      }
-      catch (Exception e) {
-//            LOG.info("Last value of games reached: " + e.getMessage());
-        break;
-      }
-    }
-  }
-
-  private List<String> updateIgnoreList(Map<String, String> customQuery) {
-    List<String> ignoreList = new ArrayList<>(SYSTEM_IGNORE_LIST);
-
-    if (customQuery.containsKey(PARAM_IGNORE_LIST)) {
-      String ignoreListValue = customQuery.get(PARAM_IGNORE_LIST);
-      String[] split = ignoreListValue.split(",");
-      for (String s : split) {
-        if (!StringUtils.isEmpty(s)) {
+  private static Set<String> getIgnoreList(ExportOptions options) {
+    Set<String> ignoreList = new HashSet<>(SYSTEM_IGNORE_LIST);
+    String value = options.get(PARAM_IGNORE_LIST);
+    if (value != null) {
+      for (String s : value.split(",")) {
+        if (!StringUtils.isBlank(s)) {
           ignoreList.add(s.trim());
         }
       }
@@ -171,18 +120,18 @@ public class TableExporterService extends ExporterService {
     return ignoreList;
   }
 
-  private static List<String> resolveSources(Map<String, String> customQuery) {
+  private static List<String> resolveSources(ExportOptions options) {
     List<String> sources = new ArrayList<>();
-    if (customQuery.containsKey(PARAM_SOURCE)) {
-      String sourceString = customQuery.get(PARAM_SOURCE);
-      if (sourceString.toLowerCase().contains(PARAM_SOURCE_STUDIO)) {
+    String value = options.get(PARAM_SOURCE);
+    if (value != null) {
+      String sourceString = value.toLowerCase();
+      if (sourceString.contains(PARAM_SOURCE_STUDIO)) {
         sources.add(PARAM_SOURCE_STUDIO);
       }
-      if (sourceString.toLowerCase().contains(PARAM_SOURCE_FRONTEND)) {
+      if (sourceString.contains(PARAM_SOURCE_FRONTEND)) {
         sources.add(PARAM_SOURCE_FRONTEND);
       }
     }
-
     if (sources.isEmpty()) {
       sources.add(PARAM_SOURCE_STUDIO);
       sources.add(PARAM_SOURCE_FRONTEND);

@@ -150,12 +150,17 @@ public class BackglassServiceClient extends VPinStudioClientService {
     return getRestClient().post(API + "directb2s/delete", params, Boolean.class);
   }
 
-  public DirectB2S renameBackglass(int emulatorId, String fileName, String newName) throws Exception {
+  public DirectB2S renameBackglass(int emulatorId, String fileName, String newName) {
     Map<String, Object> params = new HashMap<>();
     params.put("newName", newName);
     params.put("emulatorId", emulatorId);
     params.put("fileName", fileName);
-    return getRestClient().put(API + "directb2s", params, DirectB2S.class);
+    try {
+      return getRestClient().put(API + "directb2s", params, DirectB2S.class);
+    }
+    catch (Exception e) {
+      throw new RuntimeException(e.getMessage());
+    }
   }
 
   public DirectB2S setBackglassAsDefault(int emulatorId, String fileName) {

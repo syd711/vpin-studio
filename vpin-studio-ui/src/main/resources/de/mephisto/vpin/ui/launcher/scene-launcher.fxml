@@ -5,145 +5,142 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="500.0" prefWidth="860.0" styleClass="main" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.launcher.LauncherController">
+<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="520.0" prefWidth="880.0" styleClass="main" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.launcher.LauncherController">
    <top>
       <fx:include fx:id="header" source="../scene-header.fxml" />
    </top>
-   <left>
-      <BorderPane prefWidth="270.0" BorderPane.alignment="CENTER">
-         <top>
-            <BorderPane BorderPane.alignment="CENTER">
-               <left>
-                  <ImageView fitHeight="100.0" fitWidth="100.0" pickOnBounds="true" preserveRatio="true" BorderPane.alignment="TOP_LEFT">
+   <center>
+      <HBox spacing="14.0" BorderPane.alignment="CENTER">
+         <children>
+            <!-- branding + local service -->
+            <VBox maxWidth="250.0" minWidth="250.0" prefWidth="250.0" spacing="14.0">
+               <children>
+                  <ImageView fitHeight="96.0" fitWidth="96.0" pickOnBounds="true" preserveRatio="true">
                      <image>
                         <Image url="@../logo-128.png" />
                      </image>
                   </ImageView>
-               </left>
-               <BorderPane.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </BorderPane.margin>
-               <center>
-                  <VBox alignment="CENTER_LEFT" prefHeight="100.0" prefWidth="100.0" BorderPane.alignment="CENTER">
+                  <VBox spacing="2.0">
                      <children>
-                        <Label fx:id="studioLabel" text="%launcher.installer.vpin_studio">
-                           <font>
-                              <Font size="24.0" />
-                           </font>
-                        </Label>
-                        <Label fx:id="versionLabel" text="%launcher.installer.version" />
+                        <Label fx:id="studioLabel" styleClass="c-text-white" text="%launcher.installer.vpin_studio" />
+                        <Label fx:id="versionLabel" styleClass="sm-hint" text="%launcher.installer.version" />
                      </children>
-                     <BorderPane.margin>
-                        <Insets left="6.0" />
-                     </BorderPane.margin>
                   </VBox>
+                  <Label minHeight="-Infinity" styleClass="sm-hint" text="%launcher.launcher.welcome" wrapText="true" />
+                  <Region VBox.vgrow="ALWAYS" />
+                  <VBox fx:id="installContainer" spacing="8.0">
+                     <children>
+                        <Label styleClass="sm-caption" text="%launcher.launcher.this_pc" />
+                        <Label minHeight="-Infinity" styleClass="sm-small" text="%launcher.launcher.install_hint" wrapText="true" />
+                        <Button fx:id="installBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onInstall" styleClass="sm-button" text="%launcher.installer.install_service">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2c-cog-outline" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                           <VBox.margin>
+                              <Insets top="4.0" />
+                           </VBox.margin>
+                        </Button>
+                        <Hyperlink fx:id="helpBtn" onAction="#onHelp" styleClass="sm-link" text="%launcher.launcher.help">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="14" styleClass="c-icon-link" />
+                           </graphic>
+                        </Hyperlink>
+                     </children>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="16.0" left="18.0" right="18.0" top="18.0" />
+               </padding>
+               <styleClass>
+                  <String fx:value="sm-tile" />
+                  <String fx:value="sm-tile-bordered" />
+               </styleClass>
+            </VBox>
+
+            <!-- connections -->
+            <BorderPane fx:id="main" HBox.hgrow="ALWAYS">
+               <top>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-divider">
+                     <children>
+                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label styleClass="sm-caption" text="%launcher.launcher.connections" />
+                              <Label styleClass="sm-hint" text="%launcher.launcher.connections_hint" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <Button fx:id="newConnectionBtn" mnemonicParsing="false" onAction="#onNewConnection" styleClass="sm-button" text="%launcher.launcher.new_connection">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2p-plus" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                        </Button>
+                        <Button fx:id="refreshBtn" mnemonicParsing="false" onAction="#onConnectionRefresh">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2r-refresh" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip text="%launcher.launcher.refresh_server_connections" />
+                           </tooltip>
+                           <styleClass>
+                              <String fx:value="sm-button" />
+                              <String fx:value="sm-button-icon" />
+                           </styleClass>
+                        </Button>
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="14.0" right="12.0" top="10.0" />
+                     </padding>
+                  </HBox>
+               </top>
+               <center>
+                  <TableView fx:id="tableView" styleClass="sm-table" BorderPane.alignment="CENTER">
+                     <columns>
+                        <TableColumn fx:id="avatarColumn" prefWidth="60.0" sortable="false" styleClass="sm-table-center" />
+                        <TableColumn fx:id="nameColumn" prefWidth="180.0" styleClass="sm-table-bold" text="%backups.backups.name" />
+                        <TableColumn fx:id="hostColumn" prefWidth="120.0" styleClass="sm-table-mono" text="%launcher.launcher.host" />
+                        <TableColumn fx:id="statusColumn" prefWidth="130.0" sortable="false" text="%launcher.launcher.status" />
+                        <TableColumn fx:id="actionColumn" prefWidth="48.0" sortable="false" styleClass="sm-table-center" />
+                     </columns>
+                     <BorderPane.margin>
+                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                     </BorderPane.margin>
+                  </TableView>
                </center>
+               <bottom>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer">
+                     <children>
+                        <FontIcon iconLiteral="mdi2i-information-outline" iconSize="16" styleClass="c-icon-muted" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-small" text="%launcher.launcher.double_click_hint" wrapText="true" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="connectBtn" defaultButton="true" minWidth="-Infinity" mnemonicParsing="false" onAction="#onConnect" styleClass="sm-accent-button" text="%launcher.launcher.connect">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2l-login" iconSize="18" />
+                           </graphic>
+                        </Button>
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="14.0" right="12.0" top="10.0" />
+                     </padding>
+                  </HBox>
+               </bottom>
+               <styleClass>
+                  <String fx:value="sm-tile" />
+                  <String fx:value="sm-tile-bordered" />
+               </styleClass>
             </BorderPane>
-         </top>
-         <styleClass>
-            <String fx:value="navigation-panel" />
-            <String fx:value="base-component" />
-         </styleClass>
-      </BorderPane>
-   </left>
-   <center>
-      <BorderPane fx:id="main" styleClass="base-component" BorderPane.alignment="CENTER">
-         <top>
-            <ToolBar nodeOrientation="LEFT_TO_RIGHT" prefHeight="40.0" prefWidth="200.0" BorderPane.alignment="CENTER_RIGHT">
-              <items>
-                  <BorderPane layoutX="10.0" layoutY="10.0" prefWidth="574.0">
-                     <right>
-                        <HBox alignment="CENTER_LEFT" nodeOrientation="LEFT_TO_RIGHT" BorderPane.alignment="CENTER">
-                           <children>
-                              <Button fx:id="connectBtn" mnemonicParsing="false" onAction="#onConnect" text="%launcher.launcher.connect" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="bi-box-arrow-up-right" iconSize="18" />
-                                 </graphic>
-                              </Button>
-                              <Button fx:id="newConnectionBtn" mnemonicParsing="false" onAction="#onNewConnection" text="%launcher.launcher.new_connection" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <HBox.margin>
-                                    <Insets left="3.0" />
-                                 </HBox.margin>
-                              </Button>
-                              <Separator orientation="VERTICAL" prefHeight="0.0" prefWidth="0.0">
-                                 <HBox.margin>
-                                    <Insets left="3.0" right="3.0" />
-                                 </HBox.margin>
-                              </Separator>
-                              <Button fx:id="refreshBtn" mnemonicParsing="false" onAction="#onConnectionRefresh" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2r-refresh" iconSize="18" />
-                                 </graphic>
-                                 <tooltip>
-                                    <Tooltip text="%launcher.launcher.refresh_server_connections">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Tooltip>
-                                 </tooltip>
-                              </Button>
-                           </children>
-                        </HBox>
-                     </right>
-                     <left>
-                        <HBox fx:id="installContainer" alignment="CENTER_LEFT" spacing="6.0" BorderPane.alignment="CENTER">
-                           <children>
-                              <Button fx:id="installBtn" mnemonicParsing="false" onAction="#onInstall" text="%launcher.installer.install_service" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="bi-gear" iconSize="18" />
-                                 </graphic>
-                              </Button>
-                              <Hyperlink fx:id="helpBtn" onAction="#onHelp" text="%launcher.launcher.help">
-                                 <HBox.margin>
-                                    <Insets top="2.0" />
-                                 </HBox.margin>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                 </graphic>
-                              </Hyperlink>
-                           </children>
-                        </HBox>
-                     </left>
-                  </BorderPane>
-              </items>
-            </ToolBar>
-         </top>
-         <center>
-            <TableView fx:id="tableView" styleClass="accordion-container" BorderPane.alignment="CENTER">
-              <columns>
-                <TableColumn fx:id="avatarColumn" prefWidth="65" style="-fx-alignment: BASELINE-CENTER;" />
-                <TableColumn fx:id="nameColumn" prefWidth="227" style="-fx-alignment: BASELINE_LEFT;" text="%backups.backups.name" />
-                <TableColumn fx:id="hostColumn" prefWidth="115" style="-fx-alignment: BASELINE_LEFT;" text="%launcher.launcher.host" />
-                <TableColumn fx:id="statusColumn" style="-fx-alignment: BASELINE_CENTER;" />
-                <TableColumn fx:id="actionColumn" prefWidth="60.0" style="-fx-alignment: BASELINE_LEFT;" />
-              </columns>
-            </TableView>
-         </center>
-      </BorderPane>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
    </center>
 </BorderPane>

@@ -1,7 +1,10 @@
 package de.mephisto.vpin.server.backups;
 
 import de.mephisto.vpin.server.AbstractVPinServerTest;
+import de.mephisto.vpin.server.backups.adapters.vpa.BackupSourceAdapterFolder;
 import de.mephisto.vpin.server.backups.adapters.vpa.TableBackupAdapterVpa;
+import de.mephisto.vpin.server.backups.adapters.vpa.VpaBackupSource;
+import java.util.Locale;
 import de.mephisto.vpin.server.games.Game;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,7 +40,7 @@ public class TableBackupVpaServiceTest extends AbstractVPinServerTest {
   private void importExport(String tableName) {
     try {
       Game game = gameService.getGameByFilename(1, tableName);
-      TableBackupAdapterVpa adapter = (TableBackupAdapterVpa) tableBackupAdapterFactory.createAdapter(game, new BackupSource());
+      TableBackupAdapterVpa adapter = (TableBackupAdapterVpa) tableBackupAdapterFactory.createAdapter(game, new BackupSourceAdapterFolder(new VpaBackupSource()), Locale.ENGLISH);
       adapter.simulateBackup();
     }
     catch (IOException ioe) {

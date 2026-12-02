@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.preferences.dialogs;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -86,7 +87,7 @@ public class DiscordBotAllowListDialogController implements Initializable, Dialo
           checkBox.setUserData(user);
           checkBox.setText(user.getName());
           checkBox.setSelected(allowList.contains(user));
-          checkBox.setStyle("-fx-font-size: 14px;-fx-text-fill: white;");
+          checkBox.setStyle("-fx-font-size: 14px;-fx-text-fill: " + ThemeColors.WHITE + ";");
 
           checkBox.selectedProperty().addListener(new ChangeListener<Boolean>() {
             @Override
@@ -107,8 +108,8 @@ public class DiscordBotAllowListDialogController implements Initializable, Dialo
                 client.getPreferenceService().setPreference(PreferenceNames.DISCORD_BOT_ALLOW_LIST, pref);
                 preferencesController.refreshAllowList();
               } catch (Exception e) {
-                LOG.error("Failed to update playlists: " + e.getMessage(), e);
-                WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.failed_to_update_playlists", e.getMessage()));
+                LOG.error("Failed to update the Discord allow list: " + e.getMessage(), e);
+                WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.failed_to_update_allow_list", e.getMessage()));
               }
             }
           });

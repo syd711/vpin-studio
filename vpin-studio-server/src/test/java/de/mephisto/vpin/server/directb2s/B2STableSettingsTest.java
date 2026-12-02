@@ -119,6 +119,43 @@ public class B2STableSettingsTest {
   }
 
   @Test
+  public void testSaveKeepsAnimations(@TempDir File tmp) throws Exception {
+    File b2sFile = new File(tmp, "B2STableSettings.xml");
+    FileUtils.writeStringToFile(b2sFile, "<B2STableSettings><anim_rom><HideGrill>1</HideGrill>"
+        + "<Animations><Flasher1>0</Flasher1></Animations></anim_rom></B2STableSettings>", StandardCharsets.UTF_8);
+
+    B2STableSettingsParser parser = new B2STableSettingsParser();
+    parser.parseSettingsXml(tmp, b2sFile);
+    DirectB2STableSettings settings = parser.getEntry("anim_rom");
+    Assertions.assertNotNull(settings);
+    settings.setSolenoidsSkipFrames(5);
+    new B2STableSettingsSerializer().serializeXml(settings, b2sFile, true);
+
+    String after = FileUtils.readFileToString(b2sFile, StandardCharsets.UTF_8);
+    Assertions.assertTrue(after.contains("<Flasher1>0</Flasher1>"), after);
+    Assertions.assertTrue(after.contains("<SolenoidsSkipFrames>5</SolenoidsSkipFrames>"), after);
+  }
+
+  @Test
+  public void testInvalidValueDoesNotStopParsing(@TempDir File tmp) throws Exception {
+    File b2sFile = new File(tmp, "B2STableSettings.xml");
+    FileUtils.writeStringToFile(b2sFile, "<B2STableSettings>"
+        + "<rom_a><HideGrill></HideGrill><SolenoidsSkipFrames>7</SolenoidsSkipFrames></rom_a>"
+        + "<rom_b><LampsSkipFrames>4</LampsSkipFrames></rom_b>"
+        + "</B2STableSettings>", StandardCharsets.UTF_8);
+
+    B2STableSettingsParser parser = new B2STableSettingsParser();
+    parser.parseSettingsXml(tmp, b2sFile);
+    DirectB2STableSettings a = parser.getEntry("rom_a");
+    Assertions.assertNotNull(a);
+    Assertions.assertEquals(2, a.getHideGrill());
+    Assertions.assertEquals(7, a.getSolenoidsSkipFrames());
+    DirectB2STableSettings b = parser.getEntry("rom_b");
+    Assertions.assertNotNull(b);
+    Assertions.assertEquals(4, b.getLampsSkipFrames());
+  }
+
+  @Test
   public void testSettingsParser() {
     File b2sFolder = new File("../testsystem/vPinball/VisualPinball/Tables");
     File b2sFile = new File(b2sFolder, "B2STableSettings.xml");

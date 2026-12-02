@@ -30,7 +30,7 @@ public class B2STableSettingsSerializer {
 
   private final static List<String> tableEntries = Arrays.asList("HideGrill", "HideB2SDMD", "HideB2SBackglass", "HideDMD",
       "LampsSkipFrames", "SolenoidsSkipFrames", "GIStringsSkipFrames", "LEDsSkipFrames", "DualMode",
-      "UsedLEDType", "IsGlowBulbOn", "GlowIndex", "StartAsEXE", "StartBackground", "FormToFront", "FormToBack", "FormNoFocus", "Animations");
+      "UsedLEDType", "IsGlowBulbOn", "GlowIndex", "StartAsEXE", "StartBackground", "FormToFront", "FormToBack", "FormNoFocus");
 
   private final static List<String> serverEntries = Arrays.asList(
       "ArePluginsOn", "DefaultStartMode", "ShowStartupError", "DisableFuzzyMatching",
@@ -301,7 +301,6 @@ public class B2STableSettingsSerializer {
           case "FormToFront" -> intValue(settings.isFormToFront());
           case "FormToBack" -> intValue(settings.isFormToBack());
           case "FormNoFocus" -> intValue(settings.isFormNoFocus());
-          case "Animations" -> "";
           default -> null;
       };
   }

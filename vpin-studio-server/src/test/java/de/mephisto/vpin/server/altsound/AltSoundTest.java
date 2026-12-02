@@ -1,11 +1,11 @@
 package de.mephisto.vpin.server.altsound;
 
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 
 public class AltSoundTest {
   private AltSoundService altSoundService;
 
-  @Before
+  @BeforeEach
   public void setup() {
     altSoundService = new AltSoundService();
   }

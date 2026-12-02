@@ -68,7 +68,15 @@ public class Game {
 
   private boolean eventLogAvailable;
 
+  /**
+   * The name of the PUP pack that is actually installed, null if none was found.
+   */
   private String pupPackName;
+
+  /**
+   * The PUP pack name the table script references (pGameName), whether it is installed or not.
+   */
+  private String scannedPupPackName;
 
   private Long highscoreCardTemplateId;
   private Long instructionCardTemplateId;
@@ -252,6 +260,14 @@ public class Game {
 
   public void setPupPackName(String pupPackName) {
     this.pupPackName = pupPackName;
+  }
+
+  public String getScannedPupPackName() {
+    return scannedPupPackName;
+  }
+
+  public void setScannedPupPackName(String scannedPupPackName) {
+    this.scannedPupPackName = scannedPupPackName;
   }
 
   @JsonIgnore

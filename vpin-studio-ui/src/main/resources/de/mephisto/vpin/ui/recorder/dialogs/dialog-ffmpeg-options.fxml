@@ -26,7 +26,7 @@
                   <Insets top="12.0" />
                </VBox.margin>
                <children>
-                  <Label styleClass="default-headline" text="%recorder.ffmpeg_options.custom_ffmpeg_exe_command" />
+                  <Label styleClass="sm-text-bold" text="%recorder.ffmpeg_options.custom_ffmpeg_exe_command" />
                </children>
             </HBox>
             <BorderPane>
@@ -40,12 +40,12 @@
                <right>
                   <HBox alignment="CENTER_LEFT" spacing="6.0" BorderPane.alignment="CENTER">
                      <children>
-                        <Button fx:id="resetBtn" mnemonicParsing="false" onAction="#onRestore" textFill="WHITE">
+                        <Button fx:id="resetBtn" mnemonicParsing="false" onAction="#onRestore" styleClass="sm-button, sm-button-icon, c-text-white">
                            <font>
                               <Font size="14.0" />
                            </font>
                            <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2b-backup-restore" iconSize="18" />
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2b-backup-restore" iconSize="18" />
                            </graphic>
                            <tooltip>
                               <Tooltip text="%recorder.ffmpeg_options.restore_default_command" />
@@ -58,29 +58,29 @@
                   </HBox>
                </right>
             </BorderPane>
-            <VBox styleClass="info-container">
+            <VBox styleClass="sm-inset">
                <VBox.margin>
                   <Insets top="12.0" />
                </VBox.margin>
                <children>
-                  <Label styleClass="default-headline" text="%recorder.ffmpeg_options.the_command_supports_the_following_placeholders" />
-                  <Label layoutX="23.0" layoutY="23.0" styleClass="default-text" text="%recorder.ffmpeg_options.x_the_x_position_of_the_recording">
+                  <Label styleClass="sm-text-bold" text="%recorder.ffmpeg_options.the_command_supports_the_following_placeholders" />
+                  <Label layoutX="23.0" layoutY="23.0" styleClass="sm-text" text="%recorder.ffmpeg_options.x_the_x_position_of_the_recording">
                      <VBox.margin>
                         <Insets top="6.0" />
                      </VBox.margin>
                   </Label>
-                  <Label layoutX="23.0" layoutY="43.0" styleClass="default-text" text="%recorder.ffmpeg_options.y_the_y_position_of_the_recording" />
-                  <Label layoutX="23.0" layoutY="63.0" styleClass="default-text" text="%recorder.ffmpeg_options.width_the_width_of_the_recording" />
-                  <Label layoutX="23.0" layoutY="83.0" styleClass="default-text" text="%recorder.ffmpeg_options.height_the_height_of_the_recording" />
-                  <Label layoutX="23.0" layoutY="109.0" styleClass="default-text" text="%recorder.ffmpeg_options.duration_the_duration_of_the_recording_in_seconds" />
-                  <Label layoutX="23.0" layoutY="23.0" styleClass="default-headline" text="%recorder.ffmpeg_options.the_target_filename_will_be_appended_at_the">
+                  <Label layoutX="23.0" layoutY="43.0" styleClass="sm-text" text="%recorder.ffmpeg_options.y_the_y_position_of_the_recording" />
+                  <Label layoutX="23.0" layoutY="63.0" styleClass="sm-text" text="%recorder.ffmpeg_options.width_the_width_of_the_recording" />
+                  <Label layoutX="23.0" layoutY="83.0" styleClass="sm-text" text="%recorder.ffmpeg_options.height_the_height_of_the_recording" />
+                  <Label layoutX="23.0" layoutY="109.0" styleClass="sm-text" text="%recorder.ffmpeg_options.duration_the_duration_of_the_recording_in_seconds" />
+                  <Label layoutX="23.0" layoutY="23.0" styleClass="sm-text-bold" text="%recorder.ffmpeg_options.the_target_filename_will_be_appended_at_the">
                      <VBox.margin>
                         <Insets top="6.0" />
                      </VBox.margin>
                   </Label>
                </children>
                <padding>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                </padding>
             </VBox>
             <HBox>

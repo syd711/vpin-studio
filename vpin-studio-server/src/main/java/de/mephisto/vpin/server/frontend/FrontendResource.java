@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.games.GameListItem;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobDescriptorFactory;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameLifecycleService;
 import de.mephisto.vpin.server.games.GameMediaService;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.playlists.Playlist;
@@ -43,6 +44,9 @@ public class FrontendResource {
 
   @Autowired
   private GameMediaService gameMediaService;
+
+  @Autowired
+  private GameLifecycleService gameLifecycleService;
 
   @GetMapping
   public Frontend getFrontend() {
@@ -93,13 +97,7 @@ public class FrontendResource {
 
   @PostMapping("/import")
   public JobDescriptor importTable(@RequestBody GameListItem item) {
-    File tableFile = new File(item.getFileName());
-    if (tableFile.exists()) {
-      int result = frontendService.importGame(tableFile, true, -1, item.getEmuId());
-      if (result > 0) {
-        gameService.scanGame(result, true);
-      }
-    }
+    gameMediaService.importTableFile(new File(item.getFileName()), item.getEmuId());
     return JobDescriptorFactory.ok(-1);
   }
 
@@ -165,12 +163,14 @@ public class FrontendResource {
   @PostMapping("/tabledetails/vpsLink/{gameId}")
   public boolean vpsLink(@PathVariable("gameId") int gameId, @RequestBody VpsMatch vpsmatch) throws Exception {
     gameService.vpsLink(gameId, vpsmatch.getExtTableId(), vpsmatch.getExtTableVersionId());
+    gameLifecycleService.notifyGameEdited(gameId);
     return true;
   }
 
   @PutMapping("/tabledetails/fixVersion/{gameId}")
   public boolean fixVersion(@PathVariable("gameId") int gameId, @RequestBody Map<String, String> data) throws Exception {
     gameMediaService.fixGameVersion(gameId, data.get("version"), true);
+    gameLifecycleService.notifyGameEdited(gameId);
     return true;
   }
 
@@ -196,7 +196,9 @@ public class FrontendResource {
 
   @PostMapping("/tabledetails/{gameId}")
   public TableDetails save(@PathVariable("gameId") int gameId, @RequestBody TableDetails tableDetails) {
-    return gameMediaService.saveTableDetails(tableDetails, gameId, true);
+    TableDetails saved = gameMediaService.saveTableDetails(tableDetails, gameId, true);
+    gameLifecycleService.notifyGameEdited(gameId);
+    return saved;
   }
 
   @GetMapping("/tabledetails/automatch/{gameId}/{overwrite}")

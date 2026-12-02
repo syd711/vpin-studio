@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.components;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.components.ComponentSummaryEntry;
 import javafx.fxml.FXML;
@@ -26,18 +27,15 @@ public class ComponentSummaryEntryController implements Initializable {
   private VBox root;
 
   public void refresh(ComponentSummaryEntry entry) {
-    String key = entry.getName();
-    if (!key.endsWith(":")) {
-      key += ":";
-    }
+    String key = StringUtils.removeEnd(StringUtils.trimToEmpty(entry.getName()), ":");
 
     titleLabel.setText(key);
     valueLabel.setText(entry.getValue());
     description.setVisible(!StringUtils.isEmpty(entry.getDescription()));
-    description.setText("(" + entry.getDescription() + ")");
+    description.setText(entry.getDescription());
 
     if (!entry.isValid()) {
-      String color = WidgetFactory.ERROR_COLOR;
+      String color = ThemeColors.DANGER;
       valueLabel.setStyle("-fx-font-color: " + color + ";-fx-text-fill: " + color + ";-fx-font-weight: bold;-fx-font-size: 14px;");
     }
 
@@ -48,11 +46,6 @@ public class ComponentSummaryEntryController implements Initializable {
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    description.visibleProperty().addListener((observableValue, aBoolean, t1) -> {
-      if (!t1) {
-        root.setPrefHeight(28);
-        root.setMinHeight(28);
-      }
-    });
+    description.managedProperty().bind(description.visibleProperty());
   }
 }

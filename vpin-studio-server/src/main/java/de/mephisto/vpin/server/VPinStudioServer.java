@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server;
 
 import de.mephisto.vpin.commons.SystemInfo;
+import de.mephisto.vpin.commons.utils.LogFolderMigration;
 import de.mephisto.vpin.commons.utils.PropertiesStore;
 import de.mephisto.vpin.restclient.system.FeaturesInfo;
 import de.mephisto.vpin.restclient.util.OSUtil;
@@ -30,6 +31,11 @@ import java.util.Optional;
 @EnableJpaAuditing(dateTimeProviderRef = "dateTimeProvider")
 @EnableCaching
 public class VPinStudioServer extends SpringBootServletInitializer {
+  static {
+    // before the Logger field: logback must not have opened the log files yet
+    LogFolderMigration.migrate("vpin-studio-server");
+  }
+
   private final static Logger LOG = LoggerFactory.getLogger(VPinStudioServer.class);
 
   public static final String API_VERSION = "1";
@@ -41,6 +47,9 @@ public class VPinStudioServer extends SpringBootServletInitializer {
   public static FeaturesInfo Features = new FeaturesInfo();
 
   public static void main(String[] args) {
+    if (!LogFolderMigration.getMoved().isEmpty()) {
+      LOG.info("Moved old log files into {}: {}", SystemInfo.LOGS, LogFolderMigration.getMoved());
+    }
     runDelayCheck();
 
     ServerUpdatePreProcessing.execute();

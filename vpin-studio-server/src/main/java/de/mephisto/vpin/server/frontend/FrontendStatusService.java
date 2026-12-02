@@ -172,7 +172,12 @@ public class FrontendStatusService implements InitializingBean {
   public boolean terminate() {
     boolean b = frontendService.killFrontend();
     for (FrontendStatusChangeListener listener : frontendStatusChangeListeners) {
-      listener.frontendExited();
+      try {
+        listener.frontendExited();
+      }
+      catch (Exception e) {
+        LOG.error("Listener {} failed to handle frontendExited event: {}", listener.getClass().getSimpleName(), e.getMessage(), e);
+      }
     }
     return b;
   }
@@ -192,7 +197,12 @@ public class FrontendStatusService implements InitializingBean {
     }
 
     for (FrontendStatusChangeListener listener : frontendStatusChangeListeners) {
-      listener.frontendLaunched();
+      try {
+        listener.frontendLaunched();
+      }
+      catch (Exception e) {
+        LOG.error("Listener {} failed to handle frontendLaunched event: {}", listener.getClass().getSimpleName(), e.getMessage(), e);
+      }
     }
   }
 
@@ -225,7 +235,12 @@ public class FrontendStatusService implements InitializingBean {
     }
 
     for (FrontendStatusChangeListener listener : frontendStatusChangeListeners) {
-      listener.frontendExited();
+      try {
+        listener.frontendExited();
+      }
+      catch (Exception e) {
+        LOG.error("Listener {} failed to handle frontendExited event: {}", listener.getClass().getSimpleName(), e.getMessage(), e);
+      }
     }
   }
 

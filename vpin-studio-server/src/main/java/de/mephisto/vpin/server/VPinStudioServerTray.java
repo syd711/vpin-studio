@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server;
 
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.restclient.client.VPinStudioClient;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.server.resources.ResourceLoader;
@@ -58,7 +59,7 @@ public class VPinStudioServerTray {
       MenuItem logsItem = new MenuItem("Show Logs");
       logsItem.addActionListener(e -> {
         try {
-          File file = new File("./vpin-studio-server.log");
+          File file = new File(SystemInfo.LOGS, SystemInfo.SERVER_LOG_FILE);
           if (file.exists()) {
             Desktop.getDesktop().open(file);
           }

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.components;
 
+import de.mephisto.vpin.connectors.github.DiffEntry;
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
 import de.mephisto.vpin.restclient.components.*;
@@ -38,6 +39,11 @@ public class ComponentsResource {
     return toComponentRepresentation(componentService.getComponent(type));
   }
 
+  @GetMapping("/progress/{type}")
+  public ComponentProgressRepresentation getProgress(@PathVariable("type") ComponentType type) {
+    return componentService.getProgress(type);
+  }
+
   @GetMapping("/clearcache")
   public boolean clearCache() {
     return componentService.clearCache();
@@ -58,11 +64,11 @@ public class ComponentsResource {
     return componentService.setTargetFolder(type, body.get("targetFolder"));
   }
 
-  @PostMapping("/check/{forceDownload}")
+  @PostMapping("/check/{refresh}")
   public ComponentActionLogRepresentation check(@RequestBody ComponentInstallation installation,
-                                                @PathVariable("forceDownload") boolean forceDownload) {
-    ReleaseArtifactActionLog log = componentService.check(installation.getComponent(), installation.getReleaseTag(), 
-        installation.getArtifactName(), installation.getTargetFolder(), forceDownload);
+                                                @PathVariable("refresh") boolean refresh) {
+    ReleaseArtifactActionLog log = componentService.check(installation.getComponent(), installation.getReleaseTag(),
+        installation.getArtifactName(), installation.getTargetFolder(), refresh);
     return toActionLog(log);
   }
 
@@ -138,6 +144,15 @@ public class ComponentsResource {
     representation.setDiff(log.isDiff());
     representation.setDiffSummary(log.toDiffString());
     representation.setSummary(log.getSummary());
+    representation.setDiffering(log.isDiffering());
+    for (DiffEntry diffEntry : log.getDiffEntries()) {
+      ComponentDiffEntryRepresentation entry = new ComponentDiffEntryRepresentation();
+      entry.setFile(diffEntry.getFile());
+      entry.setState(diffEntry.getState().name());
+      entry.setInstalledSize(diffEntry.getSourceSize());
+      entry.setReleaseSize(diffEntry.getTargetSize());
+      representation.getDiffEntries().add(entry);
+    }
     return representation;
   }
 }

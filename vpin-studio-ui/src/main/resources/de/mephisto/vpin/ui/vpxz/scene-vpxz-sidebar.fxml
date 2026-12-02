@@ -7,6 +7,8 @@
 <?import javafx.scene.control.TitledPane?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.RowConstraints?>
@@ -17,7 +19,15 @@
     <center>
         <Accordion fx:id="repositoryAccordion">
             <panes>
-                <TitledPane fx:id="manifestPane" layoutX="10.0" layoutY="10.0" text="%backups.backups_sidebar.table_details">
+                <TitledPane fx:id="manifestPane">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                            <children>
+                                <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-muted" />
+                                <Label styleClass="sm-collapsible-title" text="%backups.backups_sidebar.table_details" />
+                            </children>
+                        </HBox>
+                    </graphic>
                     <content>
                         <ScrollPane hbarPolicy="NEVER">
                             <content>
@@ -53,7 +63,7 @@
                                                 <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
                                             </rowConstraints>
                                             <children>
-                                                <Label layoutX="253.0" layoutY="16.0" textFill="WHITE">
+                                                <Label layoutX="253.0" layoutY="16.0" styleClass="c-text-white">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
@@ -61,98 +71,98 @@
                                                         <Tooltip text="%backups.backups_sidebar.every_table_will_be_added_to_the_first" />
                                                     </tooltip>
                                                 </Label>
-                                                <Label text="%backups.backups_sidebar.game_display_name" textFill="WHITE" GridPane.rowIndex="1">
+                                                <Label text="%backups.backups_sidebar.game_display_name" styleClass="c-text-white" GridPane.rowIndex="1">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="137.0" text="%backups.backups_sidebar.game_file_name" textFill="WHITE" GridPane.rowIndex="2">
+                                                <Label layoutX="10.0" layoutY="137.0" text="%backups.backups_sidebar.game_file_name" styleClass="c-text-white" GridPane.rowIndex="2">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="106.0" text="%backups.backups_sidebar.rom_name" textFill="WHITE" GridPane.rowIndex="6">
+                                                <Label layoutX="10.0" layoutY="106.0" text="%backups.backups_sidebar.rom_name" styleClass="c-text-white" GridPane.rowIndex="6">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.game_name" textFill="WHITE">
+                                                <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.game_name" styleClass="c-text-white">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="76.0" text="%backups.backups_sidebar.game_year" textFill="WHITE" GridPane.rowIndex="7">
+                                                <Label layoutX="10.0" layoutY="76.0" text="%backups.backups_sidebar.game_year" styleClass="c-text-white" GridPane.rowIndex="7">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="106.0" text="%backups.backups_sidebar.manufacturer" textFill="WHITE" GridPane.rowIndex="8">
+                                                <Label layoutX="10.0" layoutY="106.0" text="%backups.backups_sidebar.manufacturer" styleClass="c-text-white" GridPane.rowIndex="8">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="289.0" text="%backglass.directb2s_sidebar.author" textFill="WHITE" GridPane.rowIndex="9">
+                                                <Label layoutX="10.0" layoutY="289.0" text="%backglass.directb2s_sidebar.author" styleClass="c-text-white" GridPane.rowIndex="9">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="137.0" text="%backglass.directb2s_sidebar.number_of_players" textFill="WHITE" GridPane.rowIndex="10">
+                                                <Label layoutX="10.0" layoutY="137.0" text="%backglass.directb2s_sidebar.number_of_players" styleClass="c-text-white" GridPane.rowIndex="10">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="168.0" text="%backups.backups_sidebar.tags" textFill="WHITE" GridPane.rowIndex="11">
+                                                <Label layoutX="10.0" layoutY="168.0" text="%backups.backups_sidebar.tags" styleClass="c-text-white" GridPane.rowIndex="11">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="198.0" text="%backups.backups_sidebar.category" textFill="WHITE" GridPane.rowIndex="12">
+                                                <Label layoutX="10.0" layoutY="198.0" text="%backups.backups_sidebar.category" styleClass="c-text-white" GridPane.rowIndex="12">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="259.0" text="%backups.backups_sidebar.launch_variables" textFill="WHITE" GridPane.rowIndex="13">
+                                                <Label layoutX="10.0" layoutY="259.0" text="%backups.backups_sidebar.launch_variables" styleClass="c-text-white" GridPane.rowIndex="13">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
 
-                                                <Label layoutX="10.0" layoutY="320.0" text="%backups.backups_sidebar.keep_displays" textFill="WHITE" GridPane.rowIndex="14">
+                                                <Label layoutX="10.0" layoutY="320.0" text="%backups.backups_sidebar.keep_displays" styleClass="c-text-white" GridPane.rowIndex="14">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="349.0" text="%backups.backups_sidebar.game_rating" textFill="WHITE" GridPane.rowIndex="15">
+                                                <Label layoutX="10.0" layoutY="349.0" text="%backups.backups_sidebar.game_rating" styleClass="c-text-white" GridPane.rowIndex="15">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="380.0" text="%backups.backups_sidebar.dof_parameters" textFill="WHITE" GridPane.rowIndex="16">
+                                                <Label layoutX="10.0" layoutY="380.0" text="%backups.backups_sidebar.dof_parameters" styleClass="c-text-white" GridPane.rowIndex="16">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.ipdb_number" textFill="WHITE" GridPane.rowIndex="17">
+                                                <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.ipdb_number" styleClass="c-text-white" GridPane.rowIndex="17">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.alternative_run_mode" textFill="WHITE" GridPane.rowIndex="18">
+                                                <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.alternative_run_mode" styleClass="c-text-white" GridPane.rowIndex="18">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.url" textFill="WHITE" GridPane.rowIndex="19">
+                                                <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.url" styleClass="c-text-white" GridPane.rowIndex="19">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="501.0" text="%backups.backups_sidebar.designed_by" textFill="WHITE" GridPane.rowIndex="20">
+                                                <Label layoutX="10.0" layoutY="501.0" text="%backups.backups_sidebar.designed_by" styleClass="c-text-white" GridPane.rowIndex="20">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="532.0" text="%backups.backups_sidebar.notes" textFill="WHITE" GridPane.rowIndex="21">
+                                                <Label layoutX="10.0" layoutY="532.0" text="%backups.backups_sidebar.notes" styleClass="c-text-white" GridPane.rowIndex="21">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
@@ -252,17 +262,17 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="83.0" text="%backups.backups_sidebar.game_type" textFill="WHITE" GridPane.rowIndex="4">
+                                                <Label layoutX="10.0" layoutY="83.0" text="%backups.backups_sidebar.game_type" styleClass="c-text-white" GridPane.rowIndex="4">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="116.0" text="%backups.backups_sidebar.game_theme" textFill="WHITE" GridPane.rowIndex="5">
+                                                <Label layoutX="10.0" layoutY="116.0" text="%backups.backups_sidebar.game_theme" styleClass="c-text-white" GridPane.rowIndex="5">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label layoutX="10.0" layoutY="83.0" text="%backups.backups_sidebar.game_version" textFill="WHITE" GridPane.rowIndex="3">
+                                                <Label layoutX="10.0" layoutY="83.0" text="%backups.backups_sidebar.game_version" styleClass="c-text-white" GridPane.rowIndex="3">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
@@ -295,7 +305,15 @@
                         </ScrollPane>
                     </content>
                 </TitledPane>
-                <TitledPane fx:id="assetsPane" layoutX="10.0" layoutY="10.0" text="%backups.backups_sidebar.assets">
+                <TitledPane fx:id="assetsPane">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                            <children>
+                                <FontIcon iconLiteral="mdi2f-folder-multiple-outline" iconSize="18" styleClass="c-icon-muted" />
+                                <Label styleClass="sm-collapsible-title" text="%backups.backups_sidebar.assets" />
+                            </children>
+                        </HBox>
+                    </graphic>
                     <content>
                         <ScrollPane hbarPolicy="NEVER">
                             <content>
@@ -324,13 +342,13 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="povLabel" layoutX="174.0" layoutY="217.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                                <Label fx:id="povLabel" layoutX="174.0" layoutY="217.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                                 <Label layoutX="10.0" layoutY="289.0" text="%backups.backups_sidebar.res_file" GridPane.rowIndex="2">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="resLabel" layoutX="194.0" layoutY="308.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                                <Label fx:id="resLabel" layoutX="194.0" layoutY="308.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                                                 <Label layoutX="10.0" layoutY="45.0" text="%backups.backups_sidebar.table_file">
                                                     <font>
                                                         <Font size="14.0" />
@@ -349,9 +367,9 @@
                                                         <Insets />
                                                     </GridPane.margin>
                                                 </Label>
-                                                <Label fx:id="iniLabel" layoutX="195.0" layoutY="107.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                                                <Label fx:id="vbsLabel" layoutX="195.0" layoutY="137.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                                <Label fx:id="vpxLabel" layoutX="195.0" layoutY="45.0" styleClass="default-text" text="-" GridPane.columnIndex="1">
+                                                <Label fx:id="iniLabel" layoutX="195.0" layoutY="107.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                                <Label fx:id="vbsLabel" layoutX="195.0" layoutY="137.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                                <Label fx:id="vpxLabel" layoutX="195.0" layoutY="45.0" styleClass="sm-text" text="-" GridPane.columnIndex="1">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
@@ -387,13 +405,13 @@
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="romLabel" styleClass="default-text" text="-" GridPane.columnIndex="1" />
+                                                <Label fx:id="romLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
                                                 <Label layoutX="10.0" layoutY="15.0" text="%backups.backups_sidebar.nvram" GridPane.rowIndex="1">
                                                     <font>
                                                         <Font size="14.0" />
                                                     </font>
                                                 </Label>
-                                                <Label fx:id="nvramLabel" layoutX="199.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                                <Label fx:id="nvramLabel" layoutX="199.0" layoutY="15.0" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                             </children>
                                         </GridPane>
                                     </children>
@@ -405,17 +423,20 @@
                         </ScrollPane>
                     </content>
                 </TitledPane>
-                <TitledPane fx:id="detailsPane" layoutX="10.0" layoutY="10.0" text="%backups.backups_sidebar.file_details">
+                <TitledPane fx:id="detailsPane">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                            <children>
+                                <FontIcon iconLiteral="mdi2f-file-outline" iconSize="18" styleClass="c-icon-muted" />
+                                <Label styleClass="sm-collapsible-title" text="%backups.backups_sidebar.file_details" />
+                            </children>
+                        </HBox>
+                    </graphic>
                     <content>
                         <ScrollPane hbarPolicy="NEVER">
                             <content>
                                 <VBox>
                                     <children>
-                                        <Label text="%backups.backups_sidebar.file_details">
-                                            <font>
-                                                <Font name="System Bold" size="14.0" />
-                                            </font>
-                                        </Label>
                                         <GridPane hgap="6.0" vgap="3.0">
                                             <columnConstraints>
                                                 <ColumnConstraints hgrow="SOMETIMES" maxWidth="180.0" minWidth="180.0" prefWidth="180.0" />
@@ -481,6 +502,9 @@
                     </content>
                 </TitledPane>
             </panes>
+            <padding>
+                <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+            </padding>
         </Accordion>
     </center>
 </BorderPane>

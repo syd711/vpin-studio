@@ -17,6 +17,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
 
@@ -37,6 +39,39 @@ public class VpxzArchiveUtil {
 
   public static ZipFile createZipFile(File target) {
     return new ZipFile(target);
+  }
+
+  /**
+   * The two JSON entries of a .vpxz file.
+   *
+   * @param tableDetails null when the file is not a valid .vpxz file
+   */
+  public record ArchiveInfo(@Nullable TableDetails tableDetails, @Nullable VPXZPackageInfo packageInfo) {
+  }
+
+  /**
+   * Reads the table details and the package info with a single pass over the zip directory, streamed without temporary files.
+   */
+  @NonNull
+  public static ArchiveInfo readArchiveInfo(@NonNull File file) throws IOException {
+    try (ZipFile zipFile = createZipFile(file)) {
+      String tableDetailsJson = readEntry(zipFile, TableDetails.ARCHIVE_FILENAME);
+      String packageInfoJson = readEntry(zipFile, VPXZPackageInfo.PACKAGE_INFO_JSON_FILENAME);
+      TableDetails tableDetails = tableDetailsJson != null ? objectMapper.readValue(tableDetailsJson, TableDetails.class) : null;
+      VPXZPackageInfo packageInfo = packageInfoJson != null ? objectMapper.readValue(packageInfoJson, VPXZPackageInfo.class) : null;
+      return new ArchiveInfo(tableDetails, packageInfo);
+    }
+  }
+
+  @Nullable
+  private static String readEntry(ZipFile zipFile, String name) throws IOException {
+    FileHeader header = zipFile.getFileHeader(name);
+    if (header == null) {
+      return null;
+    }
+    try (InputStream in = zipFile.getInputStream(header)) {
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
   }
 
   public static TableDetails readTableDetails(File file) throws JacksonException {

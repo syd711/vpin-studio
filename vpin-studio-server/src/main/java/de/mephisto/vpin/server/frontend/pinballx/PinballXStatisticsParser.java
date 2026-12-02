@@ -150,27 +150,31 @@ public class PinballXStatisticsParser {
       }
     });
   }
-  public void writeNumberOfPlayed(Game game, long nbPlayed) {
+  public boolean writeNumberOfPlayed(Game game, long nbPlayed) {
     GameEmulator emu = connector.getEmulator(game.getEmulatorId());
-    writeAlxData(emu, game.getGameName(), conf -> {
+    return writeAlxData(emu, game.getGameName(), conf -> {
       conf.setProperty("timesplayed", Long.toString(nbPlayed));
     });
   }
-  public void writeSecondsPlayed(Game game, long secsPlayed) {
+  public boolean writeSecondsPlayed(Game game, long secsPlayed) {
     GameEmulator emu = connector.getEmulator(game.getEmulatorId());
-    writeAlxData(emu, game.getGameName(), conf -> {
+    return writeAlxData(emu, game.getGameName(), conf -> {
       conf.setProperty("secondsplayed", Long.toString(secsPlayed));
     });
   }
 
-  private void writeAlxData(GameEmulator emu, String gameName, Consumer<SubnodeConfiguration> c) {
+  private boolean writeAlxData(GameEmulator emu, String gameName, Consumer<SubnodeConfiguration> c) {
     File statsIni = getPinballXStatisticsIni();
     INIConfiguration iniConfiguration = new INIConfiguration();
-    try (FileReader fileReader = new FileReader(statsIni, Charset.forName("UTF-8"))) {
-      iniConfiguration.read(fileReader);
-    }
-    catch (Exception e) {
-      LOG.error("cannot parse Statistics.ini", e);
+    if (statsIni.exists()) {
+      try (FileReader fileReader = new FileReader(statsIni, Charset.forName("UTF-8"))) {
+        iniConfiguration.read(fileReader);
+      }
+      catch (Exception e) {
+        // writing the empty configuration would wipe the statistics of all tables
+        LOG.error("cannot parse Statistics.ini, the statistics are not updated", e);
+        return false;
+      }
     }
 
     SubnodeConfiguration conf = getGameSection(iniConfiguration, emu, gameName);
@@ -178,9 +182,11 @@ public class PinballXStatisticsParser {
 
     try (FileWriter fileWriter = new FileWriter(statsIni, Charset.forName("UTF-8"))) {
       iniConfiguration.write(fileWriter);
+      return true;
     }
     catch (Exception e) {
       LOG.error("cannot write Statistics.ini", e);
+      return false;
     }
   }
 

@@ -11,11 +11,9 @@
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
-<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
@@ -23,9 +21,9 @@
    <center>
       <StackPane fx:id="loaderStack" styleClass="subpanel" stylesheets="@../stylesheet.css">
           <children>
-            <StackPane fx:id="tableStack" style="-fx-background-color: #222222;">
+            <StackPane fx:id="tableStack" style="-fx-background-color: -c-panel;">
                <children>
-                      <TableView fx:id="tableView" style="-fx-background-color: #2a2a2a;">
+                      <TableView fx:id="tableView">
                           <columns>
                               <TableColumn fx:id="installedColumn" style="-fx-alignment: CENTER;" text="%vps.vps_tables.installed" />
                               <TableColumn fx:id="nameColumn" prefWidth="300.0" style="-fx-alignment: BASELINE_LEFT;" text="%backups.backups.name" />
@@ -44,17 +42,17 @@
       </StackPane>
    </center>
    <top>
-          <ToolBar fx:id="toolbar" BorderPane.alignment="CENTER">
+          <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent" fx:id="toolbar" BorderPane.alignment="CENTER">
               <items>
-                  <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" textFill="WHITE">
+                  <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
                       <font>
                           <Font size="14.0" />
                       </font>
                       <graphic>
-                          <FontIcon iconColor="WHITE" iconLiteral="mdi2r-reload" iconSize="18" />
+                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                       </graphic>
                   </Button>
-                  <Separator orientation="VERTICAL" prefHeight="0.0" prefWidth="6.0" />
+                  <Separator orientation="VERTICAL" />
                   <StackPane alignment="CENTER_RIGHT">
                       <children>
                           <TextField fx:id="searchTextField" onKeyPressed="#onSearchKeyPressed" prefHeight="30.0" prefWidth="200.0" promptText="%vpxz.vpxz.search_vpxz_file">
@@ -62,77 +60,77 @@
                                   <Font size="14.0" />
                               </font>
                           </TextField>
-                          <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button" textFill="WHITE">
+                          <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button, c-text-white">
                               <font>
                                   <Font size="14.0" />
                               </font>
                               <graphic>
-                                  <FontIcon iconColor="#222222" iconLiteral="mdi2c-close-thick" iconSize="18" />
+                                  <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2c-close-thick" iconSize="18" />
                               </graphic>
                           </Button>
                       </children>
                   </StackPane>
-                  <Separator layoutX="571.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="6.0" />
+                  <Separator layoutX="571.0" layoutY="10.0" orientation="VERTICAL" />
                   <ComboBox fx:id="sourceCombo" prefHeight="30.0" prefWidth="220.0" />
-                  <Separator layoutX="264.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="6.0" />
-            <Button fx:id="installBtn" layoutX="511.0" layoutY="11.0" mnemonicParsing="false" onAction="#onInstall" text="%vpxz.vpxz.install_on_device" textFill="WHITE">
+                  <Separator layoutX="264.0" layoutY="10.0" orientation="VERTICAL" />
+            <Button fx:id="installBtn" layoutX="511.0" layoutY="11.0" mnemonicParsing="false" onAction="#onInstall" text="%vpxz.vpxz.install_on_device" styleClass="sm-button, c-text-white">
                <font>
                   <Font size="14.0" />
                </font>
                <graphic>
-                  <FontIcon iconColor="WHITE" iconLiteral="mdi2u-upload-circle" iconSize="18" />
+                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload-circle" iconSize="18" />
                </graphic>
                <tooltip>
                   <Tooltip text="%backups.backups.uploads_an_archive_bundle_so_it_can_be" />
                </tooltip>
             </Button>
-            <Button fx:id="deleteDeviceBtn" layoutX="877.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDeviceDelete" text="%vpxz.vpxz.delete_from_device" textFill="#ff3333">
+            <Button fx:id="deleteDeviceBtn" layoutX="877.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDeviceDelete" text="%vpxz.vpxz.delete_from_device" styleClass="sm-danger-button, c-text-danger">
                <font>
                   <Font size="14.0" />
                </font>
                <graphic>
-                  <FontIcon iconColor="#ff3333" iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                  <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" />
                </graphic>
             </Button>
-            <Separator layoutX="500.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="6.0" />
-                  <Button fx:id="addVpxzButton" layoutX="298.0" layoutY="10.0" mnemonicParsing="false" onAction="#onVPXZUpload" text="%backups.backup_upload.upload" textFill="WHITE">
+            <Separator layoutX="500.0" layoutY="10.0" orientation="VERTICAL" />
+                  <Button fx:id="addVpxzButton" layoutX="298.0" layoutY="10.0" mnemonicParsing="false" onAction="#onVPXZUpload" text="%backups.backup_upload.upload" styleClass="sm-button, c-text-white">
                       <font>
                           <Font size="14.0" />
                       </font>
                       <graphic>
-                          <FontIcon iconColor="WHITE" iconLiteral="mdi2u-upload" iconSize="18" />
+                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
                       </graphic>
                       <tooltip>
                           <Tooltip text="%backups.backups.uploads_an_archive_bundle_so_it_can_be" />
                       </tooltip>
                   </Button>
-                  <Button fx:id="downloadBtn" layoutX="376.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDownload" text="%backups.backup_download.download" textFill="WHITE">
+                  <Button fx:id="downloadBtn" layoutX="376.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDownload" text="%backups.backup_download.download" styleClass="sm-button, c-text-white">
                       <font>
                           <Font size="14.0" />
                       </font>
                       <graphic>
-                          <FontIcon iconColor="WHITE" iconLiteral="mdi2d-download" iconSize="18" />
+                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-download" iconSize="18" />
                       </graphic>
                       <tooltip>
                           <Tooltip text="%backups.backups.creates_a_zip_bundle_from_the_selected_archives" />
                       </tooltip>
                   </Button>
-                  <Separator layoutX="1022.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="6.0" />
-                  <Button fx:id="deleteBtn" layoutX="379.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDelete" text="%backups.backups.delete" textFill="#ff3333">
+                  <Separator layoutX="1022.0" layoutY="10.0" orientation="VERTICAL" />
+                  <Button fx:id="deleteBtn" layoutX="379.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDelete" text="%backups.backups.delete" styleClass="sm-danger-button, c-text-danger">
                       <font>
                           <Font size="14.0" />
                       </font>
                       <graphic>
-                          <FontIcon iconColor="#ff3333" iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                          <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" />
                       </graphic>
                   </Button>
-                  <Separator fx:id="endSeparator" layoutX="806.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="6.0" />
-                  <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="folder-component" text="%backups.backups.open" textFill="WHITE">
+                  <Separator fx:id="endSeparator" layoutX="806.0" layoutY="10.0" orientation="VERTICAL" />
+                  <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="sm-button, folder-component, c-text-white" text="%backups.backups.open">
                       <font>
                           <Font size="14.0" />
                       </font>
                       <graphic>
-                          <FontIcon iconColor="WHITE" iconLiteral="mdi2f-folder-open" iconSize="18" />
+                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                       </graphic>
                       <tooltip>
                           <Tooltip text="%vpxz.vpxz.open_vpxz_folder" />
@@ -142,60 +140,32 @@
           </ToolBar>
    </top>
    <bottom>
-      <BorderPane BorderPane.alignment="CENTER">
-         <right>
-            <Label fx:id="labelCount" textFill="WHITE" BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets top="3.0" />
-               </BorderPane.margin>
-            </Label>
-         </right>
-         <top>
-            <BorderPane fx:id="infoContainer" styleClass="info-container" BorderPane.alignment="CENTER">
-               <left>
-                  <GridPane BorderPane.alignment="CENTER">
-                    <columnConstraints>
-                      <ColumnConstraints hgrow="SOMETIMES" maxWidth="188.0" minWidth="10.0" prefWidth="173.60009765625" />
-                      <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
-                        <ColumnConstraints hgrow="SOMETIMES" maxWidth="95.199951171875" minWidth="0.0" prefWidth="0.0" />
-                    </columnConstraints>
-                    <rowConstraints>
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                    </rowConstraints>
-                     <children>
-                        <Label styleClass="default-headline" text="%vpxz.vpxz.mobile_device_status" />
-                        <Label fx:id="connectionStatusLabel" layoutX="10.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" />
-                        <Label layoutX="10.0" layoutY="15.0" styleClass="default-headline" text="%vpxz.vpxz.vpx_version" GridPane.rowIndex="1" />
-                        <Label fx:id="connectionVersionLabel" layoutX="198.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                     </children>
-                  </GridPane>
-               </left>
-               <padding>
-                  <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
-               </padding>
-               <right>
-                  <VBox BorderPane.alignment="CENTER">
-                     <children>
-                        <Button mnemonicParsing="false" onAction="#onConnectionSettings" styleClass="ghost-button-tiny">
-                           <font>
-                              <Font size="10.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2c-cog" />
-                           </graphic>
-                           <tooltip>
-                              <Tooltip text="%backglass.directb2s_admin.open_validators_settings" />
-                           </tooltip>
-                        </Button>
-                     </children>
-                  </VBox>
-               </right>
-               <BorderPane.margin>
-                  <Insets top="6.0" />
-               </BorderPane.margin>
-            </BorderPane>
-         </top>
-      </BorderPane>
+      <!-- status footer: connection of the mobile device, file count and connection settings -->
+      <HBox fx:id="infoContainer" alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-inset" BorderPane.alignment="CENTER">
+         <BorderPane.margin>
+            <Insets top="12.0" />
+         </BorderPane.margin>
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="8.0" top="8.0" />
+         </padding>
+         <children>
+            <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2c-cellphone" iconSize="18" />
+            <Label styleClass="sm-text" text="%vpxz.vpxz.mobile_device_status" />
+            <Label fx:id="connectionStatusLabel" minWidth="-Infinity" styleClass="sm-pill, sm-pill-error" text="%vpxz.vpxz.not_connected" />
+            <Separator orientation="VERTICAL" />
+            <Label styleClass="sm-hint" text="%vpxz.vpxz.vpx_version" />
+            <Label fx:id="connectionVersionLabel" styleClass="sm-text" text="-" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Label fx:id="labelCount" minWidth="-Infinity" styleClass="sm-hint" />
+            <Button mnemonicParsing="false" onAction="#onConnectionSettings" styleClass="sm-button, sm-button-icon">
+               <graphic>
+                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%vpxz.vpxz.connection_settings" />
+               </tooltip>
+            </Button>
+         </children>
+      </HBox>
    </bottom>
 </BorderPane>

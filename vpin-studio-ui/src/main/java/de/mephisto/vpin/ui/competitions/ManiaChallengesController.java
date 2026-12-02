@@ -256,10 +256,10 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
   private void onOpenSettings() {
     // the challenge participation is part of the Discord settings, the score submission of the privacy settings
     if (participationWarningLabel.isVisible()) {
-      ManiaSettingsController.open("mania-discord-settings.fxml", "discordSettingsBtn");
+      ManiaSettingsController.open("mania-discord-settings.fxml");
     }
     else {
-      ManiaSettingsController.open("mania-privacy-settings.fxml", "privacySettingsBtn");
+      ManiaSettingsController.open("mania-privacy-settings.fxml");
     }
   }
 
@@ -380,7 +380,7 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
 
         // the challenge is bound to a table version, scores of other versions are ignored by VPin Mania
         Label mismatchLabel = new Label(Messages.get("competitions.competitions_mania.table_version_mismatch"));
-        mismatchLabel.getStyleClass().add("default-text");
+        mismatchLabel.getStyleClass().add("sm-text");
         // no text wrapping inside the VBox, it would blow up the row height, the full text is shown as tooltip
         mismatchLabel.setTooltip(new Tooltip(mismatchLabel.getText()));
         mismatchLabel.setStyle(ERROR_STYLE);
@@ -388,7 +388,7 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
       }
 
       Label fallbackLabel = new Label();
-      fallbackLabel.getStyleClass().add("default-text");
+      fallbackLabel.getStyleClass().add("sm-text");
       fallbackLabel.setWrapText(true);
       fallbackLabel.setPrefWidth(300);
       fallbackLabel.setStyle(ERROR_STYLE);
@@ -407,7 +407,7 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
     statusColumn.setCellValueFactory(cellData -> {
       ManiaChallengeModel value = cellData.getValue();
       Label label = new Label(value.getStatusText());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       if (value.isOptedOut()) {
         label.setStyle(ERROR_STYLE);
         if (value.isParticipationDisabled()) {
@@ -429,14 +429,14 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
       VpsTable vpsTable = value.getVpsTableId() != null ? client.getVpsService().getTableById(value.getVpsTableId()) : null;
       Label versionLabel = new Label(StringUtils.defaultIfEmpty(value.getChallenge().getVersionLabel(),
           value.getChallenge().getVpsVersionId() != null ? "-" : Messages.get("competitions.competitions_mania.any_table_version")));
-      versionLabel.getStyleClass().add("default-text");
+      versionLabel.getStyleClass().add("sm-text");
       versionLabel.setTooltip(new Tooltip(versionLabel.getText()));
       versionLabel.setStyle(value.isVersionMismatch() ? ERROR_STYLE : getLabelCss(value));
       if (vpsTable != null) {
         return new SimpleObjectProperty<>(new VBox(3, new VpsTableContainer(vpsTable, getLabelCss(value)), versionLabel));
       }
       Label label = new Label(StringUtils.defaultString(value.getChallenge().getTableName(), "-"));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return new SimpleObjectProperty<>(new VBox(3, label, versionLabel));
     });
@@ -445,10 +445,10 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
       ManiaChallengeModel value = cellData.getValue();
       VBox vBox = new VBox(3);
       Label serverLabel = new Label(value.getServerName());
-      serverLabel.getStyleClass().add("default-text");
+      serverLabel.getStyleClass().add("sm-text");
       serverLabel.setStyle(getLabelCss(value));
       Label channelLabel = new Label("#" + value.getChannelName());
-      channelLabel.getStyleClass().add("default-text");
+      channelLabel.getStyleClass().add("sm-text");
       channelLabel.setStyle(getLabelCss(value));
       vBox.getChildren().addAll(serverLabel, channelLabel);
       return new SimpleObjectProperty<>(vBox);
@@ -461,14 +461,14 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
       DiscordChallenge challenge = value.getChallenge();
 
       Label scoreLabel = new Label(value.getScoreText());
-      scoreLabel.getStyleClass().add("default-text");
+      scoreLabel.getStyleClass().add("sm-text");
       scoreLabel.setStyle(getLabelCss(value));
       vBox.getChildren().add(scoreLabel);
 
       Label positionLabel = new Label(challenge.getPosition() != null
           ? Messages.get("competitions.competitions_mania.position", challenge.getPosition(), challenge.getParticipants())
           : Messages.get("competitions.competitions_mania.participants", challenge.getParticipants()));
-      positionLabel.getStyleClass().add("default-text");
+      positionLabel.getStyleClass().add("sm-text");
       positionLabel.setStyle(getLabelCss(value));
       vBox.getChildren().add(positionLabel);
       return new SimpleObjectProperty<>(vBox);
@@ -477,7 +477,7 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
     startDateColumn.setCellValueFactory(cellData -> {
       ManiaChallengeModel value = cellData.getValue();
       Label dateLabel = new Label(value.getStartDate() != null ? DateUtil.formatDateTime(value.getStartDate()) : "-");
-      dateLabel.getStyleClass().add("default-text");
+      dateLabel.getStyleClass().add("sm-text");
       dateLabel.setStyle(getLabelCss(value));
       return new SimpleObjectProperty<>(dateLabel);
     });
@@ -487,7 +487,7 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
       VBox vBox = new VBox(3);
 
       Label endDateLabel = new Label();
-      endDateLabel.getStyleClass().add("default-text");
+      endDateLabel.getStyleClass().add("sm-text");
       endDateLabel.setStyle(getLabelCss(value));
       vBox.getChildren().add(endDateLabel);
 
@@ -499,10 +499,10 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
 
       if (value.getChallenge().isRunning()) {
         Label timeRemainingLabel = new Label(Messages.get("competitions.competitions_weekly.remaining"));
-        timeRemainingLabel.getStyleClass().add("default-text");
+        timeRemainingLabel.getStyleClass().add("sm-text");
         timeRemainingLabel.setStyle(getLabelCss(value));
         Label timeRemainingValueLabel = new Label(DateUtil.formatDuration(Instant.now(), value.getEndDate()));
-        timeRemainingValueLabel.getStyleClass().add("default-text");
+        timeRemainingValueLabel.getStyleClass().add("sm-text");
         timeRemainingValueLabel.setStyle(getLabelCss(value));
         vBox.getChildren().addAll(timeRemainingLabel, timeRemainingValueLabel);
       }
@@ -521,6 +521,7 @@ public class ManiaChallengesController extends BaseCompetitionController impleme
       playButtonController = loader.getController();
       playButtonController.setDisable(true);
       toolbar.getItems().add(toolbar.getItems().size() - 1, playBtnRoot);
+      PlayButtonController.attachStopButton(stopBtn);
     }
     catch (IOException e) {
       LOG.error("Failed to load play button: " + e.getMessage(), e);

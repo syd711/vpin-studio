@@ -3,8 +3,10 @@ package de.mephisto.vpin.server.components;
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
+import de.mephisto.vpin.restclient.components.ComponentProgressRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.components.facades.*;
+import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -17,9 +19,15 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+
+import static de.mephisto.vpin.restclient.components.ComponentProgressRepresentation.*;
 
 @Service
 public class ComponentService implements InitializingBean {
@@ -30,6 +38,9 @@ public class ComponentService implements InitializingBean {
 
   @Autowired
   private SystemService systemService;
+
+  @Autowired
+  private EmulatorService emulatorService;
 
   @Autowired
   private VPinMAMEComponent vPinMAMEComponent;
@@ -55,7 +66,20 @@ public class ComponentService implements InitializingBean {
   @Autowired
   private DOFComponent dofComponent;
 
-  private Map<ComponentType, List<GithubRelease>> releaseCache = new HashMap<>();
+  @Autowired
+  private ComponentArchiveCache archiveCache;
+
+  private final Map<ComponentType, List<GithubRelease>> releaseCache = new ConcurrentHashMap<>();
+
+  private final ComponentProgressTracker progressTracker = new ComponentProgressTracker();
+
+  /**
+   * The progress of the running check, simulation or installation of the given component.
+   */
+  @NonNull
+  public ComponentProgressRepresentation getProgress(@NonNull ComponentType type) {
+    return progressTracker.getProgress(type);
+  }
 
   public List<Component> getComponents() {
     List<Component> result = new ArrayList<>();
@@ -117,6 +141,17 @@ public class ComponentService implements InitializingBean {
     return getComponentFacade(type).getTargetFolder();
   }
 
+  /**
+   * Components like VPX can be installed into other folders than the component folder, e.g. for multiple VPX emulators.
+   */
+  private boolean isEffectiveTargetFolder(@NonNull ComponentType type, @NonNull File folder) {
+    File effective = getEffectiveTargetFolder(type);
+    if (effective == null) {
+      return true;
+    }
+    return effective.getAbsoluteFile().toPath().normalize().equals(folder.getAbsoluteFile().toPath().normalize());
+  }
+
   public boolean ignoreVersion(@NonNull ComponentType type, @NonNull String version) {
     Optional<Component> byType = componentRepository.findByType(type);
     if (byType.isPresent()) {
@@ -137,50 +172,103 @@ public class ComponentService implements InitializingBean {
     return false;
   }
 
+  /**
+   * Target folder value for checks that only refresh the release information, without comparing an installation.
+   */
+  public static final String ANY_TARGET_FOLDER = "-any-";
+
+  /**
+   * Compares the given release artifact with the installation in the target folder.
+   *
+   * @param refresh reloads the release information from GitHub first. The downloaded archives are cached per
+   *                release, so they are not downloaded again.
+   */
   public ReleaseArtifactActionLog check(@NonNull ComponentType type, @NonNull String tag, @NonNull String artifact,
-                                        String targetDirectory, boolean forceDownload) {
+                                        String targetDirectory, boolean refresh) {
+    ComponentProgressTracker.Operation operation = ANY_TARGET_FOLDER.equals(targetDirectory)
+        ? progressTracker.start(type, PHASE_FETCH)
+        : refresh ? progressTracker.start(type, PHASE_FETCH, PHASE_DOWNLOAD, PHASE_COMPARE)
+        : progressTracker.start(type, PHASE_DOWNLOAD, PHASE_COMPARE);
+    try {
+      return check(type, tag, artifact, targetDirectory, refresh, operation);
+    }
+    finally {
+      progressTracker.finish(type, operation);
+    }
+  }
+
+  private ReleaseArtifactActionLog check(@NonNull ComponentType type, @NonNull String tag, @NonNull String artifact,
+                                         String targetDirectory, boolean refresh, ComponentProgressTracker.Operation operation) {
     Component component = getComponent(type);
     ComponentFacade componentFacade = getComponentFacade(type);
-    if (targetDirectory != null) {
-      if (StringUtils.isEmpty(component.getLatestReleaseVersion()) || forceDownload) {
-        loadReleases(component);
-
-        ReleaseArtifactActionLog install = null;
-        List<GithubRelease> githubReleases = getCached(component);
-        Optional<GithubRelease> first = githubReleases.stream().filter(r -> r.getTag().equals(tag)).findFirst();
-        GithubRelease githubRelease = githubReleases.getFirst();
-        if (first.isPresent()) {
-          githubRelease = first.get();
-        }
-
-        if (githubRelease != null) {
-          ReleaseArtifact releaseArtifact = getReleaseArtifact(artifact, githubRelease);
-          File targetFolder = new File(targetDirectory);
-
-          File folder = systemService.getComponentArchiveFolder(type);
-          File artifactArchive = new File(folder, releaseArtifact.getName());
-          if (artifactArchive.exists() && forceDownload) {
-            artifactArchive.delete();
-          }
-
-          install = releaseArtifact.diff(artifactArchive, targetFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames(), componentFacade.getDiffList());
-          boolean diff = install.isDiffering();
-          if (!diff) {
-            component.setInstalledVersion(githubRelease.getTag());
-            LOG.info("Applied current version \"{} for {}", githubRelease.getTag(), component.getType());
-          }
-
-          component.setLastCheck(Instant.now());
-          componentRepository.saveAndFlush(component);
-        }
-        else {
-          throw new UnsupportedOperationException(type + " release for tag \"" + tag + "\" not found.");
-        }
-
-        return install;
-      }
+    if (targetDirectory == null) {
+      return new ReleaseArtifactActionLog(false, true);
     }
-    return new ReleaseArtifactActionLog(false, true);
+
+    // release check only, e.g. "check for updates" of the overview
+    if (ANY_TARGET_FOLDER.equals(targetDirectory)) {
+      if (refresh || StringUtils.isEmpty(component.getLatestReleaseVersion())) {
+        operation.phase(PHASE_FETCH);
+        loadReleases(component);
+        component.setLastCheck(Instant.now());
+        componentRepository.saveAndFlush(component);
+      }
+      return new ReleaseArtifactActionLog(false, true);
+    }
+
+    boolean reloadAllowed = true;
+    if (refresh) {
+      operation.phase(PHASE_FETCH);
+      loadReleases(component);
+      // a failed refresh (e.g. offline) must not be retried within the same check
+      reloadAllowed = false;
+    }
+
+    GithubRelease githubRelease = findRelease(component, tag, reloadAllowed);
+    if (githubRelease == null) {
+      ReleaseArtifactActionLog log = new ReleaseArtifactActionLog(false, true);
+      log.setStatus("No release information available for " + type + ", the GitHub release page could not be loaded.");
+      return log;
+    }
+
+    ReleaseArtifact releaseArtifact = getReleaseArtifact(artifact, githubRelease);
+    if (releaseArtifact == null) {
+      throw new UnsupportedOperationException(type + " release artifact \"" + artifact + "\" not found for " + githubRelease.getTag() + ".");
+    }
+
+    File targetFolder = new File(targetDirectory);
+    ReleaseArtifactActionLog install = releaseArtifact.diff(archiveCache.supplier(type, githubRelease, releaseArtifact), operation, targetFolder,
+        componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames(), componentFacade.getDiffList());
+    if (install.getStatus() != null) {
+      archiveCache.invalidate(type, githubRelease, releaseArtifact);
+    }
+    else if (!install.isDiffering() && isEffectiveTargetFolder(type, targetFolder)) {
+      component.setInstalledVersion(githubRelease.getTag());
+      LOG.info("Applied current version \"{}\" for {}", githubRelease.getTag(), component.getType());
+    }
+
+    component.setLastCheck(Instant.now());
+    componentRepository.saveAndFlush(component);
+    return install;
+  }
+
+  /**
+   * The release with the given tag, "-latest-" or an unknown tag resolve to the latest release.
+   * An unknown tag reloads the releases once, the tag may have been published after the last check.
+   */
+  @Nullable
+  private GithubRelease findRelease(@NonNull Component component, @NonNull String tag, boolean reloadAllowed) {
+    List<GithubRelease> githubReleases = reloadAllowed ? getCached(component) : releaseCache.getOrDefault(component.getType(), List.of());
+    Optional<GithubRelease> match = githubReleases.stream().filter(r -> r.getTag().equals(tag)).findFirst();
+    if (match.isEmpty() && !"-latest-".equals(tag) && reloadAllowed) {
+      loadReleases(component);
+      githubReleases = releaseCache.getOrDefault(component.getType(), List.of());
+      match = githubReleases.stream().filter(r -> r.getTag().equals(tag)).findFirst();
+    }
+    if (match.isPresent()) {
+      return match.get();
+    }
+    return githubReleases.isEmpty() ? null : githubReleases.getFirst();
   }
 
   @Nullable
@@ -208,41 +296,85 @@ public class ComponentService implements InitializingBean {
   @NonNull
   public ReleaseArtifactActionLog install(@NonNull ComponentType type, @NonNull String tag, @NonNull String artifact,
                                           String targetDirectory, boolean simulate) {
+    ComponentProgressTracker.Operation operation = progressTracker.start(type, PHASE_DOWNLOAD, simulate ? PHASE_SIMULATE : PHASE_EXTRACT);
+    try {
+      return install(type, tag, artifact, targetDirectory, simulate, operation);
+    }
+    finally {
+      progressTracker.finish(type, operation);
+    }
+  }
+
+  @NonNull
+  private ReleaseArtifactActionLog install(@NonNull ComponentType type, @NonNull String tag, @NonNull String artifact,
+                                           String targetDirectory, boolean simulate, ComponentProgressTracker.Operation operation) {
     Component component = getComponent(type);
     List<GithubRelease> githubReleases = getCached(component);
     Optional<GithubRelease> first = githubReleases.stream().filter(g -> g.getTag().equals(tag)).findFirst();
-    if (first.isPresent()) {
-      ReleaseArtifactActionLog install = null;
-      GithubRelease githubRelease = first.get();
-      ReleaseArtifact releaseArtifact = githubRelease.getArtifacts().stream().filter(a -> a.getName().equals(artifact)).findFirst().orElse(null);
-      ComponentFacade componentFacade = getComponentFacade(type);
-      File targetFolder = new File(targetDirectory);
-      if (simulate) {
-        return releaseArtifact.simulateInstall(targetFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames());
-      }
-
-      if (type.equals(ComponentType.b2sbackglass)) {
-        systemService.killProcesses("DFOLinx");
-      }
-
-      componentFacade.preProcess(releaseArtifact, install);
-
-      //we have a real installation from here on
-      install = releaseArtifact.install(targetFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames());
-      if (install.getStatus() == null) {
-        //unzipping was successful
-        component.setInstalledVersion(githubRelease.getTag());
-        componentRepository.saveAndFlush(component);
-
-        //execute optional post processing
-        componentFacade.postProcess(releaseArtifact, install);
-      }
-
-      return install;
-    }
-    else {
+    if (first.isEmpty()) {
       throw new UnsupportedOperationException(type + " release for tag \"" + tag + "\" not found.");
     }
+
+    GithubRelease githubRelease = first.get();
+    ReleaseArtifact releaseArtifact = githubRelease.getArtifacts().stream().filter(a -> a.getName().equals(artifact)).findFirst().orElse(null);
+    if (releaseArtifact == null) {
+      throw new UnsupportedOperationException(type + " release artifact \"" + artifact + "\" not found for " + tag + ".");
+    }
+
+    ComponentFacade componentFacade = getComponentFacade(type);
+    File targetFolder = new File(targetDirectory);
+    ReleaseArtifact.ArchiveSupplier archive = archiveCache.supplier(type, githubRelease, releaseArtifact);
+    if (simulate) {
+      ReleaseArtifactActionLog log = releaseArtifact.simulateInstall(archive, operation, targetFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames());
+      if (log.getStatus() != null) {
+        archiveCache.invalidate(type, githubRelease, releaseArtifact);
+      }
+      return log;
+    }
+
+    // download before stopping running processes, so they are not stopped during the download
+    ReleaseArtifactActionLog download = new ReleaseArtifactActionLog(false, false, operation);
+    File archiveFile;
+    try {
+      archiveFile = archive.get(download);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to download {} for {}: {}", artifact, type, e.getMessage(), e);
+      if (download.getStatus() == null) {
+        download.setStatus(e.getMessage());
+      }
+      return download;
+    }
+
+    if (type.equals(ComponentType.b2sbackglass)) {
+      systemService.killProcesses("DFOLinx");
+    }
+
+    componentFacade.preProcess(releaseArtifact, download);
+
+    //we have a real installation from here on
+    ReleaseArtifactActionLog install = releaseArtifact.install(log -> {
+      log.getLogs().addAll(download.getLogs());
+      return archiveFile;
+    }, operation, targetFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames());
+    if (install.getStatus() == null) {
+      //unzipping was successful, the version is only tracked for the component folder, not for other VPX emulators
+      if (isEffectiveTargetFolder(type, targetFolder)) {
+        component.setInstalledVersion(githubRelease.getTag());
+        componentRepository.saveAndFlush(component);
+      }
+      if (type.equals(ComponentType.vpinball)) {
+        emulatorService.refreshVpxVersions();
+      }
+
+      //execute optional post processing
+      componentFacade.postProcess(releaseArtifact, install);
+    }
+    else {
+      archiveCache.invalidate(type, githubRelease, releaseArtifact);
+    }
+
+    return install;
   }
 
   private void loadReleases(Component component) {
@@ -257,6 +389,9 @@ public class ComponentService implements InitializingBean {
       }
       componentRepository.saveAndFlush(component);
       this.releaseCache.put(component.getType(), githubReleases);
+    }
+    catch (UnknownHostException | ConnectException | SocketTimeoutException e) {
+      LOG.warn("Failed to load releases for {}, GitHub is not reachable: {}", component, e.toString());
     }
     catch (IOException e) {
       LOG.error("Failed to initialize release for {}: {}", component, e.getMessage(), e);
@@ -282,7 +417,7 @@ public class ComponentService implements InitializingBean {
       loadReleases(component);
     }
 
-    return this.releaseCache.get(component.getType());
+    return this.releaseCache.getOrDefault(component.getType(), List.of());
   }
 
   public ComponentFacade getComponentFacade(ComponentType type) {

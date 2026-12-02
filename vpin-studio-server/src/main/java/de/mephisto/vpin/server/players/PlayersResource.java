@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @RestController
@@ -61,6 +62,13 @@ public class PlayersResource {
 
   @PostMapping("/save")
   public Player save(@RequestBody Player player) {
+    if (player.getId() != null && player.getId() > 0 && playerService.getBuildInPlayer(player.getId()) == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No player found for id " + player.getId());
+    }
+    String conflict = playerService.validate(player);
+    if (conflict != null) {
+      throw new ResponseStatusException(CONFLICT, conflict);
+    }
     return playerService.save(player);
   }
 

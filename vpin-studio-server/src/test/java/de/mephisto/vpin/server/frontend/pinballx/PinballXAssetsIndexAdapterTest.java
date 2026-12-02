@@ -1,7 +1,7 @@
 package de.mephisto.vpin.server.frontend.pinballx;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -11,10 +11,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import de.mephisto.vpin.connectors.assets.TableAsset;
 
+@Disabled("needs gameex.com FTP credentials and network access")
 public class PinballXAssetsIndexAdapterTest {
 
   PinballXAssetsIndexAdapter createAdapter() {

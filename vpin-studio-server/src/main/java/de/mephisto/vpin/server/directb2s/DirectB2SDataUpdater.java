@@ -1,12 +1,17 @@
 package de.mephisto.vpin.server.directb2s;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 import javax.xml.parsers.SAXParser;
-import javax.xml.parsers.SAXParserFactory;
 import javax.xml.transform.Result;
 import javax.xml.transform.Source;
 import javax.xml.transform.TransformerFactory;
@@ -134,14 +139,14 @@ public class DirectB2SDataUpdater extends DefaultHandler {
 
     File destination = new File(directB2SFile.getAbsolutePath() + ".tmp");
 
-    try (FileReader reader = new FileReader(directB2SFile)) {
-      try (FileWriter writer = new FileWriter(destination)) {
-        SAXParserFactory factory = SAXParserFactory.newInstance();
-        SAXParser saxParser = factory.newSAXParser();
+    // streams, not readers: the parser honors the encoding declared in the file and the transformer writes the declared one
+    try (InputStream in = new BufferedInputStream(new FileInputStream(directB2SFile))) {
+      try (OutputStream out = new BufferedOutputStream(new FileOutputStream(destination))) {
+        SAXParser saxParser = DirectB2SDataExtractor.newSecureParserFactory().newSAXParser();
         XMLReader xmlreader = saxParser.getXMLReader();
         filter.setParent(xmlreader);
-        Source src = new SAXSource(filter, new InputSource(reader));
-        Result res = new StreamResult(writer);
+        Source src = new SAXSource(filter, new InputSource(in));
+        Result res = new StreamResult(out);
         TransformerFactory.newInstance().newTransformer().transform(src, res);
       }
     }
@@ -167,12 +172,13 @@ public class DirectB2SDataUpdater extends DefaultHandler {
       }
     }
     else {
-      if (!directB2SFile.delete()) {
-        destination.delete();
-        throw new IOException("Cannot delete " + directB2SFile + ", update aborted");
+      // replace in one step, the original is kept if the file cannot be replaced (e.g. locked by the B2S server)
+      try {
+        Files.move(destination.toPath(), directB2SFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
-      if (!destination.renameTo(directB2SFile)) {
-        throw new IOException("Cannot rename temp file to " + directB2SFile + ", original was deleted");
+      catch (IOException e) {
+        destination.delete();
+        throw new IOException("Cannot replace " + directB2SFile + ", update aborted: " + e.getMessage(), e);
       }
     }
   }

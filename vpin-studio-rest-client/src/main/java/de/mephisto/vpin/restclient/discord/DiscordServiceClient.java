@@ -6,7 +6,6 @@ import de.mephisto.vpin.restclient.client.VPinStudioClientService;
 import de.mephisto.vpin.restclient.players.PlayerRepresentation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.client.RestTemplate;
 
 import java.lang.invoke.MethodHandles;
 import java.util.Arrays;
@@ -23,9 +22,8 @@ public class DiscordServiceClient extends VPinStudioClientService {
   }
 
   public boolean clearCache() {
-    final RestTemplate restTemplate = new RestTemplate();
     client.clearDiscordCache();
-    return restTemplate.getForObject(getRestClient().getBaseUrl() + API + "discord/clearcache", Boolean.class);
+    return getRestClient().post(API + "discord/clearcache", null, Boolean.class);
   }
 
   public DiscordBotStatus validateSettings() {
@@ -34,10 +32,6 @@ public class DiscordServiceClient extends VPinStudioClientService {
 
   public List<DiscordChannel> getDiscordChannels() {
     return Arrays.asList(getRestClient().getCached(API + "discord/channels", DiscordChannel[].class));
-  }
-
-  public PlayerRepresentation getDiscordPlayer(long serverId, long memberId) {
-    return getRestClient().getCached(API + "discord/player/" + serverId + "/" + memberId, PlayerRepresentation.class);
   }
 
   public List<DiscordChannel> getDiscordChannels(long serverId) {
@@ -50,10 +44,6 @@ public class DiscordServiceClient extends VPinStudioClientService {
 
   public List<DiscordServer> getDiscordServers() {
     return Arrays.asList(getRestClient().getCached(API + "discord/servers", DiscordServer[].class));
-  }
-
-  public List<DiscordServer> getAdministratedDiscordServers() {
-    return Arrays.asList(getRestClient().getCached(API + "discord/myservers", DiscordServer[].class));
   }
 
   public List<PlayerRepresentation> getDiscordUsers(long serverId) {
@@ -69,6 +59,6 @@ public class DiscordServiceClient extends VPinStudioClientService {
   }
 
   public boolean launchDiscordClient() {
-    return getRestClient().get(API + "discord/client/launch", Boolean.class);
+    return getRestClient().post(API + "discord/client/launch", null, Boolean.class);
   }
 }

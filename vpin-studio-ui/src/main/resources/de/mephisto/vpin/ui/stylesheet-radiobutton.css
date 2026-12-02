@@ -1,0 +1,38 @@
+/* radio buttons: dark round box with border, white dot */
+.radio-button > .radio {
+    -fx-background-color: -c-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 1em;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 1em;
+    -fx-padding: 5;
+}
+
+.radio-button:hover > .radio,
+.radio-button:focused > .radio {
+    -fx-border-color: -c-disabled;
+}
+
+.radio-button > .radio > .dot {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 1em;
+    -fx-padding: 4.5;
+}
+
+.radio-button:selected > .radio > .dot {
+    -fx-background-color: -c-white;
+}
+
+.radio-button:disabled {
+    -fx-opacity: 0.6;
+}
+
+/* accent radio button (option cards, e.g. the table upload dialog): orange ring and dot when selected */
+.radio-button.sm-accent-radio:selected > .radio {
+    -fx-border-color: -c-warn;
+}
+
+.radio-button.sm-accent-radio:selected > .radio > .dot {
+    -fx-background-color: -c-warn;
+}

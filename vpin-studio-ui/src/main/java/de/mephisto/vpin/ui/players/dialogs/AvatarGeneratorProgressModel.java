@@ -1,8 +1,6 @@
 package de.mephisto.vpin.ui.players.dialogs;
 
-import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
-import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.AvatarImageUtil;
 import de.mephisto.vpin.ui.util.ProgressModel;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
@@ -24,7 +22,6 @@ public class AvatarGeneratorProgressModel extends ProgressModel<File> {
 
   private final Tile avatar;
   private List<File> files;
-  private File avatarFile;
   private final Iterator<File> avatarIterator;
 
   public AvatarGeneratorProgressModel(Tile avatar, File avatarFile) {
@@ -64,27 +61,28 @@ public class AvatarGeneratorProgressModel extends ProgressModel<File> {
     return "";
   }
 
+  /**
+   * Adds the cropped avatar file to the results, or an error String if the image could not be processed.
+   */
   @Override
   public void processNext(ProgressResultModel progressResultModel, File file) {
     try {
-      FutureTask<Object> futureTask = new FutureTask<>(() -> {
-        try {
-          this.avatarFile = AvatarImageUtil.createAvatar(file);
-          FileInputStream fileInputStream = new FileInputStream(avatarFile);
-          Image image = new Image(fileInputStream);
-          avatar.setImage(image);
-          fileInputStream.close();
-        } catch (Exception e) {
-          LOG.error("Failed to crop avatar image: " + e.getMessage());
-        }
-      }, null);
+      File cropped = AvatarImageUtil.createAvatar(file);
+      Image image;
+      try (FileInputStream in = new FileInputStream(cropped)) {
+        image = new Image(in);
+      }
+      if (image.isError()) {
+        throw new IllegalStateException(String.valueOf(image.getException()));
+      }
+      FutureTask<Object> futureTask = new FutureTask<>(() -> avatar.setImage(image), null);
       Platform.runLater(futureTask);
       futureTask.get();
-
-      progressResultModel.getResults().add(this.avatarFile);
-    } catch (Exception ex) {
-      progressResultModel.getResults().add(ex.getMessage());
-      WidgetFactory.showAlert(Studio.stage, ex.getMessage());
+      progressResultModel.getResults().add(cropped);
+    }
+    catch (Exception ex) {
+      LOG.error("Failed to crop avatar image: {}", ex.getMessage(), ex);
+      progressResultModel.getResults().add(Messages.get("players.player_edit.avatar_failed", String.valueOf(ex.getMessage())));
     }
   }
 

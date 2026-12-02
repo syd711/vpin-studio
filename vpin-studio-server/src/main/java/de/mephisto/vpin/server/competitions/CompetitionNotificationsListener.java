@@ -2,13 +2,11 @@ package de.mephisto.vpin.server.competitions;
 
 import de.mephisto.vpin.commons.fx.notifications.Notification;
 import de.mephisto.vpin.commons.fx.notifications.NotificationFactory;
-import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.notifications.NotificationService;
 import de.mephisto.vpin.server.players.Player;
-import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -30,9 +28,6 @@ public class CompetitionNotificationsListener implements CompetitionChangeListen
 
   @Autowired
   private CompetitionLifecycleService competitionLifecycleService;
-
-  @Autowired
-  private PreferencesService preferencesService;
 
   @Autowired
   private GameService gameService;
@@ -62,8 +57,7 @@ public class CompetitionNotificationsListener implements CompetitionChangeListen
   }
 
   private boolean isEnabled() {
-    NotificationSettings notificationSettings = preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-    return notificationSettings.isCompetitionNotification();
+    return notificationService.isEnabled(NotificationSettings::isCompetitionNotification);
   }
 
   @Override

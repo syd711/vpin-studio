@@ -10,18 +10,22 @@ import de.mephisto.vpin.restclient.recorder.*;
 import de.mephisto.vpin.server.frontend.FrontendConnector;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.util.ServerMessages;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import de.mephisto.vpin.server.util.ServerMessages;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
 
+/**
+ * Records the games by launching them through the frontend. Also the base for the other recorder jobs:
+ * {@link #execute(JobDescriptor)} runs the loop over all games, the subclasses provide the launch and cleanup steps.
+ */
 public class FrontendRecorderJob implements Job {
   private final static Logger LOG = LoggerFactory.getLogger(FrontendRecorderJob.class);
   public static final int EMULATOR_WAITING_TIMEOUT_SECONDS = 60;
@@ -32,10 +36,12 @@ public class FrontendRecorderJob implements Job {
   final List<FrontendPlayerDisplay> recordingScreens;
 
   // currently recording game
-  GameRecorder gameRecorder;
+  volatile GameRecorder gameRecorder;
 
   // "<game>: <screen>" entries of recordings that produced no video
   final List<String> failedRecordings = new ArrayList<>();
+  // "<game>" entries of games that could not be launched
+  final List<String> failedLaunches = new ArrayList<>();
 
   // Resolved eagerly in the constructor, which always runs on the HTTP request thread.
   // execute() runs later on the async job-worker thread, where RequestContextHolder is empty.
@@ -57,136 +63,222 @@ public class FrontendRecorderJob implements Job {
     LOG.info("***************************** Game Recording Log ******************************************************");
     recorderService.recordingStartHook();
     recorderService.setFrontedEventsEnabled(false);
-
-    for (RecordingData data : recordingDataSummary.getRecordingData()) {
-      Game game = recorderService.getGame(data);
-      boolean recordingRequired = isRecordingRequired(game);
-      if (!recordingRequired) {
-        LOG.info("Required assets have been found for \"{}\" or the overwrite option was not enabled, skipping recording.", game.getGameDisplayName());
-        jobDescriptor.setTasksExecuted(jobDescriptor.getTasksExecuted() + 1);
-        continue;
-      }
-
-      LOG.info("************************ \"{}\" ************************", game.getGameDisplayName());
-      try {
-        if (jobDescriptor.isFinished() || jobDescriptor.isCancelled()) {
+    try {
+      for (RecordingData data : recordingDataSummary.getRecordingData()) {
+        if (isStopped(jobDescriptor)) {
           break;
         }
+        gameRecorder = null;
 
-        updateSingleProgress(jobDescriptor, recordingDataSummary, 10);
-        if (jobDescriptor.isFinished() || jobDescriptor.isCancelled()) {
-          break;
+        Game game = recorderService.getGame(data);
+        if (game == null) {
+          LOG.warn("Skipped recording of game id {}, the game does not exist anymore.", data.getGameId());
+          failedLaunches.add("#" + data.getGameId());
+          finishGame(jobDescriptor);
+          continue;
         }
 
-        NirCmd.setTaskBarVisible(false);
-
-        jobDescriptor.setGameId(game.getId());
-        jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching_frontend", locale));
-        if (!jobDescriptor.isCancelled() && !frontend.startFrontendRecording()) {
-          jobDescriptor.setError(ServerMessages.get("recorder.error.frontend_launch", locale));
-          jobDescriptor.setErrorHint(ServerMessages.get("recorder.error.launch_hint", locale));
-          LOG.error("Recording cancelled, the frontend could not be launched.");
-          return;
+        if (!isRecordingRequired(game)) {
+          LOG.info("Required assets have been found for \"{}\" or the overwrite option was not enabled, skipping recording.", game.getGameDisplayName());
+          finishGame(jobDescriptor);
+          continue;
         }
-        if (jobDescriptor.isFinished() || jobDescriptor.isCancelled()) {
-          break;
-        }
-        updateSingleProgress(jobDescriptor, recordingDataSummary, 25);
 
         try {
-          jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching", locale, game.getGameDisplayName()));
-          if (!jobDescriptor.isCancelled() && !frontend.startGameRecording(game)) {
-            jobDescriptor.setError(ServerMessages.get("recorder.error.game_launch", locale));
-            jobDescriptor.setErrorHint(ServerMessages.get("recorder.error.launch_hint", locale));
-            LOG.error("Recording cancelled, the game could not be launched.");
-            return;
-          }
-          if (jobDescriptor.isFinished() || jobDescriptor.isCancelled()) {
-            break;
-          }
-          updateSingleProgress(jobDescriptor, recordingDataSummary, 35);
-
-          int secondToWait = EMULATOR_WAITING_TIMEOUT_SECONDS;
-          while (!SystemService.isPinballEmulatorRunning() && secondToWait > 0) {
-            LOG.info("Waiting for emulator game to launch...");
-            Thread.sleep(1000);
-            secondToWait--;
-          }
-
-          jobDescriptor.setStatus(ServerMessages.get("recorder.status.recording", locale, game.getGameDisplayName()));
-
-          //create the game recorder which includes all screens
-          gameRecorder = new GameRecorder(frontend, game, recorderSettings, data, jobDescriptor, getRecordingScreensForGame(game));
-          gameRecorder.startRecording();
+          LOG.info("************************ \"{}\" ************************", game.getGameDisplayName());
+          jobDescriptor.setGameId(game.getId());
+          updateSingleProgress(jobDescriptor, recordingDataSummary, 10);
+          recordGame(jobDescriptor, frontend, game, data);
+          LOG.info("Recording for \"{}\" finished.", game.getGameDisplayName());
+        }
+        catch (Exception e) {
+          LOG.error("Game recording failed: {}", e.getMessage(), e);
+          failedLaunches.add(game.getGameDisplayName());
         }
         finally {
-          frontend.endGameRecording(game);
+          try {
+            cleanupGame(frontend, game);
+          }
+          catch (Exception e) {
+            LOG.error("Recording cleanup failed for \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+          }
+          if (gameRecorder != null) {
+            finalizeRecordings(jobDescriptor, game);
+          }
+          recorderService.notifyGameAssetsChanged(game.getId(), AssetType.FRONTEND_MEDIA, null);
+          finishGame(jobDescriptor);
         }
-
-        updateSingleProgress(jobDescriptor, recordingDataSummary, 90);
-        LOG.info("Recording for \"{}\" finished.", game.getGameDisplayName());
-        jobDescriptor.setTasksExecuted(jobDescriptor.getTasksExecuted() + 1);
-        double progress = jobDescriptor.getTasksExecuted() * 100d / recordingDataSummary.size() / 100d;
-        jobDescriptor.setProgress(progress);
       }
-      catch (Exception e) {
-        LOG.error("Game recording failed: {}", e.getMessage(), e);
-      }
-      finally {
-        frontend.endFrontendRecording();
-        if (gameRecorder != null) {
-          finalizeRecordings(game);
-        }
-        recorderService.notifyGameAssetsChanged(game.getId(), AssetType.FRONTEND_MEDIA, null);
-      }
+      LOG.info("Recordings for {} games finished.", recordingDataSummary.size());
     }
-    LOG.info("Recordings for {} games finished.", recordingDataSummary.size());
-    reportFailedRecordings(jobDescriptor);
-    jobDescriptor.setProgress(1);
-    jobDescriptor.setGameId(-1);
+    finally {
+      // also runs when the job ended early, otherwise the frontend events would stay disabled until the server is restarted
+      reportFailedRecordings(jobDescriptor);
+      jobDescriptor.setGameId(-1);
+      NirCmd.setTaskBarVisible(true);
+      recorderService.setFrontedEventsEnabled(true);
+      recorderService.recodingEndHook();
+      jobDescriptor.setProgress(1);
+      LOG.info("***************************** /Game Recording Log *****************************************************");
+    }
+  }
 
-    recorderService.setFrontedEventsEnabled(true);
-    recorderService.recodingEndHook();
-    LOG.info("***************************** /Game Recording Log *****************************************************");
+  /**
+   * Launches the game and records it.
+   */
+  protected void recordGame(@NonNull JobDescriptor jobDescriptor, @NonNull FrontendConnector frontend, @NonNull Game game, @NonNull RecordingData data) throws Exception {
+    NirCmd.setTaskBarVisible(false);
+
+    jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching_frontend", locale));
+    if (!frontend.startFrontendRecording()) {
+      jobDescriptor.setError(ServerMessages.get("recorder.error.frontend_launch", locale));
+      jobDescriptor.setErrorHint(ServerMessages.get("recorder.error.launch_hint", locale));
+      LOG.error("Recording cancelled, the frontend could not be launched.");
+      return;
+    }
+    if (isStopped(jobDescriptor)) {
+      return;
+    }
+    updateSingleProgress(jobDescriptor, recordingDataSummary, 25);
+
+    try {
+      jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching", locale, game.getGameDisplayName()));
+      if (!frontend.startGameRecording(game)) {
+        jobDescriptor.setError(ServerMessages.get("recorder.error.game_launch", locale));
+        jobDescriptor.setErrorHint(ServerMessages.get("recorder.error.launch_hint", locale));
+        LOG.error("Recording cancelled, the game could not be launched.");
+        return;
+      }
+      if (isStopped(jobDescriptor)) {
+        return;
+      }
+      updateSingleProgress(jobDescriptor, recordingDataSummary, 35);
+
+      if (!waitForEmulator(jobDescriptor, game)) {
+        return;
+      }
+
+      record(jobDescriptor, frontend, game, data);
+    }
+    finally {
+      frontend.endGameRecording(game);
+    }
+  }
+
+  /**
+   * Called after each game, whether the recording succeeded or not.
+   */
+  protected void cleanupGame(@NonNull FrontendConnector frontend, @NonNull Game game) {
+    frontend.endFrontendRecording();
+  }
+
+  /**
+   * Waits for the emulator process.
+   *
+   * @return false if the job has been cancelled or the emulator did not start, then the game is reported as failed
+   */
+  protected boolean waitForEmulator(@NonNull JobDescriptor jobDescriptor, @NonNull Game game) throws InterruptedException {
+    int secondToWait = EMULATOR_WAITING_TIMEOUT_SECONDS;
+    while (!SystemService.isPinballEmulatorRunning() && secondToWait > 0) {
+      if (isStopped(jobDescriptor)) {
+        return false;
+      }
+      LOG.info("Waiting for emulator game to launch...");
+      Thread.sleep(1000);
+      secondToWait--;
+    }
+
+    if (isStopped(jobDescriptor)) {
+      return false;
+    }
+    if (!SystemService.isPinballEmulatorRunning()) {
+      // continue with the next game instead of recording whatever is visible now
+      LOG.error("Skipped recording of \"{}\", the emulator did not start within {} seconds.", game.getGameDisplayName(), EMULATOR_WAITING_TIMEOUT_SECONDS);
+      jobDescriptor.setStatus(ServerMessages.get("recorder.status.timeout", locale));
+      failedLaunches.add(game.getGameDisplayName());
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Records all screens of the running game.
+   */
+  protected void record(@NonNull JobDescriptor jobDescriptor, @NonNull FrontendConnector frontend, @NonNull Game game, @NonNull RecordingData data) {
+    jobDescriptor.setStatus(ServerMessages.get("recorder.status.recording", locale, game.getGameDisplayName()));
+    gameRecorder = new GameRecorder(frontend, game, recorderSettings, data, getRecordingScreensForGame(game));
+    // the job may have been cancelled while the recorder was created
+    if (jobDescriptor.isCancelled()) {
+      gameRecorder.cancel(jobDescriptor);
+      return;
+    }
+    gameRecorder.startRecording();
+    updateSingleProgress(jobDescriptor, recordingDataSummary, 90);
+  }
+
+  protected boolean isStopped(JobDescriptor jobDescriptor) {
+    return jobDescriptor.isFinished() || jobDescriptor.isCancelled();
+  }
+
+  /**
+   * Counts the game as processed. The progress stays below 1 until the job is completely finished,
+   * so that the client fetches the final state including the error report.
+   */
+  protected void finishGame(JobDescriptor jobDescriptor) {
+    jobDescriptor.setTasksExecuted(jobDescriptor.getTasksExecuted() + 1);
+    if (!isStopped(jobDescriptor)) {
+      double progress = (double) jobDescriptor.getTasksExecuted() / recordingDataSummary.size();
+      jobDescriptor.setProgress(Math.min(0.99, progress));
+    }
   }
 
   /**
    * Manual update progress when there is only one game recorded.
-   *
-   * @param jobDescriptor
-   * @param recordingDataSummary
-   * @param progress
    */
   protected void updateSingleProgress(JobDescriptor jobDescriptor, RecordingDataSummary recordingDataSummary, double progress) {
-    if (recordingDataSummary.size() == 1) {
+    if (recordingDataSummary.size() == 1 && !isStopped(jobDescriptor)) {
       jobDescriptor.setProgress(progress / 100d);
     }
   }
 
-  void finalizeRecordings(Game game) {
-    for (String screen : gameRecorder.finalizeRecordings()) {
+  void finalizeRecordings(JobDescriptor jobDescriptor, Game game) {
+    GameRecorder recorder = gameRecorder;
+    for (String screen : recorder.finalizeRecordings()) {
       failedRecordings.add(game.getGameDisplayName() + ": " + screen);
+    }
+    synchronized (jobDescriptor) {
+      int count = jobDescriptor.getUserData() instanceof Integer i ? i : 0;
+      jobDescriptor.setUserData(count + recorder.getSuccessfulRecordings());
     }
   }
 
   /**
    * Set once all games are processed, as an error finishes the job descriptor and would stop the recording loop.
+   * An error that is already set (e.g. the frontend could not be launched) is kept.
    */
   void reportFailedRecordings(JobDescriptor jobDescriptor) {
-    if (!failedRecordings.isEmpty()) {
-      jobDescriptor.setError(ServerMessages.get("recorder.error.failed_for", locale, String.join(", ", failedRecordings)));
-      jobDescriptor.setErrorHint(ServerMessages.get("recorder.error.ffmpeg_hint", locale));
+    if (jobDescriptor.getError() != null || jobDescriptor.isCancelled()) {
+      return;
+    }
+    List<String> failed = new ArrayList<>(failedRecordings);
+    for (String failedLaunch : failedLaunches) {
+      failed.add(ServerMessages.get("recorder.error.not_launched", locale, failedLaunch));
+    }
+    if (!failed.isEmpty()) {
+      jobDescriptor.setError(ServerMessages.get("recorder.error.failed_for", locale, String.join(", ", failed)));
+      jobDescriptor.setErrorHint(ServerMessages.get(failedLaunches.isEmpty() ? "recorder.error.ffmpeg_hint" : "recorder.error.launch_hint", locale));
     }
   }
 
   @Override
   public void cancel(JobDescriptor jobDescriptor) {
+    LOG.info("Cancelling recorder job, {} of {} processed.", jobDescriptor.getTasksExecuted(), this.recordingDataSummary.size());
+    GameRecorder recorder = gameRecorder;
+    if (recorder != null) {
+      recorder.cancel(jobDescriptor);
+    }
     FrontendConnector frontend = recorderService.getFrontendConnector();
     frontend.killFrontend();
-    LOG.info("Cancelling recorder job, {} of {} processed.", jobDescriptor.getTasksExecuted(), this.recordingDataSummary.size());
-    if (gameRecorder != null) {
-      gameRecorder.cancel(jobDescriptor);
-    }
     jobDescriptor.setProgress(1);
   }
 
@@ -196,33 +288,28 @@ public class FrontendRecorderJob implements Job {
   }
 
   protected boolean isRecordingRequired(Game game) {
-    FrontendConnector frontend = recorderService.getFrontendConnector();
     RecordingData recordingData = recordingDataSummary.get(game.getId());
     if (recordingData != null) {
-      List<VPinScreen> screens = recordingData.getScreens();
-      for (VPinScreen screen : screens) {
-        RecordingScreenOptions recordingScreenOption = recorderSettings.getRecordingScreenOption(screen);
-        if (!recordingScreenOption.isEnabled()) {
-          continue;
-        }
-
-        if (recordingScreenOption.getRecordMode().equals(RecordingWriteMode.overwrite)) {
+      for (VPinScreen screen : recordingData.getScreens()) {
+        if (isScreenRecordingRequired(game, screen)) {
           return true;
-        }
-
-        if (recordingScreenOption.getRecordMode().equals(RecordingWriteMode.append)) {
-          return true;
-        }
-
-        if (recordingScreenOption.getRecordMode().equals(RecordingWriteMode.ifMissing)) {
-          List<File> screenMediaFiles = recorderService.getGameMediaFiles(game, screen);
-          if (screenMediaFiles.isEmpty()) {
-            return true;
-          }
         }
       }
     }
     return false;
+  }
+
+  protected boolean isScreenRecordingRequired(Game game, VPinScreen screen) {
+    RecordingScreenOptions recordingScreenOption = recorderSettings.getRecordingScreenOption(screen);
+    if (!recordingScreenOption.isEnabled()) {
+      return false;
+    }
+    if (RecordingWriteMode.ifMissing.equals(recordingScreenOption.getRecordMode())) {
+      List<File> screenMediaFiles = recorderService.getGameMediaFiles(game, screen);
+      return screenMediaFiles.isEmpty();
+    }
+    // overwrite and append
+    return true;
   }
 
   /**

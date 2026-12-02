@@ -1,0 +1,245 @@
+.debug {
+    -fx-border-style: solid;
+    -fx-border-color: -c-debug;
+    -fx-border-width: 2;
+}
+
+.filter-component {
+    -fx-border-style: solid;
+    -fx-border-color: -fx-base-7;
+    -fx-border-width: 0 1 0 0;
+    -fx-border-width: 1;
+}
+
+/**
+ * Main
+ */
+.root {
+    -fx-border-style: solid;
+    -fx-border-color: -c-warm-gray-darker;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+
+.main, .root {
+    -fx-background-color: -fx-base-6;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+
+.root:maximized, .main:maximized {
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+}
+
+.version-label {
+    -fx-font-color: -fx-font-2;
+    -fx-text-fill: -fx-font-2;
+    -fx-font-size : 12px;
+}
+
+.highscore-screen {
+    -fx-border-style: solid;
+    -fx-border-color: -fx-base-3;
+    -fx-border-width: 2;
+}
+
+/**
+ * Widgets
+ */
+.widget-title {
+    -fx-font-size : 28px;
+    -fx-font-weight : bold;
+    -fx-text-fill: -c-white;
+}
+
+.widget-item-inverted {
+    -fx-background-radius: 3 3 3 3;
+    -fx-background-color: -fx-base-6;
+}
+
+/**
+ * Subpanels
+ */
+.subpanel {
+    -fx-background-radius: 6 6 6 6;
+    -fx-border-radius: 6 6 6 6;
+    -fx-background-color: -c-tile;
+}
+
+.subpanel-tabbed {
+    -fx-background-radius: 0 0 6 6;
+    -fx-border-radius: 0 0 6 6;
+    -fx-background-color: -c-tile;
+   /* -fx-border-style: solid;
+    -fx-border-color: -fx-base-6;*/
+    -fx-border-width: 0 2 2 2;
+}
+
+/**
+ * Common Component Theme
+ */
+.base-component {
+    -fx-text-fill: -c-white;
+    -fx-base : -c-darkest;
+}
+
+/**
+ * Media Styling
+ */
+.media-container {
+    -fx-padding: 3 3 3 3;
+    -fx-background-color: -fx-base-7;
+}
+
+.media-parent {
+    -fx-background-color: -fx-base-7;
+}
+
+/**
+ * NagBar
+ */
+.nagbar-container {
+    -fx-padding: 3 3 3 6;
+    -fx-background-color: -fx-info-background;
+}
+
+.copyable-label, .copyable-label:focused {
+    -fx-background-color: transparent ;
+    -fx-background-insets: 0px ;
+}
+
+.tooltip {
+    -fx-font-size: 14;
+}
+
+.external-component .arrow {
+    -fx-background-color: -c-white;
+}
+
+.external-component {
+    -fx-font-color: -c-white;
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-green;
+    -fx-border-color: -c-green-border;
+    -fx-border-style: solid;
+    -fx-border-width: 1;
+    -fx-border-radius: 3px;
+}
+
+.external-component:hover {
+    -fx-font-color: -c-white;
+    -fx-text-fill: -c-white;
+    -fx-border-color: -c-green-border;
+    -fx-background-color: -c-green-hover;
+}
+
+.folder-component {
+    -fx-font-color: -c-white;
+    -fx-text-fill: -c-white;
+    -fx-base : -c-folder;
+}
+
+.default-headline {
+    -fx-text-fill: -c-white;
+    -fx-font-size : 14px;
+    -fx-font-weight : bold;
+}
+
+.default-text-color {
+    -fx-text-fill: -c-white;
+}
+
+.help-text {
+    -fx-text-fill: -c-white;
+    -fx-font-size : 12px;
+}
+
+.action-selected, .action-selected:hover {
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-danger;
+    -fx-border-color: -c-danger-darker;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-width: 1;
+    -fx-border-insets: 0 0 0 0;
+    -fx-background-radius: 2 2 2 2;
+}
+
+.green {
+    -fx-background-color: -c-green;
+}
+
+.orange-label {
+    -fx-text-fill: -c-orange;
+    -fx-font-weight : bold;
+    -fx-font-size: 14px;
+}
+
+
+.white-label {
+    -fx-text-fill: -c-white;
+}
+
+.green-label {
+    -fx-text-fill: -c-green;
+    -fx-font-weight : bold;
+    -fx-font-size: 14px;
+}
+
+.tile {
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-border-radius: 4 4 4 4;
+}
+
+.edit-mode-border {
+    -fx-border-color: -c-highlight;
+    -fx-border-style: solid;
+    -fx-border-width: 3;
+}
+
+.edit-mode-container {
+    -fx-background-color: -c-highlight;
+}
+
+.dnd-dashed-border {
+    -fx-border-color: -c-white;
+    -fx-border-width: 3;
+    -fx-border-style: segments(15, 15, 15, 15);
+}
+
+.dnd-dashed-border-small {
+    -fx-border-color: -c-white;
+    -fx-border-width: 2;
+    -fx-border-style: segments(7, 7,7, 7);
+}
+
+
+
+
+/**
+ * Color Picker custom color hiding
+.color-palette .hyperlink, .color-palette .separator {
+    visibility: hidden;
+}
+.color-palette {
+    -fx-padding: 15 15 -30 15;
+}
+ */
+
+ .tooltip {
+    -fx-show-delay: 250ms;
+    -fx-show-duration: 10s;
+ }
+
+.separator:horizontal .line {
+    -fx-border-color: -c-separator;
+    -fx-border-width: 1;
+    -fx-border-insets: 0, 1 0 0 0;
+}
+
+.separator:vertical .line {
+    -fx-border-color: -c-separator;
+    -fx-border-width: 1;
+    -fx-border-insets: 0, 0 0 0 1;
+}

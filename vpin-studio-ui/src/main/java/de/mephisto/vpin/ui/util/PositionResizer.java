@@ -9,6 +9,10 @@ import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
+import javafx.scene.control.Label;
+import javafx.scene.effect.BlurType;
+import javafx.scene.effect.DropShadow;
+import javafx.beans.InvalidationListener;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseEvent;
@@ -19,11 +23,11 @@ import javafx.scene.shape.StrokeType;
 
 public class PositionResizer {
 
-  private int handleSize = 6, handleSize2 = handleSize / 2;
+  private int handleSize = 8, handleSize2 = handleSize / 2;
   private int minSize = 8;
 
   /** The color of the box */
-  private ObjectProperty<Color> colorProperty = new SimpleObjectProperty<>(Color.LIME);
+  private ObjectProperty<Color> colorProperty = new SimpleObjectProperty<>(Color.web(ThemeColors.DRAG_AREA));
 
   // Display elements, oi screen coordinates 
   private Group overlay;
@@ -54,6 +58,10 @@ public class PositionResizer {
 
 
   private Object userData;
+
+  private static final int CAPTION_HEIGHT = 20;
+  private String caption;
+  private Label captionLabel;
 
   boolean eventTriggered = false;
   private EventHandler<MouseEvent> eventHandler = (e) -> {
@@ -138,9 +146,46 @@ public class PositionResizer {
         }
       }
     });
+
+    InvalidationListener captionUpdater = o -> updateCaption();
+    xProperty.addListener(captionUpdater);
+    yProperty.addListener(captionUpdater);
+    widthProperty.addListener(captionUpdater);
+    heightProperty.addListener(captionUpdater);
+  }
+
+  /**
+   * Optional name shown in a tag above the box, followed by the size of the box, e.g. "Other media · 1055 × 605"
+   */
+  public void setCaption(String caption) {
+    this.caption = caption;
+    if (caption != null && captionLabel == null) {
+      captionLabel = new Label();
+      captionLabel.getStyleClass().add("sm-selection-caption");
+      captionLabel.setMouseTransparent(true);
+      overlay.getChildren().add(captionLabel);
+    }
+    updateCaption();
+  }
+
+  private void updateCaption() {
+    if (captionLabel == null) {
+      return;
+    }
+    captionLabel.setVisible(caption != null);
+    captionLabel.setText(caption + " · " + widthProperty.get() + " × " + heightProperty.get());
+    double x = xProperty.get() * zoomX;
+    double y = yProperty.get() * zoomY;
+    // above the box, inside it when there is no room above
+    double labelY = y - CAPTION_HEIGHT;
+    captionLabel.relocate(Math.max(0, x), labelY < 0 ? y + 2 : labelY);
   }
 
   public void addToPane(Pane pane) {
+    // positioned absolutely: the box (and the halo of its outline) must never count in the size of the pane,
+    // otherwise a box spanning the full width grows the pane, the layout changes and the box gets unloaded again
+    srFill.setManaged(false);
+    overlay.setManaged(false);
     pane.getChildren().add(srFill);
     pane.getChildren().add(overlay);
     pane.addEventFilter(MouseEvent.MOUSE_PRESSED, eventHandler);
@@ -300,6 +345,7 @@ public class PositionResizer {
         handles[i][j].setY((y + j * height / 2.0) * zoomY - j * handleSize2);
       }
     }
+    updateCaption();
   }
 
   public Color getColor() {
@@ -451,7 +497,7 @@ public class PositionResizer {
   private void initOverlay() {
     srFill = new Rectangle();
     srFill.fillProperty().bind(colorProperty);
-    srFill.setOpacity(0.3);
+    srFill.setOpacity(0.25);
     srFill.setOnMousePressed(e -> {
       select();
       eventTriggered = true;
@@ -471,9 +517,10 @@ public class PositionResizer {
     srBnd = new Rectangle();
     srBnd.strokeProperty().bind(colorProperty);
     srBnd.setStrokeType(StrokeType.INSIDE);
-    srBnd.setStrokeWidth(1);
-    srBnd.getStrokeDashArray().addAll(2d, 4d);
+    srBnd.setStrokeWidth(2);
     srBnd.setFill(Color.TRANSPARENT);
+    // dark halo so that the bright outline stays visible on light media as well
+    srBnd.setEffect(createHalo());
     handleMouse(srBnd);
     overlay.getChildren().add(srBnd);
 
@@ -504,9 +551,16 @@ public class PositionResizer {
     overlay.setVisible(false);
   }
 
+  private static DropShadow createHalo() {
+    return new DropShadow(BlurType.GAUSSIAN, Color.web(ThemeColors.BLACK), 3, 0.6, 0, 0);
+  }
+
   private Rectangle srCreate(Cursor cursor) {
     Rectangle rectangle = new Rectangle(handleSize, handleSize);
     rectangle.fillProperty().bind(colorProperty);
+    rectangle.setStroke(Color.web(ThemeColors.BLACK));
+    rectangle.setStrokeType(StrokeType.INSIDE);
+    rectangle.setStrokeWidth(1);
     rectangle.setCursor(cursor);
     handleMouse(rectangle);
     return rectangle;

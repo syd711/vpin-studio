@@ -59,6 +59,13 @@ public class VpsServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Progress of the download started by {@link #update()}, polled while the update call blocks.
+   */
+  public VpsDownloadProgress getDownloadProgress() {
+    return getRestClient().get(API + "vps/progress", VpsDownloadProgress.class);
+  }
+
+  /**
    * Reload the database from the local file
    */
   public boolean reload() {

@@ -1,0 +1,38 @@
+/**
+ * Preference pages (preferences/preference-*.fxml, mania/mania-*-settings.fxml), see UI-STYLEGUIDE.md "Preference pages":
+ * the page sits in the bordered `preferencesMain` tile, every section is an `sm-tile` card (drawn as a panel there).
+ */
+.pref-page {
+    -fx-background-color: transparent;
+}
+
+/* page title: the name of the preference group */
+.preference-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-white;
+    -fx-font-size: 20px;
+}
+
+/* section title (dialogs keep the 12px gap above it), on a preference page the first row of a card */
+.preference-subtitle {
+    -fx-padding: 12 0 0 0;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-white;
+    -fx-font-size: 16px;
+}
+
+.pref-page .preference-subtitle {
+    -fx-padding: 0;
+}
+
+/* explanation below a section title */
+.preference-description {
+    -fx-text-fill: -c-muted;
+    -fx-font-size: 14px;
+}
+
+/* form label in a preference grid */
+.preference-label {
+    -fx-text-fill: -c-white;
+    -fx-font-size: 14px;
+}

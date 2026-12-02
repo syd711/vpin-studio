@@ -1,13 +1,11 @@
 package de.mephisto.vpin.commons.fx;
 
-import de.mephisto.vpin.restclient.PreferenceNames;
-import de.mephisto.vpin.restclient.preferences.OverlaySettings;
-import de.mephisto.vpin.restclient.system.MonitorInfo;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.media.MediaView;
+import javafx.stage.Screen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,15 +19,14 @@ public class MaintenanceController implements Initializable {
   @FXML
   private MediaView mediaView;
 
+  private Screen screen = Screen.getPrimary();
+
   // Add a public no-args constructor
   public MaintenanceController() {
   }
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    OverlaySettings overlaySettings = ServerFX.client.getJsonPreference(PreferenceNames.OVERLAY_SETTINGS, OverlaySettings.class);
-    MonitorInfo screen = ServerFX.client.getSystemService().getScreenInfo(overlaySettings.getOverlayScreenId());
-
     String maintenanceUrl = ServerFX.client.getURL("assets/maintenance");
     Media media = new Media(maintenanceUrl);
     MediaPlayer mediaPlayer = new MediaPlayer(media);
@@ -41,11 +38,19 @@ public class MaintenanceController implements Initializable {
       mediaPlayer.setMute(true);
 
       mediaView.setPreserveRatio(false);
-      mediaView.setFitWidth(screen.getHeight());
-      mediaView.setFitHeight(screen.getWidth());
+      //the video is rotated for the cabinet
+      mediaView.setFitWidth(screen.getBounds().getHeight());
+      mediaView.setFitHeight(screen.getBounds().getWidth());
       mediaView.setVisible(false);
       mediaView.setVisible(true);
     });
+  }
+
+  /**
+   * The screen the maintenance stage is shown on, must be set before the video is ready.
+   */
+  public void setScreen(Screen screen) {
+    this.screen = screen;
   }
 
   public void dispose() {

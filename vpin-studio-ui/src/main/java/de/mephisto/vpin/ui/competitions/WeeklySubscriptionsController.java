@@ -284,7 +284,7 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       VBox box = new VBox();
       box.setAlignment(Pos.CENTER);
       Label modeLabel = new Label();
-      modeLabel.getStyleClass().add("default-text");
+      modeLabel.getStyleClass().add("sm-text");
       modeLabel.setStyle(getLabelCss(value));
       modeLabel.setText(value.getMode());
 
@@ -322,7 +322,7 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       String issues = value.getCompetition().getIssues();
 
       Label fallbackLabel = new Label();
-      fallbackLabel.getStyleClass().add("default-text");
+      fallbackLabel.getStyleClass().add("sm-text");
       fallbackLabel.setStyle(getLabelCss(value));
       fallbackLabel.setWrapText(true);
       fallbackLabel.setPrefWidth(300);
@@ -363,13 +363,13 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
 
       VpsTable vpsTable = client.getVpsService().getTableById(value.getVpsTableId());
       if (vpsTable == null) {
-        fallbackLabel.getStyleClass().add("default-text");
+        fallbackLabel.getStyleClass().add("sm-text");
         fallbackLabel.setText(Messages.get("competitions.competitions_weekly.no_matching_vps_table_found_2"));
         return new SimpleObjectProperty<>(fallbackLabel);
       }
       VpsTableVersion vpsTableVersion = vpsTable.getTableVersionById(value.getVpsTableVersionId());
       if (vpsTableVersion == null) {
-        fallbackLabel.getStyleClass().add("default-text");
+        fallbackLabel.getStyleClass().add("sm-text");
         fallbackLabel.setText(Messages.get("competitions.competitions_weekly.all_versions_allowed"));
         return new SimpleObjectProperty<>(fallbackLabel);
       }
@@ -382,7 +382,7 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       VBox vBox = new VBox(3);
       WeeklyCompetitionModel value = cellData.getValue();
       Label dateLabel = new Label();
-      dateLabel.getStyleClass().add("default-text");
+      dateLabel.getStyleClass().add("sm-text");
       dateLabel.setStyle(getLabelCss(value));
 
       if (value.competition == null) {
@@ -400,18 +400,18 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       VBox vBox = new VBox(3);
 
       Label endDateLabel = new Label();
-      endDateLabel.getStyleClass().add("default-text");
+      endDateLabel.getStyleClass().add("sm-text");
       endDateLabel.setStyle(getLabelCss(value));
       endDateLabel.setText(DateUtil.formatDateTime(value.competition.getEndDate()));
 
       HBox durationBox = new HBox(3);
       Label durationLabel = new Label();
       durationLabel.setPrefWidth(80);
-      durationLabel.getStyleClass().add("default-text");
+      durationLabel.getStyleClass().add("sm-text");
       durationLabel.setStyle(getLabelCss(value));
       durationLabel.setText(Messages.get("competitions.discord_competition_edit.duration"));
       Label durationValueLabel = new Label();
-      durationValueLabel.getStyleClass().add("default-text");
+      durationValueLabel.getStyleClass().add("sm-text");
       durationValueLabel.setStyle(getLabelCss(value));
       durationValueLabel.setText(DateUtil.formatDuration(value.competition.getStartDate(), value.competition.getEndDate()));
       durationBox.getChildren().addAll(durationLabel, durationValueLabel);
@@ -419,11 +419,11 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       VBox remainingBox = new VBox(3);
       Label timeRemainingLabel = new Label();
       timeRemainingLabel.setPrefWidth(80);
-      timeRemainingLabel.getStyleClass().add("default-text");
+      timeRemainingLabel.getStyleClass().add("sm-text");
       timeRemainingLabel.setStyle(getLabelCss(value));
       timeRemainingLabel.setText(Messages.get("competitions.competitions_weekly.remaining"));
       Label timeRemainingValueLabel = new Label();
-      timeRemainingValueLabel.getStyleClass().add("default-text");
+      timeRemainingValueLabel.getStyleClass().add("sm-text");
       timeRemainingValueLabel.setStyle(getLabelCss(value));
       timeRemainingValueLabel.setText(DateUtil.formatDuration(OffsetDateTime.now(), value.competition.getEndDate()));
       remainingBox.getChildren().addAll(timeRemainingLabel, timeRemainingValueLabel);
@@ -510,6 +510,7 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       playButtonController = loader.getController();
       playButtonController.setDisable(true);
       toolbar.getItems().add(toolbar.getItems().size() - 1, playBtnRoot);
+      PlayButtonController.attachStopButton(stopBtn);
     }
     catch (IOException e) {
       LOG.error("Failed to load play button: " + e.getMessage(), e);

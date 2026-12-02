@@ -1,0 +1,110 @@
+/* Every on/off button shares ONE "on" look: selection blue -c-primary with a -c-info border (VR mode, maintenance
+   cabinet monitor, asset manager view, filter, …). A ToggleButton gets it via :selected, a plain Button showing an
+   "on" state (cabinet monitor, filter button) via the toggle-button-selected class. Only exception: sm-danger-button
+   (maintenance mode) flags a problem in red. */
+.toggle-button-selected, .toggle-button-selected:hover, .toggle-button-selected:focused {
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-primary;
+    -fx-border-color: -c-info;
+}
+
+.toggle-selected {
+}
+
+.custom-toggle-button {
+    -fx-font-size: 14px;
+}
+
+/* toggle buttons: sm-button look, selected = selection blue */
+.toggle-button {
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-button;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-button-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+}
+
+.toggle-button:hover {
+    -fx-background-color: -c-button-hover;
+    -fx-border-color: -c-button-hover-border;
+}
+
+.toggle-button:selected,
+.toggle-button:selected:hover {
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-primary;
+    -fx-border-color: -c-info;
+}
+
+.toggle-button:focused {
+    -fx-border-color: -c-disabled;
+}
+
+.toggle-button:selected:focused {
+    -fx-border-color: -c-info;
+}
+
+/* a ToggleButton flagging a problem while selected (maintenance mode): sm-danger-button look, see stylesheet-button.css */
+.toggle-button.sm-danger-button, .toggle-button.sm-danger-button:hover, .toggle-button.sm-danger-button:selected {
+    -fx-text-fill: -c-error;
+    -fx-background-color: -c-error-bg;
+    -fx-border-color: -c-error-border;
+}
+
+.toggle-button.sm-danger-button:selected:hover {
+    -fx-background-color: -c-error-hover;
+    -fx-border-color: -c-error;
+}
+
+.toggle-button:disabled {
+    -fx-opacity: 0.6;
+}
+
+/* segmented control: an HBox "sm-segmented" holding the ToggleButtons of one ToggleGroup (keep one selected with
+   SegmentedToggles.keepSelected), e.g. Template / Custom and the align buttons of the designer */
+.sm-segmented {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 6;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 6;
+    -fx-padding: 2;
+    -fx-spacing: 2;
+}
+
+.sm-segmented > .toggle-button {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-muted;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 4;
+    -fx-padding: 4 12 4 12;
+    -fx-cursor: hand;
+}
+
+.sm-segmented > .toggle-button .ikonli-font-icon {
+    -fx-icon-color: -c-muted;
+}
+
+.sm-segmented > .toggle-button:hover {
+    -fx-background-color: -c-row-hover;
+    -fx-text-fill: -c-white;
+}
+
+.sm-segmented > .toggle-button:selected,
+.sm-segmented > .toggle-button:selected:hover,
+.sm-segmented > .toggle-button:selected:focused {
+    -fx-background-color: -c-control;
+    -fx-border-color: transparent;
+    -fx-text-fill: -c-white;
+    -fx-font-weight: bold;
+}
+
+.sm-segmented > .toggle-button:selected .ikonli-font-icon {
+    -fx-icon-color: -c-warn;
+}
+
+.sm-segmented > .toggle-button:focused {
+    -fx-border-color: transparent;
+}

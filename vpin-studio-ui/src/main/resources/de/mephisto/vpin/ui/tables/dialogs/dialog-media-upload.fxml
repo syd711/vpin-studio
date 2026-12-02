@@ -11,142 +11,132 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.MediaUploadController">
+<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="1180.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.MediaUploadController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
-      <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity">
-         <top>
-            <BorderPane BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </BorderPane.margin>
-               <bottom>
-                  <VBox BorderPane.alignment="TOP_LEFT">
-                     <BorderPane.margin>
-                        <Insets top="12.0" />
-                     </BorderPane.margin>
-                  </VBox>
-               </bottom>
-               <top>
-                  <VBox fx:id="tableInfo" BorderPane.alignment="CENTER">
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
+         <children>
+            <!-- asset selection (filter) mode: what the dialog does -->
+            <HBox fx:id="selectionInfo" alignment="CENTER_LEFT" spacing="10.0" styleClass="sm-inset">
+               <children>
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                  <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.media_upload.selection_hint" wrapText="true" HBox.hgrow="ALWAYS" />
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
+            </HBox>
+
+            <!-- media pack upload mode: target table and archive -->
+            <VBox fx:id="tableInfo" spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <GridPane styleClass="sm-inset, vps-facts">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33" />
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33" />
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.34" />
+                     </columnConstraints>
+                     <rowConstraints>
+                        <RowConstraints vgrow="NEVER" />
+                     </rowConstraints>
                      <children>
-                        <GridPane hgap="3.0" vgap="3.0">
-                          <columnConstraints>
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="109.6000244140625" minWidth="10.0" prefWidth="109.6000244140625" />
-                            <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
-                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
-                          </columnConstraints>
-                          <rowConstraints>
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                          </rowConstraints>
+                        <VBox spacing="4.0" styleClass="vps-fact, vps-fact-left, vps-fact-last">
                            <children>
-                              <Button fx:id="fileBtn" mnemonicParsing="false" onAction="#onFileSelect" prefHeight="26.0" prefWidth="99.0" text="%backglass.res_generator.select_file" GridPane.columnIndex="2" GridPane.rowIndex="3">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Button>
-                              <TextField fx:id="fileNameField" editable="false" prefHeight="26.0" prefWidth="450.0" promptText="%tables.media_upload.select_or_drop_a_media_archive_here" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </TextField>
-                              <Label styleClass="default-text" text="%tables.media_upload.media_pack_file" GridPane.rowIndex="3" />
-                              <Label layoutX="10.0" layoutY="49.0" styleClass="default-text" text="%competitions.discord_competition_edit.table" />
-                              <Label fx:id="tableNameLabel" layoutX="10.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" />
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%backups.backups_sidebar.table_file" GridPane.rowIndex="1" />
-                              <Label fx:id="tableFileLabel" layoutX="124.0" layoutY="15.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                              <Label layoutX="10.0" layoutY="49.0" styleClass="default-text" text="%backups.backup_restore.target_emulator" GridPane.rowIndex="2" />
-                              <Label fx:id="emulatorLabel" layoutX="124.0" layoutY="49.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                              <Label styleClass="sm-caption" text="%tables.media_upload.fact_table" />
+                              <Label fx:id="tableNameLabel" styleClass="sm-text" text="–" />
                            </children>
-                        </GridPane>
+                        </VBox>
+                        <VBox spacing="4.0" styleClass="vps-fact, vps-fact-left, vps-fact-last" GridPane.columnIndex="1">
+                           <children>
+                              <Label styleClass="sm-caption" text="%tables.table_upload.fact_table_file" />
+                              <Label fx:id="tableFileLabel" styleClass="sm-text, sm-mono" text="–" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="4.0" styleClass="vps-fact, vps-fact-last" GridPane.columnIndex="2">
+                           <children>
+                              <Label styleClass="sm-caption" text="%tables.media_upload.fact_emulator" />
+                              <Label fx:id="emulatorLabel" styleClass="sm-text" text="–" />
+                           </children>
+                        </VBox>
                      </children>
-                     <BorderPane.margin>
-                        <Insets bottom="6.0" />
-                     </BorderPane.margin>
-                  </VBox>
-               </top>
-               <center>
-                  <BorderPane fx:id="tableWrapper" prefHeight="600.0" styleClass="subpanel" BorderPane.alignment="CENTER">
-                     <center>
-                        <StackPane fx:id="loaderStack">
-                           <BorderPane.margin>
-                              <Insets bottom="6.0" />
-                           </BorderPane.margin>
-                           <children>
-                              <StackPane fx:id="tableStack" style="-fx-background-color: #222222;">
-                                 <children>
-                                    <TableView fx:id="tableView" onMouseClicked="#onTableMouseClicked" style="-fx-background-color: #2a2a2a;" styleClass="base-component">
-                                       <columns>
-                                          <TableColumn fx:id="columnSelection" maxWidth="40.0" minWidth="40.0" prefWidth="40.0" sortable="false" style="-fx-alignment: BASELINE_CENTER;">
-                                             <graphic>
-                                                <CheckBox fx:id="selectAllCheckbox" mnemonicParsing="false" />
-                                             </graphic>
-                                          </TableColumn>
-                                          <TableColumn fx:id="columnFilename" minWidth="100.0" prefWidth="350.0" style="-fx-alignment: BASELINE_LEFT;" text="%tables.media_upload.archive_entry" />
-                                          <TableColumn fx:id="columnPreview" minWidth="10.4000244140625" prefWidth="250.0" sortable="false" style="-fx-alignment: CENTER;" text="%backglass.res_generator.preview" />
-                                          <TableColumn fx:id="columnAssetType" minWidth="100.0" prefWidth="150.0" style="-fx-alignment: BASELINE_CENTER;" text="%tables.media_upload.asset_type" />
-                                          <TableColumn fx:id="columnTarget" minWidth="10.4000244140625" prefWidth="300.0" style="-fx-alignment: BASELINE_LEFT;" text="%tables.media_upload.target" />
-                                       </columns>
-                                    </TableView>
-                                 </children>
-                              </StackPane>
-                           </children>
-                        </StackPane>
-                     </center>
-                     <bottom>
-                        <BorderPane BorderPane.alignment="CENTER">
-                           <top>
-                              <Label fx:id="labelCount" textFill="WHITE" BorderPane.alignment="TOP_RIGHT">
-                                 <BorderPane.margin>
-                                    <Insets bottom="3.0" />
-                                 </BorderPane.margin>
-                              </Label>
-                           </top>
-                        </BorderPane>
-                     </bottom>
-                     <BorderPane.margin>
-                        <Insets top="12.0" />
-                     </BorderPane.margin>
-                  </BorderPane>
-               </center>
-            </BorderPane>
-         </top>
-         <bottom>
-            <BorderPane BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </BorderPane.margin>
-               <right>
-                  <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
+                  </GridPane>
+                  <HBox alignment="CENTER_LEFT" spacing="10.0">
                      <children>
-                      <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-                           <HBox.margin>
-                              <Insets right="12.0" />
-                           </HBox.margin>
-                        </Button>
-                        <Button fx:id="uploadBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onUploadClick" styleClass="submit-button" text="%backups.backup_upload.upload">
-                           <HBox.margin>
-                              <Insets />
-                           </HBox.margin>
+                        <TextField fx:id="fileNameField" editable="false" prefHeight="30.0" promptText="%tables.media_upload.select_or_drop_a_media_archive_here" styleClass="sm-mono" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="fileBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onFileSelect" styleClass="sm-button" text="%tables.table_upload.choose_file">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2f-folder-open-outline" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
                         </Button>
                      </children>
                   </HBox>
-               </right>
-               <left>
-                  <CheckBox fx:id="previewCheckbox" mnemonicParsing="false" styleClass="default-text" text="%tables.media_upload.preview_media" BorderPane.alignment="CENTER" />
-               </left>
-            </BorderPane>
-         </bottom>
-      </BorderPane>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <!-- archive entries -->
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered" VBox.vgrow="ALWAYS">
+               <children>
+                  <HBox alignment="CENTER_LEFT" spacing="12.0">
+                     <children>
+                        <Label minWidth="-Infinity" styleClass="sm-caption" text="%tables.media_upload.section_entries" />
+                        <Label fx:id="labelCount" styleClass="sm-small" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <CheckBox fx:id="previewCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.media_upload.preview_media" />
+                     </children>
+                  </HBox>
+                  <StackPane fx:id="loaderStack" VBox.vgrow="ALWAYS">
+                     <children>
+                        <StackPane fx:id="tableStack">
+                           <children>
+                              <TableView fx:id="tableView" minHeight="160.0" onMouseClicked="#onTableMouseClicked" prefHeight="380.0">
+                                 <columns>
+                                    <TableColumn fx:id="columnSelection" maxWidth="44.0" minWidth="44.0" prefWidth="44.0" resizable="false" sortable="false" style="-fx-alignment: CENTER;">
+                                       <graphic>
+                                          <CheckBox fx:id="selectAllCheckbox" mnemonicParsing="false" />
+                                       </graphic>
+                                    </TableColumn>
+                                    <TableColumn fx:id="columnFilename" minWidth="100.0" prefWidth="360.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.media_upload.archive_entry" />
+                                    <TableColumn fx:id="columnPreview" minWidth="10.0" prefWidth="250.0" sortable="false" style="-fx-alignment: CENTER;" text="%backglass.res_generator.preview" />
+                                    <TableColumn fx:id="columnAssetType" minWidth="100.0" prefWidth="140.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.media_upload.asset_type" />
+                                    <TableColumn fx:id="columnTarget" minWidth="10.0" prefWidth="300.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.media_upload.target" />
+                                 </columns>
+                              </TableView>
+                           </children>
+                        </StackPane>
+                     </children>
+                  </StackPane>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+               </padding>
+            </VBox>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Label fx:id="summaryLabel" maxWidth="1.7976931348623157E308" styleClass="sm-hint" HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="uploadBtn" mnemonicParsing="false" onAction="#onUploadClick" styleClass="submit-button" text="%backups.backup_upload.upload" />
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

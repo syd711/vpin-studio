@@ -99,10 +99,10 @@ VPX 10.8.1 still runs legacy installations, but discourages them. Use the per-ta
 1. Download `VPin-Studio-Server-linux-x64.zip` from the
    [latest release](https://github.com/syd711/vpin-studio/releases) and unzip it. It contains
    `vpin-studio-server.jar`, `VPin-Studio-Server-linux_x64.sh`, the repository's `resources` folder
-   and the Zulu FX JRE tarball. Alternatively, [build](#building) `vpin-studio-server.jar` yourself and
-   assemble the same folder next to `VPin-Studio-Server-linux_x64.sh`, `resources`, and
-   `zulu25.34.17-ca-fx-jre25.0.3-linux_x64.tar.gz` from <https://cdn.azul.com/zulu/bin/>.
-   The server downloads its remaining data files on the first start.
+   and the Zulu FX JRE tarball. Alternatively, [build](https://github.com/syd711/vpin-studio/blob/main/GETSTARTED.md) `vpin-studio-server.jar` yourself and
+   assemble the same folder next to `VPin-Studio-Server-linux_x64.sh`, `resources`, and the `linux-x64`
+   tarball listed in [`runtime.json`](runtime.json). The script unpacks the tarball into `jre/` on the first
+   start and always runs `./jre/bin/java`. The server downloads its remaining data files on the first start.
 2. Edit [`resources/system-linux.properties`](resources/system-linux.properties). On Linux the server
    always reads this file instead of `system.properties` — there is nothing to copy or rename.
    `visualPinball.installationDir` is required: it selects Standalone mode. If it, or any other path
@@ -137,6 +137,11 @@ WantedBy=graphical-session.target
 ```
 
 Enable it with `systemctl --user enable --now vpin-studio-server`.
+
+Server and runtime updates restart the server through `VPin-Studio-Server-linux_x64.sh` themselves. With a
+systemd unit, prefer `Restart=on-failure` (as above) over `Restart=always`, so systemd does not start a second
+server while the update is installed. A server started with a system JDK (not `./jre`) shows its runtime in the
+client, but never gets a runtime update.
 
 ### Without a display
 

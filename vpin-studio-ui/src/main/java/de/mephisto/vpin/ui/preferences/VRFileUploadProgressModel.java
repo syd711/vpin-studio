@@ -28,9 +28,11 @@ public class VRFileUploadProgressModel extends UploadProgressModel {
             }
         );
       });
+      progressResultModel.addProcessed();
     }
     catch (Exception e) {
       LOG.error("VR upload failed: {}", e.getMessage(), e);
+      progressResultModel.addError();
     }
   }
 }

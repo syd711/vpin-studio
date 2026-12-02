@@ -19,145 +19,130 @@
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.DOFPreferencesController">
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
 
-            <VBox fx:id="preferenceList" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="subpanel">
+            <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page">
                <children>
-                  <Label styleClass="preference-title" text="%pref.backglass.3rd_party_preferences" textFill="WHITE" wrapText="true" />
-                  <Label styleClass="preference-subtitle" text="%pref.dof.direct_output_framework" wrapText="true">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
-                  </Label>
-                  <Label layoutX="34.0" layoutY="104.0" styleClass="preference-description" text="%pref.dof.settings_for_the_direct_output_framework_dof_and" textFill="WHITE" wrapText="true" />
-                  <Label styleClass="preference-description" text="%pref.dof.for_more_information_visit" textFill="WHITE" wrapText="true">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
-                  </Label>
-                  <Hyperlink onAction="#onLink" text="%pref.dof.http_configtool_vpuniverse_com">
-                     <VBox.margin>
-                        <Insets left="-5.0" />
-                     </VBox.margin></Hyperlink>
-                  <Label layoutX="34.0" layoutY="198.0" styleClass="preference-subtitle" text="%pref.dof.dof_installation" textFill="WHITE" wrapText="true">
-                     <VBox.margin>
-                        <Insets top="24.0" />
-                     </VBox.margin>
-                  </Label>
-                  <Label layoutX="34.0" layoutY="381.0" styleClass="preference-description" text="%pref.dof.select_the_folder_of_your_dof_installation" textFill="WHITE" wrapText="true" />
-                  <GridPane hgap="6.0" layoutX="34.0" layoutY="339.0" vgap="3.0">
-                     <columnConstraints>
-                        <ColumnConstraints hgrow="SOMETIMES" />
-                        <ColumnConstraints hgrow="SOMETIMES" />
-                     </columnConstraints>
-                     <rowConstraints>
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                     </rowConstraints>
+                  <Label styleClass="preference-title" text="%pref.backglass.3rd_party_preferences" wrapText="true" />
+                  <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
+                        <Label styleClass="preference-subtitle" text="%pref.dof.direct_output_framework" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.dof.settings_for_the_direct_output_framework_dof_and" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.dof.for_more_information_visit" wrapText="true" />
+                        <Hyperlink styleClass="sm-link" onAction="#onLink" text="%pref.dof.http_configtool_vpuniverse_com">
+                           <VBox.margin>
+                              <Insets left="-5.0" />
+                           </VBox.margin></Hyperlink>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.dof.dof_installation" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.dof.select_the_folder_of_your_dof_installation" wrapText="true" />
+                        <GridPane hgap="6.0" vgap="3.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="SOMETIMES" />
+                              <ColumnConstraints hgrow="SOMETIMES" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                           </rowConstraints>
                            <children>
-                              <TextField fx:id="installationFolderText" editable="false" prefHeight="30.0" prefWidth="430.0">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </TextField>
-                              <Button fx:id="folderBtn" mnemonicParsing="false" onAction="#onFolder" text="%backups.backup_download.select_folder">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
+                                 <children>
+                                    <TextField fx:id="installationFolderText" editable="false" prefHeight="30.0" prefWidth="430.0" />
+                                    <Button fx:id="folderBtn" mnemonicParsing="false" onAction="#onFolder" text="%backups.backup_download.select_folder" styleClass="sm-button" />
+                                 </children>
+                              </HBox>
+                              <Label styleClass="sm-text" text="%backups.backup_source_folder.folder" wrapText="true" />
+                              <Label styleClass="sm-field-error" fx:id="dofFolderErrorLabel" text="%pref.dof.invalid_folder_no_directoutput_dll_or_directoutputcomobject_" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-error" iconLiteral="mdi2a-alert-circle-outline" iconSize="16" />
+                                 </graphic>
+                                 <padding>
+                                    <Insets left="3.0" right="3.0" />
+                                 </padding>
+                              </Label>
+                           </children>
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </GridPane>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.dof.account_settings" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.dof.you_find_the_api_key_under_the_my" wrapText="true" />
+                        <GridPane hgap="6.0" vgap="3.0">
+                          <columnConstraints>
+                            <ColumnConstraints hgrow="SOMETIMES" />
+                            <ColumnConstraints hgrow="ALWAYS" maxWidth="631.9999679565428" minWidth="10.0" prefWidth="183.399951171875" />
+                          </columnConstraints>
+                          <rowConstraints>
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                          </rowConstraints>
+                           <children>
+                              <TextField fx:id="apiKeyText" prefHeight="30.0" prefWidth="233.0" GridPane.columnIndex="1" />
+                              <Button fx:id="downloadBtn" mnemonicParsing="false" onAction="#onDownload" text="%competitions.competitions_discord.synchronize" styleClass="sm-button" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-download" iconSize="18" />
+                                 </graphic>
                               </Button>
+                              <Label styleClass="sm-text" text="%pref.dof.api_key" wrapText="true" />
                            </children>
-                        </HBox>
-                        <Label styleClass="default-text" text="%backups.backup_source_folder.folder" wrapText="true" />
-                        <Label fx:id="dofFolderErrorLabel" styleClass="error-message" text="%pref.dof.invalid_folder_no_directoutput_dll_or_directoutputcomobject_" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <padding>
-                              <Insets left="3.0" right="3.0" />
-                           </padding>
-                        </Label>
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </GridPane>
                      </children>
-                     <VBox.margin>
-                        <Insets top="12.0" />
-                     </VBox.margin>
-                  </GridPane>
-                  <Label layoutX="34.0" layoutY="126.0" styleClass="preference-subtitle" text="%pref.dof.account_settings" textFill="WHITE" wrapText="true">
-                     <VBox.margin>
-                        <Insets top="24.0" />
-                     </VBox.margin>
-                  </Label>
-                  <Label styleClass="preference-description" text="%pref.dof.you_find_the_api_key_under_the_my" textFill="WHITE" wrapText="true">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
-                  </Label>
-                  <GridPane hgap="6.0" vgap="3.0">
-                    <columnConstraints>
-                      <ColumnConstraints hgrow="SOMETIMES" />
-                      <ColumnConstraints hgrow="ALWAYS" maxWidth="631.9999679565428" minWidth="10.0" prefWidth="183.399951171875" />
-                    </columnConstraints>
-                    <rowConstraints>
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                    </rowConstraints>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
-                        <TextField fx:id="apiKeyText" prefHeight="30.0" prefWidth="233.0" GridPane.columnIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </TextField>
-                        <Button fx:id="downloadBtn" mnemonicParsing="false" onAction="#onDownload" text="%competitions.competitions_discord.synchronize" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2d-download" iconSize="18" />
-                           </graphic>
-                        </Button>
-                        <Label styleClass="default-text" text="%pref.dof.api_key" wrapText="true" />
-                     </children>
-                     <VBox.margin>
-                        <Insets top="12.0" />
-                     </VBox.margin>
-                  </GridPane>
-                  <Label layoutX="34.0" layoutY="506.0" styleClass="preference-subtitle" text="%pref.dof.synchronization_settings" textFill="WHITE" wrapText="true">
-                     <VBox.margin>
-                        <Insets top="12.0" />
-                     </VBox.margin>
-                  </Label>
-                  <Label layoutX="34.0" layoutY="544.0" styleClass="preference-description" text="%pref.dof.let_the_vpin_server_synchronize_the_latest_dof" textFill="WHITE" wrapText="true" />
-                  <GridPane hgap="6.0" vgap="3.0">
-                    <columnConstraints>
-                      <ColumnConstraints hgrow="SOMETIMES" />
-                      <ColumnConstraints hgrow="ALWAYS" />
-                    </columnConstraints>
-                    <rowConstraints>
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                    </rowConstraints>
-                     <children>
-                        <Label styleClass="default-text" text="%pref.dof.synchronization" wrapText="true" />
-                        <CheckBox fx:id="syncCheckbox" mnemonicParsing="false" text="%pref.dof.enable_dof_synchronization" textFill="WHITE" GridPane.columnIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%pref.dof.interval" wrapText="true" GridPane.rowIndex="1" />
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                        <Label styleClass="preference-subtitle" text="%pref.dof.synchronization_settings" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.dof.let_the_vpin_server_synchronize_the_latest_dof" wrapText="true" />
+                        <GridPane hgap="6.0" vgap="3.0">
+                          <columnConstraints>
+                            <ColumnConstraints hgrow="SOMETIMES" />
+                            <ColumnConstraints hgrow="ALWAYS" />
+                          </columnConstraints>
+                          <rowConstraints>
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                          </rowConstraints>
                            <children>
-                              <Spinner fx:id="syncInterval" prefHeight="26.0" prefWidth="82.0" />
-                              <Label styleClass="default-text" text="%pref.dof.days" wrapText="true" />
+                              <Label styleClass="sm-text" text="%pref.dof.synchronization" wrapText="true" />
+                              <CheckBox fx:id="syncCheckbox" mnemonicParsing="false" text="%pref.dof.enable_dof_synchronization" styleClass="sm-text" GridPane.columnIndex="1" />
+                              <Label styleClass="sm-text" text="%pref.dof.interval" wrapText="true" GridPane.rowIndex="1" />
+                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <children>
+                                    <Spinner fx:id="syncInterval" prefHeight="26.0" prefWidth="82.0" />
+                                    <Label styleClass="sm-text" text="%pref.dof.days" wrapText="true" />
+                                 </children>
+                              </HBox>
                            </children>
-                        </HBox>
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </GridPane>
                      </children>
-                     <VBox.margin>
-                        <Insets top="12.0" />
-                     </VBox.margin>
-                  </GridPane>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
                </children>
                <padding>
                   <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />

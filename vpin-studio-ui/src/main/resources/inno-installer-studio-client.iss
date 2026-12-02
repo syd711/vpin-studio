@@ -87,13 +87,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Dirs]
 Name: "{app}\resources"; Permissions: users-full
 Name: "{app}\config"; Permissions: users-full
+Name: "{app}\logs"; Permissions: users-full
 Name: "{app}"; Permissions: users-full
 
 [Files]
 Source: "..\..\..\Output\VPin-Studio\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\resources\7z.exe"; DestDir: "{app}\resources"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\resources\7z.dll"; DestDir: "{app}\resources"; Flags: ignoreversion; Permissions: everyone-full
-Source: "..\..\..\Output\VPin-Studio\resources\update-runtime.bat"; DestDir: "{app}\resources"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\resources\vpsdb.json"; DestDir: "{app}\resources"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\config\info.txt"; DestDir: "{app}\config"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: everyone-full
 Source: "..\..\..\Output\Vpin-Studio\win32\*"; DestDir: "{app}\win32"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: everyone-full
@@ -108,6 +108,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 
 [UninstallDelete]
 Type: files; Name: "{app}\*.log"
+Type: filesandordirs; Name: "{app}\logs"
 Type: files; Name: "{app}\*.exe"
 Type: files; Name: "{app}\*.bat"
 Type: filesandordirs; Name: "{app}\win32"

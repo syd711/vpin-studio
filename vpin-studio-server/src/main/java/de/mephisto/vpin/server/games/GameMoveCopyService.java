@@ -18,6 +18,7 @@ import de.mephisto.vpin.server.puppack.PupPack;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -25,6 +26,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import de.mephisto.vpin.server.vr.VRService;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -74,6 +77,10 @@ public class GameMoveCopyService {
 
   @Autowired
   private SystemService systemService;
+
+  @Lazy
+  @Autowired
+  private VRService vrService;
 
   /**
    * Moves or copies a VPX table to a different VPX emulator, copying the table file, its directly
@@ -136,6 +143,9 @@ public class GameMoveCopyService {
     LOG.info("Starting {} of \"{}\" from emulator \"{}\" to \"{}\"", move ? "move" : "copy",
         original.getGameDisplayName(), original.getEmulator().getName(), targetEmulator.getName());
 
+    //a swapped VR ini would be copied as the desktop ini and the parked desktop ini would be left behind
+    vrService.restoreTableIni(original);
+
     //VPX 10.8.1 keeps the ROM, NVRAM, ... next to the table, so every table needs its own folder there
     boolean perTableTarget = targetEmulator.isPerTableFileStructureSupported();
     if (perTableTarget) {
@@ -183,6 +193,9 @@ public class GameMoveCopyService {
     }
 
     Game importedGame = gameService.scanGame(returningGameId, true);
+
+    //carry over the information file (incl. the "User" part of the frontends), it is updated with the table details below
+    copyTableInfoFile(sourceFile, target, targetEmulator);
 
     String targetFileName = targetSubFolder != null ? FileUtils.joinGameFileName(targetSubFolder.getName(), target.getName()) : target.getName();
     TableDetails targetTableDetails = resolveTargetTableDetails(original, returningGameId, importedGame, targetEmulator);
@@ -266,6 +279,28 @@ public class GameMoveCopyService {
 
     LOG.info("{} of \"{}\" to emulator \"{}\" successful.", move ? "Move" : "Copy", importedGame.getGameDisplayName(), targetEmulator.getName());
     return gameService.getGame(returningGameId);
+  }
+
+  /**
+   * Copies the information file of the original table (VPX 10.8.1 layout, see {@link VpxTableInfoFile}) next to the
+   * target table when the target emulator supports this layout. It is named after the target folder (or table file),
+   * as the folder name usually differs. The file is created or updated from the table details when they are saved.
+   */
+  private void copyTableInfoFile(File sourceFile, File target, GameEmulator targetEmulator) {
+    if (!targetEmulator.isPerTableFileStructureSupported()) {
+      return;
+    }
+    File sourceInfo = VpxTableInfoFile.find(sourceFile);
+    if (sourceInfo == null) {
+      return;
+    }
+    try {
+      File targetInfo = VpxTableInfoFile.resolveTarget(target, targetEmulator.getGamesFolder());
+      copyAssetFile(sourceInfo, targetInfo, "table information file", false);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy table information file \"{}\": {}", sourceInfo.getAbsolutePath(), e.getMessage(), e);
+    }
   }
 
   /**
@@ -444,8 +479,8 @@ public class GameMoveCopyService {
         return;
       }
 
-      String gameExt = StringUtils.defaultIfEmpty(emulator.getGameExt(), "vpx");
-      File[] otherTables = tableFolder.listFiles((dir, name) -> FilenameUtils.isExtension(name.toLowerCase(), gameExt.toLowerCase()));
+      boolean noExt = emulator.getGameExtensions().isEmpty();
+      File[] otherTables = tableFolder.listFiles((dir, name) -> noExt ? FilenameUtils.isExtension(name.toLowerCase(), "vpx") : emulator.isGameFile(name));
       if (otherTables != null && otherTables.length > 0) {
         LOG.info("Kept table folder \"{}\", it still contains {} table file(s)", tableFolder.getAbsolutePath(), otherTables.length);
         return;

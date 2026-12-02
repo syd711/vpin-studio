@@ -42,6 +42,9 @@ public class TableOverviewColumnSorter implements BaseColumnSorter<GameRepresent
       else if (column.equals(tableOverviewController.columnRating)) {
         comp = Comparator.comparing(o -> o.getGame().getRating());
       }
+      else if (column.equals(tableOverviewController.columnAchievements)) {
+        comp = Comparator.comparingDouble(o -> tableOverviewController.getAchievementsProgress(o.getGame()));
+      }
       else if (column.equals(tableOverviewController.columnEmulator)) {
         comp = Comparator.comparing(o -> o.getGame().getEmulatorId());
       }

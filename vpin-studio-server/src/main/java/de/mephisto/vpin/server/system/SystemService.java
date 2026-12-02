@@ -582,6 +582,25 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
     return WindowsUtil.isProcessRunning(VPX_WINDOW_TITLE);
   }
 
+  /**
+   * Whether a VPX build rendering with OpenGL (e.g. VPinballX_GL64.exe) is running.
+   */
+  public static boolean isVPXGLRunning() {
+    return isProcessFileNameMatching(fileName -> fileName.startsWith("vpinball") && isGlExecutableName(fileName));
+  }
+
+  /**
+   * Whether the given executable name (or path) is an OpenGL build, e.g. VPinballX_GL.exe or VPinballXGL64.exe.
+   * Only the file name is checked, so folders like "Global" don't match.
+   */
+  public static boolean isGlExecutableName(@Nullable String exe) {
+    if (exe == null) {
+      return false;
+    }
+    String fileName = exe.substring(Math.max(exe.lastIndexOf('\\'), exe.lastIndexOf('/')) + 1).toLowerCase();
+    return fileName.contains("_gl") || fileName.matches(".*gl(64)?(\\.exe)?");
+  }
+
   private final static String VPX_WINDOW_TITLE = "Visual Pinball Player";
   private final static String FP_WINDOW_TITLE = "Future Pinball";
 

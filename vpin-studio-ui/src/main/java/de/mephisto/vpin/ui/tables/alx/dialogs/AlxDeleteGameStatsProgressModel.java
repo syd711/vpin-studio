@@ -21,15 +21,13 @@ public class AlxDeleteGameStatsProgressModel extends ProgressModel<GameRepresent
   private final GameRepresentation gameRepresentation;
   private final boolean deleteTime;
   private final boolean deletePlays;
-  private final boolean deleteScores;
   private List<GameRepresentation> deletions = new ArrayList<>();
 
-  public AlxDeleteGameStatsProgressModel(String title, GameRepresentation gameRepresentation, boolean deleteTime, boolean deletePlays, boolean deleteScores) {
+  public AlxDeleteGameStatsProgressModel(String title, GameRepresentation gameRepresentation, boolean deleteTime, boolean deletePlays) {
     super(title);
     this.gameRepresentation = gameRepresentation;
     this.deleteTime = deleteTime;
     this.deletePlays = deletePlays;
-    this.deleteScores = deleteScores;
     this.deletions.add(gameRepresentation);
     this.iterator = this.deletions.iterator();
   }
@@ -63,21 +61,17 @@ public class AlxDeleteGameStatsProgressModel extends ProgressModel<GameRepresent
   public void processNext(ProgressResultModel progressResultModel, GameRepresentation game) {
     try {
       if (deleteTime) {
-        client.getAlxService().deleteNumberPlaysForGame(game.getId());
+        client.getAlxService().deleteTimePlayedForGame(game.getId());
       }
       if (deletePlays) {
         client.getAlxService().deleteNumberPlaysForGame(game.getId());
       }
-//      if (deleteScores) {
-//        DeleteDescriptor descriptor = new DeleteDescriptor();
-//        descriptor.setDeleteHighscores(true);
-//        descriptor.setGameIds(Arrays.asList(game.getId()));
-//        client.getGameService().deleteGame(descriptor, game);
-//      }
-      EventManager.getInstance().notifyAlxUpdate(gameRepresentation);
     }
     catch (Exception e) {
       LOG.error("ALX deletion failed: " + e.getMessage(), e);
+    }
+    finally {
+      EventManager.getInstance().notifyAlxUpdate(gameRepresentation);
     }
   }
 

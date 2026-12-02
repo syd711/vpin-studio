@@ -32,9 +32,10 @@ public class ShutdownThread extends Thread {
       try {
         Thread.sleep(60 * 1000);
 
-        // no ServerFX instance when running headless or when JavaFX failed to start
-        boolean uiRunning = ServerFX.getInstance() != null
-            && (ServerFX.getInstance().isOverlayVisible() || PauseMenu.getInstance().isVisible());
+        // no ServerFX instance when running headless or when JavaFX failed to start.
+        // The overlay does not count: it is also shown on startup without anyone at the cabinet,
+        // key presses reset the timer anyway (notifyKeyEvent).
+        boolean uiRunning = ServerFX.getInstance() != null && PauseMenu.getInstance().isVisible();
         if (uiRunning) {
           LOG.info("Shutdown reset, because UI is visible.");
           idleMinutes = 0;

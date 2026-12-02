@@ -68,7 +68,7 @@ public class LayerEditorTableNameController extends LayerEditorBaseController {
     tableRenderManufacturerCheckbox.setSelected(cardTemplate.isTableRenderManufacturer());
     tableRenderYearCheckbox.setSelected(cardTemplate.isTableRenderYear());
 
-    tableUseDefaultColor.setSelected(cardTemplate.isRawScore());
+    tableUseDefaultColor.setSelected(cardTemplate.isTableUseDefaultColor());
     CardTemplateBinder.setColorPickerValue(tableFontColorSelector, cardTemplate, "tableColor");
 
     positionController.setTemplate("table", cardTemplate, cardWidth, cardHeight, true);

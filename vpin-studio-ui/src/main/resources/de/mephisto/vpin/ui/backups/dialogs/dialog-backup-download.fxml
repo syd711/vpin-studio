@@ -6,85 +6,53 @@
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.backups.dialogs.BackupDownloadDialogController">
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="560.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.backups.dialogs.BackupDownloadDialogController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
-      <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity">
-         <top>
-            <VBox BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </BorderPane.margin>
+      <VBox spacing="14.0">
+         <children>
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
                <children>
-                  <Label fx:id="titleLabel" text="%backups.backup_download.download" textFill="WHITE">
-                     <font>
-                        <Font size="18.0" />
-                     </font>
-                     <VBox.margin>
-                        <Insets bottom="12.0" />
-                     </VBox.margin>
-                  </Label>
-                  <BorderPane>
-                     <center>
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" BorderPane.alignment="CENTER_LEFT">
-                           <children>
-                              <TextField fx:id="fileNameField" editable="false" prefWidth="350.0" promptText="%backups.backup_download.select_a_download_folder">
-                                 <HBox.margin>
-                                    <Insets />
-                                 </HBox.margin>
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </TextField>
-                              <Button fx:id="folderBtn" mnemonicParsing="false" onAction="#onFileSelect" text="%backups.backup_download.select_folder">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                                 <HBox.margin>
-                                    <Insets />
-                                 </HBox.margin>
-                              </Button>
-                           </children>
-                           <BorderPane.margin>
-                              <Insets top="6.0" />
-                           </BorderPane.margin>
-                        </HBox>
-                     </center>
-                  </BorderPane>
+                  <FontIcon iconLiteral="mdi2d-download" iconSize="24" styleClass="c-icon-muted" />
+                  <Label fx:id="titleLabel" maxWidth="1.7976931348623157E308" styleClass="sm-title" text="%backups.backup_download.download" wrapText="true" HBox.hgrow="ALWAYS" />
                </children>
-            </VBox>
-         </top>
-         <bottom>
-            <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
-               <children>
-                <Button fx:id="cancelButton" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-                     <HBox.margin>
-                        <Insets right="12.0" />
-                     </HBox.margin>
-                  </Button>
-                  <Button fx:id="downloadBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDownload" styleClass="submit-button" text="%backups.backup_download.download">
-                     <HBox.margin>
-                        <Insets />
-                     </HBox.margin>
-                  </Button>
-               </children>
-               <BorderPane.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </BorderPane.margin>
             </HBox>
-         </bottom>
-         <left>
-            <VBox BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" />
-               </BorderPane.margin>
+            <VBox spacing="6.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <Label styleClass="sm-small" text="%backups.backup_source_folder.folder" />
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <TextField fx:id="fileNameField" editable="false" maxWidth="1.7976931348623157E308" promptText="%backups.backup_download.select_a_download_folder" styleClass="sm-mono" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="folderBtn" mnemonicParsing="false" onAction="#onFileSelect" styleClass="sm-button" text="%backups.backup_download.select_folder" />
+                     </children>
+                  </HBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
             </VBox>
-         </left>
-      </BorderPane>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="downloadBtn" defaultButton="true" mnemonicParsing="false" onAction="#onDownload" styleClass="submit-button" text="%backups.backup_download.download" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

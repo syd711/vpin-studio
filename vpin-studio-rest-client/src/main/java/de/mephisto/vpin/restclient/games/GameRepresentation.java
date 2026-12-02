@@ -70,6 +70,7 @@ public class GameRepresentation {
   private String launcher;
   private int emulatorId;
   private String pupPackName;
+  private String scannedPupPackName;
 
   private Long highscoreCardTemplateId;
   private Long instructionCardTemplateId;
@@ -279,6 +280,17 @@ public class GameRepresentation {
 
   public void setPupPackName(String pupPackName) {
     this.pupPackName = pupPackName;
+  }
+
+  /**
+   * The PUP pack name the table script references, whether it is installed or not.
+   */
+  public String getScannedPupPackName() {
+    return scannedPupPackName;
+  }
+
+  public void setScannedPupPackName(String scannedPupPackName) {
+    this.scannedPupPackName = scannedPupPackName;
   }
 
   @JsonIgnore

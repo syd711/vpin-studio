@@ -43,6 +43,7 @@ import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
+import javafx.geometry.Insets;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
@@ -82,6 +83,11 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
   public static final int MIN_HEIGHT = 712;
   private static int lastTab = 0;
+
+  /**
+   * Pass as tab to {@link #setGame} to select the statistics tab, a negative index keeps the last opened tab.
+   */
+  public static final int TAB_STATISTICS = -2;
 
 
   @FXML
@@ -264,6 +270,12 @@ public class TableDataController extends BasePrevNextController implements AutoC
   private Tab customizationTab;
   @FXML
   private VBox customizationRoot;
+
+  @FXML
+  private VBox customFieldsPanel;
+
+  @FXML
+  private VBox pinVolTile;
 
   @FXML
   private Tab scoreDataTab;
@@ -651,6 +663,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
     openAssetMgrBtn.managedProperty().bindBidirectional(openAssetMgrBtn.visibleProperty());
     patchVersionPanel.managedProperty().bindBidirectional(patchVersionPanel.visibleProperty());
     customizationPane.managedProperty().bindBidirectional(customizationPane.visibleProperty());
+    customFieldsPanel.managedProperty().bindBidirectional(customFieldsPanel.visibleProperty());
     vpsPanel.managedProperty().bindBidirectional(vpsPanel.visibleProperty());
 
     try {
@@ -661,6 +674,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
       if (!Features.FIELDS_EXTENDED) {
         tabPane.getTabs().remove(extrasTab);
         customizationPane.setVisible(false);
+        customFieldsPanel.setVisible(false);
       }
 
       if (!Features.MEDIA_ENABLED) {
@@ -678,7 +692,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
       hintWebId.setVisible(false);
 
       tableVersionsCombo.setCellFactory(c -> new VpsTableVersionCell());
-      tableVersionsCombo.setButtonCell(new VpsTableVersionCell());
+      tableVersionsCombo.setButtonCell(new VpsTableVersionCell(true));
       tableVersionsCombo.setVisibleRowCount(5);
 
       // when a value changes, mark the dialog dirty
@@ -799,7 +813,16 @@ public class TableDataController extends BasePrevNextController implements AutoC
         tablesSidebarPlaylistsController = loader.getController();
         tablesSidebarPlaylistsController.setTableOverviewController(this.tableOverviewController);
         tablesSidebarPlaylistsController.setDialogMode();
-        playlistsTab.setContent(playlistsRoot);
+        // a card like the ones of the other tabs, see UI-STYLEGUIDE.md "Table data manager"
+        VBox.setVgrow(playlistsRoot, Priority.ALWAYS);
+        VBox playlistsTile = new VBox(playlistsRoot);
+        playlistsTile.getStyleClass().add("sm-tile");
+        playlistsTile.setMaxWidth(Double.MAX_VALUE);
+        playlistsTile.setPadding(new Insets(14, 16, 14, 16));
+        VBox.setVgrow(playlistsTile, Priority.ALWAYS);
+        VBox playlistsPage = new VBox(14, playlistsTile);
+        playlistsPage.setPadding(new Insets(12, 12, 14, 12));
+        playlistsTab.setContent(playlistsPage);
       }
 
       if (Features.STATISTICS_ENABLED) {
@@ -827,7 +850,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
       loader.setResources(Messages.getBundle());
       Parent builtInRoot = loader.load();
       pinVolController = loader.getController();
-      customizationRoot.getChildren().add(builtInRoot);
+      pinVolTile.getChildren().add(builtInRoot);
       pinVolController.dirtyProperty().addListener((obs, oldValue, newValue) -> {
         if (newValue) {
           setDialogDirty(true);
@@ -1016,6 +1039,10 @@ public class TableDataController extends BasePrevNextController implements AutoC
       }
     });
 
+    // the statistics tab is addressed by reference, its index depends on the enabled features
+    if (tab == TAB_STATISTICS) {
+      tab = tabPane.getTabs().indexOf(statisticsTab);
+    }
     // select tab in paraleter or last opened tab if tab < 0
     if (tab >= 0) {
       TableDataController.lastTab = tab;

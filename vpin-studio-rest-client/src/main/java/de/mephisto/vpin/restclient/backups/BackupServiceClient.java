@@ -14,6 +14,8 @@ import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -54,7 +56,11 @@ public class BackupServiceClient extends VPinStudioClientService {
 
   public boolean deleteBackup(long sourceId, String filename) {
     clearCache();
-    return getRestClient().delete(API + "backups/" + sourceId + "/" + filename);
+    // as URI variables, so that the filename is fully encoded, e.g. a '#' does not end the path
+    Map<String, Object> values = new HashMap<>();
+    values.put("sourceId", sourceId);
+    values.put("filename", filename);
+    return getRestClient().delete(API + "backups/{sourceId}/{filename}", values);
   }
 
   private void clearCache() {

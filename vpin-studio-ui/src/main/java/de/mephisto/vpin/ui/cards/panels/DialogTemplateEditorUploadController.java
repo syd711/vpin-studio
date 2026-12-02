@@ -36,7 +36,7 @@ public class DialogTemplateEditorUploadController extends BaseUploadController {
       return null;
     }
     // else
-    return new DialogTemplateEditorUploadProgressModel(Messages.get("dialog.upload_cfg"), getSelection(), templateName);
+    return new DialogTemplateEditorUploadProgressModel(Messages.get("dialog.upload_cfg"), getSelection(), templateName, controller.getSelectedTemplateType());
   }
 
   @Override

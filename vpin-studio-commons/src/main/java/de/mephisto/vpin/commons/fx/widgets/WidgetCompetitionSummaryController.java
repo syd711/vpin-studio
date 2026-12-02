@@ -1,5 +1,6 @@
 package de.mephisto.vpin.commons.fx.widgets;
 
+import de.mephisto.vpin.commons.fx.LoadingOverlayController;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.connectors.iscored.GameRoom;
@@ -12,6 +13,7 @@ import de.mephisto.vpin.restclient.competitions.CompetitionRepresentation;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
+import de.mephisto.vpin.restclient.games.FrontendMediaRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.highscores.ScoreRepresentation;
 import de.mephisto.vpin.restclient.highscores.ScoreSummaryRepresentation;
@@ -24,12 +26,12 @@ import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
+import javafx.scene.shape.Rectangle;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
@@ -60,6 +62,9 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
 
   @FXML
   private BorderPane loadingPane;
+
+  @FXML
+  private LoadingOverlayController loadingPaneController;
 
   @FXML
   private BorderPane emptyPanel;
@@ -114,6 +119,9 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
 
   private Label emptylabel;
 
+  /** FX thread only: drops the results of outdated requests */
+  private int setCompetitionRequest = 0;
+
   // Add a public no-args constructor
   public WidgetCompetitionSummaryController() {
   }
@@ -128,6 +136,14 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
         "    -fx-background-radius: 6;" +
         "    -fx-border-width: 1;");
 
+    // the competition background image is set as a plain BackgroundImage which ignores the radius
+    Rectangle clip = new Rectangle();
+    clip.setArcWidth(12);
+    clip.setArcHeight(12);
+    clip.widthProperty().bind(competitionStack.widthProperty());
+    clip.heightProperty().bind(competitionStack.heightProperty());
+    competitionStack.setClip(clip);
+
     emptylabel = new Label("");
     emptylabel.getStyleClass().add("preference-description");
     emptylabel.setPadding(new Insets(100, 0, 120, 40));
@@ -136,6 +152,7 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
     emptylabel.setVisible(false);
     emptyPanel.setVisible(false);
     topBox.setVisible(false);
+    loadingPaneController.setLoadingMessage(Messages.get("players.widget_highscore.loading"));
     loadingPane.setVisible(true);
 
     scoreLabel1.setFont(getCompetitionScoreFont());
@@ -167,28 +184,6 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
     }
 
     emptylabel.setVisible(false);
-
-    GameRepresentation competedGame = null;
-    if (competitionType.equals(CompetitionType.ISCORED)) {
-      competedGame = client.getGameService().getGameByVpsTable(competition.getVpsTableId(), competition.getVpsTableVersionId());
-    }
-    else {
-      competedGame = client.getGameService().getGame(competition.getGameId());
-    }
-
-    if (competedGame != null) {
-      durationLabel.setText(Messages.get("widgets.widget_competition_summary.duration", DateUtil.formatDuration(competition.getStartDate(), competition.getEndDate())));
-      tableNameLabel.setText(competedGame.getGameDisplayName());
-    }
-    else {
-      LOG.error("No game found for " + competition);
-      topBox.setVisible(false);
-      loadingPane.setVisible(false);
-      emptyPanel.setVisible(true);
-      return;
-    }
-
-
     competitionLabel.setText(competition.getName());
 
     name1.setText("-");
@@ -203,116 +198,131 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
     scoreLabel4.setText("0");
     scoreLabel5.setText("0");
 
-    final GameRepresentation game = competedGame;
-    JFXFuture.supplyAsync(() -> {
-      ScoreSummaryRepresentation scoreSummary = null;
-      if (competitionType.equals(CompetitionType.ISCORED)) {
-        GameRoom gameRoom = IScored.getGameRoom(competition.getUrl(), false);
-        if (gameRoom != null) {
-          scoreSummary = ScoreSummaryRepresentation.forGameRoom(gameRoom, competition.getVpsTableId(), competition.getVpsTableVersionId());
-        }
-      }
-      else if (competitionType.equals(CompetitionType.MANIA)) {
-        String extTableId = game.getExtTableId();
-        if (!StringUtils.isEmpty(extTableId)) {
-          PaginatedTableScoreDetails highscoresByTable = ServerFX.maniaClient.getHighscoreClient().getHighscoresByTable(extTableId);
-          scoreSummary = fromManiaScores(highscoresByTable.getData());
-        }
-        else {
-          scoreSummary = new ScoreSummaryRepresentation();
-        }
-      }
-      else {
-        scoreSummary = client.getCompetitionService().getCompetitionScore(competition.getId());
-      }
-      return scoreSummary;
-    }).thenAcceptLater((latestCompetitionScore) -> {
-      Image wheel = new Image(ServerFX.class.getResourceAsStream("avatar-blank.png"));
-      competitionWheelImage.setImage(wheel);
-
-      LOG.info("Loaded score summary: {}", latestCompetitionScore);
-      if (latestCompetitionScore != null && !latestCompetitionScore.getScores().isEmpty()) {
-        emptyPanel.setVisible(false);
-        List<ScoreRepresentation> scores = latestCompetitionScore.getScores();
-
-        int index = 0;
-        ScoreRepresentation score1 = scores.get(index);
-        name1.setText(formatScoreText(score1));
-        scoreLabel1.setText(score1.getFormattedScore());
-
-        index++;
-        if (index < scores.size()) {
-          ScoreRepresentation score2 = scores.get(index);
-          name2.setText(formatScoreText(score2));
-          scoreLabel2.setText(score2.getFormattedScore());
-        }
-
-        index++;
-        if (index < scores.size()) {
-          ScoreRepresentation score3 = scores.get(index);
-          name3.setText(formatScoreText(score3));
-          scoreLabel3.setText(score3.getFormattedScore());
-        }
-
-        index++;
-        if (index < scores.size()) {
-          ScoreRepresentation score4 = scores.get(index);
-          name4.setText(formatScoreText(score4));
-          scoreLabel4.setText(score4.getFormattedScore());
-        }
-
-        index++;
-        if (index < scores.size()) {
-          ScoreRepresentation score5 = scores.get(index);
-          name5.setText(formatScoreText(score5));
-          scoreLabel5.setText(score5.getFormattedScore());
-        }
-
-        JFXFuture.supplyAsync(() -> {
-          return client.getFrontendService().getFrontendMedia(game.getId());
-        }).thenAcceptLater((frontendMedia) -> {
-          FrontendMediaItemRepresentation item = frontendMedia.getDefaultMediaItem(VPinScreen.Wheel);
-          if (item != null) {
-            if (competition.getType().equalsIgnoreCase(CompetitionType.MANIA.name())) {
-              InputStream imageInput = getWheelImage(client, game.getExtTableId());
-              Image image = new Image(imageInput);
-              competitionWheelImage.setImage(image);
-            }
-            else {
-              ByteArrayInputStream gameMediaItem = client.getWheelIcon(game.getId(), false);
-              Image image = new Image(gameMediaItem);
-              competitionWheelImage.setImage(image);
-            }
+    int request = ++setCompetitionRequest;
+    JFXFuture.supplyAsync(() -> loadSummary(competitionType, competition))
+        .thenAcceptLater(summary -> {
+          if (request != setCompetitionRequest) {
+            return; //outdated
           }
-
-          if (competitionType.equals(CompetitionType.ISCORED)) {
-            durationLabel.setText(Messages.get("widgets.widget_competition_summary.iscored_subscription"));
-            tableNameLabel.setText(Messages.get("widgets.widget_competition_summary.top_scores"));
-          }
-          else if (competitionType.equals(CompetitionType.MANIA)) {
-            durationLabel.setText("");
-            tableNameLabel.setText(Messages.get("widgets.widget_competition_summary.top5_scores"));
-          }
-
+          applySummary(competitionType, competition, summary);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to load competition summary: {}", e.getMessage());
           loadingPane.setVisible(false);
         });
+  }
+
+  /**
+   * Everything that requires server or internet requests, loaded off the FX thread.
+   */
+  private record SummaryData(GameRepresentation game, ScoreSummaryRepresentation scores, Image wheel, Image background) {
+  }
+
+  private SummaryData loadSummary(CompetitionType competitionType, CompetitionRepresentation competition) {
+    GameRepresentation game;
+    if (competitionType.equals(CompetitionType.ISCORED)) {
+      game = client.getGameService().getGameByVpsTable(competition.getVpsTableId(), competition.getVpsTableVersionId());
+    }
+    else {
+      game = client.getGameService().getGame(competition.getGameId());
+    }
+    if (game == null) {
+      return new SummaryData(null, null, null, null);
+    }
+
+    ScoreSummaryRepresentation scoreSummary = null;
+    if (competitionType.equals(CompetitionType.ISCORED)) {
+      GameRoom gameRoom = IScored.getGameRoom(competition.getUrl(), false);
+      if (gameRoom != null) {
+        scoreSummary = ScoreSummaryRepresentation.forGameRoom(gameRoom, competition.getVpsTableId(), competition.getVpsTableVersionId());
+      }
+    }
+    else if (competitionType.equals(CompetitionType.MANIA)) {
+      String extTableId = game.getExtTableId();
+      if (!StringUtils.isEmpty(extTableId)) {
+        PaginatedTableScoreDetails highscoresByTable = ServerFX.maniaClient.getHighscoreClient().getHighscoresByTable(extTableId);
+        scoreSummary = fromManiaScores(highscoresByTable.getData());
       }
       else {
-        loadingPane.setVisible(false);
+        scoreSummary = new ScoreSummaryRepresentation();
+      }
+    }
+    else {
+      scoreSummary = client.getCompetitionService().getCompetitionScore(competition.getId());
+    }
+
+    Image wheel = null;
+    if (scoreSummary != null && scoreSummary.getScores() != null && !scoreSummary.getScores().isEmpty()) {
+      FrontendMediaRepresentation frontendMedia = client.getFrontendService().getFrontendMedia(game.getId());
+      FrontendMediaItemRepresentation item = frontendMedia != null ? frontendMedia.getDefaultMediaItem(VPinScreen.Wheel) : null;
+      if (item != null) {
+        InputStream imageInput = competition.getType().equalsIgnoreCase(CompetitionType.MANIA.name()) ?
+            getWheelImage(client, game.getExtTableId()) : client.getWheelIcon(game.getId(), false);
+        if (imageInput != null) {
+          wheel = new Image(imageInput);
+        }
+      }
+    }
+
+    Image background = null;
+    InputStream competitionBackground = client.getCompetitionService().getCompetitionBackground(game.getId());
+    if (competitionBackground != null) {
+      background = new Image(competitionBackground);
+    }
+    return new SummaryData(game, scoreSummary, wheel, background);
+  }
+
+  private void applySummary(CompetitionType competitionType, CompetitionRepresentation competition, SummaryData summary) {
+    GameRepresentation game = summary.game();
+    if (game == null) {
+      LOG.error("No game found for " + competition);
+      topBox.setVisible(false);
+      loadingPane.setVisible(false);
+      emptyPanel.setVisible(true);
+      return;
+    }
+
+    durationLabel.setText(Messages.get("widgets.widget_competition_summary.duration", DateUtil.formatDuration(competition.getStartDate(), competition.getEndDate())));
+    tableNameLabel.setText(game.getGameDisplayName());
+
+    competitionWheelImage.setImage(new Image(ServerFX.class.getResourceAsStream("avatar-blank.png")));
+
+    ScoreSummaryRepresentation latestCompetitionScore = summary.scores();
+    LOG.info("Loaded score summary: {}", latestCompetitionScore);
+    if (latestCompetitionScore != null && latestCompetitionScore.getScores() != null && !latestCompetitionScore.getScores().isEmpty()) {
+      emptyPanel.setVisible(false);
+      List<ScoreRepresentation> scores = latestCompetitionScore.getScores();
+      Label[] names = {name1, name2, name3, name4, name5};
+      Label[] scoreLabels = {scoreLabel1, scoreLabel2, scoreLabel3, scoreLabel4, scoreLabel5};
+      for (int index = 0; index < names.length && index < scores.size(); index++) {
+        ScoreRepresentation score = scores.get(index);
+        names[index].setText(formatScoreText(score));
+        scoreLabels[index].setText(score.getFormattedScore());
       }
 
-      topBox.setVisible(true);
-      InputStream competitionBackground = client.getCompetitionService().getCompetitionBackground(game.getId());
-      if (competitionBackground != null) {
-        Image image = new Image(competitionBackground);
-        BackgroundImage myBI = new BackgroundImage(image,
-            BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT, BackgroundPosition.DEFAULT,
-            BackgroundSize.DEFAULT);
-        topBox.setBackground(new Background(myBI));
-        emptyPanel.setVisible(false);
+      if (summary.wheel() != null) {
+        competitionWheelImage.setImage(summary.wheel());
       }
 
-    });
+      if (competitionType.equals(CompetitionType.ISCORED)) {
+        durationLabel.setText(Messages.get("widgets.widget_competition_summary.iscored_subscription"));
+        tableNameLabel.setText(Messages.get("widgets.widget_competition_summary.top_scores"));
+      }
+      else if (competitionType.equals(CompetitionType.MANIA)) {
+        durationLabel.setText("");
+        tableNameLabel.setText(Messages.get("widgets.widget_competition_summary.top5_scores"));
+      }
+    }
+    loadingPane.setVisible(false);
+
+    topBox.setVisible(true);
+    if (summary.background() != null) {
+      BackgroundImage myBI = new BackgroundImage(summary.background(),
+          BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT, BackgroundPosition.DEFAULT,
+          BackgroundSize.DEFAULT);
+      topBox.setBackground(new Background(myBI));
+      emptyPanel.setVisible(false);
+    }
   }
 
   public void setFontSize(int size) {

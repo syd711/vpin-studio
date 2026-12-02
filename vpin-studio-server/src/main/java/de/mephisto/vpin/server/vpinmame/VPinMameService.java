@@ -119,6 +119,16 @@ public class VPinMameService implements InitializingBean {
   }
 
 
+  /**
+   * The raw registry values of the given ROM key, empty when the key does not exist.
+   * Unlike {@link #getOptions(String)} there is no fallback to the default key.
+   */
+  @NonNull
+  public Map<String, Object> getRegistryValues(@NonNull String rom) {
+    Map<String, Object> values = systemService.getCurrentUserValues(MAME_REG_FOLDER_KEY + rom);
+    return values != null ? values : Collections.emptyMap();
+  }
+
   @NonNull
   public VPinMameOptions getOptions(@NonNull String rom) {
     VPinMameOptions options = new VPinMameOptions();
@@ -270,6 +280,14 @@ public class VPinMameService implements InitializingBean {
   /**
    * @return true if the file is gone afterwards, also if there was none, e.g. deleted with a table of the same folder before
    */
+  /**
+   * @return the ROM file the table uses: next to the table, or in the shared roms folder of VPinMAME
+   */
+  @Nullable
+  public File getRomFile(@NonNull Game game) {
+    return folderLookupService.getRomFile(game);
+  }
+
   public boolean deleteRom(@NonNull Game game) {
     return SystemUtil.deleteFileOrFolder(folderLookupService.getRomFile(game));
   }

@@ -21,9 +21,10 @@ public class FunctionsAndOperatorsTest {
     result = evalctxt.evaluateNumber("y*5");
     assertEquals(60, result.intValue());
 
-    // inline assignment works too
-    result = evalctxt.evaluateNumber("4 + (x=3) + x");
-    assertEquals(10, result.intValue());
+    // a nested = is a comparison in VBScript, not an assignment
+    evalctxt.setVarValue("x", 3);
+    assertEquals("4True", evalctxt.evaluateString("4 & (x = 3)"));
+    assertEquals(3, evalctxt.<BigDecimal>getVarValue("x").intValue());
   }
 
   @Test

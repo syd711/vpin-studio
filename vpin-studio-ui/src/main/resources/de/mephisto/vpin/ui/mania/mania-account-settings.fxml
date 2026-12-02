@@ -16,70 +16,70 @@
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.mania.ManiaAccountSettingsController">
    <center>
-      <ScrollPane hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
-            <VBox>
+            <VBox spacing="14.0" prefWidth="850.0">
                <children>
-                  <Label styleClass="preference-title" text="%mania.mania_account_settings.cabinet_settings" textFill="WHITE" />
-                  <VBox fx:id="preferencesPanel">
+                  <Label styleClass="preference-title" text="%mania.mania_account_settings.cabinet_settings" />
+                  <VBox spacing="14.0" fx:id="preferencesPanel" styleClass="pref-page">
                      <VBox.margin>
                         <Insets bottom="6.0" />
                      </VBox.margin>
                      <children>
-                        <Label layoutX="10.0" layoutY="64.0" styleClass="preference-subtitle" text="%mania.mania_account_settings.cabinet_data" />
-                        <Label styleClass="preference-description" text="%mania.mania_account_settings.meta_information_about_your_registered_cabinet" textFill="WHITE">
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </Label>
-                        <GridPane>
-                          <columnConstraints>
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="319.199951171875" minWidth="10.0" prefWidth="110.4" />
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="538.4" minWidth="10.0" prefWidth="383.99992065429694" />
-                              <ColumnConstraints hgrow="SOMETIMES" maxWidth="538.4" minWidth="10.0" prefWidth="153.60007934570308" />
-                          </columnConstraints>
-                          <rowConstraints>
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                          </rowConstraints>
+                        <VBox spacing="6.0" styleClass="sm-tile">
                            <children>
-                              <Label styleClass="default-text" text="%mania.mania_account_settings.cabinet_uuid" />
-                              <HBox alignment="CENTER_LEFT" spacing="12.0" GridPane.columnIndex="2">
+                              <Label styleClass="preference-subtitle" text="%mania.mania_account_settings.cabinet_data" />
+                              <Label styleClass="preference-description" text="%mania.mania_account_settings.meta_information_about_your_registered_cabinet" />
+                              <GridPane>
+                                <columnConstraints>
+                                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="319.199951171875" minWidth="10.0" prefWidth="110.4" />
+                                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="538.4" minWidth="10.0" prefWidth="383.99992065429694" />
+                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="538.4" minWidth="10.0" prefWidth="153.60007934570308" />
+                                </columnConstraints>
+                                <rowConstraints>
+                                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                                </rowConstraints>
                                  <children>
-                                    <Button mnemonicParsing="false" onAction="#onIdCopy">
-                                       <graphic>
-                                          <FontIcon iconColor="WHITE" iconLiteral="mdi2c-content-copy" iconSize="18" />
-                                       </graphic>
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <tooltip>
-                                          <Tooltip text="%mania.mania_account_settings.copy_vps_table_version_url" />
-                                       </tooltip>
-                                    </Button>
+                                    <Label styleClass="sm-text" text="%mania.mania_account_settings.cabinet_uuid" />
+                                    <HBox alignment="CENTER_LEFT" spacing="12.0" GridPane.columnIndex="2">
+                                       <children>
+                                          <Button mnemonicParsing="false" onAction="#onIdCopy" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-copy" iconSize="18" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%mania.mania_account_settings.copy_vps_table_version_url" />
+                                             </tooltip>
+                                          </Button>
+                                       </children>
+                                    </HBox>
+                                    <Label fx:id="idLabel" styleClass="sm-text" text="-id-" GridPane.columnIndex="1" />
                                  </children>
-                              </HBox>
-                              <Label fx:id="idLabel" styleClass="default-text" text="-id-" GridPane.columnIndex="1" />
+                                 <VBox.margin>
+                                    <Insets top="12.0" />
+                                 </VBox.margin>
+                              </GridPane>
                            </children>
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </GridPane>
-                        <Label layoutX="10.0" layoutY="10.0" styleClass="preference-subtitle" text="%mania.mania_account_settings.cabinet_deletion" />
-                        <Label layoutX="10.0" layoutY="213.0" styleClass="preference-description" text="%mania.mania_account_settings.this_will_delete_your_all_you_cabinet_data" textFill="WHITE">
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="49.0" styleClass="preference-description" text="%mania.mania_account_settings.on_vpin_mania_net" textFill="WHITE" />
-                        <Button mnemonicParsing="false" onAction="#onAccountDelete" styleClass="error-title" text="%mania.mania_account_settings.delete_cabinet" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </Button>
+                           <padding>
+                              <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                           </padding>
+                        </VBox>
+                        <VBox spacing="6.0" styleClass="sm-tile">
+                           <children>
+                              <Label styleClass="preference-subtitle" text="%mania.mania_account_settings.cabinet_deletion" />
+                              <Label styleClass="preference-description" text="%mania.mania_account_settings.this_will_delete_your_all_you_cabinet_data" />
+                              <Label styleClass="preference-description" text="%mania.mania_account_settings.on_vpin_mania_net" />
+                              <Button mnemonicParsing="false" onAction="#onAccountDelete" styleClass="sm-danger-button" text="%mania.mania_account_settings.delete_cabinet">
+                                 <VBox.margin>
+                                    <Insets top="12.0" />
+                                 </VBox.margin>
+                              </Button>
+                           </children>
+                           <padding>
+                              <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                           </padding>
+                        </VBox>
                      </children>
                   </VBox>
                </children>

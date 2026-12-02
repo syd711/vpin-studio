@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import de.mephisto.vpin.ui.util.FlowToolbar?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.CheckBox?>
@@ -11,249 +12,150 @@
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.SplitMenuButton?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="base-component" stylesheets="@../stylesheet.css" BorderPane.alignment="CENTER" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarVpsController">
-    <center>
-      <BorderPane BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
-         <center>
-            <ScrollPane hbarPolicy="NEVER">
-               <content>
-                  <VBox>
+<!-- tables sidebar collapsible, see UI-STYLEGUIDE.md "Tables sidebar panels"; the download sections in dataRoot are tables/vps/VpsSection -->
+<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="accordion-container" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarVpsController">
+   <top>
+      <VBox BorderPane.alignment="CENTER">
+         <children>
+            <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent">
+               <SplitMenuButton fx:id="autoFillBtn" mnemonicParsing="false" onAction="#onAutoMatch" styleClass="sm-button" text="%tables.table_data.auto_match">
+                  <items>
+                     <MenuItem mnemonicParsing="false" onAction="#onAutoMatchAll" text="%tables.table_data.auto_match_all">
+                        <graphic>
+                           <FontIcon iconLiteral="mdi2a-auto-fix" iconSize="16" styleClass="ctx-icon" />
+                        </graphic>
+                     </MenuItem>
+                  </items>
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2a-auto-fix" iconSize="18" styleClass="c-icon-white" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%tables.table_data.tries_to_resolve_the_matching_vps_table_and" />
+                  </tooltip>
+               </SplitMenuButton>
+               <Button fx:id="vpsLinkResetBtn" mnemonicParsing="false" onAction="#onVpsLinkReset" styleClass="sm-button, sm-button-icon">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2l-link-variant-off" iconSize="18" styleClass="c-icon-white" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%tables.table_data.resets_the_assigned_vps_table_mapping" />
+                  </tooltip>
+               </Button>
+               <!-- graphic set by the controller -->
+               <Button fx:id="vpsResetUpdatesBtn" mnemonicParsing="false" onAction="#onVpsReset" styleClass="sm-button, sm-button-icon">
+                  <tooltip>
+                     <Tooltip text="%tables.tables_sidebar_vps.reset_vps_updates_indicators_in_the_overview_for" />
+                  </tooltip>
+               </Button>
+               <Separator orientation="VERTICAL" />
+               <Button mnemonicParsing="false" onAction="#onUpdate" styleClass="sm-button, sm-button-icon">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2u-update" iconSize="18" styleClass="c-icon-white" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%tables.tables_sidebar_vps.download_the_latest_vps_database_the_database_is" />
+                  </tooltip>
+               </Button>
+            </FlowToolbar>
+            <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent">
+               <CheckBox fx:id="filterCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.tables_sidebar_vps.filter_existing_assets" />
+               <CheckBox fx:id="autoApplyCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_data.auto_apply_data" />
+            </FlowToolbar>
+         </children>
+      </VBox>
+   </top>
+   <center>
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="TOP_LEFT">
+         <content>
+            <VBox styleClass="sidebar-body">
+               <children>
+                  <VBox fx:id="errorBox" styleClass="sm-alert">
                      <children>
-                        <VBox fx:id="detailsBox">
+                        <HBox spacing="12.0">
                            <children>
-                              <Label text="%tables.tables_sidebar_vps.sheet_data" textFill="WHITE">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <GridPane>
-                                <columnConstraints>
-                                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="281.2000732421875" minWidth="10.0" prefWidth="100.0" />
-                                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="458.7999496459961" minWidth="10.0" prefWidth="438.0000305175781" />
-                                </columnConstraints>
-                                <rowConstraints>
-                                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                </rowConstraints>
+                              <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
                                  <children>
-                                    <Label text="%tables.tables_sidebar_vps.last_updated" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="15.0" text="%tables.tables_sidebar_vps.entries" textFill="WHITE" GridPane.rowIndex="1">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label fx:id="updateDateLabel" layoutX="10.0" layoutY="15.0" text="-" textFill="WHITE" GridPane.columnIndex="1">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label fx:id="entriesLabel" layoutX="143.0" layoutY="15.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
+                                    <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
                                  </children>
-                                 <VBox.margin>
-                                    <Insets bottom="12.0" />
-                                 </VBox.margin>
-                              </GridPane>
-                              <Label layoutX="10.0" layoutY="10.0" text="%pref.restore_backup.table_data" textFill="WHITE">
-                                 <font>
-                                    <Font name="System Bold" size="14.0" />
-                                 </font>
-                              </Label>
-                              <GridPane>
-                                <columnConstraints>
-                                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="282.199951171875" minWidth="10.0" prefWidth="100.0" />
-                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="446.2000732421875" minWidth="10.0" prefWidth="440.0" />
-                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="459.1999755859375" minWidth="1.6000488281249545" prefWidth="8.000073242187455" />
-                                </columnConstraints>
-                                <rowConstraints>
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="134.0" valignment="TOP" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" valignment="CENTER" vgrow="SOMETIMES" />
-                                </rowConstraints>
-                                 <VBox.margin>
-                                    <Insets top="6.0" />
-                                 </VBox.margin>
+                              </StackPane>
+                              <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                                  <children>
-                                    <Label text="%backglass.directb2s_sidebar.name" textFill="WHITE" GridPane.rowIndex="1">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="15.0" text="%tables.tables_sidebar_vps.ipdb_url" textFill="WHITE" GridPane.rowIndex="2">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="49.0" text="%backups.backups_sidebar.manufacturer" textFill="WHITE" GridPane.rowIndex="3">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="116.0" text="%tables.tables_sidebar_vps.players" textFill="WHITE" GridPane.rowIndex="5">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="150.0" text="%tables.tables_sidebar_vps.updated" textFill="WHITE" GridPane.rowIndex="6">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="116.0" text="%tables.tables_sidebar_vps.year" textFill="WHITE" GridPane.rowIndex="4">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label fx:id="manufacturerLabel" layoutX="139.0" layoutY="15.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label fx:id="yearLabel" layoutX="139.0" layoutY="116.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="4">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label fx:id="playersLabel" layoutX="139.0" layoutY="150.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="5">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Label fx:id="updatedLabel" layoutX="139.0" layoutY="184.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="6">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <Hyperlink fx:id="ipdbLink" onAction="#onIpdbLink" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                    <HBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                    <Label fx:id="errorTitle" maxWidth="1.7976931348623157E308" styleClass="sm-alert-title" wrapText="true" />
+                                    <Label fx:id="errorText" maxWidth="1.7976931348623157E308" styleClass="sm-alert-text" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <HBox alignment="TOP_RIGHT" spacing="6.0">
+                                 <children>
+                                    <Button mnemonicParsing="false" onAction="#onDismiss" styleClass="sm-alert-close">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2c-close" iconSize="16" styleClass="c-icon-error-text" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%backglass.directb2s_admin.dismiss" />
+                                       </tooltip>
+                                    </Button>
+                                 </children>
+                              </HBox>
+                           </children>
+                        </HBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </VBox>
+                  <VBox fx:id="detailsBox" spacing="14.0">
+                     <children>
+                        <!-- matched VPS table -->
+                        <VBox styleClass="sidebar-section">
+                           <children>
+                              <Label styleClass="sm-caption" text="%pref.restore_backup.table_data" />
+                              <GridPane styleClass="sm-fact-grid">
+                                 <columnConstraints>
+                                    <ColumnConstraints minWidth="130.0" prefWidth="130.0" />
+                                    <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                                 </columnConstraints>
+                                 <children>
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.name" />
+                                    <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
                                        <children>
-                                          <TextField fx:id="nameField" alignment="BASELINE_LEFT" prefHeight="30.0" prefWidth="392.0" promptText="%cards.instructions_card.enter_table_name">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </TextField>
-                                          <Button fx:id="openTableLinkBtn" mnemonicParsing="false" onAction="#onOpen" styleClass="link-component">
+                                          <TextField fx:id="nameField" maxWidth="1.7976931348623157E308" promptText="%cards.instructions_card.enter_table_name" HBox.hgrow="ALWAYS" />
+                                          <Button fx:id="openTableLinkBtn" mnemonicParsing="false" onAction="#onOpen" styleClass="sm-button, sm-button-icon, link-component">
                                              <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2l-link" iconSize="18" />
+                                                <FontIcon iconLiteral="mdi2l-link" iconSize="16" styleClass="c-icon-white" />
                                              </graphic>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <HBox.margin>
-                                                <Insets />
-                                             </HBox.margin>
                                           </Button>
                                        </children>
                                     </HBox>
-                                    <Label layoutX="10.0" layoutY="168.0" text="%tables.table_data.table_version" textFill="WHITE" GridPane.rowIndex="7">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                       <padding>
-                                          <Insets top="3.0" />
-                                       </padding>
-                                    </Label>
-                                    <HBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="7">
-                                       <children>
-                                          <ComboBox fx:id="tableVersionsCombo" prefWidth="487.0" />
-                                          <VBox spacing="3.0">
-                                             <HBox.margin>
-                                                <Insets />
-                                             </HBox.margin>
-                                             <children>
-                                                <Button fx:id="openTableVersionBtn" mnemonicParsing="false" onAction="#onTableOpen" styleClass="link-component">
-                                                   <graphic>
-                                                      <FontIcon iconColor="WHITE" iconLiteral="mdi2l-link" iconSize="18" />
-                                                   </graphic>
-                                                   <font>
-                                                      <Font size="14.0" />
-                                                   </font>
-                                                   <tooltip>
-                                                      <Tooltip text="%pref.overlay.download_table" />
-                                                   </tooltip>
-                                                </Button>
-                                                <Button fx:id="copyTableVersionBtn" mnemonicParsing="false" onAction="#onCopyTableVersion">
-                                                   <graphic>
-                                                      <FontIcon iconColor="WHITE" iconLiteral="mdi2c-content-copy" iconSize="18" />
-                                                   </graphic>
-                                                   <font>
-                                                      <Font size="14.0" />
-                                                   </font>
-                                                   <tooltip>
-                                                      <Tooltip text="%mania.mania_account_settings.copy_vps_table_version_url" />
-                                                   </tooltip>
-                                                </Button>
-                                             </children>
-                                          </VBox>
-                                       </children>
-                                    </HBox>
-                                    <Label alignment="CENTER_RIGHT" contentDisplay="RIGHT" textAlignment="JUSTIFY" textFill="WHITE" GridPane.columnIndex="1" GridPane.halignment="RIGHT" GridPane.rowIndex="1">
+                                    <Label styleClass="sm-hint" text="%backups.backups_sidebar.manufacturer" GridPane.rowIndex="1" />
+                                    <Label fx:id="manufacturerLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_vps.year" GridPane.rowIndex="2" />
+                                    <Label fx:id="yearLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_vps.players" GridPane.rowIndex="3" />
+                                    <Label fx:id="playersLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_vps.updated" GridPane.rowIndex="4" />
+                                    <Label fx:id="updatedLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_vps.ipdb_url" GridPane.rowIndex="5" />
+                                    <Hyperlink fx:id="ipdbLink" onAction="#onIpdbLink" styleClass="sm-link" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5">
                                        <graphic>
-                                          <FontIcon iconLiteral="mdi2d-database-search-outline" iconSize="18" />
+                                          <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="14" styleClass="c-icon-link" />
                                        </graphic>
-                                       <GridPane.margin>
-                                          <Insets right="60.0" />
-                                       </GridPane.margin>
-                                    </Label>
-                                    <Label layoutX="10.0" layoutY="168.0" text="%tables.tables_sidebar_vps.authors" textFill="WHITE" GridPane.rowIndex="8">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <HBox alignment="CENTER_LEFT" GridPane.columnIndex="1" GridPane.rowIndex="8">
+                                    </Hyperlink>
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_vps.updates" GridPane.rowIndex="6" />
+                                    <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="1" GridPane.rowIndex="6">
                                        <children>
-                                          <Label fx:id="versionAuthorsLabel" text="-" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </Label>
-                                       </children>
-                                    </HBox>
-                                    <Label layoutX="10.0" layoutY="45.0" text="%tables.tables_sidebar_vps.updates" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </Label>
-                                    <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
-                                       <children>
-                                          <CheckBox fx:id="updatesCheckbox" mnemonicParsing="false" text="%tables.tables_sidebar_vps.ignore_vps_updates" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
+                                          <CheckBox fx:id="updatesCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.tables_sidebar_vps.ignore_vps_updates" />
                                           <Label>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
                                              <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
                                              </graphic>
                                              <tooltip>
                                                 <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_vps.if_checked_no_updates_indicators_will_be_shown" wrapText="true" />
@@ -264,127 +166,89 @@
                                  </children>
                               </GridPane>
                            </children>
-                           <VBox.margin>
-                              <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                           </VBox.margin>
                         </VBox>
-                        <VBox fx:id="dataRoot" prefHeight="200.0" prefWidth="100.0">
-                           <VBox.margin>
-                              <Insets bottom="12.0" left="12.0" right="12.0" />
-                           </VBox.margin>
-                        </VBox>
-                        <VBox fx:id="multiSelectionPane">
+
+                        <!-- matched table version -->
+                        <VBox styleClass="sidebar-section">
                            <children>
-                              <Label styleClass="default-headline" text="%tables.tables_sidebar_highscores.multiple_tables_are_selected" />
-                              <Label layoutX="10.0" layoutY="10.0" styleClass="default-text" text="%tables.tables_sidebar_highscores.only_supported_actions_are_enabled_for_bulk_operations" wrapText="true" />
+                              <Label styleClass="sm-caption" text="%tables.table_data.table_version" />
+                              <GridPane styleClass="sm-fact-grid">
+                                 <columnConstraints>
+                                    <ColumnConstraints minWidth="130.0" prefWidth="130.0" />
+                                    <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                                 </columnConstraints>
+                                 <children>
+                                    <Label styleClass="sm-hint" text="%tables.table_data.table_version" />
+                                    <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
+                                       <children>
+                                          <ComboBox fx:id="tableVersionsCombo" maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS" />
+                                          <Button fx:id="openTableVersionBtn" mnemonicParsing="false" onAction="#onTableOpen" styleClass="sm-button, sm-button-icon, link-component">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2l-link" iconSize="16" styleClass="c-icon-white" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%pref.overlay.download_table" />
+                                             </tooltip>
+                                          </Button>
+                                          <Button fx:id="copyTableVersionBtn" mnemonicParsing="false" onAction="#onCopyTableVersion" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2c-content-copy" iconSize="16" styleClass="c-icon-white" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%mania.mania_account_settings.copy_vps_table_version_url" />
+                                             </tooltip>
+                                          </Button>
+                                       </children>
+                                    </HBox>
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_vps.authors" GridPane.rowIndex="1" GridPane.valignment="TOP" />
+                                    <Label fx:id="versionAuthorsLabel" maxWidth="1.7976931348623157E308" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                 </children>
+                              </GridPane>
                            </children>
-                           <VBox.margin>
-                              <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                           </VBox.margin>
                         </VBox>
                      </children>
                   </VBox>
-               </content>
-            </ScrollPane>
-         </center>
-         <top>
-            <VBox fx:id="errorBox" styleClass="error-container" BorderPane.alignment="CENTER">
-               <children>
-                  <BorderPane>
-                     <left>
-                        <Label fx:id="errorTitle" nodeOrientation="LEFT_TO_RIGHT" styleClass="error-title" text="%competitions.discord_competition_edit.label" wrapText="true" BorderPane.alignment="CENTER" />
-                     </left>
-                     <right>
-                        <Hyperlink onAction="#onDismiss" text="%backglass.directb2s_admin.dismiss" BorderPane.alignment="CENTER" />
-                     </right>
-                  </BorderPane>
-                  <Label fx:id="errorText" layoutX="22.0" layoutY="22.0" styleClass="error-message" text="%competitions.discord_competition_edit.label" wrapText="true" />
+
+                  <!-- VPS download sections (VpsSection), added by the controller -->
+                  <VBox fx:id="dataRoot" prefHeight="200.0" prefWidth="100.0" />
+
+                  <VBox fx:id="multiSelectionPane">
+                     <children>
+                        <HBox alignment="TOP_LEFT" styleClass="sm-empty-state">
+                           <children>
+                              <FontIcon iconLiteral="mdi2c-checkbox-multiple-marked-outline" iconSize="18" styleClass="c-icon-muted" />
+                              <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <Label maxWidth="1.7976931348623157E308" styleClass="sm-text-bold" text="%tables.tables_sidebar_highscores.multiple_tables_are_selected" wrapText="true" />
+                                    <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.tables_sidebar_highscores.only_supported_actions_are_enabled_for_bulk_operations" wrapText="true" />
+                                 </children>
+                              </VBox>
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+
+                  <!-- VPS database state -->
+                  <VBox fx:id="sheetDataBox" styleClass="sidebar-section">
+                     <children>
+                        <Label styleClass="sm-caption" text="%tables.tables_sidebar_vps.sheet_data" />
+                        <GridPane styleClass="sm-fact-grid">
+                           <columnConstraints>
+                              <ColumnConstraints minWidth="130.0" prefWidth="130.0" />
+                              <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                           </columnConstraints>
+                           <children>
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_vps.last_updated" />
+                              <Label fx:id="updateDateLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
+                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_vps.entries" GridPane.rowIndex="1" />
+                              <Label fx:id="entriesLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                           </children>
+                        </GridPane>
+                     </children>
+                  </VBox>
                </children>
             </VBox>
-         </top>
-      </BorderPane>
-    </center>
-   <padding>
-      <Insets left="1.0" right="1.0" />
-   </padding>
-   <top>
-      <VBox BorderPane.alignment="CENTER">
-         <children>
-            <ToolBar>
-              <items>
-                <Button mnemonicParsing="false" onAction="#onUpdate">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2u-update" iconSize="18" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%tables.tables_sidebar_vps.download_the_latest_vps_database_the_database_is" />
-                     </tooltip>
-                  </Button>
-                  <Separator orientation="VERTICAL" />
-                  <Button fx:id="vpsLinkResetBtn" mnemonicParsing="false" onAction="#onVpsLinkReset" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2l-link-variant-off" iconSize="18" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%tables.table_data.resets_the_assigned_vps_table_mapping" />
-                     </tooltip>
-                  </Button>
-                  <Button fx:id="vpsResetUpdatesBtn" mnemonicParsing="false" onAction="#onVpsReset" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <tooltip>
-                        <Tooltip text="%tables.tables_sidebar_vps.reset_vps_updates_indicators_in_the_overview_for" />
-                     </tooltip>
-                  </Button>
-                  <SplitMenuButton fx:id="autoFillBtn" mnemonicParsing="false" onAction="#onAutoMatch" text="%tables.table_data.auto_match" textFill="WHITE">
-                     <items>
-                        <MenuItem mnemonicParsing="false" onAction="#onAutoMatchAll" text="%tables.table_data.auto_match_all">
-                           <graphic>
-                              <FontIcon fill="WHITE" iconColor="WHITE" iconLiteral="mdi2a-auto-fix">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </FontIcon>
-                           </graphic>
-                        </MenuItem>
-                     </items>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2a-auto-fix" iconSize="18" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%tables.table_data.tries_to_resolve_the_matching_vps_table_and" />
-                     </tooltip>
-                  </SplitMenuButton>
-              </items>
-            </ToolBar>
-            <ToolBar>
-               <items>
-                  <CheckBox fx:id="filterCheckbox" mnemonicParsing="false" text="%tables.tables_sidebar_vps.filter_existing_assets" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </CheckBox>
-                  <CheckBox fx:id="autoApplyCheckbox" mnemonicParsing="false" text="%tables.table_data.auto_apply_data" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <padding>
-                        <Insets left="6.0" />
-                     </padding>
-                  </CheckBox>
-               </items>
-            </ToolBar>
-         </children>
-      </VBox>
-   </top>
+         </content>
+      </ScrollPane>
+   </center>
 </BorderPane>

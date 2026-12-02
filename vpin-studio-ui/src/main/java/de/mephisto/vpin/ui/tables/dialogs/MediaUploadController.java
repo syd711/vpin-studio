@@ -63,6 +63,12 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
   private Node tableInfo;
 
   @FXML
+  private Node selectionInfo;
+
+  @FXML
+  private Label summaryLabel;
+
+  @FXML
   TableColumn<MediaUploadArchiveItem, MediaUploadArchiveItem> columnSelection;
 
   @FXML
@@ -272,8 +278,10 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
   }
 
   private void refreshAfterSelection() {
-    boolean b = tableView.getItems().stream().anyMatch(MediaUploadArchiveItem::isSelected);
-    uploadBtn.setDisable(!b);
+    long selected = tableView.getItems().stream().filter(MediaUploadArchiveItem::isSelected).count();
+    int total = tableView.getItems().size();
+    uploadBtn.setDisable(selected == 0);
+    summaryLabel.setText(total == 0 ? "" : Messages.get("tables.table_import.summary", selected, total));
   }
 
   @Override
@@ -304,9 +312,12 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
       this.tableFileLabel.setText(this.game.getGameFilePath());
     }
 
+    this.selectionInfo.setVisible(filterMode != null);
     if (filterMode != null) {
       this.uploadBtn.setText(Messages.get("tables.media_upload.apply_selection"));
       this.tableInfo.setVisible(false);
+      // no table info tile in selection mode, the list gets its space
+      this.tableView.setPrefHeight(470);
       this.stage.setTitle(Messages.get("dialog.asset_selector"));
     }
 
@@ -325,6 +336,8 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
     uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
 
     this.tableInfo.managedProperty().bindBidirectional(tableInfo.visibleProperty());
+    this.selectionInfo.managedProperty().bindBidirectional(selectionInfo.visibleProperty());
+    this.selectionInfo.setVisible(false);
 
     this.result = false;
     this.selection = null;
@@ -340,7 +353,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
       CheckBox columnCheckbox = new CheckBox();
       columnCheckbox.setUserData(value);
       columnCheckbox.setSelected(model.isSelected());
-      columnCheckbox.getStyleClass().add("default-text");
+      columnCheckbox.getStyleClass().add("sm-text");
       columnCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
         @Override
         public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
@@ -365,7 +378,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
 
     BaseLoadingColumn.configureColumn(columnFilename, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setTooltip(new Tooltip(model.getName()));
       if (model.isFolder()) {
         label.setGraphic(WidgetFactory.createIcon("mdi2f-folder-multiple-outline"));
@@ -378,7 +391,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
 
     BaseLoadingColumn.configureColumn(columnTarget, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setText(model.getTargetDisplayName());
       label.setTooltip(new Tooltip(model.getTargetDisplayName()));
       return label;
@@ -386,12 +399,12 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
 
     BaseLoadingColumn.configureColumn(columnAssetType, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setText(model.getAssetType().toString());
 
       if (model.getAssetType().equals(AssetType.ROM.toString())) {
         HBox hBox = new HBox(3);
-        hBox.setAlignment(Pos.CENTER);
+        hBox.setAlignment(Pos.CENTER_LEFT);
         hBox.getChildren().add(label);
         Tooltip tt = new Tooltip(Messages.get("dialog.check_manually_if_rom_file"));
         FontIcon icon = WidgetFactory.createIcon("mdi2h-help-circle-outline");
@@ -414,8 +427,8 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
         return imageView;
       }
 
-      Label label = new Label("-");
-      label.getStyleClass().add("default-text");
+      Label label = new Label("–");
+      label.getStyleClass().add("sm-hint");
       return label;
     }, this, true);
 
@@ -425,6 +438,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
       public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
         tableView.getItems().forEach(m -> m.setSelected(newValue));
         tableView.refresh();
+        refreshAfterSelection();
       }
     });
 

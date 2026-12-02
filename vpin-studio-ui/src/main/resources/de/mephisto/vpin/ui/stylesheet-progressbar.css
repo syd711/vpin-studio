@@ -1,0 +1,60 @@
+/* progress bars: dark inset track like the text inputs, flat selection-blue bar */
+.progress-bar > .track {
+    -fx-background-color: -c-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 4;
+    -fx-padding: 0;
+}
+
+.progress-bar > .bar {
+    -fx-background-color: -c-info;
+    -fx-background-insets: 2;
+    -fx-background-radius: 3;
+    -fx-padding: 0.4em;
+}
+
+.progress-bar:disabled {
+    -fx-opacity: 0.6;
+}
+
+/* flat rounded bar of a statistics row (Table Statistics): -c-inset track, the bar color is set inline from ThemeColors */
+.sm-bar-track {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+}
+
+.sm-bar {
+    -fx-background-radius: 4;
+}
+
+/* Loading overlay (overlay-wait.fxml): thin accent arc turning on a grey ring, bold title, optional "x of y" line */
+.sm-loading-track {
+    -fx-fill: transparent;
+    -fx-stroke: -c-selected;
+    -fx-stroke-width: 3;
+}
+
+.sm-loading-arc {
+    -fx-fill: transparent;
+    -fx-stroke: -c-warn;
+    -fx-stroke-width: 3;
+    -fx-stroke-line-cap: round;
+}
+
+.sm-loading-title {
+    -fx-text-fill: -c-white;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.sm-loading-progress {
+    -fx-text-fill: -c-subtle;
+    -fx-font-size: 12px;
+}
+
+.sm-loading-hint {
+    -fx-text-fill: -c-muted;
+    -fx-font-size: 12px;
+}

@@ -14,6 +14,7 @@ import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.*;
 import de.mephisto.vpin.server.mame.MameService;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.server.playlists.Playlist;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -129,6 +130,7 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   public void saveTableDetails(int id, TableDetails tableDetails) {
     TableDetails newTableDetails = getFrontendConnector().saveTableDetails(id, tableDetails);
     gameLifecycleService.notifyGameDataChanged(id, tableDetails, newTableDetails);
+    writeTableInfoFile(id, newTableDetails != null ? newTableDetails : tableDetails);
   }
 
   public void updateTableFileUpdated(int id) {
@@ -137,6 +139,38 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
   public void vpsLink(int gameId, String extTableId, String extTableVersionId) {
     getFrontendConnector().vpsLink(gameId, extTableId, extTableVersionId);
+    writeTableInfoFile(gameId, null);
+  }
+
+  /**
+   * Creates or updates the information file (see {@link VpxTableInfoFile}) of a table of a VPX 10.8.1+ emulator from
+   * its table details and VPS id, so that it is in sync with the frontend entry.
+   *
+   * @param tableDetails the current table details, null to read them from the frontend
+   */
+  public void writeTableInfoFile(int gameId, @Nullable TableDetails tableDetails) {
+    try {
+      Game game = getOriginalGame(gameId);
+      if (game == null || !game.isVpxGame() || !game.getEmulator().isPerTableFileStructureSupported()) {
+        return;
+      }
+      File tableFile = game.getGameFile();
+      if (tableFile == null || !tableFile.isFile()) {
+        return;
+      }
+      if (tableDetails == null) {
+        tableDetails = getTableDetails(gameId);
+        if (tableDetails == null) {
+          return;
+        }
+      }
+      GameDetails gameDetails = gameDetailsRepositoryService.findByPupId(gameId);
+      String vpsId = gameDetails != null && !StringUtils.isEmpty(gameDetails.getExtTableId()) ? gameDetails.getExtTableId() : game.getExtTableId();
+      VpxTableInfoFile.write(tableFile, game.getEmulator().getGamesFolder(), tableDetails, vpsId);
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to write the table information file of game {}: {}", gameId, e.getMessage(), e);
+    }
   }
 
   //--------------------------
@@ -190,8 +224,17 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
    */
   public Game getGameByBaseFilename(int emulatorId, String filename) {
     GameEmulator emu = emulatorService.getGameEmulator(emulatorId);
-    String gameFilename = filename + "." + emu.getGameExt();
-    return getGameByFilename(emulatorId, gameFilename);
+    if (emu == null) {
+      return null;
+    }
+    // the frontend may define several extensions, e.g. "vpx,bat"
+    for (String ext : emu.getGameExtensions()) {
+      Game game = getGameByFilename(emulatorId, filename + "." + ext);
+      if (game != null) {
+        return game;
+      }
+    }
+    return null;
   }
 
   public List<Game> getGamesByEmulator(int emulatorId) {
@@ -465,7 +508,37 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
       tableDetails.setRomName(baseName);
     }
 
+    if (gameEmulator.isVpxEmulator()) {
+      applyTableInfoFile(file, tableDetails);
+    }
+
     return importGame(tableDetails);
+  }
+
+  /**
+   * Tables in the VPX 10.8.1 file layout may come with an information file (see {@link VpxTableInfoFile}), its values
+   * are used for the new frontend entry. The VPS id is linked by the callers once the game is scanned.
+   */
+  private void applyTableInfoFile(@NonNull File file, @NonNull TableDetails tableDetails) {
+    VpxTableInfoFile info = VpxTableInfoFile.read(file);
+    if (info == null) {
+      return;
+    }
+    if (!StringUtils.isEmpty(info.getTitle())) {
+      tableDetails.setGameDisplayName(info.getTitle());
+    }
+    if (!StringUtils.isEmpty(info.getManufacturer())) {
+      tableDetails.setManufacturer(info.getManufacturer());
+    }
+    if (info.getYear() != null) {
+      tableDetails.setGameYear(info.getYear());
+    }
+    if (!info.getAuthors().isEmpty()) {
+      tableDetails.setAuthor(String.join(", ", info.getAuthors()));
+    }
+    if (!StringUtils.isEmpty(info.getIpdbId())) {
+      tableDetails.setIPDBNum(info.getIpdbId());
+    }
   }
 
   public int importGame(@NonNull TableDetails tableDetails) {

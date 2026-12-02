@@ -1,15 +1,21 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.server.textedit.TextFileContent;
 import de.mephisto.vpin.commons.POV;
+import de.mephisto.vpin.commons.utils.FileVersion;
 import de.mephisto.vpin.commons.utils.VPXKeyManager;
 import de.mephisto.vpin.commons.utils.WinRegistry;
 import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.configuration2.Configuration;
 import org.apache.commons.configuration2.INIConfiguration;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -65,6 +71,22 @@ public class VPXService implements InitializingBean {
       }
     }
     return false;
+  }
+
+  /**
+   * @return the VPinballX.ini the given VPX emulator uses (it depends on its version and folder), the default ini if
+   * the emulator has none (yet) or on other platforms than Windows
+   */
+  public File getVPXFile(@Nullable GameEmulator emulator) {
+    if (emulator != null && emulator.isVpxEmulator() && OSUtil.isWindows()) {
+      String appData = System.getenv("APPDATA");
+      File appDataFolder = appData != null ? new File(appData) : new File(System.getProperty("user.home"), "AppData/Roaming");
+      File ini = VpxIni.find(appDataFolder, emulator.getInstallationFolder(), emulator.getEmulatorVersion());
+      if (ini != null) {
+        return ini;
+      }
+    }
+    return getVPXFile();
   }
 
   public File getVPXFile() {
@@ -280,24 +302,55 @@ public class VPXService implements InitializingBean {
 
   public boolean play(@Nullable Game game, @Nullable String altExe, @Nullable String option) {
     if (game != null) {
-      return vpxCommandLineService.execute(game, altExe, launchParameters(option, OSUtil.isWindows()));
+      boolean windows = OSUtil.isWindows();
+      String version = windows ? getLaunchExeVersion(game, altExe) : null;
+      boolean minimized = windows && !EmulatorVersion.isVpxPerTableFileLayoutSupported(version);
+      boolean primarySupported = windows && !EmulatorVersion.isVpx109CommandLine(version);
+      return vpxCommandLineService.execute(game, altExe, launchParameters(option, windows, minimized, primarySupported));
     }
     return false;
   }
 
   /**
+   * @return the file version of the executable the game is launched with, the version of the emulator if it can't be read
+   */
+  @Nullable
+  private String getLaunchExeVersion(@NonNull Game game, @Nullable String altExe) {
+    File exe = vpxCommandLineService.getLaunchExe(game, altExe);
+    if (exe != null && exe.isFile()) {
+      try {
+        String version = FileVersion.fetch(exe);
+        if (!StringUtils.isEmpty(version) && !version.startsWith("0.")) {
+          return version;
+        }
+      }
+      catch (Throwable e) {
+        LOG.warn("Failed to read the version of \"{}\": {}", exe.getAbsolutePath(), e.getMessage());
+      }
+    }
+    return game.getEmulator() != null ? game.getEmulator().getEmulatorVersion() : null;
+  }
+
+  /**
    * Standalone builds have no editor window, so they do not know -Minimized (nor -Primary)
    * and exit with "Invalid Parameter" when they get one.
+   * VPX 10.8.1+ is launched without -Minimized, VPX 10.9+ rejects it together with -Play.
+   * VPX 10.9+ does not know -Primary anymore.
    */
-  static String[] launchParameters(@Nullable String option, boolean windows) {
+  static String[] launchParameters(@Nullable String option, boolean windows, boolean minimized, boolean primarySupported) {
     String command = "cameraMode".equals(option) ? "-PovEdit" : "-Play";
     if (!windows) {
       return new String[]{command};
     }
-    if ("primary".equals(option)) {
-      return new String[]{"-Minimized", "-Primary", command};
+    List<String> params = new ArrayList<>();
+    if (minimized) {
+      params.add("-Minimized");
     }
-    return new String[]{"-Minimized", command};
+    if (primarySupported && "primary".equals(option)) {
+      params.add("-Primary");
+    }
+    params.add(command);
+    return params.toArray(new String[0]);
   }
 
   public boolean waitForPlayer() {
@@ -327,7 +380,8 @@ public class VPXService implements InitializingBean {
 
   public boolean setNvOffset(Game game, int nvOffset, boolean keepVbsFiles) throws Exception {
     if (game.isVpxGame() && game.getNvOffset() != nvOffset) {
-      String script = VPXUtil.exportVBS(game.getGameFile(), true);
+      TextFileContent exported = VPXUtil.exportVBSContent(game.getGameFile(), true);
+      String script = exported.text();
       List<String> lines = Arrays.stream(script.split("\n")).filter(l -> !l.contains("NVOffset(") && !l.contains("NVOffset (")).toList();
 
       boolean replaced = nvOffset == 0;
@@ -348,7 +402,7 @@ public class VPXService implements InitializingBean {
       }
 
       if (replaced) {
-        VPXUtil.importVBS(game.getGameFile(), builder.toString(), keepVbsFiles);
+        VPXUtil.importVBS(game.getGameFile(), builder.toString(), exported.charset(), keepVbsFiles);
         return true;
       }
     }

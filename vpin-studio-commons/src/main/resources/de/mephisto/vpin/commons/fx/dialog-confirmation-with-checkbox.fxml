@@ -60,7 +60,7 @@
       </HBox>
    </bottom>
    <styleClass>
-      <String fx:value="navigation-panel" />
+      <String fx:value="dialog-root" />
       <String fx:value="base-component" />
    </styleClass>
 </BorderPane>

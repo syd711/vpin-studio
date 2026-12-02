@@ -94,6 +94,11 @@ public class AssetsResource {
     return assetService.resetGameAssets(id);
   }
 
+  @DeleteMapping("/cache")
+  public boolean clearMediaCache() {
+    return assetService.clearMediaCache();
+  }
+
   @DeleteMapping("/background/{gameId}")
   public boolean deleteDefaultBackground(@PathVariable("gameId") int gameId) {
     return assetService.deleteDefaultBackground(gameId);

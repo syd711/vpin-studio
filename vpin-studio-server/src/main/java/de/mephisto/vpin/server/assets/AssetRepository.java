@@ -20,4 +20,7 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
 
   @Transactional
   void deleteByUuid(String gameId);
+
+  @Transactional
+  long deleteByAssetType(String assetType);
 }

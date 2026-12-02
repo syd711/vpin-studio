@@ -1,45 +1,104 @@
-.keyword {
-    -fx-fill: purple;
-    -fx-font-weight: bold;
-}
-.semicolon {
-    -fx-font-weight: bold;
-}
-.paren {
-    -fx-fill: firebrick;
-    -fx-font-weight: bold;
-}
-.bracket {
-    -fx-fill: darkgreen;
-    -fx-font-weight: bold;
-}
-.brace {
-    -fx-fill: teal;
-    -fx-font-weight: bold;
-}
-.string {
-    -fx-fill: blue;
+/*
+ * Text editor (text-editor.fxml, util/RichText): RichTextFX code area on the dark -c-inset background.
+ * Syntax token classes are "syn-<token>" (util/Syntax), their colors are the syntax tokens of stylesheet-colors.css.
+ */
+
+.text-editor-pane {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-selected;
+    -fx-border-radius: 4;
 }
 
-.comment {
-	-fx-fill: darkgreen;
+.text-editor-area {
+    -fx-background-color: -c-inset;
+    -fx-font-family: "Consolas", "monospace";
+    -fx-font-size: 14px;
 }
 
-.paragraph-box:has-caret {
-    -fx-background-color: #e2e9ec;
+.text-editor-area .text {
+    -fx-fill: -c-text-light;
 }
 
-.styled-text-area {
-    /* set the entire area's font size to the given size */
-    -fx-font-size: 14;
-    -fx-font-color: #C7C3C3;
-    -fx-fill: #C7C3C3;
+.text-editor-area .caret {
+    -fx-stroke: -c-white;
 }
 
-.styled-text-area .text {
-    -rtfx-background-color: #FFF8F8;
+.text-editor-area .selection {
+    -fx-fill: -c-editor-selection;
 }
 
-ParagraphText {
-  -fx-tab-size: 2;
+.text-editor-area .paragraph-box:has-caret {
+    -fx-background-color: -c-editor-caret-line;
+}
+
+.text-editor-area .paragraph-text {
+    -fx-tab-size: 4;
+}
+
+/* gutter: line numbers and fold indicators */
+.text-editor-area .lineno {
+    -fx-background-color: -c-panel;
+    -fx-text-fill: -c-disabled;
+    -fx-font-family: "Consolas", "monospace";
+    -fx-font-size: 14px;
+    -fx-padding: 0 4 0 8;
+}
+
+.text-editor-area .fold-indicator {
+    -fx-background-color: -c-panel;
+    -fx-max-height: infinity;
+}
+
+.text-editor-area .fold-indicator-icon {
+    -fx-icon-color: -c-warn;
+}
+
+.text-editor-area .text.syn-keyword {
+    -fx-fill: -c-syntax-keyword;
+    -fx-font-weight: bold;
+}
+
+.text-editor-area .text.syn-string {
+    -fx-fill: -c-syntax-string;
+}
+
+.text-editor-area .text.syn-comment {
+    -fx-fill: -c-syntax-comment;
+    -fx-font-style: italic;
+}
+
+.text-editor-area .text.syn-number {
+    -fx-fill: -c-syntax-number;
+}
+
+.text-editor-area .text.syn-paren {
+    -fx-fill: -c-syntax-paren;
+    -fx-font-weight: bold;
+}
+
+.text-editor-area .text.syn-section {
+    -fx-fill: -c-syntax-section;
+    -fx-font-weight: bold;
+}
+
+.text-editor-area .text.syn-key {
+    -fx-fill: -c-syntax-key;
+}
+
+.text-editor-area .text.syn-tag {
+    -fx-fill: -c-syntax-tag;
+}
+
+.text-editor-area .text.syn-attribute {
+    -fx-fill: -c-syntax-attribute;
+}
+
+.text-editor-area .text.syn-label {
+    -fx-fill: -c-syntax-label;
+    -fx-font-weight: bold;
+}
+
+.text-editor-area .text.syn-variable {
+    -fx-fill: -c-syntax-variable;
 }

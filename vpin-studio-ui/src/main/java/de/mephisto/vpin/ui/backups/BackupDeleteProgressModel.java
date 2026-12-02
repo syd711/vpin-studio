@@ -68,8 +68,13 @@ public class BackupDeleteProgressModel extends ProgressModel<BackupDescriptorRep
   public void processNext(ProgressResultModel progressResultModel, BackupDescriptorRepresentation backup) {
     try {
       TableDetails tableDetails = backup.getTableDetails();
+      client.getBackupService().deleteBackup(backup.getSource().getId(), backup.getFilename());
+
+      // unreadable backups have no table details to find the table with
+      if (tableDetails == null || tableDetails.getGameFileName() == null) {
+        return;
+      }
       List<GameRepresentation> gamesByFileName = client.getGameService().getGamesByFileName(-1, tableDetails.getGameFileName());
-      boolean b = client.getBackupService().deleteBackup(backup.getSource().getId(), backup.getFilename());
 
       for (GameRepresentation gameRepresentation : gamesByFileName) {
         EventManager.getInstance().notifyTableChange(gameRepresentation.getId(), null);

@@ -3,7 +3,7 @@ package de.mephisto.vpin.commons.utils.media;
 import javafx.geometry.HPos;
 import javafx.geometry.VPos;
 import javafx.scene.Node;
-import javafx.scene.control.ProgressIndicator;
+import de.mephisto.vpin.commons.fx.LoadingArc;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.media.MediaView;
@@ -98,7 +98,7 @@ public class MediaViewPane extends Pane {
   }
 
   public void setLoading() {
-    setCenter(noloading ? null : new ProgressIndicator());
+    setCenter(noloading ? null : new LoadingArc());
   }
 
   protected boolean isRotated() {

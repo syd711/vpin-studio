@@ -1,8 +1,12 @@
 package de.mephisto.vpin.server.exporter;
 
 import de.mephisto.vpin.restclient.frontend.Frontend;
+import de.mephisto.vpin.restclient.frontend.FrontendMedia;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -11,9 +15,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -25,35 +30,42 @@ public class MediaExportServiceTest {
   @Mock
   private EmulatorService emulatorService;
 
+  @Mock
+  private GameService gameService;
+
   @InjectMocks
   private MediaExportService service;
 
-  @Test
-  void export_returnsNonEmptyString_whenNoEmulators() throws Exception {
+  private void screens(VPinScreen... screens) {
     Frontend frontend = mock(Frontend.class);
     when(frontendService.getFrontend()).thenReturn(frontend);
-    when(frontend.getSupportedScreens()).thenReturn(Collections.emptyList());
-    when(emulatorService.getValidGameEmulators()).thenReturn(Collections.emptyList());
-
-    String result = service.export(new HashMap<>());
-
-    assertNotNull(result);
-    assertFalse(result.isEmpty());
+    when(frontend.getSupportedScreens()).thenReturn(List.of(screens));
   }
 
   @Test
-  void export_withSpecificEmulatorId_doesNotCallEmulatorService() throws Exception {
-    Frontend frontend = mock(Frontend.class);
-    when(frontendService.getFrontend()).thenReturn(frontend);
-    when(frontend.getSupportedScreens()).thenReturn(Collections.emptyList());
-    when(frontendService.getGamesByEmulator(99)).thenReturn(Collections.emptyList());
+  void export_headersOnly_whenNoEmulators() throws Exception {
+    screens();
+    when(emulatorService.getValidGameEmulators()).thenReturn(Collections.emptyList());
 
-    Map<String, String> query = new HashMap<>();
-    query.put("emulatorId", "99");
+    ExportTable table = service.exportTable(ExportOptions.parse(new HashMap<>()));
 
-    String result = service.export(query);
+    assertThat(table.getHeaders()).containsExactly("gameId", "gameDisplayName");
+    assertThat(table.getRows()).isEmpty();
+  }
 
-    assertNotNull(result);
+  @Test
+  void export_countsMediaPerScreen() throws Exception {
+    screens(VPinScreen.Wheel, VPinScreen.BackGlass);
+    Game game = new Game();
+    game.setId(4);
+    game.setGameDisplayName("Medieval");
+    when(gameService.getKnownGames(1)).thenReturn(List.of(game));
+    when(frontendService.getGameMedia(game)).thenReturn(new FrontendMedia());
+
+    ExportTable table = service.exportTable(ExportOptions.parse(Map.of("emulatorId", "1")));
+
+    assertThat(table.getHeaders()).containsExactly("gameId", "gameDisplayName", "Wheel", "BackGlass");
+    assertThat(table.getRows().get(0)).containsExactly("4", "Medieval", "0", "0");
     verify(emulatorService, never()).getValidGameEmulators();
   }
 }

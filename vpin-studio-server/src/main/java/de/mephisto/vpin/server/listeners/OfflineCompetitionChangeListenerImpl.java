@@ -35,6 +35,8 @@ import java.lang.invoke.MethodHandles;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 @Service
 public class OfflineCompetitionChangeListenerImpl extends DefaultCompetitionChangeListener implements InitializingBean {
@@ -70,37 +72,27 @@ public class OfflineCompetitionChangeListenerImpl extends DefaultCompetitionChan
   @Autowired
   private HighscoreParsingService highscoreParsingService;
 
+  /**
+   * Uploads the finished cards, so the network I/O doesn't run on the JavaFX thread. Package visible for tests.
+   */
+  Executor discordPublisher = Executors.newSingleThreadExecutor(r -> {
+    Thread t = new Thread(r, "Discord Competition Publisher");
+    t.setDaemon(true);
+    return t;
+  });
+
   @Override
   public void competitionStarted(@NonNull Competition competition) {
     if (competition.getType().equals(CompetitionType.OFFLINE.name())) {
       try {
         Game game = gameService.getGame(competition.getGameId());
         if (game != null) {
-          if (competition.getDiscordChannelId() > 0 && competition.isActive()) {
-            long serverId = competition.getDiscordServerId();
-            long channelId = competition.getDiscordChannelId();
-
-            DiscordMember bot = discordService.getBot();
-            if (serverId > 0 && channelId > 0 && bot != null) {
-              byte[] image = assetService.getCompetitionStartedCard(competition, game);
-              String message = DiscordOfflineChannelMessageFactory.createOfflineCompetitionCreatedMessage(competition, game);
-              String vPinName = (String) preferencesService.getPreferenceValue(PreferenceNames.SYSTEM_NAME, "My VPin");
-              String subText = "This is an offline competition. Only players on \"" + vPinName + "\" can participate.";
-              if (competition.isHighscoreReset()) {
-                subText += "\nThe highscore of this table has been resetted.";
-              }
-              else {
-                subText += "\nThe highscore of this table has not been resetted.";
-                Optional<Highscore> hs = highscoreService.getHighscore(game, true, EventOrigin.USER_INITIATED);
-                if (hs.isPresent() && !StringUtils.isEmpty(hs.get().getRaw())) {
-                  String raw = hs.get().getRaw();
-                  List<Score> scores = highscoreParsingService.parseScores(Instant.now(), raw, game, -1);
-                  String highscoreList = DiscordChannelMessageFactory.createHighscoreList(scores, -1);
-                  subText += "\nHere is the current highscore:\n\n" + highscoreList;
-                }
-              }
-              discordService.sendMessage(serverId, channelId, message, image, competition.getName() + ".png", subText);
-            }
+          //a Discord problem must not prevent the highscore reset below
+          try {
+            postCompetitionStarted(competition, game);
+          }
+          catch (Exception e) {
+            LOG.error("Failed to post the start of {} to Discord: {}", competition, e.getMessage(), e);
           }
 
           if (competition.isHighscoreReset()) {
@@ -110,13 +102,41 @@ public class OfflineCompetitionChangeListenerImpl extends DefaultCompetitionChan
           }
         }
 
-        if (competition.getBadge() != null && competition.isActive()) {
+        if (game != null && competition.getBadge() != null && competition.isActive()) {
           frontendStatusService.augmentWheel(game, competition.getBadge());
         }
       } catch (Exception e) {
         LOG.error("Error creating offline competition: {}", e.getMessage(), e);
       }
     }
+  }
+
+  private void postCompetitionStarted(@NonNull Competition competition, @NonNull Game game) {
+    long serverId = competition.getDiscordServerId();
+    long channelId = competition.getDiscordChannelId();
+    DiscordMember bot = discordService.getBot();
+    if (serverId <= 0 || channelId <= 0 || bot == null || !competition.isActive()) {
+      return;
+    }
+
+    byte[] image = assetService.getCompetitionStartedCard(competition, game);
+    String message = DiscordOfflineChannelMessageFactory.createOfflineCompetitionCreatedMessage(competition, game);
+    String vPinName = (String) preferencesService.getPreferenceValue(PreferenceNames.SYSTEM_NAME, "My VPin");
+    String subText = "This is an offline competition. Only players on \"" + vPinName + "\" can participate.";
+    if (competition.isHighscoreReset()) {
+      subText += "\nThe highscore of this table has been reset.";
+    }
+    else {
+      subText += "\nThe highscore of this table has not been reset.";
+      Optional<Highscore> hs = highscoreService.getHighscore(game, true, EventOrigin.USER_INITIATED);
+      if (hs.isPresent() && !StringUtils.isEmpty(hs.get().getRaw())) {
+        String raw = hs.get().getRaw();
+        List<Score> scores = highscoreParsingService.parseScores(Instant.now(), raw, game, -1);
+        String highscoreList = DiscordChannelMessageFactory.createHighscoreList(scores, -1);
+        subText += "\nHere is the current highscore:\n\n" + highscoreList;
+      }
+    }
+    discordService.sendMessage(serverId, channelId, message, image, competition.getName() + ".png", subText);
   }
 
   @Override
@@ -139,13 +159,35 @@ public class OfflineCompetitionChangeListenerImpl extends DefaultCompetitionChan
               discordService.sendMessage(serverId, channelId, message);
             }
             else {
-              Platform.runLater(() -> {
-                byte[] image = assetService.getCompetitionFinishedCard(competition, game, winner, scoreSummary);
-                List<Score> scores = highscoreParsingService.parseScores(Instant.now(), scoreSummary.getRaw(), game, -1);
-                String highscoreList = DiscordChannelMessageFactory.createHighscoreList(scores, -1);
-                String imageMessage = "Here are the final results:\n" + highscoreList + "\nYou can duplicate the competition to continue it with another table or duration.";
-                discordService.sendMessage(serverId, channelId, message, image, competition.getName() + ".png", imageMessage);
-              });
+              //the final results are the competition scores, not the raw highscore list which may contain older scores
+              String highscoreList = DiscordChannelMessageFactory.createHighscoreList(scoreSummary.getScores(), -1);
+              String imageMessage = "Here are the final results:\n" + highscoreList + "\nYou can duplicate the competition to continue it with another table or duration.";
+              try {
+                //the card is rendered on the JavaFX thread, the upload happens on the publisher thread
+                Platform.runLater(() -> {
+                  byte[] image = null;
+                  try {
+                    image = assetService.getCompetitionFinishedCard(competition, game, winner, scoreSummary);
+                  }
+                  catch (Exception e) {
+                    LOG.warn("Failed to render the competition finished card, sending the results without it: {}", e.getMessage(), e);
+                  }
+                  byte[] card = image;
+                  discordPublisher.execute(() -> {
+                    if (card != null) {
+                      discordService.sendMessage(serverId, channelId, message, card, competition.getName() + ".png", imageMessage);
+                    }
+                    else {
+                      discordService.sendMessage(serverId, channelId, message + "\n\n" + imageMessage);
+                    }
+                  });
+                });
+              }
+              catch (IllegalStateException e) {
+                //the JavaFX toolkit is not running (e.g. on a headless server), send the results without the card
+                LOG.warn("Failed to render the competition finished card, sending the results without it: {}", e.getMessage());
+                discordPublisher.execute(() -> discordService.sendMessage(serverId, channelId, message + "\n\n" + imageMessage));
+              }
             }
           }
           else {

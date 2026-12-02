@@ -2,256 +2,283 @@ package de.mephisto.vpin.ui.util;
 
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import javafx.application.Platform;
+import javafx.concurrent.Task;
+import javafx.geometry.Pos;
+import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
 import org.fxmisc.richtext.CodeArea;
-import org.fxmisc.richtext.GenericStyledArea;
 import org.fxmisc.richtext.LineNumberFactory;
-import org.fxmisc.richtext.model.Paragraph;
 import org.fxmisc.richtext.model.StyleSpans;
-import org.fxmisc.richtext.model.StyleSpansBuilder;
-import org.reactfx.collection.ListModification;
+import org.fxmisc.richtext.util.UndoUtils;
+import org.jspecify.annotations.Nullable;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.reactfx.Subscription;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.awt.*;
+import java.time.Duration;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.IntFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- *
+ * The code area of the text editor: line numbers with fold indicators, syntax highlighting of the whole text
+ * (computed in the background after each edit), auto-indent and the editing context menu.
  */
 public class RichText {
+  private final static Logger LOG = LoggerFactory.getLogger(RichText.class);
 
-
-  private static final String[] KEYWORDS = new String[] {
-      "AddHandler", "AddressOf", "Alias", "And", "AndAlso",
-      "As", "Boolean", "ByRef", "Byte", "ByVal",
-      "Call", "Case", "Catch", "CBool", "CByte",
-      "CChar", "CDate", "CDbl", "CDec", "Char",
-      "CInt", "Class", "CLng", "CObj", "Const",
-      "Continue", "CSByte", "CShort", "CSng", "CStr",
-      "CType", "CUInt", "CULng", "CUShort", "Date",
-      "Decimal", "Declare", "Default", "Delegate", "Dim", "dim",
-      "DirectCast", "Do", "Double", "Each", "Else",
-      "ElseIf", "End", "EndIf", "end", "endIf","Enum", "Erase",
-      "Error", "Event", "Exit", "False", "Finally",
-      "for", "For Each…Next", "Friend", "Function", "Get",
-      "GetType", "GetXMLNamespace", "Global", "GoSub", "GoTo",
-      "Handles", "If", "if", "Implements", "Imports", "In",
-      "Inherits", "Integer", "Interface", "Is", "IsNot",
-      "Let", "Lib", "Like", "Long", "Loop",
-      "Me", "Mod", "Module", "MustInherit", "MustOverride",
-      "MyBase", "MyClass", "Namespace", "Narrowing", "New",
-      "Next", "next", "Not", "Nothing", "NotInheritable", "NotOverridable",
-      "Object", "Of", "On", "Operator", "Option",
-      "Optional", "Or", "OrElse", "Out", "Overloads",
-      "Overridable", "Overrides", "ParamArray", "Partial", "Private",
-      "Property", "Protected", "Public", "RaiseEvent", "ReadOnly",
-      "ReDim", "REM", "RemoveHandler", "Resume", "Return",
-      "SByte", "Select", "Set", "Shadows", "Shared",
-      "Short", "Single", "Static", "Step", "Stop",
-      "String", "Structure", "Sub", "SyncLock", "Then", "then",
-      "Throw", "To", "True", "Try", "TryCast",
-      "TypeOf…Is", "UInteger", "ULong", "UShort", "Using",
-      "Variant", "Wend", "When", "While", "Widening",
-      "With", "WithEvents", "WriteOnly", "Xor", "#Else"
-  };
-
-  private static final String KEYWORD_PATTERN = "\\b(" + String.join("|", KEYWORDS) + ")\\b";
-  private static final String PAREN_PATTERN = "\\(|\\)";
-  private static final String BRACE_PATTERN = "\\{|\\}";
-  private static final String BRACKET_PATTERN = "\\[|\\]";
-  private static final String SEMICOLON_PATTERN = "\\;";
-  private static final String STRING_PATTERN = "\"([^\"\\\\]|\\\\.)*\"";
-  private static final String COMMENT_PATTERN = "^(\\'[^\\r\\n]+)$|(''[^\\r\\n]+)$\n";
-//  private static final String COMMENT_PATTERN = "//[^\n]*" + "|" + "/\\*(.|\\R)*?\\*/"   // for whole text processing (text blocks)
-//      + "|" + "/\\*[^\\v]*" + "|" + "^\\h*\\*([^\\v]*|/)";  // for visible paragraph processing (line by line)
-
-  private static final Pattern PATTERN = Pattern.compile(
-      "(?<KEYWORD>" + KEYWORD_PATTERN + ")"
-          + "|(?<PAREN>" + PAREN_PATTERN + ")"
-          + "|(?<BRACE>" + BRACE_PATTERN + ")"
-          + "|(?<BRACKET>" + BRACKET_PATTERN + ")"
-          + "|(?<SEMICOLON>" + SEMICOLON_PATTERN + ")"
-          + "|(?<STRING>" + STRING_PATTERN + ")"
-          + "|(?<COMMENT>" + COMMENT_PATTERN + ")"
-  );
+  private static final Pattern LEADING_WHITESPACE = Pattern.compile("^[ \\t]+");
 
   private final CodeArea codeArea;
+  private final Syntax syntax;
+  private final IntFunction<Node> graphicFactory;
+
+  @Nullable
+  private ExecutorService executor;
+  @Nullable
+  private Subscription highlighting;
+
+  private Runnable onFind = () -> {};
+  private Runnable onGoToLine = () -> {};
+
+  public RichText(Syntax syntax) {
+    this.syntax = syntax;
+    codeArea = new CodeArea();
+    codeArea.getStyleClass().add("text-editor-area");
+    // style changes (highlighting) must not count as edits for undo and the dirty flag
+    codeArea.setUndoManager(UndoUtils.plainTextUndoManager(codeArea));
+
+    IntFunction<Node> lineNumbers = LineNumberFactory.get(codeArea);
+    graphicFactory = line -> createParagraphGraphic(lineNumbers, line);
+    codeArea.setParagraphGraphicFactory(graphicFactory);
+    codeArea.setContextMenu(new EditorContextMenu());
+
+    // auto-indent: insert previous line's indents on enter
+    codeArea.addEventHandler(KeyEvent.KEY_PRESSED, ke -> {
+      if (ke.getCode() == KeyCode.ENTER && codeArea.isEditable()) {
+        int caretPosition = codeArea.getCaretPosition();
+        int currentParagraph = codeArea.getCurrentParagraph();
+        if (currentParagraph > 0) {
+          Matcher m = LEADING_WHITESPACE.matcher(codeArea.getParagraph(currentParagraph - 1).getText());
+          if (m.find()) {
+            String indent = m.group();
+            Platform.runLater(() -> codeArea.insertText(caretPosition, indent));
+          }
+        }
+      }
+    });
+
+    if (syntax != Syntax.PLAIN) {
+      executor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Text Editor Highlighter");
+        t.setDaemon(true);
+        return t;
+      });
+      highlighting = codeArea.multiPlainChanges()
+          .successionEnds(Duration.ofMillis(250))
+          .retainLatestUntilLater(executor)
+          .supplyTask(this::computeHighlightingAsync)
+          .awaitLatest(codeArea.multiPlainChanges())
+          .filterMap(t -> {
+            if (t.isSuccess()) {
+              return Optional.of(t.get());
+            }
+            LOG.warn("Syntax highlighting failed: {}", t.getFailure().getMessage());
+            return Optional.empty();
+          })
+          .subscribe(this::applyHighlighting);
+    }
+  }
 
   public CodeArea getCodeArea() {
     return codeArea;
   }
 
-  public RichText(String source) {
-    codeArea = new CodeArea();
+  public Syntax getSyntax() {
+    return syntax;
+  }
 
-    // add line numbers to the left of area
-    codeArea.setParagraphGraphicFactory(LineNumberFactory.get(codeArea));
-    codeArea.setContextMenu(new DefaultContextMenu());
-/*
-        // recompute the syntax highlighting for all text, 500 ms after user stops editing area
-        // Note that this shows how it can be done but is not recommended for production with
-        // large files as it does a full scan of ALL the text every time there is a change !
-        Subscription cleanupWhenNoLongerNeedIt = codeArea
+  public void setOnFind(Runnable onFind) {
+    this.onFind = onFind;
+  }
 
-                // plain changes = ignore style changes that are emitted when syntax highlighting is reapplied
-                // multi plain changes = save computation by not rerunning the code multiple times
-                //   when making multiple changes (e.g. renaming a method at multiple parts in file)
-                .multiPlainChanges()
+  public void setOnGoToLine(Runnable onGoToLine) {
+    this.onGoToLine = onGoToLine;
+  }
 
-                // do not emit an event until 500 ms have passed since the last emission of previous stream
-                .successionEnds(Duration.ofMillis(500))
+  /**
+   * Replaces the text, the undo history is cleared and the text counts as unmodified.
+   *
+   * @param spans the highlighting of the text when already computed (e.g. while loading), null to compute it
+   */
+  public void setText(String text, @Nullable StyleSpans<Collection<String>> spans) {
+    codeArea.replaceText(text);
+    if (spans != null && spans.length() == text.length()) {
+      applyHighlighting(spans);
+    }
+    else if (syntax != Syntax.PLAIN) {
+      applyHighlighting(syntax.computeHighlighting(text));
+    }
+    codeArea.getUndoManager().forgetHistory();
+    codeArea.getUndoManager().mark();
+    codeArea.moveTo(0);
+    codeArea.requestFollowCaret();
+  }
 
-                // run the following code block when previous stream emits an event
-                .subscribe(ignore -> codeArea.setStyleSpans(0, computeHighlighting(codeArea.getText())));
+  public void dispose() {
+    if (highlighting != null) {
+      highlighting.unsubscribe();
+      highlighting = null;
+    }
+    if (executor != null) {
+      executor.shutdownNow();
+      executor = null;
+    }
+  }
 
-        // when no longer need syntax highlighting and wish to clean up memory leaks
-        // run: `cleanupWhenNoLongerNeedIt.unsubscribe();`
-*/
-    // recompute syntax highlighting only for visible paragraph changes
-    // Note that this shows how it can be done but is not recommended for production where multi-
-    // line syntax requirements are needed, like comment blocks without a leading * on each line.
-    codeArea.getVisibleParagraphs().addModificationObserver
-        (
-            new VisibleParagraphStyler<>(codeArea, this::computeHighlighting)
-        );
-
-    // auto-indent: insert previous line's indents on enter
-    final Pattern whiteSpace = Pattern.compile("^\\s+");
-    codeArea.addEventHandler(KeyEvent.KEY_PRESSED, KE ->
-    {
-      if (KE.getCode() == KeyCode.ENTER) {
-        int caretPosition = codeArea.getCaretPosition();
-        int currentParagraph = codeArea.getCurrentParagraph();
-        Matcher m0 = whiteSpace.matcher(codeArea.getParagraph(currentParagraph - 1).getSegments().getFirst());
-        if (m0.find()) Platform.runLater(() -> codeArea.insertText(caretPosition, m0.group()));
+  private Task<StyleSpans<Collection<String>>> computeHighlightingAsync() {
+    String text = codeArea.getText();
+    Task<StyleSpans<Collection<String>>> task = new Task<>() {
+      @Override
+      protected StyleSpans<Collection<String>> call() {
+        return syntax.computeHighlighting(text);
       }
-    });
+    };
+    if (executor != null) {
+      executor.execute(task);
+    }
+    return task;
+  }
 
+  private void applyHighlighting(StyleSpans<Collection<String>> spans) {
+    if (spans.length() == codeArea.getLength()) {
+      codeArea.setStyleSpans(0, spans);
+    }
+  }
 
-    codeArea.replaceText(0, 0, source);
+  //------------------------------------------------- folding
 
-    new Thread(() -> {
-      try {
-        Thread.sleep(100);
-      } catch (InterruptedException e) {
-        throw new RuntimeException(e);
+  private Node createParagraphGraphic(IntFunction<Node> lineNumbers, int line) {
+    Node number = lineNumbers.apply(line);
+    Label indicator = new Label();
+    indicator.getStyleClass().add("fold-indicator");
+    indicator.setMinWidth(16);
+    indicator.setAlignment(Pos.CENTER);
+    if (isFoldStart(line)) {
+      FontIcon icon = new FontIcon("mdi2c-chevron-right");
+      icon.setIconSize(14);
+      icon.getStyleClass().add("fold-indicator-icon");
+      indicator.setGraphic(icon);
+      indicator.setCursor(Cursor.HAND);
+      indicator.setTooltip(new Tooltip(Messages.get("text_editor.unfold")));
+      indicator.setOnMouseClicked(e -> {
+        codeArea.unfoldParagraphs(line);
+        refreshParagraphGraphics();
+        e.consume();
+      });
+    }
+    HBox box = new HBox(number, indicator);
+    box.setAlignment(Pos.CENTER_LEFT);
+    return box;
+  }
+
+  /**
+   * @return true when the paragraph is visible and the ones after it are folded
+   */
+  private boolean isFoldStart(int line) {
+    return line + 1 < codeArea.getParagraphs().size() && !codeArea.isFolded(line) && codeArea.isFolded(line + 1);
+  }
+
+  private void refreshParagraphGraphics() {
+    codeArea.setParagraphGraphicFactory(null);
+    codeArea.setParagraphGraphicFactory(graphicFactory);
+  }
+
+  private void fold() {
+    codeArea.foldSelectedParagraphs();
+    refreshParagraphGraphics();
+  }
+
+  private void unfold() {
+    int line = codeArea.getCurrentParagraph();
+    // the caret may be inside the block that was folded: unfold the fold that starts at or before the caret line
+    while (line > 0 && !isFoldStart(line)) {
+      line--;
+    }
+    if (isFoldStart(line)) {
+      codeArea.unfoldParagraphs(line);
+      refreshParagraphGraphics();
+    }
+  }
+
+  private void unfoldAll() {
+    for (int i = 0; i < codeArea.getParagraphs().size(); i++) {
+      if (isFoldStart(i)) {
+        codeArea.unfoldParagraphs(i);
       }
-//      scrollPane.scrollToPixel(0, 1000);
-      Platform.runLater(() -> {
-        try {
-          codeArea.requestFocus();
-          codeArea.moveTo(1);
-          Robot robot = new Robot();
-          robot.keyPress(java.awt.event.KeyEvent.VK_LEFT);
-        } catch (AWTException e) {
-          //ignore
-        }
-      });
-
-    }).start();
+    }
+    refreshParagraphGraphics();
   }
 
-  private StyleSpans<Collection<String>> computeHighlighting(String text) {
-    Matcher matcher = PATTERN.matcher(text);
-    int lastKwEnd = 0;
-    StyleSpansBuilder<Collection<String>> spansBuilder
-        = new StyleSpansBuilder<>();
-    while(matcher.find()) {
-      String styleClass =
-          matcher.group("KEYWORD") != null ? "keyword" :
-              matcher.group("PAREN") != null ? "paren" :
-                  matcher.group("BRACE") != null ? "brace" :
-                      matcher.group("BRACKET") != null ? "bracket" :
-                          matcher.group("SEMICOLON") != null ? "semicolon" :
-                              matcher.group("STRING") != null ? "string" :
-                                  matcher.group("COMMENT") != null ? "comment" :
-                                      null; /* never happens */ assert styleClass != null;
-      spansBuilder.add(Collections.emptyList(), matcher.start() - lastKwEnd);
-      spansBuilder.add(Collections.singleton(styleClass), matcher.end() - matcher.start());
-      lastKwEnd = matcher.end();
+  private boolean hasFolds() {
+    for (int i = 0; i < codeArea.getParagraphs().size(); i++) {
+      if (codeArea.isFolded(i)) {
+        return true;
+      }
     }
-    spansBuilder.add(Collections.emptyList(), text.length() - lastKwEnd);
-    return spansBuilder.create();
+    return false;
   }
 
-  private class VisibleParagraphStyler<PS, SEG, S> implements Consumer<ListModification<? extends Paragraph<PS, SEG, S>>>
-  {
-    private final GenericStyledArea<PS, SEG, S> area;
-    private final Function<String,StyleSpans<S>> computeStyles;
-    private int prevParagraph, prevTextLength;
+  //------------------------------------------------- context menu
 
-    public VisibleParagraphStyler( GenericStyledArea<PS, SEG, S> area, Function<String,StyleSpans<S>> computeStyles )
-    {
-      this.computeStyles = computeStyles;
-      this.area = area;
-    }
+  private class EditorContextMenu extends ContextMenu {
+    private final MenuItem cut;
+    private final MenuItem copy;
+    private final MenuItem paste;
+    private final MenuItem fold;
+    private final MenuItem unfold;
+    private final MenuItem unfoldAll;
 
-    @Override
-    public void accept( ListModification<? extends Paragraph<PS, SEG, S>> lm )
-    {
-      if ( lm.getAddedSize() > 0 ) Platform.runLater( () ->
-      {
-        int paragraph = Math.min( area.firstVisibleParToAllParIndex() + lm.getFrom(), area.getParagraphs().size()-1 );
-        String text = area.getText( paragraph, 0, paragraph, area.getParagraphLength( paragraph ) );
+    EditorContextMenu() {
+      cut = ContextMenus.item(Messages.get("text_editor.cut"), "mdi2c-content-cut", KeyCombination.keyCombination("Shortcut+X"), codeArea::cut);
+      copy = ContextMenus.item(Messages.get("text_editor.copy"), "mdi2c-content-copy", KeyCombination.keyCombination("Shortcut+C"), codeArea::copy);
+      paste = ContextMenus.item(Messages.get("text_editor.paste"), "mdi2c-content-paste", KeyCombination.keyCombination("Shortcut+V"), codeArea::paste);
+      MenuItem selectAll = ContextMenus.item(Messages.get("text_editor.select_all"), "mdi2s-select-all", KeyCombination.keyCombination("Shortcut+A"), codeArea::selectAll);
+      ContextMenus.section(this, cut, copy, paste, selectAll);
 
-        if ( paragraph != prevParagraph || text.length() != prevTextLength )
-        {
-          if ( paragraph < area.getParagraphs().size()-1 )
-          {
-            int startPos = area.getAbsolutePosition( paragraph, 0 );
-            area.setStyleSpans( startPos, computeStyles.apply( text ) );
-          }
-          prevTextLength = text.length();
-          prevParagraph = paragraph;
-        }
+      MenuItem find = ContextMenus.item(Messages.get("text_editor.find"), "mdi2m-magnify", KeyCombination.keyCombination("Shortcut+F"), () -> onFind.run());
+      MenuItem goToLine = ContextMenus.item(Messages.get("text_editor.go_to_line"), "mdi2f-format-list-numbered", KeyCombination.keyCombination("Shortcut+G"), () -> onGoToLine.run());
+      ContextMenus.section(this, find, goToLine);
+
+      fold = ContextMenus.item(Messages.get("text_editor.fold"), "mdi2a-arrow-collapse-vertical", RichText.this::fold);
+      unfold = ContextMenus.item(Messages.get("text_editor.unfold"), "mdi2a-arrow-expand-vertical", RichText.this::unfold);
+      unfoldAll = ContextMenus.item(Messages.get("text_editor.unfold_all"), "mdi2u-unfold-more-horizontal", RichText.this::unfoldAll);
+      ContextMenus.section(this, fold, unfold, unfoldAll);
+
+      setOnShowing(e -> {
+        boolean selection = codeArea.getSelection().getLength() > 0;
+        boolean editable = codeArea.isEditable();
+        cut.setDisable(!selection || !editable);
+        copy.setDisable(!selection);
+        paste.setDisable(!editable);
+        fold.setDisable(!codeArea.getSelectedText().contains("\n"));
+        boolean folds = hasFolds();
+        unfold.setDisable(!folds);
+        unfoldAll.setDisable(!folds);
       });
-    }
-  }
-
-
-  private class DefaultContextMenu extends ContextMenu {
-    private MenuItem fold, unfold;
-
-    public DefaultContextMenu() {
-      fold = new MenuItem(Messages.get("dialog.fold_selected_text"));
-      fold.setOnAction(AE -> {
-        hide();
-        fold();
-      });
-
-      unfold = new MenuItem(Messages.get("dialog.unfold_from_cursor"));
-      unfold.setOnAction(AE -> {
-        hide();
-        unfold();
-      });
-
-      getItems().addAll(fold, unfold);
-    }
-
-    /**
-     * Folds multiple lines of selected text, only showing the first line and hiding the rest.
-     */
-    private void fold() {
-      ((CodeArea) getOwnerNode()).foldSelectedParagraphs();
-    }
-
-    /**
-     * Unfold the CURRENT line/paragraph if it has a fold.
-     */
-    private void unfold() {
-      CodeArea area = (CodeArea) getOwnerNode();
-      area.unfoldParagraphs(area.getCurrentParagraph());
-    }
-
-    private void print() {
-      System.out.println(((CodeArea) getOwnerNode()).getText());
     }
   }
 }

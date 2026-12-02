@@ -15,17 +15,26 @@ public class TemplateMerger {
 
   static {
     lock2properties.put("lockBackground", Arrays.asList("renderBackground", "backgroundX", "backgroundY", "zoom", "useDmdPositions", "fullScreen", "transparentPercentage", "alphaBlack", "alphaWhite", "blur", "grayScale", "useDefaultBackground", "background", "useColoredBackground", "backgroundColor"));
-    lock2properties.put("lockFrame", Arrays.asList("renderFrame", "borderWidth", "borderRadius", "borderColor", "marginTop", "marginRight", "marginBottom", "marginLeft"));
-    lock2properties.put("lockTableName", Arrays.asList("renderTableName", "tableUseVpsName", "tableRenderManufacturer", "tableRenderYear", "tableFontName", "tableFontSize", "tableFontStyle", "tableUseDefaultColor", "tableColor", "tableX", "tableY", "tableWidth", "tableHeight"));
-    lock2properties.put("lockTitle", Arrays.asList("renderTitle", "title", "titleFontName", "titleFontSize", "titleFontStyle", "titleUseDefaultColor", "titleColor", "titleX", "titleY", "titleWidth", "titleHeight"));
+    lock2properties.put("lockFrame", Arrays.asList("renderFrame", "borderWidth", "borderRadius", "borderColor", "marginTop", "marginRight", "marginBottom", "marginLeft", "frame"));
+    lock2properties.put("lockTableName", Arrays.asList("renderTableName", "tableUseVpsName", "tableRenderManufacturer", "tableRenderYear", "tableFontName", "tableFontSize", "tableFontStyle", "tableUseDefaultColor", "tableColor", "tableX", "tableY", "tableWidth", "tableHeight", "tableAlignment"));
+    lock2properties.put("lockTitle", Arrays.asList("renderTitle", "title", "titleFontName", "titleFontSize", "titleFontStyle", "titleUseDefaultColor", "titleColor", "titleX", "titleY", "titleWidth", "titleHeight", "titleAlignment"));
     lock2properties.put("lockWheelIcon", Arrays.asList("renderWheelIcon", "wheelX", "wheelY", "wheelSize"));
-    lock2properties.put("lockManufacturerLogo", Arrays.asList("renderManufacturerLogo", "manufacturerLogoKeepAspectRatio", "manufacturerLogoUseYear", "manufacturerLogoX", "manufacturerLogoY", "manufacturerLogoWidth", "manufacturerLogoHeight"));
-    lock2properties.put("lockOtherMedia", Arrays.asList("renderOtherMedia", "otherMediaKeepAspectRatio", "otherMediaScreen", "otherMediaX", "otherMediaY", "otherMediaWidth", "otherMediaHeight"));
+    lock2properties.put("lockManufacturerLogo", Arrays.asList("renderManufacturerLogo", "manufacturerLogoKeepAspectRatio", "manufacturerLogoUseYear", "manufacturerLogoX", "manufacturerLogoY", "manufacturerLogoWidth", "manufacturerLogoHeight", "manufacturerLogoAlignment"));
+    lock2properties.put("lockOtherMedia", Arrays.asList("renderOtherMedia", "otherMediaKeepAspectRatio", "otherMediaScreen", "otherMediaX", "otherMediaY", "otherMediaWidth", "otherMediaHeight", "otherMediaAlignment"));
     lock2properties.put("lockCanvas", Arrays.asList("renderCanvas", "canvasX", "canvasY", "canvasWidth", "canvasHeight", "canvasBackground", "canvasAlphaPercentage", "canvasBorderRadius"));
-    lock2properties.put("lockScores", Arrays.asList("renderScores", "scoresX", "scoresY", "scoresWidth", "scoresHeight", "rowMargin", "rawScore", "maxScores", "fontColor", "friendsFontColor", "scoreFontName", "scoreFontSize", "scoreFontStyle", "renderFriends", "renderPositions", "renderScoreDates"));
+    lock2properties.put("lockScores", Arrays.asList("renderScores", "scoresX", "scoresY", "scoresWidth", "scoresHeight", "rowMargin", "rawScore", "maxScores", "fontColor", "friendsFontColor", "scoreFontName", "scoreFontSize", "scoreFontStyle", "renderFriends", "renderNames", "renderPositions", "renderScoreDates", "scoresAlignment"));
     lock2properties.put("lockOverlay", Arrays.asList("overlayMode", "overlayScreen"));
   }
 
+
+  /**
+   * All properties that are controlled by a lock, used by the tests to make sure that every property is covered
+   */
+  public static Set<String> getLockedProperties() {
+    Set<String> result = new HashSet<>(lock2properties.keySet());
+    lock2properties.values().forEach(result::addAll);
+    return result;
+  }
 
   public CardTemplate _merge(@NonNull CardTemplate card, @NonNull CardTemplate parent) {
     if (card.isTemplate()) {

@@ -16,35 +16,35 @@
 <StackPane fx:id="stack" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.TabDOFController">
     <BorderPane>
         <top>
-            <ToolBar BorderPane.alignment="CENTER">
+            <ToolBar BorderPane.alignment="CENTER" styleClass="sm-actionbar, sm-actionbar-flush">
             <items>
-               <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="folder-component" text="%components.b2s.open_folder" textFill="WHITE">
+               <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="sm-button, folder-component, c-text-white" text="%components.b2s.open_folder">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2f-folder-open" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                   </graphic>
                   <tooltip>
                      <Tooltip text="%components.dof.open_serum_installation_folder" />
                   </tooltip>
                </Button>
                <Separator fx:id="folderSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
-               <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" text="%competitions.competitions.reload">
+               <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" text="%competitions.competitions.reload" styleClass="sm-button">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2r-reload" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                   </graphic>
                </Button>
                <Separator orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
-               <Button fx:id="configBtn" mnemonicParsing="false" onAction="#onPrefs" text="%components.dof.dof_preferences" textFill="WHITE">
+               <Button fx:id="configBtn" mnemonicParsing="false" onAction="#onPrefs" text="%components.dof.dof_preferences" styleClass="sm-button, c-text-white">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2c-cog" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
                   </graphic>
                   <tooltip>
                      <Tooltip prefWidth="300.0" text="%components.component_summary_panel.this_will_set_the_latest_available_version_as" wrapText="true" />
@@ -54,29 +54,16 @@
             </ToolBar>
         </top>
         <center>
-         <ScrollPane fitToWidth="true" BorderPane.alignment="CENTER">
-            <content>
-                  <VBox styleClass="subpanel-tabbed">
-                      <children>
-                          <VBox fx:id="componentSummaryPane" />
-                          <VBox fx:id="componentCustomValues" layoutX="10.0" layoutY="10.0" />
-                          <BorderPane fx:id="componentInstallerPane" />
-
-                     <VBox layoutX="24.0" layoutY="22.0" styleClass="info-container">
-                        <children>
-                           <Label styleClass="default-text" text="%components.dof.the_installer_will_extract_the_latest_update_into" />
-                        </children>
-                        <padding>
-                           <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                        </padding>
-                        <VBox.margin>
-                           <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                        </VBox.margin>
-                     </VBox>
-                      </children>
-                  </VBox>
-            </content>
-         </ScrollPane>
+           <BorderPane fx:id="componentInstallerPane" BorderPane.alignment="CENTER" />
         </center>
     </BorderPane>
+    <fx:define>
+        <!-- moved into the split view by AbstractComponentTab -->
+        <VBox fx:id="componentCustomValues" />
+        <VBox fx:id="componentHint">
+            <children>
+                <Label text="%components.dof.the_installer_will_extract_the_latest_update_into" />
+            </children>
+        </VBox>
+    </fx:define>
 </StackPane>

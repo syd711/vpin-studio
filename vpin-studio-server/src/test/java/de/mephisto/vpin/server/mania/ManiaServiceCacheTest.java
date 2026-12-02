@@ -35,8 +35,8 @@ public class ManiaServiceCacheTest {
   // ---- getGame ----
 
   @Test
-  void getGame_returnsNull_whenCacheIsEmpty() {
-    assertNull(cache.getGamesByVpsId("vps-table-1"));
+  void getGamesByVpsId_returnsEmptyList_whenCacheIsEmpty() {
+    assertTrue(cache.getGamesByVpsId("vps-table-1").isEmpty());
   }
 
   // ---- containsAccountForInitials ----

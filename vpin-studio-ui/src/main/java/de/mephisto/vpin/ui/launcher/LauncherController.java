@@ -29,9 +29,10 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.paint.Paint;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontPosture;
+import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -98,6 +99,9 @@ public class LauncherController implements Initializable {
 
   @FXML
   private Hyperlink helpBtn;
+
+  @FXML
+  private VBox installContainer;
 
   private ObservableList<VPinConnection> data;
 
@@ -338,6 +342,8 @@ public class LauncherController implements Initializable {
       ServerInstallationUtil.createRunScripts();
       Updater.restartServer();
       main.getTop().setVisible(false);
+      main.getBottom().setVisible(false);
+      installBtn.setDisable(true);
 
       FXMLLoader loader = new FXMLLoader(LoadingOverlayController.class.getResource("loading-overlay.fxml"));
       loader.setResources(Messages.getBundle());
@@ -379,11 +385,16 @@ public class LauncherController implements Initializable {
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    tableView.setPlaceholder(new Label("                 " + Messages.get("launcher.launcher.no_connections_found")));
+    Label placeholder = new Label(Messages.get("launcher.launcher.no_connections_found"));
+    placeholder.getStyleClass().add("sm-hint");
+    placeholder.setWrapText(true);
+    placeholder.setTextAlignment(TextAlignment.CENTER);
+    tableView.setPlaceholder(placeholder);
 
-    this.installBtn.setVisible(ServerInstallationUtil.SERVER_EXE.exists());
+    boolean serverExeExists = ServerInstallationUtil.SERVER_EXE.exists();
+    this.installContainer.setVisible(serverExeExists);
+    this.installContainer.setManaged(serverExeExists);
     this.installBtn.setDisable(client.getSystemService().getVersion() != null);
-    this.helpBtn.setVisible(ServerInstallationUtil.SERVER_EXE.exists());
 
     connectBtn.setDisable(true);
     tableView.getSelectionModel().selectedItemProperty()
@@ -411,8 +422,8 @@ public class LauncherController implements Initializable {
       VPinConnection value = cellData.getValue();
       ImageView view = new ImageView(value.getAvatar());
       view.setPreserveRatio(true);
-      view.setFitWidth(50);
-      view.setFitHeight(50);
+      view.setFitWidth(40);
+      view.setFitHeight(40);
       CommonImageUtil.setClippedImage(view, (int) (value.getAvatar().getWidth() / 2));
       return new SimpleObjectProperty(view);
     });
@@ -431,14 +442,18 @@ public class LauncherController implements Initializable {
         VPinConnection connection = getTableRow().getItem();
 
         HBox statusBox = new HBox();
-        statusBox.setSpacing(5); // Space between icons
+        statusBox.setSpacing(8);
         statusBox.setAlignment(Pos.CENTER_LEFT);
+
+        Label statusPill = new Label(Messages.get(connection.isMaybeAsleep() ? "launcher.launcher.offline" : "launcher.launcher.online"));
+        statusPill.getStyleClass().addAll("sm-pill", connection.isMaybeAsleep() ? "sm-pill-unknown" : "sm-pill-ok");
+        statusBox.getChildren().add(statusPill);
 
         // Add discovered icon (if discovered)
         if (connection.getDiscovered()) {
           FontIcon discoveredIcon = new FontIcon("mdi2a-antenna");
-          discoveredIcon.setIconSize(18);
-          discoveredIcon.setIconColor(Paint.valueOf(WidgetFactory.OK_COLOR)); // Green for discovered
+          discoveredIcon.setIconSize(16);
+          discoveredIcon.getStyleClass().add("c-icon-muted");
           Tooltip discoveredTooltip = new Tooltip(Messages.get("dialog.connection_discovered_on_local_network"));
           Tooltip.install(discoveredIcon, discoveredTooltip); // Attach tooltip to the icon
           statusBox.getChildren().add(discoveredIcon);
@@ -449,11 +464,10 @@ public class LauncherController implements Initializable {
             && !"127.0.0.1".equals(connection.getHost())) {
           Button wolButton = new Button();
           FontIcon wolIcon = new FontIcon("mdi2w-wifi-arrow-right");
-          wolIcon.setIconSize(18);
-          wolIcon.setIconColor(Paint.valueOf("#008080")); // Teal for WOL
+          wolIcon.setIconSize(16);
+          wolIcon.getStyleClass().add("c-icon-white");
           wolButton.setGraphic(wolIcon);
-          wolButton.getStyleClass().add("wol-button");
-          stage.getScene().getStylesheets().add(getClass().getResource("scene-launcher.css").toExternalForm());
+          wolButton.getStyleClass().addAll("sm-button", "sm-button-small");
           Tooltip wolTooltip = new Tooltip(Messages.get("dialog.send_wol_signal_hint"));
           Tooltip.install(wolButton, wolTooltip); // Attach tooltip to the button
 
@@ -492,17 +506,14 @@ public class LauncherController implements Initializable {
         }
 
         HBox actionBox = new HBox();
-        actionBox.setStyle("-fx-alignment: center;");
-        actionBox.setSpacing(20); // Extra spacing for delete button
+        actionBox.setAlignment(Pos.CENTER);
 
-        // Add delete icon
         FontIcon deleteIcon = new FontIcon("mdi2d-delete-outline");
         deleteIcon.setIconSize(16);
-        deleteIcon.setIconColor(Paint.valueOf("#F08080")); // Red for delete
 
         Button deleteButton = new Button();
         deleteButton.setGraphic(deleteIcon);
-        deleteButton.setStyle("-fx-border-radius: 6px; -fx-cursor: hand;");
+        deleteButton.getStyleClass().addAll("sm-danger-button", "sm-button-icon");
         deleteButton.setOnAction(event -> {
           Optional<ButtonType> result = WidgetFactory.showConfirmation(stage,
               Messages.get("msg.delete_connection_to", String.valueOf(connection.getHost())));

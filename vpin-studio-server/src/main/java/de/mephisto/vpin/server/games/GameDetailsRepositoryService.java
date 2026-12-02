@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.invoke.MethodHandles;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -27,12 +28,40 @@ public class GameDetailsRepositoryService {
       LOG.error("Failed to fetch game by PUP id: {}", e.getMessage());
       List<GameDetails> allByPupId = gameDetailsRepository.findAllByPupId(pupId);
       if (!allByPupId.isEmpty()) {
-        delete(allByPupId.getFirst());
-        LOG.warn("Deleted duplicate GameDetails entry PUP id: {}", pupId);
-        return findByPupId(pupId);
+        GameDetails keep = selectDuplicateToKeep(allByPupId);
+        for (GameDetails duplicate : allByPupId) {
+          if (duplicate != keep) {
+            delete(duplicate);
+            LOG.warn("Deleted duplicate GameDetails entry {} of PUP id {}, kept entry {}", duplicate.getId(), pupId, keep.getId());
+          }
+        }
+        return keep;
       }
     }
     return null;
+  }
+
+  /**
+   * Duplicates were created by concurrent scans of a new game. User edits only went to one of them, so the entry with
+   * the most user data is kept, on a tie the oldest one.
+   */
+  static GameDetails selectDuplicateToKeep(@NonNull List<GameDetails> duplicates) {
+    return duplicates.stream()
+        .max(Comparator.comparingInt(GameDetailsRepositoryService::userDataCount)
+            .thenComparing((GameDetails d) -> d.getId() != null ? -d.getId() : Long.MIN_VALUE))
+        .orElseThrow();
+  }
+
+  private static int userDataCount(@NonNull GameDetails details) {
+    int count = 0;
+    for (Object value : new Object[]{details.getNotes(), details.getTemplateId(), details.getInstructionCardTemplateId(),
+        details.getWheelTemplateId(), details.getExtTableId(), details.getExtTableVersionId(), details.getIgnoredValidations(),
+        details.getEventLog(), details.getUpdates(), details.isCardsDisabled(), details.getIgnoreUpdates()}) {
+      if (value != null && !"".equals(value)) {
+        count++;
+      }
+    }
+    return count;
   }
 
   public List<GameDetails> findByRomName(String rom) {

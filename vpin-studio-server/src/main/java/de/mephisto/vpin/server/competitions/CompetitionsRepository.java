@@ -20,6 +20,8 @@ public interface CompetitionsRepository extends JpaRepository<Competition, Long>
 
   List<Competition> findByWinnerInitialsIsNullAndEndDateLessThanEqualOrderByEndDate(Instant now);
 
+  List<Competition> findByTypeAndWinnerInitialsIsNullAndEndDateLessThanEqualOrderByEndDate(String type, Instant now);
+
   List<Competition> findByWinnerInitials(String initials);
 
   List<Competition> findByWinnerInitialsAndType(String initials, String type);

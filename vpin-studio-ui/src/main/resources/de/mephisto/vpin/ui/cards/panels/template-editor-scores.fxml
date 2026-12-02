@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.layout.Pane?>
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
@@ -18,53 +19,43 @@
 
 <TitledPane fx:id="settingsPane" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.cards.panels.LayerEditorScoresController">
    <graphic>
-      <BorderPane prefWidth="250.0">
-         <left>
-            <Label text="%cards.template_editor_scores.score_settings" />
-         </left>
-         <right>
-             <HBox alignment="CENTER_RIGHT" spacing="3.0">
-                 <children>
-                     <Button fx:id="eyeBtn" mnemonicParsing="false">
-                         <font>
-                             <Font size="10.0" />
-                         </font>
-                         <graphic>
-                             <FontIcon iconColor="WHITE" iconLiteral="mdi2e-eye-outline" />
-                         </graphic>
-                         <tooltip>
-                             <Tooltip text="%cards.template_editor_scores.toggle_scores_visibility" />
-                         </tooltip>
-                     </Button>
-                     <ToggleButton fx:id="lockBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onLockToggle" styleClass="custom-toggle-button-small">
-                         <font>
-                             <Font size="10.0" />
-                         </font>
-                         <graphic>
-                             <FontIcon iconColor="WHITE" iconLiteral="mdi2l-lock-open-variant-outline" iconSize="13" />
-                         </graphic>
-                         <tooltip>
-                             <Tooltip text="%cards.template_editor_background.lock_these_properties_for_custom_templates" />
-                         </tooltip>
-                     </ToggleButton>
-                 </children>
-             </HBox>
-         </right>
-      </BorderPane>
-   </graphic>
+      <HBox fx:id="layerHeader" alignment="CENTER_LEFT" spacing="10.0" styleClass="designer-layer-header">
+         <children>
+            <FontIcon iconLiteral="mdi2f-format-list-text" iconSize="18" styleClass="c-icon-muted" />
+            <Label fx:id="layerNameLabel" styleClass="designer-layer-name" text="%cards.designer.layer_scores" />
+            <Pane HBox.hgrow="ALWAYS" />
+            <Button fx:id="eyeBtn" mnemonicParsing="false" styleClass="designer-layer-button">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2e-eye-outline" iconSize="18" styleClass="c-icon-muted" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%cards.template_editor_scores.toggle_scores_visibility" />
+               </tooltip>
+            </Button>
+            <ToggleButton fx:id="lockBtn" mnemonicParsing="false" onAction="#onLockToggle" styleClass="designer-layer-button">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2l-lock-open-variant-outline" iconSize="18" styleClass="c-icon-muted" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%cards.template_editor_background.lock_these_properties_for_custom_templates" />
+               </tooltip>
+            </ToggleButton>
+         </children>
+      </HBox>
+  </graphic>
    <content>
       <ScrollPane hbarPolicy="NEVER">
          <content>
             <VBox styleClass="accordion-container">
               <children>
-                <Label text="%cards.template_editor_scores.score_font" textFill="WHITE">
+                <Label text="%cards.template_editor_scores.score_font" styleClass="c-text-white">
                     <font>
                       <Font name="System Bold" size="14.0" />
                     </font>
                 </Label>
                 <BorderPane>
                     <left>
-                      <Label fx:id="scoreFontLabel" prefWidth="150.0" textFill="WHITE" BorderPane.alignment="CENTER">
+                      <Label fx:id="scoreFontLabel" prefWidth="150.0" styleClass="sm-text" BorderPane.alignment="CENTER">
                           <font>
                             <Font size="14.0" />
                           </font>
@@ -73,20 +64,20 @@
                     <right>
                       <HBox spacing="3.0" BorderPane.alignment="CENTER">
                           <children>
-                            <Button mnemonicParsing="false" onAction="#onFontScoreSelect">
+                            <Button mnemonicParsing="false" onAction="#onFontScoreSelect" styleClass="sm-button, sm-button-icon">
                                 <font>
                                   <Font size="14.0" />
                                 </font>
                                 <graphic>
-                                  <FontIcon iconColor="WHITE" iconLiteral="bi-fonts" />
+                                  <FontIcon styleClass="c-icon-white" iconLiteral="bi-fonts" />
                                 </graphic>
                             </Button>
-                            <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontScoreApplyAll">
+                            <Button layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onFontScoreApplyAll" styleClass="sm-button, sm-button-icon">
                                 <font>
                                   <Font size="14.0" />
                                 </font>
                                 <graphic>
-                                  <FontIcon iconColor="WHITE" iconLiteral="mdi2c-check-all" />
+                                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-check-all" />
                                 </graphic>
                                 <tooltip>
                                   <Tooltip text="%cards.template_editor_scores.apply_selected_font_settings_to_all_templates" />
@@ -97,7 +88,7 @@
                     </right>
                 </BorderPane>
 
-                <Label text="%cards.template_editor_scores.font_color" textFill="WHITE">
+                <Label text="%cards.template_editor_scores.font_color" styleClass="c-text-white">
                     <font>
                       <Font name="System Bold" size="14.0" />
                     </font>
@@ -111,7 +102,7 @@
                     </VBox.margin>
                 </ColorPicker>
 
-                <Label text="%cards.template_editor_scores.font_color_for_friends" textFill="WHITE">
+                <Label text="%cards.template_editor_scores.font_color_for_friends" styleClass="c-text-white">
                     <font>
                       <Font name="System Bold" size="14.0" />
                     </font>
@@ -129,14 +120,14 @@
 
                 <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <Label text="%cards.template_editor_scores.row_separator" textFill="WHITE">
+                      <Label text="%cards.template_editor_scores.row_separator" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </Label>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_scores.the_vertical_space_between_the_lines_of_the" />
@@ -155,14 +146,14 @@
 
                 <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <CheckBox fx:id="renderRawHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_raw_highscore_data" textFill="WHITE">
+                      <CheckBox fx:id="renderRawHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_raw_highscore_data" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </CheckBox>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_scores.the_font_size_of_the_highscore_text_will" />
@@ -175,14 +166,14 @@
                 </HBox>
                   <HBox alignment="BASELINE_LEFT" layoutX="22.0" layoutY="417.0" spacing="6.0">
                      <children>
-                        <CheckBox fx:id="renderNamesHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_names" textFill="WHITE">
+                        <CheckBox fx:id="renderNamesHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_names" styleClass="c-text-white">
                            <font>
                               <Font size="14.0" />
                            </font>
                         </CheckBox>
                         <Label>
                            <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                            </graphic>
                            <tooltip>
                               <Tooltip text="%cards.template_editor_scores.when_selected_the_display_names_of_the_player" />
@@ -196,14 +187,14 @@
 
                 <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <CheckBox fx:id="renderFriendsHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_friends_highscore_data" textFill="WHITE">
+                      <CheckBox fx:id="renderFriendsHighscore" mnemonicParsing="false" text="%cards.template_editor_scores.render_friends_highscore_data" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </CheckBox>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_scores.the_scores_of_your_friends_will_be_merged" />
@@ -217,14 +208,14 @@
 
                 <HBox alignment="BASELINE_LEFT" spacing="6.0">
                     <children>
-                      <Label text="%cards.template_editor_scores.max_scores" textFill="WHITE">
+                      <Label text="%cards.template_editor_scores.max_scores" styleClass="c-text-white">
                           <font>
                             <Font size="14.0" />
                           </font>
                       </Label>
                       <Label>
                           <graphic>
-                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                            <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
                           </graphic>
                           <tooltip>
                             <Tooltip text="%cards.template_editor_scores.0_will_render_all_available_scores" />
@@ -241,7 +232,7 @@
                     </VBox.margin>
                 </Spinner>
 
-                <CheckBox fx:id="renderPositionsCheckbox" mnemonicParsing="false" text="%cards.template_editor_scores.render_positions" textFill="WHITE">
+                <CheckBox fx:id="renderPositionsCheckbox" mnemonicParsing="false" text="%cards.template_editor_scores.render_positions" styleClass="c-text-white">
                     <font>
                       <Font size="14.0" />
                     </font>
@@ -250,7 +241,7 @@
                     </VBox.margin>
                 </CheckBox>
 
-                <CheckBox fx:id="renderScoreDatesCheckbox" mnemonicParsing="false" text="%cards.template_editor_scores.render_creation_dates" textFill="WHITE">
+                <CheckBox fx:id="renderScoreDatesCheckbox" mnemonicParsing="false" text="%cards.template_editor_scores.render_creation_dates" styleClass="c-text-white">
                     <font>
                       <Font size="14.0" />
                     </font>

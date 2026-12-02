@@ -80,6 +80,26 @@ public class OfflineCompetitionChangeListenerImplTest {
     verifyNoInteractions(discordService, highscoreBackupService);
   }
 
+  @Test
+  void competitionStarted_resetsHighscore_evenIfDiscordPostFails() {
+    Competition competition = buildCompetition(CompetitionType.OFFLINE.name());
+    competition.setGameId(5);
+    competition.setHighscoreReset(true);
+    competition.setDiscordServerId(1);
+    competition.setDiscordChannelId(2);
+    competition.setStartDate(java.time.Instant.now().minusSeconds(60));
+    competition.setEndDate(java.time.Instant.now().plusSeconds(3600));
+    de.mephisto.vpin.server.games.Game game = mock(de.mephisto.vpin.server.games.Game.class);
+    when(gameService.getGame(5)).thenReturn(game);
+    when(discordService.getBot()).thenReturn(new de.mephisto.vpin.connectors.discord.DiscordMember());
+    when(assetService.getCompetitionStartedCard(competition, game)).thenThrow(new RuntimeException("rendering failed"));
+    when(highscoreBackupService.backup(game)).thenReturn(new java.io.File("backup"));
+
+    listener.competitionStarted(competition);
+
+    verify(highscoreService).resetHighscore(game);
+  }
+
   // --- competitionFinished ---
 
   @Test

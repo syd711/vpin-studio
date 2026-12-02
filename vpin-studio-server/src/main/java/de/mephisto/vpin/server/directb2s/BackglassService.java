@@ -36,11 +36,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StreamUtils;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -79,7 +82,19 @@ public class BackglassService implements InitializingBean {
    */
   private final Map<String, DirectB2S> cacheDirectB2SVersion = new ConcurrentHashMap<>();
 
-  private final Map<String, DirectB2SData> cacheDirectB2SData = new ConcurrentHashMap<>();
+  /**
+   * Parsed data by emulator and path. Size and date are kept along, so any rewrite of the file, by studio or not
+   * (upload, restore, explorer...), invalidates the entry.
+   */
+  private record CachedData(long length, long lastModified, DirectB2SData data) {
+  }
+
+  private final Map<String, CachedData> cacheDirectB2SData = new ConcurrentHashMap<>();
+
+  /**
+   * The resolved backglass server folder, its lookup may walk the VPX installation folders
+   */
+  private volatile File backglassServerFolder;
 
   /**
    * Background and DMD base64 images of the most recently parsed backglasses, kept small as images are big
@@ -98,8 +113,14 @@ public class BackglassService implements InitializingBean {
 
 
   public boolean clearCache() {
+    backglassServerFolder = null;
     reloadDirectB2SAndVersions();
-    reloadTableSettings();
+    try {
+      reloadTableSettings();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to load the backglass server settings: {}", e.getMessage(), e);
+    }
     cacheDirectB2SData.clear();
     cacheImagesBase64.clear();
     return true;
@@ -118,14 +139,9 @@ public class BackglassService implements InitializingBean {
    */
   public DirectB2SData getDirectB2SData(@Nullable Game game) {
     if (game != null) {
-      String directB2SFilename = BackglassNamingHelper.getBackglassFileName(game);
       // for VPX 10.8.1 tables stored in a subfolder, the backglass name must be relative to the tables folder,
       // as it is resolved against it later on (e.g. for the preview images)
-      String relativeFilename = directB2SFilename;
-      if (!game.isZenGame()) {
-        String relativeFolder = new File(game.getGameFileName()).getParent();
-        relativeFilename = (relativeFolder == null ? "" : relativeFolder + File.separatorChar) + directB2SFilename;
-      }
+      String relativeFilename = BackglassNamingHelper.getRelativeBackglassFileName(game);
       String baseName = FileUtils.baseUniqueFile(relativeFilename);
       DirectB2S b2s = cacheDirectB2SVersion.get(game.getEmulatorId() + "@" + baseName.replaceAll("\\\\", "/"));
       if (b2s == null) {
@@ -151,25 +167,27 @@ public class BackglassService implements InitializingBean {
   }
 
   private DirectB2SData getDirectB2SData(@NonNull File directB2SFile, int emulatorId, String filename) {
-    DirectB2SData cached = cacheDirectB2SData.get(emulatorId + "|" + directB2SFile.getPath());
-    if (cached != null) {
-      return cached;
+    CachedData cached = cacheDirectB2SData.get(dataCacheKey(emulatorId, directB2SFile));
+    if (cached != null && cached.length() == directB2SFile.length() && cached.lastModified() == directB2SFile.lastModified()) {
+      return cached.data();
     }
     DirectB2SDataExtractor extractor = new DirectB2SDataExtractor();
-    DirectB2SData data = extractor.extractData(directB2SFile, emulatorId, filename);
+    DirectB2SData data = extractor.extractData(directB2SFile, emulatorId, toRelativeName(emulatorId, directB2SFile, filename));
 
     // now fill images dimension
     try {
       extractBackgroundData(data, extractor.getBackgroundBase64());
     }
-    catch (IOException ioe) {
-      LOG.error("cannot extract background dimension", ioe);
+    catch (Exception e) {
+      LOG.error("Cannot extract background dimension of {}: {}", directB2SFile.getAbsolutePath(), e.getMessage());
+      data.setBackgroundAvailable(false);
     }
     try {
       exportDMDData(data, extractor.getDmdBase64());
     }
-    catch (IOException ioe) {
-      LOG.error("cannot extract background dimension", ioe);
+    catch (Exception e) {
+      LOG.error("Cannot extract DMD dimension of {}: {}", directB2SFile.getAbsolutePath(), e.getMessage());
+      data.setDmdImageAvailable(false);
     }
 
     cacheAdd(emulatorId, directB2SFile, data);
@@ -180,12 +198,9 @@ public class BackglassService implements InitializingBean {
 
   private void extractBackgroundData(DirectB2SData data, String backgroundBase64) throws IOException {
     if (backgroundBase64 != null) {
-      byte[] imageData = Base64.getMimeDecoder().decode(sanitizeBase64(backgroundBase64));
-      BufferedImage image = ImageIO.read(new ByteArrayInputStream(imageData));
-      int backgroundWidth = (int) image.getWidth();
-      int backgroundHeight = (int) image.getHeight();
-      data.setBackgroundWidth(backgroundWidth);
-      data.setBackgroundHeight(backgroundHeight);
+      Dimension size = readImageSize(backgroundBase64);
+      data.setBackgroundWidth(size.width);
+      data.setBackgroundHeight(size.height);
     }
     else {
       data.setBackgroundWidth(0);
@@ -196,12 +211,9 @@ public class BackglassService implements InitializingBean {
   private void exportDMDData(DirectB2SData data, String dmdBase64) throws IOException {
     if (data.isDmdImageAvailable()) {
       if (dmdBase64 != null) {
-        byte[] dmdData = Base64.getMimeDecoder().decode(sanitizeBase64(dmdBase64));
-        BufferedImage dmdImage = ImageIO.read(new ByteArrayInputStream(dmdData));
-        int dmdWidth = (int) dmdImage.getWidth();
-        int dmdHeight = (int) dmdImage.getHeight();
-        data.setDmdWidth(dmdWidth);
-        data.setDmdHeight(dmdHeight);
+        Dimension size = readImageSize(dmdBase64);
+        data.setDmdWidth(size.width);
+        data.setDmdHeight(size.height);
       }
       else {
         data.setDmdWidth(0);
@@ -210,25 +222,117 @@ public class BackglassService implements InitializingBean {
     }
   }
 
-  private String sanitizeBase64(String base64) {
+  /**
+   * Reads the dimension of a base64 encoded image from its header only. Backglass images are big, decoding the
+   * whole raster just to get the size is expensive, so only the beginning of the data is decoded first.
+   */
+  static Dimension readImageSize(String base64) throws IOException {
+    String sanitized = sanitizeBase64(base64);
+    int prefixLength = 256 * 1024;
+    if (sanitized.length() > prefixLength) {
+      StringBuilder prefix = new StringBuilder(prefixLength);
+      for (int i = 0; i < prefixLength; i++) {
+        char c = sanitized.charAt(i);
+        if (!Character.isWhitespace(c)) {
+          prefix.append(c);
+        }
+      }
+      prefix.setLength(prefix.length() - prefix.length() % 4);
+      try {
+        Dimension size = readImageSize(Base64.getDecoder().decode(prefix.toString()));
+        if (size != null) {
+          return size;
+        }
+      }
+      catch (Exception e) {
+        // header not in the prefix or unexpected characters, fallback to full decoding
+      }
+    }
+    Dimension size = readImageSize(Base64.getMimeDecoder().decode(sanitized));
+    if (size == null) {
+      throw new IOException("Unsupported image format");
+    }
+    return size;
+  }
+
+  @Nullable
+  private static Dimension readImageSize(byte[] bytes) throws IOException {
+    try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+      Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+      if (readers.hasNext()) {
+        ImageReader reader = readers.next();
+        try {
+          reader.setInput(iis, true, true);
+          return new Dimension(reader.getWidth(0), reader.getHeight(0));
+        }
+        finally {
+          reader.dispose();
+        }
+      }
+    }
+    return null;
+  }
+
+  private static String sanitizeBase64(String base64) {
     if (base64 != null && base64.startsWith("data:image")) {
       return base64.substring(base64.indexOf(",") + 1);
     }
     return base64;
   }
 
+  /**
+   * The folder the backglass file names of the emulator are relative to: the tables folder for VPX,
+   * the DOFLinx backglass folder for Zen emulators.
+   */
+  @Nullable
+  private File getBackglassFolder(@Nullable GameEmulator emulator) {
+    if (emulator == null) {
+      return null;
+    }
+    if (emulator.isZenEmulator()) {
+      return dofLinxService.getBackglassesFolder(emulator);
+    }
+    String dir = emulator.getBackglassDirectory();
+    return StringUtils.isEmpty(dir) ? null : new File(dir);
+  }
+
+  @NonNull
+  private File requireBackglassFolder(@Nullable GameEmulator emulator) {
+    File folder = getBackglassFolder(emulator);
+    if (folder == null) {
+      throw new IllegalStateException("No backglass folder found for emulator " + (emulator != null ? emulator.getName() : "-"));
+    }
+    return folder;
+  }
+
   @Nullable
   private File getB2sFile(int emuId, String filename) {
-    GameEmulator emulator = emulatorService.getGameEmulator(emuId);
-    if (emulator.isZenEmulator()) {
-      return new File(dofLinxService.getBackglassesFolder(emulator), filename);
-    }
+    File folder = getBackglassFolder(emulatorService.getGameEmulator(emuId));
+    return folder != null ? new File(folder, filename) : null;
+  }
 
-    if (emulator.getGamesDirectory() != null) {
-      return new File(emulator.getGamesDirectory(), filename);
+  /**
+   * The name of the file relative to the backglass folder of the emulator, so that the data of a file always
+   * carries the same name, whatever name the caller used.
+   */
+  private String toRelativeName(int emulatorId, File b2sFile, String fallback) {
+    File folder = getBackglassFolder(emulatorService.getGameEmulator(emulatorId));
+    if (folder != null) {
+      try {
+        Path relative = folder.toPath().toAbsolutePath().normalize().relativize(b2sFile.toPath().toAbsolutePath().normalize());
+        String rel = relative.toString();
+        if (!rel.isEmpty() && !relative.startsWith("..")) {
+          if (fallback != null && FilenameUtils.separatorsToSystem(fallback).equalsIgnoreCase(rel)) {
+            return fallback;
+          }
+          return rel;
+        }
+      }
+      catch (IllegalArgumentException e) {
+        // other root, keep the fallback
+      }
     }
-
-    return null;
+    return fallback;
   }
 
   @Nullable
@@ -296,7 +400,7 @@ public class BackglassService implements InitializingBean {
   public void upddateScoresDisplayState(Game game, boolean state) {
     if (game != null && game.getDirectB2SPath() != null) {
       File directB2SFile = game.getDirectB2SFile();
-      String directB2SFileName = BackglassNamingHelper.getBackglassFileName(game);
+      String directB2SFileName = BackglassNamingHelper.getRelativeBackglassFileName(game);
       DirectB2SData data = getDirectB2SData(directB2SFile, game.getEmulatorId(), directB2SFileName);
       if (data != null && data.getNbScores() > 0) {
         try {
@@ -355,7 +459,8 @@ public class BackglassService implements InitializingBean {
     DirectB2ServerSettings serverSettings = getServerSettings();
 
     //run validations at the end!!!
-    List<ValidationState> validate = backglassValidationService.validate(detail, game, tableSettings, serverSettings, true);
+    // all states are computed, the list keeps the priority order so the first one is the main one
+    List<ValidationState> validate = backglassValidationService.validate(detail, game, tableSettings, serverSettings, false);
     if (validate.isEmpty()) {
       validate.add(ValidationStateFactory.empty());
     }
@@ -407,12 +512,23 @@ public class BackglassService implements InitializingBean {
     try {
       if (Features.IS_STANDALONE) {
         File ini = game.getIniFile();
-        if (ini != null && ini.exists()) {
-          B2STableSettingsSerializer serverSettingsSerializer = new B2STableSettingsSerializer();
-          serverSettingsSerializer.serializeIni(settings, serverSettings, ini);
-          // add in cache
-          tableSettingsCacheAdd(settings);
+        if (ini == null) {
+          throw new VPinStudioException("No ini file found for table \"" + game.getGameDisplayName() + "\"");
         }
+        if (!ini.exists()) {
+          // the table ini holds the B2S settings in standalone mode, create it so that the settings are not lost
+          try {
+            Files.writeString(ini.toPath(), "[Standalone]" + System.lineSeparator());
+            LOG.info("Created table ini file {}", ini.getAbsolutePath());
+          }
+          catch (IOException e) {
+            throw new VPinStudioException("Cannot create ini file " + ini.getAbsolutePath() + ": " + e.getMessage(), e);
+          }
+        }
+        B2STableSettingsSerializer serverSettingsSerializer = new B2STableSettingsSerializer();
+        serverSettingsSerializer.serializeIni(settings, serverSettings != null ? serverSettings : new DirectB2ServerSettings(), ini);
+        // add in cache
+        tableSettingsCacheAdd(settings);
       }
       else {
         File settingsXml = getB2STableSettingsXml();
@@ -430,7 +546,12 @@ public class BackglassService implements InitializingBean {
   }
 
   public boolean deleteB2STableSettings(Game game) {
-    String rom = game.getRom();
+    // in standalone mode, the settings are stored in the table ini file which is deleted with the table
+    if (Features.IS_STANDALONE) {
+      return true;
+    }
+    // same lookup as getTableSettings()
+    String rom = StringUtils.isNotEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
     if (StringUtils.isNotEmpty(rom)) {
       rom = StringUtils.deleteWhitespace(rom);
       DirectB2STableSettings entry = tableSettingsCacheGet(rom, game.getTableName());
@@ -480,6 +601,9 @@ public class BackglassService implements InitializingBean {
       // still null, create an empty one
       if (entry == null) {
         entry = serverSettings != null ? new DirectB2STableSettings(serverSettings) : new DirectB2STableSettings();
+        // the server has no "standard" value for these, a new table entry must follow the server settings
+        entry.setHideGrill(2);
+        entry.setHideDMD(2);
         entry.setRom(rom);
       }
       return entry;
@@ -530,6 +654,16 @@ public class BackglassService implements InitializingBean {
 
   @NonNull
   public File getBackglassServerFolder() {
+    File folder = backglassServerFolder;
+    if (folder == null) {
+      folder = resolveBackglassServerFolder();
+      backglassServerFolder = folder;
+    }
+    return folder;
+  }
+
+  @NonNull
+  private File resolveBackglassServerFolder() {
     File b2sFolder = systemService.getBackglassServerFolder();
     if (b2sFolder != null) {
       return b2sFolder;
@@ -630,9 +764,10 @@ public class BackglassService implements InitializingBean {
   private void loadBackglassForFolder(GameEmulator gameEmulator, File tablesFolder) {
     Path tablesPath = tablesFolder.toPath();
     IOFileFilter filter = new SuffixFileFilter(BackglassFileType.extensions(), IOCase.INSENSITIVE);
-    Iterator<File> iter = org.apache.commons.io.FileUtils.iterateFiles(tablesFolder, filter, DirectoryFileFilter.DIRECTORY);
-    while (iter.hasNext()) {
-      File file = iter.next();
+    // sorted, so that the order of the versions does not depend on the file system
+    List<File> files = new ArrayList<>(org.apache.commons.io.FileUtils.listFiles(tablesFolder, filter, DirectoryFileFilter.DIRECTORY));
+    files.sort(Comparator.comparing(f -> f.getPath().toLowerCase()));
+    for (File file : files) {
       String fileName = tablesPath.relativize(file.toPath()).toString();
       String mainName = FileUtils.fromUniqueFile(fileName);
 
@@ -653,13 +788,19 @@ public class BackglassService implements InitializingBean {
   }
 
   private void addGameInfo(DirectB2S currentDirectB2S, GameEmulator gameEmulator, String mainBaseName) {
-    String gameFilename = mainBaseName + "." + gameEmulator.getGameExt();
     if (gameEmulator.isZenEmulator()) {
       Game g = frontendService.getGameByDisplayName(gameEmulator.getId(), mainBaseName);
       currentDirectB2S.setGameId(g != null ? g.getId() : -1);
     }
     else {
-      Game g = frontendService.getGameByFilename(gameEmulator.getId(), gameFilename);
+      Game g = frontendService.getGameByBaseFilename(gameEmulator.getId(), mainBaseName);
+      if (g == null) {
+        // VPX 10.8.1: backglass named after the folder of the table
+        List<String> gameFileNames = BackglassNamingHelper.findGameFileNames(gameEmulator.getGamesDirectory(), mainBaseName, gameEmulator.getGameExtensions());
+        if (gameFileNames.size() == 1) {
+          g = frontendService.getGameByFilename(gameEmulator.getId(), gameFileNames.getFirst());
+        }
+      }
       currentDirectB2S.setGameId(g != null ? g.getId() : -1);
     }
   }
@@ -672,7 +813,7 @@ public class BackglassService implements InitializingBean {
         return cacheDirectB2SVersion.get(key);
       }
 
-      key = game.getEmulatorId() + "@" + FileUtils.baseUniqueFile(getRelativeBackglassFileName(game)).replaceAll("\\\\", "/");
+      key = game.getEmulatorId() + "@" + FileUtils.baseUniqueFile(BackglassNamingHelper.getRelativeBackglassFileName(game)).replaceAll("\\\\", "/");
       if (cacheDirectB2SVersion.containsKey(key)) {
         return cacheDirectB2SVersion.get(key);
       }
@@ -683,28 +824,23 @@ public class BackglassService implements InitializingBean {
   @Nullable
   public DirectB2S getDirectB2SAndVersions(Game game) {
     if (game != null) {
-      return reloadDirectB2SAndVersions(game.getEmulator(), getRelativeBackglassFileName(game));
+      return reloadDirectB2SAndVersions(game.getEmulator(), BackglassNamingHelper.getRelativeBackglassFileName(game));
     }
     return null;
   }
 
-  /**
-   * The backglass file name relative to the emulator's backglass folder, including the subfolder of the table,
-   * e.g. "Twister (1996)/Twister v1.1.directb2s". Versions and cache keys are relative to that folder too.
-   */
-  private static String getRelativeBackglassFileName(@NonNull Game game) {
-    String relativeFolder = game.isZenGame() ? "" : FilenameUtils.getPath(game.getGameFileName());
-    return relativeFolder + BackglassNamingHelper.getBackglassFileName(game);
-  }
-
+  @Nullable
   public DirectB2S getDirectB2SAndVersions(int emulatorId, String fileName) {
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    return reloadDirectB2SAndVersions(emulator, fileName);
+    return emulator != null ? reloadDirectB2SAndVersions(emulator, fileName) : null;
   }
 
   public DirectB2S removeDirectB2SAndVersions(int emulatorId, String fileName) {
-    String baseName = FileUtils.baseUniqueFile(fileName);
-    return cacheDirectB2SVersion.remove(emulatorId + "@" + baseName.replaceAll("\\\\", "/"));
+    return cacheDirectB2SVersion.remove(versionCacheKey(emulatorId, FileUtils.baseUniqueFile(fileName)));
+  }
+
+  private static String versionCacheKey(int emulatorId, String baseName) {
+    return emulatorId + "@" + baseName.replaceAll("\\\\", "/");
   }
 
   public void setDirectB2SAndVersions(int emulatorId, String fileName, DirectB2S b2s) {
@@ -719,19 +855,18 @@ public class BackglassService implements InitializingBean {
       return null;
     }
 
-    if (StringUtils.isEmpty(emulator.getBackglassDirectory())) {
+    File gamesDirectory = getBackglassFolder(emulator);
+    if (gamesDirectory == null) {
       LOG.info("Return DirectB2SAndVersions null, emulator {} has no backglass directory set.", emulator.getName());
       return null;
     }
-
-    File gamesDirectory = new File(emulator.getBackglassDirectory());
     if (!gamesDirectory.exists()) {
-      LOG.info("Return DirectB2SAndVersions null, emulator {} has an invalid backglass directory set.", emulator.getGamesDirectory());
+      LOG.info("Return DirectB2SAndVersions null, emulator {} has an invalid backglass directory set: {}", emulator.getName(), gamesDirectory.getAbsolutePath());
       return null;
     }
 
     //It's ok to return an empty object as long as the game directory is there
-    File file = new File(emulator.getBackglassDirectory(), fileName);
+    File file = new File(gamesDirectory, fileName);
     if (file.getParentFile() == null || !file.getParentFile().exists()) {
       return null;
     }
@@ -741,6 +876,8 @@ public class BackglassService implements InitializingBean {
       LOG.info("Return DirectB2SAndVersions null as there is no file to process in folder {}", gamesDirectory.getAbsolutePath());
       return null;
     }
+    // sorted, so that the order of the versions does not depend on the file system
+    Arrays.sort(fileNames, String.CASE_INSENSITIVE_ORDER);
 
     // First get the baseName without unicity marker of all directb2s to be renamed
     // mind that it contains the folder of fileName when fileName is in a subfolder
@@ -779,39 +916,84 @@ public class BackglassService implements InitializingBean {
 
 //-------------------------------------------- OPERATIONS ---
 
+  /**
+   * Renames all versions of a backglass, of all backglass types. The table-dedicated .res file is renamed too,
+   * unless it still belongs to an existing table of the former name.
+   *
+   * @return the renamed backglass
+   * @throws IllegalStateException when the target name is already used or a file cannot be renamed, nothing is changed then
+   */
+  @Nullable
   public DirectB2S rename(int emulatorId, String fileName, String newName) {
-    String baseName = FileUtils.baseUniqueFile(fileName);
-    DirectB2S b2s = cacheDirectB2SVersion.get(emulatorId + "@" + baseName.replaceAll("\\\\", "/"));
-    if (b2s != null) {
-      GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-      //File parentFile = new File(emulator.getGamesDirectory(), fileName).getParentFile();
-
-      // First get the baseNames without unicity marker and extension of the target file
-      String relativeFolder = new File(fileName).getParent();
-      relativeFolder = relativeFolder == null ? "" : relativeFolder + File.separatorChar;
-      String newBaseName = relativeFolder + FileUtils.baseUniqueFile(newName);
-
-      // make a copy of all versions then clear
-      List<String> versions = new ArrayList<>(b2s.getVersions());
-      b2s.clearVersions();
-      for (String version : versions) {
-        // rename the file
-        String newVersion = Strings.CI.replace(version, baseName, newBaseName);
-        File b2sFile = new File(emulator.getGamesDirectory(), version);
-        File b2sNewFile = new File(emulator.getGamesDirectory(), newVersion);
-        if (b2sFile.exists() && b2sFile.renameTo(b2sNewFile)) {
-          cacheRemove(emulatorId, b2sFile);
-          LOG.info("Renamed \"{}\" to \"{}\"", b2sFile, b2sNewFile);
-          b2s.addVersion(newVersion);
-        }
-        else {
-          LOG.error("Cannot rename \"{}\" to \"{}\"", b2sFile, b2sNewFile);
-        }
-      }
-
-      addGameInfo(b2s, emulator, FilenameUtils.removeExtension(b2s.getFileName()));
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    File folder = requireBackglassFolder(emulator);
+    // always resolve from the file system, the cache may be outdated
+    DirectB2S b2s = reloadDirectB2SAndVersions(emulator, fileName);
+    if (b2s == null) {
+      return null;
     }
-    return b2s;
+
+    // base names without unicity marker and extension, including the optional subfolder
+    String baseName = FileUtils.baseUniqueFile(fileName);
+    String relativeFolder = FilenameUtils.getPath(fileName);
+    String newBaseName = relativeFolder + FileUtils.baseUniqueFile(FilenameUtils.getName(newName));
+    if (newBaseName.equals(baseName)) {
+      return b2s;
+    }
+    boolean caseOnly = newBaseName.equalsIgnoreCase(baseName);
+
+    // the target must not be used by another backglass, else both would be merged
+    if (!caseOnly && reloadDirectB2SAndVersions(emulator, newBaseName + BackglassFileType.DIRECTB2S.getSuffix()) != null) {
+      throw new IllegalStateException("A backglass named \"" + FilenameUtils.getName(newBaseName) + "\" already exists.");
+    }
+
+    // versions are grouped case-insensitively by base name, so they all start with the base name
+    Map<File, File> renames = new LinkedHashMap<>();
+    for (String version : b2s.getVersions()) {
+      String newVersion = newBaseName + version.substring(baseName.length());
+      File source = new File(folder, version);
+      File target = new File(folder, newVersion);
+      if (!caseOnly && target.exists()) {
+        throw new IllegalStateException("The file \"" + newVersion + "\" already exists.");
+      }
+      renames.put(source, target);
+    }
+
+    Map<File, File> done = new LinkedHashMap<>();
+    for (Map.Entry<File, File> rename : renames.entrySet()) {
+      if (rename.getKey().renameTo(rename.getValue())) {
+        done.put(rename.getKey(), rename.getValue());
+        cacheRemove(emulatorId, rename.getKey());
+        LOG.info("Renamed \"{}\" to \"{}\"", rename.getKey(), rename.getValue());
+      }
+      else {
+        // roll back what has been renamed so far
+        done.forEach((source, target) -> {
+          if (!target.renameTo(source)) {
+            LOG.error("Cannot restore \"{}\" from \"{}\"", source, target);
+          }
+        });
+        throw new IllegalStateException("Cannot rename \"" + rename.getKey().getName() + "\", the file may be in use.");
+      }
+    }
+
+    // the table dedicated screen res file goes with the backglass, unless the table of the former name still uses it
+    File resFile = new File(folder, baseName + ".res");
+    File newResFile = new File(folder, newBaseName + ".res");
+    boolean tableExists = !emulator.isZenEmulator()
+        && !BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), baseName, emulator.getGameExtensions()).isEmpty();
+    if (resFile.exists() && !tableExists && (caseOnly || !newResFile.exists())) {
+      if (resFile.renameTo(newResFile)) {
+        LOG.info("Renamed \"{}\" to \"{}\"", resFile, newResFile);
+      }
+      else {
+        LOG.error("Cannot rename \"{}\" to \"{}\"", resFile, newResFile);
+      }
+    }
+
+    // re-key the cache
+    cacheDirectB2SVersion.remove(versionCacheKey(emulatorId, baseName));
+    return reloadDirectB2SAndVersions(emulator, newBaseName + FilenameUtils.EXTENSION_SEPARATOR + FilenameUtils.getExtension(b2s.getFileName()));
   }
 
   /**
@@ -819,9 +1001,9 @@ public class BackglassService implements InitializingBean {
    */
   public DirectB2S duplicate(int emulatorId, String fileName) throws IOException {
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    File b2sFile = new File(emulator.getGamesDirectory(), fileName);
+    File b2sFile = new File(requireBackglassFolder(emulator), fileName);
     try {
-      File target = FileUtils.uniqueFile(b2sFile);
+      File target = BackglassNamingHelper.uniqueBackglassFile(b2sFile);
       org.apache.commons.io.FileUtils.copyFile(b2sFile, target);
       LOG.info("Copied \"{}\" to \"{}\"", fileName, target.getAbsolutePath());
       return reloadDirectB2SAndVersions(emulator, fileName);
@@ -834,31 +1016,41 @@ public class BackglassService implements InitializingBean {
 
   public DirectB2S setAsDefault(int emulatorId, String fileName) {
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    File b2sFile = new File(emulator.getGamesDirectory(), fileName);
+    File folder = requireBackglassFolder(emulator);
+    File b2sFile = new File(folder, fileName);
 
     String mainFileName = FileUtils.fromUniqueFile(fileName);
+    File mainFile = new File(folder, mainFileName);
     if (!fileName.equals(mainFileName)) {
-      File mainFile = new File(emulator.getGamesDirectory(), mainFileName);
       if (mainFile.exists()) {
+        // swap both files through a temporary name: version -> tmp, main -> version, tmp -> main
         File tempFile = new File(b2sFile.getParentFile(), b2sFile.getName() + ".tmp");
-        if (b2sFile.renameTo(tempFile) && mainFile.renameTo(b2sFile)) {
-          cacheRemove(emulatorId, b2sFile);
-          b2sFile = tempFile;
+        if (!b2sFile.renameTo(tempFile)) {
+          throw new RuntimeException("Cannot rename " + b2sFile + ", the file may be in use, operation ignored");
         }
-        else {
-          LOG.error("Cannot rename " + mainFile + " to {}, operation ignored", b2sFile.getAbsolutePath());
+        if (!mainFile.renameTo(b2sFile)) {
+          if (!tempFile.renameTo(b2sFile)) {
+            LOG.error("Cannot restore {} from {}", b2sFile, tempFile);
+          }
+          throw new RuntimeException("Cannot rename " + mainFile + ", the file may be in use, operation ignored");
+        }
+        if (!tempFile.renameTo(mainFile)) {
+          // put the former main file back in place, then the version
+          if (!b2sFile.renameTo(mainFile) || !tempFile.renameTo(b2sFile)) {
+            LOG.error("Cannot restore {} and {} from {}", mainFile, b2sFile, tempFile);
+          }
+          throw new RuntimeException("Cannot rename " + tempFile + " to " + mainFile + ", operation ignored");
         }
       }
-      if (b2sFile.renameTo(mainFile)) {
-        cacheRemove(emulatorId, b2sFile);
+      else if (!b2sFile.renameTo(mainFile)) {
+        throw new RuntimeException("Cannot rename " + b2sFile + ", the file may be in use, operation ignored");
       }
-      else {
-        throw new RuntimeException("Cannot rename " + b2sFile + ", operation ignored");
-      }
+      // both paths now hold another content
+      cacheRemove(emulatorId, b2sFile);
+      cacheRemove(emulatorId, mainFile);
     }
 
     // a main backglass of the other type (.directb2s vs .B2SPro) would remain active, so make it a version
-    File mainFile = new File(emulator.getGamesDirectory(), mainFileName);
     for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(mainFile)) {
       disableMainFile(emulatorId, sibling);
     }
@@ -868,7 +1060,7 @@ public class BackglassService implements InitializingBean {
   public DirectB2S disable(int emulatorId, String fileName) {
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
     String mainFileName = FileUtils.fromUniqueFile(fileName);
-    File mainFile = new File(emulator.getGamesDirectory(), mainFileName);
+    File mainFile = new File(requireBackglassFolder(emulator), mainFileName);
     // disable the main files of all backglass types
     List<File> mainFiles = new ArrayList<>(BackglassNamingHelper.getSiblingBackglassFiles(mainFile));
     mainFiles.add(mainFile);
@@ -880,11 +1072,12 @@ public class BackglassService implements InitializingBean {
 
   private void disableMainFile(int emulatorId, File mainFile) {
     if (mainFile.exists()) {
-      File target = FileUtils.uniqueFile(mainFile);
+      File target = BackglassNamingHelper.uniqueBackglassFile(mainFile);
       if (!mainFile.renameTo(target)) {
-        throw new RuntimeException("Cannot rename " + mainFile + " to " + target);
+        throw new RuntimeException("Cannot rename " + mainFile + " to " + target + ", the file may be in use");
       }
       cacheRemove(emulatorId, mainFile);
+      cacheRemove(emulatorId, target);
     }
   }
 
@@ -897,7 +1090,8 @@ public class BackglassService implements InitializingBean {
    */
   public boolean deleteBackglass(int emulatorId, String filename) {
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    if (emulator == null) {
+    File folder = getBackglassFolder(emulator);
+    if (folder == null) {
       return false;
     }
     // always resolve from the file system, the cache may be outdated
@@ -907,7 +1101,7 @@ public class BackglassService implements InitializingBean {
       return false;
     }
 
-    File b2sFile = new File(emulator.getBackglassDirectory(), b2s.getFileName());
+    File b2sFile = new File(folder, b2s.getFileName());
     if (b2sFile.exists() && b2sFile.delete()) {
       cacheRemove(emulatorId, b2sFile);
       LOG.info("Deleted active backglass {}", b2sFile.getAbsolutePath());
@@ -920,13 +1114,14 @@ public class BackglassService implements InitializingBean {
 
   public DirectB2S deleteVersion(int emulatorId, String filename) {
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    File b2sFile = new File(emulator.getGamesDirectory(), filename);
+    File b2sFile = new File(requireBackglassFolder(emulator), filename);
     if (b2sFile.exists() && b2sFile.delete()) {
       cacheRemove(emulatorId, b2sFile);
       LOG.info("Deleted {}", b2sFile.getAbsolutePath());
     }
     else {
       LOG.error("Cannot delete backglass version {}", b2sFile.getAbsolutePath());
+      throw new RuntimeException("Cannot delete " + b2sFile.getName() + ", the file may be in use");
     }
     return reloadDirectB2SAndVersions(emulator, filename);
   }
@@ -936,7 +1131,7 @@ public class BackglassService implements InitializingBean {
   public DirectB2sScreenRes getScreenRes(Game game, boolean perTableOnly) {
     if (game != null) {
       File b2sFile = game.getDirectB2SFile();
-      String b2sFilename = BackglassNamingHelper.getBackglassFileName(game);
+      String b2sFilename = BackglassNamingHelper.getRelativeBackglassFileName(game);
       DirectB2sScreenRes res = getScreenRes(b2sFile, perTableOnly);
       if (res != null) {
         res.setEmulatorId(game.getEmulatorId());
@@ -949,9 +1144,8 @@ public class BackglassService implements InitializingBean {
   }
 
   public DirectB2sScreenRes getScreenRes(int emulatorId, String fileName, @Nullable Game game, boolean perTableOnly) {
-    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    if (emulator != null) {
-      File b2sFile = new File(emulator.getGamesDirectory(), fileName);
+    File b2sFile = getB2sFile(emulatorId, fileName);
+    if (b2sFile != null) {
       DirectB2sScreenRes res = getScreenRes(b2sFile, perTableOnly);
       if (res != null) {
         res.setEmulatorId(emulatorId);
@@ -974,9 +1168,17 @@ public class BackglassService implements InitializingBean {
     }
     DirectB2sScreenRes res = new DirectB2sScreenRes();
     res.setScreenresFilePath(lines.removeFirst());
-    res.setGlobal(b2sFile == null || Strings.CI.contains(res.getScreenresFilePath(), b2sFile.getName()));
+    res.setGlobal(b2sFile == null || !isTableScreenRes(b2sFile, new File(res.getScreenresFilePath())));
 
     res.setVersion(lines.removeFirst());
+
+    // a truncated or hand-edited file, missing values are read as 0
+    if (lines.size() < 11) {
+      LOG.warn("Screen res file {} has only {} values, missing ones are read as 0", res.getScreenresFilePath(), lines.size());
+      while (lines.size() < 11) {
+        lines.add("");
+      }
+    }
 
     // cf https://github.com/vpinball/b2s-backglass/blob/7842b3638b62741e21ebb511e2a886fa2091a40f/b2s_screenresidentifier/b2s_screenresidentifier/module.vb#L105
     res.setPlayfieldWidth(parseIntSafe(lines.getFirst()));
@@ -1033,7 +1235,7 @@ public class BackglassService implements InitializingBean {
    * @param perTableOnly Load only the file if it is table dedicated one, else null
    * @return the List of all lines in the file
    */
-  private @Nullable List<String> readScreenRes(@Nullable File b2sFile, boolean withComment, boolean perTableOnly) {
+  private String getScreenresTxt() {
     if (screenresTxt == null) {
       // The default filename ScreenRes.txt can be altered by setting the registry key
       // Software\B2S\B2SScreenResFileNameOverride to a different filename.
@@ -1041,6 +1243,22 @@ public class BackglassService implements InitializingBean {
           systemService.readUserValue("Software\\B2S", "B2SScreenResFileNameOverride"),
           "ScreenRes.txt");
     }
+    return screenresTxt;
+  }
+
+  /**
+   * Whether the given screen res file is dedicated to the backglass (lookup steps 1 and 3), so not shared with other tables
+   */
+  private boolean isTableScreenRes(@NonNull File b2sFile, @NonNull File resFile) {
+    String baseName = FilenameUtils.getBaseName(b2sFile.getName());
+    File tableRes = new File(b2sFile.getParentFile(), baseName + ".res");
+    File folderRes = new File(new File(b2sFile.getParentFile(), baseName), getScreenresTxt());
+    String path = resFile.getAbsolutePath();
+    return tableRes.getAbsolutePath().equalsIgnoreCase(path) || folderRes.getAbsolutePath().equalsIgnoreCase(path);
+  }
+
+  private @Nullable List<String> readScreenRes(@Nullable File b2sFile, boolean withComment, boolean perTableOnly) {
+    String screenresTxt = getScreenresTxt();
 
     File target = null;
     if (b2sFile != null) {
@@ -1126,6 +1344,10 @@ public class BackglassService implements InitializingBean {
       try {
         DirectB2SData tableData = getDirectB2SData(b2sFile, emulatorId, filename);
         BufferedImage image = getPreviewBackgroundImage(tableData, game, false);
+        if (image == null) {
+          LOG.error("Cannot generate a frame for {}, the backglass has no background image", filename);
+          return null;
+        }
 
         // The background image should fit the full screen
         DirectB2sScreenRes screenres = getScreenRes(b2sFile, false);
@@ -1169,7 +1391,7 @@ public class BackglassService implements InitializingBean {
       }
     }
     else {
-      LOG.warn("Cannot create generate or save frame");
+      LOG.debug("No frame to generate for {}", screenres.getB2SFileName());
     }
   }
 
@@ -1179,8 +1401,10 @@ public class BackglassService implements InitializingBean {
     generateAndSaveFrame(screenres, game);
 
     // then save screenres
-    GameEmulator emulator = emulatorService.getGameEmulator(screenres.getEmulatorId());
-    File b2sFile = new File(emulator.getGamesDirectory(), screenres.getB2SFileName());
+    File b2sFile = getB2sFile(screenres.getEmulatorId(), screenres.getB2SFileName());
+    if (b2sFile == null) {
+      throw new IOException("No backglass folder found for emulator " + screenres.getEmulatorId());
+    }
 
     List<String> lines = readScreenRes(b2sFile, true, false);
     if (lines == null) {
@@ -1188,12 +1412,14 @@ public class BackglassService implements InitializingBean {
     }
     String templateName = lines.removeFirst();
 
-    // if already a table file exists, replace it
-    File screenresFile = Strings.CI.contains(templateName, FilenameUtils.getBaseName(screenres.getB2SFileName())) ?
-        new File(templateName) : new File(emulator.getGamesDirectory(), FilenameUtils.removeExtension(screenres.getB2SFileName()) + ".res");
+    // if already a table file exists, replace it, a shared file (global or next to the tables) is never overwritten
+    File screenresFile = isTableScreenRes(b2sFile, new File(templateName)) ?
+        new File(templateName) : new File(b2sFile.getParentFile(), FilenameUtils.getBaseName(b2sFile.getName()) + ".res");
 
-    if (!screenresFile.exists() || screenresFile.delete()) {
-      try (BufferedWriter writer = new BufferedWriter(new FileWriter(screenresFile))) {
+    // written in a temp file first, so the existing file is kept if anything fails
+    File tmpFile = new File(screenresFile.getParentFile(), screenresFile.getName() + ".tmp");
+    {
+      try (BufferedWriter writer = new BufferedWriter(new FileWriter(tmpFile))) {
 
         // check version number in case it is not in the original file
         String version = lines.removeFirst();
@@ -1207,7 +1433,9 @@ public class BackglassService implements InitializingBean {
         writer.write(System.lineSeparator());
 
         int currentLine = 0;
-        while (lines.size() <= 16) {
+        // 17 values are needed for the frame, comments do not count
+        long valueCount = lines.stream().filter(l -> !l.startsWith("#")).count();
+        while (valueCount++ < 17) {
           lines.add("");
         }
         for (String line : lines) {
@@ -1274,15 +1502,19 @@ public class BackglassService implements InitializingBean {
           }
           writer.write(System.lineSeparator());
         }
-        // generate the last line if not done
-        if (currentLine == 16 && StringUtils.isNotEmpty(screenres.getBackgroundFilePath())) {
-          writer.write(screenres.getBackgroundFilePath());
-          writer.write(System.lineSeparator());
-        }
       }
-    }
-    else {
-      throw new IOException("Cannot overwrite existing table screen res file " + screenresFile.getAbsolutePath());
+      catch (IOException e) {
+        Files.deleteIfExists(tmpFile.toPath());
+        throw e;
+      }
+      try {
+        Files.move(tmpFile.toPath(), screenresFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+      }
+      catch (IOException e) {
+        Files.deleteIfExists(tmpFile.toPath());
+        throw new IOException("Cannot overwrite existing table screen res file " + screenresFile.getAbsolutePath() + ": " + e.getMessage(), e);
+      }
+      LOG.info("Written screen res file {}", screenresFile.getAbsolutePath());
     }
 
     // now everything is saved, automatically turns settings in B2STableSettings
@@ -1448,9 +1680,14 @@ public class BackglassService implements InitializingBean {
       LOG.error("No frame filename given for {}", b2sFilename);
       return null;
     }
-    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    File frameFolder = new File(emulator.getGamesDirectory(), "_Frames");
-    if (frameFolder.exists() || is != null && frameFolder.mkdir()) {
+    File b2sFile = getB2sFile(emulatorId, b2sFilename);
+    if (b2sFile == null) {
+      LOG.error("No backglass folder for emulator {}", emulatorId);
+      return null;
+    }
+    // same folder as the generated frames, next to the backglass
+    File frameFolder = new File(b2sFile.getParentFile(), "_Frames");
+    if (frameFolder.exists() || is != null && frameFolder.mkdirs()) {
       // The _Frames folder is shared by all tables of the emulator, so the stored name must be table specific.
       // Otherwise uploading a frame with the same original filename for another table overwrites this one.
       String tableName = FilenameUtils.getBaseName(b2sFilename);
@@ -1466,7 +1703,7 @@ public class BackglassService implements InitializingBean {
       return frameFile.getAbsolutePath();
     }
     else {
-      LOG.error("Cannot create _frames Folder {}", emulator.getGamesDirectory());
+      LOG.error("Cannot create _Frames folder {}", frameFolder.getAbsolutePath());
       return null;
     }
   }
@@ -1489,7 +1726,7 @@ public class BackglassService implements InitializingBean {
       byte[] img = grabFromFrontendMedia(item);
       if (img != null) {
         String base64 = Base64.getEncoder().encodeToString(img);
-        setDmdImage(game.getEmulatorId(), BackglassNamingHelper.getBackglassFileName(game), item.getFile().getName(), base64);
+        setDmdImage(game.getEmulatorId(), BackglassNamingHelper.getRelativeBackglassFileName(game), item.getFile().getName(), base64);
       }
     }
     catch (Exception ioe) {
@@ -1530,7 +1767,7 @@ public class BackglassService implements InitializingBean {
       DirectB2SData tableData = getDirectB2SData(b2sFile, emuId, filename);
       return getPreviewBackground(tableData, game, includeFrame);
     }
-    return new byte[]{};
+    return null;
   }
 
   public byte[] getPreviewBackground(DirectB2SData tableData, @Nullable Game game, boolean includeFrame) {
@@ -1543,7 +1780,7 @@ public class BackglassService implements InitializingBean {
       }
     }
     catch (IOException ioe) {
-      LOG.error("Cannot generate preview image for {]}", tableData.getFilename(), ioe);
+      LOG.error("Cannot generate preview image for {}", tableData.getFilename(), ioe);
     }
     return null;
   }
@@ -1552,9 +1789,20 @@ public class BackglassService implements InitializingBean {
     if (tableData != null && tableData.isBackgroundAvailable()) {
       String base64 = getBackgroundBase64(tableData.getEmulatorId(), tableData.getFilename());
       if (base64 != null) {
-        byte[] bytes = Base64.getMimeDecoder().decode(sanitizeBase64(base64));
+        byte[] bytes;
+        try {
+          bytes = Base64.getMimeDecoder().decode(sanitizeBase64(base64));
+        }
+        catch (IllegalArgumentException e) {
+          LOG.error("Invalid background image data in {}: {}", tableData.getFilename(), e.getMessage());
+          return null;
+        }
         try (ByteArrayInputStream bais = new ByteArrayInputStream(bytes)) {
           BufferedImage preview = ImageIO.read(bais);
+          if (preview == null) {
+            LOG.error("Unsupported background image format in {}", tableData.getFilename());
+            return null;
+          }
           if (tableData.getGrillHeight() > 0) {
             DirectB2STableSettings tableSettings = game != null ? getTableSettings(game) : null;
             boolean hideGrill = false;
@@ -1571,9 +1819,8 @@ public class BackglassService implements InitializingBean {
           }
 
           if (includeFrame) {
-            GameEmulator emulator = game != null ? game.getEmulator() : emulatorService.getGameEmulator(tableData.getEmulatorId());
-            File b2sFile = new File(emulator.getGamesDirectory(), tableData.getFilename());
-            DirectB2sScreenRes screenres = getScreenRes(b2sFile, true);
+            File b2sFile = getB2sFile(tableData.getEmulatorId(), tableData.getFilename());
+            DirectB2sScreenRes screenres = b2sFile != null ? getScreenRes(b2sFile, true) : null;
             if (screenres != null && screenres.hasFrame()) {
               File frameFile = new File(screenres.getBackgroundFilePath());
               if (frameFile.exists()) {
@@ -1618,19 +1865,28 @@ public class BackglassService implements InitializingBean {
     if (tableData != null && tableData.isDmdImageAvailable()) {
       String base64 = getDmdBase64(tableData.getEmulatorId(), tableData.getFilename());
       if (base64 != null) {
-        return Base64.getMimeDecoder().decode(sanitizeBase64(base64));
+        try {
+          return Base64.getMimeDecoder().decode(sanitizeBase64(base64));
+        }
+        catch (IllegalArgumentException e) {
+          LOG.error("Invalid DMD image data in {}: {}", tableData.getFilename(), e.getMessage());
+        }
       }
     }
     // not found or error
     return null;
   }
 
+  private static String dataCacheKey(int emulatorId, File b2sFile) {
+    return emulatorId + "|" + b2sFile.getAbsolutePath();
+  }
+
   private void cacheAdd(int emulatorId, File b2sFile, DirectB2SData data) {
-    cacheDirectB2SData.put(emulatorId + "|" + b2sFile.getPath(), data);
+    cacheDirectB2SData.put(dataCacheKey(emulatorId, b2sFile), new CachedData(b2sFile.length(), b2sFile.lastModified(), data));
   }
 
   private void cacheRemove(int emulatorId, File b2sFile) {
-    cacheDirectB2SData.remove(emulatorId + "|" + b2sFile.getPath());
+    cacheDirectB2SData.remove(dataCacheKey(emulatorId, b2sFile));
   }
 
   private String[] imagesCacheAdd(File b2sFile, DirectB2SDataExtractor extractor) {

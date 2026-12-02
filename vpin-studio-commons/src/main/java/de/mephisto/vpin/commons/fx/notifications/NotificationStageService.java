@@ -1,133 +1,179 @@
 package de.mephisto.vpin.commons.fx.notifications;
 
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
-import de.mephisto.vpin.restclient.system.MonitorInfo;
-import javafx.application.Application;
 import javafx.application.Platform;
-import javafx.event.EventHandler;
-import javafx.stage.Stage;
-import javafx.stage.WindowEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.*;
 import java.lang.invoke.MethodHandles;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 
-public class NotificationStageService extends Application {
+/**
+ * Queue of the on-screen notifications: at most {@link #MAX_NOTIFICATIONS} are visible, a new one slides in only after
+ * the previous slide-in has finished. All queue handling runs on the FX thread.
+ */
+public class NotificationStageService {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  private final static NotificationStageService INSTANCE = new NotificationStageService();
+  final static int MAX_NOTIFICATIONS = 3;
+  /** a slide-in takes 300 ms, a lock older than this is considered stale and released */
+  final static long LOCK_TIMEOUT_MS = 3000;
 
-  private final static int MAX_NOTIFICATIONS = 3;
+  private final static NotificationStageService INSTANCE = new NotificationStageService(
+      NotificationStageService::createStage, Platform::runLater, GraphicsEnvironment::isHeadless);
 
-  private final static Queue<Notification> queue = new ConcurrentLinkedQueue<>();
-  private final static Queue<NotificationStage> stages = new ConcurrentLinkedQueue<>();
-  private final static AtomicBoolean locked = new AtomicBoolean(false);
+  /**
+   * A shown notification window.
+   */
+  interface Window {
+    /**
+     * @param onSlideInFinished invoked when the slide-in has finished
+     * @param onHidden          invoked when the window has been closed
+     */
+    void show(Runnable onSlideInFinished, Runnable onHidden);
+
+    void move();
+
+    void close();
+  }
+
+  interface WindowFactory {
+    Window create(Notification notification) throws Exception;
+  }
+
+  private final WindowFactory windowFactory;
+  private final Executor fxExecutor;
+  private final BooleanSupplier headless;
+
+  private final Queue<Notification> queue = new ConcurrentLinkedQueue<>();
+  // FX thread only
+  private final List<Window> windows = new ArrayList<>();
+  private long lockedSince = 0;
+
+  NotificationStageService(WindowFactory windowFactory, Executor fxExecutor, BooleanSupplier headless) {
+    this.windowFactory = windowFactory;
+    this.fxExecutor = fxExecutor;
+    this.headless = headless;
+  }
 
   public static NotificationStageService getInstance() {
     return INSTANCE;
   }
 
-  public static void main(String[] args) {
-    launch(args);
-  }
-
+  /**
+   * @param poll true to show the notification right away, false to keep it until the next {@link #pollNotifications()}
+   */
   public void queueNotification(Notification notification, boolean poll) {
     queue.offer(notification);
-    LOG.info("Queued {} (Queue size: {}) polling={}", queue.size(), notification, poll);
+    LOG.info("Queued {} (queue size: {}, polling: {})", notification, queue.size(), poll);
     if (poll) {
       pollNotifications();
     }
     else {
-      LOG.info("Queued " + notification);
       SLOG.info("Queued " + notification);
     }
   }
 
+  /**
+   * Shows the queued notifications.
+   */
   public void pollNotifications() {
-    LOG.info("Polling notifications (Queue size: " + queue.size() + ")");
-    if (GraphicsEnvironment.isHeadless()) {
-      queue.clear();
+    LOG.info("Polling notifications (queue size: {})", queue.size());
+    if (headless.getAsBoolean()) {
+      drop("headless environment");
+      return;
+    }
+    fxExecutor.execute(this::pollQueue);
+  }
+
+  public int getQueueSize() {
+    return queue.size();
+  }
+
+  private void drop(String reason) {
+    Notification notification;
+    while ((notification = queue.poll()) != null) {
+      LOG.info("Dropped {}: {}", notification, reason);
+      notification.fireHidden();
+    }
+  }
+
+  private void pollQueue() {
+    if (lockedSince > 0) {
+      if (System.currentTimeMillis() - lockedSince < LOCK_TIMEOUT_MS) {
+        return;
+      }
+      LOG.warn("The previous notification did not finish its slide-in, releasing the notification lock.");
+      lockedSince = 0;
+    }
+
+    // a dropped notification does not set the lock, so the next one is tried right away
+    while (lockedSince == 0 && !queue.isEmpty() && windows.size() < MAX_NOTIFICATIONS) {
+      show(queue.poll());
+    }
+  }
+
+  private void show(Notification notification) {
+    Window window;
+    try {
+      window = windowFactory.create(notification);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to create the window of {}, the notification is skipped: {}", notification, e.getMessage(), e);
+      notification.fireHidden();
       return;
     }
 
-    Platform.runLater(() -> {
-      pollQueue();
-    });
-  }
-
-  public void setMaxNotificationsLock(boolean b) {
-    locked.set(b);
-    if (!locked.get()) {
-      pollQueue();
+    for (Window w : windows) {
+      w.move();
+    }
+    windows.add(window);
+    lockedSince = System.currentTimeMillis();
+    LOG.info("Showing {} on screen {}", notification, notification.getScreen() != null ? notification.getScreen().getId() : "?");
+    SLOG.info("Showing " + notification);
+    try {
+      window.show(() -> {
+        lockedSince = 0;
+        pollQueue();
+      }, () -> {
+        windows.remove(window);
+        notification.fireHidden();
+        pollQueue();
+      });
+    }
+    catch (Exception e) {
+      LOG.error("Failed to show {}: {}", notification, e.getMessage(), e);
+      windows.remove(window);
+      lockedSince = 0;
+      notification.fireHidden();
+      window.close();
     }
   }
 
-  private synchronized void pollQueue() {
-    if (locked.get()) {
-      return;
-    }
+  private static Window createStage(Notification notification) throws Exception {
+    NotificationStage stage = new NotificationStage(notification);
+    return new Window() {
+      @Override
+      public void show(Runnable onSlideInFinished, Runnable onHidden) {
+        stage.getStage().setOnHidden(e -> onHidden.run());
+        stage.show(onSlideInFinished);
+      }
 
-    if (!queue.isEmpty() && stages.size() < MAX_NOTIFICATIONS) {
-      for (NotificationStage stage : stages) {
+      @Override
+      public void move() {
         stage.move();
       }
-      setMaxNotificationsLock(true);
-      showNotificationStage();
-    }
-  }
 
-  private void showNotificationStage() {
-    Notification notification = queue.poll();
-    NotificationStage notificationStage = new NotificationStage(notification);
-    stages.offer(notificationStage);
-    MonitorInfo screenBounds = notificationStage.getScreenBounds();
-    Stage stage = notificationStage.getStage();
-    LOG.info("Showing {} on screen id={} (stage x={}, y={})", notification, screenBounds.getId(), stage.getX(), stage.getY());
-    SLOG.info("Showing " + notification);
-    notificationStage.getStage().setOnHiding(new EventHandler<WindowEvent>() {
       @Override
-      public void handle(WindowEvent event) {
-        setMaxNotificationsLock(false);
-        stages.poll();
-        pollQueue();
+      public void close() {
+        stage.close();
       }
-    });
-    notificationStage.show();
-  }
-
-  @Override
-  public void start(Stage stage) {
-    Notification notification1 = new Notification();
-    notification1.setTitle1("This is a super long name with maybe too much text");
-    notification1.setTitle2("This is a super long name with maybe too much text");
-    notification1.setTitle3("This is a super long name with maybe too much text");
-    notification1.setDurationSec(3);
-    notification1.setDesktopMode(true);
-
-    Notification notification2 = new Notification();
-    notification2.setTitle1("Test2");
-    notification2.setDurationSec(3);
-    notification2.setDesktopMode(true);
-
-    Notification notification3 = new Notification();
-    notification3.setTitle1("Test3");
-    notification3.setDurationSec(3);
-    notification3.setDesktopMode(true);
-
-    Notification notification4 = new Notification();
-    notification4.setTitle1("Test3");
-    notification4.setDurationSec(3);
-    notification4.setDesktopMode(true);
-
-    queueNotification(notification1, true);
-    queueNotification(notification2, true);
-    queueNotification(notification3, true);
-
-//    pollNotifications();
-//    showNotification(notification4);
+    };
   }
 }

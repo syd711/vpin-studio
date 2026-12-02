@@ -1,22 +1,44 @@
 package de.mephisto.vpin.commons.fx.notifications;
 
+import de.mephisto.vpin.restclient.system.MonitorInfo;
+import javafx.scene.Node;
 import javafx.scene.image.Image;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 public class Notification {
+  private final static Logger LOG = LoggerFactory.getLogger(Notification.class);
 
   private String windowTitle;
   private Image image;
   private String title1;
   private String title2;
   private String title3;
+  /** 0 = use the duration of the notification settings */
   private long durationSec;
   private int margin;
   private int textBoxMargin;
   private boolean desktopMode;
-  private boolean showOnEmulatorExit = true;
   private String rotation = "auto";
+  /** the monitor the notification is shown on, resolved by the server when the notification is queued */
+  private MonitorInfo screen;
+  /** optional graphic, rendered on the FX thread and shown instead of {@link #image} */
+  private Supplier<Node> graphic;
+
+  private Runnable onShown;
+  private Runnable onHidden;
+  private final AtomicBoolean hiddenFired = new AtomicBoolean(false);
+
+  public Supplier<Node> getGraphic() {
+    return graphic;
+  }
+
+  public void setGraphic(Supplier<Node> graphic) {
+    this.graphic = graphic;
+  }
 
   public String getRotation() {
     return rotation;
@@ -48,14 +70,6 @@ public class Notification {
 
   public void setWindowTitle(String windowTitle) {
     this.windowTitle = windowTitle;
-  }
-
-  public boolean isShowOnEmulatorExit() {
-    return showOnEmulatorExit;
-  }
-
-  public void setShowOnEmulatorExit(boolean showOnEmulatorExit) {
-    this.showOnEmulatorExit = showOnEmulatorExit;
   }
 
   public boolean isDesktopMode() {
@@ -106,24 +120,48 @@ public class Notification {
     this.title3 = title3;
   }
 
-  @Override
-  public boolean equals(Object o) {
-    if (this == o) return true;
-    if (!(o instanceof Notification)) return false;
-
-    Notification that = (Notification) o;
-
-    if (!Objects.equals(title1, that.title1)) return false;
-    if (!Objects.equals(title2, that.title2)) return false;
-    return Objects.equals(title3, that.title3);
+  public MonitorInfo getScreen() {
+    return screen;
   }
 
-  @Override
-  public int hashCode() {
-    int result = title1 != null ? title1.hashCode() : 0;
-    result = 31 * result + (title2 != null ? title2.hashCode() : 0);
-    result = 31 * result + (title3 != null ? title3.hashCode() : 0);
-    return result;
+  public void setScreen(MonitorInfo screen) {
+    this.screen = screen;
+  }
+
+  /**
+   * Invoked once the notification has slid in.
+   */
+  public void setOnShown(Runnable onShown) {
+    this.onShown = onShown;
+  }
+
+  /**
+   * Invoked exactly once when the notification is gone: after it has been closed, or when it was dropped
+   * because it could not be shown.
+   */
+  public void setOnHidden(Runnable onHidden) {
+    this.onHidden = onHidden;
+  }
+
+  void fireShown() {
+    run(onShown);
+  }
+
+  void fireHidden() {
+    if (hiddenFired.compareAndSet(false, true)) {
+      run(onHidden);
+    }
+  }
+
+  private void run(Runnable callback) {
+    if (callback != null) {
+      try {
+        callback.run();
+      }
+      catch (Exception e) {
+        LOG.error("Notification callback of {} failed: {}", this, e.getMessage(), e);
+      }
+    }
   }
 
   @Override
@@ -131,4 +169,3 @@ public class Notification {
     return "Notification \"" + title1 + "\" (" + title2 + ")";
   }
 }
-

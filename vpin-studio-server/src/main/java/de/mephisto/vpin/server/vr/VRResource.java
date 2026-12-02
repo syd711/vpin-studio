@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.File;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
@@ -91,10 +92,17 @@ public class VRResource {
   @PostMapping("/files/{emulatorId}")
   public boolean fileUpload(@PathVariable("emulatorId") int emulatorId,
                             @RequestParam(value = "file", required = false) MultipartFile file) {
+    if (file == null) {
+      throw new ResponseStatusException(BAD_REQUEST, "No file uploaded.");
+    }
+    //only the config files of the emulator are accepted, stored under their runtime name
+    File out = vrService.getVRUploadTarget(emulatorId, file.getOriginalFilename());
+    if (out == null) {
+      throw new ResponseStatusException(BAD_REQUEST, "\"" + file.getOriginalFilename() + "\" is not a supported VR file of emulator " + emulatorId + ".");
+    }
     try {
-      File vrResourcesFolder = vrService.getVRResourcesFolder(emulatorId);
-      File out = new File(vrResourcesFolder, file.getOriginalFilename());
       UploadUtil.upload(file, out);
+      vrService.vrFileUploaded(emulatorId, out);
       return true;
     }
     catch (Exception e) {

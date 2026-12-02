@@ -19,13 +19,13 @@ public class NotificationsServiceClient extends VPinStudioClientService {
   }
 
 
-  public boolean test() {
+  public NotificationTestResult test() {
     try {
-      return getRestClient().get(API + "notifications/test", Boolean.class);
+      return getRestClient().get(API + "notifications/test", NotificationTestResult.class);
     }
     catch (Exception e) {
       LOG.error("Failed to emit test notification: {}", e.getMessage(), e);
     }
-    return false;
+    return NotificationTestResult.FAILED;
   }
 }

@@ -159,6 +159,8 @@ public class ClientSettingsPreferencesController implements Initializable {
   @FXML
   private CheckBox columnRating;
   @FXML
+  private CheckBox columnAchievements;
+  @FXML
   private CheckBox columnPatchVersion;
   @FXML
   private CheckBox columnPov;
@@ -428,7 +430,7 @@ public class ClientSettingsPreferencesController implements Initializable {
         checkBox.setTooltip(new Tooltip(Messages.get("dialog.emulators_with_backglasses_cannot_be_disabled")));
       }
       checkBox.setSelected(checkBox.isDisabled() || !uiSettings.getIgnoredEmulatorIds().contains(gameEmulator.getId()));
-      checkBox.getStyleClass().add("default-text");
+      checkBox.getStyleClass().add("sm-text");
       checkBox.selectedProperty().addListener(new ChangeListener<Boolean>() {
         @Override
         public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
@@ -667,6 +669,13 @@ public class ClientSettingsPreferencesController implements Initializable {
     columnPinVol.setSelected(uiSettings.isColumnPinVol());
     columnPinVol.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
       uiSettings.setColumnPinVol(t1);
+      PreferencesController.markDirty(PreferenceType.uiSettings);
+      client.getPreferenceService().setJsonPreference(uiSettings);
+    });
+
+    columnAchievements.setSelected(uiSettings.isColumnAchievements());
+    columnAchievements.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
+      uiSettings.setColumnAchievements(t1);
       PreferencesController.markDirty(PreferenceType.uiSettings);
       client.getPreferenceService().setJsonPreference(uiSettings);
     });

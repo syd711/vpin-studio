@@ -1,0 +1,425 @@
+/**
+ * Panels and surfaces: tiles, panels, inset boxes, dividers, footers, selectable list rows
+ */
+.sm-tile {
+    -fx-background-color: -c-tile;
+    -fx-background-radius: 6;
+}
+
+/* tile with a hairline border: the wrapping tile of a section (Tables, Competitions, Achievements, Designer) */
+.sm-tile-bordered {
+    -fx-border-color: -c-panel-border;
+    -fx-border-radius: 6;
+}
+
+/* tiles inside a wrapping tile are drawn as panels so they stay visible on the tile background */
+.sm-tile-bordered .sm-tile {
+    -fx-background-color: -c-panel;
+    -fx-border-color: -c-panel-border;
+    -fx-border-radius: 6;
+}
+
+/* ... except tiles on a panel, which keep the tile look */
+.sm-tile-bordered .sm-panel .sm-tile {
+    -fx-background-color: -c-tile;
+    -fx-border-color: transparent;
+}
+
+/* panels on a -c-tile subpanel, e.g. the Screens tab */
+.sm-panel {
+    -fx-background-color: -c-panel;
+    -fx-background-radius: 6;
+    -fx-border-color: -c-selected;
+    -fx-border-radius: 6;
+}
+
+.sm-inset {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+}
+
+.sm-divider {
+    -fx-border-color: transparent transparent -c-selected transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.sm-list-row {
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+
+.sm-list-row:hover {
+    -fx-background-color: -c-control;
+}
+
+.sm-list-row-selected, .sm-list-row-selected:hover {
+    -fx-background-color: -c-selected;
+}
+
+/* row lists built from HBoxes (AchievementsUI.row()): flat table look, 1px divider, the 3px left border is the selection bar */
+.sm-row {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -c-table-divider transparent;
+    -fx-border-width: 0 0 1 3;
+}
+
+.sm-row-clickable {
+    -fx-cursor: hand;
+}
+
+.sm-row-clickable:hover {
+    -fx-background-color: -c-table-hover;
+}
+
+.sm-row-selected, .sm-row-selected:hover {
+    -fx-background-color: -c-table-selected;
+    -fx-border-color: transparent transparent -c-table-divider -c-warn;
+}
+
+/* column header above sm-row rows, like a table header */
+.sm-row-header {
+    -fx-background-color: -c-table-header-background;
+    -fx-border-color: transparent transparent -c-table-header-border transparent;
+    -fx-border-width: 0 0 1 3;
+}
+
+.sm-row-header .label {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-table-header;
+}
+
+/* bordered tile holding an sm-row-header + sm-row list (table import dialog): the header follows the rounded corners */
+.sm-list-tile > .sm-row-header {
+    -fx-background-radius: 5 5 0 0;
+}
+
+/* split view built from a SplitPane (backglass manager): transparent, the divider is the 14px gap between the panels */
+.split-pane.sm-split {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.split-pane.sm-split > .split-pane-divider {
+    -fx-background-color: transparent;
+    -fx-padding: 0 7 0 7;
+}
+
+.sm-section-header, .sm-section-header:hover {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.sm-footer {
+    -fx-background-color: -c-footer;
+    -fx-background-radius: 0 0 6 6;
+    -fx-border-color: -c-selected transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* score tile (players section, widget-highscore.fxml): darkens the table background image behind the text */
+.sm-score-tile-shade {
+    -fx-background-color: -c-darkest;
+    -fx-opacity: 0.55;
+}
+
+/* VPS sidebar (vps/scene-vps-tables-sidebar.fxml) and the VPS download sections (tables/vps/VpsSection) */
+.vps-facts {
+    -fx-background-radius: 6;
+    -fx-border-color: -c-selected;
+    -fx-border-radius: 6;
+}
+
+.vps-fact {
+    -fx-padding: 10 12 10 12;
+    -fx-border-color: transparent transparent -c-selected transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.vps-fact-left {
+    -fx-border-color: transparent -c-selected -c-selected transparent;
+    -fx-border-width: 0 1 1 0;
+}
+
+.vps-fact-last {
+    -fx-border-width: 0;
+}
+
+.vps-fact-left.vps-fact-last {
+    -fx-border-color: transparent -c-selected transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+
+.vps-entry {
+    -fx-padding: 10 14 10 14;
+    -fx-border-color: -c-selected transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.vps-skeleton {
+    -fx-background-color: -c-control;
+    -fx-background-radius: 4;
+    -fx-min-height: 10;
+    -fx-pref-height: 10;
+}
+
+/* designer (cards/panels/template-editor.fxml) */
+/* the black design area, its background is set in TemplateEditorController */
+.designer-canvas {
+    -fx-background-color: -c-black;
+    -fx-background-radius: 0 0 6 6;
+}
+
+.designer-empty-state, .sm-empty-state {
+    -fx-border-color: -c-border;
+    -fx-border-style: segments(4, 4);
+    -fx-border-radius: 4;
+}
+
+/* name and size tag above a selected box in a preview (PositionResizer.setCaption) */
+.sm-selection-caption {
+    -fx-background-color: -c-drag-area;
+    -fx-background-radius: 3;
+    -fx-text-fill: -c-on-drag-area;
+    -fx-font-size: 12px;
+    -fx-padding: 1 6 1 6;
+}
+
+/* option card: one choice of a radio group drawn as a clickable card (table upload dialog);
+   the selected card gets the accent border and a warm tint, its header icon turns orange */
+.sm-option-card {
+    -fx-background-color: -c-tile;
+    -fx-background-radius: 6;
+    -fx-border-color: -c-panel-border;
+    -fx-border-radius: 6;
+    -fx-padding: 16 18 16 18;
+    -fx-cursor: hand;
+}
+
+.sm-option-card:hover {
+    -fx-border-color: -c-border;
+}
+
+.sm-option-card-selected, .sm-option-card-selected:hover {
+    -fx-background-color: -c-warn-banner;
+    -fx-border-color: -c-warn;
+}
+
+.sm-option-card:disabled {
+    -fx-opacity: 0.5;
+}
+
+.sm-option-card-selected .sm-option-card-icon {
+    -fx-icon-color: -c-warn;
+}
+
+/* content below the card header, aligned with the title next to the radio button */
+.sm-option-card-body {
+    -fx-padding: 0 0 0 31;
+}
+
+/* asset manager (tables/dialogs/dialog-table-asset-manager.fxml): screen tiles, legend swatches and preview boxes.
+   Empty screen = dashed outline, screen with media = green tint + check badge, selected screen = orange border */
+.am-screen-tile {
+    -fx-background-color: -c-panel-border;
+    -fx-background-radius: 6;
+    -fx-border-color: -c-border;
+    -fx-border-style: segments(4, 4);
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-cursor: hand;
+}
+
+.am-screen-tile:hover {
+    -fx-background-color: -c-control;
+}
+
+.am-screen-tile-filled {
+    -fx-background-color: -c-ok-bg;
+    -fx-border-color: derive(-c-ok, -45%);
+    -fx-border-style: solid;
+}
+
+.am-screen-tile-filled:hover {
+    -fx-background-color: derive(-c-ok-bg, 15%);
+}
+
+.am-screen-tile-selected, .am-screen-tile-selected:hover {
+    -fx-background-color: -c-warn-bg;
+    -fx-border-color: -c-warn;
+    -fx-border-style: solid;
+    -fx-border-width: 2;
+}
+
+.am-screen-tile-selected.am-screen-tile-filled {
+    -fx-background-color: -c-ok-bg;
+}
+
+.am-screen-status {
+    -fx-font-size: 12px;
+    -fx-text-fill: -c-subtle;
+}
+
+.am-screen-tile-filled .am-screen-status {
+    -fx-text-fill: -c-ok;
+    -fx-font-weight: bold;
+}
+
+.am-screen-check {
+    -fx-background-color: -c-ok;
+    -fx-background-radius: 12;
+    -fx-min-width: 24;
+    -fx-min-height: 24;
+    -fx-max-width: 24;
+    -fx-max-height: 24;
+}
+
+.am-screen-check .ikonli-font-icon {
+    -fx-icon-color: -c-white;
+}
+
+.am-legend {
+    -fx-background-color: -c-panel-border;
+    -fx-min-width: 14;
+    -fx-min-height: 14;
+    -fx-max-width: 14;
+    -fx-max-height: 14;
+    -fx-background-radius: 3;
+    -fx-border-color: -c-border;
+    -fx-border-style: segments(2, 2);
+    -fx-border-radius: 3;
+}
+
+.am-legend-filled {
+    -fx-background-color: -c-ok-bg;
+    -fx-border-color: derive(-c-ok, -45%);
+    -fx-border-style: solid;
+}
+
+/* right column of a list: preview box + actions / meta line, separated from the list by a hairline */
+.am-preview-column {
+    -fx-border-color: transparent transparent transparent -c-panel-border;
+    -fx-border-width: 0 0 0 1;
+}
+
+.am-preview {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-panel-border;
+    -fx-border-radius: 4;
+    -fx-padding: 4;
+}
+
+/* file type badge of a search result (MP4, PNG, …) and the type icon box of an installed file */
+.am-format-badge {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-text-light;
+    -fx-background-color: -c-control;
+    -fx-background-radius: 4;
+    -fx-padding: 3 6 3 6;
+    -fx-min-width: 46;
+    -fx-alignment: center;
+}
+
+.am-file-icon {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-panel-border;
+    -fx-border-radius: 4;
+    -fx-min-width: 40;
+    -fx-min-height: 40;
+    -fx-max-width: 40;
+    -fx-max-height: 40;
+}
+
+/* frontend chip in the selection bar, the dot uses the frontend color */
+.am-frontend-chip {
+    -fx-font-size: 14px;
+    -fx-padding: 4 12 4 10;
+    -fx-graphic-text-gap: 8;
+    -fx-text-fill: -c-muted;
+}
+
+/* screen the highscore cards are generated for (tables sidebar media panel) */
+.am-screen-tile-highlight, .am-screen-tile-highlight:hover {
+    -fx-border-color: -c-info;
+    -fx-border-style: solid;
+    -fx-border-width: 2;
+}
+
+/* section inside a tile with a divider above and below (installed files of the asset view) */
+.am-section-top {
+    -fx-border-color: -c-selected transparent -c-selected transparent;
+    -fx-border-width: 1 0 1 0;
+}
+
+/* info tile (InfoTile in an InfoTileRow): one fact / rule, round icon badge + sm-text-bold title + sm-hint text.
+   Tinted fill with a 3px accent bar on the left; info by default, -ok / -warn change its meaning. */
+.sm-info-tile {
+    -fx-background-color: -c-info-banner;
+    -fx-background-radius: 6;
+    -fx-border-color: -c-info-border -c-info-border -c-info-border -c-info;
+    -fx-border-width: 1 1 1 3;
+    -fx-border-radius: 6;
+    -fx-padding: 12 14 12 12;
+    -fx-spacing: 12;
+}
+
+.sm-info-tile-icon {
+    -fx-background-color: -c-info-border;
+    -fx-background-radius: 16;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+    -fx-max-width: 32;
+    -fx-max-height: 32;
+}
+
+.sm-info-tile-ok {
+    -fx-background-color: -c-ok-banner;
+    -fx-border-color: -c-ok-bg -c-ok-bg -c-ok-bg -c-ok;
+}
+
+.sm-info-tile-ok .sm-info-tile-icon {
+    -fx-background-color: -c-ok-bg;
+}
+
+.sm-info-tile-warn {
+    -fx-background-color: -c-warn-banner;
+    -fx-border-color: -c-warn-bg -c-warn-bg -c-warn-bg -c-warn;
+}
+
+.sm-info-tile-warn .sm-info-tile-icon {
+    -fx-background-color: -c-warn-bg;
+}
+
+/* tables sidebar collapsibles (tables/scene-tables-sidebar-*.fxml): the content column below the toolbar,
+   a section = sm-caption header row (+ pill / sm-small right) above an sm-fact-grid or an sm-inset form */
+.sidebar-body {
+    -fx-padding: 4 12 14 12;
+    -fx-spacing: 14;
+}
+
+.sidebar-section {
+    -fx-spacing: 6;
+}
+
+/* key / value facts in an inset box: sm-hint keys in a fixed column, sm-text values (also used for form rows) */
+.sm-fact-grid {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+    -fx-padding: 10 12 10 12;
+    -fx-hgap: 16;
+    -fx-vgap: 8;
+}
+
+/* empty state of a section: dashed inset box with a muted icon, sm-text-bold title and sm-hint lines */
+.sm-empty-state {
+    -fx-background-color: -c-inset;
+    -fx-background-radius: 4;
+    -fx-padding: 12 14 12 14;
+    -fx-spacing: 12;
+}

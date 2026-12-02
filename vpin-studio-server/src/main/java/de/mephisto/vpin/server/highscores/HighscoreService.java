@@ -289,8 +289,9 @@ public class HighscoreService implements InitializingBean {
     }
     scoreList.getScores().sort(Comparator.comparing(ScoreSummary::getCreatedAt));
 
+    //sorted ascending by creation date, so the latest version is the last one
     if (!scoreList.getScores().isEmpty()) {
-      scoreList.setLatestScore(scoreList.getScores().getFirst());
+      scoreList.setLatestScore(scoreList.getScores().getLast());
     }
     return scoreList;
   }
@@ -421,6 +422,19 @@ public class HighscoreService implements InitializingBean {
 
   public List<HighscoreVersion> getHighscoreVersionsByGame(int gameId) {
     return highscoreVersionRepository.findByGameIdOrderByCreatedAtDesc(gameId);
+  }
+
+  /**
+   * The number of recorded score changes and new #1 scores of all games in one query.
+   *
+   * @return gameId -> [score changes, #1 scores]
+   */
+  public Map<Integer, int[]> getScoreChangeCountsByGame() {
+    Map<Integer, int[]> result = new HashMap<>();
+    for (Object[] row : highscoreVersionRepository.countScoreChangesByGame()) {
+      result.put(((Number) row[0]).intValue(), new int[]{((Number) row[1]).intValue(), ((Number) row[2]).intValue()});
+    }
+    return result;
   }
 
   /**
@@ -729,7 +743,13 @@ public class HighscoreService implements InitializingBean {
     events.sort((o1, o2) -> Long.compare(o2.getNewScore().getScore(), o1.getNewScore().getScore()));
     for (HighscoreChangeEvent event : events) {
       for (HighscoreChangeListener listener : listeners) {
-        listener.highscoreChanged(event);
+        //a failing listener (e.g. a network error) must not suppress the other listeners
+        try {
+          listener.highscoreChanged(event);
+        }
+        catch (Exception e) {
+          LOG.error("Highscore change listener {} failed: {}", listener.getClass().getSimpleName(), e.getMessage(), e);
+        }
       }
     }
   }

@@ -1,6 +1,7 @@
 package de.mephisto.vpin.commons;
 
 
+import de.mephisto.vpin.commons.utils.LogFolderMigration;
 import de.mephisto.vpin.commons.utils.WinRegistry;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import org.jspecify.annotations.NonNull;
@@ -16,6 +17,9 @@ import java.util.Map;
 public class SystemInfo {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
   public static String RESOURCES = "./resources/";
+  /** Folder of all log files (server, UI and app), relative to the working directory, see the logback.xml files */
+  public static String LOGS = LogFolderMigration.LOGS_FOLDER;
+  public final static String SERVER_LOG_FILE = "vpin-studio-server.log";
 
   public final static String PINUP_SYSTEM_INSTALLATION_DIR = "pinupSystem.installationDir";
   public final static String PINBALLX_INSTALLATION_DIR = "pinballX.installationDir";

@@ -1,7 +1,6 @@
 package de.mephisto.vpin.server.recorder;
 
 import de.mephisto.vpin.commons.utils.NirCmd;
-import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.recorder.RecorderSettings;
@@ -10,16 +9,23 @@ import de.mephisto.vpin.restclient.recorder.RecordingDataSummary;
 import de.mephisto.vpin.server.frontend.FrontendConnector;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.util.ServerMessages;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import de.mephisto.vpin.server.util.ServerMessages;
 
+/**
+ * Records the games by launching the emulators directly, without the frontend.
+ */
 public class EmulatorRecorderJob extends FrontendRecorderJob {
   private final static Logger LOG = LoggerFactory.getLogger(EmulatorRecorderJob.class);
 
-  public static final int EMULATOR_WAITING_TIMEOUT_SECONDS = 60;
+  /**
+   * How long to wait for the emulator of the previous game to be gone before launching the next one.
+   */
+  private static final int EMULATOR_EXIT_TIMEOUT_SECONDS = 10;
 
   public EmulatorRecorderJob(RecorderService recorderService,
                              RecorderSettings settings,
@@ -29,103 +35,43 @@ public class EmulatorRecorderJob extends FrontendRecorderJob {
   }
 
   @Override
-  public void execute(JobDescriptor jobDescriptor) {
-    FrontendConnector frontend = recorderService.getFrontendConnector();
+  protected void recordGame(@NonNull JobDescriptor jobDescriptor, @NonNull FrontendConnector frontend, @NonNull Game game, @NonNull RecordingData data) throws Exception {
+    frontend.killFrontend();
+    // otherwise the window of the previous emulator could be taken for the newly launched one
+    waitForEmulatorExit(jobDescriptor);
+    //killing the frontend will also show the taskbar, so give nircmd a little time.
+    Thread.sleep(500);
+    NirCmd.setTaskBarVisible(false);
 
-    LOG.info("***************************** Game Recording Log ******************************************************");
-    recorderService.recordingStartHook();
-    recorderService.setFrontedEventsEnabled(false);
-
-    for (RecordingData data : recordingDataSummary.getRecordingData()) {
-      Game game = recorderService.getGame(data);
-
-      boolean recordingRequired = isRecordingRequired(game);
-      if (!recordingRequired) {
-        LOG.info("Required assets have been found for \"{}\" or the overwrite option was not enabled, skipping recording.", game.getGameDisplayName());
-        jobDescriptor.setTasksExecuted(jobDescriptor.getTasksExecuted() + 1);
-        continue;
-      }
-
-      LOG.info("************************ \"{}\" ************************", game.getGameDisplayName());
-      try {
-        if (jobDescriptor.isFinished() || jobDescriptor.isCancelled()) {
-          break;
-        }
-
-        updateSingleProgress(jobDescriptor, recordingDataSummary, 10);
-        if (jobDescriptor.isFinished() || jobDescriptor.isCancelled()) {
-          break;
-        }
-
-        frontend.killFrontend();
-        //killing the frontend will also show the taskbar, so give nircmd a little time.
-        Thread.sleep(500);
-        NirCmd.setTaskBarVisible(false);
-
-        jobDescriptor.setGameId(game.getId());
-        jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching_emulator", locale));
-        if (jobDescriptor.isFinished() || jobDescriptor.isCancelled()) {
-          break;
-        }
-
-        updateSingleProgress(jobDescriptor, recordingDataSummary, 25);
-
-        jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching", locale, game.getGameDisplayName()));
-
-        recorderService.launchGame(game, recorderSettings);
-
-        int secondToWait = EMULATOR_WAITING_TIMEOUT_SECONDS;
-        while (!SystemService.isPinballEmulatorRunning() && secondToWait > 0) {
-          LOG.info("Waiting for emulator game to launch...");
-          Thread.sleep(1000);
-          secondToWait--;
-        }
-
-        if (jobDescriptor.isFinished() || jobDescriptor.isCancelled() || secondToWait <= 0) {
-          jobDescriptor.setStatus(ServerMessages.get("recorder.status.timeout", locale));
-          break;
-        }
-        updateSingleProgress(jobDescriptor, recordingDataSummary, 35);
-
-        jobDescriptor.setStatus(ServerMessages.get("recorder.status.recording", locale, game.getGameDisplayName()));
-
-        //create the game recorder which includes all screens
-        gameRecorder = new GameRecorder(frontend, game, recorderSettings, data, jobDescriptor, recordingScreens);
-        gameRecorder.startRecording();
-
-        updateSingleProgress(jobDescriptor, recordingDataSummary, 90);
-        LOG.info("Recording for \"{}\" finished.", game.getGameDisplayName());
-        jobDescriptor.setTasksExecuted(jobDescriptor.getTasksExecuted() + 1);
-        double progress = jobDescriptor.getTasksExecuted() * 100d / recordingDataSummary.size() / 100d;
-        jobDescriptor.setProgress(progress);
-      }
-      catch (Exception e) {
-        LOG.error("Game recording failed: {}", e.getMessage(), e);
-      }
-      finally {
-        //this will kill the emulators too
-        frontend.killFrontend();
-        if (gameRecorder != null) {
-          finalizeRecordings(game);
-        }
-        recorderService.notifyGameAssetsChanged(game.getId(), AssetType.FRONTEND_MEDIA, null);
-      }
+    jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching_emulator", locale));
+    if (isStopped(jobDescriptor)) {
+      return;
     }
-    LOG.info("Recordings for {} games finished.", recordingDataSummary.size());
-    reportFailedRecordings(jobDescriptor);
-    jobDescriptor.setProgress(1);
-    jobDescriptor.setGameId(-1);
+    updateSingleProgress(jobDescriptor, recordingDataSummary, 25);
 
-    recorderService.setFrontedEventsEnabled(true);
-    recorderService.recodingEndHook();
-    LOG.info("***************************** /Game Recording Log *****************************************************");
+    jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching", locale, game.getGameDisplayName()));
+    recorderService.launchGame(game, recorderSettings);
+
+    if (!waitForEmulator(jobDescriptor, game)) {
+      return;
+    }
+    updateSingleProgress(jobDescriptor, recordingDataSummary, 35);
+
+    record(jobDescriptor, frontend, game, data);
   }
 
   @Override
-  public void cancel(JobDescriptor jobDescriptor) {
-    FrontendConnector frontend = recorderService.getFrontendConnector();
+  protected void cleanupGame(@NonNull FrontendConnector frontend, @NonNull Game game) {
+    //this will kill the emulators too
     frontend.killFrontend();
-    super.cancel(jobDescriptor);
   }
 
+  private void waitForEmulatorExit(JobDescriptor jobDescriptor) throws InterruptedException {
+    int secondsToWait = EMULATOR_EXIT_TIMEOUT_SECONDS;
+    while (SystemService.isPinballEmulatorRunning() && secondsToWait > 0 && !isStopped(jobDescriptor)) {
+      LOG.info("Waiting for the previous emulator to exit...");
+      Thread.sleep(1000);
+      secondsToWait--;
+    }
+  }
 }

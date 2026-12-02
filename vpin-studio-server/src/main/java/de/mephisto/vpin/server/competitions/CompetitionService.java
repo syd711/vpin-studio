@@ -11,6 +11,7 @@ import de.mephisto.vpin.server.highscores.ScoreList;
 import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.players.PlayerService;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -23,9 +24,12 @@ import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ScheduledFuture;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
@@ -55,6 +59,8 @@ public class CompetitionService implements InitializingBean {
 
   @Autowired
   private CompetitionLifecycleService competitionLifecycleService;
+
+  private ScheduledFuture<?> competitionCheck;
 
   public List<Competition> getOfflineCompetitions() {
     return competitionsRepository
@@ -87,16 +93,25 @@ public class CompetitionService implements InitializingBean {
   }
 
   public List<Competition> getFinishedCompetitions(int limit) {
-    List<Competition> competitions = competitionsRepository.findByWinnerInitialsIsNotNull();
+    List<Competition> competitions = new ArrayList<>(competitionsRepository.findByWinnerInitialsIsNotNull());
+    competitions.sort((o1, o2) -> {
+      Instant e1 = o1.getEndDate() != null ? o1.getEndDate() : Instant.EPOCH;
+      Instant e2 = o2.getEndDate() != null ? o2.getEndDate() : Instant.EPOCH;
+      return e2.compareTo(e1);
+    });
     if (competitions.size() > limit && limit > 0) {
       return competitions.subList(0, limit);
     }
     return competitions;
   }
 
+  /**
+   * Only offline competitions are finished locally: the results of the synchronized competitions (iScored, WOVP,
+   * VPin Mania) are determined by their remote service, their competitions are updated or removed by the synchronizers.
+   */
   public List<Competition> getCompetitionToBeFinished() {
     try {
-        return competitionsRepository.findByWinnerInitialsIsNullAndEndDateLessThanEqualOrderByEndDate(Instant.now());
+      return competitionsRepository.findByTypeAndWinnerInitialsIsNullAndEndDateLessThanEqualOrderByEndDate(CompetitionType.OFFLINE.name(), Instant.now());
     }
     catch (Exception e) {
       LOG.error("Failed to read competitions: {}", e.getMessage());
@@ -104,28 +119,38 @@ public class CompetitionService implements InitializingBean {
     }
   }
 
+  @Nullable
   public ScoreList getCompetitionScores(long id) {
     Competition competition = getCompetition(id);
-    competition.getGameId();
+    if (competition == null) {
+      return null;
+    }
 
     if (competition.getType().equals(CompetitionType.OFFLINE.name())) {
-        Instant start = competition.getStartDate();
-        Instant end = competition.getEndDate();
-      int gameId = competition.getGameId();
-      Game game = gameService.getGame(gameId);
+      Instant start = competition.getStartDate();
+      Instant end = competition.getEndDate();
+      Game game = gameService.getGame(competition.getGameId());
+      if (game == null) {
+        return null;
+      }
       long serverId = competition.getDiscordServerId();
-        return highscoreService.getScoresBetween(game, start, end, serverId);
+      return highscoreService.getScoresBetween(game, start, end, serverId);
     }
 
     return null;
   }
 
+  /**
+   * The current standings of the competition. For offline competitions these are the same scores the winner is
+   * determined from when the competition is finished.
+   */
   @NonNull
   public ScoreSummary getCompetitionScore(long competitionId) {
     Competition competition = getCompetition(competitionId);
-    long serverId = competition.getDiscordServerId();
-
-    return highscoreService.getScoreSummary(serverId, gameService.getGame(competition.getGameId()));
+    if (competition == null) {
+      return new ScoreSummary();
+    }
+    return getCompetitionsFinalScore(competition);
   }
 
 
@@ -142,44 +167,69 @@ public class CompetitionService implements InitializingBean {
     else {
       competitionLifecycleService.notifyCompetitionChanged(updated);
     }
-    return getCompetition(c.getId());
+    return getCompetition(updated.getId());
   }
 
   /**
    * As the name says: it checks for finished and to be started competitions:
    * Important: finish competitions first as we have to "release" the channel topic for the next one.
+   * <p>
+   * Synchronized, since it is run by the scheduler and after every save.
    */
-  public void runCompetitionsFinishedAndStartedCheck() {
+  public synchronized void runCompetitionsFinishedAndStartedCheck() {
     //check all competitions for their finish state
     List<Competition> openCompetitions = getCompetitionToBeFinished();
     if (!openCompetitions.isEmpty()) {
       LOG.info("Running automated competition status check, found {} candidates.", openCompetitions.size());
     }
     for (Competition openCompetition : openCompetitions) {
-      LOG.info("Finishing {}", openCompetition);
-      finishCompetition(openCompetition);
+      try {
+        LOG.info("Finishing {}", openCompetition);
+        finishCompetition(openCompetition);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to finish {}: {}", openCompetition, e.getMessage(), e);
+      }
     }
 
     //check if competition have become active, initialize them
     List<Competition> activeCompetitions = getActiveCompetitions();
     for (Competition activeCompetition : activeCompetitions) {
       if (activeCompetition.isActive() && !activeCompetition.isStarted()) {
-        LOG.info("Starting {}", activeCompetition);
-        //update state
-        activeCompetition.setStarted(true);
-        competitionsRepository.saveAndFlush(activeCompetition);
+        try {
+          LOG.info("Starting {}", activeCompetition);
+          //update state
+          activeCompetition.setStarted(true);
+          competitionsRepository.saveAndFlush(activeCompetition);
 
-        competitionLifecycleService.notifyCompetitionStarted(activeCompetition);
+          competitionLifecycleService.notifyCompetitionStarted(activeCompetition);
+        }
+        catch (Exception e) {
+          LOG.error("Failed to start {}: {}", activeCompetition, e.getMessage(), e);
+        }
       }
     }
   }
 
-  public Competition finishCompetition(int id) {
-    return finishCompetition(getCompetition(id));
+  @Nullable
+  public Competition finishCompetition(long id) {
+    Competition competition = getCompetition(id);
+    if (competition == null) {
+      LOG.error("No competition exists for id {}", id);
+      return null;
+    }
+    return finishCompetition(competition);
   }
 
   @NonNull
-  public Competition finishCompetition(@NonNull Competition competition) {
+  public synchronized Competition finishCompetition(@NonNull Competition c) {
+    //re-read the competition, it may have been finished by a concurrent call in the meantime
+    Competition competition = c.getId() != null ? competitionsRepository.findById(c.getId()).orElse(c) : c;
+    if (StringUtils.hasText(competition.getWinnerInitials())) {
+      LOG.info("Skipped finishing {}, it has already been finished.", competition);
+      return competition;
+    }
+
     LOG.info("Running finishing process for {}", competition);
     ScoreSummary competitionScore = getCompetitionsFinalScore(competition);
 
@@ -193,7 +243,9 @@ public class CompetitionService implements InitializingBean {
       competition.setWinnerInitials(initials);
     }
     competition.setScore(competitionScore.getRaw()); //save the last raw score to the competition itself
-    Competition finishedCompetition = save(competition);
+    //no "changed" event here: it would re-apply the competition id that the "finished" event removes again
+    Competition finishedCompetition = competitionsRepository.saveAndFlush(competition);
+    LOG.info("Finished {}, winner: {}", finishedCompetition, finishedCompetition.getWinnerInitials());
 
     Player player = null;
     if (finishedCompetition.getType().equals(CompetitionType.OFFLINE.name())) {
@@ -206,7 +258,7 @@ public class CompetitionService implements InitializingBean {
 
   public List<Competition> getActiveCompetitions() {
     try {
-        return competitionsRepository.findByStartDateLessThanEqualAndEndDateGreaterThanEqual(Instant.now(), Instant.now());
+      return competitionsRepository.findByStartDateLessThanEqualAndEndDateGreaterThanEqual(Instant.now(), Instant.now());
     }
     catch (Exception e) {
       LOG.error("Failed to read active competitions: {}", e.getMessage());
@@ -216,7 +268,7 @@ public class CompetitionService implements InitializingBean {
 
   public List<Competition> getFinishedByDateCompetitions() {
     try {
-        return competitionsRepository.findByEndDateLessThanEqual(Instant.now());
+      return competitionsRepository.findByEndDateLessThanEqual(Instant.now());
     }
     catch (Exception e) {
       LOG.error("Failed to read active competitions: {}", e.getMessage());
@@ -225,7 +277,7 @@ public class CompetitionService implements InitializingBean {
   }
 
   public Competition getActiveCompetition(CompetitionType competitionType) {
-      List<Competition> result = competitionsRepository.findByAndWinnerInitialsIsNullAndStartDateLessThanEqualAndEndDateGreaterThanEqualAndType(Instant.now(), Instant.now(), competitionType.name());
+    List<Competition> result = competitionsRepository.findByAndWinnerInitialsIsNullAndStartDateLessThanEqualAndEndDateGreaterThanEqualAndType(Instant.now(), Instant.now(), competitionType.name());
     if (!result.isEmpty()) {
       return result.getFirst();
     }
@@ -235,10 +287,14 @@ public class CompetitionService implements InitializingBean {
   public boolean delete(long id) {
     Optional<Competition> c = competitionsRepository.findById(id);
     if (c.isPresent()) {
-      assetService.deleteCompetitionBackground(c.get().getGameId());
+      int gameId = c.get().getGameId();
+      //the background is stored per game, keep it as long as another competition uses it
+      if (gameId > 0 && competitionsRepository.findByGameId(gameId).stream().allMatch(other -> other.getId() == id)) {
+        assetService.deleteCompetitionBackground(gameId);
+      }
       competitionsRepository.deleteById(id);
       competitionLifecycleService.notifyCompetitionDeleted(c.get());
-      LOG.error("Deleted competition {}", c.get().getName());
+      LOG.info("Deleted competition {}", c.get().getName());
       return true;
     }
     else {
@@ -260,6 +316,54 @@ public class CompetitionService implements InitializingBean {
     return competitionsRepository.findByWinnerInitialsAndType(initials, cType.name());
   }
 
+  /**
+   * The wheel icon of a game has a single badge. This checks if another active competition with a badge still
+   * references the game, so that the badge must be kept. iScored subscriptions are not bound to a game id, they are
+   * matched by their VPS ids.
+   *
+   * @param excludeId the competition that is removed or re-matched, it does not count as owner
+   */
+  public boolean isWheelBadgeClaimed(@Nullable Game game, @Nullable Long excludeId) {
+    return isWheelBadgeClaimed(game, c -> excludeId != null && excludeId.equals(c.getId()));
+  }
+
+  /**
+   * @param excluded the competitions that do not count as owner
+   */
+  public boolean isWheelBadgeClaimed(@Nullable Game game, @NonNull Predicate<Competition> excluded) {
+    if (game == null) {
+      return false;
+    }
+    for (Competition competition : competitionsRepository.findAll()) {
+      if (excluded.test(competition)) {
+        continue;
+      }
+      if (!StringUtils.hasText(competition.getBadge()) || competition.getType() == null || !competition.isActive()) {
+        continue;
+      }
+      if (isCompetitionForGame(competition, game)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean isCompetitionForGame(@NonNull Competition competition, @NonNull Game game) {
+    if (CompetitionType.ISCORED.name().equals(competition.getType())) {
+      if (!StringUtils.hasText(competition.getVpsTableId()) || !competition.getVpsTableId().equals(game.getExtTableId())) {
+        return false;
+      }
+      return !StringUtils.hasText(competition.getVpsTableVersionId()) || competition.getVpsTableVersionId().equals(game.getExtTableVersionId());
+    }
+    return competition.getGameId() == game.getId();
+  }
+
+  /**
+   * For offline competitions, only the scores that have been made during the competition count:
+   * the scores of the current highscore list are dated with the highscore version that introduced them,
+   * scores without a date (e.g. default scores) or from outside the competition time frame are skipped.
+   * So a table without highscore reset does not crown the player who was #1 before the competition started.
+   */
   @NonNull
   private ScoreSummary getCompetitionsFinalScore(@NonNull Competition competition) {
     long serverId = competition.getDiscordServerId();
@@ -267,7 +371,33 @@ public class CompetitionService implements InitializingBean {
     if (game == null) {
       return new ScoreSummary();
     }
-    return highscoreService.getScoreSummary(serverId, game);
+
+    if (!CompetitionType.OFFLINE.name().equals(competition.getType())) {
+      return highscoreService.getScoreSummary(serverId, game);
+    }
+
+    ScoreSummary summary = highscoreService.getScoreSummaryWithDates(serverId, game);
+    Instant start = competition.getStartDate();
+    Instant end = competition.getEndDate();
+    List<Score> scores = new ArrayList<>();
+    for (Score score : summary.getScores()) {
+      Instant createdAt = score.getCreatedAt();
+      if (createdAt == null) {
+        continue;
+      }
+      if (start != null && createdAt.isBefore(start)) {
+        continue;
+      }
+      if (end != null && createdAt.isAfter(end)) {
+        continue;
+      }
+      scores.add(score);
+    }
+    scores.sort((o1, o2) -> Long.compare(o2.getScore(), o1.getScore()));
+    for (int i = 0; i < scores.size(); i++) {
+      scores.get(i).setPosition(i + 1);
+    }
+    return new ScoreSummary(scores, summary.getCreatedAt(), summary.getRaw());
   }
 
   /**
@@ -310,11 +440,17 @@ public class CompetitionService implements InitializingBean {
 
   @EventListener(ApplicationReadyEvent.class)
   public void scheduleCompetitionCheck() {
-      scheduler.scheduleAtFixedRate(new CompetitionCheckRunnable(this), Duration.ofMinutes(2));
+    competitionCheck = scheduler.scheduleAtFixedRate(new CompetitionCheckRunnable(this), Duration.ofMinutes(2));
   }
 
+  /**
+   * Stops the periodic competition check. The scheduler is shared with other services and must not be shut down here.
+   */
   public void shutdown() {
-    scheduler.shutdown();
-    LOG.info("Competition scheduler has been shut down.");
+    if (competitionCheck != null) {
+      competitionCheck.cancel(false);
+      competitionCheck = null;
+    }
+    LOG.info("Competition check has been stopped.");
   }
 }

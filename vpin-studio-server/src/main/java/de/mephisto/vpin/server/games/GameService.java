@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.games;
 import de.mephisto.vpin.commons.utils.StringSimilarity;
 import de.mephisto.vpin.connectors.vps.model.VPSChanges;
 import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
+import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.GameList;
@@ -25,6 +26,7 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vps.VpsService;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VPXService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -165,27 +167,25 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
    */
   public boolean reload() {
     vpxService.clearCache();
-    gameCachingService.clearCache();
     emulatorService.reloadEmulators();
     List<GameEmulator> emulators = emulatorService.getValidGameEmulators();
     VPinMameRomAliasService.clearCache(emulators);
+    //cleared once the emulators and aliases are reloaded, so no read in between can cache games with the old ones
     gameCachingService.clearCache();
     getKnownGames(-1);
     return true;
   }
 
   /**
-   * Should only be triggered manually
+   * Should only be triggered manually. Only the games of the given emulator are reloaded.
    */
   public boolean reloadEmulator(int emulatorId) {
+    emulatorService.reloadEmulators();
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
     if (emulator != null) {
       VPinMameRomAliasService.clearCache(List.of(emulator));
-      gameCachingService.clearCacheForEmulator(emulatorId);
     }
-
-    emulatorService.reloadEmulators();
-    gameCachingService.clearCache();
+    gameCachingService.clearCacheForEmulator(emulatorId);
     getKnownGames(emulatorId);
     return true;
   }
@@ -213,6 +213,10 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
   @SuppressWarnings("unused")
   public List<Game> getKnownGames(int emulatorId) {
     return gameCachingService.getKnownGames(emulatorId);
+  }
+
+  public GamesLoadingProgress getLoadingProgress() {
+    return gameCachingService.getLoadingProgress();
   }
 
   @SuppressWarnings("unused")
@@ -376,7 +380,18 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
 
   public Game getGameByDirectB2S(int emuId, String filename) {
     String basefileName = de.mephisto.vpin.restclient.util.FileUtils.baseUniqueFile(filename);
-    return getGameByBaseFilename(emuId, basefileName);
+    Game game = getGameByBaseFilename(emuId, basefileName);
+    if (game == null) {
+      // VPX 10.8.1: backglass named after the folder of the table
+      GameEmulator emulator = emulatorService.getGameEmulator(emuId);
+      if (emulator != null && emulator.isVpxEmulator()) {
+        List<String> gameFileNames = BackglassNamingHelper.findGameFileNames(emulator.getGamesDirectory(), basefileName, emulator.getGameExtensions());
+        if (gameFileNames.size() == 1) {
+          game = getGameByFilename(emuId, gameFileNames.getFirst());
+        }
+      }
+    }
+    return game;
   }
 
   public File getWheelImage(@NonNull Game game) {
@@ -401,20 +416,30 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     else if (emulator.isFpEmulator()) {
       files.addAll(FileUtils.listFiles(gamesFolder, new String[]{"fpt"}, true));
     }
-    else if (!StringUtils.isEmpty(emulator.getGameExt())) {
-      files.addAll(FileUtils.listFiles(gamesFolder, new String[]{emulator.getGameExt()}, true));
+    else if (!emulator.getGameExtensions().isEmpty()) {
+      files.addAll(FileUtils.listFiles(gamesFolder, emulator.getGameExtensions().toArray(new String[0]), true));
     }
 
     List<Game> games = frontendService.getGamesByEmulator(emulator.getId());
     List<String> emulatorGameFileNames = games.stream().map(Game::getGameFileName).toList();
     for (File file : files) {
       String gameFileName = emulator.getGameFileName(file);
+      if (emulator.isVpxEmulator() && isInVpxCompanionFolder(gameFileName)) {
+        continue;
+      }
       if (!emulatorGameFileNames.contains(gameFileName)) {
         GameListItem item = new GameListItem();
         item.setName(file.getName());
         item.setFileName(file.getAbsolutePath());
+        item.setGameFileName(gameFileName);
         item.setFileSize(file.length());
         item.setEmuId(emulator.getId());
+
+        File folder = file.getParentFile();
+        if (folder != null && !folder.getAbsoluteFile().equals(gamesFolder.getAbsoluteFile())) {
+          item.setFolder(emulator.getGameFileName(folder));
+          item.setPerTableLayout(emulator.isVpxEmulator() && FolderLookupService.isPerTableFolder(folder, gamesFolder));
+        }
 
         if (emulator.isMameEmulator()) {
           String fullName = mameService.resolveMAMENameFor(FilenameUtils.getBaseName(file.getName()));
@@ -426,6 +451,28 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     }
     Collections.sort(list.getItems(), Comparator.comparing(o -> o.getName().toLowerCase()));
     return list;
+  }
+
+  /**
+   * The folders VPX 10.8.1 and its plugins use next to a table, see VPX-10.8.1-FileLayout.md. Table files found in
+   * them (e.g. a backup copy in the cache) are no tables of their own.
+   */
+  private static final Set<String> VPX_COMPANION_FOLDERS = Set.of("altsound", "cache", "medias", "music", FolderLookupService.PINMAME_FOLDER,
+      "pupvideos", "scripts", "serum", "user", "vni");
+
+  /**
+   * @param gameFileName the path of a table file relative to the games folder
+   */
+  static boolean isInVpxCompanionFolder(@NonNull String gameFileName) {
+    String[] segments = gameFileName.replace('\\', '/').split("/");
+    // the first segment can't be a companion folder, it would belong to a table on the root level of the games folder
+    // that has no folder of its own; the last segment is the file name
+    for (int i = 1; i < segments.length - 1; i++) {
+      if (VPX_COMPANION_FOLDERS.contains(segments[i].toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public Game getGameByTableAndEmuParameter(@NonNull String table, @Nullable String emuDirOrName) {

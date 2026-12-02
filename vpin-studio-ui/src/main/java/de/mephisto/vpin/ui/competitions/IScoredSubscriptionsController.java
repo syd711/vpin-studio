@@ -194,6 +194,10 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
     IScoredGameRoom value = gameRoomsCombo.getValue();
     if (value != null) {
       GameRoom gameRoom = IScored.getGameRoom(value.getUrl(), false);
+      if (gameRoom == null) {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("pref.iscored_gameroom.load_failed"), value.getUrl());
+        return;
+      }
       ProgressDialog.createProgressDialog(new IScoredGameRoomGamesSynchronizationProgressModel(value, gameRoom.getGames(), false));
       this.iScoredSubscriptions = null;
       doReload(false);
@@ -468,7 +472,7 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
       IScoredGameRoomGameModel value = cellData.getValue();
 
       Label fallbackLabel = new Label();
-      fallbackLabel.getStyleClass().add("default-text");
+      fallbackLabel.getStyleClass().add("sm-text");
       fallbackLabel.setStyle(getLabelCss(value));
       VpsTable vpsTable = client.getVpsService().getTableById(value.getVpsTableId());
       if (vpsTable == null) {
@@ -516,20 +520,20 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
       Label fallbackLabel = new Label();
       fallbackLabel.setStyle(getLabelCss(value));
       if (value.game.isAllVersionsEnabled()) {
-        fallbackLabel.getStyleClass().add("default-text");
+        fallbackLabel.getStyleClass().add("sm-text");
         fallbackLabel.setText(Messages.get("competitions.competitions_iscored.all_versions_allowed"));
         return new SimpleObjectProperty<>(fallbackLabel);
       }
 
       VpsTable vpsTable = client.getVpsService().getTableById(value.getVpsTableId());
       if (vpsTable == null) {
-        fallbackLabel.getStyleClass().add("default-text");
+        fallbackLabel.getStyleClass().add("sm-text");
         fallbackLabel.setText(Messages.get("competitions.competitions_iscored.no_matching_vps_table_found_2"));
         return new SimpleObjectProperty<>(fallbackLabel);
       }
       VpsTableVersion vpsTableVersion = vpsTable.getTableVersionById(value.getVpsTableVersionId());
       if (vpsTableVersion == null) {
-        fallbackLabel.getStyleClass().add("default-text");
+        fallbackLabel.getStyleClass().add("sm-text");
         fallbackLabel.setText(Messages.get("competitions.competitions_iscored.all_versions_allowed"));
         return new SimpleObjectProperty<>(fallbackLabel);
       }
@@ -550,7 +554,7 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
     creationDateColumn.setCellValueFactory(cellData -> {
       IScoredGameRoomGameModel value = cellData.getValue();
       Label fallbackLabel = new Label();
-      fallbackLabel.getStyleClass().add("default-text");
+      fallbackLabel.getStyleClass().add("sm-text");
       fallbackLabel.setStyle(getLabelCss(value));
 
       if (value.competition == null) {
@@ -639,6 +643,7 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
       playButtonController = loader.getController();
       playButtonController.setDisable(true);
       toolbar.getItems().add(toolbar.getItems().indexOf(playBtnSeparator) + 1, playBtnRoot);
+      PlayButtonController.attachStopButton(stopBtn);
     }
     catch (IOException e) {
       LOG.error("Failed to load play button: " + e.getMessage(), e);

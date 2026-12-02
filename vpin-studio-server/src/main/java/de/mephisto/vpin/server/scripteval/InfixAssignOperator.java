@@ -9,12 +9,20 @@ import com.ezylang.evalex.parser.ASTNode;
 import com.ezylang.evalex.parser.Token;
 import com.ezylang.evalex.parser.Token.TokenType;
 
+/**
+ * VBScript assignment. A failing evaluation of the value in a {@link LazyExpression} registers the
+ * assignment as pending in the EvaluationContext, see EvaluationContext#rewriteAssignments for where = is an assignment.
+ */
 @InfixOperator(precedence = 1, operandsLazy = true)
 public class InfixAssignOperator extends AbstractOperator {
 
   @Override
   public EvaluationValue evaluate(Expression expression, Token operatorToken, EvaluationValue... operands) throws EvaluationException {
-    String name = operands[0].getExpressionNode().getToken().getValue();
+    Token target = operands[0].getExpressionNode().getToken();
+    if (target.getType() != TokenType.VARIABLE_OR_CONSTANT) {
+      throw new EvaluationException(operatorToken, "Only a variable can be assigned, not '" + target.getValue() + "'");
+    }
+    String name = target.getValue();
     try {
       EvaluationValue v = expression.evaluateSubtree(operands[1].getExpressionNode());
       expression.with(name, v.getValue());

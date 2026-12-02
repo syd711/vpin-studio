@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.players.dialogs;
 
+import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.highscores.ScoreRepresentation;
 import de.mephisto.vpin.restclient.highscores.ScoreSummaryRepresentation;
@@ -16,27 +17,38 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static de.mephisto.vpin.ui.Studio.client;
-import de.mephisto.vpin.commons.utils.i18n.Messages;
 
-public class PlayerScoreLoadingProgressModel extends ProgressModel<PlayerRepresentation> {
+/**
+ * Loads the highscores of a player. The scores are fetched with the first {@link #hasNext()} call
+ * (indeterminate progress), afterwards every score is one progress step, so the dialog shows the
+ * actual progress while the score rows are built.
+ */
+public class PlayerScoreLoadingProgressModel extends ProgressModel<PlayerScoreLoadingProgressModel.ScoreEntry> {
   private final static Logger LOG = LoggerFactory.getLogger(PlayerScoreLoadingProgressModel.class);
-  private List<PlayerRepresentation> players;
+
+  private final PlayerRepresentation player;
   private final VBox highscoreList;
   private final Label noScoreLabel;
+  private final Consumer<Integer> onLoaded;
 
-  private final Iterator<PlayerRepresentation> playerIterator;
+  private volatile List<ScoreRepresentation> scores;
+  private Iterator<ScoreRepresentation> scoreIterator;
 
-  public PlayerScoreLoadingProgressModel(PlayerRepresentation playerRepresentation, VBox highscoreList, Label noScoreLabel) {
+  public record ScoreEntry(ScoreRepresentation score, GameRepresentation game) {
+  }
+
+  public PlayerScoreLoadingProgressModel(PlayerRepresentation player, VBox highscoreList, Label noScoreLabel, Consumer<Integer> onLoaded) {
     super(Messages.get("players.players.loading_player_highscores"));
-    this.players = Arrays.asList(playerRepresentation);
+    this.player = player;
     this.highscoreList = highscoreList;
     this.noScoreLabel = noScoreLabel;
-    this.playerIterator = players.iterator();
+    this.onLoaded = onLoaded;
   }
 
   @Override
@@ -46,64 +58,79 @@ public class PlayerScoreLoadingProgressModel extends ProgressModel<PlayerReprese
 
   @Override
   public int getMax() {
-    return players.size();
+    List<ScoreRepresentation> s = scores;
+    return s != null ? s.size() : 1;
   }
 
   @Override
   public boolean isIndeterminate() {
-    return true;
+    return scores == null;
   }
 
   @Override
   public boolean hasNext() {
-    return this.playerIterator.hasNext();
+    if (scores == null) {
+      loadScores();
+    }
+    return scoreIterator.hasNext();
   }
 
-  @Override
-  public PlayerRepresentation getNext() {
-    return playerIterator.next();
-  }
-
-  @Override
-  public String nextToString(PlayerRepresentation game) {
-    return "";
-  }
-
-  @Override
-  public void processNext(ProgressResultModel progressResultModel, PlayerRepresentation player) {
-    ScoreSummaryRepresentation playerScores = client.getPlayerService().getPlayerScores(player.getInitials());
-    progressResultModel.getResults().add(playerScores);
-
+  private void loadScores() {
+    ScoreSummaryRepresentation summary = client.getPlayerService().getPlayerScores(player.getInitials());
+    List<ScoreRepresentation> loaded = summary != null && summary.getScores() != null ? summary.getScores() : Collections.emptyList();
+    scoreIterator = loaded.iterator();
+    scores = loaded;
 
     Platform.runLater(() -> {
-      highscoreList.getChildren().removeAll(highscoreList.getChildren());
-      highscoreList.getStyleClass().remove("media-container");
-      if (playerScores.getScores().isEmpty()) {
+      highscoreList.getChildren().clear();
+      if (loaded.isEmpty()) {
         noScoreLabel.setVisible(true);
         noScoreLabel.setText(Messages.get("players.players.no_highscores_found_for_this_player"));
       }
       else {
-        highscoreList.getStyleClass().add("media-container");
         noScoreLabel.setVisible(false);
-        for (ScoreRepresentation playerScore : playerScores.getScores()) {
-          GameRepresentation game = client.getGameService().getGameCached(playerScore.getGameId());
-          if (game == null) {
-            continue;
-          }
-
-          try {
-            FXMLLoader loader = new FXMLLoader(WidgetPlayerScoreController.class.getResource("widget-highscore.fxml"));
-            loader.setResources(Messages.getBundle());
-            Pane row = loader.load();
-            row.setPrefWidth(600);
-            WidgetPlayerScoreController controller = loader.getController();
-            controller.setData(game, playerScore);
-            highscoreList.getChildren().add(row);
-          } catch (IOException e) {
-            LOG.error("failed to load score component: " + e.getMessage(), e);
-          }
-        }
       }
     });
+  }
+
+  @Override
+  public ScoreEntry getNext() {
+    ScoreRepresentation score = scoreIterator.next();
+    return new ScoreEntry(score, client.getGameService().getGameCached(score.getGameId()));
+  }
+
+  @Override
+  public String nextToString(ScoreEntry entry) {
+    return entry.game() != null ? entry.game().getGameDisplayName() : "";
+  }
+
+  @Override
+  public void processNext(ProgressResultModel progressResultModel, ScoreEntry entry) {
+    if (entry.game() == null) {
+      progressResultModel.addSkipped();
+      return;
+    }
+
+    try {
+      FXMLLoader loader = new FXMLLoader(WidgetPlayerScoreController.class.getResource("widget-highscore.fxml"));
+      loader.setResources(Messages.getBundle());
+      Pane row = loader.load();
+      row.setPrefWidth(600);
+      WidgetPlayerScoreController controller = loader.getController();
+      Platform.runLater(() -> {
+        controller.setData(entry.game(), entry.score());
+        highscoreList.getChildren().add(row);
+      });
+      progressResultModel.addProcessed();
+    }
+    catch (IOException e) {
+      LOG.error("failed to load score component: " + e.getMessage(), e);
+    }
+  }
+
+  @Override
+  public void finalizeModel(ProgressResultModel progressResultModel) {
+    // queued behind the row additions; also called from the worker thread on errors
+    Platform.runLater(() -> onLoaded.accept(highscoreList.getChildren().size()));
   }
 }

@@ -1,6 +1,12 @@
 package de.mephisto.vpin.ui.tables;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
+import de.mephisto.vpin.ui.util.FilterPills;
+import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.restclient.achievements.TableAchievements;
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
+import de.mephisto.vpin.ui.achievements.AchievementsUI;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.localsettings.BaseTableSettings;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
@@ -15,6 +21,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.games.GameStatus;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
@@ -49,6 +56,7 @@ import de.mephisto.vpin.ui.tables.vps.VpsTableColumn;
 import de.mephisto.vpin.ui.tables.vps.VpsTutorialColumn;
 import de.mephisto.vpin.ui.util.*;
 import de.mephisto.vpin.ui.vpxz.VPXZDialogs;
+import javafx.collections.ObservableList;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -73,10 +81,11 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
-import javafx.scene.paint.Paint;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 
 import org.jspecify.annotations.NonNull;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -90,10 +99,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-import static de.mephisto.vpin.commons.utils.WidgetFactory.DISABLED_COLOR;
 import static de.mephisto.vpin.ui.Studio.*;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
@@ -177,6 +187,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
   @FXML
   TableColumn<GameRepresentationModel, GameRepresentationModel> columnRating;
+
+  @FXML
+  TableColumn<GameRepresentationModel, GameRepresentationModel> columnAchievements;
 
   @FXML
   TableColumn<GameRepresentationModel, GameRepresentationModel> columnPUPPack;
@@ -280,6 +293,25 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   @FXML
   private ToolBar secondaryToolbar;
 
+  /**
+   * Status filter pills of the listed tables (FilterPills), like the ones of the backglass manager
+   */
+  @FXML
+  private HBox statusPills;
+
+  private enum StatusFilter {ALL, READY, ATTENTION, DISABLED}
+
+  private StatusFilter statusFilter = StatusFilter.ALL;
+
+  private final Map<StatusFilter, ToggleButton> statusFilterPills = new EnumMap<>(StatusFilter.class);
+
+  /**
+   * The predicate of the filter panel (or the server side matches) the status filter narrows, the pill counts use it
+   */
+  private java.util.function.Predicate<GameRepresentationModel> panelPredicate = m -> true;
+
+  private final Debouncer statusDebouncer = new Debouncer();
+
   @FXML
   private Node validationError;
 
@@ -299,13 +331,16 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private Separator mappingSeparator;
 
   @FXML
-  private Button assetManagerViewBtn;
+  private ToggleButton assetManagerViewBtn;
 
   @FXML
   private SplitMenuButton validateBtn;
 
   @FXML
-  private SplitMenuButton assetManagerBtn;
+  private Button assetManagerBtn;
+
+  @FXML
+  private Button bulkImporterBtn;
 
   @FXML
   private Button deleteBtn;
@@ -335,7 +370,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private Separator assetManagerSeparator;
 
   @FXML
-  private Hyperlink dismissBtn;
+  private Button dismissBtn;
 
   @FXML
   private ToolBar toolbar;
@@ -350,6 +385,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private boolean showVpsUpdates = true;
   public static final DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd");
   public static final DateTimeFormatter dateTimeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+  /** achievement progress of the default player by lower case ROM, null while not loaded */
+  private volatile Map<String, TableAchievements> achievementsByRom;
+  private final AtomicLong achievementsLoadId = new AtomicLong();
 
   private UISettings uiSettings;
   private VpsSettings vpsSettings;
@@ -380,7 +419,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private void onEmulatorManager() {
     GameEmulatorRepresentation emu = emulatorCombo.getSelectionModel().getSelectedItem();
     if (emu != null) {
-      NavigationController.navigateTo(NavigationItem.SystemManager, new NavigationOptions(emulatorCombo.getSelectionModel().getSelectedItem()));
+      NavigationController.navigateTo(NavigationItem.Emulators, new NavigationOptions(emulatorCombo.getSelectionModel().getSelectedItem()));
     }
   }
 
@@ -418,6 +457,8 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     tablesController.getTablesSideBarController().getTitledPaneMedia().setExpanded(false);
 
     assetManagerMode = !assetManagerMode;
+    // also called from the context menu / Ctrl+M, so the toggle state follows the mode, not the click
+    assetManagerViewBtn.setSelected(assetManagerMode);
     tablesController.getAssetViewSideBarController().setVisible(assetManagerMode);
     tablesController.getTablesSideBarController().setVisible(!assetManagerMode);
     converterBtn.setVisible(assetManagerMode);
@@ -425,16 +466,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     Platform.runLater(() -> {
       if (assetManagerMode) {
         tablesController.getAssetViewSideBarController().setGame(this.tablesController.getTableOverviewController(), getSelection(), assetScreenSelection == null ? VPinScreen.Wheel : assetScreenSelection);
-        assetManagerViewBtn.getStyleClass().add("toggle-selected");
-        if (!assetManagerViewBtn.getStyleClass().contains("toggle-button-selected")) {
-          assetManagerViewBtn.getStyleClass().add("toggle-button-selected");
-        }
         importUploadButtonGroup.setVisible(false);
         validationButtonGroup.setVisible(false);
       }
       else {
-        assetManagerViewBtn.getStyleClass().remove("toggle-selected");
-        assetManagerViewBtn.getStyleClass().remove("toggle-button-selected");
         importUploadButtonGroup.setVisible(true);
         validationButtonGroup.setVisible(true);
       }
@@ -810,6 +845,34 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     doReload(false);
   }
 
+  /**
+   * Shows how many tables the server has prepared so far while it builds the (uncached) game lists.
+   * Stops as soon as the loading flag is cleared.
+   */
+  private void pollLoadingProgress(AtomicBoolean loading) {
+    Thread poller = new Thread(() -> {
+      while (loading.get()) {
+        GamesLoadingProgress progress = client.getGameService().getLoadingProgress();
+        if (progress != null) {
+          Platform.runLater(() -> {
+            if (loading.get()) {
+              loadingOverlay.setProgress(progress.getProcessed(), progress.getTotal());
+            }
+          });
+        }
+        try {
+          Thread.sleep(300);
+        }
+        catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          return;
+        }
+      }
+    }, "TablesLoadingProgress");
+    poller.setDaemon(true);
+    poller.start();
+  }
+
   public void doReload(boolean clearCache) {
     uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
     vpsSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPS_SETTINGS, VpsSettings.class);
@@ -847,6 +910,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       GameEmulatorRepresentation value = this.emulatorCombo.getSelectionModel().getSelectedItem();
       boolean isAllVpxSelected = client.getEmulatorService().isAllVpx(value);
 
+      AtomicBoolean loading = new AtomicBoolean(true);
+      pollLoadingProgress(loading);
+
       JFXFuture.supplyAsync(() -> {
         if (clearCache) {
           if (isAllVpxSelected) {
@@ -863,12 +929,15 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         Platform.runLater(() -> WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.loading_tables_failed", e.getMessage())));
         return Collections.emptyList();
       }).thenAcceptLater(data -> {
+        loading.set(false);
         this.emulatorCombo.setDisable(false);
         this.playlistCombo.setDisable(false);
 
         tableView.getSelectionModel().getSelectedItems().removeListener(this);
         setItems(data);
         refreshFilters();
+        achievementsByRom = null;
+        refreshAchievements();
 
         if (selection != null) {
           final Optional<GameRepresentationModel> updatedGame = this.models.stream().filter(g -> g.getGameId() == selection.getId()).findFirst();
@@ -967,13 +1036,13 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     // set ValueCellFactory and CellFactory, and get a renderer that is responsible to render the cell
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
 
       String tooltip = value.getGameFilePath();
       if (status != null) {
         if (status.getLastActiveId() == value.getId() || status.getGameId() == value.getId()) {
-          label.setStyle("-fx-text-fill: " + WidgetFactory.OK_COLOR + ";-fx-font-weight: bold;");
+          label.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS_LIGHT + ";-fx-font-weight: bold;");
           tooltip += "\n" + Messages.get("dialog.last_played_game");
         }
       }
@@ -986,14 +1055,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     BaseLoadingColumn.configureLoadingColumn(columnEmulator, "", (value, model) -> {
       GameEmulatorRepresentation gameEmulator = model.getGameEmulator();
       Label label = new Label(gameEmulator.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     });
 
     BaseLoadingColumn.configureColumn(columnVersion, (value, model) -> {
       Label label = new Label(value.getVersion());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       if (showVersionUpdates && value.isUpdateAvailable()) {
         Frontend frontend = client.getFrontendService().getFrontendCached();
@@ -1012,7 +1081,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
     BaseLoadingColumn.configureColumn(columnPatchVersion, (value, model) -> {
       Label label = new Label(value.getPatchVersion());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1035,7 +1104,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       if (model.getGameEmulator().isFxEmulator()) {
         labelValue = FilenameUtils.getBaseName(value.getGameFileName());
         Label label = new Label(labelValue);
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
         label.setStyle(getLabelCss(value));
         return label;
       }
@@ -1061,12 +1130,12 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         label.setTooltip(new Tooltip(builder.toString()));
       }
       if (!value.isRomExists() && value.isRomRequired() && !ignoredValidations.contains(GameValidationCode.CODE_ROM_NOT_EXISTS)) {
-        String color = WidgetFactory.ERROR_COLOR;
+        String color = ThemeColors.DANGER;
         label.setTooltip(new Tooltip(Messages.get("dialog.no_rom_file_found_but_required")));
         label.setStyle("-fx-font-color: " + color + ";-fx-text-fill: " + color + ";-fx-font-weight: bold;");
       }
       else {
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
         label.setStyle(getLabelCss(value));
       }
 
@@ -1077,7 +1146,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       HighscoreType type = value.getHighscoreType();
       String hsType = HighscoreType.EM.equals(type) ? Messages.get("dialog.highscore_type_text") : type != null ? type.name() : null;
       Label label = new Label(hsType);
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1090,7 +1159,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         String iconLiteral = BackglassManagerControllerUtils.getBackglassIconLiteral(value.getDirectB2SPath(), nbVersions);
         FontIcon icon = nbVersions > 1 ?
             WidgetFactory.createIcon(iconLiteral, getIconColor(value)) :
-            WidgetFactory.createIcon(iconLiteral, value.isDisabled() ? DISABLED_COLOR : "#FFFFFF");
+            WidgetFactory.createIcon(iconLiteral, value.isDisabled() ? ThemeColors.ICON_DISABLED : ThemeColors.WHITE);
 
         Button button = new Button();
         icon.setIconSize(22);
@@ -1195,15 +1264,8 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
           @Override
           public void handle(ActionEvent event) {
             try {
-              ServerSettings serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
-              if (!serverSettings.isKeepVbsFiles()) {
-                WidgetFactory.showAlert(stage, Messages.get("dialog.vbs_file_deletion_enabled"), Messages.get("dialog.the_given_vbs_file_is_deleted_after"),
-                    Messages.get("dialog.enable_keep_vbs_files_flag_in_the"));
-                return;
-              }
-
-              GameRepresentation gameRepresentation = value;
-              VBSManager.getInstance().edit(Optional.of(gameRepresentation));
+              // the script is extracted from the table like in the Script sidebar, the .vbs next to it is not needed
+              VBSManager.getInstance().edit(Optional.of(value));
             }
             catch (Exception e) {
               LOG.error("Failed to open .vbs file: {}", e.getMessage(), e);
@@ -1247,7 +1309,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
       if (value.getAltColorType() != null) {
         Label label = new Label(value.getAltColorType().name());
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
         label.setStyle(getLabelCss(value));
 
         if (hasUpdate) {
@@ -1292,7 +1354,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         compBtn.getStyleClass().add("table-media-button");
         compBtn.setTooltip(new Tooltip(Messages.get("dialog.table_is_competed")));
         FontIcon cmpIcon = WidgetFactory.createIcon("mdi2t-trophy-variant");
-        cmpIcon.setIconColor(Paint.valueOf("#00c4ec"));
+        ThemeColors.setIconColor(cmpIcon, ThemeColors.CYAN);
         compBtn.setGraphic(cmpIcon);
         row.getChildren().add(compBtn);
         compBtn.setOnAction(event -> {
@@ -1315,13 +1377,13 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         commentBtn.setTooltip(tooltip);
 
         if (notes.toLowerCase().contains("//error")) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.ERROR_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.DANGER);
         }
         else if (notes.toLowerCase().contains("//todo")) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.TODO_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.UPDATE);
         }
         else if (notes.toLowerCase().contains("//outdated")) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.OUTDATED_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.OUTDATED);
         }
 
         row.getChildren().add(commentBtn);
@@ -1410,7 +1472,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         label.setTooltip(new Tooltip(tt.toString()));
         label.setText(builder.toString());
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -1427,7 +1489,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       else {
         label = new Label("-");
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1443,7 +1505,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       for (int i = 0; i < rating; i++) {
         Label label = new Label();
         label.setUserData(index);
-        FontIcon icon = WidgetFactory.createIcon("mdi2s-star", getIconColor(value));
+        FontIcon icon = WidgetFactory.createIcon("mdi2s-star", value.isDisabled() ? ThemeColors.ICON_DISABLED : ThemeColors.WARN);
         icon.setIconSize(WidgetFactory.DEFAULT_ICON_SIZE + 2);
         label.setGraphic(icon);
         label.setCursor(Cursor.HAND);
@@ -1458,7 +1520,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         FontIcon icon = WidgetFactory.createIcon("mdi2s-star-outline", getIconColor(value));
         label.setGraphic(icon);
         icon.setIconSize(WidgetFactory.DEFAULT_ICON_SIZE + 2);
-        icon.setIconColor(Paint.valueOf(DISABLED_COLOR));
+        ThemeColors.setIconColor(icon, ThemeColors.ICON_DISABLED);
         label.setCursor(Cursor.HAND);
         label.setOnMouseClicked(event -> setGameRating(value, (Integer) label.getUserData()));
         root.getChildren().add(label);
@@ -1468,6 +1530,27 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     }, this, true);
 
 
+    BaseLoadingColumn.configureColumn(columnAchievements, (value, model) -> {
+      TableAchievements t = getTableAchievements(value);
+      if (t == null || !t.hasMap || t.total <= 0) {
+        Label label = new Label(achievementsByRom == null ? "" : "-");
+        label.getStyleClass().add("sm-text");
+        label.setStyle(getLabelCss(value));
+        return label;
+      }
+      boolean completed = t.unlocked >= t.total;
+      HBox root = new HBox(6);
+      root.setAlignment(Pos.CENTER_LEFT);
+      Label label = new Label(t.unlocked + "/" + t.total);
+      label.getStyleClass().add("sm-text");
+      label.setStyle(getLabelCss(value));
+      label.setMinWidth(Region.USE_PREF_SIZE);
+      root.getChildren().addAll(AchievementsUI.progress(Math.max(t.getProgressPct(), t.unlocked > 0 ? 2 : 0),
+          completed ? AchievementsUI.GREEN : AchievementsUI.BLUE, 5), label);
+      Tooltip.install(root, new Tooltip(Math.round(t.getProgressPct()) + "%"));
+      return root;
+    }, this, true);
+
     BaseLoadingColumn.configureColumn(columnDateModified, (value, model) -> {
       Label label = null;
       if (value.getDateUpdated() != null) {
@@ -1476,14 +1559,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       else {
         label = new Label("-");
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(columnLauncher, (value, model) -> {
       Label label = new Label(model.getGame().getLauncher());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1496,7 +1579,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         label.setText(text.replaceAll("\\n", " "));
         label.setTooltip(new Tooltip(text));
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1512,7 +1595,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
           break;
         }
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
       return label;
     }, this, true);
@@ -1564,7 +1647,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         //This adds overflow text
         Label label = new Label("+" + (matches.size() - count));
         label.setStyle("-fx-font-size: 14px;-fx-font-weight: bold; -fx-padding: 3 0 0 0;");
-        label.getStyleClass().add("default-text");
+        label.getStyleClass().add("sm-text");
 
         box.getChildren().add(label);
         break;
@@ -1674,7 +1757,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     Button iniBtn = new Button();
     iniBtn.getStyleClass().add("table-media-button");
     iniBtn.setTooltip(new Tooltip(Messages.get("dialog.edit_named", iniPath)));
-    FontIcon iniIcon = WidgetFactory.createIcon(iconLiteral, game.isDisabled() ? DISABLED_COLOR : "#FFFFFF");
+    FontIcon iniIcon = WidgetFactory.createIcon(iconLiteral, game.isDisabled() ? ThemeColors.ICON_DISABLED : ThemeColors.WHITE);
     iniIcon.setIconSize(22);
     iniBtn.setGraphic(iniIcon);
     iniBtn.setOnAction(event -> {
@@ -1727,7 +1810,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         tt.append(Messages.get("msg.type_audio") + "\n");
         FontIcon icon = WidgetFactory.createIcon("bi-music-note-beamed");
         if (!ignored && !config.getMedia().equals(ValidatorMedia.audio)) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.ERROR_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.DANGER);
           tt.append(Messages.get("dialog.asset_status_should_have_type", config.getMedia().getDisplayName()) + "\n");
         }
 
@@ -1737,7 +1820,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         tt.append(Messages.get("msg.type_picture") + "\n");
         FontIcon icon = WidgetFactory.createIcon("bi-card-image");
         if (!ignored && !config.getMedia().equals(ValidatorMedia.image) && !config.getMedia().equals(ValidatorMedia.imageOrVideo)) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.ERROR_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.DANGER);
           tt.append(Messages.get("dialog.asset_status_should_have_type", config.getMedia().getDisplayName()) + "\n");
         }
         btn.setGraphic(icon);
@@ -1746,7 +1829,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         tt.append(Messages.get("msg.type_video") + "\n");
         FontIcon icon = WidgetFactory.createIcon("bi-film");
         if (!ignored && !config.getMedia().equals(ValidatorMedia.video) && !config.getMedia().equals(ValidatorMedia.imageOrVideo)) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.ERROR_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.DANGER);
           tt.append(Messages.get("dialog.asset_status_should_have_type", config.getMedia().getDisplayName()) + "\n");
         }
         btn.setGraphic(icon);
@@ -1754,7 +1837,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
       FontIcon fontIcon = (FontIcon) btn.getGraphic();
       if (!ignored && config.getOption().equals(ValidatorOption.empty)) {
-        fontIcon.setIconColor(Paint.valueOf(WidgetFactory.ERROR_COLOR));
+        ThemeColors.setIconColor(fontIcon, ThemeColors.DANGER);
         tt.append(Messages.get("dialog.asset_status_should_remain_empty") + "\n");
       }
 
@@ -1779,15 +1862,15 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
       if (!ignored) {
         if (config.getOption().equals(ValidatorOption.empty)) {
-          fontIcon.setIconColor(Paint.valueOf(DISABLED_COLOR));
+          ThemeColors.setIconColor(fontIcon, ThemeColors.ICON_DISABLED);
           tt.append(Messages.get("dialog.asset_status_should_remain_empty") + "\n");
         }
         else if (config.getOption().equals(ValidatorOption.optional)) {
-          fontIcon.setIconColor(Paint.valueOf(DISABLED_COLOR));
+          ThemeColors.setIconColor(fontIcon, ThemeColors.ICON_DISABLED);
           tt.append(Messages.get("dialog.asset_status_optional") + "\n");
         }
         else if (config.getOption().equals(ValidatorOption.mandatory)) {
-          fontIcon.setIconColor(Paint.valueOf(WidgetFactory.ERROR_COLOR));
+          ThemeColors.setIconColor(fontIcon, ThemeColors.DANGER);
           tt.append(Messages.get("dialog.asset_status_mandatory") + "\n");
         }
       }
@@ -1818,6 +1901,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     GameRepresentation game = model != null ? model.getGame() : null;
 
     dismissBtn.setVisible(true);
+    tablesController.setSidebarTitle(tablesController.getTablesSideBarController(), game != null ? game.getGameDisplayName() : null);
 
     setValidationVisible(false);
     validationErrorLabel.setText("");
@@ -1941,7 +2025,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   }
 
   /**
-   * The stack always contains the tab pane and the overlay buttons, editors are added as BorderPane on top of them.
+   * The stack always contains the VBox with the page header and the tab pane, editors are added as BorderPane on top of it.
    */
   private boolean isEditorOpen(StackPane editorRootStack) {
     return editorRootStack.getChildren().stream().anyMatch(node -> node instanceof BorderPane);
@@ -1949,7 +2033,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
   private String getIconColor(GameRepresentation value) {
     if (value.isDisabled()) {
-      return DISABLED_COLOR;
+      return ThemeColors.ICON_DISABLED;
     }
     return null;
   }
@@ -1994,6 +2078,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     ToolbarController.INSTANCE.setTableOverviewController(this);
+    initStatusPills();
     super.initialize(Messages.get("dialog.noun_table"), Messages.get("dialog.noun_tables"), new TableOverviewColumnSorter(this));
 
     //manually fix new columns
@@ -2001,6 +2086,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     if (tableSettings != null && !tableSettings.getColumnOrder().contains(columnRating.getId())) {
       tableView.getColumns().remove(columnRating);
       tableView.getColumns().add(tableView.getColumns().indexOf(columnPlaylists), columnRating);
+    }
+    if (!getTableSettings().getColumnOrder().contains(columnAchievements.getId())) {
+      tableView.getColumns().remove(columnAchievements);
+      tableView.getColumns().add(tableView.getColumns().indexOf(columnRating) + 1, columnAchievements);
     }
     if (!getTableSettings().getColumnOrder().contains(columnTutorials.getId())) {
       tableView.getColumns().remove(columnTutorials);
@@ -2046,6 +2135,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     this.stopBtn.managedProperty().bindBidirectional(this.stopBtn.visibleProperty());
     this.assetManagerSeparator.managedProperty().bindBidirectional(assetManagerSeparator.visibleProperty());
     this.assetManagerBtn.managedProperty().bindBidirectional(this.assetManagerBtn.visibleProperty());
+    this.bulkImporterBtn.managedProperty().bindBidirectional(this.bulkImporterBtn.visibleProperty());
     this.assetManagerViewBtn.managedProperty().bindBidirectional(this.assetManagerViewBtn.visibleProperty());
     this.tableEditBtn.managedProperty().bindBidirectional(this.tableEditBtn.visibleProperty());
     this.importSeparator.managedProperty().bindBidirectional(this.importSeparator.visibleProperty());
@@ -2068,6 +2158,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
     if (!Features.MEDIA_ENABLED) {
       this.assetManagerBtn.setVisible(false);
+      this.bulkImporterBtn.setVisible(false);
       this.assetManagerViewBtn.setVisible(false);
     }
 
@@ -2139,6 +2230,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       playButtonController = loader.getController();
       int i = toolbar.getItems().indexOf(stopBtn);
       toolbar.getItems().add(i, playBtn);
+      PlayButtonController.attachStopButton(stopBtn);
     }
     catch (IOException e) {
       LOG.error("failed to load play button: " + e.getMessage(), e);
@@ -2182,6 +2274,8 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       secondaryToolbar.getItems().add(assetManagerViewBtn);
       toolbar.getItems().remove(assetManagerBtn);
       secondaryToolbar.getItems().add(assetManagerBtn);
+      toolbar.getItems().remove(bulkImporterBtn);
+      secondaryToolbar.getItems().add(bulkImporterBtn);
       toolbar.getItems().remove(tableEditBtn);
       secondaryToolbar.getItems().add(tableEditBtn);
       toolbar.getItems().remove(converterBtn);
@@ -2210,6 +2304,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         addToToolbar(toolbar, assetManagerSeparator);
         addToToolbar(toolbar, assetManagerViewBtn);
         addToToolbar(toolbar, assetManagerBtn);
+        addToToolbar(toolbar, bulkImporterBtn);
         addToToolbar(toolbar, tableEditBtn);
         addToToolbar(toolbar, converterBtn);
         addToToolbar(toolbar, deleteSeparator);
@@ -2228,7 +2323,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
   private void addToToolbar(ToolBar toolbar, Parent btn) {
     if (!toolbar.getItems().contains(btn)) {
-      toolbar.getItems().add(btn);
+      // the view actions of the TablesController stay at the end of the row
+      int index = toolbar.getItems().indexOf(tablesController.getViewActions());
+      if (index >= 0) {
+        toolbar.getItems().add(index, btn);
+      }
+      else {
+        toolbar.getItems().add(btn);
+      }
     }
   }
 
@@ -2246,7 +2348,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     this.exportBtn.setDisable(!vpxEmulator);
     this.exportBtn.setVisible(vpxEmulator);
     this.deleteBtn.setVisible(vpxOrFpEmulator || emulator.isMameEmulator());
-    this.vpxzBtn.setVisible(vpxEmulator);
+    this.vpxzBtn.setVisible(vpxEmulator && Features.VPXZ_ENABLED && vpxzSettings != null && vpxzSettings.isEnabled());
     this.scanBtn.setVisible(vpxOrFpEmulator);
 
     this.uploadsButtonController.updateVisibility(emulator);
@@ -2281,6 +2383,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     columnRom.setVisible(mameMode || pinballMMode || fx1Mode || (vpxMode && !assetManagerMode && uiSettings.isColumnRom()));
     columnB2S.setVisible((vpxMode || fpMode || zenEmulator) && !assetManagerMode && uiSettings.isColumnBackglass());
     columnRating.setVisible((vpxMode || fpMode) && !assetManagerMode && Features.RATINGS && uiSettings.isColumnRating());
+    columnAchievements.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnAchievements());
+    if (columnAchievements.isVisible() && achievementsByRom == null) {
+      refreshAchievements();
+    }
     columnPUPPack.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnPupPack() && Features.PUPPACKS_ENABLED);
     columnPinVol.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnPinVol());
     columnAltSound.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnAltSound());
@@ -2298,6 +2404,53 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     columnComment.setVisible((vpxMode || fpMode || zenEmulator || zaccariaMode) && !assetManagerMode && uiSettings.isColumnComment());
     columnBackupDate.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnBackupDate());
     columnPlaylists.setVisible((vpxMode || fpMode || zenEmulator || zaccariaMode || mameMode) && !assetManagerMode && Features.PLAYLIST_ENABLED && uiSettings.isColumnPlaylists());
+  }
+
+  /**
+   * Loads the achievement progress of the default player for the achievements column.
+   */
+  private void refreshAchievements() {
+    if (!columnAchievements.isVisible()) {
+      return;
+    }
+    long loadId = achievementsLoadId.incrementAndGet();
+    JFXFuture.supplyAsync(() -> {
+      Map<String, TableAchievements> result = new HashMap<>();
+      PlayerRepresentation player = client.getPlayerService().getDefaultPlayer();
+      if (player != null && player.isAchievementsEnabled()) {
+        for (TableAchievements t : client.getAchievementsService().getTables(player.getId())) {
+          if (t.rom != null) {
+            result.put(t.rom.toLowerCase(), t);
+          }
+        }
+      }
+      return result;
+    }).onErrorSupply(e -> {
+      LOG.error("Loading achievement progress failed: {}", e.getMessage(), e);
+      return new HashMap<>();
+    }).thenAcceptLater(result -> {
+      if (loadId == achievementsLoadId.get()) {
+        achievementsByRom = result;
+        tableView.refresh();
+      }
+    });
+  }
+
+  @Nullable
+  private TableAchievements getTableAchievements(@Nullable GameRepresentation game) {
+    Map<String, TableAchievements> byRom = achievementsByRom;
+    if (byRom == null || game == null || StringUtils.isEmpty(game.getRom())) {
+      return null;
+    }
+    return byRom.get(game.getRom().trim().toLowerCase());
+  }
+
+  /**
+   * Progress in percent for sorting, -1 for tables without achievements.
+   */
+  public double getAchievementsProgress(GameRepresentation game) {
+    TableAchievements t = getTableAchievements(game);
+    return t == null || !t.hasMap || t.total <= 0 ? -1 : t.getProgressPct();
   }
 
   @Override
@@ -2381,6 +2534,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         // the previous selection is gone after the emulator switch, so reset the sidebar (incl. media preview)
         if (!assetManagerMode) {
           tablesController.getTablesSideBarController().setGames(Optional.empty(), Collections.emptyList());
+          tablesController.setSidebarTitle(tablesController.getTablesSideBarController(), null);
         }
         reloadConsumers.add(selection -> {
           refreshViewForEmulator();
@@ -2395,7 +2549,94 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   //----------------------------------
 
   protected GameRepresentationModel toModel(GameRepresentation game) {
-    return new GameRepresentationModel(game);
+    GameRepresentationModel model = new GameRepresentationModel(game);
+    // a reloaded table may have another status (validation, disabled), the pills only need a local refresh
+    model.addListener(o -> statusDebouncer.debounce("statusSummary", () -> {
+      if (statusFilter != StatusFilter.ALL) {
+        applyStatusFilter();
+      }
+      else {
+        applyStatusSummary();
+      }
+    }, 200, true));
+    return model;
+  }
+
+  //----------------------
+  // status filter pills
+
+  private void initStatusPills() {
+    ToggleGroup group = new ToggleGroup();
+    statusFilterPills.put(StatusFilter.ALL, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_all"), null, 0));
+    statusFilterPills.put(StatusFilter.READY, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_ready"), ThemeColors.OK, 0));
+    statusFilterPills.put(StatusFilter.ATTENTION, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_attention"), ThemeColors.ERROR, 0));
+    statusFilterPills.put(StatusFilter.DISABLED, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_disabled"), ThemeColors.DISABLED, 0));
+    statusFilterPills.forEach((status, pill) -> pill.setOnAction(e -> {
+      statusFilter = status;
+      applyStatusFilter();
+    }));
+    statusFilterPills.get(StatusFilter.ALL).setSelected(true);
+    statusPills.getChildren().setAll(statusFilterPills.values());
+  }
+
+  @Override
+  protected java.util.function.Predicate<GameRepresentationModel> narrowPredicate(java.util.function.Predicate<GameRepresentationModel> panelPredicate) {
+    this.panelPredicate = panelPredicate;
+    StatusFilter status = statusFilter;
+    return panelPredicate.and(m -> status == StatusFilter.ALL || getStatus(m.getGame()) == status);
+  }
+
+  /**
+   * Re-applies the status filter to the last filter panel result, without asking the server for the matches again
+   */
+  private void applyStatusFilter() {
+    if (filteredModels != null) {
+      filteredModels.setPredicate(narrowPredicate(panelPredicate));
+      applyTableCount();
+    }
+  }
+
+  @Override
+  protected void applyTableCount() {
+    super.applyTableCount();
+    applyStatusSummary();
+  }
+
+  /**
+   * The status as shown in the status column: disabled tables first, then tables with a not dismissed validation issue
+   */
+  private static StatusFilter getStatus(GameRepresentation game) {
+    if (game.isDisabled()) {
+      return StatusFilter.DISABLED;
+    }
+    ValidationState validationState = game.getValidationState();
+    List<Integer> ignoredValidations = game.getIgnoredValidations();
+    if (ignoredValidations != null && !ignoredValidations.contains(-1) && validationState != null && validationState.getCode() > 0) {
+      return StatusFilter.ATTENTION;
+    }
+    return StatusFilter.READY;
+  }
+
+  /**
+   * Counts of the filter pills: all tables matching the filter panel, by status
+   */
+  private void applyStatusSummary() {
+    if (statusFilterPills.isEmpty()) {
+      return;
+    }
+    Map<StatusFilter, Integer> counts = new EnumMap<>(StatusFilter.class);
+    for (StatusFilter status : StatusFilter.values()) {
+      counts.put(status, 0);
+    }
+    if (models != null) {
+      for (GameRepresentationModel model : models) {
+        if (panelPredicate.test(model)) {
+          counts.merge(StatusFilter.ALL, 1, Integer::sum);
+          counts.merge(getStatus(model.getGame()), 1, Integer::sum);
+        }
+      }
+    }
+    statusFilterPills.forEach((status, pill) -> FilterPills.setCount(pill, counts.get(status)));
   }
 
   public class PlaylistBackgroundImageListCell extends ListCell<PlaylistRepresentation> {
@@ -2441,5 +2682,12 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     else if (!games.isEmpty() && BulkActions.consume(games, event)) {
       //done
     }
+  }
+
+  /**
+   * The first toolbar row, the TablesController appends the view actions (preferences, show details panel) to it.
+   */
+  public ObservableList<Node> getToolbarItems() {
+    return toolbar.getItems();
   }
 }

@@ -4,7 +4,6 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.backups.BackupSourceRepresentation;
 import de.mephisto.vpin.restclient.backups.BackupSourceType;
 import de.mephisto.vpin.restclient.backups.VpaArchiveUtil;
-import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.descriptors.BackupExportDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
@@ -13,7 +12,6 @@ import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationSettings;
 import de.mephisto.vpin.server.backups.adapters.TableBackupAdapter;
 import de.mephisto.vpin.server.backups.adapters.TableBackupAdapterFactory;
 import de.mephisto.vpin.server.backups.adapters.vpa.VpaBackupSource;
-import de.mephisto.vpin.server.backups.adapters.vpa.VpaService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
@@ -24,7 +22,6 @@ import de.mephisto.vpin.server.highscores.cards.CardService;
 import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
-import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpauthenticators.VPAuthenticationService;
 import org.apache.commons.lang3.StringUtils;
 import de.mephisto.vpin.server.util.ServerMessages;
@@ -34,12 +31,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -47,6 +40,8 @@ import java.util.stream.Collectors;
 @Service
 public class BackupService implements InitializingBean, PreferenceChangedListener {
   private final static Logger LOG = LoggerFactory.getLogger(BackupService.class);
+
+  private static final Comparator<BackupDescriptor> BY_FILENAME = Comparator.comparing(BackupDescriptor::getFilename, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
 
   @Autowired
   private GameService gameService;
@@ -73,48 +68,52 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
   private UniversalUploadService universalUploadService;
 
   @Autowired
-  private VpaService vpaService;
-
-  @Autowired
   private VPAuthenticationService vpAuthenticationService;
-
-  @Autowired
-  private MessageSource messageSource;
 
   @Autowired
   private PreferencesService preferencesService;
 
-  private final Map<Long, BackupSourceAdapter> backupSourcesCache = new LinkedHashMap<>();
+  /**
+   * Accessed by request threads and job threads, always iterate over {@link #getAdapters()}.
+   */
+  private final Map<Long, BackupSourceAdapter> backupSourcesCache = Collections.synchronizedMap(new LinkedHashMap<>());
 
-  public List<BackupDescriptor> getBackupDescriptorForGame(int gameId) {
-    Game game = gameService.getGame(gameId);
-
-    return getBackupDescriptors().stream().filter(backupDescriptor -> {
-      TableDetails manifest = backupDescriptor.getTableDetails();
-      if (manifest == null) {
-        return false;
-      }
-      return (manifest.getGameName() != null && manifest.getGameName().equals(game.getGameDisplayName())) ||
-          (manifest.getGameFileName() != null && manifest.getGameFileName().equals(game.getGameFileName())) ||
-          (manifest.getGameDisplayName() != null && manifest.getGameDisplayName().equals(game.getGameDisplayName()));
-    }).collect(Collectors.toList());
+  private List<BackupSourceAdapter> getAdapters() {
+    synchronized (backupSourcesCache) {
+      return new ArrayList<>(backupSourcesCache.values());
+    }
   }
 
+  /**
+   * @return the backups of the given table, matched by the game file name of the backup manifest
+   */
+  public List<BackupDescriptor> getBackupDescriptorForGame(int gameId) {
+    Game game = gameService.getGame(gameId);
+    if (game == null) {
+      return Collections.emptyList();
+    }
+    return getBackupDescriptors().stream()
+        .filter(backupDescriptor -> BackupMatcher.isBackupOf(backupDescriptor.getTableDetails(), game))
+        .collect(Collectors.toList());
+  }
+
+  /**
+   * @return the backups of all enabled sources. Backups are encrypted with the account of the authentication
+   * provider, so there are none to read without it.
+   */
   @NonNull
   public List<BackupDescriptor> getBackupDescriptors() {
+    if (!vpAuthenticationService.isAuthenticated()) {
+      return Collections.emptyList();
+    }
+
     List<BackupDescriptor> result = new ArrayList<>();
-    for (BackupSourceAdapter adapter : backupSourcesCache.values()) {
+    for (BackupSourceAdapter adapter : getAdapters()) {
       if (adapter.getBackupSource().isEnabled()) {
-        Collection<BackupDescriptor> descriptors = adapter.getBackupDescriptors();
-        result.addAll(descriptors);
+        result.addAll(adapter.getBackupDescriptors());
       }
     }
-    result.sort((o1, o2) -> {
-      if (o1.getFilename() != null && o2.getFilename() != null) {
-        return o1.getFilename().compareTo(o2.getFilename());
-      }
-      return o1.getTableDetails().getGameDisplayName().compareTo(o2.getTableDetails().getGameDisplayName());
-    });
+    result.sort(BY_FILENAME);
     return result;
   }
 
@@ -125,24 +124,22 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
     }
 
     BackupSourceAdapter adapter = getBackupSourceAdapter(sourceId);
+    if (adapter == null) {
+      return Collections.emptyList();
+    }
     List<BackupDescriptor> backupDescriptors = new ArrayList<>(adapter.getBackupDescriptors());
-    backupDescriptors.sort((o1, o2) -> {
-      if (o1.getFilename() != null && o2.getFilename() != null) {
-        return o1.getFilename().compareTo(o2.getFilename());
-      }
-      return o1.getTableDetails().getGameDisplayName().compareTo(o2.getTableDetails().getGameDisplayName());
-    });
-
+    backupDescriptors.sort(BY_FILENAME);
     return backupDescriptors;
   }
 
   @Nullable
   public BackupDescriptor getBackupDescriptors(long sourceId, @NonNull String filename) {
     BackupSourceAdapter sourceAdapter = getBackupSourceAdapter(sourceId);
-    Collection<BackupDescriptor> descriptors = sourceAdapter.getBackupDescriptors();
-    for (BackupDescriptor descriptor : descriptors) {
-      String descriptorFilename = descriptor.getFilename();
-      if (filename.equals(descriptorFilename)) {
+    if (sourceAdapter == null) {
+      return null;
+    }
+    for (BackupDescriptor descriptor : sourceAdapter.getBackupDescriptors()) {
+      if (filename.equals(descriptor.getFilename())) {
         return descriptor;
       }
     }
@@ -150,18 +147,17 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
   }
 
   public boolean deleteBackup(long sourceId, @NonNull String filename) {
-    Collection<BackupDescriptor> descriptors = backupSourcesCache.get(sourceId).getBackupDescriptors();
-    Optional<BackupDescriptor> first = descriptors.stream().filter(ArchiveDescriptor -> ArchiveDescriptor.getFilename().equals(filename)).findFirst();
-    if (first.isPresent()) {
-      BackupDescriptor descriptor = first.get();
-      return getBackupSourceAdapter(sourceId).delete(descriptor);
+    BackupSourceAdapter sourceAdapter = getBackupSourceAdapter(sourceId);
+    BackupDescriptor descriptor = getBackupDescriptors(sourceId, filename);
+    if (sourceAdapter == null || descriptor == null) {
+      LOG.warn("Backup \"{}\" of source {} not found for deletion.", filename, sourceId);
+      return false;
     }
-    return false;
+    return sourceAdapter.delete(descriptor);
   }
 
   public boolean deleteBackupSource(long id) {
-    if (backupSourcesCache.containsKey(id)) {
-      this.backupSourcesCache.remove(id);
+    if (backupSourcesCache.remove(id) != null) {
       this.backupSourceRepository.deleteById(id);
       return true;
     }
@@ -169,21 +165,25 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
   }
 
   public List<BackupSource> getBackupSources() {
-    return backupSourcesCache.values().stream().map(BackupSourceAdapter::getBackupSource).collect(Collectors.toList());
+    return getAdapters().stream().map(BackupSourceAdapter::getBackupSource).collect(Collectors.toList());
   }
 
+  @Nullable
   public BackupSourceAdapter getBackupSourceAdapter(long sourceId) {
     return backupSourcesCache.get(sourceId);
   }
 
   public void invalidateCache() {
-    Set<Map.Entry<Long, BackupSourceAdapter>> entries = backupSourcesCache.entrySet();
-    for (Map.Entry<Long, BackupSourceAdapter> entry : entries) {
-      entry.getValue().invalidate();
+    for (BackupSourceAdapter adapter : getAdapters()) {
+      adapter.invalidate();
     }
   }
 
   public BackupSource save(BackupSourceRepresentation representation) {
+    if (!BackupSourceType.Folder.name().equals(representation.getType())) {
+      throw new UnsupportedOperationException("Unsupported backup source type: " + representation.getType());
+    }
+
     Optional<BackupSource> byId = backupSourceRepository.findById(representation.getId());
     BackupSource backupSource = null;
     if (byId.isPresent()) {
@@ -204,70 +204,73 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
     backupSource.setSettings(representation.getSettings());
 
     BackupSource updatedSource = backupSourceRepository.saveAndFlush(backupSource);
-    backupSourcesCache.remove(updatedSource.getId());
-
-    BackupSourceAdapter backupSourceAdapter = BackupSourceAdapterFactory.create(this, updatedSource, vpaService);
+    BackupSourceAdapter backupSourceAdapter = BackupSourceAdapterFactory.create(updatedSource);
     backupSourcesCache.put(updatedSource.getId(), backupSourceAdapter);
     LOG.info("(Re)created archive source adapter \"{}\"", updatedSource);
     return updatedSource;
   }
 
-  public boolean restoreBackup(@NonNull BackupRestoreDescriptor installDescriptor) {
-    try {
-      BackupDescriptor backupDescriptor = getBackupDescriptors(installDescriptor.getArchiveSourceId(), installDescriptor.getFilename());
-      GameEmulator emulator = emulatorService.getGameEmulator(installDescriptor.getEmulatorId());
-
-      JobDescriptor jobDescriptor = new JobDescriptor(JobType.BACKUP_INSTALL);
-      jobDescriptor.setTitle(ServerMessages.get(messageSource, "backup.restore.title", resolveRequestLocale()) + ": \"" + backupDescriptor.getFilename() + "\"");
-      BackupInstallerJob job = new BackupInstallerJob(backupDescriptor, universalUploadService, gameService, emulator, cardService);
-      jobDescriptor.setJob(job);
-
-      jobService.offer(jobDescriptor);
-      LOG.info("Offered restore job for \"{}\"", backupDescriptor.getTableDetails().getGameDisplayName());
-    }
-    catch (Exception e) {
-      LOG.error("Import failed: {}", e.getMessage(), e);
+  public boolean restoreBackup(@NonNull BackupRestoreDescriptor installDescriptor, @NonNull Locale locale) {
+    BackupDescriptor backupDescriptor = getBackupDescriptors(installDescriptor.getArchiveSourceId(), installDescriptor.getFilename());
+    if (backupDescriptor == null) {
+      LOG.error("Restore failed, backup \"{}\" of source {} not found.", installDescriptor.getFilename(), installDescriptor.getArchiveSourceId());
       return false;
     }
+    GameEmulator emulator = emulatorService.getGameEmulator(installDescriptor.getEmulatorId());
+    if (emulator == null) {
+      LOG.error("Restore failed, emulator {} not found.", installDescriptor.getEmulatorId());
+      return false;
+    }
+
+    JobDescriptor jobDescriptor = new JobDescriptor(JobType.BACKUP_INSTALL);
+    jobDescriptor.setTitle(ServerMessages.get("backup.restore.title", locale) + ": \"" + backupDescriptor.getFilename() + "\"");
+    jobDescriptor.setJob(new BackupInstallerJob(backupDescriptor, universalUploadService, gameService, emulator, cardService, locale, installDescriptor.isReplaceExisting()));
+    jobService.offer(jobDescriptor);
+    LOG.info("Offered restore job for \"{}\"", backupDescriptor.getTableDetails().getGameDisplayName());
     return true;
   }
 
-  public boolean backupTable(@NonNull BackupExportDescriptor exportDescriptor) {
-    List<Integer> gameIds = exportDescriptor.getGameIds();
+  public boolean backupTable(@NonNull BackupExportDescriptor exportDescriptor, @NonNull Locale locale) {
+    BackupSourceAdapter backupSourceAdapter = getBackupSourceAdapter(exportDescriptor.getBackupSourceId());
+    if (backupSourceAdapter == null) {
+      LOG.error("Cancelled backup, backup source {} not found.", exportDescriptor.getBackupSourceId());
+      return false;
+    }
+
     boolean result = true;
-    for (Integer gameId : gameIds) {
+    for (Integer gameId : exportDescriptor.getGameIds()) {
       Game game = gameService.getGame(gameId);
-      if (game != null && game.getGameFile().exists()) {
-        if (!backupTable(game, exportDescriptor)) {
-          result = false;
-        }
+      if (game == null || !game.getGameFile().exists()) {
+        LOG.error("Cancelled backup for id {}, invalid game data.", gameId);
+        result = false;
+        continue;
       }
-      else {
-        LOG.error("Cancelled backup for id {}, invalid game data.", game);
+      if (!backupTable(game, backupSourceAdapter, exportDescriptor, locale)) {
         result = false;
       }
     }
     return result;
   }
 
-  private boolean backupTable(@NonNull Game game, @NonNull BackupExportDescriptor exportDescriptor) {
+  private boolean backupTable(@NonNull Game game, @NonNull BackupSourceAdapter backupSourceAdapter,
+                              @NonNull BackupExportDescriptor exportDescriptor, @NonNull Locale locale) {
+    TableBackupAdapter adapter = tableBackupAdapterFactory.createAdapter(game, backupSourceAdapter, locale);
+    if (adapter == null) {
+      LOG.error("Cancelled backup of \"{}\", no backup adapter could be created.", game.getGameDisplayName());
+      return false;
+    }
+
     JobDescriptor descriptor = new JobDescriptor(JobType.TABLE_BACKUP);
     descriptor.setCancelable(true);
-    descriptor.setTitle(ServerMessages.get(messageSource, "backup.job.title", resolveRequestLocale()) + ": \"" + game.getGameDisplayName() + "\"");
+    descriptor.setTitle(ServerMessages.get("backup.job.title", locale) + ": \"" + game.getGameDisplayName() + "\"");
     descriptor.setGameId(game.getId());
-
-    Optional<BackupSource> byId = backupSourceRepository.findById(exportDescriptor.getBackupSourceId());
-    TableBackupAdapter adapter = tableBackupAdapterFactory.createAdapter(game, byId.get());
-    // reuse the cached adapter instance so that TableBackupJob#invalidate() actually
+    // the cached adapter instance is used, so that TableBackupJob#invalidate() actually
     // invalidates the cache that all read endpoints (and GameSerializer) query from
-    BackupSourceAdapter backupSourceAdapter = getBackupSourceAdapter(exportDescriptor.getBackupSourceId());
-
     descriptor.setJob(new TableBackupJob(frontendService, backupSourceAdapter, adapter, exportDescriptor, game.getId()));
     jobService.offer(descriptor);
     LOG.info("Offered export job for '{}'", game.getGameDisplayName());
     return true;
   }
-
 
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) {
@@ -276,6 +279,11 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
       if (authenticationSettings.isAuthenticated() && !StringUtils.isEmpty(authenticationSettings.getToken())) {
         VpaArchiveUtil.setPassword(authenticationSettings.getToken());
       }
+      else {
+        VpaArchiveUtil.setPassword(null);
+      }
+      // archives that could (not) be read with the previous password
+      invalidateCache();
     }
   }
 
@@ -284,62 +292,44 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
     preferenceChanged(PreferenceNames.AUTHENTICATION_SETTINGS, null, null);
     preferencesService.addChangeListener(this);
 
-    //VPA files
+    // HTTP backup sources are not supported anymore
+    for (BackupSource source : backupSourceRepository.findAll()) {
+      if (!BackupSourceAdapterFactory.isSupported(source)) {
+        LOG.warn("Removing unsupported backup source \"{}\" of type {}", source.getName(), source.getType());
+        backupSourceRepository.deleteById(source.getId());
+      }
+    }
+
     List<BackupSource> all = backupSourceRepository.findAll();
     if (all.isEmpty()) {
       BackupSource backupSource = new BackupSource();
-      backupSource = new BackupSource();
       backupSource.setCreatedAt(Instant.now());
       backupSource.setName("Default Backups Folder");
       backupSource.setType(BackupSourceType.Folder.name());
       backupSource.setLocation(VpaBackupSource.FOLDER.getAbsolutePath());
       backupSource.setEnabled(true);
       backupSourceRepository.saveAndFlush(backupSource);
+      all = backupSourceRepository.findAll();
     }
 
-    //EXTERNAL
-    all = backupSourceRepository.findAll();
     for (BackupSource as : all) {
-      BackupSourceAdapter vpaSourceAdapter = null;
       try {
-        vpaSourceAdapter = BackupSourceAdapterFactory.create(this, as, vpaService);
+        this.backupSourcesCache.put(as.getId(), BackupSourceAdapterFactory.create(as));
       }
       catch (Exception e) {
         LOG.error("Failed to create archive source: {}", e.getMessage(), e);
-        continue;
       }
-      this.backupSourcesCache.put(as.getId(), vpaSourceAdapter);
     }
 
     new Thread(() -> {
       Thread.currentThread().setName("Backup Service Initializer");
-      Collection<BackupSourceAdapter> values = backupSourcesCache.values();
       int count = 0;
-      for (BackupSourceAdapter value : values) {
+      for (BackupSourceAdapter value : getAdapters()) {
         count += value.getBackupDescriptors().size();
       }
       LOG.info("Backup Service initialized with {} backups.", count);
     }).start();
 
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
-  }
-
-  /**
-   * Resolves the {@link Locale} from the current HTTP request's
-   * {@code Accept-Language} header, falling back to English.
-   */
-  private Locale resolveRequestLocale() {
-    try {
-      ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-      if (attrs != null) {
-        HttpServletRequest request = attrs.getRequest();
-        String acceptLanguage = request.getHeader("Accept-Language");
-        return ServerMessages.parseLocale(acceptLanguage);
-      }
-    }
-    catch (Exception e) {
-      LOG.debug("Could not resolve request locale: {}", e.getMessage());
-    }
-    return Locale.ENGLISH;
   }
 }

@@ -1,0 +1,87 @@
+.scroll-pane > .viewport {
+   -fx-background-color: transparent;
+}
+
+.scroll-pane {
+   -fx-background-color: transparent;
+}
+
+/* scroll bars: flat, no arrow buttons, transparent track, rounded -c-border thumb */
+.scroll-bar {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.scroll-bar:vertical {
+    -fx-pref-width: 10;
+}
+
+.scroll-bar:horizontal {
+    -fx-pref-height: 10;
+}
+
+.scroll-bar > .increment-button,
+.scroll-bar > .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.scroll-bar > .increment-button > .increment-arrow,
+.scroll-bar > .decrement-button > .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+
+.scroll-bar > .track {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.scroll-bar > .thumb {
+    -fx-background-color: -c-border;
+    -fx-background-insets: 2;
+    -fx-background-radius: 1em;
+}
+
+.scroll-bar > .thumb:hover {
+    -fx-background-color: -c-border-strong;
+}
+
+.scroll-bar > .thumb:pressed {
+    -fx-background-color: -c-disabled;
+}
+
+.scroll-pane > .corner,
+.virtual-flow > .corner {
+    -fx-background-color: transparent;
+}
+
+.sm-map {
+    -fx-background-color: -c-inset;
+    -fx-background: -c-inset;
+    -fx-background-radius: 0 0 6 6;
+}
+
+.sm-map > .viewport {
+    -fx-background-color: -c-inset;
+}
+
+.sm-transparent-scroll, .sm-transparent-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+/* black inset scroll box, e.g. the raw highscore text in the highscores sidebar.
+   The titled-pane variant must out-specify the "transparent inside a card" rule of stylesheet-titledpane.css */
+.scroll-pane.sm-black-scroll,
+.titled-pane > .content .scroll-pane.sm-black-scroll {
+    -fx-background-color: -c-black;
+    -fx-background: -c-black;
+    -fx-background-radius: 4;
+}
+
+.scroll-pane.sm-black-scroll > .viewport,
+.titled-pane > .content .scroll-pane.sm-black-scroll > .viewport {
+    -fx-background-color: -c-black;
+}

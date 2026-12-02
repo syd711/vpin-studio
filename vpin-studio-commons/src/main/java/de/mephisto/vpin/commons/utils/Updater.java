@@ -33,19 +33,13 @@ public class Updater {
   public static String LATEST_VERSION = null;
 
   public final static String SERVER_ZIP = "VPin-Studio-Server.zip";
-  public final static long SERVER_ZIP_SIZE = 313 * 1000 * 1000;
+  public final static long SERVER_ZIP_SIZE = 505 * 1000 * 1000;
 
   public final static String UI_ZIP = "VPin-Studio.zip";
   public final static String UI_JAR_ZIP = "vpin-studio-ui-jar.zip";
-  public final static long UI_ZIP_SIZE = 165 * 1000 * 1000;
+  public final static long UI_ZIP_SIZE = 166 * 1000 * 1000;
 
-  private final static String JRE_MACOS_X64 = "zulu25.34.17-ca-fx-jre25.0.3-macosx_x64.tar.gz";
-  private final static String JRE_MACOS_ARCH64 = "zulu25.34.17-ca-fx-jre25.0.3-macosx_aarch64.tar.gz";
-  private final static String JRE_LINUX_X64 = "zulu25.34.17-ca-fx-jre25.0.3-linux_x64.tar.gz";
-  private final static String JRE_WIN_X64 = "zulu25.34.17-ca-fx-jre25.0.3-win_x64.zip";
-
-  // must match the IMPLEMENTOR_VERSION prefix in the JRE release file (e.g. "Zulu25.34.17+21-CA")
-  private final static String JRE_VERSION_CHECK = "Zulu25.34";
+  // The bundled Java runtime is defined in runtime.json, see RuntimeUpdater
 
   private final static String DOWNLOAD_SUFFIX = ".bak";
 
@@ -244,7 +238,10 @@ public class Updater {
         // Create update-client script.
         MacOSUpdater.createUpdateScript();
 
-        MacOSUpdater.UpdateAppVersion(oldVersion, newVersion);
+        // null versions: runtime-only update, the app stays as it is
+        if (oldVersion != null && newVersion != null) {
+          MacOSUpdater.UpdateAppVersion(oldVersion, newVersion);
+        }
 
         // Log the exit message
         LOG.info("Exiting VPin-Studio to perform update...");

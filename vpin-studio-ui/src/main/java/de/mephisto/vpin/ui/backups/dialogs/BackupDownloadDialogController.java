@@ -61,7 +61,7 @@ public class BackupDownloadDialogController implements Initializable, DialogCont
         long repositoryId = selectedItem.getSource().getId();
         File asset = new File(targetFolder, selectedItem.getFilename());
         File uniqueTarget = FileUtils.uniqueFile(asset);
-        DownloadJobDescriptor job = new DownloadJobDescriptor("archives/download/file/" + repositoryId + "/" + URLEncoder.encode(selectedItem.getFilename(), StandardCharsets.UTF_8), uniqueTarget);
+        DownloadJobDescriptor job = new DownloadJobDescriptor("backups/download/file/" + repositoryId + "/" + URLEncoder.encode(selectedItem.getFilename(), StandardCharsets.UTF_8), uniqueTarget);
         job.setTitle(Messages.get("dialog.download_of_quoted", selectedItem.getFilename()));
         JobPoller.getInstance().queueJob(job);
       }

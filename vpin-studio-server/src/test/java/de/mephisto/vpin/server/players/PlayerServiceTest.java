@@ -212,4 +212,120 @@ public class PlayerServiceTest {
 
     verify(playerRepository, never()).deleteById(anyLong());
   }
+
+  // ---- save ----
+
+  private static Player player(long id, String name, String initials, boolean admin) {
+    Player p = new Player();
+    p.setId(id);
+    p.setName(name);
+    p.setInitials(initials);
+    p.setAdministrative(admin);
+    return p;
+  }
+
+  private static Asset asset(long id, String uuid) {
+    Asset a = new Asset();
+    a.setId(id);
+    a.setUuid(uuid);
+    return a;
+  }
+
+  @Test
+  void save_notifiesListenersWithSavedEntity_forNewPlayer() {
+    Player saved = player(7, "New", "NEW", false);
+    when(playerRepository.saveAndFlush(any(Player.class))).thenReturn(saved);
+    PlayerLifecycleListener listener = mock(PlayerLifecycleListener.class);
+    playerService.addPlayerLifecycleListener(listener);
+
+    playerService.save(player(0, "New", "new", false));
+
+    verify(listener).playerCreated(saved);
+    verify(listener, never()).playerUpdated(any());
+  }
+
+  @Test
+  void save_normalizesInitials() {
+    when(playerRepository.saveAndFlush(any(Player.class))).thenAnswer(i -> i.getArgument(0));
+
+    Player result = playerService.save(player(0, "New", " abc ", false));
+
+    assertEquals("ABC", result.getInitials());
+  }
+
+  @Test
+  void save_deletesReplacedAvatarAsset() {
+    Asset oldAvatar = asset(1, "old");
+    Asset newAvatar = asset(2, "new");
+    Player stored = player(5, "P", "PPP", false);
+    stored.setAvatar(oldAvatar);
+    when(playerRepository.findById(5L)).thenReturn(Optional.of(stored));
+    when(assetRepository.findByUuid("new")).thenReturn(Optional.of(newAvatar));
+    when(playerRepository.saveAndFlush(any(Player.class))).thenAnswer(i -> i.getArgument(0));
+
+    Player update = player(5, "P", "PPP", false);
+    update.setAvatar(newAvatar);
+    Player result = playerService.save(update);
+
+    assertSame(newAvatar, result.getAvatar());
+    verify(assetRepository).delete(oldAvatar);
+  }
+
+  @Test
+  void save_keepsAvatarAsset_whenOverwrittenInPlace() {
+    Asset storedAvatar = asset(1, "old");
+    Asset updatedAvatar = asset(1, "new-uuid");
+    Player stored = player(5, "P", "PPP", false);
+    stored.setAvatar(storedAvatar);
+    when(playerRepository.findById(5L)).thenReturn(Optional.of(stored));
+    when(assetRepository.findByUuid("new-uuid")).thenReturn(Optional.of(updatedAvatar));
+    when(playerRepository.saveAndFlush(any(Player.class))).thenAnswer(i -> i.getArgument(0));
+
+    Player update = player(5, "P", "PPP", false);
+    update.setAvatar(updatedAvatar);
+    playerService.save(update);
+
+    verify(assetRepository, never()).delete(any(Asset.class));
+  }
+
+  @Test
+  void save_throws_whenPlayerIdIsUnknown() {
+    when(playerRepository.findById(9L)).thenReturn(Optional.empty());
+
+    assertThrows(java.util.NoSuchElementException.class, () -> playerService.save(player(9, "X", "XXX", false)));
+  }
+
+  // ---- validate ----
+
+  @Test
+  void validate_rejectsInitialsOfAnotherPlayer() {
+    when(playerRepository.findAll()).thenReturn(new ArrayList<>(List.of(player(1, "Alice", "ALI", false))));
+
+    assertNotNull(playerService.validate(player(0, "Other", "ali", false)));
+  }
+
+  @Test
+  void validate_allowsUnchangedDuplicateInitials() {
+    Player stored = player(2, "Bob", "ALI", false);
+    when(playerRepository.findById(2L)).thenReturn(Optional.of(stored));
+    when(playerRepository.findAll()).thenReturn(new ArrayList<>(List.of(player(1, "Alice", "ALI", false), stored)));
+
+    assertNull(playerService.validate(player(2, "Bobby", "ALI", false)));
+  }
+
+  @Test
+  void validate_rejectsSecondDefaultPlayer() {
+    when(playerRepository.findAll()).thenReturn(new ArrayList<>(List.of(player(1, "Alice", "ALI", true))));
+
+    assertNotNull(playerService.validate(player(0, "Bob", "BOB", true)));
+  }
+
+  @Test
+  void validate_allowsEditingTheDefaultPlayer() {
+    Player stored = player(1, "Alice", "ALI", true);
+    when(playerRepository.findById(1L)).thenReturn(Optional.of(stored));
+    when(playerRepository.findAll()).thenReturn(new ArrayList<>(List.of(stored)));
+
+    assertNull(playerService.validate(player(1, "Alice B.", "ALI", true)));
+  }
 }

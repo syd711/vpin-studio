@@ -12,6 +12,7 @@ import de.mephisto.vpin.restclient.mania.ManiaChallengeEntry;
 import de.mephisto.vpin.restclient.mania.ManiaChallengesResult;
 import de.mephisto.vpin.restclient.mania.ManiaSettings;
 import de.mephisto.vpin.server.competitions.Competition;
+import de.mephisto.vpin.server.competitions.CompetitionHighscoreResetter;
 import de.mephisto.vpin.server.competitions.CompetitionIdUpdater;
 import de.mephisto.vpin.server.competitions.CompetitionLifecycleService;
 import de.mephisto.vpin.server.competitions.CompetitionService;
@@ -23,12 +24,18 @@ import de.mephisto.vpin.server.highscores.HighscoreBackupService;
 import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.mania.ManiaService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.VPinStudioServer;
+import de.mephisto.vpin.server.system.SystemService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.time.Instant;
@@ -66,6 +73,31 @@ public class ManiaChallengeCompetitionSynchronizerTest {
 
   @InjectMocks
   private ManiaChallengeCompetitionSynchronizer synchronizer;
+
+  private MockedStatic<SystemService> systemService;
+  private boolean maniaEnabled;
+
+  @BeforeEach
+  void setUp() {
+    // the static feature flag is switched off by other tests (AbstractVPinServerTest) running in the same JVM
+    maniaEnabled = VPinStudioServer.Features.MANIA_ENABLED;
+    VPinStudioServer.Features.MANIA_ENABLED = true;
+
+    //the real resetter, backed by the highscore mocks
+    CompetitionHighscoreResetter resetter = new CompetitionHighscoreResetter();
+    ReflectionTestUtils.setField(resetter, "highscoreBackupService", highscoreBackupService);
+    ReflectionTestUtils.setField(resetter, "highscoreService", highscoreService);
+    ReflectionTestUtils.setField(synchronizer, "highscoreResetter", resetter);
+
+    systemService = mockStatic(SystemService.class);
+    systemService.when(SystemService::isPinballEmulatorRunning).thenReturn(false);
+  }
+
+  @AfterEach
+  void tearDown() {
+    systemService.close();
+    VPinStudioServer.Features.MANIA_ENABLED = maniaEnabled;
+  }
 
   private ManiaSettings buildSettings(boolean registered, boolean badgeEnabled) {
     ManiaSettings settings = new ManiaSettings();
@@ -227,6 +259,21 @@ public class ManiaChallengeCompetitionSynchronizerTest {
     ArgumentCaptor<Competition> captor = ArgumentCaptor.forClass(Competition.class);
     verify(competitionService).save(captor.capture());
     assertTrue(captor.getValue().isHighscoreResetDone());
+  }
+
+  @Test
+  void synchronizeChallenges_postponesReset_whileEmulatorIsRunning() {
+    buildSettings(true, false).setChallengeResetHighscores(true);
+    mockChallengeClient(challenge(1, DiscordChallenge.STATUS_RUNNING));
+    when(competitionService.getManiaChallengeCompetitions()).thenReturn(Collections.emptyList());
+    matchGame(3);
+    systemService.when(SystemService::isPinballEmulatorRunning).thenReturn(true);
+
+    assertTrue(synchronizer.synchronizeChallenges(false));
+
+    verifyNoInteractions(highscoreBackupService, highscoreService);
+    //not saved, so the next synchronization applies the challenge together with the reset
+    verify(competitionService, never()).save(any());
   }
 
   @Test

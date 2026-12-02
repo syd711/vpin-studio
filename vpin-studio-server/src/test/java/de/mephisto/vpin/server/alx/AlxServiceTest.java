@@ -93,6 +93,25 @@ public class AlxServiceTest {
   }
 
   @Test
+  void getAlxSummary_allGames_usesOneAggregatedScoreQuery() {
+    TableAlxEntry played = new TableAlxEntry();
+    played.setGameId(1);
+    TableAlxEntry noScores = new TableAlxEntry();
+    noScores.setGameId(2);
+    when(frontendService.getStartDate()).thenReturn(OffsetDateTime.now());
+    when(frontendService.getAlxData()).thenReturn(List.of(played, noScores));
+    when(highscoreService.getScoreChangeCountsByGame()).thenReturn(java.util.Map.of(1, new int[]{7, 2}));
+
+    AlxSummary result = alxService.getAlxSummary();
+
+    assertEquals(7, result.getEntries().get(0).getScores());
+    assertEquals(2, result.getEntries().get(0).getHighscores());
+    assertEquals(0, result.getEntries().get(1).getScores());
+    assertEquals(0, result.getEntries().get(1).getHighscores());
+    verify(highscoreService, never()).getHighscoreVersionsByGame(anyInt());
+  }
+
+  @Test
   void getAlxSummary_noArgs_delegatesToGetAlxSummaryWithMinusOne() {
     when(frontendService.getStartDate()).thenReturn(OffsetDateTime.now());
     when(frontendService.getAlxData()).thenReturn(Collections.emptyList());

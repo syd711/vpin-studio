@@ -1,7 +1,9 @@
 package de.mephisto.vpin.server.textedit;
 
-import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
+import de.mephisto.vpin.commons.SystemInfo;
+import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -11,19 +13,25 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -56,6 +64,28 @@ public class TextEditServiceTest {
   @InjectMocks
   private TextEditService textEditService;
 
+  /**
+   * The Studio resources folder, the only folder LOCAL_GAME_FILE requests may access in these tests
+   */
+  @TempDir
+  Path allowedDir;
+
+  private String resources;
+
+  @BeforeEach
+  void setUp() {
+    resources = SystemInfo.RESOURCES;
+    SystemInfo.RESOURCES = allowedDir.toFile().getAbsolutePath();
+    lenient().when(vpxService.getVPXFile()).thenReturn(new File(allowedDir.toFile(), "vpx/VPinballX.ini"));
+    lenient().when(vPinMameService.getMameFolder()).thenReturn(new File(allowedDir.toFile(), "VPinMAME"));
+    lenient().when(dofLinxService.getDOFLinxINI()).thenReturn(new File(allowedDir.toFile(), "DOFLinx/DOFLinx.INI"));
+  }
+
+  @AfterEach
+  void tearDown() {
+    SystemInfo.RESOURCES = resources;
+  }
+
   // ---- getText: VPMAliasTxt ----
 
   @Test
@@ -72,6 +102,7 @@ public class TextEditServiceTest {
     TextEditorFile result = textEditService.getText(request);
 
     assertSame(expected, result);
+    assertEquals(TextEditorFileTypes.VPMAliasTxt, result.getFile());
     verify(VPinMameRomAliasService).loadAliasFile(emulator);
   }
 
@@ -81,14 +112,14 @@ public class TextEditServiceTest {
   void getText_throwsException_whenLocalGameFileDoesNotExist() {
     TextEditorFile request = new TextEditorFile();
     request.setFile(TextEditorFileTypes.LOCAL_GAME_FILE);
-    request.setPath("/nonexistent/path/to/file.txt");
+    request.setPath(allowedDir.resolve("nonexistent/file.txt").toString());
 
     assertThrows(Exception.class, () -> textEditService.getText(request));
   }
 
   @Test
-  void getText_returnsContent_whenLocalGameFileExists(@TempDir Path tempDir) throws Exception {
-    File testFile = tempDir.resolve("test.ini").toFile();
+  void getText_returnsContent_whenLocalGameFileExists() throws Exception {
+    File testFile = allowedDir.resolve("test.ini").toFile();
     Files.writeString(testFile.toPath(), "key=value");
 
     TextEditorFile request = new TextEditorFile();
@@ -99,6 +130,7 @@ public class TextEditServiceTest {
 
     assertEquals("key=value", result.getContent());
     assertEquals(testFile.getAbsolutePath(), result.getPath());
+    assertEquals(TextFileContent.version(testFile), result.getVersion());
   }
 
   // ---- save: VPMAliasTxt ----
@@ -107,6 +139,7 @@ public class TextEditServiceTest {
   void save_sortsLinesAndSavesAliasFile_forVPMAliasTxt() throws Exception {
     GameEmulator emulator = mock(GameEmulator.class);
     TextEditorFile expected = new TextEditorFile();
+    expected.setPath(allowedDir.resolve("VPMAlias.txt").toString());
     TextEditorFile request = new TextEditorFile();
     request.setFile(TextEditorFileTypes.VPMAliasTxt);
     request.setEmulatorId(2);
@@ -117,26 +150,122 @@ public class TextEditServiceTest {
 
     TextEditorFile result = textEditService.save(request);
 
-    // The sorted content should have been passed to saveAliasFile
-    verify(VPinMameRomAliasService).saveAliasFile(eq(emulator), contains("alpha"));
+    verify(VPinMameRomAliasService).writeAliasFile(emulator, "alpha=2\nmiddle=3\nzebra=1");
     assertSame(expected, result);
+  }
+
+  @Test
+  void sortAliasLines_keepsCommentsAndBlankLines() {
+    String content = "; VPMAlias header\n\nzz,zrom\n; comment for aa\naa,arom\n\nmm,mrom\n; trailing\n";
+    assertEquals("; VPMAlias header\n\n; comment for aa\naa,arom\n\nmm,mrom\nzz,zrom\n; trailing\n",
+        TextEditService.sortAliasLines(content));
   }
 
   // ---- save: LOCAL_GAME_FILE ----
 
   @Test
-  void save_writesContent_forLocalGameFile(@TempDir Path tempDir) throws IOException {
-    File testFile = tempDir.resolve("output.txt").toFile();
+  void save_writesContent_forLocalGameFile() throws IOException {
+    File testFile = allowedDir.resolve("output.txt").toFile();
     Files.writeString(testFile.toPath(), "original");
 
     TextEditorFile request = new TextEditorFile();
     request.setFile(TextEditorFileTypes.LOCAL_GAME_FILE);
     request.setPath(testFile.getAbsolutePath());
-    request.setContent("line1\nline2");
+    request.setContent("line1\nline2\n");
 
     TextEditorFile result = textEditService.save(request);
 
     assertNotNull(result);
-    assertTrue(testFile.exists());
+    // a single line file gets the line separator of the new text, the trailing newline is kept
+    assertEquals("line1\nline2\n", Files.readString(testFile.toPath()));
+    assertEquals("original", Files.readString(new File(testFile.getPath() + ".bak").toPath()));
+    assertEquals(TextFileContent.version(testFile), result.getVersion());
+  }
+
+  @Test
+  void save_keepsCrlfAndAnsiCharset_forLocalGameFile() throws Exception {
+    File testFile = allowedDir.resolve("pack.bat").toFile();
+    Files.write(testFile.toPath(), "@echo off\r\n:start\r\nrem ä\r\n".getBytes(TextFileContent.WINDOWS_1252));
+
+    TextEditorFile request = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
+    request.setPath(testFile.getAbsolutePath());
+    TextEditorFile loaded = textEditService.getText(request);
+    assertEquals("@echo off\n:start\nrem ä\n", loaded.getContent());
+    assertEquals("\r\n", loaded.getLineSeparator());
+    assertEquals("windows-1252", loaded.getCharset());
+
+    loaded.setContent(loaded.getContent() + "goto start\n");
+    textEditService.save(loaded);
+
+    assertArrayEquals("@echo off\r\n:start\r\nrem ä\r\ngoto start\r\n".getBytes(TextFileContent.WINDOWS_1252),
+        Files.readAllBytes(testFile.toPath()));
+  }
+
+  @Test
+  void save_rejectsChangedFile_unlessForced() throws Exception {
+    File testFile = allowedDir.resolve("table.ini").toFile();
+    Files.writeString(testFile.toPath(), "a=1\n");
+
+    TextEditorFile request = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
+    request.setPath(testFile.getAbsolutePath());
+    TextEditorFile loaded = textEditService.getText(request);
+
+    Files.writeString(testFile.toPath(), "a=2\nb=3\n");
+    loaded.setContent("a=4\n");
+    ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> textEditService.save(loaded));
+    assertEquals(409, e.getStatusCode().value());
+    assertEquals("a=2\nb=3\n", Files.readString(testFile.toPath()));
+
+    loaded.setForce(true);
+    textEditService.save(loaded);
+    assertEquals("a=4\n", Files.readString(testFile.toPath()));
+  }
+
+  @Test
+  void localFile_outsideKnownFolders_isRejected(@TempDir Path otherDir) throws IOException {
+    File testFile = otherDir.resolve("startup.bat").toFile();
+    Files.writeString(testFile.toPath(), "echo");
+
+    TextEditorFile request = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
+    request.setPath(testFile.getAbsolutePath());
+    request.setContent("del *");
+
+    ResponseStatusException read = assertThrows(ResponseStatusException.class, () -> textEditService.getText(request));
+    assertEquals(403, read.getStatusCode().value());
+    ResponseStatusException write = assertThrows(ResponseStatusException.class, () -> textEditService.save(request));
+    assertEquals(403, write.getStatusCode().value());
+    assertEquals("echo", Files.readString(testFile.toPath()));
+
+    // ".." does not escape an allowed folder
+    File escaped = allowedDir.resolve("../" + otherDir.getFileName() + "/startup.bat").toFile();
+    assertFalse(TextEditService.isAllowed(escaped, List.of(allowedDir.toFile())));
+    assertTrue(TextEditService.isAllowed(allowedDir.resolve("sub/file.ini").toFile(), List.of(allowedDir.toFile())));
+  }
+
+  // ---- VBScript ----
+
+  @Test
+  void save_vbscript_withUnknownGame_doesNotWriteAnything() throws IOException {
+    File vpx = allowedDir.resolve("table.vpx").toFile();
+    Files.writeString(vpx.toPath(), "binary");
+    lenient().when(preferencesService.getJsonPreference(any(), eq(ServerSettings.class))).thenReturn(new ServerSettings());
+    when(frontendService.getOriginalGame(42)).thenReturn(null);
+
+    TextEditorFile request = new TextEditorFile(TextEditorFileTypes.VBScript);
+    request.setFileId("42");
+    request.setPath(vpx.getAbsolutePath());
+    request.setContent("Option Explicit");
+
+    ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> textEditService.save(request));
+    assertEquals(404, e.getStatusCode().value());
+    assertEquals("binary", Files.readString(vpx.toPath()));
+  }
+
+  @Test
+  void request_withoutType_isRejected() {
+    TextEditorFile request = new TextEditorFile();
+    request.setContent("LOCAL_GAME_FILE");
+    ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> textEditService.save(request));
+    assertEquals(400, e.getStatusCode().value());
   }
 }

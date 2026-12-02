@@ -9,14 +9,14 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="242.0" prefWidth="498.0" styleClass="navigation-panel" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.ProgressDialogController">
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="242.0" prefWidth="498.0" styleClass="base-component" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.ProgressDialogController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
       <VBox alignment="BASELINE_LEFT" prefHeight="200.0" prefWidth="100.0" BorderPane.alignment="CENTER">
          <children>
-            <Label fx:id="titleLabel" text="%competitions.discord_competition_edit.label" textFill="WHITE">
+            <Label fx:id="titleLabel" text="%competitions.discord_competition_edit.label" styleClass="c-text-white">
                <font>
                   <Font size="18.0" />
                </font>
@@ -29,7 +29,7 @@
                   <Insets top="24.0" />
                </VBox.margin>
             </ProgressBar>
-            <Label fx:id="progressBarLabel" textFill="WHITE">
+            <Label fx:id="progressBarLabel" styleClass="c-text-white">
                <font>
                   <Font size="14.0" />
                </font>
@@ -44,7 +44,7 @@
       </VBox>
    </center>
    <bottom>
-      <ToolBar fx:id="bottomToolbar" nodeOrientation="RIGHT_TO_LEFT" prefHeight="33.0" prefWidth="492.0" styleClass="subpanel" stylesheets="@stylesheet.css" BorderPane.alignment="CENTER">
+      <ToolBar fx:id="bottomToolbar" nodeOrientation="RIGHT_TO_LEFT" prefHeight="33.0" prefWidth="492.0" styleClass="floating-toolbar" stylesheets="@stylesheet.css" BorderPane.alignment="CENTER">
         <items>
           <Button fx:id="cancelButton" mnemonicParsing="false" styleClass="submit-button" stylesheets="@stylesheet.css" text="%backglass.res_generator.cancel" />
           <Button fx:id="backgroundButton" mnemonicParsing="false" styleClass="default-button" stylesheets="@stylesheet.css" text="%progress.run_in_background" />

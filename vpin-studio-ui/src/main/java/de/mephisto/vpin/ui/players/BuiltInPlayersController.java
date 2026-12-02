@@ -13,6 +13,8 @@ import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.WaitOverlayController;
 import de.mephisto.vpin.ui.util.AvatarFactory;
+import de.mephisto.vpin.ui.achievements.AchievementsUI;
+import org.kordamp.ikonli.javafx.FontIcon;
 import de.mephisto.vpin.ui.util.Dialogs;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
@@ -23,6 +25,9 @@ import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.layout.StackPane;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -41,6 +46,7 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class BuiltInPlayersController extends BasePlayersController implements Initializable, PreferenceChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(BuiltInPlayersController.class);
+  private final static double AVATAR_SIZE = 44;
 
   @FXML
   private Button editBtn;
@@ -71,6 +77,9 @@ public class BuiltInPlayersController extends BasePlayersController implements I
 
   @FXML
   private StackPane tableStack;
+
+  @FXML
+  private Label playerCountLabel;
 
   private Parent playersLoadingOverlay;
 
@@ -110,6 +119,7 @@ public class BuiltInPlayersController extends BasePlayersController implements I
         }
 
         this.searchTextField.setDisable(false);
+        playerCountLabel.setText(Messages.get("dialog.players_count", getCount()));
 
         tableStack.getChildren().remove(playersLoadingOverlay);
         tableView.setVisible(true);
@@ -225,38 +235,36 @@ public class BuiltInPlayersController extends BasePlayersController implements I
       LOG.error("Failed to load loading overlay: " + e.getMessage());
     }
 
-
     maniaPlayerColumn.setCellValueFactory(cellData -> {
       PlayerRepresentation value = cellData.getValue();
       if (!StringUtils.isEmpty(value.getManiaAccountUuid()) && Features.MANIA_ENABLED) {
         try {
           Account accountByUuid = maniaClient.getAccountClient().getAccountByUuid(value.getManiaAccountUuid());
           if (accountByUuid != null) {
-            Label label = new Label();
-            label.setGraphic(WidgetFactory.createCheckIcon());
-            return new SimpleObjectProperty<>(label);
+            return new SimpleObjectProperty<>(pill(Messages.get("players.builtin_users.linked"), "sm-pill-ok", "mdi2c-check"));
           }
         }
         catch (Exception e) {
-          Label label = new Label();
-          label.setGraphic(WidgetFactory.createExclamationIcon());
+          Label label = pill(Messages.get("players.builtin_users.link_error"), "sm-pill-error", "mdi2a-alert-circle-outline");
           label.setTooltip(new Tooltip(e.getMessage()));
           Features.MANIA_ENABLED = false;
           return new SimpleObjectProperty<>(label);
         }
       }
-      return null;
+      Label label = new Label(Messages.get("players.builtin_users.not_linked"));
+      label.getStyleClass().add("sm-hint");
+      return new SimpleObjectProperty<>(label);
     });
 
     adminColumn.setVisible(true);
     adminColumn.setCellValueFactory(cellData -> {
       PlayerRepresentation value = cellData.getValue();
       if (value.isAdministrative()) {
-        Label label = new Label();
-        label.setGraphic(WidgetFactory.createCheckIcon());
-        return new SimpleObjectProperty<>(label);
+        return new SimpleObjectProperty<>(pill(Messages.get("players.builtin_users.default"), "sm-pill-ok", "mdi2c-check"));
       }
-      return null;
+      Label label = new Label("—");
+      label.getStyleClass().add("sm-hint");
+      return new SimpleObjectProperty<>(label);
     });
 
     nameColumn.setCellValueFactory(cellData -> {
@@ -267,18 +275,17 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     avatarColumn.setCellValueFactory(cellData -> {
       PlayerRepresentation value = cellData.getValue();
       if (value.getAvatar() == null) {
-        return new SimpleObjectProperty<>("");
+        return new SimpleObjectProperty<>(AchievementsUI.initials(value.getInitials(), AVATAR_SIZE));
       }
 
-      return new SimpleObjectProperty<>(AvatarFactory.create(client.getAssetService().getAsset(AssetType.AVATAR, value.getAvatar().getUuid())));
+      return new SimpleObjectProperty<>(AvatarFactory.create(client.getAssetService().getAsset(AssetType.AVATAR, value.getAvatar().getUuid()), AVATAR_SIZE));
     });
 
     initialsColumn.setCellValueFactory(cellData -> {
       PlayerRepresentation value = cellData.getValue();
       if (!StringUtils.isEmpty(value.getDuplicatePlayerName())) {
-        Label label = new Label(value.getInitials());
-        String color = WidgetFactory.ERROR_COLOR;
-        label.setStyle("-fx-font-color: " + color + ";-fx-text-fill: " + color + ";-fx-font-weight: bold;");
+        Label label = pill(value.getInitials(), "sm-pill-error", "mdi2a-alert-circle-outline");
+        label.setTooltip(new Tooltip(Messages.get("players.players.duplicate_initials")));
         return new SimpleObjectProperty(label);
       }
 
@@ -314,6 +321,10 @@ public class BuiltInPlayersController extends BasePlayersController implements I
           onEdit();
         }
       });
+      final ContextMenu menu = new ContextMenu();
+      // filled in the capturing phase: ContextMenu#show ignores menus without items, so it must be populated before the row's own handler shows it
+      row.addEventFilter(ContextMenuEvent.CONTEXT_MENU_REQUESTED, event -> refreshContextMenu(menu, row.getItem()));
+      row.emptyProperty().addListener((obs, wasEmpty, isNowEmpty) -> row.setContextMenu(isNowEmpty ? null : menu));
       return row;
     });
 
@@ -341,6 +352,52 @@ public class BuiltInPlayersController extends BasePlayersController implements I
         maniaPlayerColumn.setVisible(!StringUtils.isEmpty(settings.getCabinetUuid()));
       }
     }
+  }
+
+  private void refreshContextMenu(ContextMenu ctxMenu, @Nullable PlayerRepresentation player) {
+    ctxMenu.getItems().clear();
+    if (player == null) {
+      return;
+    }
+
+    MenuItem editItem = new MenuItem(Messages.get("players.builtin_users.context_menu.edit"));
+    editItem.setGraphic(WidgetFactory.createIcon("mdi2p-pencil-outline"));
+    editItem.setOnAction(e -> onEdit());
+    ctxMenu.getItems().add(editItem);
+
+    MenuItem addItem = new MenuItem(Messages.get("players.builtin_users.context_menu.add"));
+    addItem.setGraphic(WidgetFactory.createIcon("mdi2p-plus"));
+    addItem.setOnAction(e -> onAdd());
+    ctxMenu.getItems().add(addItem);
+
+    ctxMenu.getItems().add(new SeparatorMenuItem());
+
+    MenuItem copyInitialsItem = new MenuItem(Messages.get("players.builtin_users.context_menu.copy_initials"));
+    copyInitialsItem.setGraphic(WidgetFactory.createIcon("mdi2c-content-copy"));
+    copyInitialsItem.setDisable(StringUtils.isEmpty(player.getInitials()));
+    copyInitialsItem.setOnAction(e -> {
+      ClipboardContent content = new ClipboardContent();
+      content.putString(player.getInitials().toUpperCase());
+      Clipboard.getSystemClipboard().setContent(content);
+    });
+    ctxMenu.getItems().add(copyInitialsItem);
+
+    ctxMenu.getItems().add(new SeparatorMenuItem());
+
+    MenuItem deleteItem = new MenuItem(Messages.get("players.builtin_users.context_menu.delete"));
+    deleteItem.setGraphic(WidgetFactory.createIcon("mdi2d-delete-outline"));
+    deleteItem.setOnAction(e -> onDelete());
+    ctxMenu.getItems().add(deleteItem);
+  }
+
+  private static Label pill(String text, String variant, String iconLiteral) {
+    Label label = new Label(text);
+    label.getStyleClass().addAll("sm-pill", variant);
+    FontIcon icon = new FontIcon(iconLiteral);
+    icon.setIconSize(12);
+    icon.getStyleClass().add(variant.equals("sm-pill-ok") ? "c-icon-ok" : "c-icon-error");
+    label.setGraphic(icon);
+    return label;
   }
 
   @Override

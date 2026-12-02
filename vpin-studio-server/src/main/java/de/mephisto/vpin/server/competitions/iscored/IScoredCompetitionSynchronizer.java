@@ -18,6 +18,7 @@ import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.TableStatusChangedEvent;
+import de.mephisto.vpin.server.listeners.IScoredCompetitionChangeListenerImpl;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.apache.commons.lang3.StringUtils;
@@ -54,6 +55,9 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
 
   @Autowired
   private PreferencesService preferencesService;
+
+  @Autowired
+  private IScoredCompetitionChangeListenerImpl iScoredCompetitionChangeListener;
 
   public boolean synchronizeGameRooms() {
     LOG.info("---------- Starting iScored Sync -----------------");
@@ -217,7 +221,12 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
       frontendStatusService.augmentWheel(game, iScoredGameRoom.getBadge());
     }
     else if (!setBadge && wheelAugmented) {
-      frontendStatusService.deAugmentWheel(game);
+      //the badge may belong to another competition of the table, e.g. an offline competition
+      boolean claimed = competitionService.isWheelBadgeClaimed(game,
+          c -> CompetitionType.ISCORED.name().equals(c.getType()) && iScoredGameRoom.getUrl().equals(c.getUrl()));
+      if (!claimed) {
+        frontendStatusService.deAugmentWheel(game);
+      }
     }
   }
 
@@ -339,8 +348,15 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
 
   @Override
   public void onApplicationEvent(ApplicationReadyEvent event) {
+    if (!Features.ISCORED_ENABLED) {
+      return;
+    }
     IScoredSettings iScoredSettings = preferencesService.getJsonPreference(PreferenceNames.ISCORED_SETTINGS, IScoredSettings.class);
-    if (Features.ISCORED_ENABLED && iScoredSettings.isEnabled()) {
+    List<Competition> subscriptions = competitionService.getIScoredSubscriptions();
+    iScoredCompetitionChangeListener.rememberExistingResets(subscriptions);
+
+    //a disabled iScored still runs the sync once if there are subscriptions left, so that they are cleaned up
+    if (iScoredSettings.isEnabled() || !subscriptions.isEmpty()) {
       new Thread(() -> {
         long start = System.currentTimeMillis();
         Thread.currentThread().setName("IScored Initial Sync");
@@ -425,11 +441,9 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
 
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
-    if (PreferenceNames.ISCORED_SETTINGS.equals(propertyName)) {
-      IScoredSettings iScoredSettings = preferencesService.getJsonPreference(PreferenceNames.ISCORED_SETTINGS, IScoredSettings.class);
-      if (Features.ISCORED_ENABLED && iScoredSettings.isEnabled()) {
-        synchronizeGameRooms();
-      }
+    if (PreferenceNames.ISCORED_SETTINGS.equals(propertyName) && Features.ISCORED_ENABLED) {
+      //also run when iScored has been disabled: the sync removes the subscriptions, competition ids, badges and tags then
+      synchronizeGameRooms();
     }
   }
 }

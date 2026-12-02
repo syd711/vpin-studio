@@ -56,6 +56,10 @@ public class RecorderResource {
 
   @GetMapping("/preview/{screen}")
   public ResponseEntity<byte[]> preview(@PathVariable("screen") VPinScreen screen) throws Exception {
+    if (recorderService.isRecording() != null) {
+      // screen captures compete with ffmpeg and the emulator and could cause dropped frames, the client keeps the last preview
+      return ResponseEntity.noContent().build();
+    }
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     recorderService.refreshPreview(out, screen);
     return RequestUtil.serializeImage(out.toByteArray(), screen.name() + ".jpg");
@@ -63,6 +67,9 @@ public class RecorderResource {
 
   @GetMapping("/previewmonitor/{monitorId}")
   public ResponseEntity<byte[]> preview(@PathVariable("monitorId") int monitorId) throws Exception {
+    if (recorderService.isRecording() != null) {
+      return ResponseEntity.noContent().build();
+    }
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     recorderService.refreshPreview(out, monitorId);
     return RequestUtil.serializeImage(out.toByteArray(), "monitor-" + monitorId + ".jpg");

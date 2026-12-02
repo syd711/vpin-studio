@@ -34,6 +34,8 @@ public class PlayerRepresentation {
 
   private boolean administrative;
 
+  private boolean achievementsEnabled = true;
+
   //the uuid of the account on mania.net
   private String maniaAccountUuid;
 
@@ -44,6 +46,29 @@ public class PlayerRepresentation {
     account.setDisplayName(this.getName());
     account.setUuid(this.getManiaAccountUuid());
     return account;
+  }
+
+  /**
+   * Shallow copy, used by dialogs that must not change the original until the changes are saved.
+   */
+  @NonNull
+  public PlayerRepresentation copy() {
+    PlayerRepresentation copy = new PlayerRepresentation();
+    copy.createdAt = createdAt;
+    copy.updatedAt = updatedAt;
+    copy.id = id;
+    copy.avatar = avatar;
+    copy.avatarUrl = avatarUrl;
+    copy.initials = initials;
+    copy.name = name;
+    copy.competitionName = competitionName;
+    copy.domain = domain;
+    copy.duplicatePlayerName = duplicatePlayerName;
+    copy.bot = bot;
+    copy.administrative = administrative;
+    copy.achievementsEnabled = achievementsEnabled;
+    copy.maniaAccountUuid = maniaAccountUuid;
+    return copy;
   }
 
   public String getCompetitionName() {
@@ -60,6 +85,14 @@ public class PlayerRepresentation {
 
   public void setManiaAccountUuid(String maniaAccountUuid) {
     this.maniaAccountUuid = maniaAccountUuid;
+  }
+
+  public boolean isAchievementsEnabled() {
+    return achievementsEnabled;
+  }
+
+  public void setAchievementsEnabled(boolean achievementsEnabled) {
+    this.achievementsEnabled = achievementsEnabled;
   }
 
   public boolean isAdministrative() {

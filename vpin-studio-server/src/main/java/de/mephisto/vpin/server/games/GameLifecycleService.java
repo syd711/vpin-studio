@@ -40,6 +40,20 @@ public class GameLifecycleService {
     }
   }
 
+  /**
+   * Notifies that the user changed the game, see {@link GameLifecycleListener#gameEdited(int)}.
+   */
+  public void notifyGameEdited(int gameId) {
+    for (GameLifecycleListener lifecycleListener : lifecycleListeners) {
+      try {
+        lifecycleListener.gameEdited(gameId);
+      }
+      catch (Exception e) {
+        LOG.error("Game lifecycle listener {} failed for the edit of game {}: {}", lifecycleListener.getClass().getSimpleName(), gameId, e.getMessage(), e);
+      }
+    }
+  }
+
   public void notifyGameDeleted(int gameId) {
     for (GameLifecycleListener lifecycleListener : lifecycleListeners) {
       lifecycleListener.gameDeleted(gameId);

@@ -1,222 +1,145 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import de.mephisto.vpin.ui.util.FlowToolbar?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Separator?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
-<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="altSoundRoot" prefWidth="600.0" styleClass="base-component" stylesheets="@../stylesheet.css" BorderPane.alignment="CENTER" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarAltSoundController">
-    <center>
-      <VBox fx:id="dataRoot" BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
+<!-- tables sidebar collapsible, see UI-STYLEGUIDE.md "Tables sidebar panels" -->
+<BorderPane fx:id="altSoundRoot" prefWidth="600.0" styleClass="accordion-container" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarAltSoundController">
+   <top>
+      <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
+         <Button fx:id="uploadBtn" mnemonicParsing="false" onAction="#onUpload" styleClass="sm-button" text="%backups.backup_upload.upload">
+            <graphic>
+               <FontIcon iconLiteral="mdi2u-upload" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+         <Button fx:id="rom2AltSoundBtn" mnemonicParsing="false" onAction="#onRom2AltSound" styleClass="sm-button, sm-button-icon">
+            <graphic>
+               <FontIcon iconLiteral="mdi2m-music-box-multiple-outline" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+            <tooltip>
+               <Tooltip text="%tables.tables_sidebar_altsound.create_from_rom_tooltip" />
+            </tooltip>
+         </Button>
+         <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon">
+            <graphic>
+               <FontIcon iconLiteral="mdi2r-reload" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+            <tooltip>
+               <Tooltip text="%competitions.competitions.reload" />
+            </tooltip>
+         </Button>
+         <Separator orientation="VERTICAL" />
+         <Button fx:id="altSoundBtn" mnemonicParsing="false" onAction="#onAltSoundEdit" styleClass="sm-button" text="%competitions.competitions_discord.edit">
+            <graphic>
+               <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+         <Button fx:id="restoreBtn" mnemonicParsing="false" onAction="#onRestore" styleClass="sm-button" text="%backups.backup_restore.restore">
+            <graphic>
+               <FontIcon iconLiteral="mdi2u-undo" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+         </Button>
+         <Separator orientation="VERTICAL" />
+         <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" styleClass="sm-danger-button, sm-button-icon">
+            <graphic>
+               <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" />
+            </graphic>
+            <tooltip>
+               <Tooltip text="%backups.backups.delete" />
+            </tooltip>
+         </Button>
+      </FlowToolbar>
+   </top>
+   <center>
+      <VBox fx:id="dataRoot" styleClass="sidebar-body" BorderPane.alignment="TOP_LEFT">
          <children>
-            <VBox fx:id="errorBox" styleClass="error-container">
+            <VBox fx:id="errorBox" styleClass="sm-alert">
                <children>
-                  <BorderPane>
-                     <left>
-                        <Label fx:id="errorTitle" nodeOrientation="LEFT_TO_RIGHT" styleClass="error-title" text="%competitions.discord_competition_edit.label" wrapText="true" BorderPane.alignment="CENTER" />
-                     </left>
-                     <right>
-                        <Hyperlink onAction="#onDismiss" text="%backglass.directb2s_admin.dismiss" BorderPane.alignment="CENTER" />
-                     </right>
-                  </BorderPane>
-                  <Label fx:id="errorText" layoutX="22.0" layoutY="22.0" styleClass="error-message" text="%competitions.discord_competition_edit.label" wrapText="true" />
+                  <HBox spacing="12.0">
+                     <children>
+                        <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
+                           <children>
+                              <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
+                           </children>
+                        </StackPane>
+                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label fx:id="errorTitle" maxWidth="1.7976931348623157E308" styleClass="sm-alert-title" wrapText="true" />
+                              <Label fx:id="errorText" maxWidth="1.7976931348623157E308" styleClass="sm-alert-text" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <HBox alignment="TOP_RIGHT" spacing="6.0">
+                           <children>
+                              <Button mnemonicParsing="false" onAction="#onDismiss" styleClass="sm-alert-close">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2c-close" iconSize="16" styleClass="c-icon-error-text" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%backglass.directb2s_admin.dismiss" />
+                                 </tooltip>
+                              </Button>
+                           </children>
+                        </HBox>
+                     </children>
+                  </HBox>
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
+            </VBox>
+            <VBox fx:id="dataBox" styleClass="sidebar-section">
+               <children>
+                  <Label styleClass="sm-caption" text="%tables.tables_sidebar_altsound.alt_sound_data" />
+                  <GridPane styleClass="sm-fact-grid">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="180.0" prefWidth="180.0" />
+                        <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                     </columnConstraints>
+                     <children>
+                        <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.name" />
+                        <Label fx:id="nameLabel" styleClass="sm-text-bold" text="-" GridPane.columnIndex="1" />
+                        <Label styleClass="sm-hint" text="%tables.tables_sidebar_altsound.format" GridPane.rowIndex="1" />
+                        <Label fx:id="formatLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label styleClass="sm-hint" text="%tables.tables_sidebar_altsound.csv_entries" GridPane.rowIndex="2" />
+                        <Label fx:id="entriesLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label styleClass="sm-hint" text="%tables.tables_sidebar_altsound.audio_files" GridPane.rowIndex="3" />
+                        <Label fx:id="filesLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <Label styleClass="sm-hint" text="%tables.tables_sidebar_altsound.bundle_size_unpacked" GridPane.rowIndex="4" />
+                        <Label fx:id="bundleSizeLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                        <Label styleClass="sm-hint" text="%backups.backups_sidebar.last_modified" GridPane.rowIndex="5" />
+                        <Label fx:id="lastModifiedLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                     </children>
+                  </GridPane>
                </children>
             </VBox>
-              <VBox fx:id="dataBox">
-                  <children>
-                  <Label text="%tables.tables_sidebar_altsound.alt_sound_data" textFill="WHITE">
-                     <VBox.margin>
-                        <Insets />
-                     </VBox.margin>
-                     <font>
-                        <Font name="System Bold" size="14.0" />
-                     </font>
-                  </Label>
-                  <GridPane>
-                    <columnConstraints>
-                      <ColumnConstraints hgrow="SOMETIMES" maxWidth="282.199951171875" minWidth="10.0" prefWidth="164.000048828125" />
-                      <ColumnConstraints hgrow="SOMETIMES" maxWidth="410.399951171875" minWidth="10.0" prefWidth="410.399951171875" />
-                    </columnConstraints>
-                    <rowConstraints>
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                    </rowConstraints>
-                     <children>
-                        <Label fx:id="lastModifiedLabel" layoutX="175.0" layoutY="76.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="5">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label text="%tables.tables_sidebar_altsound.csv_entries" textFill="WHITE" GridPane.rowIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="15.0" text="%tables.tables_sidebar_altsound.audio_files" textFill="WHITE" GridPane.rowIndex="3">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="45.0" text="%tables.tables_sidebar_altsound.bundle_size_unpacked" textFill="WHITE" GridPane.rowIndex="4">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label fx:id="entriesLabel" layoutX="10.0" layoutY="15.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label fx:id="filesLabel" layoutX="175.0" layoutY="15.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label fx:id="bundleSizeLabel" layoutX="175.0" layoutY="45.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="4">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="45.0" text="%backups.backups_sidebar.last_modified" textFill="WHITE" GridPane.rowIndex="5">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="45.0" text="%tables.tables_sidebar_altsound.format" textFill="WHITE" GridPane.rowIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label fx:id="formatLabel" layoutX="175.0" layoutY="45.0" text="-" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="45.0" text="%backglass.directb2s_sidebar.name" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label fx:id="nameLabel" layoutX="175.0" layoutY="45.0" text="-" textFill="WHITE" GridPane.columnIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                     </children>
-                     <VBox.margin>
-                        <Insets top="6.0" />
-                     </VBox.margin>
-                  </GridPane>
-                  </children>
-               <VBox.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </VBox.margin>
-              </VBox>
             <VBox fx:id="emptyDataBox">
                <children>
-                  <Label text="%tables.tables_sidebar_altsound.no_alt_sounds_found" textFill="WHITE">
-                     <font>
-                        <Font name="System Bold" size="14.0" />
-                     </font>
-                  </Label>
-                  <Label prefWidth="550.0" styleClass="preference-description" text="%tables.tables_sidebar_altcolor.open_the_visual_pinball_spreadsheet_section_to_find" wrapText="true">
-                     <VBox.margin>
-                        <Insets top="12.0" />
-                     </VBox.margin></Label>
-                  <Label layoutX="10.0" layoutY="42.0" prefWidth="550.0" styleClass="preference-description" text="%tables.tables_sidebar_altcolor.upload_downloaded_resources_here" wrapText="true" />
+                  <HBox alignment="TOP_LEFT" styleClass="sm-empty-state">
+                     <children>
+                        <FontIcon iconLiteral="mdi2v-volume-high" iconSize="18" styleClass="c-icon-muted" />
+                        <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-text-bold" text="%tables.tables_sidebar_altsound.no_alt_sounds_found" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.tables_sidebar_altcolor.open_the_visual_pinball_spreadsheet_section_to_find" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.tables_sidebar_altcolor.upload_downloaded_resources_here" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
                </children>
-               <VBox.margin>
-                  <Insets bottom="24.0" left="12.0" right="12.0" top="12.0" />
-               </VBox.margin>
             </VBox>
          </children>
       </VBox>
-    </center>
-   <top>
-      <VBox BorderPane.alignment="CENTER">
-         <children>
-            <ToolBar prefHeight="40.0" prefWidth="200.0">
-              <items>
-                  <Button fx:id="uploadBtn" layoutX="145.0" layoutY="11.0" mnemonicParsing="false" onAction="#onUpload" text="%backups.backup_upload.upload" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2u-upload" iconSize="18" />
-                     </graphic>
-                  </Button>
-                  <Button fx:id="rom2AltSoundBtn" mnemonicParsing="false" onAction="#onRom2AltSound" text="%tables.tables_sidebar_altsound.create_from_rom" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2m-music-box-multiple-outline" iconSize="18" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%tables.tables_sidebar_altsound.create_from_rom_tooltip" />
-                     </tooltip>
-                  </Button>
-                  <Separator orientation="VERTICAL" prefWidth="12.0" />
-                  <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" text="%competitions.competitions.reload">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2r-reload" iconSize="18" />
-                     </graphic>
-                  </Button>
-                  <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" text="%backups.backups.delete" textFill="#ff3333">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="#ff3333" iconLiteral="mdi2d-delete-outline" iconSize="18" />
-                     </graphic>
-                  </Button>
-              </items>
-            </ToolBar>
-            <ToolBar prefHeight="40.0" prefWidth="200.0">
-               <items>
-                <Button fx:id="altSoundBtn" mnemonicParsing="false" onAction="#onAltSoundEdit" text="%competitions.competitions_discord.edit" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
-                     </graphic>
-                  </Button>
-                  <Button fx:id="restoreBtn" mnemonicParsing="false" onAction="#onRestore" text="%backups.backup_restore.restore" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2u-undo" iconSize="18" />
-                     </graphic>
-                  </Button>
-               </items>
-            </ToolBar>
-         </children>
-      </VBox>
-   </top>
-   <padding>
-      <Insets left="1.0" right="1.0" />
-   </padding>
+   </center>
 </BorderPane>

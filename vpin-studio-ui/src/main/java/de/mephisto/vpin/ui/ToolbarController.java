@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.*;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
@@ -34,7 +35,6 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.paint.Paint;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import org.apache.commons.lang3.StringUtils;
@@ -140,6 +140,8 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
   @FXML
   private void onVrToggle() {
     boolean b = client.getVRService().toggleVR();
+    //the server decides, e.g. the VR mode may have been toggled on the cabinet in the meantime
+    vrModeButton.setSelected(b);
     refreshVrState();
     EventManager.getInstance().notifyVRModeEnabled(b);
   }
@@ -149,10 +151,10 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
     client.getPreferenceService().clearCache(PreferenceNames.VR_SETTINGS);
     VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
     if (vrSettings.isVrEnabled()) {
-      fontIcon.setIconColor(Paint.valueOf(WidgetFactory.OK_DARK_COLOR));
+      ThemeColors.setIconColor(fontIcon, ThemeColors.SUCCESS_DARKER);
     }
     else {
-      fontIcon.setIconColor(Paint.valueOf(WidgetFactory.DISABLED_COLOR));
+      ThemeColors.setIconColor(fontIcon, ThemeColors.ICON_DISABLED);
     }
   }
 
@@ -179,10 +181,10 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
   public void maintenanceEnabled(boolean b) {
     if (maintenanceBtn.isVisible()) {
       if (b) {
-        maintenanceBtn.getStyleClass().add("action-selected");
+        maintenanceBtn.getStyleClass().add("sm-danger-button");
       }
       else {
-        maintenanceBtn.getStyleClass().remove("action-selected");
+        maintenanceBtn.getStyleClass().remove("sm-danger-button");
       }
     }
   }
@@ -521,6 +523,7 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
       VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
       vrModeButton.setVisible(vrSettings.isEnabled());
       vrModeButton.setSelected(vrSettings.isVrEnabled());
+      refreshVrState();
     }
     else if (key.equals(PreferenceNames.DOF_SETTINGS)) {
       DOFSettings settings = client.getDofService().getSettings();

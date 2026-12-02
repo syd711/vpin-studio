@@ -6,6 +6,9 @@ import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import de.mephisto.vpin.restclient.vpxz.VPXZInstallStatus;
+import de.mephisto.vpin.restclient.vpxz.VPXZSourceRepresentation;
+import java.util.Locale;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -61,22 +64,58 @@ public class VPXZServiceTest {
     cache.put(id, adapter);
   }
 
-  // ---- cancelInstall / progressInstall ----
+  // ---- installation ----
 
   @Test
-  void cancelInstall_returnsTrue() {
-    assertTrue(service.cancelInstall());
+  void cancelInstall_returnsFalse_whenNothingRunning() {
+    assertFalse(service.cancelInstall());
   }
 
   @Test
-  void progressInstall_returnsNegativeOne_afterCancel() {
-    service.cancelInstall();
-    assertEquals(-1.0, service.progressInstall(), 0.001);
+  void installStatus_initiallyIdle() {
+    assertEquals(VPXZInstallStatus.State.IDLE, service.getInstallStatus().getState());
   }
 
   @Test
-  void progressInstall_initiallyZero() {
-    assertEquals(0.0, service.progressInstall(), 0.001);
+  void install_fails_forUnknownFile() {
+    when(mockAdapter.getVPXZDescriptors()).thenReturn(List.of());
+    VPXZInstallStatus status = service.install(1L, "unknown.vpxz", Locale.ENGLISH);
+    assertEquals(VPXZInstallStatus.State.FAILED, status.getState());
+    assertNotNull(status.getMessage());
+  }
+
+  // ---- descriptors ----
+
+  @Test
+  void getVPXZDescriptors_emptyForUnknownSource() {
+    assertTrue(service.getVPXZDescriptors(99L).isEmpty());
+    assertNull(service.getVPXZDescriptor(99L, "a.vpxz"));
+    assertFalse(service.deleteVPXZ(99L, "a.vpxz"));
+  }
+
+  @Test
+  void getVPXZDescriptors_emptyForDisabledSource() {
+    when(mockAdapter.getVPXZDescriptors()).thenReturn(List.of(new VPXZDescriptor()));
+    mockSource.setEnabled(false);
+    assertTrue(service.getVPXZDescriptors(1L).isEmpty());
+  }
+
+  @Test
+  void getVPXZDescriptors_sortsWithoutFilename() {
+    VPXZDescriptor a = new VPXZDescriptor();
+    a.setFilename("b.vpxz");
+    VPXZDescriptor b = new VPXZDescriptor();
+    when(mockAdapter.getVPXZDescriptors()).thenReturn(List.of(a, b));
+    List<VPXZDescriptor> result = service.getVPXZDescriptors(1L);
+    assertEquals(2, result.size());
+    assertSame(b, result.get(0));
+  }
+
+  @Test
+  void save_rejectsHttpSources() {
+    VPXZSourceRepresentation representation = new VPXZSourceRepresentation();
+    representation.setType("Http");
+    assertThrows(UnsupportedOperationException.class, () -> service.save(representation));
   }
 
   // ---- getVPXMobileSources ----

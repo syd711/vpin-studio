@@ -15,9 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.lang.invoke.MethodHandles;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
 
 @Service
 public class AlxService {
@@ -38,24 +37,27 @@ public class AlxService {
 
     summary.setStartDate(frontendService.getStartDate());
 
-    List<TableAlxEntry> alxData = new ArrayList<>();
-    if (gameId > 0) {
-      alxData = frontendService.getAlxData(gameId);
-    }
-    else {
-      alxData = frontendService.getAlxData();
-    }
+    List<TableAlxEntry> alxData = gameId > 0 ? frontendService.getAlxData(gameId) : frontendService.getAlxData();
 
+    // all games: one query instead of one per game
+    Map<Integer, int[]> scoreCounts = gameId > 0 ? null : highscoreService.getScoreChangeCountsByGame();
     for (TableAlxEntry entry : alxData) {
-      List<HighscoreVersion> byGameId = highscoreService.getHighscoreVersionsByGame(entry.getGameId());
-      List<HighscoreVersion> collect = byGameId.stream().filter(score -> score.getChangedPosition() > 0).toList();
-      List<HighscoreVersion> highscores = byGameId.stream().filter(score -> score.getChangedPosition() == 1).toList();
-      entry.setScores(collect.size());
-      entry.setHighscores(highscores.size());
-
+      int[] counts = scoreCounts != null ? scoreCounts.getOrDefault(entry.getGameId(), new int[]{0, 0}) : countScoreChanges(entry.getGameId());
+      entry.setScores(counts[0]);
+      entry.setHighscores(counts[1]);
       summary.getEntries().add(entry);
     }
     return summary;
+  }
+
+  /**
+   * @return [score changes, #1 scores] of a single game
+   */
+  private int[] countScoreChanges(int gameId) {
+    List<HighscoreVersion> versions = highscoreService.getHighscoreVersionsByGame(gameId);
+    int scores = (int) versions.stream().filter(score -> score.getChangedPosition() > 0).count();
+    int highscores = (int) versions.stream().filter(score -> score.getChangedPosition() == 1).count();
+    return new int[]{scores, highscores};
   }
 
   public AlxSummary getAlxSummary() {

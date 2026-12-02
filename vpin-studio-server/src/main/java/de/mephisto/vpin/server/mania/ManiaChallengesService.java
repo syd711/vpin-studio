@@ -7,6 +7,7 @@ import org.jspecify.annotations.NonNull;
 import de.mephisto.vpin.server.competitions.mania.ManiaChallengeCompetitionSynchronizer;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.system.SystemService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -83,6 +84,11 @@ public class ManiaChallengesService implements InitializingBean, PreferenceChang
   }
 
   private void runPeriodicSync() {
+    //never synchronize while a table is played: the sync may reset highscores and rewrite the table data
+    if (SystemService.isPinballEmulatorRunning()) {
+      LOG.info("Skipped periodic VPin Mania challenges sync, an emulator is running.");
+      return;
+    }
     if (!synchronize(false)) {
       //VPin Mania is not available, at least remove the competitions that have passed their end date
       maniaChallengeCompetitionSynchronizer.runFinishedChallengesCheck();

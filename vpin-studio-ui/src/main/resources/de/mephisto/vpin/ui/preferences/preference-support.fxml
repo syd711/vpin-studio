@@ -6,102 +6,146 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.SupportPreferencesController">
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
+      <ScrollPane styleClass="sm-transparent-scroll" fitToWidth="true" hbarPolicy="NEVER" BorderPane.alignment="CENTER">
          <content>
 
-      <VBox fx:id="preferenceList" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="subpanel" BorderPane.alignment="TOP_LEFT">
+      <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label prefHeight="32.0" prefWidth="310.0" styleClass="preference-title" text="%pref.shortcuts.help_support" textFill="WHITE" wrapText="true" />
-            <Label styleClass="preference-subtitle" text="%pref.support.submit_a_bug_report" wrapText="true">
-               <VBox.margin>
-                  <Insets />
-               </VBox.margin>
-            </Label>
-            <Label styleClass="preference-description" text="%pref.support.found_a_bug_or_missing_something" textFill="WHITE" wrapText="true">
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-            </Label>
-            <Label layoutX="34.0" layoutY="103.0" styleClass="preference-description" text="%pref.support.you_have_various_options_to_give_feedback_or" textFill="WHITE" wrapText="true">
-               <VBox.margin>
-                  <Insets />
-               </VBox.margin>
-            </Label>
-            <Label layoutX="34.0" layoutY="138.0" styleClass="preference-description" text="%pref.support.describe_your_problem_or_question_on_the_vpin" textFill="WHITE" wrapText="true" />
-            <Hyperlink onAction="#onDiscordLink" text="%pref.support.visit_the_vpin_studio_discord" textFill="WHITE">
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <VBox.margin>
-                  <Insets left="-5.0" top="3.0" />
-               </VBox.margin>
-            </Hyperlink>
-            <Label layoutX="34.0" layoutY="160.0" styleClass="preference-description" text="%pref.support.another_option_is_to_submit_a_ticket_on" textFill="WHITE" wrapText="true">
-               <VBox.margin>
-                  <Insets top="24.0" />
-               </VBox.margin>
-            </Label>
-            <Label layoutX="34.0" layoutY="235.0" styleClass="preference-description" text="%pref.support.especially_if_you_encounter_serious_bugs_make_sure" textFill="WHITE" wrapText="true" />
-            <Hyperlink layoutX="34.0" layoutY="184.0" onAction="#onGithubLink" text="%components.components.https_github_com_syd711_vpin_studio_issues" textFill="WHITE">
-               <font>
-                  <Font size="14.0" />
-               </font>
-               <VBox.margin>
-                  <Insets left="-5.0" top="3.0" />
-               </VBox.margin>
-            </Hyperlink>
-            <Button mnemonicParsing="false" onAction="#onZipDownload" text="%pref.support.zip_log_files" textFill="WHITE">
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-               <font>
-                  <Font size="14.0" />
-               </font>
-            </Button>
-            <Label layoutX="34.0" layoutY="66.0" styleClass="preference-subtitle" text="%pref.support.support" wrapText="true">
-               <VBox.margin>
-                  <Insets top="24.0" />
-               </VBox.margin>
-            </Label>
-            <Label layoutX="34.0" layoutY="278.0" styleClass="preference-description" text="%pref.support.if_you_re_enjoying_the_software_please_consider" textFill="WHITE" wrapText="true">
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-            </Label>
-            <VBox>
+            <Label prefHeight="32.0" prefWidth="310.0" styleClass="preference-title" text="%pref.shortcuts.help_support" wrapText="true" />
+            <VBox spacing="6.0" styleClass="sm-tile">
                <children>
-                  <Hyperlink onAction="#onLink" text="%pref.support.https_ko_fi_com_syd711" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
+                  <Label styleClass="preference-subtitle" text="%pref.support.submit_a_bug_report" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.support.found_a_bug_or_missing_something" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.support.you_have_various_options_to_give_feedback_or" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.support.describe_your_problem_or_question_on_the_vpin" wrapText="true" />
+                  <Hyperlink onAction="#onDiscordLink" text="%pref.support.visit_the_vpin_studio_discord" styleClass="sm-link">
                      <VBox.margin>
-                        <Insets left="-5.0" />
+                        <Insets left="-5.0" top="3.0" />
                      </VBox.margin>
                   </Hyperlink>
+                  <Label styleClass="preference-description" text="%pref.support.another_option_is_to_submit_a_ticket_on" wrapText="true">
+                     <VBox.margin>
+                        <Insets top="24.0" />
+                     </VBox.margin>
+                  </Label>
+                  <Label styleClass="preference-description" text="%pref.support.especially_if_you_encounter_serious_bugs_make_sure" wrapText="true" />
+                  <Hyperlink onAction="#onGithubLink" text="%components.components.https_github_com_syd711_vpin_studio_issues" styleClass="sm-link">
+                     <VBox.margin>
+                        <Insets left="-5.0" top="3.0" />
+                     </VBox.margin>
+                  </Hyperlink>
+                  <Button mnemonicParsing="false" onAction="#onZipDownload" text="%pref.support.zip_log_files" styleClass="sm-button">
+                     <VBox.margin>
+                        <Insets top="12.0" />
+                     </VBox.margin>
+                  </Button>
                </children>
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
             </VBox>
-            <VBox>
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
+            <VBox spacing="6.0" styleClass="sm-tile">
                <children>
-                  <Hyperlink onAction="#onLink" text="%pref.support.https_www_youtube_com_vpin_studio_videos" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
+                  <Label styleClass="preference-subtitle" text="%pref.support.runtime_title" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.support.runtime_description" wrapText="true" />
+                  <GridPane hgap="12.0" vgap="10.0">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="NEVER" minWidth="140.0" prefWidth="140.0" />
+                        <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
+                     </columnConstraints>
+                     <rowConstraints>
+                        <RowConstraints valignment="TOP" vgrow="NEVER" />
+                        <RowConstraints valignment="TOP" vgrow="NEVER" />
+                        <RowConstraints valignment="TOP" vgrow="NEVER" />
+                     </rowConstraints>
+                     <children>
+                        <Label styleClass="sm-text" text="%pref.support.runtime_server" />
+                        <VBox spacing="2.0" GridPane.columnIndex="1">
+                           <children>
+                              <Label fx:id="serverRuntimeLabel" styleClass="sm-text" text="-" wrapText="true" />
+                              <Label fx:id="serverRuntimeStatusLabel" managed="false" styleClass="sm-text" text="" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <Label styleClass="sm-text" text="%pref.support.runtime_client" GridPane.rowIndex="1" />
+                        <VBox spacing="2.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                           <children>
+                              <Label fx:id="clientRuntimeLabel" styleClass="sm-text" text="-" wrapText="true" />
+                              <Label fx:id="clientRuntimeStatusLabel" managed="false" styleClass="sm-text" text="" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <Label styleClass="sm-text" text="%pref.support.runtime_latest" GridPane.rowIndex="2" />
+                        <Label fx:id="latestRuntimeLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                     </children>
+                  </GridPane>
+                  <HBox alignment="CENTER_LEFT" spacing="6.0">
+                     <children>
+                        <Button fx:id="serverRuntimeBtn" disable="true" mnemonicParsing="false" onAction="#onServerRuntimeUpdate" styleClass="sm-button" text="%pref.support.runtime_update_server">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2a-arrow-up-bold-hexagon-outline" iconSize="18" />
+                           </graphic>
+                        </Button>
+                        <Button fx:id="clientRuntimeBtn" disable="true" mnemonicParsing="false" onAction="#onClientRuntimeUpdate" styleClass="sm-button" text="%pref.support.runtime_update_client">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2a-arrow-up-bold-hexagon-outline" iconSize="18" />
+                           </graphic>
+                        </Button>
+                        <Button fx:id="runtimeCheckBtn" mnemonicParsing="false" onAction="#onRuntimeCheck" styleClass="sm-button" text="%pref.support.runtime_check">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
+                           </graphic>
+                        </Button>
+                     </children>
                      <VBox.margin>
-                        <Insets left="-4.0" />
+                        <Insets top="6.0" />
                      </VBox.margin>
-                  </Hyperlink>
+                  </HBox>
                </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+            <VBox spacing="6.0" styleClass="sm-tile">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.support.support" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.support.if_you_re_enjoying_the_software_please_consider" wrapText="true" />
+                  <VBox>
+                     <children>
+                        <Hyperlink onAction="#onLink" text="%pref.support.https_ko_fi_com_syd711" styleClass="sm-link">
+                           <VBox.margin>
+                              <Insets left="-5.0" />
+                           </VBox.margin>
+                        </Hyperlink>
+                     </children>
+                     <VBox.margin>
+                        <Insets top="12.0" />
+                     </VBox.margin>
+                  </VBox>
+                  <VBox>
+                     <VBox.margin>
+                        <Insets top="12.0" />
+                     </VBox.margin>
+                     <children>
+                        <Hyperlink onAction="#onLink" text="%pref.support.https_www_youtube_com_vpin_studio_videos" styleClass="sm-link">
+                           <VBox.margin>
+                              <Insets left="-4.0" />
+                           </VBox.margin>
+                        </Hyperlink>
+                     </children>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
             </VBox>
          </children>
          <padding>

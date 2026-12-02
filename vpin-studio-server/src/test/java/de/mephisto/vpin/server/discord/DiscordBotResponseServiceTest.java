@@ -14,9 +14,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import de.mephisto.vpin.server.competitions.RankedPlayer;
+import de.mephisto.vpin.server.games.Game;
+
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -113,5 +120,74 @@ public class DiscordBotResponseServiceTest {
 
     assertNotNull(response);
     assertTrue(response.toDiscordMarkup().contains("Unknown bot command"));
+  }
+
+  // ---- table matching ----
+
+  private Game game(int id, String name) {
+    Game game = mock(Game.class);
+    lenient().when(game.getId()).thenReturn(id);
+    lenient().when(game.getGameDisplayName()).thenReturn(name);
+    return game;
+  }
+
+  @Test
+  void onBotCommand_hsMatchesUppercaseSearchTerm() {
+    Game game = game(5, "Medieval Madness");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game));
+    when(highscoreService.scanScore(eq(game), any())).thenReturn(null);
+
+    BotCommandResponse response = service.onBotCommand(commandFor("hs Medieval MADNESS"));
+
+    String markup = response.toDiscordMarkup();
+    assertTrue(markup.contains("Medieval Madness"), markup);
+    assertFalse(markup.contains("No matching table"), markup);
+  }
+
+  @Test
+  void onBotCommand_hsPrefersIdMatchOverNameMatch() {
+    Game byName = game(1, "Table 12");
+    Game byId = game(12, "Attack from Mars");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(byName, byId));
+    when(highscoreService.scanScore(eq(byId), any())).thenReturn(null);
+
+    BotCommandResponse response = service.onBotCommand(commandFor("hs 12"));
+
+    assertTrue(response.toDiscordMarkup().contains("Attack from Mars"));
+  }
+
+  @Test
+  void onBotCommand_findMatchesCaseInsensitive() {
+    List<Game> games = List.of(game(1, "Medieval Madness"), game(2, "Twilight Zone"));
+    when(gameService.getKnownGames(-1)).thenReturn(games);
+
+    String markup = service.onBotCommand(commandFor("find MEDIEVAL")).toDiscordMarkup();
+
+    assertTrue(markup.contains("Medieval Madness [ID 1]"));
+    assertFalse(markup.contains("Twilight Zone"));
+  }
+
+  @Test
+  void onBotCommand_playerWithoutInitials_returnsMissingParameter() {
+    String markup = service.onBotCommand(commandFor(BotCommand.CMD_PLAYER)).toDiscordMarkup();
+
+    assertTrue(markup.contains("Missing initials"));
+    verifyNoInteractions(playerService);
+  }
+
+  @Test
+  void onBotCommand_ranksAreLimited() {
+    List<RankedPlayer> ranks = new ArrayList<>();
+    for (int i = 0; i < 100; i++) {
+      RankedPlayer player = mock(RankedPlayer.class);
+      lenient().when(player.getInitials()).thenReturn("P" + i);
+      ranks.add(player);
+    }
+    when(highscoreService.getPlayersByRanks()).thenReturn(ranks);
+
+    String markup = service.onBotCommand(commandFor(BotCommand.CMD_RANKS)).toDiscordMarkup();
+
+    assertTrue(markup.contains("#25 "));
+    assertFalse(markup.contains("#26 "));
   }
 }

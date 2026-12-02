@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.tables.dialogs;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.ConfirmationResult;
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.JFXFuture;
@@ -31,6 +32,8 @@ import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.ui.tables.dialogs.TableAssetManagerPane.MediaPane;
 import de.mephisto.vpin.ui.util.ProgressDialog;
+import de.mephisto.vpin.ui.util.ContextMenus;
+import de.mephisto.vpin.ui.util.SegmentedToggles;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.ui.util.StudioFolderChooser;
 import de.mephisto.vpin.ui.util.SystemUtil;
@@ -46,19 +49,33 @@ import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.DataFormat;
 import javafx.scene.input.Dragboard;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
-import javafx.scene.paint.Color;
+import javafx.scene.layout.VBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import org.kordamp.ikonli.javafx.FontIcon;
+import java.util.stream.Stream;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import org.apache.commons.io.FilenameUtils;
@@ -90,6 +107,10 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
    * Source id of the client-side drop-in folder, which is not known to the server
    */
   public static final String DROP_IN_SOURCE_ID = "dropin-folder";
+  /**
+   * Lower bound of the dialog width, the real minimum is computed from the content in {@link #updateMinWidth()}
+   */
+  private static final double MIN_DIALOG_WIDTH = 860;
 
   @FXML
   private BorderPane root;
@@ -119,10 +140,7 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
   private BorderPane mediaPane;
 
   @FXML
-  private TableAssetManagerPane<TableAssetManagerMediaPane> mediaRootPane;
-
-  @FXML
-  private ToolBar installedAssetsToolbar;
+  private TableAssetManagerPane<MediaPane> mediaRootPane;
 
   @FXML
   private MenuButton addToPlaylistBtn;
@@ -170,7 +188,25 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
   private Separator folderSeparator;
 
   @FXML
-  private ImageView frontendImage;
+  private Label frontendLabel;
+
+  @FXML
+  private Label screensCaption;
+
+  @FXML
+  private Label screensCountLabel;
+
+  @FXML
+  private Label resultsLabel;
+
+  @FXML
+  private Label installedCaption;
+
+  @FXML
+  private Label installedTitleLabel;
+
+  @FXML
+  private Label mediaInfoLabel;
 
   @FXML
   private ListView<FrontendMediaItemRepresentation> assetList;
@@ -206,13 +242,10 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
   private Label assetSearchLabel;
 
   @FXML
-  private Label previewTitleLabel;
+  private ToggleButton playlistsRadio;
 
   @FXML
-  private RadioButton playlistsRadio;
-
-  @FXML
-  private RadioButton tablesRadio;
+  private ToggleButton tablesRadio;
 
   @FXML
   private Pane tableSelection;
@@ -742,6 +775,80 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
     }
   }
 
+  /**
+   * Context menu of the installed files: the actions of the toolbar above the list. Every entry fires its toolbar
+   * button, so the actions and their enabled state are the same in both places.
+   */
+  private void refreshAssetContextMenu(ContextMenu menu) {
+    menu.getItems().clear();
+    List<FrontendMediaItemRepresentation> selection = assetList.getSelectionModel().getSelectedItems();
+    boolean noSelection = selection.isEmpty();
+    if (selection.size() == 1) {
+      menu.getItems().add(ContextMenus.caption(selection.getFirst().getName()));
+    }
+    else if (selection.size() > 1) {
+      menu.getItems().add(ContextMenus.caption(Messages.get("tables.table_asset_manager.ctx_files_selected", selection.size())));
+    }
+
+    MenuItem viewItem = fromButton(ContextMenus.item(Messages.get("tables.table_asset_manager.ctx_view"), "mdi2e-eye-outline", viewBtn::fire), viewBtn, noSelection);
+    MenuItem infoItem = fromButton(ContextMenus.item(Messages.get("tables.table_asset_manager.ctx_show_metadata"), "mdi2i-information-variant", infoBtn::fire), infoBtn, noSelection);
+    ContextMenus.section(menu, viewItem, infoItem);
+
+    MenuItem defaultItem = fromButton(ContextMenus.item(Messages.get("tables.table_asset_manager.set_as_default"), "mdi2c-check", setDefaultBtn::fire), setDefaultBtn, noSelection);
+    MenuItem renameItem = fromButton(ContextMenus.item(Messages.get("tables.table_asset_manager.rename"), "mdi2p-pencil-outline",
+        new KeyCodeCombination(KeyCode.F2), renameBtn::fire), renameBtn, noSelection);
+    ContextMenus.section(menu, defaultItem, renameItem);
+
+    MenuItem downloadItem = fromButton(ContextMenus.item(Messages.get("backups.backup_download.download"), "mdi2d-download", downloadAssetBtn::fire), downloadAssetBtn, noSelection);
+    MenuItem uploadItem = fromButton(ContextMenus.item(Messages.get("backups.backup_upload.upload"), "mdi2u-upload", uploadBtn::fire), uploadBtn, false);
+    MenuItem folderItem = null;
+    if (folderBtn.isVisible()) {
+      folderItem = fromButton(ContextMenus.item(Messages.get("dropins.dropin_container.open_folder"), "mdi2f-folder-open", folderBtn::fire), folderBtn, false);
+    }
+    ContextMenus.section(menu, downloadItem, uploadItem, folderItem);
+
+    Menu convertMenu = null;
+    if (conversionMenu.isVisible() && !conversionMenu.getItems().isEmpty()) {
+      convertMenu = ContextMenus.menu(Messages.get("tables.table_asset_manager.ctx_convert"), "mdi2r-rotate-3d-variant", copyItems(conversionMenu.getItems()));
+      convertMenu.setDisable(conversionMenu.isDisabled() || noSelection);
+    }
+    Menu blankVideoMenu = null;
+    if (addToPlaylistBtn.isVisible()) {
+      blankVideoMenu = ContextMenus.menu(Messages.get("tables.table_asset_manager.ctx_blank_video"), "mdi2f-fullscreen", copyItems(addToPlaylistBtn.getItems()));
+      blankVideoMenu.setDisable(addToPlaylistBtn.isDisabled());
+    }
+    MenuItem blankAudioItem = null;
+    if (addAudioBlank.isVisible()) {
+      blankAudioItem = fromButton(ContextMenus.item(Messages.get("tables.table_asset_manager.ctx_add_blank_audio"), "mdi2m-music-note-plus", addAudioBlank::fire), addAudioBlank, false);
+    }
+    ContextMenus.section(menu, convertMenu, blankVideoMenu, blankAudioItem);
+
+    ContextMenus.section(menu, fromButton(ContextMenus.item(Messages.get("competitions.competitions.reload"), "mdi2r-reload", reloadBtn::fire), reloadBtn, false));
+
+    MenuItem deleteItem = ContextMenus.danger(Messages.get("common.delete"), "mdi2d-delete-outline", new KeyCodeCombination(KeyCode.DELETE), deleteBtn::fire);
+    deleteItem.setDisable(deleteBtn.isDisabled() || noSelection);
+    MenuItem deleteScreenItem = ContextMenus.danger(Messages.get("tables.table_asset_manager_embedded.delete_screen_assets"), "mdi2d-delete-sweep-outline", null, screenDeleteBtn::fire);
+    deleteScreenItem.setDisable(screenDeleteBtn.isDisable() || assetList.getItems().isEmpty());
+    MenuItem deleteGameItem = ContextMenus.danger(Messages.get("tables.table_asset_manager_embedded.delete_game_assets"), "mdi2d-delete-forever-outline", null, gameDeleteBtn::fire);
+    deleteGameItem.setDisable(gameDeleteBtn.isDisable());
+    ContextMenus.section(menu, deleteItem, deleteScreenItem, deleteGameItem);
+  }
+
+  private static MenuItem fromButton(MenuItem item, Node button, boolean needsSelection) {
+    item.setDisable(button.isDisabled() || needsSelection);
+    return item;
+  }
+
+  /**
+   * Copies of the items of a toolbar menu, a MenuItem can only be part of one menu.
+   */
+  private static MenuItem[] copyItems(List<MenuItem> items) {
+    return items.stream()
+        .filter(MenuItem::isVisible)
+        .map(original -> ContextMenus.item(original.getText(), null, original::fire))
+        .toArray(MenuItem[]::new);
+  }
+
   @FXML
   private void onSearch() {
     Platform.runLater(() -> {
@@ -786,6 +893,7 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       serverAssetsList.setPlaceholder(new Label(noSourceSelected ? Messages.get("tables.table_asset_manager_embedded.no_asset_source")
           : Messages.get("tables.table_asset_manager.enter_search_term")));
       serverAssetsList.refresh();
+      setResultsText(null);
     });
   }
 
@@ -794,10 +902,55 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
     serverAssetsList.getItems().removeAll(serverAssetsList.getItems());
     serverAssetsList.setItems(assets);
     serverAssetsList.refresh();
+    String resultsText = Messages.get("tables.table_asset_manager.results_for", assets.size(), searchField.getText().trim());
 
+    if (isEmbeddedMode()) {
+      // the asset view has no room for a result line: the count only shows as the empty text of the list
+      setResultsText(null);
+      if (assets.isEmpty()) {
+        serverAssetsList.setPlaceholder(new Label(resultsText));
+      }
+      return;
+    }
+
+    setResultsText(resultsText);
     if (assets.isEmpty()) {
       serverAssetsList.setPlaceholder(new Label(Messages.get("tables.table_asset_manager.no_matching_assets_found")));
     }
+  }
+
+  private void setResultsText(@Nullable String text) {
+    if (resultsLabel != null) {
+      resultsLabel.setText(text);
+      resultsLabel.setVisible(text != null);
+    }
+  }
+
+  /**
+   * Enables the download / web preview actions of the search result preview.
+   */
+  private void setServerAssetActionsEnabled(boolean enabled) {
+    downloadBtn.setDisable(!enabled);
+    webPreviewBtn.setDisable(!enabled);
+  }
+
+  /**
+   * Empty state of a preview box: muted title and an optional hint, centered.
+   */
+  private static Node createEmptyState(String title, @Nullable String hint) {
+    Label titleLabel = new Label(title);
+    titleLabel.getStyleClass().add("sm-hint");
+    VBox box = new VBox(4, titleLabel);
+    if (hint != null) {
+      Label hintLabel = new Label(hint);
+      hintLabel.getStyleClass().add("sm-small");
+      hintLabel.setWrapText(true);
+      hintLabel.setTextAlignment(TextAlignment.CENTER);
+      box.getChildren().add(hintLabel);
+    }
+    box.setAlignment(Pos.CENTER);
+    box.setPadding(new Insets(12));
+    return box;
   }
 
   /**
@@ -924,7 +1077,7 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
   }
 
   private static void styleAssetSourceMenuEntry(Labeled entry) {
-    entry.getStyleClass().add("default-text");
+    entry.getStyleClass().add("sm-text");
     entry.setStyle("-fx-font-size: 14px;-fx-padding: 0 6 0 6;");
     entry.setGraphicTextGap(8);
     entry.setMinHeight(30);
@@ -969,8 +1122,7 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       return;
     }
 
-    downloadBtn.setVisible(true);
-    webPreviewBtn.setVisible(true);
+    setServerAssetActionsEnabled(true);
     serverAssetMediaPane.setCenter(new ProgressIndicator());
 
     Platform.runLater(() -> {
@@ -1103,6 +1255,12 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       playlistsRadio.setToggleGroup(toggleGroup);
       tablesRadio.setToggleGroup(toggleGroup);
       tablesRadio.setSelected(true);
+      SegmentedToggles.keepSelected(tablesRadio, playlistsRadio);
+
+      Circle dot = new Circle(4);
+      dot.setFill(ThemeColors.color(ThemeColors.INFO));
+      frontendLabel.setGraphic(dot);
+      frontendLabel.setText(Messages.get("tables.table_asset_manager.frontend", client.getFrontendService().getFrontendCached().getName()));
 
       playlistsRadio.setDisable(!Features.PLAYLIST_ENABLED);
       if (Features.PLAYLIST_ENABLED) {
@@ -1116,6 +1274,9 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       tablesRadio.selectedProperty().addListener(new ChangeListener<Boolean>() {
         @Override
         public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
+          if (!newValue) {
+            return;
+          }
           if (game != null) {
             setGame(localStage, overviewController, game, screen, embedded);
           }
@@ -1131,6 +1292,9 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       playlistsRadio.selectedProperty().addListener(new ChangeListener<Boolean>() {
         @Override
         public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
+          if (!newValue) {
+            return;
+          }
           if (playlist != null) {
             setPlaylist(localStage, overviewController, playlist, screen);
           }
@@ -1151,11 +1315,14 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
           }
         }
       });
-
-      installedAssetsToolbar.widthProperty().addListener((obs, o, n) -> {
-        reshapeToolbar(n);
-      });
     }
+
+    screensCaption.setText(screensCaption.getText().toUpperCase());
+    installedCaption.setText(installedCaption.getText().toUpperCase());
+    resultsLabel.managedProperty().bind(resultsLabel.visibleProperty());
+    setResultsText(null);
+    serverAssetsList.setCellFactory(list -> new SearchResultCell());
+    assetList.setCellFactory(list -> new InstalledAssetCell());
 
     Frontend frontend = client.getFrontendService().getFrontendCached();
     List<VPinScreen> supportedScreens = frontend.getSupportedScreens();
@@ -1169,13 +1336,12 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
     this.folderBtn.setVisible(SystemUtil.isFolderActionSupported());
     this.folderSeparator.setVisible(SystemUtil.isFolderActionSupported());
 
-    mediaRootPane.createPanes((rootPane, text, screen, suffixes) -> new TableAssetManagerMediaPane(rootPane, text, screen, suffixes), isEmbeddedMode());
+    mediaRootPane.createPanes((rootPane, text, screen, suffixes) -> new ScreenTile(rootPane, text, screen, false, suffixes), isEmbeddedMode());
 
     mediaRootPane.addListeners(this);
     mediaRootPane.setPanesVisibility(supportedScreens);
 
-    downloadBtn.setVisible(false);
-    webPreviewBtn.setVisible(false);
+    setServerAssetActionsEnabled(false);
 
     this.setDefaultBtn.setDisable(true);
     this.renameBtn.setDisable(true);
@@ -1209,25 +1375,32 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       event.consume();
     });
 
+    // context menu of the installed files, rebuilt on every request; its accelerators are forwarded by hand
+    ContextMenu assetContextMenu = new ContextMenu();
+    assetList.setContextMenu(assetContextMenu);
+    assetList.addEventFilter(ContextMenuEvent.CONTEXT_MENU_REQUESTED, e -> refreshAssetContextMenu(assetContextMenu));
+    assetList.addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+      if (e.getCode() == KeyCode.DELETE || e.getCode() == KeyCode.F2) {
+        refreshAssetContextMenu(assetContextMenu);
+        if (ContextMenus.fireAccelerator(assetContextMenu, e)) {
+          e.consume();
+        }
+      }
+    });
+
 
     if (!isEmbeddedMode()) {
       EventManager.getInstance().addListener(this);
     }
 
-    Label label = new Label(Messages.get("tables.table_asset_manager.no_preview_activated"));
-    label.setStyle("-fx-font-size: 14px;-fx-text-fill: #444444;");
-    serverAssetMediaPane.setCenter(label);
+    serverAssetMediaPane.setCenter(createServerPreviewEmptyState());
 
     this.serverAssetsList.getSelectionModel().selectedItemProperty().addListener(new ChangeListener<TableAsset>() {
       @Override
       public void changed(ObservableValue<? extends TableAsset> observable, TableAsset oldValue, TableAsset tableAsset) {
         WidgetFactory.disposeMediaPane(serverAssetMediaPane);
-        downloadBtn.setVisible(false);
-        webPreviewBtn.setVisible(false);
-
-        Label label = new Label(Messages.get("tables.table_asset_manager.no_preview_activated"));
-        label.setStyle("-fx-font-size: 14px;-fx-text-fill: #444444;");
-        serverAssetMediaPane.setCenter(label);
+        setServerAssetActionsEnabled(false);
+        serverAssetMediaPane.setCenter(createServerPreviewEmptyState());
 
         onPreview();
       }
@@ -1252,11 +1425,9 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
 
         if (list.isEmpty()) {
           conversionMenu.setDisable(true);
-
-          Label label = new Label(Messages.get("tables.table_asset_manager.no_media_selected"));
-          label.setStyle("-fx-font-size: 14px;-fx-text-fill: #444444;");
-          label.setUserData(null);
-          mediaPane.setCenter(label);
+          mediaPane.setCenter(createEmptyState(Messages.get("tables.table_asset_manager.no_media_selected"),
+              Messages.get("tables.table_asset_manager.no_media_selected_hint")));
+          updateMediaInfo(null);
           return;
         }
         // else
@@ -1282,22 +1453,12 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
         mediaPane.setCenter(assetMediaPlayer);
 
         Tooltip.install(mediaPane, WidgetFactory.createMediaItemTooltip(mediaItem));
+        updateMediaInfo(mediaItem);
       }
     });
 
-    if (isEmbeddedMode()) {
-      assetList.prefHeightProperty().bind(root.prefHeightProperty());
-    }
-    else {
-      clearCacheBtn.setVisible(Features.MEDIA_CACHE || !client.getAssetSourcesService().getAssetSources().isEmpty());
-
-      if (tableAssetSource != null && tableAssetSource.getAssetSearchIcon() != null) {
-        frontendImage.setImage(new Image(Studio.class.getResourceAsStream(tableAssetSource.getAssetSearchIcon())));
-      }
-      //if (tableAssetConf != null && tableAssetConf.getAssetSearchLabel() != null) {
-      //    assetSearchLabel.setText(tableAssetConf.getAssetSearchLabel());
-      //}
-    }
+    clearCacheBtn.managedProperty().bind(clearCacheBtn.visibleProperty());
+    clearCacheBtn.setVisible(Features.MEDIA_CACHE || !client.getAssetSourcesService().getAssetSources().isEmpty());
 
     infoBtn.setDisable(true);
 
@@ -1342,33 +1503,117 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
     }
   }
 
-  private static class TableAssetManagerMediaPane extends MediaPane {
+  /**
+   * Row of the search result list: file type badge, monospaced file name, "emulator · author".
+   */
+  private static class SearchResultCell extends ListCell<TableAsset> {
+    private final Label badge = new Label();
+    private final Label nameLabel = new Label();
+    private final Label metaLabel = new Label();
+    private final HBox box;
 
-    TableAssetManagerMediaPane(TableAssetManagerPane<?> rootPane, String text, VPinScreen screen, String[] suffix) {
-      super(rootPane, text, screen, suffix);
+    SearchResultCell() {
+      badge.getStyleClass().add("am-format-badge");
+      badge.setMinWidth(Region.USE_PREF_SIZE);
+      nameLabel.getStyleClass().addAll("sm-text", "sm-mono");
+      nameLabel.setMinWidth(0);
+      metaLabel.getStyleClass().add("sm-small");
+      metaLabel.setMinWidth(0);
+      metaLabel.managedProperty().bind(metaLabel.visibleProperty());
+      VBox text = new VBox(2, nameLabel, metaLabel);
+      text.setMinWidth(0);
+      HBox.setHgrow(text, Priority.ALWAYS);
+      box = new HBox(12, badge, text);
+      box.setAlignment(Pos.CENTER_LEFT);
+      box.setPadding(new Insets(9, 14, 9, 11));
+      // keep the cells as wide as the list, long names are truncated instead of scrolling
+      setPrefWidth(0);
+    }
 
-      this.getStyleClass().add("media-container");
-      Label label = new Label(text);
-      label.setTextFill(Color.WHITE);
-      this.setBottom(label);
-      BorderPane.setAlignment(label, Pos.CENTER);
-
-      BorderPane borderPane = new BorderPane();
-      this.setTop(borderPane);
-      BorderPane.setAlignment(borderPane, Pos.TOP_RIGHT);
+    @Override
+    protected void updateItem(TableAsset item, boolean empty) {
+      super.updateItem(item, empty);
+      setText(null);
+      if (empty || item == null) {
+        setGraphic(null);
+        return;
+      }
+      String suffix = item.getFileSuffix();
+      badge.setText(StringUtils.isEmpty(suffix) ? "?" : suffix.toUpperCase());
+      nameLabel.setText(item.getName());
+      String meta = Stream.of(item.getEmulator(), item.getAuthor())
+          .filter(StringUtils::isNotEmpty)
+          .collect(Collectors.joining(" · "));
+      metaLabel.setText(meta);
+      metaLabel.setVisible(!meta.isEmpty());
+      setGraphic(box);
     }
   }
 
   /**
-   * Called when the toolbar is resized
+   * Row of the installed files list: type icon, monospaced file name, "PNG · 214 KB" and a "Default" pill for the
+   * file the frontend uses.
    */
-  private void reshapeToolbar(Number w) {
-    boolean small = w.intValue() < 725;
-    uploadBtn.setText(small ? "" : Messages.get("dialog.upload"));
-    downloadAssetBtn.setText(small ? "" : Messages.get("common.download"));
-    setDefaultBtn.setText(small ? "" : Messages.get("tables.table_asset_manager.set_as_default"));
-    renameBtn.setText(small ? "" : Messages.get("dialog.rename"));
-    reloadBtn.setText(small ? "" : Messages.get("tables.context_menu.reload"));
+  private class InstalledAssetCell extends ListCell<FrontendMediaItemRepresentation> {
+    private final FontIcon typeIcon = new FontIcon();
+    private final Label nameLabel = new Label();
+    private final Label metaLabel = new Label();
+    private final Label defaultPill = new Label(Messages.get("tables.table_asset_manager.default"));
+    private final HBox box;
+
+    InstalledAssetCell() {
+      typeIcon.setIconSize(18);
+      typeIcon.getStyleClass().add("c-icon-muted");
+      StackPane iconBox = new StackPane(typeIcon);
+      iconBox.getStyleClass().add("am-file-icon");
+
+      nameLabel.getStyleClass().addAll("sm-text", "sm-mono");
+      nameLabel.setMinWidth(0);
+      metaLabel.getStyleClass().add("sm-small");
+      VBox text = new VBox(2, nameLabel, metaLabel);
+      text.setMinWidth(0);
+      HBox.setHgrow(text, Priority.ALWAYS);
+
+      defaultPill.getStyleClass().addAll("sm-pill", "sm-pill-ok");
+      defaultPill.setMinWidth(Region.USE_PREF_SIZE);
+      defaultPill.managedProperty().bind(defaultPill.visibleProperty());
+
+      box = new HBox(12, iconBox, text, defaultPill);
+      box.setAlignment(Pos.CENTER_LEFT);
+      box.setPadding(new Insets(8, 14, 8, 11));
+      setPrefWidth(0);
+    }
+
+    @Override
+    protected void updateItem(FrontendMediaItemRepresentation item, boolean empty) {
+      super.updateItem(item, empty);
+      setText(null);
+      if (empty || item == null) {
+        setGraphic(null);
+        return;
+      }
+      String mimeType = item.getMimeType();
+      if (mimeType != null && MimeTypeUtil.isVideo(mimeType)) {
+        typeIcon.setIconLiteral("mdi2f-filmstrip");
+      }
+      else if (mimeType != null && MimeTypeUtil.isAudio(mimeType)) {
+        typeIcon.setIconLiteral("mdi2m-music-note");
+      }
+      else if (mimeType != null && MimeTypeUtil.isImage(mimeType)) {
+        typeIcon.setIconLiteral("mdi2i-image-outline");
+      }
+      else {
+        typeIcon.setIconLiteral("mdi2f-file-outline");
+      }
+
+      String name = item.getName();
+      nameLabel.setText(name);
+      metaLabel.setText(FilenameUtils.getExtension(name).toUpperCase() + " · " + FileUtils.readableFileSize(item.getSize()));
+
+      String objectName = isPlaylistMode() ? playlist.getName() : (game != null ? game.getGameName() : null);
+      defaultPill.setVisible(objectName != null && FilenameUtils.getBaseName(name).equalsIgnoreCase(objectName));
+      setGraphic(box);
+    }
   }
 
   private boolean isEmbeddedMode() {
@@ -1381,44 +1626,27 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       mediaItems = frontendMedia.getMediaItems(s);
     }
 
-    if (mediaItems.isEmpty()) {
-      borderPane.getStyleClass().removeAll("green");
-    }
-    else {
-      borderPane.getStyleClass().add("green");
-    }
-
-    if (clicked) {
-      if (this.lastSelected != null) {
-        this.lastSelected.setStyle(null);
-      }
-
-      if (this.screen.equals(s)) {
-        borderPane.setStyle("-fx-cursor: hand;-fx-background-color: #6666FF");
-        this.lastSelected = borderPane;
-        return;
-      }
-      borderPane.setStyle("-fx-cursor: hand;-fx-background-color: #6666FF");
-      this.lastSelected = borderPane;
-
-      this.screen = s;
-      refreshTableMediaView();
-      if (isAutoSearchEnabled()) {
-        onSearch();
-      }
-      else {
-        serverAssetsList.setItems(FXCollections.emptyObservableList());
-        serverAssetsList.refresh();
-      }
-      return;
-    }
-
-    if (!borderPane.equals(lastSelected)) {
-      if (hovered) {
-        borderPane.setStyle("-fx-cursor: hand;-fx-background-color: #6666FF");
-      }
-      else {
-        borderPane.setStyle(null);
+    if (borderPane instanceof ScreenTile tile) {
+      // hover is styled by CSS, only the file count and the selection are set here
+      tile.setFileCount(mediaItems.size());
+      if (clicked) {
+        if (this.lastSelected instanceof ScreenTile previous && previous != tile) {
+          previous.setSelected(false);
+        }
+        tile.setSelected(true);
+        this.lastSelected = tile;
+        if (!this.screen.equals(s)) {
+          this.screen = s;
+          refreshTableMediaView();
+          if (isAutoSearchEnabled()) {
+            onSearch();
+          }
+          else {
+            serverAssetsList.setItems(FXCollections.emptyObservableList());
+            serverAssetsList.refresh();
+            setResultsText(null);
+          }
+        }
       }
     }
   }
@@ -1650,6 +1878,77 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
 
   private void refreshTableView() {
     mediaRootPane.refreshPanes(this, this.screen);
+    if (screensCountLabel != null) {
+      long total = mediaRootPane.getMediaPanes().stream().filter(Node::isVisible).count();
+      long withMedia = mediaRootPane.getMediaPanes().stream()
+          .filter(Node::isVisible)
+          .filter(p -> frontendMedia != null && !frontendMedia.getMediaItems(p.getScreen()).isEmpty())
+          .count();
+      screensCountLabel.setText(Messages.get("tables.table_asset_manager.screens_with_media", withMedia, total));
+    }
+  }
+
+  /**
+   * The panel header rows never shrink below their content (minWidth = USE_PREF_SIZE in the FXML), so the minimum
+   * width of the scene root is the width where nothing is cut off. The visible toolbar buttons depend on the screen,
+   * so this is updated whenever the screen changes.
+   */
+  private void updateMinWidth() {
+    if (isEmbeddedMode() || localStage == null) {
+      return;
+    }
+    Platform.runLater(() -> {
+      Scene scene = installedTitleLabel.getScene();
+      if (scene == null) {
+        return;
+      }
+      Parent sceneRoot = scene.getRoot();
+      sceneRoot.applyCss();
+      double minWidth = Math.max(MIN_DIALOG_WIDTH, Math.ceil(sceneRoot.minWidth(-1)));
+      localStage.setMinWidth(minWidth);
+      if (localStage.getWidth() < minWidth) {
+        localStage.setWidth(minWidth);
+      }
+    });
+  }
+
+  private Node createServerPreviewEmptyState() {
+    return createEmptyState(Messages.get("tables.table_asset_manager.no_result_selected"),
+        Messages.get("tables.table_asset_manager.select_result_for_preview"));
+  }
+
+  /**
+   * Meta line below the preview of an installed file: "PNG · 512 × 512 · 214 KB", the resolution is loaded afterwards.
+   */
+  private void updateMediaInfo(@Nullable FrontendMediaItemRepresentation item) {
+    if (mediaInfoLabel == null) {
+      return;
+    }
+    if (item == null) {
+      mediaInfoLabel.setText("");
+      return;
+    }
+    String type = FilenameUtils.getExtension(item.getName()).toUpperCase();
+    String size = FileUtils.readableFileSize(item.getSize());
+    mediaInfoLabel.setText(type + " · " + size);
+
+    if (game == null && playlist == null) {
+      return;
+    }
+    int objectId = isPlaylistMode() ? playlist.getId() : game.getId();
+    boolean playlistMode = isPlaylistMode();
+    VPinScreen itemScreen = screen;
+    JFXFuture.supplyAsync(() -> client.getGameMediaService().getMetadata(objectId, playlistMode, itemScreen, item.getName()))
+        .thenAcceptLater(metadata -> {
+          if (metadata == null || metadata.getData() == null || assetList.getSelectionModel().getSelectedItem() != item) {
+            return;
+          }
+          int width = toInt(metadata.getData().get("Width"));
+          int height = toInt(metadata.getData().get("Height"));
+          if (width > 0 && height > 0) {
+            mediaInfoLabel.setText(type + " · " + width + " × " + height + " · " + size);
+          }
+        });
   }
 
   public void refreshTableMediaView() {
@@ -1673,6 +1972,10 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
     }).thenAcceptLater(media -> {
       this.frontendMedia = media;
 
+      String screenLabel = TableAssetManagerPane.getScreenLabel(screen, false);
+      installedTitleLabel.setText(screenLabel);
+      assetSearchLabel.setText(Messages.get("tables.table_asset_manager.find_screen", screenLabel).toUpperCase());
+
       if (!isEmbeddedMode()) {
         this.helpBtn.setDisable(!VPinScreen.Loading.equals(screen));
       }
@@ -1685,6 +1988,7 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
 
       this.addToPlaylistBtn.setVisible(screen.equals(VPinScreen.Loading));
       this.addAudioBlank.setVisible(screen.equals(VPinScreen.AudioLaunch));
+      updateMinWidth();
 
 
       if (frontendMedia != null) {
@@ -1714,14 +2018,6 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       }
 
       refreshTableView();
-      if (previewTitleLabel != null) {
-        Node node = this.lastSelected;
-        if (node == null) {
-          node = mediaRootPane.wheel;
-        }
-        Label nameLabel = (Label) ((BorderPane) node).getBottom();
-        previewTitleLabel.setText(nameLabel.getText());
-      }
     });
   }
 

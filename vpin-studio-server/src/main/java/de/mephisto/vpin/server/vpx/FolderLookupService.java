@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.system.ScoringDBMapping;
 import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegFile;
@@ -117,7 +118,7 @@ public class FolderLookupService {
     }
 
     GameEmulator emulator = game.getEmulator();
-    if (emulator != null && isPreferLegacyFileStructure(emulator) && getLegacyMameFolder(emulator) != null) {
+    if (emulator != null && isPreferLegacyFileStructure(emulator) && getConfiguredMameFolder(emulator) != null) {
       return List.of(serum, vni, getLegacyAltColorFolder(emulator, subfolder));
     }
     return List.of(serum, vni);
@@ -129,11 +130,14 @@ public class FolderLookupService {
    * has no ".vpx" file association to detect it from, e.g. for a portable or non-default installation.
    */
   private File getLegacyAltColorFolder(@NonNull GameEmulator emulator, String subfolder) {
-    return new File(new File(getLegacyMameFolder(emulator), "altcolor"), subfolder);
+    return new File(new File(getConfiguredMameFolder(emulator), "altcolor"), subfolder);
   }
 
+  /**
+   * The configured shared VPinMAME folder, which does not have to exist, see {@link #getLegacyMameFolder(GameEmulator)}.
+   */
   @Nullable
-  private File getLegacyMameFolder(@NonNull GameEmulator emulator) {
+  private File getConfiguredMameFolder(@NonNull GameEmulator emulator) {
     return !StringUtils.isEmpty(emulator.getMameDirectory()) ? emulator.getMameFolder() : vPinMameService.getMameFolder();
   }
 
@@ -420,6 +424,168 @@ public class FolderLookupService {
       }
     }
     return romFile;
+  }
+
+  /**
+   * VPX 10.8.1 and newer look for the ROM in the pinmame/roms folder next to a table in the per table layout. When
+   * such a table is installed without its ROM, the matching ROM of the shared VPinMAME roms folder is copied next to
+   * the table, so that the table folder is complete. The shared ROM is kept, other tables may still use it.
+   *
+   * @return the copied ROM file, or null if nothing has been copied: the table is not in the per table layout,
+   * needs no ROM, already has one next to it, or no matching ROM exists in the shared VPinMAME roms folder
+   */
+  @Nullable
+  public File copySharedRomToTableFolder(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !emulator.isVpxEmulator() || !isPerTableFileStructure(game)) {
+      return null;
+    }
+
+    String rom = !StringUtils.isEmpty(game.getRom()) ? game.getRom() : game.getScannedRom();
+    if (StringUtils.isEmpty(rom)) {
+      return null;
+    }
+
+    File romFolder = getRomFolder(game);
+    if (romFolder.exists() && findIgnoreCase(romFolder, rom + ".zip").exists()) {
+      return null;
+    }
+
+    File legacyRomFolder = getLegacyRomFolder(emulator);
+    if (legacyRomFolder == null || !legacyRomFolder.exists()) {
+      return null;
+    }
+    File sharedRom = findIgnoreCase(legacyRomFolder, rom + ".zip");
+    if (!sharedRom.isFile() || legacyRomFolder.getAbsoluteFile().equals(romFolder.getAbsoluteFile())) {
+      return null;
+    }
+
+    File target = new File(romFolder, sharedRom.getName());
+    try {
+      if (!romFolder.exists() && !romFolder.mkdirs()) {
+        LOG.error("Failed to create ROM folder \"{}\"", romFolder.getAbsolutePath());
+        return null;
+      }
+      org.apache.commons.io.FileUtils.copyFile(sharedRom, target);
+      LOG.info("Copied ROM \"{}\" next to table \"{}\": {}", sharedRom.getAbsolutePath(), game.getGameDisplayName(), target.getAbsolutePath());
+      return target;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy ROM \"{}\" to \"{}\": {}", sharedRom.getAbsolutePath(), target.getAbsolutePath(), e.getMessage(), e);
+      return null;
+    }
+  }
+
+  /**
+   * VPX 10.8.1 and newer look for the ALT sound in the altsound/&lt;rom&gt; folder next to a table in the per table
+   * layout. When such a table is installed without an ALT sound, the one of the shared VPinMAME altsound folder is
+   * copied next to the table. The shared ALT sound is kept, other tables may still use it.
+   *
+   * @return the folder the ALT sound has been copied to, or null if nothing has been copied: the table is not in the
+   * per table layout, has no ROM, already has an ALT sound next to it, or there is none in the shared VPinMAME folder
+   */
+  @Nullable
+  public File copySharedAltSoundToTableFolder(@NonNull Game game) {
+    String rom = getPerTableRom(game);
+    File mameFolder = rom != null ? getLegacyMameFolder(game.getEmulator()) : null;
+    if (mameFolder == null) {
+      return null;
+    }
+
+    File sharedFolder = findIgnoreCase(new File(mameFolder, "altsound"), rom);
+    File target = getAltSoundFolder(game, sharedFolder.getName());
+    if (!containsFiles(sharedFolder) || containsFiles(target) || isSameFolder(sharedFolder, target)) {
+      return null;
+    }
+
+    try {
+      org.apache.commons.io.FileUtils.copyDirectory(sharedFolder, target);
+      LOG.info("Copied ALT sound \"{}\" next to table \"{}\": {}", sharedFolder.getAbsolutePath(), game.getGameDisplayName(), target.getAbsolutePath());
+      return target;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy ALT sound \"{}\" to \"{}\": {}", sharedFolder.getAbsolutePath(), target.getAbsolutePath(), e.getMessage(), e);
+      return null;
+    }
+  }
+
+  /**
+   * VPX 10.8.1 and newer look for the colorization in the serum/&lt;rom&gt; (.cRZ, .cROMc) and vni/&lt;rom&gt; (.vni,
+   * .pal, .pac) folders next to a table in the per table layout. When such a table is installed without one, the files
+   * of the shared VPinMAME altcolor/&lt;rom&gt; folder are copied into these folders, split by their type. The shared
+   * files are kept, other tables may still use them.
+   *
+   * @return the folders files have been copied to, empty if nothing has been copied: the table is not in the per table
+   * layout, has no ROM, already has a colorization next to it, or there is none in the shared VPinMAME folder
+   */
+  @NonNull
+  public List<File> copySharedAltColorToTableFolder(@NonNull Game game) {
+    String rom = getPerTableRom(game);
+    File mameFolder = rom != null ? getLegacyMameFolder(game.getEmulator()) : null;
+    if (mameFolder == null) {
+      return List.of();
+    }
+
+    File sharedFolder = findIgnoreCase(new File(mameFolder, "altcolor"), rom);
+    File[] sharedFiles = sharedFolder.listFiles(File::isFile);
+    if (sharedFiles == null || sharedFiles.length == 0) {
+      return List.of();
+    }
+    // only the folders next to the table, getAltColorFolders() also lists the shared folder for legacy emulators
+    List<File> targetFolders = List.of(getSerumFolder(game, sharedFolder.getName()), getVniFolder(game, sharedFolder.getName()));
+    if (targetFolders.stream().anyMatch(f -> containsFiles(f) || isSameFolder(sharedFolder, f))) {
+      return List.of();
+    }
+
+    Set<File> copiedTo = new LinkedHashSet<>();
+    for (File sharedFile : sharedFiles) {
+      String suffix = FilenameUtils.getExtension(sharedFile.getName());
+      boolean serum = UploaderAnalysis.SERUM_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.CROMC_SUFFIX.equalsIgnoreCase(suffix);
+      File targetFolder = serum ? getSerumFolder(game, sharedFolder.getName()) : getVniFolder(game, sharedFolder.getName());
+      File target = new File(targetFolder, sharedFile.getName());
+      try {
+        org.apache.commons.io.FileUtils.copyFile(sharedFile, target);
+        copiedTo.add(targetFolder);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to copy ALT color file \"{}\" to \"{}\": {}", sharedFile.getAbsolutePath(), target.getAbsolutePath(), e.getMessage(), e);
+      }
+    }
+    if (!copiedTo.isEmpty()) {
+      LOG.info("Copied ALT color \"{}\" next to table \"{}\": {}", sharedFolder.getAbsolutePath(), game.getGameDisplayName(), copiedTo);
+    }
+    return List.copyOf(copiedTo);
+  }
+
+  /**
+   * The ROM of a VPX table in the per table layout, or null if it is no such table or has no ROM.
+   */
+  @Nullable
+  private String getPerTableRom(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !emulator.isVpxEmulator() || !isPerTableFileStructure(game)) {
+      return null;
+    }
+    String rom = !StringUtils.isEmpty(game.getRom()) ? game.getRom() : game.getScannedRom();
+    return StringUtils.isEmpty(rom) ? null : rom;
+  }
+
+  /**
+   * The shared VPinMAME folder, or null if there is none, e.g. for a standalone installation.
+   */
+  @Nullable
+  private File getLegacyMameFolder(@NonNull GameEmulator emulator) {
+    File folder = getConfiguredMameFolder(emulator);
+    return folder != null && folder.isDirectory() ? folder : null;
+  }
+
+  private static boolean containsFiles(@NonNull File folder) {
+    String[] names = folder.list();
+    return names != null && names.length > 0;
+  }
+
+  private static boolean isSameFolder(@NonNull File a, @NonNull File b) {
+    return a.getAbsoluteFile().equals(b.getAbsoluteFile());
   }
 
   /**

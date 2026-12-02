@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.File;
 import java.lang.invoke.MethodHandles;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
@@ -53,7 +54,13 @@ public class AltColorResource {
   @GetMapping("{id}/fileinfo")
   public FileInfo getAltColorFolder(@PathVariable("id") int id) {
     Game game = gameService.getGame(id);
-    return game != null ? GameFileInfoService.folder(altColorService.getAltColorFolder(game), game.getGameFolder()) : null;
+    if (game == null) {
+      return null;
+    }
+    // the fallback is the closest existing parent, e.g. the shared VPinMAME folder of the legacy layout,
+    // the table folder of the VPX 10.8.1 layout or the DMDext folder of a Zen game
+    File folder = altColorService.getAltColorFolder(game);
+    return folder != null ? GameFileInfoService.folder(folder, folder.getParentFile()) : null;
   }
 
   @DeleteMapping("/{id}/{filename}")

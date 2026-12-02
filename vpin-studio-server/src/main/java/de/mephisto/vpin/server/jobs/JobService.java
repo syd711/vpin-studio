@@ -38,6 +38,14 @@ public class JobService {
     jobQueue.submit(descriptor);
   }
 
+  /**
+   * Runs the job right away instead of queueing it behind the other jobs, for time critical jobs like in-game recordings.
+   * The job is listed like any other job.
+   */
+  public void offerImmediately(JobDescriptor descriptor) {
+    jobQueue.submitImmediately(descriptor);
+  }
+
   public void cancel(@NonNull String uuid) {
     List<JobDescriptor> jobList = getJobs();
     Optional<JobDescriptor> job = jobList.stream().filter(j -> j.getUuid().equals(uuid)).findFirst();

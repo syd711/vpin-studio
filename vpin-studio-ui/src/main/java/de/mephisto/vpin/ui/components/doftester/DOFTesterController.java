@@ -41,7 +41,6 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.*;
 
-import static de.mephisto.vpin.commons.utils.WidgetFactory.DISABLED_COLOR;
 import static de.mephisto.vpin.ui.Studio.client;
 import static de.mephisto.vpin.ui.preferences.PreferenceType.dofSettings;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -125,10 +124,10 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
         VBox msg = new VBox(3);
         msg.setPadding(new Insets(12));
         Label defaultLabel = WidgetFactory.createDefaultLabel(Messages.get("components.doftester.dof_tester.invalid_dof_settings"));
-        defaultLabel.getStyleClass().add("default-title");
+        defaultLabel.getStyleClass().add("sm-title");
 
         Button button = new Button(Messages.get("components.doftester.dof_tester.dof_settings"), WidgetFactory.createIcon("mdi2c-cog"));
-        button.getStyleClass().add("default-text");
+        button.getStyleClass().add("sm-button");
         button.setOnAction(new EventHandler<ActionEvent>() {
           @Override
           public void handle(ActionEvent event) {
@@ -211,7 +210,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   @Override
   public void refreshView(GameRepresentationModel model) {
     //Only refresh this if we're actually on that screen
-    if (NavigationController.getActiveNavigation().equals(NavigationItem.SystemManager)) {
+    if (NavigationItem.DofTester.equals(NavigationController.getActiveNavigation())) {
       GameRepresentation game = model != null ? model.getBean() : null;
       refreshView(game);
     }
@@ -222,7 +221,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     tableOpenBtn.setDisable(game ==null);
     scriptBtn.setDisable(game ==null);
 
-    List<String> breadcrumb = new ArrayList<>(Arrays.asList(Messages.get("pref.update_manager.system_manager"), Messages.get("components.components.dof_tester")));
+    List<String> breadcrumb = new ArrayList<>(Arrays.asList(Messages.get("navigation.section.system"), Messages.get("components.components.dof_tester")));
     if (game != null) {
       breadcrumb.add(game.getGameDisplayName());
     }
@@ -235,7 +234,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
 
   @Override
   public void onViewActivated(NavigationOptions options) {
-    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("pref.update_manager.system_manager"), Messages.get("components.components.dof_tester")));
+    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.section.system"), Messages.get("components.components.dof_tester")));
 
     if (options != null && options.getGameId() > 0) {
       GameRepresentationModel selectedItem = tableView.getItems().stream().filter(g -> g.getGameId() == options.getGameId()).findFirst().orElse(null);
@@ -257,7 +256,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     tableEditBtn.setDisable(true);
     scriptBtn.setDisable(true);
 
-    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.designer"), Messages.get("cards.template_editor.highscore_cards")));
+    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.section.system"), Messages.get("components.components.dof_tester")));
 
     try {
       FXMLLoader loader = new FXMLLoader(DOFToysController.class.getResource("dof-toys.fxml"));
@@ -274,19 +273,19 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());
       label.setTooltip(new Tooltip(value.getGameDisplayName()));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(columnROM, (value, model) -> {
       Label label = new Label(value.getRom() != null ? value.getRom() : "-");
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(columnDOFMapping, (value, model) -> {
       Label label = new Label();
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       ToySummary toySummary = gamesDofStatus.getSummaries().get(value.getId());
 
       if (toySummary != null && toySummary.isDofMapped()) {

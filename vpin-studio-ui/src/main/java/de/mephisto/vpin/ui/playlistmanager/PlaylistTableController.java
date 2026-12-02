@@ -194,7 +194,7 @@ public class PlaylistTableController extends BaseTableController<GameRepresentat
 
     BaseLoadingColumn.configureColumn(columnName, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setTooltip(new Tooltip(model.getName()));
       label.setText(model.getName());
       return label;
@@ -202,7 +202,7 @@ public class PlaylistTableController extends BaseTableController<GameRepresentat
 
     BaseLoadingColumn.configureColumn(columnEmulator, (value, model) -> {
       Label label = new Label(model.getName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setText(model.getGameEmulator().getName());
       return label;
     }, this, true);
@@ -215,7 +215,7 @@ public class PlaylistTableController extends BaseTableController<GameRepresentat
       else {
         label = new Label("-");
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -227,7 +227,7 @@ public class PlaylistTableController extends BaseTableController<GameRepresentat
       else {
         label = new Label("-");
       }
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 

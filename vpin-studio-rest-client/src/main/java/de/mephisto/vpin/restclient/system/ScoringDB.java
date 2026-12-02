@@ -44,11 +44,15 @@ public class ScoringDB {
   private static File getScoringDBFile() {
     //TODO why not SystemService.RESOURCES ???
     // OR SYstemService.getScoringDatabase()
-    File resFolder = new File("./resources/");
-    if (!resFolder.exists()) {
-      resFolder = new File("../resources/");
+    File dbFile = new File("./resources/", SCORING_DB_NAME);
+    if (!dbFile.exists()) {
+      // dev/test layout: working directory is a module folder, the database lives in the repo root
+      File fallback = new File("../resources/", SCORING_DB_NAME);
+      if (fallback.exists() || !dbFile.getParentFile().exists()) {
+        return fallback;
+      }
     }
-    return new File(resFolder, SCORING_DB_NAME);
+    return dbFile;
   }
 
   public static ScoringDB load() {

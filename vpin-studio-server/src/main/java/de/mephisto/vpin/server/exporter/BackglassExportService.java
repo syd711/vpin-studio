@@ -1,135 +1,84 @@
 package de.mephisto.vpin.server.exporter;
 
-import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.games.Game;
-import de.mephisto.vpin.server.games.GameService;
-import org.apache.commons.beanutils.PropertyUtils;
-import org.apache.commons.csv.CSVPrinter;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.beans.PropertyDescriptor;
-import java.io.IOException;
+import java.io.File;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
+/**
+ * Exports the backglass data and the B2S table settings of the VPX tables that have a backglass.
+ */
 @Service
 public class BackglassExportService extends ExporterService {
   private final static Logger LOG = LoggerFactory.getLogger(BackglassExportService.class);
 
-  private final List<String> IGNORE_LIST = Arrays.asList("class", "filename", "filesize", "gameId", "name", "emulatorId");
+  /**
+   * "scores" is the list of score positions on the backglass, its size is exported as "nbScores".
+   */
+  static final List<String> IGNORE_LIST = List.of("filename", "filesize", "gameId", "name", "emulatorId", "scores");
+
+  static final List<String> SETTINGS_HEADERS = List.of("backglassHidden", "dmdHidden", "startInBackground", "hideGrill");
 
   @Autowired
   private BackglassService backglassService;
 
-  @Autowired
-  private GameService gameService;
+  @NonNull
+  @Override
+  public String getName() {
+    return "backglasses";
+  }
 
+  @NonNull
+  @Override
+  public ExportTable exportTable(@NonNull ExportOptions options) {
+    BeanColumns<DirectB2SData> dataColumns = new BeanColumns<>(DirectB2SData.class, IGNORE_LIST);
 
-  public String export(Map<String, String> customQuery) throws IOException {
-    try {
-      StringBuilder builder = new StringBuilder();
-      List<String> headers = new ArrayList<>();
-      headers.add("gameId");
-      headers.add("vpxFile");
-      headers.add("backglassHidden");
-      headers.add("dmdHidden");
-      headers.add("startInBackground");
-      headers.add("hideGrill");
+    List<String> headers = new ArrayList<>(List.of("gameId", "vpxFile"));
+    headers.addAll(SETTINGS_HEADERS);
+    headers.addAll(dataColumns.getHeaders());
 
-      PropertyDescriptor[] propertyDescriptors = BeanUtils.getPropertyDescriptors(DirectB2SData.class);
-      for (PropertyDescriptor propertyDescriptor : propertyDescriptors) {
-        String name = propertyDescriptor.getName();
-        if (!IGNORE_LIST.contains(name)) {
-          headers.add(name);
+    ExportTable table = new ExportTable(headers);
+    for (Game game : getGames(options)) {
+      try {
+        if (!game.isVpxGame()) {
+          continue;
         }
+        File directB2SFile = game.getDirectB2SFile();
+        if (directB2SFile == null || !directB2SFile.exists()) {
+          continue;
+        }
+
+        DirectB2SData directB2SData = backglassService.getDirectB2SData(game);
+        if (directB2SData == null) {
+          continue;
+        }
+
+        List<String> row = new ArrayList<>(headers.size());
+        row.addAll(cells(game.getId(), game.getGameFileName()));
+        DirectB2STableSettings tableSettings = backglassService.getTableSettings(game);
+        if (tableSettings != null) {
+          row.addAll(cells(tableSettings.isHideB2SBackglass(), tableSettings.isHideB2SDMD(),
+              tableSettings.getStartBackground(), tableSettings.getHideGrill()));
+        }
+        else {
+          row.addAll(cells(null, null, null, null));
+        }
+        row.addAll(dataColumns.getValues(directB2SData));
+        table.addRow(row);
       }
-
-      //headers.add("backgroundWidth");
-      //headers.add("backgroundHeight");
-      //headers.add("dmdWidth");
-      //headers.add("dmdHeight");
-
-      CSVPrinter printer = createPrinter(customQuery, headers, builder);
-
-      List<Integer> emulatorIds = getEmulatorIds(customQuery);
-      List<Integer> gameIds = getGameIds(customQuery);
-
-      List<Game> allGames = gameService.getKnownGames(-1);
-      for (Game game : allGames) {
-        try {
-          if (!gameIds.isEmpty() && !gameIds.contains(game.getId())) {
-            continue;
-          }
-          if (!emulatorIds.isEmpty() && !emulatorIds.contains(game.getEmulatorId())) {
-            continue;
-          }
-          if (!game.isVpxGame()) {
-            continue;
-          }
-          if (!game.getDirectB2SFile().exists()) {
-            continue;
-          }
-
-          DirectB2SData directB2SData = backglassService.getDirectB2SData(game);
-          DirectB2STableSettings tableSettings = backglassService.getTableSettings(game);
-          if (directB2SData != null) {
-            List<String> records = new ArrayList<>();
-            records.add(String.valueOf(game.getId()));
-            records.add(game.getGameFileName());
-
-            if (tableSettings != null) {
-              records.add(String.valueOf(tableSettings.isHideB2SBackglass()));
-              records.add(String.valueOf(tableSettings.isHideB2SDMD()));
-              records.add(String.valueOf(tableSettings.getStartBackground()));
-              records.add(String.valueOf(tableSettings.getHideGrill()));
-            }
-            else {
-              records.add("");
-              records.add("");
-              records.add("");
-              records.add("");
-            }
-
-            for (int i = 2; i < headers.size() - 4; i++) {
-              String header = headers.get(i);
-              try {
-                Object property = PropertyUtils.getProperty(directB2SData, header);
-                if (property == null) {
-                  property = "";
-                }
-                else {
-                  property = ExportEntityConverter.convert(header, property);
-                }
-                records.add(String.valueOf(property));
-              }
-              catch (Exception e) {
-
-              }
-            }
-
-            printer.printRecord(records);
-            LOG.info("Finished backglass export of {}", game);
-          }
-        }
-        catch (Exception e) {
-          LOG.error("Export failed for table \"{}\":{}", game.getGameDisplayName(), e.getMessage(), e);
-        }
+      catch (Exception e) {
+        LOG.error("Backglass export failed for table \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
       }
-
-      return builder.toString();
     }
-    catch (Exception e) {
-      LOG.error("Failed to export highscore data: {}", e.getMessage(), e);
-      return ServerMessages.msg("export.error.highscores", e.getMessage());
-    }
+    return table;
   }
 }

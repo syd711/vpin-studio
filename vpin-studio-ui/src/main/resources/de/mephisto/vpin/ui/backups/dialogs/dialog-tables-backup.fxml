@@ -10,419 +10,244 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.backups.dialogs.TablesBackupDialogController">
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="980.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.backups.dialogs.TablesBackupDialogController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
+   <center>
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
          <children>
-          <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-               <HBox.margin>
-                  <Insets right="12.0" />
-               </HBox.margin>
-            </Button>
-            <Button fx:id="exportBtn" defaultButton="true" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onExportClick" styleClass="submit-button" text="%backups.tables_backup.backup">
-               <HBox.margin>
-                  <Insets />
-               </HBox.margin>
-            </Button>
+            <!-- usage warning -->
+            <HBox fx:id="hint" spacing="12.0" styleClass="sm-alert">
+               <children>
+                  <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
+                     <children>
+                        <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
+                     </children>
+                  </StackPane>
+                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="sm-alert-title" text="%backups.tables_backup.attention" wrapText="true" />
+                        <Label styleClass="sm-alert-text" text="%backups.tables_backup.backups_are_intended_for_personal_use_only_do" wrapText="true" />
+                        <Label styleClass="sm-alert-text" text="%backups.tables_backup.value_the_authors_work_by_only_downloading_tables" wrapText="true" />
+                        <Label styleClass="sm-alert-text" text="%backups.tables_backup.abuse_may_result_into_a_deletion_of_this" wrapText="true" />
+                     </children>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
+            </HBox>
+
+            <!-- selection -->
+            <VBox spacing="2.0">
+               <children>
+                  <Label fx:id="titleLabel" styleClass="sm-title" text="%backups.tables_backup.title" wrapText="true" />
+                  <Label styleClass="sm-hint" text="%backups.tables_backup.the_selected_table_s_will_be_archived_and" wrapText="true" />
+               </children>
+            </VBox>
+
+            <!-- 1 · BACKUP TARGET -->
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <Label styleClass="sm-caption" text="%backups.tables_backup.section_target" />
+                  <GridPane hgap="8.0" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="160.0" prefWidth="160.0" />
+                        <ColumnConstraints hgrow="ALWAYS" />
+                     </columnConstraints>
+                     <rowConstraints>
+                        <RowConstraints />
+                        <RowConstraints />
+                     </rowConstraints>
+                     <children>
+                        <Label styleClass="sm-text" text="%backups.tables_backup.backup_target" />
+                        <ComboBox fx:id="sourceCombo" prefWidth="360.0" GridPane.columnIndex="1" />
+                        <Label styleClass="sm-text" text="%backups.backup_restore.settings" GridPane.rowIndex="1" GridPane.valignment="TOP" />
+                        <VBox spacing="8.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                           <children>
+                              <CheckBox fx:id="overwriteCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%backups.tables_backup.overwrite_existing_backup_files" />
+                              <CheckBox fx:id="removeFromPlaylistCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%backups.tables_backup.remove_table_from_all_playlists" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </GridPane>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <!-- 2 · CONTENT -->
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <Label styleClass="sm-caption" text="%backups.tables_backup.section_content" />
+                  <HBox spacing="22.0">
+                     <children>
+                        <!-- table files -->
+                        <VBox maxWidth="1.7976931348623157E308" prefWidth="100.0" spacing="8.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label styleClass="sm-text-bold" text="%backups.backup_restore.table_files" />
+                              <CheckBox fx:id="vpxCheckBox" disable="true" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%backups.backup_restore.table_file" />
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <CheckBox fx:id="directb2sCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.directb2s_files" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backups.backup_restore.vpin_studio_supports_multiple_backglass_files_for_one" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <CheckBox fx:id="povCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.pov_file" />
+                              <CheckBox fx:id="resCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.res_file" />
+                              <CheckBox fx:id="iniCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.ini_file" />
+                              <CheckBox fx:id="vbsCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.vbs_file" />
+                              <CheckBox fx:id="dmdCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.dmd_files" />
+                              <CheckBox fx:id="musicCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.music" />
+                           </children>
+                        </VBox>
+
+                        <!-- VPin MAME files -->
+                        <VBox maxWidth="1.7976931348623157E308" prefWidth="100.0" spacing="8.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label styleClass="sm-text-bold" text="%backups.backup_restore.vpin_mame_files" />
+                              <CheckBox fx:id="romCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.rom" />
+                              <CheckBox fx:id="nvRamCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.nvram" />
+                              <CheckBox fx:id="altSoundCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.alt_sound" />
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <CheckBox fx:id="altColorCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.alt_color" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backups.tables_backup.the_backups_of_this_asset_type_will_be" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                           </children>
+                        </VBox>
+
+                        <!-- frontend media (hidden in standalone mode) -->
+                        <VBox fx:id="frontendColumn" maxWidth="1.7976931348623157E308" prefWidth="100.0" spacing="8.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label styleClass="sm-text-bold" text="%backups.backup_restore.frontend_media" />
+                              <CheckBox fx:id="popperMediaCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.screen_media_files" />
+                              <CheckBox fx:id="pupPackCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.pup_pack" />
+                           </children>
+                        </VBox>
+
+                        <!-- additional metadata -->
+                        <VBox maxWidth="1.7976931348623157E308" prefWidth="100.0" spacing="8.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label styleClass="sm-text-bold" text="%backups.backup_restore.additional_metadata" />
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <CheckBox fx:id="highscoreCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.highscore_data" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backups.backup_restore.if_the_nvram_file_is_included_this_represents" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <CheckBox fx:id="registryDataCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.windows_registry_entries" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backups.backup_restore.this_might_include_the_dmd_position_for_tables" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <CheckBox fx:id="b2sSettingsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.b2stablesettings" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backups.backup_restore.restores_the_b2stablesettings_xml_entry_if_available" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <CheckBox fx:id="studioDataCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.vpin_studio_data" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backups.backup_restore.this_contains_additional_table_data_and_comments" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <CheckBox fx:id="dmdDataCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%backups.backup_restore.dmddevice_ini_entry" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backups.backup_restore.this_contains_the_dmd_position_if_stored_there" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Label maxWidth="1.7976931348623157E308" styleClass="sm-small" text="%backups.tables_backup.you_can_configure_additional_backup_folders_in_the" wrapText="true" HBox.hgrow="ALWAYS">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="16" styleClass="c-icon-muted" />
+               </graphic>
+            </Label>
+            <Region minWidth="12.0" />
+            <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="exportBtn" defaultButton="true" mnemonicParsing="false" onAction="#onExportClick" styleClass="submit-button" text="%backups.tables_backup.backup" />
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+         </padding>
       </HBox>
    </bottom>
-   <center>
-      <BorderPane BorderPane.alignment="TOP_LEFT">
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
-         <center>
-            <BorderPane>
-               <center>
-                  <VBox BorderPane.alignment="CENTER">
-                     <children>
-                        <Label layoutX="36.0" layoutY="36.0" styleClass="preference-description" text="%backups.tables_backup.the_selected_table_s_will_be_archived_and" />
-                        <Label fx:id="titleLabel1" styleClass="default-headline" text="%backups.tables_backup.backup_target" textFill="WHITE">
-                           <font>
-                              <Font size="18.0" />
-                           </font>
-                           <VBox.margin>
-                              <Insets top="24.0" />
-                           </VBox.margin>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="10.0" styleClass="preference-description" text="%backups.tables_backup.you_can_configure_additional_backup_folders_in_the" />
-                        <GridPane>
-                          <columnConstraints>
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="353.2000732421875" minWidth="10.0" prefWidth="155.2000732421875" />
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="620.7999511718749" minWidth="10.0" prefWidth="563.9999267578125" />
-                          </columnConstraints>
-                          <rowConstraints>
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                          </rowConstraints>
-                           <children>
-                              <ComboBox fx:id="sourceCombo" prefHeight="30.0" prefWidth="286.0" GridPane.columnIndex="1" />
-                              <Label styleClass="default-text" text="%backups.tables_backup.backup_target_2" />
-                              <Label layoutX="10.0" layoutY="15.0" styleClass="default-text" text="%backups.tables_backup.overwrite_settings" GridPane.rowIndex="1" />
-                              <CheckBox fx:id="overwriteCheckbox" mnemonicParsing="false" text="%backups.tables_backup.overwrite_existing_backup_files" textFill="WHITE" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </CheckBox>
-                           </children>
-                           <VBox.margin>
-                              <Insets top="6.0" />
-                           </VBox.margin>
-                        </GridPane>
-                        <HBox spacing="36.0">
-                           <children>
-                              <VBox spacing="3.0">
-                                 <children>
-                                    <Label text="%backups.backup_restore.table_files">
-                                       <font>
-                                          <Font name="System Bold" size="14.0" />
-                                       </font>
-                                       <VBox.margin>
-                                          <Insets bottom="6.0" />
-                                       </VBox.margin>
-                                    </Label>
-                                    <CheckBox fx:id="vpxCheckBox" disable="true" mnemonicParsing="false" selected="true" text="%backups.backup_restore.table_file" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <HBox spacing="6.0">
-                                       <children>
-                                          <CheckBox fx:id="directb2sCheckBox" mnemonicParsing="false" text="%backups.backup_restore.directb2s_files" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <Label>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backups.backup_restore.vpin_studio_supports_multiple_backglass_files_for_one" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                       </children>
-                                    </HBox>
-                                    <CheckBox fx:id="povCheckBox" layoutX="10.0" layoutY="50.0" mnemonicParsing="false" text="%backups.backup_restore.pov_file" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <CheckBox fx:id="resCheckBox" layoutX="10.0" layoutY="70.0" mnemonicParsing="false" text="%backups.backup_restore.res_file" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <CheckBox fx:id="iniCheckBox" layoutX="10.0" layoutY="90.0" mnemonicParsing="false" text="%backups.backup_restore.ini_file" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <CheckBox fx:id="vbsCheckBox" layoutX="10.0" layoutY="110.0" mnemonicParsing="false" text="%backups.backup_restore.vbs_file" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <CheckBox fx:id="dmdCheckBox" layoutX="10.0" layoutY="130.0" mnemonicParsing="false" text="%backups.backup_restore.dmd_files" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <CheckBox fx:id="musicCheckBox" layoutX="10.0" layoutY="150.0" mnemonicParsing="false" text="%backups.backup_restore.music" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                 </children>
-                              </VBox>
-                              <VBox spacing="3.0">
-                                 <children>
-                                    <Label text="%backups.backup_restore.vpin_mame_files">
-                                       <font>
-                                          <Font name="System Bold" size="14.0" />
-                                       </font>
-                                       <VBox.margin>
-                                          <Insets bottom="6.0" />
-                                       </VBox.margin>
-                                    </Label>
-                                    <CheckBox fx:id="romCheckBox" mnemonicParsing="false" text="%backups.backup_restore.rom" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <CheckBox fx:id="nvRamCheckBox" layoutX="10.0" layoutY="30.0" mnemonicParsing="false" text="%backups.backup_restore.nvram" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <CheckBox fx:id="altSoundCheckBox" layoutX="10.0" layoutY="50.0" mnemonicParsing="false" text="%backups.backup_restore.alt_sound" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <HBox alignment="CENTER_LEFT" spacing="6.0">
-                                       <children>
-                                          <CheckBox fx:id="altColorCheckBox" mnemonicParsing="false" text="%backups.backup_restore.alt_color" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <Label>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backups.tables_backup.the_backups_of_this_asset_type_will_be" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                       </children>
-                                    </HBox>
-                                 </children>
-                              </VBox>
-                              <VBox fx:id="frontendColumn" layoutX="98.0" layoutY="10.0" spacing="3.0">
-                                 <children>
-                                    <Label text="%backups.backup_restore.frontend_media">
-                                       <font>
-                                          <Font name="System Bold" size="14.0" />
-                                       </font>
-                                       <VBox.margin>
-                                          <Insets bottom="6.0" />
-                                       </VBox.margin>
-                                    </Label>
-                                    <CheckBox fx:id="popperMediaCheckBox" mnemonicParsing="false" text="%backups.backup_restore.screen_media_files" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                    <CheckBox fx:id="pupPackCheckBox" layoutX="10.0" layoutY="30.0" mnemonicParsing="false" text="%backups.backup_restore.pup_pack" textFill="WHITE">
-                                       <font>
-                                          <Font size="14.0" />
-                                       </font>
-                                    </CheckBox>
-                                 </children>
-                              </VBox>
-                              <VBox layoutX="134.0" layoutY="10.0" spacing="3.0">
-                                 <children>
-                                    <Label text="%backups.backup_restore.additional_metadata">
-                                       <font>
-                                          <Font name="System Bold" size="14.0" />
-                                       </font>
-                                       <VBox.margin>
-                                          <Insets bottom="6.0" />
-                                       </VBox.margin>
-                                    </Label>
-                                    <HBox spacing="6.0">
-                                       <children>
-                                          <CheckBox fx:id="highscoreCheckBox" mnemonicParsing="false" text="%backups.backup_restore.highscore_data" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <Label>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backups.backup_restore.if_the_nvram_file_is_included_this_represents" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                       </children>
-                                    </HBox>
-                                    <HBox spacing="6.0">
-                                       <children>
-                                          <CheckBox fx:id="registryDataCheckBox" mnemonicParsing="false" text="%backups.backup_restore.windows_registry_entries" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <Label>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backups.backup_restore.this_might_include_the_dmd_position_for_tables" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                       </children>
-                                    </HBox>
-                                    <HBox spacing="6.0">
-                                       <children>
-                                          <CheckBox fx:id="b2sSettingsCheckbox" mnemonicParsing="false" text="%backups.backup_restore.b2stablesettings" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <Label>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backups.backup_restore.restores_the_b2stablesettings_xml_entry_if_available" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                       </children>
-                                    </HBox>
-                                    <HBox layoutX="10.0" layoutY="86.0" spacing="6.0">
-                                       <children>
-                                          <CheckBox fx:id="studioDataCheckBox" mnemonicParsing="false" text="%backups.backup_restore.vpin_studio_data" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <Label>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backups.backup_restore.this_contains_additional_table_data_and_comments" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                       </children>
-                                    </HBox>
-                                    <HBox layoutX="10.0" layoutY="109.0" spacing="6.0">
-                                       <children>
-                                          <CheckBox fx:id="dmdDataCheckBox" mnemonicParsing="false" text="%backups.backup_restore.dmddevice_ini_entry" textFill="WHITE">
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                          </CheckBox>
-                                          <Label>
-                                             <font>
-                                                <Font size="14.0" />
-                                             </font>
-                                             <graphic>
-                                                <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backups.backup_restore.this_contains_the_dmd_position_if_stored_there" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                       </children>
-                                    </HBox>
-                                 </children>
-                              </VBox>
-                           </children>
-                           <VBox.margin>
-                              <Insets top="24.0" />
-                           </VBox.margin>
-                        </HBox>
-                        <HBox alignment="CENTER_LEFT">
-                           <VBox.margin>
-                              <Insets top="24.0" />
-                           </VBox.margin>
-                           <children>
-                              <CheckBox fx:id="removeFromPlaylistCheckbox" mnemonicParsing="false" text="%backups.tables_backup.remove_table_from_all_playlists" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </CheckBox>
-                           </children>
-                        </HBox>
-                     </children>
-                  </VBox>
-               </center>
-               <top>
-                  <Label fx:id="titleLabel" styleClass="default-headline" text="%backups.tables_backup.title" textFill="WHITE" BorderPane.alignment="TOP_LEFT">
-                     <font>
-                        <Font size="18.0" />
-                     </font>
-                     <BorderPane.margin>
-                        <Insets top="12.0" />
-                     </BorderPane.margin>
-                  </Label>
-               </top>
-               <padding>
-                  <Insets bottom="12.0" left="12.0" right="12.0" />
-               </padding>
-            </BorderPane>
-         </center>
-         <top>
-            <BorderPane fx:id="hint" styleClass="error-container">
-               <left>
-                  <VBox BorderPane.alignment="CENTER">
-                     <BorderPane.margin>
-                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                     </BorderPane.margin>
-                     <children>
-                        <Label>
-                           <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="bi-exclamation-octagon-fill" iconSize="28" />
-                           </graphic>
-                           <VBox.margin>
-                              <Insets left="6.0" top="6.0" />
-                           </VBox.margin>
-                        </Label>
-                     </children>
-                  </VBox>
-               </left>
-               <center>
-                  <VBox BorderPane.alignment="CENTER">
-                     <children>
-                        <Label styleClass="error-title" text="%backups.tables_backup.attention" textFill="WHITE">
-                           <VBox.margin>
-                              <Insets />
-                           </VBox.margin>
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="10.0" styleClass="error-title" text="%backups.tables_backup.backups_are_intended_for_personal_use_only_do" textFill="WHITE">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                        <Label layoutX="10.0" layoutY="30.0" styleClass="error-title" text="%backups.tables_backup.value_the_authors_work_by_only_downloading_tables" textFill="WHITE">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                        <Label styleClass="error-title" text="%backups.tables_backup.abuse_may_result_into_a_deletion_of_this" textFill="WHITE">
-                           <font>
-                              <Font name="System Bold" size="14.0" />
-                           </font>
-                        </Label>
-                     </children>
-                     <BorderPane.margin>
-                        <Insets />
-                     </BorderPane.margin>
-                     <padding>
-                        <Insets bottom="12.0" right="12.0" top="12.0" />
-                     </padding>
-                  </VBox>
-               </center>
-            </BorderPane>
-         </top>
-      </BorderPane>
-   </center>
 </BorderPane>

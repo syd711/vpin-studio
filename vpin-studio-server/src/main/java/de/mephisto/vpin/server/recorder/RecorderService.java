@@ -1,6 +1,10 @@
 package de.mephisto.vpin.server.recorder;
 
 import de.mephisto.vpin.commons.fx.notifications.Notification;
+import de.mephisto.vpin.commons.fx.notifications.NotificationFactory;
+import de.mephisto.vpin.server.emulators.EmulatorService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
@@ -13,8 +17,6 @@ import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.restclient.recorder.*;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
-import de.mephisto.vpin.server.dof.DOFService;
-import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.fp.FuturePinballService;
 import de.mephisto.vpin.server.frontend.FrontendConnector;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -47,7 +49,6 @@ import java.util.Optional;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
 
 @Service
@@ -99,9 +100,15 @@ public class RecorderService {
   @Autowired
   private GameLifecycleService gameLifecycleService;
 
-  private JobDescriptor jobDescriptor;
+  @Autowired
+  private EmulatorService emulatorService;
 
-  public JobDescriptor startRecording(RecordingDataSummary recordingData) {
+  private volatile JobDescriptor jobDescriptor;
+
+  public synchronized JobDescriptor startRecording(RecordingDataSummary recordingData) {
+    if (isRecording() != null) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, ServerMessages.get("recorder.error.already_running", resolveLocale()));
+    }
     systemService.setMaintenanceMode(false);
 
     RecorderSettings settings = preferencesService.getJsonPreference(PreferenceNames.RECORDER_SETTINGS, RecorderSettings.class);
@@ -114,39 +121,37 @@ public class RecorderService {
       job = new FrontendRecorderJob(this, settings, recordingData, getRecordingScreens());
     }
 
-    jobDescriptor = new JobDescriptor(JobType.RECORDER);
-    jobDescriptor.setTitle(ServerMessages.get("recorder.job.title", resolveLocale(), recordingData.size()));
-    jobDescriptor.setUserData(0);
-    jobDescriptor.setJob(job);
-    jobService.offer(jobDescriptor);
+    JobDescriptor descriptor = new JobDescriptor(JobType.RECORDER);
+    descriptor.setTitle(ServerMessages.get("recorder.job.title", resolveLocale(), recordingData.size()));
+    descriptor.setUserData(0);
+    descriptor.setJob(job);
+    jobDescriptor = descriptor;
+    jobService.offer(descriptor);
     LOG.info("Offered screen recorder job.");
-    return jobDescriptor;
+    return descriptor;
   }
 
-  public JobDescriptor startInGameRecording() {
-    GameStatus gameStatus = frontendStatusService.getGameStatus();
-    int gameId = gameStatus.getGameId();
+  /**
+   * Triggered by the recording button while a game is played.
+   *
+   * @return the recording job or null if nothing is recorded
+   */
+  @Nullable
+  public synchronized JobDescriptor startInGameRecording() {
+    NotificationSettings notificationSettings = preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
+    if (isRecording() != null) {
+      LOG.info("Ignored in-game recording request, another recording is still running.");
+      showRecordingNotification(notificationSettings, "notification.recording.busy_message");
+      return null;
+    }
 
+    GameStatus gameStatus = frontendStatusService.getGameStatus();
     RecorderSettings settings = preferencesService.getJsonPreference(PreferenceNames.RECORDER_SETTINGS, RecorderSettings.class);
 
     RecordingDataSummary recordingData = new RecordingDataSummary();
     RecordingData recordingDataEntry = new RecordingData();
+    recordingDataEntry.setGameId(gameStatus.getGameId());
     recordingData.add(recordingDataEntry);
-    for (VPinScreen screen : VPinScreen.values()) {
-      RecordingScreenOptions recordingScreenOption = settings.getRecordingScreenOption(screen);
-      if (recordingScreenOption == null) {
-        LOG.info("Skipped recording for {}, because screen is not enabled.", screen.name());
-        continue;
-      }
-      if (recordingScreenOption.isInGameRecording() && recordingScreenOption.isEnabled()) {
-        recordingDataEntry.addScreen(screen);
-      }
-      else {
-        LOG.info("Skipped recording for {}, because screen is not enabled for in-game recording.", screen.name());
-      }
-    }
-
-    recordingDataEntry.setGameId(gameId);
 
     List<FrontendPlayerDisplay> recordingScreens = getRecordingScreens();
     for (FrontendPlayerDisplay recordingScreen : recordingScreens) {
@@ -154,25 +159,37 @@ public class RecorderService {
       if (option.isEnabled() && option.isInGameRecording()) {
         recordingDataEntry.addScreen(recordingScreen.getScreen());
       }
+      else {
+        LOG.info("Skipped recording for {}, because screen is not enabled for in-game recording.", recordingScreen.getScreen().name());
+      }
     }
 
-    if (!recordingDataEntry.getScreens().isEmpty()) {
-      NotificationSettings notificationSettings = preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-      FrontendRecorderJob job = new InGameRecorderJob(this, notificationSettings, settings, recordingData, getRecordingScreens());
-      jobDescriptor = new JobDescriptor(JobType.RECORDER);
-      jobDescriptor.setTitle(ServerMessages.get("recorder.ingame.title", resolveLocale()));
-      jobDescriptor.setJob(job);
-
-      jobService.offer(jobDescriptor);
-      LOG.info("Offered in-game screen recorder job.");
-      return jobDescriptor;
+    if (recordingDataEntry.getScreens().isEmpty()) {
+      LOG.info("Ignored in-game recording request, no screen is enabled for in-game recording.");
+      showRecordingNotification(notificationSettings, "notification.recording.no_screens_message");
+      return null;
     }
 
-    if (jobDescriptor != null) {
-      jobDescriptor.setProgress(1);
-      jobDescriptor.setStatus(ServerMessages.get("recorder.status.cancelled", resolveLocale()));
+    FrontendRecorderJob job = new InGameRecorderJob(this, notificationSettings, settings, recordingData, recordingScreens);
+    JobDescriptor descriptor = new JobDescriptor(JobType.RECORDER);
+    descriptor.setTitle(ServerMessages.get("recorder.ingame.title", resolveLocale()));
+    descriptor.setUserData(0);
+    descriptor.setJob(job);
+    jobDescriptor = descriptor;
+
+    // not queued behind other jobs, the game is only played right now
+    jobService.offerImmediately(descriptor);
+    LOG.info("Started in-game screen recorder job.");
+    return descriptor;
+  }
+
+  private void showRecordingNotification(NotificationSettings notificationSettings, String messageKey) {
+    if (notificationSettings.isRecordingStartNotification() || notificationSettings.isRecordingEndNotification()) {
+      Locale locale = ServerMessages.resolveLocalLocale();
+      Notification notification = NotificationFactory.createNotification(null, ServerMessages.get("notification.recording.title", locale),
+          ServerMessages.get("notification.recording.skipped", locale), ServerMessages.get(messageKey, locale));
+      showNotificationNow(notification);
     }
-    return jobDescriptor;
   }
 
   public boolean stopRecording(String uuid) {
@@ -258,21 +275,24 @@ public class RecorderService {
   private void runCommand(String cmd) {
     try {
       if (StringUtils.isEmpty(cmd)) {
-        LOG.info("Skipped DOF command, not set.");
         return;
       }
 
-      File commandFile = new File(cmd);
-      if (commandFile.exists()) {
-        File folder = commandFile.getParentFile();
-        List<String> commands = Arrays.asList("cmd", "/c", "start", commandFile.getName());
-        SystemCommandExecutor executor = new SystemCommandExecutor(commands);
-        executor.setDir(folder);
-        executor.executeCommandAsync();
+      File commandFile = new File(cmd.trim());
+      if (!commandFile.exists()) {
+        LOG.warn("Skipped recorder hook \"{}\", the file does not exist.", cmd);
+        return;
       }
+
+      // the empty title is required, otherwise "start" takes a quoted file name as the window title
+      List<String> commands = Arrays.asList("cmd.exe", "/c", "start", "\"\"", "\"" + commandFile.getAbsolutePath() + "\"");
+      SystemCommandExecutor executor = new SystemCommandExecutor(commands, false);
+      executor.setDir(commandFile.getAbsoluteFile().getParentFile());
+      executor.executeCommandAsync();
+      LOG.info("Executed recorder hook \"{}\"", commandFile.getAbsolutePath());
     }
     catch (Exception e) {
-      LOG.error("Failed to execute DOF command: {}", e.getMessage(), e);
+      LOG.error("Failed to execute recorder hook \"{}\": {}", cmd, e.getMessage(), e);
     }
   }
 
@@ -280,14 +300,20 @@ public class RecorderService {
     gameLifecycleService.notifyGameAssetsChanged(gameId, assetType, asset);
   }
 
-  void showNotificationNow(Notification notification) {
-    notificationService.showNotificationNow(notification);
+  boolean showNotificationNow(Notification notification) {
+    return notificationService.showNotificationNow(notification);
   }
 
   void launchGame(Game game, RecorderSettings recorderSettings) {
-    String altExe = recorderSettings.getCustomLauncher();
-    if (!recorderSettings.isCustomLauncherEnabled()) {
-      altExe = null;
+    String altExe = null;
+    // the custom launchers are VPX executables, they must not be used for other emulators
+    if (recorderSettings.isCustomLauncherEnabled() && game.isVpxGame() && !StringUtils.isEmpty(recorderSettings.getCustomLauncher())) {
+      if (emulatorService.getAltExeNames(game.getEmulator()).contains(recorderSettings.getCustomLauncher())) {
+        altExe = recorderSettings.getCustomLauncher();
+      }
+      else {
+        LOG.warn("Custom launcher \"{}\" does not exist for the emulator of \"{}\", using the default launcher.", recorderSettings.getCustomLauncher(), game.getGameDisplayName());
+      }
     }
 
     if (game.isVpxGame()) {
@@ -299,7 +325,7 @@ public class RecorderService {
       }
     }
     else if (game.isFpGame()) {
-      futurePinballService.play(game, altExe);
+      futurePinballService.play(game, null);
     }
     else if (game.isZaccariaGame() || game.isZenGame()) {
       steamService.play(game);

@@ -73,6 +73,9 @@ public class VPXZUploadController implements Initializable, DialogController {
         if (progressResult.isCancelled()) {
           result = false;
         }
+        else if (!model.getErrors().isEmpty()) {
+          WidgetFactory.showAlert(stage, Messages.get("dialog.uploading_vpxz_failed"), String.join(System.lineSeparator(), model.getErrors()));
+        }
       }
       catch (Exception e) {
         LOG.error("Upload failed: " + e.getMessage(), e);
@@ -93,7 +96,7 @@ public class VPXZUploadController implements Initializable, DialogController {
 
     this.selection = fileChooser.showOpenMultipleDialog(stage);
     if (this.selection != null && !this.selection.isEmpty()) {
-      this.fileNameField.setText(this.selection.stream().map(f -> f.getName()).collect(Collectors.joining()));
+      this.fileNameField.setText(this.selection.stream().map(f -> f.getName()).collect(Collectors.joining(", ")));
     }
     else {
       this.fileNameField.setText("");
@@ -105,18 +108,18 @@ public class VPXZUploadController implements Initializable, DialogController {
     this.result = false;
     this.selection = null;
 
-    this.uploadBtn.setDisable(true);
-    this.fileNameField.textProperty().addListener((observableValue, s, t1) -> uploadBtn.setDisable(StringUtils.isEmpty(t1)));
 
     List<VPXZSourceRepresentation> repositories = new ArrayList<>(client.getVpxzService().getVPXZSources());
-    repositories = repositories.stream().filter(r -> r.getType().equals(VPXZSourceType.Folder.name())).collect(Collectors.toList());
+    repositories = repositories.stream().filter(VPXZSourceRepresentation::isEnabled).collect(Collectors.toList());
     repositoryCombo.setItems(FXCollections.observableList(repositories));
     repositoryCombo.getSelectionModel().select(0);
+    this.uploadBtn.disableProperty().bind(fileNameField.textProperty().isEmpty().or(repositoryCombo.valueProperty().isNull()));
   }
 
   public void setFile(File file) {
-    if(file != null) {
-      fileNameField.setText(file.getAbsolutePath());
+    if (file != null) {
+      this.selection = List.of(file);
+      fileNameField.setText(file.getName());
     }
   }
 

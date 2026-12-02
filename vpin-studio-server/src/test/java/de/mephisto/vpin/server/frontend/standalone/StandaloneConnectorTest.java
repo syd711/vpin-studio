@@ -32,6 +32,14 @@ public class StandaloneConnectorTest {
   }
 
   @Test
+  void resolveExe_windows_findsBgfxOnlyInstallation() throws IOException {
+    // "Visual Pinball X 10.8.1" only ships VPinballX_BGFX64.exe
+    File bgfx = executable(installFolder, "VPinballX_BGFX64.exe");
+
+    assertThat(StandaloneConnector.resolveExe(installFolder, null, true)).isEqualTo(bgfx);
+  }
+
+  @Test
   @DisabledOnOs(OS.WINDOWS)
   void resolveExe_standalone_prefersBgfxBuild() throws IOException {
     executable(installFolder, "VPinballX_GL");

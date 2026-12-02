@@ -6,6 +6,7 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
 import de.mephisto.vpin.restclient.directb2s.ScreenResTarget;
+import de.mephisto.vpin.ui.util.SegmentedToggles;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -13,7 +14,7 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.RadioButton;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
@@ -37,13 +38,13 @@ public class ResBulkEditDialogController implements Initializable, DialogControl
   private Label descriptionLabel;
 
   @FXML
-  private RadioButton playfieldRadio;
+  private ToggleButton playfieldRadio;
 
   @FXML
-  private RadioButton backglassRadio;
+  private ToggleButton backglassRadio;
 
   @FXML
-  private RadioButton dmdRadio;
+  private ToggleButton dmdRadio;
 
   @FXML
   private ToggleGroup targetGroup;
@@ -110,6 +111,7 @@ public class ResBulkEditDialogController implements Initializable, DialogControl
     resolutionCombo.setItems(FXCollections.observableArrayList(
         "1280x1024", "1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"));
     resolutionCombo.setValue(FALLBACK_RESOLUTION);
+    SegmentedToggles.keepSelected(playfieldRadio, backglassRadio, dmdRadio);
 
     targetGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> {
       if (newValue == null) {

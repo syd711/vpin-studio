@@ -8,7 +8,6 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane fx:id="root" styleClass="main" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.mania.ManiaSettingsController">
@@ -17,39 +16,22 @@
          <children>
             <BorderPane>
                <center>
-                  <ScrollPane hbarPolicy="NEVER" maxWidth="300.0" minWidth="300.0" prefWidth="300.0" styleClass="base-component">
-                     <content>
-                        <VBox fx:id="navigationBox" fillWidth="false">
+                  <BorderPane styleClass="pref-nav-panel">
+                     <top>
+                        <VBox styleClass="pref-nav-header">
                            <children>
-                              <VBox fx:id="maniaGroup">
-                                 <children>
-                                    <Label alignment="BASELINE_LEFT" layoutX="10.0" layoutY="10.0" styleClass="preference-section" text="%mania.mania_preferences.cabinet">
-                                       <font>
-                                          <Font size="13.0" />
-                                       </font>
-                                       <VBox.margin>
-                                          <Insets top="24.0" />
-                                       </VBox.margin>
-                                    </Label>
-                                    <Button fx:id="initialButton" alignment="BASELINE_LEFT" contentDisplay="RIGHT" mnemonicParsing="false" onAction="#onAccount" styleClass="preference-button" text="%mania.mania_preferences.cabinet_settings" />
-                                 </children>
-                              </VBox>
-                              <VBox fx:id="menuItemsPanel">
-                                 <children>
-                                    <Button alignment="BASELINE_LEFT" contentDisplay="RIGHT" mnemonicParsing="false" fx:id="privacySettingsBtn" onAction="#onPrivacySettings" styleClass="preference-button" text="%mania.mania_preferences.data_privacy_settings" />
-                                    <Button alignment="BASELINE_LEFT" contentDisplay="RIGHT" mnemonicParsing="false" fx:id="discordSettingsBtn" onAction="#onDiscordSettings" styleClass="preference-button" text="%mania.mania_preferences.discord_settings" />
-                                 </children>
-                              </VBox>
+                              <Label styleClass="pref-nav-title" text="%preferences.nav.mania_title" />
                            </children>
-                           <opaqueInsets>
-                              <Insets />
-                           </opaqueInsets>
-                           <padding>
-                              <Insets left="18.0" />
-                           </padding>
                         </VBox>
-                     </content>
-                  </ScrollPane>
+                     </top>
+                     <center>
+                        <ScrollPane fx:id="navigationScroller" fitToWidth="true" hbarPolicy="NEVER" styleClass="pref-nav">
+                           <content>
+                              <VBox fx:id="navigationBox" spacing="2.0" />
+                           </content>
+                        </ScrollPane>
+                     </center>
+                  </BorderPane>
                </center>
                <HBox.margin>
                   <Insets top="24.0" />
@@ -61,17 +43,14 @@
                      </BorderPane.margin>
                      <children>
                         <Hyperlink fx:id="kofiLink" onAction="#onKofiLink">
-                           <graphic>
-                              <FontIcon iconColor="#c7c3c3" iconLiteral="mdi-discord" iconSize="24" />
-                           </graphic>
                         </Hyperlink>
                         <Hyperlink onAction="#onDiscordLink" text="%mania.mania_preferences.join_discord">
                            <graphic>
-                              <FontIcon iconColor="#c7c3c3" iconLiteral="mdi-discord" iconSize="24" />
+                              <FontIcon styleClass="c-icon-warm-gray-light" iconLiteral="mdi-discord" iconSize="24" />
                            </graphic>
                         </Hyperlink>
-                        <Hyperlink fx:id="versionLink" onAction="#onVersionLInk" styleClass="version-label" text="%competitions.discord_competition_edit.hyperlink" textFill="#b0abab" />
-                        <Label fx:id="hostLabel" layoutX="358.0" layoutY="10.0" styleClass="version-label" text="%competitions.discord_competition_edit.label">
+                        <Hyperlink fx:id="versionLink" onAction="#onVersionLInk" styleClass="version-label, c-text-warm-gray" text="%competitions.discord_competition_edit.hyperlink" />
+                        <Label fx:id="hostLabel" styleClass="version-label" text="%competitions.discord_competition_edit.label">
                            <VBox.margin>
                               <Insets right="5.0" />
                            </VBox.margin>
@@ -82,12 +61,10 @@
             </BorderPane>
             <BorderPane>
                <left>
-                  <BorderPane fx:id="preferencesMain" maxWidth="900.0" minWidth="900.0" prefWidth="900.0" styleClass="subpanel" BorderPane.alignment="CENTER">
+                  <BorderPane fx:id="preferencesMain" maxWidth="900.0" minWidth="900.0" prefWidth="900.0" styleClass="sm-tile, sm-tile-bordered" BorderPane.alignment="CENTER">
                      <BorderPane.margin>
                         <Insets bottom="12.0" left="12.0" top="24.0" />
                      </BorderPane.margin>
-                     <center>
-                     </center>
                   </BorderPane>
                </left>
                <right>
@@ -98,11 +75,8 @@
                      <children>
                         <Button mnemonicParsing="false" onAction="#onClose" styleClass="ghost-button-default">
                            <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2c-close-circle-outline" iconSize="48" />
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-close-circle-outline" iconSize="48" />
                            </graphic>
-                           <HBox.margin>
-                              <Insets />
-                           </HBox.margin>
                         </Button>
                      </children>
                   </HBox>

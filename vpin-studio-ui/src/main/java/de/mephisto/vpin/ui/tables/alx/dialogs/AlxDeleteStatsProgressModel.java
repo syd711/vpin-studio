@@ -1,6 +1,6 @@
 package de.mephisto.vpin.ui.tables.alx.dialogs;
 
-import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.util.ProgressModel;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import org.slf4j.Logger;
@@ -17,18 +17,19 @@ public class AlxDeleteStatsProgressModel extends ProgressModel<String> {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   private final Iterator<String> iterator;
-  private final int emulatorId;
+  private final List<Integer> emulatorIds;
   private final boolean deleteTime;
   private final boolean deletePlays;
-  private final boolean deleteScores;
   private List<String> deletions = new ArrayList<>();
 
-  public AlxDeleteStatsProgressModel(String title, int emulatorId, boolean deleteTime, boolean deletePlays, boolean deleteScores) {
+  /**
+   * @param emulatorIds the emulators whose tables are reset, the emulators hidden in the UI are not passed
+   */
+  public AlxDeleteStatsProgressModel(String title, List<Integer> emulatorIds, boolean deleteTime, boolean deletePlays) {
     super(title);
-    this.emulatorId = emulatorId;
+    this.emulatorIds = emulatorIds;
     this.deleteTime = deleteTime;
     this.deletePlays = deletePlays;
-    this.deleteScores = deleteScores;
     this.deletions.add("");
     this.iterator = this.deletions.iterator();
   }
@@ -61,20 +62,20 @@ public class AlxDeleteStatsProgressModel extends ProgressModel<String> {
   @Override
   public void processNext(ProgressResultModel progressResultModel, String term) {
     try {
-      if (deleteTime) {
-        client.getAlxService().deleteTimePlayedForEmulator(emulatorId);
-      }
-      if (deletePlays) {
-        client.getAlxService().deleteNumberOfPlaysForEmulator(emulatorId);
-      }
-      if (deleteScores) {
-        DeleteDescriptor descriptor = new DeleteDescriptor();
-        descriptor.setDeleteHighscores(true);
-
+      for (Integer emulatorId : emulatorIds) {
+        if (deleteTime) {
+          client.getAlxService().deleteTimePlayedForEmulator(emulatorId);
+        }
+        if (deletePlays) {
+          client.getAlxService().deleteNumberOfPlaysForEmulator(emulatorId);
+        }
       }
     }
     catch (Exception e) {
       LOG.error("ALX deletion failed: " + e.getMessage(), e);
+    }
+    finally {
+      EventManager.getInstance().notifyAlxUpdate(null);
     }
   }
 

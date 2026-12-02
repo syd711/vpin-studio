@@ -79,7 +79,7 @@ public class ScoreSummary {
 
   public void setLimit(int i) {
     if (scores.size() > i) {
-      scores = scores.subList(0, 5);
+      scores = new ArrayList<>(scores.subList(0, i));
     }
   }
 

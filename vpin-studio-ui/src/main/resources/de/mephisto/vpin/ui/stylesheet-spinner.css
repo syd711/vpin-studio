@@ -1,0 +1,54 @@
+/* spinners: same dark box, transparent editor, muted arrows */
+.spinner {
+    -fx-font-size: 14px;
+    -fx-background-color: -c-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 4;
+}
+
+/* the indeterminate ProgressIndicator (busy circle) also has a ".spinner" child region: keep it borderless and transparent */
+.progress-indicator > .spinner {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.spinner:focused,
+.spinner:contains-focus {
+    -fx-border-color: -c-disabled;
+}
+
+.spinner:disabled {
+    -fx-opacity: 0.6;
+}
+
+.spinner > .text-field,
+.spinner > .text-field:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.spinner > .increment-arrow-button,
+.spinner > .decrement-arrow-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 3 6 3 6;
+}
+
+.spinner > .increment-arrow-button:hover,
+.spinner > .decrement-arrow-button:hover {
+    -fx-background-color: -c-control;
+}
+
+.spinner > .increment-arrow-button > .increment-arrow,
+.spinner > .decrement-arrow-button > .decrement-arrow {
+    -fx-background-color: -c-muted;
+}
+
+.spinner > .increment-arrow-button:hover > .increment-arrow,
+.spinner > .decrement-arrow-button:hover > .decrement-arrow {
+    -fx-background-color: -c-white;
+}

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.vpxz;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -10,6 +11,7 @@ import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.vpxz.*;
 import de.mephisto.vpin.restclient.vpxz.models.Table;
 import de.mephisto.vpin.restclient.vpxz.models.Tables;
+import de.mephisto.vpin.restclient.vpxz.models.Version;
 import de.mephisto.vpin.ui.*;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.JobFinishedEvent;
@@ -21,6 +23,7 @@ import de.mephisto.vpin.ui.tables.panels.BaseTableController;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.SystemUtil;
 import de.mephisto.vpin.ui.vpxz.dialogs.VPXZInstallationProgressModel;
+import javafx.scene.Node;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
@@ -30,7 +33,6 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -78,9 +80,6 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
 
   @FXML
   private Label labelCount;
-
-  @FXML
-  private Pane infoContainer;
 
   @FXML
   private Label connectionStatusLabel;
@@ -141,11 +140,9 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
     ObservableList<VPXZModel> selectedItems = tableView.getSelectionModel().getSelectedItems();
     if (!selectedItems.isEmpty()) {
       VPXZDescriptorRepresentation descriptor = selectedItems.getFirst().getBean();
-      VPXZSourceRepresentation source = sourceCombo.getValue();
-
-      File file = new File(source.getLocation(), descriptor.getFilename());
-      if (file.exists()) {
-        SystemUtil.openFile(file);
+      VPXZSourceRepresentation source = descriptor.getSource() != null ? descriptor.getSource() : sourceCombo.getValue();
+      if (source != null) {
+        SystemUtil.openFolder(new File(source.getLocation()));
       }
     }
   }
@@ -171,8 +168,15 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
     }
 
     VPXZDescriptorRepresentation descriptor = selectedItem.getBean();
-    ProgressDialog.createProgressDialog(new VPXZInstallationProgressModel(Messages.get("dialog.upload_and_install"), descriptor));
-    doReload(Optional.empty());
+    VPXZInstallationProgressModel model = new VPXZInstallationProgressModel(Messages.get("dialog.upload_and_install"), descriptor);
+    ProgressDialog.createProgressDialog(model);
+
+    VPXZInstallStatus status = model.getFinalStatus();
+    if (status == null || status.getState() == VPXZInstallStatus.State.FAILED || status.getState() == VPXZInstallStatus.State.IDLE) {
+      String message = status != null && status.getMessage() != null ? status.getMessage() : Messages.get("dialog.please_check_the_log_file_for_details");
+      WidgetFactory.showAlert(Studio.stage, Messages.get("vpxz.vpxz.installation_failed"), message);
+    }
+    refreshConnection();
   }
 
   @FXML
@@ -201,8 +205,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       return;
     }
 
-    String baseName = FilenameUtils.getBaseName(selectedItem.getBean().getFilename());
-    Optional<Table> installedTable = this.installedTables.getTables().stream().filter(t -> t.getName().equalsIgnoreCase(baseName)).findFirst();
+    Optional<Table> installedTable = findInstalledTable(selectedItem);
     if (installedTable.isEmpty()) {
       WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.no_installation_found_for_this_table"));
       return;
@@ -210,8 +213,13 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
 
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_the_table_from_your_device", selectedItem.getName()));
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      client.getVpxzService().deleteFromDevice(installedTable.get().getUuid());
-      doReload(Optional.empty());
+      String uuid = installedTable.get().getUuid();
+      JFXFuture.supplyAsync(() -> client.getVpxzService().deleteFromDevice(uuid)).thenAcceptLater(deleted -> {
+        if (!deleted) {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("vpxz.vpxz.delete_from_device_failed"));
+        }
+        refreshConnection();
+      });
     }
   }
 
@@ -257,8 +265,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
         client.getVpxzService().invalidateVPXZCache();
       }
 
-      VPXZSourceRepresentation vpxMobileSource = sourceCombo.getValue();
-      data = client.getVpxzService().getVPXZForSource(vpxMobileSource.getId());
+      data = selectedItem != null ? client.getVpxzService().getVPXZForSource(selectedItem.getId()) : new ArrayList<>();
       List<VPXZDescriptorRepresentation> filteredVpxz = filterFiles(data);
       return filteredVpxz;
     }).thenAcceptLater((filtered) -> {
@@ -300,7 +307,6 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
   public void initialize(URL url, ResourceBundle resourceBundle) {
     super.initialize("vpxz", "vpxz", new VPXZColumnSorter(this));
 
-    infoContainer.setStyle("-fx-background-color: " + WidgetFactory.ERROR_COLOR);
     labelCount.managedProperty().bindBidirectional(labelCount.visibleProperty());
 
     openFolderButton.setDisable(true);
@@ -336,27 +342,27 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       TableDetails tableDetails = value.getTableDetails();
       if (tableDetails != null) {
         Label name = new Label(tableDetails.getGameDisplayName());
-        name.getStyleClass().add("default-text");
+        name.getStyleClass().add("sm-text");
         vBox.getChildren().add(name);
 
         Label fileName = new Label(value.getFilename());
-        fileName.getStyleClass().add("default-text");
+        fileName.getStyleClass().add("sm-text");
         fileName.setStyle("-fx-font-size: 12px;");
         vBox.getChildren().add(fileName);
       }
       else {
         Label name = new Label(FilenameUtils.getBaseName(value.getFilename()));
-        name.getStyleClass().add("default-text");
+        name.getStyleClass().add("sm-text");
         vBox.getChildren().add(name);
       }
 
       Label size = new Label(FileUtils.readableFileSize(value.getSize()));
-      size.getStyleClass().add("default-text");
+      size.getStyleClass().add("sm-text");
       size.setStyle("-fx-font-size: 12px;");
       vBox.getChildren().add(size);
 
       Label created = new Label(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).format(value.getCreatedAt().atZone(ZoneId.systemDefault())));
-      created.getStyleClass().add("default-text");
+      created.getStyleClass().add("sm-text");
       created.setStyle("-fx-font-size: 12px;");
       vBox.getChildren().add(created);
       return vBox;
@@ -373,7 +379,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       if (value.getPackageInfo() != null) {
         VPXZFileInfo pov = value.getPackageInfo().getPov();
         if (pov != null) {
-          return WidgetFactory.createCheckboxIcon("#FFFFFF", pov.toString());
+          return WidgetFactory.createCheckboxIcon(ThemeColors.WHITE, pov.toString());
         }
       }
       return new Label("");
@@ -384,7 +390,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       if (value.getPackageInfo() != null) {
         VPXZFileInfo ini = value.getPackageInfo().getIni();
         if (ini != null) {
-          return WidgetFactory.createCheckboxIcon("#FFFFFF", ini.toString());
+          return WidgetFactory.createCheckboxIcon(ThemeColors.WHITE, ini.toString());
         }
       }
       return new Label("");
@@ -394,7 +400,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       if (value.getPackageInfo() != null) {
         VPXZFileInfo vbs = value.getPackageInfo().getVbs();
         if (vbs != null) {
-          return WidgetFactory.createCheckboxIcon("#FFFFFF", vbs.toString());
+          return WidgetFactory.createCheckboxIcon(ThemeColors.WHITE, vbs.toString());
         }
       }
       return new Label("");
@@ -404,7 +410,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       if (value.getPackageInfo() != null) {
         VPXZFileInfo res = value.getPackageInfo().getRes();
         if (res != null) {
-          return WidgetFactory.createCheckboxIcon("#FFFFFF", res.toString());
+          return WidgetFactory.createCheckboxIcon(ThemeColors.WHITE, res.toString());
         }
       }
       return new Label("");
@@ -414,7 +420,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       if (value.getPackageInfo() != null) {
         VPXZFileInfo rom = value.getPackageInfo().getRom();
         if (rom != null) {
-          return WidgetFactory.createCheckboxIcon("#FFFFFF", rom.toString());
+          return WidgetFactory.createCheckboxIcon(ThemeColors.WHITE, rom.toString());
         }
       }
       return new Label("");
@@ -425,26 +431,23 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
         return new Label("-");
       }
       Label label = new Label(FileUtils.readableFileSize(value.getSize()));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(createdAtColumn, (value, model) -> {
       Label label = new Label(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).format(value.getCreatedAt().atZone(ZoneId.systemDefault())));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
 
     tableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
     tableView.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
-      VPXZSourceRepresentation vpxzSource = sourceCombo.getValue();
-
       installBtn.setDisable(newSelection == null);
       deleteDeviceBtn.setDisable(newSelection == null || !isInstalled(newSelection));
-      deleteBtn.setDisable(!vpxzSource.getType().equals(VPXZSourceType.Folder.name()) || newSelection == null);
-      addVpxzButton.setDisable(!vpxzSource.getType().equals(VPXZSourceType.Folder.name()));
-      downloadBtn.setDisable(!vpxzSource.getType().equals(VPXZSourceType.Folder.name()) || tableView.getSelectionModel().getSelectedItems().size() == 0);
+      deleteBtn.setDisable(newSelection == null);
+      downloadBtn.setDisable(tableView.getSelectionModel().getSelectedItems().isEmpty());
       openFolderButton.setDisable(newSelection == null);
 
 
@@ -453,19 +456,8 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       }
     });
 
-    tableView.setRowFactory(tv -> {
-      TableRow<VPXZModel> row = new TableRow<>();
-      row.setOnMouseClicked(event -> {
-        if (event.getClickCount() == 2 && (!row.isEmpty())) {
-//          onRestore();
-        }
-      });
-      return row;
-    });
-
     sourceComboChangeListener = (observable, oldValue, newValue) -> {
-      addVpxzButton.setDisable(!newValue.getType().equals(VPXZSourceType.Folder.name()));
-      downloadBtn.setDisable(!newValue.getType().equals(VPXZSourceType.Folder.name()));
+      addVpxzButton.setDisable(newValue == null);
 
       VPXZModel selectedItem = tableView.getSelectionModel().getSelectedItem();
       tableView.getSelectionModel().clearSelection();
@@ -482,16 +474,18 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
   }
 
   private boolean isInstalled(@Nullable VPXZModel model) {
-    if (model == null) {
-      return false;
-    }
+    return findInstalledTable(model).isPresent();
+  }
 
-    String baseName = FilenameUtils.getBaseName(model.getBean().getFilename());
-    if (this.installedTables != null) {
-      Optional<Table> installedTable = this.installedTables.getTables().stream().filter(t -> t.getName().equalsIgnoreCase(baseName)).findFirst();
-      return installedTable.isPresent();
+  /**
+   * A .vpxz file is installed into a folder named like the file, see {@link Tables#findByVpxzFilename(String)}.
+   */
+  private Optional<Table> findInstalledTable(@Nullable VPXZModel model) {
+    Tables tables = this.installedTables;
+    if (model == null || tables == null) {
+      return Optional.empty();
     }
-    return false;
+    return tables.findByVpxzFilename(model.getBean().getFilename());
   }
 
   public void refreshConnection() {
@@ -501,25 +495,30 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
     }
 
     JFXFuture.supplyAsync(() -> {
-      return client.getVpxzService().ping();
-    }).thenAcceptLater(version -> {
+      Version version = client.getVpxzService().ping();
+      Tables tables = version != null ? client.getVpxzService().getTables() : null;
+      return new DeviceState(version, tables);
+    }).thenAcceptLater(state -> {
+      Version version = state.version();
       if (version == null) {
         connectionVersionLabel.setText("-");
-        connectionStatusLabel.setText("-");
-        infoContainer.setStyle("-fx-background-color: " + WidgetFactory.ERROR_COLOR);
+        connectionStatusLabel.setText(Messages.get("vpxz.vpxz.not_connected"));
+        connectionStatusLabel.getStyleClass().setAll("label", "sm-pill", "sm-pill-error");
       }
       else {
         connectionVersionLabel.setText(version.getVersion());
         connectionStatusLabel.setText(Messages.get("vpxz.vpxz.connected"));
-        infoContainer.setStyle("-fx-background-color: " + WidgetFactory.OK_DARK_COLOR);
+        connectionStatusLabel.getStyleClass().setAll("label", "sm-pill", "sm-pill-ok");
       }
 
-      if (version != null) {
-        Tables tables = client.getVpxzService().getTables();
-        this.installedTables = tables;
-        tableView.refresh();
-      }
+      this.installedTables = state.tables();
+      tableView.refresh();
+      VPXZModel selection = tableView.getSelectionModel().getSelectedItem();
+      deleteDeviceBtn.setDisable(selection == null || !isInstalled(selection));
     });
+  }
+
+  private record DeviceState(@Nullable Version version, @Nullable Tables tables) {
   }
 
   @Override
@@ -559,6 +558,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
       NavigationController.setBreadCrumb(Arrays.asList(TAB_NAME, descriptorRepresentation.getFilename()));
     }
     tablesController.getVpxzSidebarController().setVPXZDescriptor(newSelection);
+    tablesController.setSidebarTitle(tablesController.getVpxzSidebarController(), newSelection.map(VPXZDescriptorRepresentation::getFilename).orElse(null));
   }
 
   private List<VPXZDescriptorRepresentation> filterFiles(List<VPXZDescriptorRepresentation> descriptors) {
@@ -575,7 +575,10 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
           continue;
         }
 
-        if (filename.contains(filterValue.toLowerCase())) {
+        String term = filterValue.toLowerCase();
+        TableDetails tableDetails = descriptor.getTableDetails();
+        String displayName = tableDetails != null && tableDetails.getGameDisplayName() != null ? tableDetails.getGameDisplayName().toLowerCase() : "";
+        if (filename.contains(term) || displayName.contains(term)) {
           filtered.add(descriptor);
         }
       }
@@ -588,7 +591,7 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
     JobType jobType = event.getJobType();
     if (jobType.equals(JobType.VPXZ_EXPORT)) {
       Platform.runLater(() -> {
-        onReload();
+        doReload(Optional.empty());
       });
     }
   }
@@ -602,9 +605,17 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
 
   private void refreshRepositoryCombo() {
     sourceCombo.valueProperty().removeListener(sourceComboChangeListener);
-    List<VPXZSourceRepresentation> repositories = new ArrayList<>(client.getVpxzService().getVPXZSources());
+    VPXZSourceRepresentation selected = sourceCombo.getValue();
+    List<VPXZSourceRepresentation> repositories = client.getVpxzService().getVPXZSources().stream().filter(VPXZSourceRepresentation::isEnabled).collect(Collectors.toList());
     sourceCombo.setItems(FXCollections.observableList(repositories));
-    sourceCombo.getSelectionModel().select(0);
+    Optional<VPXZSourceRepresentation> previous = selected != null ? repositories.stream().filter(r -> r.getId() == selected.getId()).findFirst() : Optional.empty();
+    if (previous.isPresent()) {
+      sourceCombo.getSelectionModel().select(previous.get());
+    }
+    else {
+      sourceCombo.getSelectionModel().select(0);
+    }
+    addVpxzButton.setDisable(sourceCombo.getValue() == null);
     sourceCombo.valueProperty().addListener(sourceComboChangeListener);
   }
 
@@ -639,5 +650,12 @@ public class VPXZController extends BaseTableController<VPXZDescriptorRepresenta
   @Override
   protected VPXZModel toModel(VPXZDescriptorRepresentation VPXZDescriptorRepresentation) {
     return new VPXZModel(VPXZDescriptorRepresentation);
+  }
+
+  /**
+   * The first toolbar row, the TablesController appends the view actions (preferences, show details panel) to it.
+   */
+  public ObservableList<Node> getToolbarItems() {
+    return toolbar.getItems();
   }
 }

@@ -16,62 +16,62 @@
 <StackPane fx:id="stack" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.TabDOFLinxController">
     <BorderPane>
         <top>
-            <ToolBar BorderPane.alignment="CENTER">
+            <ToolBar BorderPane.alignment="CENTER" styleClass="sm-actionbar, sm-actionbar-flush">
             <items>
-               <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="folder-component" text="%components.b2s.open_folder" textFill="WHITE">
+               <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="sm-button, folder-component, c-text-white" text="%components.b2s.open_folder">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2f-folder-open" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                   </graphic>
                   <tooltip>
                      <Tooltip text="%components.dof.open_serum_installation_folder" />
                   </tooltip>
                </Button>
-               <Button fx:id="configBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onConfigTool" styleClass="external-component" text="%components.doflinx.doflinxconfig" textFill="WHITE">
+               <Button fx:id="configBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onConfigTool" styleClass="sm-button, external-component, c-text-white" text="%components.doflinx.doflinxconfig">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2o-open-in-new" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
                   </graphic>
                   <tooltip>
                      <Tooltip text="%components.dof.open_serum_installation_folder" />
                   </tooltip>
                </Button>
                <Separator fx:id="folderSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
-               <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" text="%competitions.competitions.reload">
+               <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" text="%competitions.competitions.reload" styleClass="sm-button">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2r-reload" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
                   </graphic>
                </Button>
-               <Button fx:id="restartBtn" mnemonicParsing="false" onAction="#onRestart" text="%components.doflinx.re_start_doflinx">
+               <Button fx:id="restartBtn" mnemonicParsing="false" onAction="#onRestart" text="%components.doflinx.re_start_doflinx" styleClass="sm-button">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2r-restart" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-restart" iconSize="18" />
                   </graphic>
                </Button>
-               <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" text="%components.doflinx.stop_doflinx" textFill="WHITE">
+               <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" text="%components.doflinx.stop_doflinx" styleClass="sm-button, c-text-white">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2s-skull-crossbones-outline" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2s-skull-crossbones-outline" iconSize="18" />
                   </graphic>
                </Button>
                <Separator layoutX="270.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
-               <Button fx:id="iniBtn" mnemonicParsing="false" onAction="#onIni" styleClass="text-button" text="%components.doflinx.doflinx_ini" textFill="WHITE">
+               <Button fx:id="iniBtn" mnemonicParsing="false" onAction="#onIni" styleClass="sm-button, link-component, c-text-white" text="%components.doflinx.doflinx_ini">
                   <font>
                      <Font size="14.0" />
                   </font>
                   <graphic>
-                     <FontIcon iconColor="WHITE" iconLiteral="mdi2c-card-text-outline" iconSize="18" />
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-card-text-outline" iconSize="18" />
                   </graphic>
                   <tooltip>
                      <Tooltip text="%components.doflinx.open_vpmalias_txt_file" />
@@ -81,29 +81,16 @@
             </ToolBar>
         </top>
         <center>
-         <ScrollPane fitToWidth="true" BorderPane.alignment="CENTER">
-            <content>
-                  <VBox styleClass="subpanel-tabbed">
-                      <children>
-                          <VBox fx:id="componentSummaryPane" />
-                          <VBox fx:id="componentCustomValues" layoutX="10.0" layoutY="10.0" />
-                          <BorderPane fx:id="componentInstallerPane" />
-
-                     <VBox layoutX="24.0" layoutY="22.0" styleClass="info-container">
-                        <children>
-                           <Label styleClass="default-text" text="%components.dof.the_installer_will_extract_the_latest_update_into" />
-                        </children>
-                        <padding>
-                           <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                        </padding>
-                        <VBox.margin>
-                           <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                        </VBox.margin>
-                     </VBox>
-                      </children>
-                  </VBox>
-            </content>
-         </ScrollPane>
+           <BorderPane fx:id="componentInstallerPane" BorderPane.alignment="CENTER" />
         </center>
     </BorderPane>
+    <fx:define>
+        <!-- moved into the split view by AbstractComponentTab -->
+        <VBox fx:id="componentCustomValues" />
+        <VBox fx:id="componentHint">
+            <children>
+                <Label text="%components.dof.the_installer_will_extract_the_latest_update_into" />
+            </children>
+        </VBox>
+    </fx:define>
 </StackPane>

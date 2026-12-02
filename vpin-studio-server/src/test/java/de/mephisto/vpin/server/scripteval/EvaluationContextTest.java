@@ -99,7 +99,8 @@ public class EvaluationContextTest {
     evalctxt.setVarExpression("a", "b + b");
 
     // b = 4 ; c = 3
-    evalctxt.setVarExpression("b", "1 + (c=3)");
+    evalctxt.setVarExpression("b", "1 + c");
+    evalctxt.setVarExpression("c", "3");
 
     assertEquals(15, res[0].intValue());
     assertFalse(evalctxt.hasUndefinedVar());
@@ -108,9 +109,11 @@ public class EvaluationContextTest {
   @Test
   public void testEvaluateLazy() {
     EvaluationContext evalctxt = new EvaluationContext();
-    BigDecimal[] res = { null };
-    evalctxt.onEvaluateNumber("(5 + (a = b)) * (b=3)", l -> res[0] = l);
-    assertEquals(24, res[0].intValue());
+    List<?>[] res = { null };
+    // Const a = 5 + b, b = 3
+    evalctxt.onEvaluateList("TO_ARRAY(a = 5 + b, b = 3)", l -> res[0] = l);
+    assertEquals(8, ((BigDecimal) res[0].getFirst()).intValue());
+    assertEquals(8, evalctxt.<BigDecimal>getVarValue("a").intValue());
   }
 
 

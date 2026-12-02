@@ -1,6 +1,10 @@
 package de.mephisto.vpin.ui;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.fx.ConfirmationResult;
+import de.mephisto.vpin.commons.utils.LogFolderMigration;
+import de.mephisto.vpin.commons.utils.runtime.RuntimeUpdater;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.apng.ApngImageLoaderFactory;
 import de.mephisto.vpin.commons.utils.*;
@@ -29,8 +33,10 @@ import de.mephisto.vpin.ui.launcher.LauncherController;
 import de.mephisto.vpin.ui.tables.ClearCacheProgressModel;
 import de.mephisto.vpin.ui.tables.TableReloadProgressModel;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
+import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FileMonitoringService;
 import de.mephisto.vpin.ui.util.ProgressDialog;
+import de.mephisto.vpin.ui.util.WindowsFileAssociations;
 import javafx.application.Application;
 import javafx.application.HostServices;
 import javafx.application.Platform;
@@ -42,7 +48,11 @@ import javafx.scene.Scene;
 import javafx.scene.control.ButtonType;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Screen;
@@ -75,6 +85,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Studio extends Application {
+  static {
+    // before the Logger field: logback must not have opened the log files yet, macOS logs into OSLOG_PATH
+    if (System.getProperty("OSLOG_PATH") == null) {
+      LogFolderMigration.migrate("vpin-studio-ui");
+    }
+  }
+
   private final static Logger LOG = LoggerFactory.getLogger(Studio.class);
   private static final String MACOS_APP_NAME = "vpin-studio.app";
 
@@ -96,10 +113,14 @@ public class Studio extends Application {
   public static HostServices hostServices;
 
   private static ServerSocket ss;
+  private static final double SPLASH_CORNER_RADIUS = 6;
   private static Stage splash;
   private static SplashScreenController splashController;
 
   public static void main(String[] args) {
+    if (!LogFolderMigration.getMoved().isEmpty()) {
+      LOG.info("Moved old log files into {}: {}", SystemInfo.LOGS, LogFolderMigration.getMoved());
+    }
     launch(args);
   }
 
@@ -120,6 +141,12 @@ public class Studio extends Application {
 
     // Set OS-specific system properties (e.g. MAC_WRITE_PATH) BEFORE anything that might rely on them, such as logging
     runOperatingSystemChecks();
+
+    // the client only updates its own runtime if it does not share it with the server, see RuntimeUpdater
+    RuntimeUpdater.markAsClient();
+    Thread runtimeCleanup = new Thread(RuntimeUpdater::cleanup, "Runtime Cleanup");
+    runtimeCleanup.setDaemon(true);
+    runtimeCleanup.start();
 
     // Initialize i18n locale from local settings BEFORE any UI or FXMLLoader usage
     if (StringUtils.isBlank(LocalUISettings.getString(LocalUISettings.LANGUAGE))) {
@@ -304,8 +331,8 @@ public class Studio extends Application {
       }
       stage.setScene(scene);
       stage.initStyle(StageStyle.TRANSPARENT);
-      stage.setX((screenBounds.getWidth() / 2) - (800 / 2));
-      stage.setY((screenBounds.getHeight() / 2) - (400 / 2));
+      stage.setX((screenBounds.getWidth() / 2) - (880 / 2));
+      stage.setY((screenBounds.getHeight() / 2) - (520 / 2));
 
       LauncherController controller = loader.getController();
       controller.setStage(stage);
@@ -516,7 +543,14 @@ public class Studio extends Application {
       }
     }
 
-    Scene scene = new Scene(root, imgWidth, imgHeight, Paint.valueOf("#212529")); // Set solid background color
+    // rounded corners: transparent scene, root clipped to a rounded rectangle
+    Rectangle clip = new Rectangle(imgWidth, imgHeight);
+    clip.setArcWidth(SPLASH_CORNER_RADIUS * 2);
+    clip.setArcHeight(SPLASH_CORNER_RADIUS * 2);
+    root.setClip(clip);
+    root.setBackground(new Background(new BackgroundFill(Paint.valueOf(ThemeColors.CARD_BACKGROUND), new CornerRadii(SPLASH_CORNER_RADIUS), null)));
+
+    Scene scene = new Scene(root, imgWidth, imgHeight, Color.TRANSPARENT);
     Rectangle2D screenBounds = Screen.getPrimary().getBounds();
 
     Stage stage = new Stage(StageStyle.TRANSPARENT);
@@ -643,61 +677,113 @@ public class Studio extends Application {
   }
 
 
+  /**
+   * Opens a table file (.ini, .res, .pov, VR .ini) of the server with the external editor, saving it there pushes the
+   * changes back to the server.
+   */
   public static boolean editGameFile(@NonNull GameRepresentation game, @NonNull String filePath) throws Exception {
-    FileMonitoringService.getInstance().setPaused(true);
-
-    TextEditorFile textEditorFile = new TextEditorFile(String.valueOf(TextEditorFileTypes.LOCAL_GAME_FILE));
+    TextEditorFile textEditorFile = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
     textEditorFile.setFileId(String.valueOf(game.getId()));
     textEditorFile.setPath(filePath);
-    TextEditorFile loadedMonitoredFile = client.getTextEditorService().getText(textEditorFile);
-    FileMonitoringService.getInstance().monitor(textEditorFile);
-
-    String fileName = FilenameUtils.getBaseName(game.getGameFileName());
-
-    String content = loadedMonitoredFile.getContent();
-    File tempFile = new File(FileMonitoringService.getInstance().getMonitoringFolder(), fileName + "[" + game.getId() + "].txt");
-    if (tempFile.exists() && !tempFile.delete()) {
-      LOG.error("Failed to delete {}", tempFile.getAbsolutePath());
+    TextEditorFile loaded = client.getTextEditorService().getText(textEditorFile);
+    String fileName = FilenameUtils.getName(filePath.replace('\\', '/'));
+    if (FileMonitoringService.getInstance().openExternal(loaded, game.getId(), fileName) == null) {
+      LOG.info("No external editor could be started for {}, using the Studio editor", fileName);
+      if (Dialogs.openTextEditor(textEditorFile, fileName)) {
+        EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+      }
     }
-
-    Files.write(tempFile.toPath(), content.getBytes());
-    FileMonitoringService.getInstance().setPaused(false);
-    return edit(tempFile);
+    return true;
   }
 
+  /**
+   * File types whose default action ("open") runs them instead of opening them in an editor.
+   */
+  private static final Set<String> SCRIPT_EXTENSIONS = Set.of("vbs", "vbe", "js", "jse", "wsf", "wsh", "bat", "cmd", "ps1", "hta", "exe", "com", "lnk");
+  /**
+   * Text file types that are associated with a text editor on Windows.
+   */
+  private static final Set<String> TEXT_EXTENSIONS = Set.of("txt", "ini", "cfg", "log", "xml", "json", "md", "csv", "properties");
+
+  /**
+   * Opens the file with the text editor of the OS.
+   * On Windows text files and scripts whose type is associated with an editor (e.g. .vbs → VS Code) are opened with
+   * that program. Scripts that would be executed and files without a text association are opened with their "edit"
+   * verb, Notepad as fallback.
+   *
+   * @return true if an editor was started
+   */
   public static boolean edit(@Nullable File file) {
-    if (file != null && file.exists()) {
-      String osName = System.getProperty("os.name");
-      if (osName.contains("Windows")) {
-//        Studio.hostServices.showDocument(file.getAbsolutePath());
+    return edit(file, true);
+  }
+
+  /**
+   * @param showErrors false if the caller handles a failed start itself (e.g. with the Studio editor as fallback)
+   * @return true if an editor was started
+   */
+  public static boolean edit(@Nullable File file, boolean showErrors) {
+    if (file == null || !file.exists()) {
+      return false;
+    }
+    String osName = System.getProperty("os.name");
+    if (osName.contains("Windows")) {
+      String extension = FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT);
+      boolean openWithAssociation = SCRIPT_EXTENSIONS.contains(extension)
+          ? WindowsFileAssociations.isOpenedByProgram(extension)
+          : TEXT_EXTENSIONS.contains(extension);
+      if (openWithAssociation) {
         try {
           new ProcessBuilder("cmd", "/c", "start", "", file.getAbsolutePath()).start();
+          return true;
         }
         catch (IOException e) {
           LOG.error("Open failed: {}", e.getMessage());
         }
       }
-      else if (osName.toLowerCase().contains("mac")) {
-        try {
-          Runtime.getRuntime().exec(new String[]{"/usr/bin/open", "-t", file.getAbsolutePath()});
+      try {
+        Desktop desktop = Desktop.isDesktopSupported() ? Desktop.getDesktop() : null;
+        if (desktop != null && desktop.isSupported(Desktop.Action.EDIT)) {
+          desktop.edit(file);
+          return true;
         }
-        catch (IOException e) {
-          LOG.error("Error opening browser: " + e.getMessage(), e);
+      }
+      catch (Exception e) {
+        LOG.info("No edit action registered for {}, using Notepad: {}", file.getName(), e.getMessage());
+      }
+      try {
+        new ProcessBuilder("notepad.exe", file.getAbsolutePath()).start();
+        return true;
+      }
+      catch (IOException e) {
+        LOG.error("Starting Notepad failed: {}", e.getMessage());
+      }
+    }
+    else if (osName.toLowerCase().contains("mac")) {
+      try {
+        Runtime.getRuntime().exec(new String[]{"/usr/bin/open", "-t", file.getAbsolutePath()});
+        return true;
+      }
+      catch (IOException e) {
+        LOG.error("Error opening editor: " + e.getMessage(), e);
+        if (showErrors) {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.error_opening_browser", e.getMessage()));
         }
       }
-      else if (osName.toLowerCase().contains("nux")) {
-        try {
-          Runtime.getRuntime().exec(new String[]{"xdg-open", file.getAbsolutePath()});
-        }
-        catch (IOException e) {
-          LOG.error("Error opening browser: " + e.getMessage(), e);
+    }
+    else if (osName.toLowerCase().contains("nux")) {
+      try {
+        Runtime.getRuntime().exec(new String[]{"xdg-open", file.getAbsolutePath()});
+        return true;
+      }
+      catch (IOException e) {
+        LOG.error("Error opening editor: " + e.getMessage(), e);
+        if (showErrors) {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.error_opening_browser", e.getMessage()));
         }
       }
-      else {
-        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_determine_operating_system_for_name", String.valueOf(osName)));
-      }
+    }
+    else if (showErrors) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_determine_operating_system_for_name", String.valueOf(osName)));
     }
     return false;
   }

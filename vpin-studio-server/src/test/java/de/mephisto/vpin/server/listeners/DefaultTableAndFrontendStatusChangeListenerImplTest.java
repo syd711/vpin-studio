@@ -1,7 +1,5 @@
 package de.mephisto.vpin.server.listeners;
 
-import de.mephisto.vpin.restclient.PreferenceNames;
-import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.server.discord.DiscordService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
@@ -46,35 +44,12 @@ public class DefaultTableAndFrontendStatusChangeListenerImplTest {
   private DefaultTableAndFrontendStatusChangeListenerImpl listener;
 
   @Test
-  void afterPropertiesSet_registersListenersAndLoadsSettings() throws Exception {
-    NotificationSettings settings = new NotificationSettings();
-    when(preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class))
-        .thenReturn(settings);
-
+  void afterPropertiesSet_registersListeners() throws Exception {
     listener.afterPropertiesSet();
 
     verify(frontendStatusService).addTableStatusChangeListener(listener);
     verify(frontendStatusService).addFrontendStatusChangeListener(listener);
-    verify(preferencesService).addChangeListener(listener);
-    verify(preferencesService).getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-  }
-
-  @Test
-  void preferenceChanged_updatesNotificationSettings() throws Exception {
-    NotificationSettings settings = new NotificationSettings();
-    when(preferencesService.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class))
-        .thenReturn(settings);
-
-    listener.preferenceChanged(PreferenceNames.NOTIFICATION_SETTINGS, null, null);
-
-    verify(preferencesService).getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-  }
-
-  @Test
-  void preferenceChanged_ignoresOtherPropertyNames() throws Exception {
-    listener.preferenceChanged("some.other.key", null, null);
-
-    verify(preferencesService, never()).getJsonPreference(eq(PreferenceNames.NOTIFICATION_SETTINGS), any());
+    verifyNoInteractions(preferencesService);
   }
 
   @Test

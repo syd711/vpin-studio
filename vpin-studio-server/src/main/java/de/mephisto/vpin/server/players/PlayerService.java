@@ -117,16 +117,50 @@ public class PlayerService {
     return null;
   }
 
+  /**
+   * Checks the rules that only apply to edits sent by a client: changed initials must not be used by another
+   * built-in player and there must not be more than one administrative player.
+   * The player must be a detached object (e.g. a request body), not the managed entity of the same player.
+   *
+   * @return null if the player can be saved, otherwise the reason why not
+   */
+  @Nullable
+  public String validate(@NonNull Player player) {
+    Player existing = isExisting(player) ? getBuildInPlayer(player.getId()) : null;
+    String initials = normalizeInitials(player.getInitials());
+    // only changes are checked, so existing duplicates do not block unrelated edits
+    boolean initialsChanged = existing == null || !StringUtils.equalsIgnoreCase(initials, existing.getInitials());
+    boolean adminGranted = player.isAdministrative() && (existing == null || !existing.isAdministrative());
+
+    for (Player other : getBuildInPlayers()) {
+      if (Objects.equals(other.getId(), player.getId())) {
+        continue;
+      }
+      if (initialsChanged && initials != null && initials.equalsIgnoreCase(other.getInitials())) {
+        return "The initials " + initials + " are already used by " + other.getName() + ".";
+      }
+      if (adminGranted && other.isAdministrative()) {
+        return other.getName() + " is already the default player.";
+      }
+    }
+    return null;
+  }
+
   public Player save(Player player) {
     Player model = new Player();
-    boolean existingPlayer = player.getId() != null && player.getId() > 0;
+    boolean existingPlayer = isExisting(player);
     if (existingPlayer) {
-      model = playerRepository.findById(player.getId()).get();
+      model = playerRepository.findById(player.getId())
+          .orElseThrow(() -> new NoSuchElementException("No player found for id " + player.getId()));
     }
 
+    Asset replacedAvatar = null;
     if (player.getAvatar() != null) {
       Optional<Asset> asset = assetRepository.findByUuid(player.getAvatar().getUuid());
       if (asset.isPresent()) {
+        if (model.getAvatar() != null && !Objects.equals(model.getAvatar().getId(), asset.get().getId())) {
+          replacedAvatar = model.getAvatar();
+        }
         model.setAvatar(asset.get());
       }
     }
@@ -134,20 +168,36 @@ public class PlayerService {
     model.setDomain(player.getDomain());
     model.setName(player.getName());
     model.setCompetitionName(player.getCompetitionName());
-    model.setInitials(player.getInitials());
+    model.setInitials(normalizeInitials(player.getInitials()));
     model.setAdministrative(player.isAdministrative());
+    model.setAchievementsEnabled(player.isAchievementsEnabled());
     model.setManiaAccountUuid(player.getManiaAccountUuid());
 
     Player updated = playerRepository.saveAndFlush(model);
     LOG.info("Saved {}", updated);
 
+    if (replacedAvatar != null) {
+      assetRepository.delete(replacedAvatar);
+      LOG.info("Deleted replaced avatar asset {}", replacedAvatar);
+    }
+
     if (existingPlayer) {
-      notifyPlayerUpdated(player);
+      notifyPlayerUpdated(updated);
     }
     else {
-      notifyPlayerCreated(player);
+      notifyPlayerCreated(updated);
     }
     return updated;
+  }
+
+  private static boolean isExisting(@NonNull Player player) {
+    return player.getId() != null && player.getId() > 0;
+  }
+
+  @Nullable
+  private static String normalizeInitials(@Nullable String initials) {
+    String trimmed = StringUtils.trimToNull(initials);
+    return trimmed != null ? trimmed.toUpperCase(Locale.ROOT) : null;
   }
 
   public void delete(long id) {

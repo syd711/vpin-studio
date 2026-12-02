@@ -210,7 +210,7 @@ public class CabMonitorController implements Initializable, DialogController {
       CustomMenuItem item = new CustomMenuItem();
       CheckBox checkBox = new CheckBox();
       checkBox.setText(recordingScreen.getName());
-      checkBox.getStyleClass().add("default-text");
+      checkBox.getStyleClass().add("sm-text");
       checkBox.setStyle("-fx-font-size: 14px;-fx-padding: 0 6 0 6;");
       checkBox.setPrefHeight(30);
       checkBox.setSelected(!settings.getDisabledScreens().contains(screen));

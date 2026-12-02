@@ -1,16 +1,16 @@
 package de.mephisto.vpin.commons.fx.notifications;
 
-import de.mephisto.vpin.commons.fx.ServerFX;
-import de.mephisto.vpin.restclient.PreferenceNames;
-import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
+import javafx.scene.Node;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,8 +69,34 @@ public class NotificationController implements Initializable {
     }
   }
 
-  public void setNotification(Notification notification) {
-    if (notification.getImage() != null) {
+  /**
+   * Snapshots the optional notification graphic (e.g. a badge medal), must run on the FX thread.
+   */
+  private static Image renderGraphic(Notification notification) {
+    if (notification.getGraphic() == null) {
+      return null;
+    }
+    try {
+      Node node = notification.getGraphic().get();
+      if (node == null) {
+        return null;
+      }
+      SnapshotParameters parameters = new SnapshotParameters();
+      parameters.setFill(Color.TRANSPARENT);
+      return node.snapshot(parameters, null);
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to render notification graphic: {}", e.getMessage());
+      return null;
+    }
+  }
+
+  public void setNotification(Notification notification, MonitorInfo screen) {
+    Image graphicImage = renderGraphic(notification);
+    if (graphicImage != null) {
+      logoImageView.setImage(graphicImage);
+    }
+    else if (notification.getImage() != null) {
       logoImageView.setImage(notification.getImage());
     }
     else {
@@ -96,14 +122,6 @@ public class NotificationController implements Initializable {
     }
     else {
       title3.setText("");
-    }
-
-    NotificationSettings notificationSettings = ServerFX.client.getJsonPreference(PreferenceNames.NOTIFICATION_SETTINGS, NotificationSettings.class);
-    MonitorInfo screen = ServerFX.client.getSystemService().getScreenInfo(notificationSettings.getNotificationsScreenId());
-
-    if (screen == null) {
-      LOG.warn("The screen configured in notification settings does not exist, please adjust your settings... Took primary screen instead !");
-      screen = ServerFX.client.getSystemService().getScreenInfo(-1);
     }
 
     int padding = 0;

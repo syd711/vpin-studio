@@ -1,6 +1,5 @@
 package de.mephisto.vpin.ui.tables.alx;
 
-import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -14,9 +13,10 @@ import de.mephisto.vpin.ui.*;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.tables.TablesController;
+import javafx.collections.ObservableList;
+import javafx.scene.control.ToolBar;
+import javafx.scene.Node;
 import javafx.application.Platform;
-import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -33,18 +33,20 @@ import org.slf4j.LoggerFactory;
 import java.net.URL;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.client;
-import static de.mephisto.vpin.ui.Studio.stage;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class AlxController implements Initializable, StudioFXController, StudioEventListener, PreferenceChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(AlxController.class);
-  private final Debouncer debouncer = new Debouncer();
-  public static final int DEBOUNCE_MS = 200;
+
+  @FXML
+  private ToolBar toolbar;
 
   @FXML
   private StackPane loaderStack;
@@ -93,6 +95,16 @@ public class AlxController implements Initializable, StudioFXController, StudioE
 
   private WaitOverlay waitOverlay;
 
+  /**
+   * set while the emulator combo is filled, so that the selection changes do not trigger a reload each
+   */
+  private boolean updatingEmulators = false;
+
+  /**
+   * incremented on every reload, a response of an outdated reload is dropped
+   */
+  private int loadCounter = 0;
+
   // Add a public no-args constructor
   public AlxController() {
   }
@@ -104,8 +116,8 @@ public class AlxController implements Initializable, StudioFXController, StudioE
 
   @FXML
   private void onDelete() {
+    // the deletion sends an ALX update event that reloads the data
     AlxDialogs.openDeleteAlxDialog();
-    refreshAlxData();
   }
 
   private void refreshEmulators() {
@@ -117,9 +129,20 @@ public class AlxController implements Initializable, StudioFXController, StudioE
     allTables.setName(Messages.get("tables.alx.alx_delete.all_tables"));
     filtered.addFirst(allTables);
 
-    // mind settings combo will also trigger refreshAlxData()
-    this.emulatorCombo.setItems(FXCollections.observableList(filtered));
-    this.emulatorCombo.getSelectionModel().select(0);
+    // keep the selected emulator if it is still available
+    GameEmulatorRepresentation selected = emulatorCombo.getValue();
+    int selectedId = selected != null ? selected.getId() : -1;
+    GameEmulatorRepresentation newSelection = filtered.stream().filter(e -> e.getId() == selectedId).findFirst().orElse(allTables);
+
+    updatingEmulators = true;
+    try {
+      this.emulatorCombo.setItems(FXCollections.observableList(filtered));
+      this.emulatorCombo.setValue(newSelection);
+    }
+    finally {
+      updatingEmulators = false;
+    }
+    refreshAlxData();
   }
 
   public void setTablesController(TablesController tablesController) {
@@ -133,23 +156,14 @@ public class AlxController implements Initializable, StudioFXController, StudioE
 
     this.waitOverlay = new WaitOverlay(loaderStack, Messages.get("tables.alx.alx.loading_statistics"));
 
-    this.emulatorCombo.valueProperty().addListener((observable, oldValue, newValue) -> refreshAlxData());
+    this.emulatorCombo.valueProperty().addListener((observable, oldValue, newValue) -> {
+      if (!updatingEmulators) {
+        refreshAlxData();
+      }
+    });
 
     client.getPreferenceService().addListener(this);
     NavigationController.setBreadCrumb(List.of(Messages.get("navigation.analytics")));
-
-    Studio.stage.widthProperty().addListener(new ChangeListener<Number>() {
-      @Override
-      public void changed(ObservableValue<? extends Number> observable, Number oldValue, Number newValue) {
-        if (tablesController != null && tablesController.isTabStatisticsSelected()) {
-          debouncer.debounce("prefWidth", () -> {
-            Platform.runLater(() -> {
-              refreshAlxData();
-            });
-          }, DEBOUNCE_MS);
-        }
-      }
-    });
 
     EventManager.getInstance().addListener(this);
   }
@@ -166,28 +180,21 @@ public class AlxController implements Initializable, StudioFXController, StudioE
       LastPlayedWidget.getChildren().clear();
 
 
-      double v = AlxFactory.calculateColumnWidth(Studio.stage);
-      col1.setPrefWidth(v);
-      col2.setPrefWidth(v);
-      col3.setPrefWidth(v);
-      col4.setPrefWidth(v);
-
       reloadBtn.setDisable(true);
       deleteBtn.setDisable(true);
 
+      // read on the FX thread, -1 = all tables
+      GameEmulatorRepresentation value = this.emulatorCombo.getValue();
+      int emulatorId = value != null ? value.getId() : -1;
+      int loadId = ++loadCounter;
+
       JFXFuture.supplyAsync(() -> {
             AlxSummary alxSummary = client.getAlxService().getAlxSummary();
-            List<TableAlxEntry> entries = alxSummary.getEntries();
-
-            GameEmulatorRepresentation value = this.emulatorCombo.getValue();
-            if (value == null) {
-              entries.clear();
-            }
-            else if (value.getId() != -1) {
+            if (emulatorId != -1) {
+              Set<Integer> gameIds = new HashSet<>(client.getGameService().getGameIdsCached(emulatorId));
               List<TableAlxEntry> filtered = new ArrayList<>();
-              List<Integer> collect = client.getGameService().getGameIdsCached(value.getId());
-              for (TableAlxEntry entry : entries) {
-                if (collect.contains(entry.getGameId())) {
+              for (TableAlxEntry entry : alxSummary.getEntries()) {
+                if (gameIds.contains(entry.getGameId())) {
                   filtered.add(entry);
                 }
               }
@@ -201,8 +208,10 @@ public class AlxController implements Initializable, StudioFXController, StudioE
             return new AlxSummary();
           })
           .thenAcceptLater(alxSummary -> {
-            refreshAlxData(alxSummary);
-            waitOverlay.hide();
+            if (loadId == loadCounter) {
+              refreshAlxData(alxSummary);
+              waitOverlay.hide();
+            }
           });
     }
     catch (Exception e) {
@@ -216,12 +225,6 @@ public class AlxController implements Initializable, StudioFXController, StudioE
     deleteBtn.setDisable(false);
 
     try {
-      double v = AlxFactory.calculateColumnWidth(stage);
-      col1.setPrefWidth(v);
-      col2.setPrefWidth(v);
-      col3.setPrefWidth(v);
-      col4.setPrefWidth(v);
-
       List<TableAlxEntry> entries = alxSummary.getEntries();
 
       AlxFactory.createMostPlayed(Studio.stage, mostPlayedWidget, entries);
@@ -248,9 +251,8 @@ public class AlxController implements Initializable, StudioFXController, StudioE
   @Override
   public void onViewActivated(NavigationOptions options) {
     NavigationController.setBreadCrumb(List.of(Messages.get("navigation.table_statistics")));
+    // reloads the ALX data
     refreshEmulators();
-    // OLE don't call as refreshEmulators() selects the first emulator item, that triggers a refresh of alx data 
-    //refreshAlxData();
   }
 
   @Override
@@ -269,8 +271,15 @@ public class AlxController implements Initializable, StudioFXController, StudioE
       UISettings uiSettings = (UISettings) value;
       if (!ListUtils.isEqualList(ignoredEmulators, uiSettings.getIgnoredEmulatorIds())) {
         this.ignoredEmulators = uiSettings.getIgnoredEmulatorIds();
-        refreshEmulators();
+        Platform.runLater(this::refreshEmulators);
       }
     }
+  }
+
+  /**
+   * The first toolbar row, the TablesController appends the view actions (preferences, show details panel) to it.
+   */
+  public ObservableList<Node> getToolbarItems() {
+    return toolbar.getItems();
   }
 }

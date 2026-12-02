@@ -1,0 +1,78 @@
+/**
+ * Toolbars and action bars: every ToolBar uses floating-toolbar (flat, no border, radius 6), including the ones in the
+ * table sidebar collapsibles, except the sm-actionbar of the System Manager tabs / table overview.
+ */
+.main-toolbar {
+    -fx-background-color: -fx-base-6;
+    -fx-border-radius: 12 12 12 12;
+    -fx-base : -fx-base-7;
+}
+
+.floating-toolbar {
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-background-radius: 6 6 6 6;
+    -fx-background-color: -c-panel;
+}
+
+/* buttons in a floating toolbar get the height of the combo boxes next to them */
+.floating-toolbar .button, .floating-toolbar .menu-button, .floating-toolbar .split-menu-button, .floating-toolbar .toggle-button,
+.floating-toolbar-inverted .button, .floating-toolbar-inverted .menu-button, .floating-toolbar-inverted .split-menu-button, .floating-toolbar-inverted .toggle-button {
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+}
+
+/* except the clear button laid over a search field */
+.floating-toolbar .button.ghost-icon-button, .floating-toolbar-inverted .button.ghost-icon-button {
+    -fx-min-height: 0;
+    -fx-pref-height: -1;
+}
+
+.floating-toolbar-inverted {
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-background-radius: 6 6 6 6;
+    -fx-background-color: -c-darkest;
+}
+
+/* floating toolbar without its own strip: the controls sit directly on the tile, aligned with the content below
+   (toolbars of the tabs of a "tile-tabs" section, e.g. Competitions) */
+.floating-toolbar.floating-toolbar-transparent {
+    -fx-background-color: transparent;
+    -fx-padding: 0 0 12 0;
+    -fx-spacing: 8;
+}
+
+/* action bar on top of a tab (System Manager component tabs); its buttons get the sm-button look, see stylesheet-button.css */
+.sm-actionbar {
+    -fx-background-color: transparent;
+    -fx-padding: 12 0 0 0;
+    -fx-spacing: 8;
+}
+
+/* first action bar of a tab: same top / left inset as the floating-toolbar-transparent of the other tabs of the
+   Tables section (VPS, Statistics, Backups, …): flush with the tab content */
+.sm-actionbar.sm-actionbar-flush {
+    -fx-padding: 0;
+}
+
+/* further action bar rows below an sm-actionbar-flush keep the same left inset */
+.sm-actionbar.sm-actionbar-inset {
+    -fx-padding: 12 0 0 0;
+}
+
+/* the same item / separator spacing in every toolbar of a section (sm-actionbar and floating-toolbar-transparent):
+   8px between items, a separator adds 4px on each side; separators in FXML carry no prefWidth / prefHeight */
+.sm-actionbar .separator:vertical, .floating-toolbar-transparent .separator:vertical {
+    -fx-padding: 0 4 0 4;
+}
+
+/* a segmented control in a floating toolbar keeps the 30px control height (2px padding + 1px border around 24px toggles) */
+.floating-toolbar .sm-segmented > .toggle-button {
+    -fx-min-height: 24;
+    -fx-pref-height: 24;
+    -fx-padding: 0 12 0 12;
+}
+
+/* toolbars inside a collapsible (table sidebar): no strip on the card, same 12px inset as the panel content below */
+.titled-pane > .content .floating-toolbar.floating-toolbar-transparent {
+    -fx-padding: 8 12 4 12;
+}

@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.backups.BackupDescriptorRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreDescriptor;
+import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.Studio;
@@ -110,6 +111,9 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   @FXML
   private ComboBox<GameEmulatorRepresentation> emulatorCombo;
 
+  @FXML
+  private CheckBox replaceExistingCheckBox;
+
   private List<BackupDescriptorRepresentation> backupDescriptors;
 
 
@@ -117,27 +121,28 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   private void onImport(ActionEvent e) {
     BackupRestoreDescriptor restoreDescriptor = new BackupRestoreDescriptor();
     restoreDescriptor.setEmulatorId(emulatorCombo.getValue().getId());
+    restoreDescriptor.setReplaceExisting(replaceExistingCheckBox.isSelected());
 
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
     stage.close();
 
+    // the requests run off the FX thread, only the results are passed back
     new Thread(() -> {
-      Platform.runLater(() -> {
-        try {
-          for (BackupDescriptorRepresentation descriptor : this.backupDescriptors) {
-            restoreDescriptor.setFilename(descriptor.getFilename());
-            restoreDescriptor.setArchiveSourceId(descriptor.getSource().getId());
-            client.getBackupService().restoreTable(restoreDescriptor);
+      try {
+        for (BackupDescriptorRepresentation descriptor : this.backupDescriptors) {
+          restoreDescriptor.setFilename(descriptor.getFilename());
+          restoreDescriptor.setArchiveSourceId(descriptor.getSource().getId());
+          if (!client.getBackupService().restoreTable(restoreDescriptor)) {
+            LOG.error("Restore of \"{}\" was not started by the server.", descriptor.getFilename());
           }
-          JobPoller.getInstance().setPolling();
         }
-        catch (Exception ex) {
-          LOG.error("Failed to restore: " + ex.getMessage(), ex);
-          WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.restore_failed"), Messages.get("msg.failed_to_trigger_import", ex.getMessage()));
-        }
-
-      });
-    }).start();
+        Platform.runLater(() -> JobPoller.getInstance().setPolling());
+      }
+      catch (Exception ex) {
+        LOG.error("Failed to restore: " + ex.getMessage(), ex);
+        Platform.runLater(() -> WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.restore_failed"), Messages.get("msg.failed_to_trigger_import", ex.getMessage())));
+      }
+    }, "Backup Restore Trigger").start();
   }
 
   @FXML
@@ -154,11 +159,12 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   public void setData(List<BackupDescriptorRepresentation> archiveDescriptors) {
     this.backupDescriptors = archiveDescriptors;
 
-    String title = "Restore " + this.backupDescriptors.size() + " Tables?";
     if (this.backupDescriptors.size() == 1) {
-      title = "Restore \"" + this.backupDescriptors.getFirst().getTableDetails().getGameDisplayName() + "\"?";
+      titleLabel.setText(this.backupDescriptors.getFirst().getTableDetails().getGameDisplayName());
     }
-    titleLabel.setText(title);
+    else {
+      titleLabel.setText(Messages.get("backups.backup_restore.restore_n_tables", this.backupDescriptors.size()));
+    }
 
     emuGrid.setVisible(true);
   }
@@ -188,7 +194,8 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
-    BackupSettings backupSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.BACKUP_SETTINGS, BackupSettings.class);
+    // stored separately from the backup settings, a selection here does not change what is backed up
+    BackupRestoreSettings backupSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
 
     List<GameEmulatorRepresentation> emulators = client.getEmulatorService().getFilteredEmulatorsWithoutAllVpx(uiSettings);
     ObservableList<GameEmulatorRepresentation> data = FXCollections.observableList(emulators);
@@ -217,6 +224,12 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
           client.getPreferenceService().setJsonPreference(backupSettings);
         }
       }
+    });
+
+    replaceExistingCheckBox.setSelected(backupSettings.isReplaceExisting());
+    replaceExistingCheckBox.selectedProperty().addListener((observable, oldValue, newValue) -> {
+      backupSettings.setReplaceExisting(newValue);
+      client.getPreferenceService().setJsonPreference(backupSettings);
     });
 
     directb2sCheckBox.selectedProperty().addListener((observable, oldValue, newValue) -> {

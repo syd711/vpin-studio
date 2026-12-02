@@ -1,0 +1,55 @@
+/**
+ * Tree View: same look as the List View below (dark inset box, see UI-STYLEGUIDE.md "Text inputs")
+ */
+.tree-view {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-white;
+    -fx-text-background-color: -c-white;
+    -fx-control-inner-background: -c-inset;
+    -fx-background-color: -c-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-padding: 1;
+}
+
+.tree-view:focused {
+    -fx-border-color: -c-disabled;
+}
+
+.tree-view .tree-cell {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-white;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 4 8 4 8;
+}
+
+.tree-view .tree-cell:filled:hover {
+    -fx-background-color: -c-row-hover;
+}
+
+.tree-view .tree-cell:filled:selected,
+.tree-view .tree-cell:filled:selected:hover {
+    -fx-text-fill: -c-white;
+    -fx-font-weight: bold;
+    -fx-background-color: -c-selected;
+}
+
+.tree-view .tree-cell > .tree-disclosure-node > .arrow {
+    -fx-background-color: -c-muted;
+}
+
+.tree-view .tree-cell:hover > .tree-disclosure-node > .arrow {
+    -fx-background-color: -c-white;
+}
+
+.tree-view .placeholder .label {
+    -fx-text-fill: -c-disabled;
+}
+
+.tree-view:disabled {
+    -fx-opacity: 0.6;
+}

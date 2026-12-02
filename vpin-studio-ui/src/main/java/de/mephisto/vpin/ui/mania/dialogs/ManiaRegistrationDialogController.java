@@ -144,7 +144,7 @@ public class ManiaRegistrationDialogController implements DialogController, Init
     for (PlayerRepresentation player : players) {
       CheckBox checkBox = new CheckBox(player.getName());
       checkBox.setUserData(player);
-      checkBox.getStyleClass().add("default-text");
+      checkBox.getStyleClass().add("sm-text");
       checkBox.setSelected(true);
       checkBox.setDisable(true);
 

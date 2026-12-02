@@ -29,8 +29,13 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Manages the locally installed Discord client: detects the installation, launches it minimized
@@ -68,6 +73,17 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
     t.setDaemon(true);
     return t;
   });
+
+  /**
+   * Runs the blocking named pipe I/O, see {@link #runIpc(Callable)}.
+   */
+  private final ExecutorService ipcWorker = Executors.newCachedThreadPool(r -> {
+    Thread t = new Thread(r, "Discord Client IPC");
+    t.setDaemon(true);
+    return t;
+  });
+
+  private final static int IPC_TIMEOUT_SECONDS = 5;
 
   private DiscordClientSettings settings;
 
@@ -172,10 +188,7 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
           activity.put("assets", Map.of("large_image", wheelUrl, "large_text", name));
         }
 
-        if (connection == null) {
-          connection = DiscordIpcConnection.connect(DISCORD_APPLICATION_ID);
-        }
-        connection.setActivity(activity);
+        sendActivity(activity);
         LOG.info("Updated Discord rich presence to \"{}\"", name);
       }
       catch (IOException e) {
@@ -186,12 +199,73 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
   }
 
   /**
+   * Must be called on the executor thread. A connection that broke since the last update (e.g. Discord restarted)
+   * is replaced by a new one once.
+   */
+  private void sendActivity(Map<String, Object> activity) throws IOException {
+    for (int attempt = 0; ; attempt++) {
+      DiscordIpcConnection current = connection;
+      try {
+        connection = runIpc(() -> {
+          DiscordIpcConnection c = current != null ? current : DiscordIpcConnection.connect(DISCORD_APPLICATION_ID);
+          try {
+            c.setActivity(activity);
+          }
+          catch (IOException e) {
+            if (current == null) {
+              c.close();
+            }
+            throw e;
+          }
+          return c;
+        });
+        return;
+      }
+      catch (IOException e) {
+        disconnect();
+        if (current == null || attempt > 0) {
+          throw e;
+        }
+        LOG.info("Discord rich presence connection lost ({}), reconnecting.", e.getMessage());
+      }
+    }
+  }
+
+  /**
+   * Runs the blocking pipe I/O with a timeout, so a hanging Discord client can't block the executor forever.
+   */
+  private DiscordIpcConnection runIpc(Callable<DiscordIpcConnection> call) throws IOException {
+    Future<DiscordIpcConnection> future = ipcWorker.submit(call);
+    try {
+      return future.get(IPC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+    catch (TimeoutException e) {
+      future.cancel(true);
+      throw new IOException("Discord did not answer within " + IPC_TIMEOUT_SECONDS + " seconds");
+    }
+    catch (ExecutionException e) {
+      if (e.getCause() instanceof IOException io) {
+        throw io;
+      }
+      throw new IOException(String.valueOf(e.getCause().getMessage()), e.getCause());
+    }
+    catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Interrupted", e);
+    }
+  }
+
+  /**
    * Must be called on the executor thread.
    */
   private void clearActivity() {
-    if (connection != null) {
+    DiscordIpcConnection current = connection;
+    if (current != null) {
       try {
-        connection.setActivity(null);
+        runIpc(() -> {
+          current.setActivity(null);
+          return current;
+        });
         LOG.info("Cleared Discord rich presence");
       }
       catch (IOException e) {
@@ -202,10 +276,14 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
     }
   }
 
+  /**
+   * The pipe is closed on the worker pool, since closing can block while a read is still pending.
+   */
   private void disconnect() {
-    if (connection != null) {
-      connection.close();
-      connection = null;
+    DiscordIpcConnection current = connection;
+    connection = null;
+    if (current != null) {
+      ipcWorker.execute(current::close);
     }
   }
 
@@ -258,7 +336,7 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
 
   @Override
   public void tableLaunched(TableStatusChangedEvent event) {
-    if (settings.isStatusUpdateEnabled()) {
+    if (settings != null && settings.isStatusUpdateEnabled()) {
       updateRichPresence(event.getGame());
     }
   }
@@ -302,6 +380,13 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
   public void shutdown() {
     executor.submit(this::clearActivity);
     executor.shutdown();
+    try {
+      executor.awaitTermination(IPC_TIMEOUT_SECONDS + 1, TimeUnit.SECONDS);
+    }
+    catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    ipcWorker.shutdownNow();
   }
 
   @Override

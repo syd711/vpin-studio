@@ -7,69 +7,66 @@
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="600.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.VPSAssetsDialogController">
+<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="600.0" prefWidth="640.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.VPSAssetsDialogController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
-      <VBox spacing="3.0" BorderPane.alignment="TOP_LEFT">
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
+      <VBox spacing="14.0" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label text="%tables.vps_assets.table_name" textFill="WHITE">
-               <font>
-                  <Font name="System Bold" size="14.0" />
-               </font>
-            </Label>
-            <HBox>
+            <!-- VPS table -->
+            <VBox spacing="6.0" styleClass="sm-tile, sm-tile-bordered">
                <children>
-                  <TextField fx:id="nameField" alignment="BASELINE_LEFT" prefHeight="30.0" prefWidth="533.0" promptText="%cards.instructions_card.enter_table_name">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </TextField>
-                  <Button fx:id="openBtn" mnemonicParsing="false" onAction="#onOpen" styleClass="link-component">
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2l-link" iconSize="18" />
-                     </graphic>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                     <HBox.margin>
-                        <Insets left="4.0" top="1.0" />
-                     </HBox.margin>
-                  </Button>
+                  <Label styleClass="sm-small" text="%tables.vps_assets.table_name" />
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <TextField fx:id="nameField" maxWidth="1.7976931348623157E308" promptText="%cards.instructions_card.enter_table_name" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="openBtn" mnemonicParsing="false" onAction="#onOpen" styleClass="sm-button, sm-button-icon, link-component">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2l-link" iconSize="16" styleClass="c-icon-white" />
+                           </graphic>
+                        </Button>
+                     </children>
+                  </HBox>
                </children>
-            </HBox>
-            <Label text="%tables.table_upload.additional_assets" textFill="WHITE">
-               <font>
-                  <Font name="System Bold" size="14.0" />
-               </font>
-               <VBox.margin>
-                  <Insets top="12.0" />
-               </VBox.margin>
-            </Label>
-            <ScrollPane hbarPolicy="NEVER" maxHeight="700.0" prefHeight="400.0">
-               <content>
-                  <VBox fx:id="dataRoot" />
-               </content>
-            </ScrollPane>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <!-- additional assets -->
+            <VBox spacing="10.0" styleClass="sm-tile, sm-tile-bordered" VBox.vgrow="ALWAYS">
+               <children>
+                  <Label styleClass="sm-caption" text="%tables.table_upload.additional_assets" />
+                  <ScrollPane fitToWidth="true" hbarPolicy="NEVER" maxHeight="700.0" prefHeight="400.0" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
+                     <content>
+                        <VBox fx:id="dataRoot" spacing="8.0" />
+                     </content>
+                  </ScrollPane>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
          </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </VBox>
    </center>
    <bottom>
-      <HBox alignment="CENTER_RIGHT" BorderPane.alignment="CENTER">
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
          <children>
-          <Button fx:id="okButton" defaultButton="true" mnemonicParsing="false" onAction="#onDialogSubmit" styleClass="submit-button" text="%update_info.close" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="okButton" defaultButton="true" mnemonicParsing="false" onAction="#onDialogSubmit" styleClass="submit-button" text="%update_info.close" />
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
       </HBox>
    </bottom>
 </BorderPane>

@@ -327,11 +327,14 @@ public abstract class BaseConnector implements FrontendConnector {
   @NonNull
   @Override
   public List<Integer> getCompetedGamesIds(@NonNull CompetitionType competitionType) {
+    //same semantics as the PinUP Popper query: the TourneyID contains the competition type (case-insensitive)
     List<Game> games = getGames();
     List<Integer> result = new ArrayList<>();
     for (Game game : games) {
-      GameEntry e = mapFilenames.get(game.getId());
-      //TODO ???
+      TableDetails details = getTableDetails(game.getId());
+      if (details != null && Strings.CI.contains(details.getTourneyId(), competitionType.name())) {
+        result.add(game.getId());
+      }
     }
     return result;
   }

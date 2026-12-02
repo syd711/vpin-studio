@@ -1,7 +1,7 @@
 package de.mephisto.vpin.ui.mania;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.UIDefaults;
-import de.mephisto.vpin.commons.utils.FXUtil;
 import de.mephisto.vpin.commons.utils.TransitionUtil;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -10,6 +10,7 @@ import de.mephisto.vpin.ui.HeaderResizeableController;
 import de.mephisto.vpin.ui.SettingsSceneController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.mania.util.ManiaHelper;
+import de.mephisto.vpin.ui.preferences.PreferencesNavigation;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.animation.FadeTransition;
@@ -19,9 +20,9 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
@@ -34,6 +35,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.ui.Studio.client;
@@ -70,52 +73,45 @@ public class ManiaSettingsController extends SettingsSceneController implements 
   private VBox navigationBox;
 
   @FXML
-  private Button initialButton;
+  private ScrollPane navigationScroller;
 
-  @FXML
-  private VBox menuItemsPanel;
-
-  private Button lastSelection;
+  private PreferencesNavigation navigation;
+  private final List<PreferencesNavigation.Item> registeredItems = new ArrayList<>();
 
   private Node preferencesRoot;
   private static Node rootPane;
 
   private String lastScreen = "mania-account-settings.fxml";
-  private String lastScreenBtnId = null;
   private static boolean open = false;
   private static ManiaSettingsController INSTANCE = null;
 
   public static void navigateTo(String id) {
     try {
-      INSTANCE.load(id + ".fxml", null);
+      INSTANCE.load(id + ".fxml");
     }
-    catch (IOException e) {
+    catch (Exception e) {
       LOG.error("Failed to navigate to: {}", id, e);
     }
   }
 
   /**
    * Opens the VPin Mania settings with the given screen, e.g. "mania-discord-settings.fxml".
-   * The btnId is the fx:id of the navigation button to select.
    */
-  public static void open(String screen, String btnId) {
+  public static void open(String screen) {
     if (open) {
-      instance.load(screen, null, btnId);
+      instance.load(screen);
       return;
     }
     if (instance != null) {
       instance.lastScreen = screen;
-      instance.lastScreenBtnId = btnId;
     }
     else {
       pendingScreen = screen;
-      pendingScreenBtnId = btnId;
     }
     HeaderResizeableController.toggleManiaView();
   }
 
   private static String pendingScreen;
-  private static String pendingScreenBtnId;
 
   public static boolean toggle() {
     if (open) {
@@ -155,26 +151,10 @@ public class ManiaSettingsController extends SettingsSceneController implements 
     root.setOpacity(0);
     if (pendingScreen != null) {
       lastScreen = pendingScreen;
-      lastScreenBtnId = pendingScreenBtnId;
       pendingScreen = null;
-      pendingScreenBtnId = null;
     }
-    if (lastScreenBtnId != null) {
-      load(lastScreen, null, lastScreenBtnId);
-      lastScreenBtnId = null;
-    }
-    else if (lastScreen != null) {
-      loadScreen(lastScreen);
-    }
-    else {
-      menuItemsPanel.setVisible(ManiaHelper.isRegistered());
-    }
+    load(lastScreen);
     TransitionUtil.createInFader(root, UIDefaults.FADER_DURATION).play();
-  }
-
-  @FXML
-  private void onAccount(ActionEvent event) throws IOException {
-    load("mania-account-settings.fxml", event);
   }
 
   @FXML
@@ -201,16 +181,6 @@ public class ManiaSettingsController extends SettingsSceneController implements 
   }
 
   @FXML
-  private void onPrivacySettings(ActionEvent event) throws IOException {
-    load("mania-privacy-settings.fxml", event);
-  }
-
-  @FXML
-  private void onDiscordSettings(ActionEvent event) throws IOException {
-    load("mania-discord-settings.fxml", event);
-  }
-
-  @FXML
   private void onDiscordLink() {
     Studio.browse(UIDefaults.DISCORD_INVITE_LINK);
   }
@@ -220,27 +190,8 @@ public class ManiaSettingsController extends SettingsSceneController implements 
     Studio.browse("https://ko-fi.com/syd711");
   }
 
-  private void load(String screen, ActionEvent event) throws IOException {
-    load(screen, event, null);
-  }
-
-  private void load(String screen, ActionEvent event, String btnId) {
-    if (lastSelection != null) {
-      lastSelection.getStyleClass().remove("preference-button-selected");
-    }
-
-    if (event != null) {
-      lastSelection = (Button) event.getSource();
-      lastSelection.getStyleClass().add("preference-button-selected");
-    }
-    else if (btnId != null) {
-      Node first = FXUtil.findChildByID(navigationBox, btnId);
-      if (first != null) {
-        lastSelection = (Button) first;
-        lastSelection.getStyleClass().add("preference-button-selected");
-      }
-    }
-
+  private void load(String screen) {
+    navigation.select(screen);
     loadScreen(screen);
   }
 
@@ -250,7 +201,7 @@ public class ManiaSettingsController extends SettingsSceneController implements 
     ManiaSettingsLoadProgressModel progressModel = new ManiaSettingsLoadProgressModel(screen);
     ProgressDialog.createProgressDialog(progressModel);
     ManiaSettingsData data = progressModel.getData();
-    menuItemsPanel.setVisible(data.isRegistered());
+    setRegistered(data.isRegistered());
 
     try {
       FXMLLoader loader = new FXMLLoader(ManiaSettingsController.class.getResource(screen));
@@ -273,13 +224,16 @@ public class ManiaSettingsController extends SettingsSceneController implements 
     INSTANCE = this;
 
     client.getPreferenceService().addListener(this);
-    menuItemsPanel.setVisible(ManiaHelper.isRegistered());
-
-    lastSelection = initialButton;
-    lastSelection.getStyleClass().add("preference-button-selected");
+    navigation = new PreferencesNavigation(navigationBox, navigationScroller, ManiaSettingsController.class, this::loadScreen);
+    PreferencesNavigation.Section cabinet = navigation.section(Messages.get("preferences.nav.section.mania_cabinet"));
+    cabinet.item("mania-account-settings.fxml", Messages.get("preferences.nav.mania_account"), "mdi2t-tablet");
+    registeredItems.add(cabinet.item("mania-privacy-settings.fxml", Messages.get("preferences.nav.mania_privacy"), "mdi2s-shield-lock-outline"));
+    registeredItems.add(cabinet.item("mania-discord-settings.fxml", Messages.get("preferences.nav.mania_discord"), "mdi2d-discord"));
+    setRegistered(ManiaHelper.isRegistered());
+    navigation.select(lastScreen);
 
     versionLink.setText(Messages.get("studio.vpin_studio_version", Studio.getVersion()));
-    versionLink.setStyle("-fx-font-size : 12px;-fx-font-color: #B0ABAB;");
+    versionLink.setStyle("-fx-font-size : 12px;-fx-font-color: " + ThemeColors.WARM_GRAY + ";");
     hostLabel.setText(System.getProperty("os.name"));
 
     Image image6 = new Image(Studio.class.getResourceAsStream("ko-fi.png"));
@@ -292,7 +246,14 @@ public class ManiaSettingsController extends SettingsSceneController implements 
   @Override
   public void preferencesChanged(String key, Object value) {
     if (PreferenceNames.MANIA_SETTINGS.equals(key)) {
-      menuItemsPanel.setVisible(ManiaHelper.isRegistered());
+      setRegistered(ManiaHelper.isRegistered());
     }
+  }
+
+  /**
+   * The privacy and Discord settings are only available for a registered cabinet.
+   */
+  private void setRegistered(boolean registered) {
+    registeredItems.forEach(item -> item.setEnabled(registered));
   }
 }

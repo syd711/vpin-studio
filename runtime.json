@@ -1,0 +1,27 @@
+{
+  "distroVersion": "25.34.17",
+  "javaVersion": "25.0.3",
+  "minimumDistroVersion": "25.34.17",
+  "platforms": {
+    "windows-x64": {
+      "url": "https://cdn.azul.com/zulu/bin/zulu25.34.17-ca-fx-jre25.0.3-win_x64.zip",
+      "sha256": "5d99f8fd5dd361cee8cb430aea5e77092827ef57d5d12de2bc520be73beaa79c",
+      "size": 101646709
+    },
+    "linux-x64": {
+      "url": "https://cdn.azul.com/zulu/bin/zulu25.34.17-ca-fx-jre25.0.3-linux_x64.tar.gz",
+      "sha256": "7adaaa1573e785cbb7b8cfc6793ceedf9d89b718bab1d8af93a464be301728c1",
+      "size": 114408971
+    },
+    "macos-x64": {
+      "url": "https://cdn.azul.com/zulu/bin/zulu25.34.17-ca-fx-jre25.0.3-macosx_x64.tar.gz",
+      "sha256": "6dfaad8e274729035eaa6c731329021ee002a22d8e093f0dc56901e4de23d6a0",
+      "size": 104679722
+    },
+    "macos-aarch64": {
+      "url": "https://cdn.azul.com/zulu/bin/zulu25.34.17-ca-fx-jre25.0.3-macosx_aarch64.tar.gz",
+      "sha256": "a23f573e39b8510f105052dbac9ac9c2288aded03ab1c4b5b7902b53627bf465",
+      "size": 102291478
+    }
+  }
+}

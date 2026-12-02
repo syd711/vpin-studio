@@ -2,14 +2,13 @@ package de.mephisto.vpin.server.competitions.wovp;
 
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.wovp.WOVPSettings;
+import de.mephisto.vpin.server.competitions.CompetitionHighscoreResetter;
 import de.mephisto.vpin.server.competitions.CompetitionIdUpdater;
 import de.mephisto.vpin.server.competitions.CompetitionLifecycleService;
 import de.mephisto.vpin.server.competitions.CompetitionService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.games.GameService;
-import de.mephisto.vpin.server.highscores.HighscoreBackupService;
-import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,9 +31,7 @@ public class WOVPCompetitionSynchronizerTest {
   @Mock
   private FrontendService frontendService;
   @Mock
-  private HighscoreBackupService highscoreBackupService;
-  @Mock
-  private HighscoreService highscoreService;
+  private CompetitionHighscoreResetter highscoreResetter;
   @Mock
   private GameService gameService;
   @Mock
@@ -98,25 +95,5 @@ public class WOVPCompetitionSynchronizerTest {
   @Test
   void afterPropertiesSet_completesWithoutException() {
     assertDoesNotThrow(() -> synchronizer.afterPropertiesSet());
-  }
-
-  // --- preferenceChanged ---
-
-  @Test
-  void preferenceChanged_triggersSync_whenWovpSettingsChange() throws Exception {
-    WOVPSettings settings = buildSettings(true);
-    when(settings.getAnyApiKey()).thenReturn("");
-
-    synchronizer.preferenceChanged(PreferenceNames.WOVP_SETTINGS, null, null);
-
-    // sync was called but returned false due to empty key — competition service never touched
-    verifyNoInteractions(competitionService);
-  }
-
-  @Test
-  void preferenceChanged_ignoresUnrelatedProperties() throws Exception {
-    synchronizer.preferenceChanged("some.other.property", null, null);
-
-    verifyNoInteractions(preferencesService, competitionService);
   }
 }

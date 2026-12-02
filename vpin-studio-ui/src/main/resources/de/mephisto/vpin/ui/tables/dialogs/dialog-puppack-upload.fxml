@@ -9,119 +9,100 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.PupPackUploadController">
-    <top>
-        <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
-    </top>
-    <center>
-        <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity">
-            <top>
-                <BorderPane BorderPane.alignment="CENTER">
-                    <BorderPane.margin>
-                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                    </BorderPane.margin>
-                    <center>
-                        <GridPane vgap="3.0" BorderPane.alignment="CENTER">
-                            <columnConstraints>
-                                <ColumnConstraints hgrow="SOMETIMES" maxWidth="173.6000732421875" minWidth="10.0" prefWidth="173.6000732421875" />
-                                <ColumnConstraints hgrow="SOMETIMES" maxWidth="400.0" minWidth="10.0" prefWidth="380.7999267578125" />
-                                <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" />
-                            </columnConstraints>
-                            <rowConstraints>
-                                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            </rowConstraints>
-                            <children>
-                                <Label fx:id="titleLabel" text="%tables.puppack_upload.pup_pack_file" textFill="WHITE">
-                                    <font>
-                                        <Font size="14.0" />
-                                    </font>
-                                </Label>
-                                <TextField fx:id="fileNameField" editable="false" prefWidth="400.0" promptText="%tables.puppack_upload.select_a_pup_pack_file_for_upload" GridPane.columnIndex="1">
-                                    <font>
-                                        <Font size="14.0" />
-                                    </font>
-                                </TextField>
-                                <Button fx:id="fileBtn" mnemonicParsing="false" onAction="#onFileSelect" text="%backglass.res_generator.select_file" GridPane.columnIndex="2">
-                                    <font>
-                                        <Font size="14.0" />
-                                    </font>
-                                    <GridPane.margin>
-                                        <Insets left="6.0" />
-                                    </GridPane.margin>
-                                </Button>
-                                <HBox fx:id="tableBox" alignment="CENTER_LEFT" spacing="6.0" GridPane.rowIndex="2">
-                                    <children>
-                                    <Label text="%competitions.discord_competition_join.matching_table" textFill="WHITE">
-                                        <font>
-                                            <Font size="14.0" />
-                                        </font>
-                                    </Label>
-                                    <Label prefHeight="40.0" prefWidth="18.0">
-                                        <font>
-                                            <Font size="14.0" />
-                                        </font>
-                                        <tooltip>
-                                            <Tooltip prefWidth="300.0" text="%tables.puppack_upload.the_match_might_remain_empty_here_and_is" wrapText="true" />
-                                        </tooltip>
-                                        <graphic>
-                                            <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                        </graphic>
-                                    </Label>
-                                    </children>
-                                </HBox>
-                                <Label fx:id="tableLabel" prefWidth="400.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                <Label fx:id="titleLabel11" layoutX="10.0" layoutY="83.0" text="%tables.puppack_upload.resolved_pup_pack_name" textFill="WHITE" GridPane.rowIndex="1">
-                                    <font>
-                                        <Font size="14.0" />
-                                    </font>
-                                </Label>
-                                <Label fx:id="romLabel" layoutX="121.0" layoutY="83.0" styleClass="default-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                            </children>
-                            <BorderPane.margin>
-                                <Insets top="6.0" />
-                            </BorderPane.margin>
-                        </GridPane>
-                    </center>
-                    <top>
-                        <VBox BorderPane.alignment="CENTER">
-                            <BorderPane.margin>
-                                <Insets bottom="6.0" />
-                            </BorderPane.margin>
-                            <children>
-                                <Label styleClass="preference-description" text="%tables.puppack_upload.download_a_pup_pack_and_upload_it_here" />
-                                <Label layoutX="10.0" layoutY="10.0" styleClass="preference-description" text="%tables.altsound_upload.the_file_will_be_analyzed_and_extracted_into" />
-                            </children>
-                        </VBox>
-                    </top>
-                </BorderPane>
-            </top>
-            <bottom>
-                <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
-                    <children>
-                        <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-                            <HBox.margin>
-                                <Insets right="12.0" />
-                            </HBox.margin>
-                        </Button>
-                        <Button fx:id="uploadBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onUploadClick" styleClass="submit-button" text="%backups.backup_upload.upload">
-                            <HBox.margin>
-                                <Insets />
-                            </HBox.margin>
-                        </Button>
-                    </children>
-                    <BorderPane.margin>
-                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-                    </BorderPane.margin>
-                </HBox>
-            </bottom>
-        </BorderPane>
-    </center>
+<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="620.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.PupPackUploadController">
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+   </top>
+   <center>
+      <VBox spacing="14.0" BorderPane.alignment="CENTER">
+         <children>
+            <HBox alignment="TOP_LEFT" spacing="10.0" styleClass="sm-inset">
+               <children>
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.puppack_upload.download_a_pup_pack_and_upload_it_here" wrapText="true" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.altsound_upload.the_file_will_be_analyzed_and_extracted_into" wrapText="true" />
+                     </children>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+               </padding>
+            </HBox>
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <GridPane hgap="8.0" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="140.0" prefWidth="140.0" />
+                        <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                     </columnConstraints>
+                     <children>
+                        <Label styleClass="sm-text" text="%tables.puppack_upload.pup_pack_file" GridPane.rowIndex="0" />
+                        <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                           <children>
+                              <TextField fx:id="fileNameField" editable="false" maxWidth="1.7976931348623157E308" promptText="%tables.puppack_upload.select_a_pup_pack_file_for_upload" styleClass="sm-mono" HBox.hgrow="ALWAYS" />
+                              <Button fx:id="fileBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onFileSelect" styleClass="sm-button" text="%tables.table_upload.choose_file">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2f-folder-open-outline" iconSize="18" styleClass="c-icon-white" />
+                                 </graphic>
+                              </Button>
+                           </children>
+                        </HBox>
+                     </children>
+                  </GridPane>
+                  <GridPane hgap="16.0" styleClass="sm-fact-grid" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="140.0" prefWidth="140.0" />
+                        <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                     </columnConstraints>
+                     <children>
+                        <Label styleClass="sm-hint" text="%tables.puppack_upload.resolved_pup_pack_name" GridPane.rowIndex="0" />
+                        <Label fx:id="romLabel" maxWidth="1.7976931348623157E308" styleClass="sm-text, sm-mono" text="–" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.rowIndex="1">
+                           <children>
+                              <Label styleClass="sm-hint" text="%competitions.discord_competition_join.matching_table" />
+                              <Label>
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip prefWidth="300.0" text="%tables.puppack_upload.the_match_might_remain_empty_here_and_is" wrapText="true" />
+                                 </tooltip>
+                              </Label>
+                           </children>
+                        </HBox>
+                        <Label fx:id="tableLabel" maxWidth="1.7976931348623157E308" styleClass="sm-text" text="–" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </GridPane>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="uploadBtn" mnemonicParsing="false" onAction="#onUploadClick" styleClass="submit-button" text="%backups.backup_upload.upload" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

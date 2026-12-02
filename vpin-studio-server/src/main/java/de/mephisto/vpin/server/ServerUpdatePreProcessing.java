@@ -140,27 +140,33 @@ public class ServerUpdatePreProcessing {
             }
 
             if (download) {
+                boolean installed;
                 if (BooleanUtils.isTrue(entry.isEmptyParentFolder())) {
-                    File parentFolder = localFile.getParentFile();
-                    if (parentFolder.exists() && parentFolder.isDirectory()) {
-                        FileUtils.deleteDirectory(parentFolder);
+                    installed = installIntoFolder(entry, localFile, isZip);
+                }
+                else {
+                    // File-based download: download to RESOURCES/<key>
+                    if (!localFile.getParentFile().exists()) {
+                        localFile.getParentFile().mkdirs();
                     }
+                    LOG.info("Downloading missing resource file {}", localFile.getAbsolutePath());
+
+                    String url = resolveUrl(entry);
+                    ServerUpdatePreProcessorUI.downloadWithProgressDialog(url, localFile, null);
+
+                    if (isZip) {
+                        PackageUtil.unpackTargetFolder(localFile, localFile.getParentFile(), entry.getArchiveFolder(), Collections.emptyList(), null);
+                    }
+                    installed = localFile.exists();
                 }
 
-                // File-based download: download to RESOURCES/<key>
-                if (!localFile.getParentFile().exists()) {
-                    localFile.getParentFile().mkdirs();
+                if (installed) {
+                    updateEntry(entry, localFile);
+                    LOG.info("[OK] {} has been installed/updated", entry.getName());
                 }
-                LOG.info("Downloading missing resource file {}", localFile.getAbsolutePath());
-
-                String url = resolveUrl(entry);
-                ServerUpdatePreProcessorUI.downloadWithProgressDialog(url, localFile, null);
-
-                if (isZip) {
-                    PackageUtil.unpackTargetFolder(localFile, localFile.getParentFile(), entry.getArchiveFolder(), Collections.emptyList(), null);
+                else {
+                    LOG.warn("[FAILED] {} could not be installed/updated, will retry on next start", entry.getName());
                 }
-                updateEntry(entry, localFile);
-                LOG.info("[OK] {} has been installed/updated", entry.getName());
             }
             else {
                 LOG.info("[OK] {} is up-to-date", entry.getName());
@@ -171,6 +177,55 @@ public class ServerUpdatePreProcessing {
         // write updated length and CRC
         objectMapper.writeValue(manifestFile, files);
         LOG.info("Local synced file updated: {}", manifestFile.getAbsolutePath());
+    }
+
+    /**
+     * Installs an entry that owns its whole parent folder (e.g. the NVRAM maps). The file is downloaded and unpacked
+     * into a staging folder next to the parent folder, which only replaces the parent folder when everything succeeded.
+     * So the current folder stays usable during the download and is kept when the download or unpacking fails.
+     *
+     * @return true if the parent folder has been replaced with the new content
+     */
+    private boolean installIntoFolder(ServerUpdateFileEntry entry, File localFile, boolean isZip) throws IOException {
+        File parentFolder = localFile.getParentFile();
+        File stagingFolder = new File(parentFolder.getParentFile(), parentFolder.getName() + ".sync");
+        if (stagingFolder.exists()) {
+            FileUtils.deleteDirectory(stagingFolder);
+        }
+        if (!stagingFolder.mkdirs()) {
+            LOG.error("Failed to create staging folder {}", stagingFolder.getAbsolutePath());
+            return false;
+        }
+
+        try {
+            File stagedFile = new File(stagingFolder, localFile.getName());
+            LOG.info("Downloading resource file {} into staging folder {}", entry.getName(), stagingFolder.getAbsolutePath());
+            ServerUpdatePreProcessorUI.downloadWithProgressDialog(resolveUrl(entry), stagedFile, null);
+            if (!stagedFile.isFile() || stagedFile.length() == 0) {
+                LOG.warn("Download of {} failed, keeping the existing folder {}", entry.getName(), parentFolder.getAbsolutePath());
+                return false;
+            }
+
+            if (isZip) {
+                boolean unpacked = PackageUtil.unpackTargetFolder(stagedFile, stagingFolder, entry.getArchiveFolder(), Collections.emptyList(), null);
+                String[] content = stagingFolder.list();
+                if (!unpacked || content == null || content.length <= 1) {
+                    LOG.warn("Unpacking of {} failed, keeping the existing folder {}", entry.getName(), parentFolder.getAbsolutePath());
+                    return false;
+                }
+            }
+
+            if (parentFolder.exists()) {
+                FileUtils.deleteDirectory(parentFolder);
+            }
+            FileUtils.moveDirectory(stagingFolder, parentFolder);
+            return localFile.exists();
+        }
+        finally {
+            if (stagingFolder.exists()) {
+                FileUtils.deleteQuietly(stagingFolder);
+            }
+        }
     }
 
     private void updateEntry(ServerUpdateFileEntry entry, File localFile) {

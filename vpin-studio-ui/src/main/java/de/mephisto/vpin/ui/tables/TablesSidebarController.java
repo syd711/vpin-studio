@@ -1,5 +1,7 @@
 package de.mephisto.vpin.ui.tables;
 
+import de.mephisto.vpin.ui.util.Captions;
+import de.mephisto.vpin.ui.util.CollapsibleHeaders;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.connectors.vps.VPS;
@@ -355,6 +357,7 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     tableAccordion.managedProperty().bindBidirectional(tableAccordion.visibleProperty());
+    CollapsibleHeaders.fill(tableAccordion);
     frontendTitleButtonArea.managedProperty().bindBidirectional(frontendTitleButtonArea.visibleProperty());
     frontendTitleButtonArea.setVisible(SystemUtil.isFolderActionSupported());
     altSoundExplorerBtn.setVisible(SystemUtil.isFolderActionSupported());
@@ -543,6 +546,12 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
     }
     catch (IOException e) {
       LOG.error("Failed loading sidebar controller: " + e.getMessage(), e);
+    }
+
+    for (TitledPane pane : tableAccordion.getPanes()) {
+      if (pane != titledPaneMedia) {
+        Captions.upperCase(pane.getContent());
+      }
     }
 
     PreferenceEntryRepresentation preference = client.getPreferenceService().getPreference(PreferenceNames.PREVIEW_ENABLED);

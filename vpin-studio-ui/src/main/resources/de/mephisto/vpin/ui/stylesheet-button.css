@@ -1,0 +1,696 @@
+/**
+ * Default look of every Button, MenuButton and SplitMenuButton (see UI-STYLEGUIDE.md "Buttons"): the sm-button look,
+ * so that no control falls back to the JavaFX default style. Placed first: every button class below (ghost-*, sm-*, …)
+ * overrides it. No font size and no height here: those come with sm-button / the toolbars, a FXML <Font> stays valid.
+ */
+.button, .menu-button, .split-menu-button {
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-button;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-button-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-cursor: hand;
+}
+
+.button:hover, .menu-button:hover, .menu-button:showing, .split-menu-button:hover, .split-menu-button:showing {
+    -fx-background-color: -c-button-hover;
+    -fx-border-color: -c-button-hover-border;
+}
+
+.button:disabled, .menu-button:disabled, .split-menu-button:disabled {
+    -fx-opacity: 0.6;
+}
+
+.menu-button > .label {
+    -fx-text-fill: -c-white;
+    -fx-padding: 4 4 4 12;
+}
+
+.menu-button > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 4 10 4 4;
+}
+
+.menu-button > .arrow-button > .arrow,
+.split-menu-button > .arrow-button > .arrow {
+    -fx-background-color: -c-white;
+}
+
+/* the arrow part of a SplitMenuButton is divided by a border line, both parts get their own hover */
+.split-menu-button > .label {
+    -fx-text-fill: -c-white;
+    -fx-background-color: transparent;
+    -fx-background-radius: 4 0 0 4;
+    -fx-padding: 4 10 4 12;
+}
+
+.split-menu-button > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0 4 4 0;
+    -fx-border-color: transparent transparent transparent -c-button-border;
+    -fx-padding: 4 8 4 8;
+}
+
+.split-menu-button > .label:hover,
+.split-menu-button > .arrow-button:hover {
+    -fx-background-color: -c-button-hover;
+}
+
+.ghost-icon-button, .ghost-icon-button:hover {
+    -fx-font-color: -fx-base-1;
+    -fx-font-size : 12px;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-padding: 4;
+    -fx-text-fill: -fx-font-2;
+}
+
+.ghost-button {
+    -fx-font-color: -fx-font-2;
+    -fx-font-size : 32px;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-background-radius: 4 4 4 4;
+    -fx-text-fill: -fx-font-2;
+}
+
+.ghost-button-default, .ghost-button-default:hover {
+    -fx-font-color: -fx-font-2;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-background-radius: 4 4 4 4;
+    -fx-text-fill: -fx-font-2;
+}
+
+.ghost-button:hover {
+    -fx-font-color: -c-warm-white;
+    -fx-font-size : 32px;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-background-radius: 4 4 4 4;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+.ghost-button-small {
+    -fx-font-color: -fx-font-2;
+    -fx-font-size : 16px;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-text-fill: -fx-font-2;
+}
+
+.ghost-button-small:hover {
+    -fx-font-color: -c-warm-white;
+    -fx-font-size : 16px;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+.ghost-button-tiny {
+    -fx-max-width: 14px;
+    -fx-max-height: 14px;
+    -fx-padding: 0px;
+    -fx-font-color: -fx-font-2;
+    -fx-font-size : 14px;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-text-fill: -fx-font-2;
+}
+
+.ghost-button-tiny:hover {
+    -fx-font-color: -c-warm-white;
+    -fx-font-size : 14px;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+.playlist-button {
+    -fx-padding: 3 0 0 0px;
+    -fx-font-color: -fx-font-2;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-text-fill: -fx-font-2;
+}
+
+.playlist-button:hover {
+    -fx-font-color: -c-warm-white;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+.table-media-button {
+    -fx-font-color: -c-white;
+    -fx-background-color: transparent;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-text-fill: -c-white;
+    -fx-padding: 3px;
+}
+
+.table-media-button:hover {
+    -fx-font-color: -c-warm-white;
+    -fx-background-color: -c-media-button-hover;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+.table-media-button-selected, .table-media-button-selected:hover {
+    -fx-font-color: -c-warm-white;
+    -fx-background-color: -c-black;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-color: -c-debug;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+/**
+ * Friends Buttons
+ */
+.bar-button-left {
+    -fx-min-width: 114px;
+    -fx-min-height: 26px;
+    -fx-padding: 2 0 0 0;
+    -fx-border-radius: 0 0 0 4;
+    -fx-background-radius: 0 0 0 5;
+    -fx-background-color: -c-bar-button;
+    -fx-border-style: solid;
+    -fx-border-width: 1;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-border-color: -c-bar-button-border;
+    -fx-text-fill: -c-text-soft;
+}
+.bar-button-right {
+    -fx-min-width: 44px;
+    -fx-min-height: 26px;
+    -fx-padding: 2 0 0 0;
+    -fx-border-radius: 0 0 4 0;
+    -fx-background-radius: 0 0 5 0;
+    -fx-background-color: -c-bar-button;
+    -fx-border-style: solid;
+    -fx-border-width: 1;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-border-color: -c-bar-button-border;
+    -fx-text-fill: -c-text-soft;
+}
+
+.bar-button-left:hover,.bar-button-right:hover,.bar-button-left:selected,.bar-button-right:selected {
+    -fx-background-color: -fx-font-hover;
+    -fx-background-color: -c-bar-button-hover;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+.bar-button-selected, .bar-button-selected:hover {
+    -fx-background-color: -fx-font-hover;
+    -fx-background-color: -c-highlight;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+
+/**
+ * VPS Buttons
+ */
+.vps-table-button {
+    -fx-background-color: -fx-base-6;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6 6 6 6;
+    -fx-border-width: 1;
+    -fx-font-size: 14px;
+    -fx-border-color:-fx-base-6;
+    -fx-text-fill: -c-text-soft;
+}
+
+.vps-table-button:hover {
+    -fx-border-style: solid solid solid solid;
+    -fx-border-width: 1 1 1 1;
+    -fx-font-size: 14px;
+    -fx-border-radius: 6 6 6 6;
+    -fx-border-color: -c-highlight;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+.vps-table-button-selected, .vps-table-button-selected:hover {
+    -fx-background-color: -fx-font-hover;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-width: 1 1 1 1;
+    -fx-border-radius: 6 6 6 6;
+    -fx-border-color: -c-highlight;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+
+
+/**
+ * Installer Button
+ */
+.installer-button {
+    -fx-border-style: solid solid solid solid;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-width: 2;
+    -fx-font-size: 14px;
+    -fx-border-color: -c-orange;
+    -fx-border-radius: 3px;
+    -fx-text-fill: -c-text-soft;
+}
+
+.installer-button:hover {
+    -fx-background-color: -fx-font-hover;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-width: 2;
+    -fx-font-size: 14px;
+    -fx-border-radius: 6 6 6 6;
+    -fx-border-color: -c-installer-hover;
+    -fx-text-fill: -c-warm-white;
+    -fx-border-radius: 3px;
+    -fx-cursor: hand;
+}
+
+.installer-button-selected, .installer-button-selected:hover {
+    -fx-background-color: -fx-font-hover;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-width: 1 1 1 1;
+    -fx-border-radius: 6 6 6 6;
+    -fx-border-color: -c-orange;
+    -fx-text-fill: -c-warm-white;
+    -fx-border-radius: 3px;
+    -fx-cursor: hand;
+}
+
+/**
+ * Common dialog buttons (see UI-STYLEGUIDE.md "Buttons"): submit-button is the primary action of a dialog and has the
+ * sm-accent-button look (rule below), default-button is a secondary action with the sm-button look
+ */
+.button.default-button {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-button;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-button-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-padding: 4 12 4 12;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-cursor: hand;
+}
+
+.button.default-button:hover {
+    -fx-background-color: -c-button-hover;
+    -fx-border-color: -c-button-hover-border;
+}
+
+.warn-button {
+    -fx-border-radius: 3px;
+    -fx-border-color: -c-danger-border;
+    -fx-border-width: 1;
+    -fx-font-size : 14px;
+    -fx-background-color: -c-danger-dark;
+    -fx-text-fill: -c-text-soft;
+}
+
+.warn-button:hover {
+    -fx-border-color: -c-danger-border;
+    -fx-border-width: 1;
+    -fx-font-size : 14px;
+    -fx-background-color: -c-danger;
+    -fx-text-fill: -c-text-soft;
+    -fx-cursor: hand;
+}
+
+
+.vps-button {
+    -fx-cursor: hand;
+    -fx-font-color: -c-white;
+    -fx-font-weight : bold;
+    -fx-font-size : 11px;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-background-radius: 3 3 3 3;
+    -fx-padding: 2 2 2 2;
+}
+
+.vps-badge {
+    -fx-font-color: -c-white;
+    -fx-font-weight : bold;
+    -fx-font-size : 12px;
+    -fx-border-style: hidden hidden hidden hidden;
+    -fx-background-radius: 3 3 3 3;
+    -fx-padding: 2 4 2 4;
+}
+
+.vps-badge-button, .vps-badge-button:hover {
+    -fx-font-color: -c-white;
+    -fx-font-weight : bold;
+    -fx-font-size : 14px;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-color: -c-feature;
+    -fx-border-radius: 3 3 3 3;
+    -fx-padding: 2 4 2 4;
+}
+
+.text-button {
+    -fx-font-color: -c-white;
+    -fx-text-fill: -c-white;
+    -fx-base : -fx-info-background;
+}
+
+.edit-button {
+    -fx-background-color: -c-edit-button;
+    -fx-border-style: solid solid solid solid;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-font-weight: bold;
+    -fx-border-radius: 3 3 3 3;
+    -fx-font-size: 14px;
+    -fx-border-color: -c-white;
+    -fx-text-fill: -c-text-soft;
+}
+
+.edit-button:hover {
+    -fx-background-color: -c-edit-button-hover;
+    -fx-border-style: solid solid solid solid;
+    -fx-font-size: 14px;
+    -fx-border-color: -c-highlight;
+}
+
+/**
+ * sm-* buttons (see UI-STYLEGUIDE.md "Buttons")
+ */
+/* the default System Manager button, also used for every button in an .sm-actionbar */
+.sm-button, .sm-actionbar .button {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-button;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-button-border;
+    -fx-border-radius: 4;
+    -fx-padding: 4 12 4 12;
+    /* same height as a .combo-box-base (stylesheet-combobox.css), so buttons and combos line up in a row */
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-cursor: hand;
+}
+
+.sm-button:hover, .sm-actionbar .button:hover {
+    -fx-background-color: -c-button-hover;
+    -fx-border-color: -c-button-hover-border;
+}
+
+.sm-button-icon, .sm-actionbar .button.sm-button-icon {
+    -fx-padding: 4 7 4 7;
+}
+
+/* sm-button on a MenuButton / SplitMenuButton: the label and arrow parts carry the padding (see top of this file) */
+.sm-button.menu-button, .sm-button.split-menu-button {
+    -fx-padding: 0;
+}
+
+.sm-button-icon.split-menu-button > .label {
+    -fx-padding: 4 7 4 7;
+}
+
+/* SplitMenuButtons in an .sm-actionbar: global split-menu-button look (top of this file) plus the sm-button font and height */
+.sm-actionbar .split-menu-button, .sm-actionbar .menu-button {
+    -fx-font-size: 14px;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+}
+
+/* the clear button laid over a search field keeps its ghost look */
+.sm-actionbar .button.ghost-icon-button, .sm-actionbar .button.ghost-icon-button:hover {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 4;
+    -fx-min-height: 0;
+    -fx-pref-height: -1;
+}
+
+/* colored "open" variants of sm-button, same meaning as in the tables sidebar (large: icon + text, small: sm-button-icon):
+   folder-component = opens a folder (yellow), external-component = starts a system program (green),
+   link-component = opens a website or file (blue) */
+.button.folder-component, .menu-button.folder-component, .split-menu-button.folder-component {
+    -fx-background-color: -c-folder;
+    -fx-border-color: -c-folder-border;
+}
+
+.button.folder-component:hover, .menu-button.folder-component:hover {
+    -fx-background-color: -c-folder-hover;
+}
+
+.button.external-component, .menu-button.external-component, .split-menu-button.external-component {
+    -fx-background-color: -c-green;
+    -fx-border-color: -c-green-border;
+}
+
+.button.external-component:hover, .menu-button.external-component:hover {
+    -fx-background-color: -c-green-hover;
+}
+
+/* stop button: the filled red counterpart of the green play button (external-component), used with
+   sm-button, sm-button-icon so both have the same size; not the sm-danger-button look of delete buttons */
+.button.sm-stop-button, .sm-actionbar .button.sm-stop-button {
+    -fx-background-color: -c-stop;
+    -fx-border-color: -c-stop-border;
+}
+
+.button.sm-stop-button:hover, .sm-actionbar .button.sm-stop-button:hover {
+    -fx-background-color: -c-stop-hover;
+}
+
+.button.link-component, .menu-button.link-component, .split-menu-button.link-component {
+    -fx-background-color: -c-link-base;
+    -fx-border-color: -c-link-base-border;
+}
+
+.button.link-component:hover, .menu-button.link-component:hover {
+    -fx-background-color: -c-link-base-hover;
+}
+
+/* small icon button in a collapsible header (stylesheet-titledpane.css), size of the original sidebar buttons
+   (10px font, default padding), combinable with folder-/external-/link-component for the color */
+.button.sm-collapsible-button {
+    -fx-font-size: 10px;
+    -fx-padding: 0.333333em 0.666667em 0.333333em 0.666667em;
+}
+
+/* secondary inline actions (e.g. "Set as installed"), same look, fits next to 12px text and pills */
+.sm-button-small {
+    -fx-font-size: 12px;
+    -fx-padding: 2 9 2 9;
+    -fx-min-height: 24;
+    -fx-pref-height: 24;
+    -fx-graphic-text-gap: 5;
+}
+
+/* the one primary action of a panel; .submit-button (primary button of the dialogs) shares the look */
+.sm-accent-button, .button.submit-button {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-on-warn;
+    -fx-background-color: -c-warn;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-warn;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-padding: 4 14 4 14;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-cursor: hand;
+}
+
+.sm-accent-button:hover, .button.submit-button:hover {
+    -fx-background-color: -c-warn-hover;
+    -fx-border-color: -c-warn-hover;
+}
+
+.sm-accent-button .ikonli-font-icon, .button.submit-button .ikonli-font-icon {
+    -fx-icon-color: -c-on-warn;
+}
+
+/* System Manager component tab ("Simulate" / "Install <version>"): their own original look, no fixed 30px height,
+   the install button is the larger yellow (-c-warn) accent without border */
+.button.sm-simulate-button {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-white;
+    -fx-background-color: -c-button;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-button-border;
+    -fx-border-radius: 4;
+    -fx-border-width: 1;
+    /* same outer size as .sm-install-button (8 14 padding, no border): padding + 1px border */
+    -fx-padding: 7 13 7 13;
+    -fx-cursor: hand;
+}
+
+.button.sm-simulate-button:hover {
+    -fx-background-color: -c-button-hover;
+    -fx-border-color: -c-button-hover-border;
+}
+
+.button.sm-install-button {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-on-warn;
+    -fx-background-color: -c-warn;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 8 14 8 14;
+    -fx-cursor: hand;
+}
+
+.button.sm-install-button:hover {
+    -fx-background-color: -c-warn-hover;
+}
+
+/* window title bar buttons (minimize / maximize / pin / close): their own original look, the global .button defaults
+   above do not apply (values = the former JavaFX default) */
+.button.header-button {
+    -fx-background-color: -fx-base-7;
+    -fx-background-insets: 0 0 -1 0;
+    -fx-background-radius: 3;
+    -fx-border-color: transparent;
+    -fx-border-style: hidden;
+    -fx-border-width: 0;
+    -fx-text-fill: -c-text-soft;
+}
+
+.button.header-button:disabled {
+    -fx-opacity: 0.4;
+}
+
+.button.header-button:hover {
+    -fx-background-color: -c-primary;
+    -fx-text-fill: -c-warm-white;
+    -fx-cursor: hand;
+}
+
+/* destructive actions (restart server, shutdown, delete) and actions flagging a problem */
+.sm-danger-button, .sm-actionbar .button.sm-danger-button {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-error;
+    -fx-background-color: -c-error-bg;
+    -fx-background-radius: 4;
+    -fx-border-color: -c-error-border;
+    -fx-border-radius: 4;
+    -fx-padding: 4 12 4 12;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-cursor: hand;
+}
+
+.sm-danger-button:hover, .sm-actionbar .button.sm-danger-button:hover {
+    -fx-background-color: -c-error-hover;
+    -fx-border-color: -c-error;
+}
+
+/* icon-only delete / stop buttons */
+.sm-danger-button.sm-button-icon, .sm-actionbar .button.sm-danger-button.sm-button-icon {
+    -fx-padding: 4 7 4 7;
+}
+
+.sm-danger-button .ikonli-font-icon {
+    -fx-icon-color: -c-error;
+}
+
+/* destructive SplitMenuButton: no outer padding, so the label and the arrow part each fill their full half of the
+   button (the whole right segment opens the menu); the parts get their own hover and a red divider line */
+.split-menu-button.sm-danger-button, .split-menu-button.sm-danger-button.sm-button-icon {
+    -fx-padding: 0;
+}
+
+.split-menu-button.sm-danger-button > .label {
+    -fx-text-fill: -c-error;
+    -fx-background-radius: 3 0 0 3;
+    -fx-padding: 4 9 4 10;
+}
+
+.split-menu-button.sm-danger-button > .arrow-button {
+    -fx-background-radius: 0 3 3 0;
+    -fx-border-color: transparent transparent transparent -c-error-border;
+    -fx-padding: 4 10 4 9;
+}
+
+.split-menu-button.sm-danger-button > .arrow-button > .arrow {
+    -fx-background-color: -c-error;
+}
+
+.split-menu-button.sm-danger-button:hover {
+    -fx-background-color: -c-error-bg;
+}
+
+.split-menu-button.sm-danger-button > .label:hover,
+.split-menu-button.sm-danger-button > .arrow-button:hover,
+.split-menu-button.sm-danger-button:showing > .arrow-button {
+    -fx-background-color: -c-error-hover;
+}
+
+/* eye / lock buttons in the designer layer headers: bare icons, hover shows a control tile */
+.button.designer-layer-button, .toggle-button.designer-layer-button,
+.toggle-button.designer-layer-button:selected, .toggle-button.designer-layer-button:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 4;
+    -fx-padding: 3;
+    -fx-cursor: hand;
+}
+
+.button.designer-layer-button:hover, .toggle-button.designer-layer-button:hover {
+    -fx-background-color: -c-control;
+}
+
+/* hover actions laid over a media preview (tables sidebar screen tiles): opaque, so they stay readable on any media */
+.button.sm-button.am-tile-action {
+    -fx-background-color: -c-tile;
+    -fx-border-color: -c-border;
+}
+
+.button.sm-button.am-tile-action:hover {
+    -fx-background-color: -c-control;
+}
+
+/* open-folder tile action: same dark tile as its neighbours with a yellow folder icon instead of the yellow
+   folder-component fill, so it does not stand out bigger than the other actions */
+.button.sm-button.am-tile-action.folder-component {
+    -fx-background-color: -c-tile;
+    -fx-border-color: -c-border;
+}
+
+.button.sm-button.am-tile-action.folder-component:hover {
+    -fx-background-color: -c-control;
+    -fx-border-color: -c-folder-border;
+}
+
+.button.sm-button.am-tile-action.folder-component .ikonli-font-icon {
+    -fx-icon-color: -c-folder;
+}
+
+/* compact square size of the tile actions: fixed 24x24 like sm-button-small, also for the danger and folder
+   variants; min = pref = max, so no tile layout can grow a single action */
+.button.sm-button-icon.am-tile-action {
+    -fx-font-size: 12px;
+    -fx-padding: 3;
+    -fx-min-width: 24;
+    -fx-pref-width: 24;
+    -fx-max-width: 24;
+    -fx-min-height: 24;
+    -fx-pref-height: 24;
+    -fx-max-height: 24;
+}

@@ -10,7 +10,6 @@ import java.util.List;
 
 public class RecorderSettings extends JsonSettings {
 
-    private int startDelay = 2;
     private int refreshInterval = 2;
     private List<RecordingScreenOptions> recordingScreenOptions = new ArrayList<>();
     private RecordingMode recordingMode = RecordingMode.emulator;
@@ -49,7 +48,9 @@ public class RecorderSettings extends JsonSettings {
 
   public void setStopCommand(String stopCommand) {
     this.stopCommand = stopCommand;
-  }public boolean isPrimaryParam() {
+  }
+
+    public boolean isPrimaryParam() {
         return primaryParam;
     }
 
@@ -95,14 +96,6 @@ public class RecorderSettings extends JsonSettings {
 
     public void setRefreshInterval(int refreshInterval) {
         this.refreshInterval = refreshInterval;
-    }
-
-    public int getStartDelay() {
-        return startDelay;
-    }
-
-    public void setStartDelay(int startDelay) {
-        this.startDelay = startDelay;
     }
 
     public RecordingScreenOptions getRecordingScreenOption(FrontendPlayerDisplay recordingScreen) {

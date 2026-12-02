@@ -5,108 +5,127 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToolBar?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
-<?import javafx.scene.text.Font?>
+<?import javafx.scene.layout.StackPane?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane minHeight="600.0" minWidth="800.0" prefWidth="1124.0" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.TextEditorController">
-    <top>
-        <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
-    </top>
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+   </top>
    <center>
-      <BorderPane fx:id="root">
-      
-          <center>
-              <BorderPane fx:id="centerPane" styleClass="subpanel" BorderPane.alignment="CENTER">
-                  <BorderPane.margin>
-                      <Insets />
-                  </BorderPane.margin>
-              </BorderPane>
-          </center>
+      <BorderPane>
          <top>
-            <ToolBar BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets />
-               </BorderPane.margin>
+            <ToolBar fx:id="toolbar" styleClass="floating-toolbar" BorderPane.alignment="CENTER">
                <items>
-                  <TextField fx:id="textfieldSearch" onKeyPressed="#onSearchKeyPressed" prefHeight="30.0" prefWidth="215.0" promptText="%tables.editors.editor_tablescript.search" visible="false">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </TextField>
+                  <TextField fx:id="searchField" prefWidth="220.0" promptText="%text_editor.search_prompt" />
+                  <ToggleButton fx:id="matchCaseBtn" mnemonicParsing="false" onAction="#onSearchOptionChanged" styleClass="sm-button, sm-button-icon">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2f-format-letter-case" iconSize="18" styleClass="c-icon-white" />
+                     </graphic>
+                     <tooltip>
+                        <Tooltip text="%text_editor.match_case" />
+                     </tooltip>
+                  </ToggleButton>
+                  <Button fx:id="findPrevBtn" mnemonicParsing="false" onAction="#onFindPrevious" styleClass="sm-button, sm-button-icon">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2c-chevron-up" iconSize="18" styleClass="c-icon-white" />
+                     </graphic>
+                     <tooltip>
+                        <Tooltip text="%text_editor.find_previous" />
+                     </tooltip>
+                  </Button>
+                  <Button fx:id="findNextBtn" mnemonicParsing="false" onAction="#onFindNext" styleClass="sm-button, sm-button-icon">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2c-chevron-down" iconSize="18" styleClass="c-icon-white" />
+                     </graphic>
+                     <tooltip>
+                        <Tooltip text="%text_editor.find_next" />
+                     </tooltip>
+                  </Button>
+                  <Label fx:id="matchesLabel" styleClass="sm-hint" />
+                  <Separator fx:id="replaceSeparator" orientation="VERTICAL" />
+                  <TextField fx:id="replaceField" prefWidth="180.0" promptText="%text_editor.replace_prompt" />
+                  <Button fx:id="replaceBtn" mnemonicParsing="false" onAction="#onReplace" styleClass="sm-button" text="%text_editor.replace" />
+                  <Button fx:id="replaceAllBtn" mnemonicParsing="false" onAction="#onReplaceAll" styleClass="sm-button" text="%text_editor.replace_all" />
+                  <Separator orientation="VERTICAL" />
+                  <Button mnemonicParsing="false" onAction="#onGoToLine" styleClass="sm-button" text="%text_editor.go_to_line">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2f-format-list-numbered" iconSize="18" styleClass="c-icon-white" />
+                     </graphic>
+                  </Button>
                </items>
+               <BorderPane.margin>
+                  <Insets bottom="8.0" />
+               </BorderPane.margin>
             </ToolBar>
          </top>
+         <center>
+            <StackPane fx:id="centerPane" styleClass="text-editor-pane">
+               <children>
+                  <HBox fx:id="loadingBox" alignment="CENTER" spacing="8.0">
+                     <children>
+                        <FontIcon iconLiteral="mdi2t-timer-sand" iconSize="18" styleClass="c-icon-muted" />
+                        <Label styleClass="sm-hint" text="%text_editor.loading" />
+                     </children>
+                  </HBox>
+               </children>
+            </StackPane>
+         </center>
+         <bottom>
+            <HBox fx:id="statusBar" alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-inset">
+               <children>
+                  <FontIcon iconLiteral="mdi2f-file-document-outline" iconSize="18" styleClass="c-icon-muted" />
+                  <Label fx:id="pathLabel" maxWidth="1.7976931348623157E308" minWidth="0.0" styleClass="sm-text" text="-" HBox.hgrow="ALWAYS" />
+                  <Label fx:id="modifiedLabel" styleClass="sm-pill, sm-pill-warn" text="%text_editor.modified" />
+                  <Label fx:id="readOnlyLabel" styleClass="sm-pill, sm-pill-unknown" text="%text_editor.read_only" />
+                  <Separator orientation="VERTICAL" />
+                  <Label fx:id="positionLabel" minWidth="-Infinity" styleClass="sm-text" />
+                  <Separator fx:id="encodingSeparator" orientation="VERTICAL" />
+                  <Label fx:id="encodingLabel" minWidth="-Infinity" styleClass="sm-hint" />
+                  <Separator fx:id="lineSeparatorSeparator" orientation="VERTICAL" />
+                  <Label fx:id="lineSeparatorLabel" minWidth="-Infinity" styleClass="sm-hint" />
+               </children>
+               <padding>
+                  <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+               </padding>
+               <BorderPane.margin>
+                  <Insets top="8.0" />
+               </BorderPane.margin>
+            </HBox>
+         </bottom>
          <padding>
-            <Insets bottom="6.0" left="6.0" right="6.0" />
+            <Insets bottom="12.0" left="12.0" right="12.0" top="8.0" />
          </padding>
-         <right>
-            <ToolBar nodeOrientation="RIGHT_TO_LEFT" orientation="VERTICAL" BorderPane.alignment="CENTER">
-              <items>
-                  <BorderPane />
-              </items>
-            </ToolBar>
-         </right>
       </BorderPane>
    </center>
-   <stylesheets>
-      <URL value="@richtext.css" />
-      <URL value="@stylesheet.css" />
-   </stylesheets>
    <bottom>
-      <BorderPane styleClass="accordion-container" BorderPane.alignment="CENTER">
-         <right>
-            <HBox alignment="CENTER_LEFT" spacing="6.0" BorderPane.alignment="CENTER">
-               <children>
-                  <Button fx:id="closeBtn" alignment="CENTER_RIGHT" contentDisplay="RIGHT" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%update_info.close" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Button>
-                  <Button fx:id="saveBtn" alignment="CENTER_RIGHT" contentDisplay="RIGHT" mnemonicParsing="false" onAction="#onSave" styleClass="submit-button" text="%backups.backup_source_folder.save" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Button>
-                <Button fx:id="saveAndCloseBtn" alignment="CENTER_RIGHT" contentDisplay="RIGHT" mnemonicParsing="false" onAction="#onSaveAndClose" styleClass="submit-button" text="%tables.table_data.save_close" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Button>
-               </children>
-            </HBox>
-         </right>
-         <left>
-            <GridPane fx:id="dataGrid" prefHeight="35.0" prefWidth="310.0" BorderPane.alignment="CENTER">
-              <columnConstraints>
-                <ColumnConstraints halignment="LEFT" hgrow="SOMETIMES" maxWidth="238.4" minWidth="10.0" prefWidth="92.79991912841797" />
-                  <ColumnConstraints halignment="LEFT" hgrow="SOMETIMES" maxWidth="218.40008087158202" minWidth="0.0" prefWidth="218.40008087158202" />
-              </columnConstraints>
-              <rowConstraints>
-                <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="10.0" vgrow="SOMETIMES" />
-              </rowConstraints>
-               <children>
-                  <Label fx:id="lastModified" text="-" GridPane.columnIndex="1" />
-                  <Label text="%backups.backups_sidebar.last_modified" textFill="WHITE" />
-                  <Label text="%text_editor.size" textFill="WHITE" GridPane.rowIndex="1" />
-                  <Label fx:id="size" layoutX="91.0" layoutY="10.0" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-               </children>
-               <BorderPane.margin>
-                  <Insets left="6.0" />
-               </BorderPane.margin>
-            </GridPane>
-         </left>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Label fx:id="infoLabel" maxWidth="1.7976931348623157E308" minWidth="0.0" styleClass="sm-hint" HBox.hgrow="ALWAYS" />
+            <Button fx:id="closeBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCloseClick" styleClass="default-button" text="%text_editor.close" />
+            <Button fx:id="saveBtn" mnemonicParsing="false" onAction="#onSave" styleClass="default-button" text="%text_editor.save">
+               <tooltip>
+                  <Tooltip text="%text_editor.save_tooltip" />
+               </tooltip>
+            </Button>
+            <Button fx:id="saveAndCloseBtn" defaultButton="true" mnemonicParsing="false" onAction="#onSaveAndClose" styleClass="submit-button" text="%text_editor.save_close" />
+         </children>
          <padding>
-            <Insets bottom="8.0" left="6.0" right="16.0" top="6.0" />
+            <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
          </padding>
-      </BorderPane>
+      </HBox>
    </bottom>
+   <stylesheets>
+      <URL value="@stylesheet.css" />
+      <URL value="@richtext.css" />
+   </stylesheets>
    <styleClass>
       <String fx:value="base-component" />
       <String fx:value="root" />

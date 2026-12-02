@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui;
 
 public enum NavigationItem {
-  Tables, Dashboard, Players, Competitions, HighscoreCards, SystemManager
+  Tables, Emulators, Backglasses, VpsTables, TableStatistics, TableBackups, VpxMobile,
+  Achievements, Players, Competitions, HighscoreCards, MediaRecorder, Screens, DofTester, Updates
 }

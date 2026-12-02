@@ -192,14 +192,14 @@ public class PinballYStatisticsParser {
     });
   };
 
-  public void writeNumberOfPlayed(Game game, long nbPlayed) {
-    writeGameData(game, (values, g) -> {
+  public boolean writeNumberOfPlayed(Game game, long nbPlayed) {
+    return writeGameData(game, (values, g) -> {
       values.put("Play Count", Long.toString(nbPlayed));
     });
   };
 
-  public void writeSecondsPlayed(Game game, long secsPlayed) {
-    writeGameData(game, (values, g) -> {
+  public boolean writeSecondsPlayed(Game game, long secsPlayed) {
+    return writeGameData(game, (values, g) -> {
       values.put("Play Time", Long.toString(secsPlayed));
     });
   };
@@ -234,7 +234,7 @@ public class PinballYStatisticsParser {
     });
   }
 
-  private void writeGameData(Game g, RecordBuilder builder) {
+  private boolean writeGameData(Game g, RecordBuilder builder) {
 
     File gamestats = getGameStatsFile();
     File gamestatsW = new File(gamestats.getParentFile(), gamestats.getName() + ".temp");
@@ -248,26 +248,38 @@ public class PinballYStatisticsParser {
       .get();
 
     GameEmulator emu = connector.getEmulator(g.getEmulatorId());
+    String gameKey = g.getGameName() + "." + emu.getName();
+
+    // all rows are copied, also the ones of other emulators and of tables unknown to Studio
+    List<Map<String, String>> rows = readAllRows();
+    if (rows == null) {
+      LOG.error("Cannot read {}, statistics not saved", gamestats);
+      return false;
+    }
 
     try (CSVPrinter printer = new CSVPrinter(new FileWriter(gamestatsW, Charset.forName("UTF-16")), format)) {
-      boolean[] found = { false };
-      getGameData(Arrays.asList(emu), (record, game) -> {
-        Map<String, String> values = record.toMap();
-        if (g.getId() == game.getId()) {
-          builder.collectValues(values, game);
-          found[0] = true;
+      boolean found = false;
+      for (Map<String, String> values : rows) {
+        if (Strings.CI.equals(values.get("Game"), gameKey)) {
+          builder.collectValues(values, g);
+          found = true;
         }
         printRecord(printer, values);
-      });
-      if (!found[0]) {
+      }
+      if (!found) {
         Map<String, String> values = new HashMap<>();
-        values.put("Game", g.getGameName() + "." + emu.getName());
+        values.put("Game", gameKey);
         builder.collectValues(values, g);
         printRecord(printer, values);
       }
     }
     catch (Exception ioe) {
-      LOG.error("Cannot write data", ioe);
+      // the temp file is incomplete, it must not replace the statistics
+      LOG.error("Cannot write data, statistics not saved", ioe);
+      if (!gamestatsW.delete()) {
+        LOG.warn("Cannot delete temp file {}", gamestatsW);
+      }
+      return false;
     }
 
     // now this is done, switch files
@@ -275,10 +287,49 @@ public class PinballYStatisticsParser {
       if (gamestats.exists()) {
         Files.delete(gamestats.toPath());
       }
-      gamestatsW.renameTo(gamestats);
+      return gamestatsW.renameTo(gamestats);
     }
     catch (IOException ioe) {
       LOG.error("Cannot delete file {}, statistics not saved !", gamestats, ioe);
+      return false;
+    }
+  }
+
+  /**
+   * Reads all rows of the GameStats.csv, the file is written as UTF-16 but may be UTF-8.
+   *
+   * @return the rows, empty when there is no file yet, null when it cannot be read
+   */
+  private List<Map<String, String>> readAllRows() {
+    File gamestats = getGameStatsFile();
+    if (!gamestats.exists()) {
+      return new ArrayList<>();
+    }
+    List<Map<String, String>> rows = readAllRows(gamestats, "UTF-8");
+    return rows != null ? rows : readAllRows(gamestats, "UTF-16");
+  }
+
+  private List<Map<String, String>> readAllRows(File gamestats, String charset) {
+    CSVFormat format = CSVFormat.RFC4180.builder()
+        .setHeader(new String[0])
+        .setIgnoreEmptyLines(true)
+        .setQuoteMode(QuoteMode.NON_NUMERIC)
+        .setQuote('"')
+        .setTrim(true)
+        .get();
+    try (FileReader fileReader = new FileReader(gamestats, Charset.forName(charset)); CSVParser parser = format.parse(fileReader)) {
+      if (!parser.getHeaderMap().containsKey("Game")) {
+        return null;
+      }
+      List<Map<String, String>> rows = new ArrayList<>();
+      for (CSVRecord record : parser) {
+        rows.add(record.toMap());
+      }
+      return rows;
+    }
+    catch (Exception e) {
+      LOG.info("Cannot read {} as {}: {}", gamestats, charset, e.getMessage());
+      return null;
     }
   }
 

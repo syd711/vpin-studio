@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.games;
 import de.mephisto.vpin.connectors.vps.model.VpsAuthoredUrls;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.connectors.vps.model.VpsUrl;
+import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.altcolor.AltColor;
 import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
@@ -117,6 +118,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
 
     private ValidationSettings validationSettings;
     private IgnoredValidationSettings ignoredValidationSettings;
+    private boolean vrSupportEnabled;
 
     public List<ValidationState> validate(@NonNull Game game, boolean findFirst) {
         List<ValidationState> result = new ArrayList<>();
@@ -160,7 +162,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             }
         }
 
-        if (isVPX && isValidationEnabled(game, CODE_VR_DISABLED)) {
+        //a disabled VR room is the correct setup for cabinets without VR support
+        if (isVPX && vrSupportEnabled && isValidationEnabled(game, CODE_VR_DISABLED)) {
             if (game.isVrRoomSupport() && !game.isVrRoomEnabled()) {
                 result.add(ValidationStateFactory.create(GameValidationCode.CODE_VR_DISABLED));
                 if (findFirst) {
@@ -843,6 +846,10 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (propertyName.equals(PreferenceNames.VALIDATION_SETTINGS)) {
             validationSettings = preferencesService.getJsonPreference(PreferenceNames.VALIDATION_SETTINGS, ValidationSettings.class);
         }
+        if (propertyName.equals(PreferenceNames.VR_SETTINGS)) {
+            VRSettings vrSettings = preferencesService.getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+            vrSupportEnabled = vrSettings != null && vrSettings.isEnabled();
+        }
     }
 
     @Override
@@ -852,6 +859,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         this.preferenceChanged(PreferenceNames.SERVER_SETTINGS, null, null);
         this.preferenceChanged(PreferenceNames.VALIDATION_SETTINGS, null, null);
         this.preferenceChanged(PreferenceNames.IGNORED_VALIDATION_SETTINGS, null, null);
+        this.preferenceChanged(PreferenceNames.VR_SETTINGS, null, null);
         LOG.info("{} initialization finished.", this.getClass().getSimpleName());
     }
 }

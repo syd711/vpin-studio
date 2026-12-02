@@ -4,16 +4,16 @@ import de.mephisto.vpin.commons.fx.widgets.WidgetCompetitionController;
 import de.mephisto.vpin.commons.fx.widgets.WidgetExternalPageController;
 import de.mephisto.vpin.commons.fx.widgets.WidgetLatestScoresController;
 import de.mephisto.vpin.commons.fx.widgets.WidgetPlayerRankController;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.restclient.PreferenceNames;
-import de.mephisto.vpin.restclient.competitions.CompetitionRepresentation;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.preferences.OverlaySettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
-import de.mephisto.vpin.restclient.system.MonitorInfo;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Screen;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,38 +52,51 @@ public class OverlayController implements Initializable {
 
   }
 
-  public void refreshData() {
-    OverlaySettings overlaySettings = ServerFX.client.getJsonPreference(PreferenceNames.OVERLAY_SETTINGS, OverlaySettings.class);
-    MonitorInfo screen = ServerFX.client.getSystemService().getScreenInfo(overlaySettings.getOverlayScreenId());
-    if(screen.getWidth() < screen.getHeight()) {
+  /**
+   * Loads the data of all widgets, the server requests are made off the FX thread.
+   */
+  public void refreshData(OverlaySettings overlaySettings, Screen screen) {
+    if (ServerFX.isPortrait(screen)) {
       rootStack.setRotate(0);
     }
 
     LOG.info("Refreshing overlay.");
-    PreferenceEntryRepresentation systemName = ServerFX.client.getPreferenceService().getPreference(PreferenceNames.SYSTEM_NAME);
-    String name = systemName.getValue();
-    if (StringUtils.isEmpty(name) || name.equals("null")) {
-      name = UIDefaults.VPIN_NAME;
-    }
-    titleLabel.setText(name);
-
+    JFXFuture.supplyAsync(() -> {
+      PreferenceEntryRepresentation systemName = ServerFX.client.getPreferenceService().getPreference(PreferenceNames.SYSTEM_NAME);
+      String name = systemName != null ? systemName.getValue() : null;
+      if (StringUtils.isEmpty(name) || name.equals("null")) {
+        name = UIDefaults.VPIN_NAME;
+      }
+      return name;
+    }).thenAcceptLater(name -> titleLabel.setText(name))
+      .onErrorLater(e -> LOG.error("Failed to load system name: {}", e.getMessage()));
 
     if (offlineCompetitionController != null) {
-      CompetitionRepresentation c = ServerFX.client.getCompetitionService().getActiveCompetition(CompetitionType.OFFLINE);
       offlineCompetitionController.setCompetitionType(CompetitionType.OFFLINE);
-      offlineCompetitionController.refresh(c);
+      JFXFuture.supplyAsync(() -> ServerFX.client.getCompetitionService().getActiveCompetition(CompetitionType.OFFLINE))
+          .thenAcceptLater(c -> offlineCompetitionController.refresh(c))
+          .onErrorLater(e -> LOG.error("Failed to load active competition: {}", e.getMessage()));
     }
 
     if (latestScoresController != null) {
-      latestScoresController.refresh();
+      latestScoresController.refresh(ServerFX.getLongSide(screen));
     }
 
     if (externalPageController != null) {
-      externalPageController.refresh();
+      externalPageController.load(overlaySettings.getPageUrl());
     }
 
     if (playersController != null) {
       playersController.refresh();
+    }
+  }
+
+  /**
+   * Called before the overlay is hidden or replaced.
+   */
+  public void dispose() {
+    if (externalPageController != null) {
+      externalPageController.dispose();
     }
   }
 }

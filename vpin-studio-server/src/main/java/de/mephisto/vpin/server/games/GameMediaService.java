@@ -12,9 +12,12 @@ import de.mephisto.vpin.restclient.frontend.FrontendMedia;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
+import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -41,11 +44,14 @@ import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
+import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.server.pinvol.PinVolService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.DefaultPictureService;
 import de.mephisto.vpin.server.vps.VpsService;
+import de.mephisto.vpin.server.vr.VRService;
 import de.mephisto.vpin.server.vr.VRTableIniSwapper;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -56,6 +62,7 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -149,6 +156,65 @@ public class GameMediaService extends MediaService {
   @Autowired
   private BackglassService backglassService;
 
+  @Lazy
+  @Autowired
+  private VRService vrService;
+
+  /**
+   * Imports a table file that already exists in the games folder of the emulator (Table Importer). A table in the
+   * VPX 10.8.1 file layout gets the values of its information file and the ROM from the shared VPinMAME folder if it
+   * has none next to it, see {@link #completePerTableInstallation(Game)}.
+   *
+   * @return the id of the new game, or -1 if the import failed
+   */
+  public int importTableFile(@NonNull File tableFile, int emulatorId) {
+    if (!tableFile.exists()) {
+      LOG.warn("Skipped import of \"{}\", the file does not exist.", tableFile.getAbsolutePath());
+      return -1;
+    }
+    int gameId = frontendService.importGame(tableFile, true, -1, emulatorId);
+    if (gameId > 0) {
+      Game game = gameService.scanGame(gameId, true);
+      if (game != null) {
+        completePerTableInstallation(game);
+      }
+    }
+    return gameId;
+  }
+
+  /**
+   * Finishes the installation of a new table: when it uses the VPX 10.8.1 file layout, the VPS id of its information
+   * file is linked and a missing ROM, ALT sound and ALT color is copied from the shared VPinMAME folder next to it.
+   */
+  public void completePerTableInstallation(@NonNull Game game) {
+    if (!game.isVpxGame() || !folderLookupService.isPerTableFileStructure(game)) {
+      return;
+    }
+
+    if (StringUtils.isEmpty(game.getExtTableId())) {
+      VpxTableInfoFile info = VpxTableInfoFile.read(game.getGameFile());
+      if (info != null && !StringUtils.isEmpty(info.getVpsId()) && vpsService.getTableById(info.getVpsId()) != null) {
+        gameService.vpsLink(game.getId(), info.getVpsId(), null);
+        LOG.info("Linked \"{}\" with VPS table {} of its information file.", game.getGameDisplayName(), info.getVpsId());
+      }
+    }
+
+    File rom = folderLookupService.copySharedRomToTableFolder(game);
+    if (rom != null) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ROM, FilenameUtils.getBaseName(rom.getName()));
+    }
+
+    File altSound = folderLookupService.copySharedAltSoundToTableFolder(game);
+    if (altSound != null) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_SOUND, altSound.getName());
+    }
+
+    List<File> altColor = folderLookupService.copySharedAltColorToTableFolder(game);
+    if (!altColor.isEmpty()) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_COLOR, altColor.get(0).getName());
+    }
+  }
+
   public VpsMatch autoMatch(int gameId, boolean overwrite) {
     Game game = gameService.getGame(gameId);
     return autoMatch(game, overwrite, false);
@@ -235,22 +301,28 @@ public class GameMediaService extends MediaService {
         String name = FilenameUtils.getBaseName(updatedTableDetails.getGameFileName());
         String existingName = FilenameUtils.getBaseName(game.getGameFile().getName());
         if (!existingName.equalsIgnoreCase(name)) {
+          //a swapped VR ini would be renamed as the desktop ini and leave the parked desktop ini behind
+          vrService.restoreTableIni(game);
           if (game.getGameFile().exists()) {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getGameFile(), name);
           }
 
-          File directB2SFile = game.getDirectB2SFile();
-          if (directB2SFile.exists()) {
-            // rename the backglass of the other type (.directb2s vs .B2SPro) too
-            for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(directB2SFile)) {
-              de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(sibling, name);
+          // rename all versions of the backglass named after the table, of all types (.directb2s, .B2SPro, "Table (1).directb2s"...)
+          // a backglass named after the folder (VPX 10.8.1) is shared by the tables of the folder, it keeps its name
+          File tableFolder = game.getGameFile().getParentFile();
+          File[] backglassFiles = tableFolder != null ? tableFolder.listFiles(f -> f.isFile()
+              && de.mephisto.vpin.restclient.directb2s.BackglassFileType.isBackglassFile(f.getName())
+              && FileUtils.baseUniqueFile(f.getName()).equalsIgnoreCase(existingName)) : null;
+          if (backglassFiles != null && backglassFiles.length > 0) {
+            for (File backglassFile : backglassFiles) {
+              FileUtils.assetRename(backglassFile, existingName, name);
             }
-            de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(directB2SFile, name);
 
             // update the backglass cache, the backglass versions of the game are resolved from it
             String relativeFolder = FilenameUtils.getPath(game.getGameFileName());
-            backglassService.removeDirectB2SAndVersions(game.getEmulatorId(), relativeFolder + directB2SFile.getName());
-            backglassService.getDirectB2SAndVersions(game.getEmulatorId(), relativeFolder + name + "." + FilenameUtils.getExtension(directB2SFile.getName()));
+            String extension = FilenameUtils.getExtension(backglassFiles[0].getName());
+            backglassService.removeDirectB2SAndVersions(game.getEmulatorId(), relativeFolder + existingName + "." + extension);
+            backglassService.getDirectB2SAndVersions(game.getEmulatorId(), relativeFolder + name + "." + extension);
           }
 
           if (game.getPOVFile().exists()) {
@@ -277,6 +349,12 @@ public class GameMediaService extends MediaService {
           if (game.getVBSFile().exists()) {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getVBSFile(), name);
           }
+
+          //an information file named after the table file (VPX 10.8.1), one named after the folder keeps its name
+          File infoFile = new File(game.getGameFile().getParentFile(), existingName + "." + VpxTableInfoFile.SUFFIX);
+          if (infoFile.isFile()) {
+            de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(infoFile, name);
+          }
           LOG.info("Finished game file renaming from \"{}\" to \"{}\"", originalTableDetails.getGameFileName(), updatedTableDetails.getGameFileName());
         }
         else {
@@ -299,6 +377,10 @@ public class GameMediaService extends MediaService {
     }
 
     gameLifecycleService.notifyGameDataChanged(game.getId(), originalTableDetails, updatedTableDetails);
+    if (game.isVpxGame()) {
+      //the table file may have been renamed after the table details were saved
+      frontendService.writeTableInfoFile(gameId, updatedTableDetails);
+    }
 
     return updatedTableDetails;
   }
@@ -431,8 +513,13 @@ public class GameMediaService extends MediaService {
         frontendService.autoFill(game, tableDetails, false);
       }
 
-      TableDataUtil.setMappedFieldValue(tableDetails, serverSettings.getMappingPatchVersion(), uploadDescriptor.getPatchVersion());
-      frontendService.saveTableDetails(game.getId(), tableDetails);
+      if (uploadDescriptor.isBackupRestoreMode()) {
+        restoreBackupData(game, uploadDescriptor, analysis, true);
+      }
+      else {
+        TableDataUtil.setMappedFieldValue(tableDetails, serverSettings.getMappingPatchVersion(), uploadDescriptor.getPatchVersion());
+        frontendService.saveTableDetails(game.getId(), tableDetails);
+      }
       LOG.info("Import of \"{}\" successful.", game.getGameDisplayName());
     }
   }
@@ -449,6 +536,11 @@ public class GameMediaService extends MediaService {
       }
     }
 
+    // an archive packed in the VPX 10.8.1 file layout (also used by VPX 10.9) is installed in this layout too, when
+    // the VPX version of the emulator supports it: all the table files go into the folder of the table
+    boolean perTableArchive = analysis != null && !uploadDescriptor.isBackupRestoreMode() && analysis.isPerTableLayout()
+        && gameEmulator.isPerTableFileStructureSupported();
+
     File tablesFolder = gameEmulator.getGamesFolder();
     if (uploadDescriptor.isFolderBasedImport()) {
       LOG.info("Using folder based import.");
@@ -456,6 +548,14 @@ public class GameMediaService extends MediaService {
       if (StringUtils.isEmpty(subFolderName)) {
         subFolderName = FilenameUtils.getBaseName(uploadDescriptor.getOriginalUploadFileName());
       }
+      tablesFolder = new File(tablesFolder, subFolderName);
+    }
+    else if (perTableArchive) {
+      String subFolderName = analysis.getTableFolderName();
+      if (StringUtils.isEmpty(subFolderName)) {
+        subFolderName = FilenameUtils.getBaseName(tableFileName);
+      }
+      LOG.info("Using folder based import, the archive uses the VPX 10.8.1 file layout.");
       tablesFolder = new File(tablesFolder, subFolderName);
     }
     else if (gameEmulator.isPerTableFileStructure()) {
@@ -468,6 +568,12 @@ public class GameMediaService extends MediaService {
     LOG.info("Resolve target VPX: {}", targetVPXFile.getAbsolutePath());
     org.apache.commons.io.FileUtils.copyFile(temporaryVPXFile, targetVPXFile);
     LOG.info("Copied for import '{}' to '{}'", temporaryVPXFile.getAbsolutePath(), targetVPXFile.getAbsolutePath());
+
+    if (perTableArchive) {
+      // must exist before the table is scanned, so that the ROM, NVRAM, ALT sound, ... of the archive go next to it
+      folderLookupService.createPerTableFileStructure(targetVPXFile.getParentFile());
+      extractTableInfoFile(uploadDescriptor, analysis, targetVPXFile);
+    }
 
     int returningGameId = frontendService.importGame(targetVPXFile, true, -1, gameEmulator.getId());
     if (returningGameId >= 0) {
@@ -487,54 +593,101 @@ public class GameMediaService extends MediaService {
           frontendService.saveTableDetails(game.getId(), tableDetails);
         }
         else {
-          //we have read the table details, including the mapping from the VPA file.
-          TableDetails newTableDetails = getTableDetails(game.getId());
-          TableDetails backedUpTableDetails = VpaArchiveUtil.readTableDetails(analysis.getFile());
-          Integer backedUpNumberPlays = backedUpTableDetails.getNumberPlays();
-          OffsetDateTime backedUpLastPlayed = backedUpTableDetails.getLastPlayed();
-          backedUpTableDetails.setGameName(newTableDetails.getGameName());
-          backedUpTableDetails.setGameFileName(newTableDetails.getGameFileName());
-          backedUpTableDetails.setDateAdded(OffsetDateTime.now());
-          backedUpTableDetails.setTourneyId(null);
-          backedUpTableDetails.setLastPlayed(null);
-          backedUpTableDetails.setEmulatorId(uploadDescriptor.getEmulatorId());
-          frontendService.saveTableDetails(game.getId(), backedUpTableDetails);
-
-          //the restored table gets a new game id, so the play stats of the backup must be written for it explicitly
-          frontendService.restoreStats(game.getId(), backedUpNumberPlays, backedUpLastPlayed);
-
-          BackupSettings backupSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_SETTINGS);
-          if (backupSettings.isB2sSettings()) {
-            DirectB2STableSettings tableSettings = VpaArchiveUtil.readB2STableSettings(analysis.getFile());
-            if (tableSettings != null) {
-              backglassService.saveTableSettings(game, tableSettings);
-              LOG.info("Restored updated table details for {}", game.getGameDisplayName());
-            }
-          }
-
-          if (backupSettings.isStudioData()) {
-            BackupDataStudio backupDataStudio = VpaArchiveUtil.readStudioDetails(analysis.getFile());
-            if (backupDataStudio != null) {
-              game.setComment(backupDataStudio.getComment());
-              game.setCardDisabled(backupDataStudio.isCardsDisabled());
-              game.setIgnoredValidations(ValidationState.toIds(backupDataStudio.getIgnoredValidations()));
-              gameService.save(game);
-              LOG.info("Restored VPin-Studio data for {}", game.getGameDisplayName());
-            }
-          }
-
-          if (backupSettings.isDmdDeviceData()) {
-            DMDBackupData dmdBackupData = VpaArchiveUtil.readDMDDeviceData(analysis.getFile());
-            if (dmdBackupData != null) {
-              dmdDeviceIniService.restore(game, dmdBackupData);
-            }
-          }
+          restoreBackupData(game, uploadDescriptor, analysis, false);
         }
 
+        //a table uploaded to a VPX 10.8.1+ emulator gets an information file, even when no table details were saved
+        frontendService.writeTableInfoFile(game.getId(), null);
 
         uploadDescriptor.setGameId(returningGameId);
         LOG.info("Import of \"{}\" successful.", game.getGameDisplayName());
       }
+    }
+  }
+
+  /**
+   * Restores the data of a backup that is not a file: the table details of the frontend, the backglass settings,
+   * the VPin Studio data and the DMD device settings.
+   *
+   * @param replaced true when an installed table was replaced, its play statistics and competition are kept then
+   */
+  private void restoreBackupData(Game game, UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, boolean replaced) throws Exception {
+    //we have read the table details, including the mapping from the VPA file.
+    TableDetails newTableDetails = getTableDetails(game.getId());
+    TableDetails backedUpTableDetails = VpaArchiveUtil.readTableDetails(analysis.getFile());
+    if (backedUpTableDetails != null && newTableDetails != null) {
+      Integer backedUpNumberPlays = backedUpTableDetails.getNumberPlays();
+      OffsetDateTime backedUpLastPlayed = backedUpTableDetails.getLastPlayed();
+      backedUpTableDetails.setGameName(newTableDetails.getGameName());
+      backedUpTableDetails.setGameFileName(newTableDetails.getGameFileName());
+      if (replaced) {
+        backedUpTableDetails.setDateAdded(newTableDetails.getDateAdded());
+        backedUpTableDetails.setTourneyId(newTableDetails.getTourneyId());
+        backedUpTableDetails.setLastPlayed(newTableDetails.getLastPlayed());
+      }
+      else {
+        backedUpTableDetails.setDateAdded(OffsetDateTime.now());
+        backedUpTableDetails.setTourneyId(null);
+        backedUpTableDetails.setLastPlayed(null);
+      }
+      backedUpTableDetails.setEmulatorId(uploadDescriptor.getEmulatorId());
+      frontendService.saveTableDetails(game.getId(), backedUpTableDetails);
+
+      if (!replaced) {
+        //the restored table gets a new game id, so the play stats of the backup must be written for it explicitly
+        frontendService.restoreStats(game.getId(), backedUpNumberPlays, backedUpLastPlayed);
+      }
+    }
+    else {
+      LOG.warn("No table details found in backup \"{}\", keeping the current ones.", analysis.getFile().getName());
+    }
+
+    BackupSettings restoreSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
+    if (restoreSettings.isB2sSettings()) {
+      DirectB2STableSettings tableSettings = VpaArchiveUtil.readB2STableSettings(analysis.getFile());
+      if (tableSettings != null) {
+        backglassService.saveTableSettings(game, tableSettings);
+        LOG.info("Restored updated table details for {}", game.getGameDisplayName());
+      }
+    }
+
+    if (restoreSettings.isStudioData()) {
+      BackupDataStudio backupDataStudio = VpaArchiveUtil.readStudioDetails(analysis.getFile());
+      if (backupDataStudio != null) {
+        game.setComment(backupDataStudio.getComment());
+        game.setCardDisabled(backupDataStudio.isCardsDisabled());
+        game.setIgnoredValidations(ValidationState.toIds(backupDataStudio.getIgnoredValidations()));
+        gameService.save(game);
+        LOG.info("Restored VPin-Studio data for {}", game.getGameDisplayName());
+      }
+    }
+
+    if (restoreSettings.isDmdDeviceData()) {
+      DMDBackupData dmdBackupData = VpaArchiveUtil.readDMDDeviceData(analysis.getFile());
+      if (dmdBackupData != null) {
+        dmdDeviceIniService.restore(game, dmdBackupData);
+      }
+    }
+  }
+
+  /**
+   * Extracts the information file of a table in the VPX 10.8.1 layout next to the installed table, named after the
+   * table folder like in the archive, so that it is used for the frontend entry, see {@link VpxTableInfoFile}.
+   */
+  private void extractTableInfoFile(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, File targetVPXFile) {
+    String infoEntry = analysis.getTableInfoFileWithPath();
+    if (infoEntry == null) {
+      return;
+    }
+    File archive = new File(uploadDescriptor.getTempFilename());
+    File target = new File(targetVPXFile.getParentFile(), FilenameUtils.getName(infoEntry));
+    try {
+      if (!target.exists() && PackageUtil.unpackTargetFile(archive, target, infoEntry)) {
+        LOG.info("Extracted table information file \"{}\"", target.getAbsolutePath());
+      }
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to extract table information file \"{}\": {}", infoEntry, e.getMessage());
     }
   }
 
@@ -605,7 +758,8 @@ public class GameMediaService extends MediaService {
       LOG.info("Cloning assets from game name \"{}\" to \"{}\"", original.getGameName(), importedGame.getGameName());
       cloneGameMedia(original, importedGame);
 
-      //clone additional files
+      //clone additional files, the desktop ini of the original must be in place
+      vrService.restoreTableIni(original);
       FileUtils.cloneFile(original.getDirectB2SFile(), targetSubFolder, target.getName());
       FileUtils.cloneFile(original.getPOVFile(), targetSubFolder, target.getName());
       FileUtils.cloneFile(original.getIniFile(), targetSubFolder, target.getName());
@@ -780,11 +934,26 @@ public class GameMediaService extends MediaService {
     }
   }
 
+  /**
+   * @param fileName the path of the game file relative to the games folder, it may be in a subfolder, e.g. a table
+   *                 folder of the VPX 10.8.1 layout
+   */
   public boolean deleteGameFile(int emulatorId, String fileName) {
     GameEmulator gameEmulator = emulatorService.getGameEmulator(emulatorId);
-    if (gameEmulator != null) {
-      File gameFile = new File(gameEmulator.getGamesDirectory(), fileName);
-      if (gameFile.exists() && gameFile.delete()) {
+    if (gameEmulator != null && !StringUtils.isEmpty(fileName)) {
+      File gamesFolder = gameEmulator.getGamesFolder();
+      File gameFile = new File(gamesFolder, fileName);
+      try {
+        if (!gameFile.getCanonicalPath().startsWith(gamesFolder.getCanonicalPath() + File.separator)) {
+          LOG.warn("Refused to delete game file \"{}\", it is not located in the games folder {}", fileName, gamesFolder.getAbsolutePath());
+          return false;
+        }
+      }
+      catch (IOException e) {
+        LOG.error("Failed to resolve game file \"{}\": {}", fileName, e.getMessage());
+        return false;
+      }
+      if (gameFile.isFile() && gameFile.delete()) {
         LOG.info("Delete game file {}", gameFile.getAbsolutePath());
         return true;
       }
@@ -796,12 +965,17 @@ public class GameMediaService extends MediaService {
     LOG.info("************* Game Deletion ************");
     boolean success = true;
 
+    //the tables deleted together with this request, their ROM files must not be kept because of each other
+    Set<Integer> deletedTogether = new HashSet<>(descriptor.getGameIds());
+    deletedTogether.addAll(descriptor.getSelectionIds());
+    List<Game> knownGames = gameService.getKnownGames(-1);
+
     //collected here, so that the folder is judged when all tables of the folder have been processed
     Map<File, GameEmulator> tableFolders = new LinkedHashMap<>();
+    Map<File, Boolean> tableFolderContent = new LinkedHashMap<>();
 
     //resources that are still referenced by games which are not deleted must be kept
-    Set<Integer> deletedIds = new HashSet<>(descriptor.getGameIds());
-    List<Game> otherGames = gameService.getKnownGames(-1).stream().filter(g -> !deletedIds.contains(g.getId())).toList();
+    List<Game> otherGames = knownGames.stream().filter(g -> !deletedTogether.contains(g.getId())).toList();
 
     for (Integer gameId : descriptor.getGameIds()) {
       try {
@@ -812,8 +986,16 @@ public class GameMediaService extends MediaService {
           continue;
         }
 
-        tableFolders.put(game.getGameFile().getParentFile(), game.getEmulator());
-        success &= deleteGameData(descriptor, game, otherGames);
+        DeleteDescriptor gameDescriptor = forGame(descriptor, game, knownGames, deletedTogether);
+
+        //only the tables of Visual Pinball and Future Pinball have a folder of their own
+        GameEmulator emulator = game.getEmulator();
+        if (emulator != null && (emulator.isVpxEmulator() || emulator.isFpEmulator())) {
+          File tableFolder = game.getGameFile().getParentFile();
+          tableFolders.put(tableFolder, emulator);
+          tableFolderContent.merge(tableFolder, gameDescriptor.isDeleteTableFolder(), Boolean::logicalAnd);
+        }
+        success &= deleteGameData(gameDescriptor, game, otherGames);
       }
       catch (Exception e) {
         LOG.error("Deletion of game {} failed: {}", gameId, e.getMessage(), e);
@@ -823,7 +1005,7 @@ public class GameMediaService extends MediaService {
 
     for (Map.Entry<File, GameEmulator> entry : tableFolders.entrySet()) {
       try {
-        success &= deleteTableFolder(entry.getKey(), entry.getValue(), descriptor.isDeleteTableFolder(), otherGames);
+        success &= deleteTableFolder(entry.getKey(), entry.getValue(), tableFolderContent.get(entry.getKey()), otherGames);
       }
       catch (Exception e) {
         LOG.error("Deletion of table folder \"{}\" failed: {}", entry.getKey(), e.getMessage(), e);
@@ -836,12 +1018,97 @@ public class GameMediaService extends MediaService {
   }
 
   /**
+   * Narrows the requested deletion down to what the given table has: the options of other emulators are dropped
+   * (e.g. a "ROM" of a Zen table is its display name, its "game file" no real table file), and the files that are
+   * keyed by the ROM are kept while another table that is not deleted uses the same ROM.
+   * With the per table file structure, the ROM, NVRAM, config, music and so on are located in the table folder and
+   * only shared with the tables of that folder; PUP packs, DMDDevice.ini and B2STableSettings.xml stay shared.
+   */
+  @NonNull
+  DeleteDescriptor forGame(@NonNull DeleteDescriptor descriptor, @NonNull Game game, @NonNull List<Game> knownGames, @NonNull Set<Integer> deletedTogether) {
+    GameEmulator emulator = game.getEmulator();
+    EmulatorType emulatorType = emulator != null ? emulator.getType() : null;
+
+    boolean variantExists = false;
+    boolean folderVariantExists = false;
+    if (game.isVpxGame() && !StringUtils.isEmpty(game.getRom())) {
+      for (Game other : knownGames) {
+        if (other.getId() != game.getId() && !deletedTogether.contains(other.getId()) && other.isVpxGame() && game.getRom().equalsIgnoreCase(other.getRom())) {
+          variantExists = true;
+          folderVariantExists |= isSameFolder(game, other);
+        }
+      }
+    }
+    boolean perTable = emulator != null && emulator.isPerTableFileStructure();
+    boolean folderShared = perTable ? folderVariantExists : variantExists;
+    //a table of the per table layout may still use the ROM of the shared VPinMAME folder
+    boolean romShared = folderShared || (perTable && variantExists && isRomOutsideTableFolder(game));
+
+    DeleteDescriptor result = new DeleteDescriptor();
+    result.setGameIds(descriptor.getGameIds());
+    result.setSelectionIds(descriptor.getSelectionIds());
+    result.setKeepAssets(descriptor.isKeepAssets());
+    for (DeleteOption option : DeleteOption.values()) {
+      boolean enabled = descriptor.isEnabled(option, emulatorType);
+      if (option.isSelected(descriptor) && !enabled) {
+        LOG.debug("Skipped \"{}\" for \"{}\", tables of the emulator type {} don't have it", option, game.getGameDisplayName(), emulatorType);
+      }
+
+      boolean shared = (option.getSharing() == DeleteOption.Sharing.ROM && variantExists)
+          || (option == DeleteOption.ROM ? romShared : option.getSharing() == DeleteOption.Sharing.ROM_FOLDER && folderShared);
+      if (enabled && shared) {
+        LOG.info("Kept \"{}\" of \"{}\", another table uses the same ROM \"{}\"", option, game.getGameDisplayName(), game.getRom());
+        enabled = false;
+      }
+      option.setSelected(result, enabled);
+    }
+    return result;
+  }
+
+  private boolean isRomOutsideTableFolder(@NonNull Game game) {
+    try {
+      File romFile = vPinMameService.getRomFile(game);
+      return romFile != null && !romFile.getAbsoluteFile().toPath().normalize()
+          .startsWith(game.getGameFolder().getAbsoluteFile().toPath().normalize());
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to resolve the ROM file of \"{}\", it is treated as shared: {}", game.getGameDisplayName(), e.getMessage());
+      return true;
+    }
+  }
+
+  private static boolean isSameFolder(@NonNull Game game, @NonNull Game other) {
+    File folder = game.getGameFile().getParentFile();
+    File otherFolder = other.getGameFile() != null ? other.getGameFile().getParentFile() : null;
+    return folder != null && otherFolder != null
+        && folder.getAbsoluteFile().toPath().normalize().equals(otherFolder.getAbsoluteFile().toPath().normalize());
+  }
+
+  /**
+   * The table file is always a file, a game without file name would point to the games folder itself.
+   */
+  private static boolean deleteTableFile(@NonNull Game game) {
+    File gameFile = game.getGameFile();
+    if (!gameFile.exists()) {
+      return true;
+    }
+    if (!gameFile.isFile()) {
+      LOG.warn("Skipped deletion of the game file \"{}\" of \"{}\", it is not a file", gameFile.getAbsolutePath(), game.getGameDisplayName());
+      return false;
+    }
+    return SystemUtil.deleteFileOrFolder(gameFile);
+  }
+
+  /**
    * Every step runs on its own, a step that fails does not skip the steps after it.
    *
    * @return true if all steps succeeded
    */
   private boolean deleteGameData(@NonNull DeleteDescriptor descriptor, @NonNull Game game, @NonNull List<Game> otherGames) {
     boolean success = true;
+
+    //a swapped VR ini would leave the parked desktop ini behind
+    vrService.restoreTableIni(game);
 
     if (descriptor.isDeleteHighscores()) {
       //the highscore (e.g. nvram) is ROM based and resetting it would reset the highscore of every table using it
@@ -854,16 +1121,28 @@ public class GameMediaService extends MediaService {
     }
 
     if (descriptor.isDeleteTable()) {
-      success &= step(game, "table file", () -> deleteFileUnlessShared(game, otherGames, "table file", Game::getGameFile));
+      success &= step(game, "table file", () -> isShared(game, otherGames, "table file", Game::getGameFile) || deleteTableFile(game));
     }
 
     if (descriptor.isDeleteDirectB2s()) {
       success &= step(game, "default pictures", () -> defaultPictureService.deleteAllPictures(game));
       if (!isShared(game, otherGames, "directb2s file", Game::getDirectB2SFile)) {
-        for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(game.getDirectB2SFile())) {
-          success &= step(game, "backglass file", () -> SystemUtil.deleteFileOrFolder(sibling));
+        // all versions of all backglass types, else the remaining ones show up as orphans in the backglass manager
+        de.mephisto.vpin.restclient.directb2s.DirectB2S b2s = backglassService.getDirectB2SAndVersions(game);
+        if (b2s != null) {
+          File backglassFolder = game.getDirectB2SFile().getParentFile();
+          for (String version : b2s.getVersions()) {
+            File versionFile = new File(backglassFolder, FilenameUtils.getName(version));
+            success &= step(game, "backglass file", () -> SystemUtil.deleteFileOrFolder(versionFile));
+          }
+          backglassService.removeDirectB2SAndVersions(game.getEmulatorId(), b2s.getFileName());
         }
-        success &= step(game, "directb2s file", () -> SystemUtil.deleteFileOrFolder(game.getDirectB2SFile()));
+        else {
+          for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(game.getDirectB2SFile())) {
+            success &= step(game, "backglass file", () -> SystemUtil.deleteFileOrFolder(sibling));
+          }
+          success &= step(game, "directb2s file", () -> SystemUtil.deleteFileOrFolder(game.getDirectB2SFile()));
+        }
       }
     }
 
@@ -969,10 +1248,12 @@ public class GameMediaService extends MediaService {
       });
     }
 
-    success &= step(game, "default background", () -> {
-      assetService.deleteDefaultBackground(game.getId());
-      return true;
-    });
+    if (descriptor.isDeleteTable() || descriptor.isDeleteFromFrontend()) {
+      success &= step(game, "default background", () -> {
+        assetService.deleteDefaultBackground(game.getId());
+        return true;
+      });
+    }
 
     if (descriptor.isDeleteFromFrontend()) {
       success &= deleteFromFrontend(descriptor, game);
@@ -1198,10 +1479,11 @@ public class GameMediaService extends MediaService {
         return true;
       }
 
-      String gameExt = StringUtils.defaultIfEmpty(emulator.getGameExt(), "vpx").toLowerCase();
+      boolean noExt = emulator.getGameExtensions().isEmpty();
       try (Stream<Path> walk = Files.walk(tableFolder.toPath())) {
         long otherTables = walk.filter(Files::isRegularFile)
-            .filter(f -> FilenameUtils.isExtension(f.getFileName().toString().toLowerCase(), gameExt, "vpx"))
+            .map(f -> f.getFileName().toString())
+            .filter(name -> noExt ? FilenameUtils.isExtension(name.toLowerCase(), "vpx") : emulator.isGameFile(name))
             .count();
         if (otherTables > 0) {
           LOG.info("Kept table folder \"{}\", it still contains {} table file(s)", tableFolder.getAbsolutePath(), otherTables);

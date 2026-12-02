@@ -12,7 +12,7 @@ public class TableBackupJob implements Job {
   private final BackupSourceAdapter sourceAdapter;
   private final TableBackupAdapter tableBackupAdapter;
   private final BackupExportDescriptor backupExportDescriptor;
-  private int gameId;
+  private final int gameId;
 
   public TableBackupJob(@NonNull FrontendService frontendService,
                         @NonNull BackupSourceAdapter sourceAdapter,
@@ -28,16 +28,18 @@ public class TableBackupJob implements Job {
 
   public void execute(JobDescriptor result) {
     tableBackupAdapter.execute(result);
-    if (!result.isErrorneous()) {
-      if (backupExportDescriptor.isRemoveFromPlaylists()) {
-        frontendService.deleteFromPlaylists(gameId);
-      }
-      sourceAdapter.invalidate();
-      // only mark the job as finished once the cache has actually been invalidated,
-      // otherwise pollers can observe "finished" and refresh clients before the new
-      // backup is visible to getBackupDescriptorForGame()/GameSerializer
-      result.setProgress(1);
+    if (result.isCancelled() || result.isErrorneous()) {
+      return;
     }
+
+    if (backupExportDescriptor.isRemoveFromPlaylists()) {
+      frontendService.deleteFromPlaylists(gameId);
+    }
+    sourceAdapter.invalidate();
+    // only mark the job as finished once the cache has actually been invalidated,
+    // otherwise pollers can observe "finished" and refresh clients before the new
+    // backup is visible to getBackupDescriptorForGame()/GameSerializer
+    result.setProgress(1);
   }
 
   @Override

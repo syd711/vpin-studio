@@ -5,7 +5,7 @@
     <parent>
         <artifactId>studio</artifactId>
         <groupId>de.mephisto.vpin</groupId>
-        <version>5.7.3</version>
+        <version>5.8.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
     <modelVersion>4.0.0</modelVersion>
@@ -15,11 +15,9 @@
     <name>vpin-studio-ui</name>
 
     <properties>
-        <!-- If you update these, also update the constants in the Updater.java  -->
-        <zulu.jre.bundle.macosx64>zulu25.34.17-ca-fx-jre25.0.3-macosx_aarch64.tar.gz</zulu.jre.bundle.macosx64>
-        <zulu.jre.bundle.macosarch>zulu25.34.17-ca-fx-jre25.0.3-macosx_aarch64.tar.gz</zulu.jre.bundle.macosarch>
-        <zulu.jre.bundle.linux>zulu25.34.17-ca-fx-jre25.0.3-linux_x64.tar.gz</zulu.jre.bundle.linux>
-        <zulu.jre.bundle.win>zulu25.34.17-ca-fx-jre25.0.3-win_x64.zip</zulu.jre.bundle.win>
+        <!-- The Java runtime is defined in ../runtime.json only: the gmavenplus execution "read-runtime-manifest"
+             sets zulu.jre.url.<platform>, zulu.jre.bundle.<platform> (archive name) and zulu.jre.sha256.<platform>
+             for win, linux, macosx64 and macosarch. Do not define these properties here. -->
         <skipMacOSBuild>true</skipMacOSBuild>
     </properties>
 
@@ -395,6 +393,55 @@
             </plugin>
 
             <plugin>
+                <!-- Reads ../runtime.json into the zulu.jre.* properties, see the comment in <properties> -->
+                <groupId>org.codehaus.gmavenplus</groupId>
+                <artifactId>gmavenplus-plugin</artifactId>
+                <version>4.1.1</version>
+                <executions>
+                    <execution>
+                        <id>read-runtime-manifest</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>execute</goal>
+                        </goals>
+                        <configuration>
+                            <scripts>
+                                <script><![CDATA[
+                                    def manifest = new groovy.json.JsonSlurper().parse(new File(project.basedir, '../runtime.json'))
+                                    def keys = ['win': 'windows-x64', 'linux': 'linux-x64', 'macosx64': 'macos-x64', 'macosarch': 'macos-aarch64']
+                                    keys.each { key, platform ->
+                                        def entry = manifest.platforms[platform]
+                                        if (entry == null) {
+                                            throw new IllegalStateException("runtime.json has no entry for " + platform)
+                                        }
+                                        String url = entry.url
+                                        project.properties.setProperty('zulu.jre.url.' + key, url)
+                                        project.properties.setProperty('zulu.jre.bundle.' + key, url.substring(url.lastIndexOf('/') + 1))
+                                        project.properties.setProperty('zulu.jre.sha256.' + key, entry.sha256)
+                                    }
+                                    log.info("Java runtime from runtime.json: Zulu " + manifest.distroVersion + " (Java " + manifest.javaVersion + ")")
+                                ]]></script>
+                            </scripts>
+                        </configuration>
+                    </execution>
+                </executions>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.apache.groovy</groupId>
+                        <artifactId>groovy</artifactId>
+                        <version>4.0.31</version>
+                        <scope>runtime</scope>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.apache.groovy</groupId>
+                        <artifactId>groovy-json</artifactId>
+                        <version>4.0.31</version>
+                        <scope>runtime</scope>
+                    </dependency>
+                </dependencies>
+            </plugin>
+
+            <plugin>
                 <groupId>com.googlecode.maven-download-plugin</groupId>
                 <artifactId>download-maven-plugin</artifactId>
                 <version>1.9.0</version>
@@ -406,7 +453,8 @@
                             <goal>wget</goal>
                         </goals>
                         <configuration>
-                            <url>https://cdn.azul.com/zulu/bin/${zulu.jre.bundle.win}</url>
+                            <url>${zulu.jre.url.win}</url>
+                            <sha256>${zulu.jre.sha256.win}</sha256>
                             <outputDirectory>${basedir}/..</outputDirectory>
                             <outputFileName>${zulu.jre.bundle.win}</outputFileName>
                             <overwrite>false</overwrite>
@@ -419,35 +467,10 @@
                             <goal>wget</goal>
                         </goals>
                         <configuration>
-                            <url>https://cdn.azul.com/zulu/bin/${zulu.jre.bundle.linux}</url>
+                            <url>${zulu.jre.url.linux}</url>
+                            <sha256>${zulu.jre.sha256.linux}</sha256>
                             <outputDirectory>${basedir}/..</outputDirectory>
                             <outputFileName>${zulu.jre.bundle.linux}</outputFileName>
-                            <overwrite>false</overwrite>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>download-zulu-osx-arm</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>wget</goal>
-                        </goals>
-                        <configuration>
-                            <url>https://cdn.azul.com/zulu/bin/${zulu.jre.bundle.macosarch}</url>
-                            <outputDirectory>${basedir}/..</outputDirectory>
-                            <outputFileName>${zulu.jre.bundle.macosarch}</outputFileName>
-                            <overwrite>false</overwrite>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>download-zulu-osx-x64</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>wget</goal>
-                        </goals>
-                        <configuration>
-                            <url>https://cdn.azul.com/zulu/bin/${zulu.jre.bundle.macosx64}</url>
-                            <outputDirectory>${basedir}/..</outputDirectory>
-                            <outputFileName>${zulu.jre.bundle.macosx64}</outputFileName>
                             <overwrite>false</overwrite>
                         </configuration>
                     </execution>
@@ -466,12 +489,21 @@
                             <goal>run</goal>
                         </goals>
                         <configuration>
-                            <target>
-                                <available file="${basedir}/../java-runtime/bin/java.exe" property="zulu.win.extracted"/>
+                            <!-- re-extract only when runtime.json points to another archive -->
+                            <target xmlns:unless="ant:unless">
+                                <loadfile property="zulu.win.extracted" srcFile="${basedir}/../java-runtime/.archive" failonerror="false" quiet="true"/>
+                                <condition property="zulu.win.uptodate">
+                                    <and>
+                                        <available file="${basedir}/../java-runtime/bin/java.exe"/>
+                                        <equals arg1="${zulu.win.extracted}" arg2="${zulu.jre.bundle.win}" trim="true"/>
+                                    </and>
+                                </condition>
+                                <delete dir="${basedir}/../java-runtime" unless:set="zulu.win.uptodate"/>
                                 <unzip src="${basedir}/../${zulu.jre.bundle.win}"
-                                       dest="${basedir}/../java-runtime">
+                                       dest="${basedir}/../java-runtime" unless:set="zulu.win.uptodate">
                                     <cutdirsmapper dirs="1"/>
                                 </unzip>
+                                <echo file="${basedir}/../java-runtime/.archive" message="${zulu.jre.bundle.win}" unless:set="zulu.win.uptodate"/>
                             </target>
                         </configuration>
                     </execution>
@@ -516,6 +548,7 @@
                                     <directory>${basedir}/../java-runtime</directory>
                                     <excludes>
                                         <exclude>**/*.zip</exclude>
+                                        <exclude>.archive</exclude>
                                     </excludes>
                                 </resource>
                             </resources>
@@ -535,25 +568,6 @@
                                     <directory>${basedir}/../</directory>
                                     <includes>
                                         <include>${zulu.jre.bundle.linux}</include>
-                                    </includes>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>copy-from-jdk-osx-arm</id>
-                        <!-- here the phase you need -->
-                        <phase>package</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${basedir}/../Output/VPin-Studio/</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>${basedir}/../</directory>
-                                    <includes>
-                                        <include>${zulu.jre.bundle.macosarch}</include>
                                     </includes>
                                 </resource>
                             </resources>
@@ -593,7 +607,6 @@
                                     <directory>./</directory>
                                     <includes>
                                         <include>VPin-Studio-linux_x64.sh</include>
-                                        <include>VPin-Studio-macosx_aarch64.sh</include>
                                     </includes>
                                 </resource>
                             </resources>
@@ -619,26 +632,6 @@
                         </configuration>
                     </execution>
 
-                    <execution>
-                        <id>copy-jre</id>
-                        <!-- Copy JRE to runtime dir -->
-                        <phase>package</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <skip>${skipMacOSBuild}</skip>
-                            <outputDirectory>${basedir}/../Output/VPin-Studio.app/Contents/runtime/</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>${basedir}/../Output/VPin-Studio/zulu-25.jre/</directory>
-                                    <includes>
-                                        <include>Contents</include>
-                                    </includes>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
                     <execution>
                         <id>copy-Macjar</id>
                         <!-- here the phase you need -->
@@ -781,51 +774,6 @@
                         </configuration>
                     </execution>
 
-                    <!--**************************************** OS depending OSX ***********************************-->
-                    <execution>
-                        <id>zip-ui-jar-osx-arm</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <skip>${macOSBuild}</skip>
-
-                            <!-- define the command to execute -->
-                            <executable>${basedir}/../Output/VPin-Studio/resources/7z.exe</executable>
-                            <workingDirectory>${basedir}/../Output/VPin-Studio/</workingDirectory>
-                            <arguments>
-                                <argument>a</argument>
-                                <argument>-tzip</argument>
-                                <argument>VPin-Studio-Client-macosx_aarch64.zip</argument>
-                                <argument>${zulu.jre.bundle.macosarch}</argument>
-                                <argument>vpin-studio-ui.jar</argument>
-                                <argument>VPin-Studio-macosx_aarch64.sh</argument>
-                                <argument>resources/vpsdb.json</argument>
-                                <argument>installation.txt</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <!--**************************************** OS depending MacOS App Bundle ***********************************-->
-                    <!--NEED TO ADD ICONS THIS IS JUST THE JRE AND JAR-->
-                    <execution>
-                        <id>unpack-targz-from-jdk-osx-arm</id>
-                        <!-- here the phase you need -->
-                        <phase>package</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <skip>${skipMacOSBuild}</skip>
-                            <!-- define the command to execute -->
-                            <executable>tar</executable>
-                            <workingDirectory>${basedir}/../Output/VPin-Studio/</workingDirectory>
-                            <arguments>
-                                <argument>xvf</argument>
-                                <argument>${zulu.jre.bundle.macosarch}</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
                     <execution>
                         <id>zip-server-exe</id>
                         <phase>package</phase>

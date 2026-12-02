@@ -172,7 +172,8 @@ public class CompetitionChangeListenerImplTest {
     when(gameService.getGame(1)).thenReturn(otherGame);
     when(frontendStatusService.isWheelAugmented(otherGame)).thenReturn(false);
     when(competitionService.getFinishedByDateCompetitions()).thenReturn(List.of(inactiveCompetition));
-    when(competitionService.getCompetitionForGame(1)).thenReturn(List.of(inactiveCompetition, activeCompetition));
+    // the still-active competition claims the badge
+    when(competitionService.isWheelBadgeClaimed(otherGame, (Long) null)).thenReturn(true);
 
     listener.competitionStarted(activeCompetition);
 
@@ -187,7 +188,7 @@ public class CompetitionChangeListenerImplTest {
     when(gameService.getGame(1)).thenReturn(otherGame);
     when(frontendStatusService.isWheelAugmented(otherGame)).thenReturn(false);
     when(competitionService.getFinishedByDateCompetitions()).thenReturn(List.of(inactiveCompetition));
-    when(competitionService.getCompetitionForGame(1)).thenReturn(List.of(inactiveCompetition));
+    when(competitionService.isWheelBadgeClaimed(otherGame, (Long) null)).thenReturn(false);
 
     listener.competitionStarted(activeCompetition);
 

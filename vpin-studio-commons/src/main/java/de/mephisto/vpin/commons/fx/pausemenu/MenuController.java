@@ -1,5 +1,6 @@
 package de.mephisto.vpin.commons.fx.pausemenu;
 
+import de.mephisto.vpin.commons.fx.LoadingArc;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.cards.CardGraphicsHighscore;
 import de.mephisto.vpin.commons.fx.pausemenu.model.PauseMenuItem;
@@ -31,7 +32,6 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
-import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
@@ -411,10 +411,23 @@ public class MenuController implements Initializable {
         LOG.error("Failed to init todo component: " + e.getMessage(), e);
       }
     }
+    else if (activeSelection.getItemType().equals(PauseMenuItemTypes.achievements)) {
+      try {
+        String resource = "menu-achievements-view.fxml";
+        FXMLLoader loader = new FXMLLoader(AchievementsMenuItemController.class.getResource(resource));
+        loader.setResources(Messages.getBundle());
+        Pane widgetRoot = loader.load();
+        AchievementsMenuItemController achievementsController = loader.getController();
+        achievementsController.setData(game);
+        scoreView.setCenter(widgetRoot);
+        scoreView.setVisible(true);
+      }
+      catch (IOException e) {
+        LOG.error("Failed to init achievements component: " + e.getMessage(), e);
+      }
+    }
     else if (activeSelection.getItemType().equals(PauseMenuItemTypes.highscores)) {
-      ProgressIndicator indicator = new ProgressIndicator();
-      indicator.setPrefWidth(300.0);
-      indicator.setPrefHeight(300.0);
+      LoadingArc indicator = new LoadingArc(120);
       BorderPane.setAlignment(indicator, Pos.CENTER);
 
       scoreView.setCenter(indicator);

@@ -2,115 +2,158 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane prefWidth="130.0" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.NavigationController">
-   <top>
-      <BorderPane BorderPane.alignment="CENTER">
-         <center>
-          <VBox fx:id="buttonList" alignment="TOP_CENTER" spacing="6.0">
-              <children>
-                  <VBox fx:id="tablesBtn" alignment="CENTER" onMousePressed="#onTablesClick" styleClass="navigation-button">
+<BorderPane stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.NavigationController">
+   <padding>
+      <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+   </padding>
+   <center>
+      <VBox fx:id="sidebar" styleClass="nav-sidebar" BorderPane.alignment="CENTER">
+         <children>
+            <HBox fx:id="headerBox" alignment="CENTER_LEFT" spacing="12.0" styleClass="nav-header">
+               <children>
+                  <StackPane maxHeight="40.0" maxWidth="40.0" minHeight="40.0" minWidth="40.0">
                      <children>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2v-view-list" iconSize="28" />
-                        <Label text="%navigation.tables" textAlignment="CENTER" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
+                        <ImageView fx:id="avatarView" fitHeight="40.0" fitWidth="40.0" preserveRatio="true" />
+                     </children>
+                  </StackPane>
+                  <VBox fx:id="headerText" alignment="CENTER_LEFT" spacing="2.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="sm-title" text="VPin Studio" />
+                        <Label fx:id="systemLabel" styleClass="sm-small" textOverrun="ELLIPSIS" />
                      </children>
                   </VBox>
-                  <VBox fx:id="dashboardBtn" alignment="CENTER" onMousePressed="#onDashboardClick" styleClass="navigation-button">
+               </children>
+            </HBox>
+
+            <!-- scrolls on small window heights -->
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
+               <content>
+                  <VBox fx:id="itemList" spacing="2.0">
                      <children>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2v-view-grid-outline" iconSize="28" />
-                        <Label text="%competitions.competitions.dashboard" textAlignment="CENTER" textFill="WHITE" wrapText="true">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                     </children>
-                  </VBox>
-                  <VBox fx:id="playersBtn" alignment="CENTER" onMousePressed="#onPlayersClick" styleClass="navigation-button">
-                     <children>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2a-account-multiple-outline" iconSize="28" />
-                        <Label text="%mania.cabinet_row_panel.players" textAlignment="CENTER" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                     </children>
-                  </VBox>
-                  <VBox fx:id="competitionsBtn" alignment="CENTER" onMousePressed="#onCompetitionsClick" styleClass="navigation-button">
-                     <children>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2t-trophy-outline" iconSize="28" />
-                        <Label text="%navigation.competitions" textAlignment="CENTER" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                     </children>
-                  </VBox>
-                  <VBox fx:id="cardsBtn" alignment="CENTER" onMousePressed="#onHighscoreCardsClick" styleClass="navigation-button">
-                      <children>
-                          <FontIcon iconColor="WHITE" iconLiteral="mdi2p-palette-outline" iconSize="28" />
-                          <Label text="%navigation.designer" textAlignment="CENTER" textFill="WHITE" wrapText="true">
-                              <font>
-                                  <Font size="14.0" />
-                              </font>
-                          </Label>
-                      </children>
-                     <VBox.margin>
-                        <Insets bottom="12.0" />
-                     </VBox.margin>
-                  </VBox>
-                  <StackPane fx:id="systemManagerStack" onMousePressed="#onSystemClick" styleClass="navigation-button">
-                     <children>
-                        <VBox fx:id="systemManagerBtn" alignment="CENTER" onMousePressed="#onSystemClick">
+                        <Label styleClass="nav-section-caption" text="%navigation.section.library" />
+                        <HBox fx:id="tablesBtn" alignment="CENTER_LEFT" onMousePressed="#onTablesClick" spacing="12.0" styleClass="nav-item">
                            <children>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2r-remote-desktop" iconSize="24" />
-                              <Label text="%navigation.system" textAlignment="CENTER" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
-                              <Label layoutX="30.0" layoutY="34.0" text="%navigation.manager" textAlignment="CENTER" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </Label>
+                              <FontIcon iconLiteral="mdi2f-format-list-bulleted" iconSize="18" />
+                              <Label text="%navigation.tables" />
                            </children>
-                        </VBox>
-                        <HBox fx:id="systemManagerOverlay" alignment="TOP_RIGHT" maxHeight="20.0" maxWidth="20.0" minWidth="20.0" prefHeight="20.0" prefWidth="20.0" StackPane.alignment="TOP_RIGHT">
-                           <StackPane.margin>
-                              <Insets />
-                           </StackPane.margin>
-                           <padding>
-                              <Insets right="12.0" top="3.0" />
-                           </padding>
+                        </HBox>
+                        <HBox fx:id="backglassesBtn" alignment="CENTER_LEFT" onMousePressed="#onBackglassesClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2i-image-frame" iconSize="18" />
+                              <Label text="%tables.tables.backglasses" />
+                           </children>
+                        </HBox>
+                         <HBox fx:id="emulatorsBtn" alignment="CENTER_LEFT" onMousePressed="#onEmulatorsClick" spacing="12.0" styleClass="nav-item">
+                             <children>
+                                 <FontIcon iconLiteral="mdi2c-controller" iconSize="18" />
+                                 <Label text="%components.components.emulators" />
+                             </children>
+                         </HBox>
+                         <HBox fx:id="vpsTablesBtn" alignment="CENTER_LEFT" onMousePressed="#onVpsTablesClick" spacing="12.0" styleClass="nav-item">
+                             <children>
+                                 <FontIcon iconLiteral="mdi2d-database-search-outline" iconSize="18" />
+                                 <Label text="%tables.tables.vps_tables" />
+                             </children>
+                         </HBox>
+                        <HBox fx:id="statisticsBtn" alignment="CENTER_LEFT" onMousePressed="#onStatisticsClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2c-chart-box-outline" iconSize="18" />
+                              <Label text="%tables.tables.table_statistics" />
+                           </children>
+                        </HBox>
+
+                        <Label styleClass="nav-section-caption" text="%navigation.section.compete" />
+                        <HBox fx:id="playersBtn" alignment="CENTER_LEFT" onMousePressed="#onPlayersClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2a-account-multiple-outline" iconSize="18" />
+                              <Label text="%navigation.players" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="dashboardBtn" alignment="CENTER_LEFT" onMousePressed="#onDashboardClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2s-star-outline" iconSize="18" />
+                              <Label text="%navigation.achievements" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="competitionsBtn" alignment="CENTER_LEFT" onMousePressed="#onCompetitionsClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2t-trophy-outline" iconSize="18" />
+                              <Label text="%navigation.competitions" />
+                           </children>
+                        </HBox>
+
+                        <Label fx:id="studioCaption" styleClass="nav-section-caption" text="%navigation.section.studio" />
+                        <HBox fx:id="cardsBtn" alignment="CENTER_LEFT" onMousePressed="#onHighscoreCardsClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2p-palette-outline" iconSize="18" />
+                              <Label text="%navigation.designer" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="recorderBtn" alignment="CENTER_LEFT" onMousePressed="#onRecorderClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2v-video-outline" iconSize="18" />
+                              <Label text="%navigation.media_recorder" />
+                           </children>
+                        </HBox>
+
+                        <Label styleClass="nav-section-caption" text="%navigation.section.system" />
+                        <HBox fx:id="backupsBtn" alignment="CENTER_LEFT" onMousePressed="#onBackupsClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2b-backup-restore" iconSize="18" />
+                              <Label text="%tables.tables.table_backups" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="vpxMobileBtn" alignment="CENTER_LEFT" onMousePressed="#onVpxMobileClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2c-cellphone-link" iconSize="18" />
+                              <Label text="%tables.tables.vpx_mobile" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="screensBtn" alignment="CENTER_LEFT" onMousePressed="#onScreensClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2m-monitor" iconSize="18" />
+                              <Label text="%components.components.screens" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="dofTesterBtn" alignment="CENTER_LEFT" onMousePressed="#onDofTesterClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon iconLiteral="mdi2t-test-tube" iconSize="18" />
+                              <Label text="%components.components.dof_tester" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="updatesBtn" alignment="CENTER_LEFT" onMousePressed="#onUpdatesClick" spacing="12.0" styleClass="nav-item">
+                           <children>
+                              <FontIcon fx:id="updatesIcon" iconLiteral="mdi2u-update" iconSize="18" />
+                              <Label text="%components.components.updates" />
+                              <Pane HBox.hgrow="ALWAYS" />
+                              <Label fx:id="updateBadge" styleClass="nav-badge" visible="false" managed="false" />
+                           </children>
                         </HBox>
                      </children>
-                     <VBox.margin>
-                        <Insets bottom="12.0" />
-                     </VBox.margin>
-                  </StackPane>
-              </children>
-               <BorderPane.margin>
-                  <Insets top="12.0" />
-               </BorderPane.margin>
-          </VBox>
-         </center>
-         <top>
-            <BorderPane fx:id="avatarPane" prefHeight="130.0" BorderPane.alignment="CENTER">
-               <padding>
-                  <Insets left="12.0" right="12.0" />
-               </padding>
-            </BorderPane>
-         </top>
-      </BorderPane>
-   </top>
+                  </VBox>
+               </content>
+            </ScrollPane>
+
+            <VBox fx:id="footer" spacing="2.0" styleClass="nav-footer">
+               <children>
+                  <HBox fx:id="collapseBtn" alignment="CENTER_LEFT" onMousePressed="#onCollapseClick" spacing="12.0" styleClass="nav-item">
+                     <children>
+                        <FontIcon fx:id="collapseIcon" iconLiteral="mdi2c-chevron-double-left" iconSize="18" />
+                        <Label text="%navigation.collapse" />
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+         </children>
+      </VBox>
+   </center>
 </BorderPane>

@@ -1,0 +1,81 @@
+.check-box:disabled .box {
+  -fx-opacity: 0.8 ;
+  -fx-background-color: -c-warm-gray;
+  -fx-background-insets: 2, 2, 2;
+  -fx-background-radius: 2px;
+}
+
+/* check box of a preference card, its description below = sm-small aligned with the label (like sm-checkbox-hint) */
+.preference-checkbox {
+    -fx-padding: 12 0 0 0;
+    -fx-text-fill: -c-white;
+    -fx-font-size: 14px;
+}
+
+.checkbox-description {
+    -fx-text-fill: -c-subtle;
+    -fx-font-size: 12px;
+    -fx-padding: 0 0 0 28;
+}
+
+/* check boxes: dark box with border, white check mark */
+.check-box > .box {
+    -fx-background-color: -c-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 3;
+    -fx-padding: 3;
+}
+
+.check-box:hover > .box,
+.check-box:focused > .box {
+    -fx-border-color: -c-disabled;
+}
+
+.check-box > .box > .mark {
+    -fx-background-color: transparent;
+}
+
+.check-box:selected > .box > .mark,
+.check-box:indeterminate > .box > .mark {
+    -fx-background-color: -c-white;
+}
+
+.check-box:disabled {
+    -fx-opacity: 0.6;
+}
+
+.check-box:disabled > .box {
+    -fx-opacity: 1;
+    -fx-background-color: -c-inset;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+}
+
+.check-box.sm-text {
+    -fx-text-fill: -c-white;
+}
+
+/* plain check box in a header row of sm-buttons: no fill, no border, same 30px height so it lines up */
+.check-box.sm-header-checkbox {
+    -fx-background-color: transparent;
+    -fx-padding: 4 4 4 0;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+}
+
+/* accent check box (e.g. "Auto-save" in the dialog headers): orange box with a dark check mark when selected */
+.check-box.sm-accent-checkbox:selected > .box {
+    -fx-background-color: -c-warn;
+    -fx-border-color: -c-warn;
+}
+
+.check-box.sm-accent-checkbox:selected:hover > .box {
+    -fx-background-color: -c-warn-hover;
+    -fx-border-color: -c-warn-hover;
+}
+
+.check-box.sm-accent-checkbox:selected > .box > .mark {
+    -fx-background-color: -c-on-warn;
+}

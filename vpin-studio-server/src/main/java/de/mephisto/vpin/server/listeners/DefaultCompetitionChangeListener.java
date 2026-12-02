@@ -7,23 +7,24 @@ import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 
-import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 abstract public class DefaultCompetitionChangeListener implements CompetitionChangeListener {
 
   /**
    * Checks if there are any augmented wheel icons that do not belong
-   * to any competition anymore.
+   * to any active competition anymore.
    */
   protected void runCheckedDeAugmentation(CompetitionService competitionService, GameService gameService, FrontendStatusService frontendStatusService) {
-    List<Integer> competedGameIds = competitionService.getFinishedByDateCompetitions().stream().map(Competition::getGameId).toList();
+    Set<Integer> competedGameIds = competitionService.getFinishedByDateCompetitions().stream()
+        .map(Competition::getGameId)
+        .filter(id -> id > 0)
+        .collect(Collectors.toSet());
     for (Integer competedGameId : competedGameIds) {
       Game game = gameService.getGame(competedGameId);
-      if (game != null) {
-        boolean stillActive = competitionService.getCompetitionForGame(competedGameId).stream().anyMatch(Competition::isActive);
-        if (!stillActive) {
-          frontendStatusService.deAugmentWheel(game);
-        }
+      if (game != null && !competitionService.isWheelBadgeClaimed(game, (Long) null)) {
+        frontendStatusService.deAugmentWheel(game);
       }
     }
   }

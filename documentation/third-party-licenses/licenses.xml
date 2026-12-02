@@ -460,7 +460,7 @@
     <dependency>
       <groupId>net.nvrams</groupId>
       <artifactId>java-pinmame-nvmaps</artifactId>
-      <version>1.0-SNAPSHOT</version>
+      <version>1.0.1</version>
       <licenses>
         <!-- No license information available. -->
       </licenses>

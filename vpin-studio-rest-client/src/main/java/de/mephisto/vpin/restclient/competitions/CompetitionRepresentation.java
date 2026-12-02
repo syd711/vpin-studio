@@ -282,8 +282,9 @@ public class CompetitionRepresentation {
             LocalDate start = LocalDate.ofInstant(getStartDate(), ZoneId.systemDefault());
             long diff = Math.abs(ChronoUnit.DAYS.between(end, start));
 
-            Instant newStartDate = Instant.now().truncatedTo(ChronoUnit.DAYS);
-            Instant newEndDate = newStartDate.plus(diff, ChronoUnit.DAYS);
+            //local midnight, the same default as for new competitions
+            Instant newStartDate = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant();
+            Instant newEndDate = LocalDate.now().plusDays(diff).atStartOfDay(ZoneId.systemDefault()).toInstant();
 
             clone.setStartDate(newStartDate);
             clone.setEndDate(newEndDate);
@@ -303,19 +304,23 @@ public class CompetitionRepresentation {
         clone.setDiscordChannelId(this.getDiscordChannelId());
         clone.setUuid(UUID.randomUUID().toString());
         clone.setGameId(this.getGameId());
+        clone.setHighscoreReset(this.isHighscoreReset());
         return clone;
     }
 
+    /**
+     * Must match the server side implementation (Competition#isActive).
+     */
     public boolean isActive() {
+        if (getType().equals(CompetitionType.WEEKLY.name())) {
+            return true;
+        }
+
         if (!StringUtils.isEmpty(getWinnerInitials())) {
             return false;
         }
 
         if (getType().equals(CompetitionType.ISCORED.name())) {
-            return true;
-        }
-
-        if (getType().equals(CompetitionType.MANIA.name())) {
             return true;
         }
 

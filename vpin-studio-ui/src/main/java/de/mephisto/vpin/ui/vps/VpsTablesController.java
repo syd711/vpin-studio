@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.vps;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -22,6 +23,8 @@ import de.mephisto.vpin.ui.tables.vps.VpsTableColumn;
 import de.mephisto.vpin.ui.tables.vps.VpsTutorialColumn;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.vps.VpsTablesController.VpsTableModel;
+import javafx.collections.ObservableList;
+import javafx.scene.Node;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -29,7 +32,6 @@ import javafx.fxml.Initializable;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
-import javafx.scene.paint.Paint;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -52,6 +54,9 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
     implements Initializable, StudioFXController, StudioEventListener {
 
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  @FXML
+  private ToolBar toolbar;
 
   @FXML
   private ComboBox<VpsTableFormat> emulatorCombo;
@@ -246,7 +251,7 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
 
     BaseLoadingColumn.configureColumn(nameColumn, (value, model) -> {
       Label label = new Label(value.getDisplayName());
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -265,13 +270,13 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
         label.setGraphic(icon);
 
         if (comment.toLowerCase().contains("//error")) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.ERROR_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.DANGER);
         }
         else if (comment.toLowerCase().contains("//todo")) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.TODO_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.UPDATE);
         }
         else if (comment.toLowerCase().contains("//outdated")) {
-          icon.setIconColor(Paint.valueOf(WidgetFactory.OUTDATED_COLOR));
+          ThemeColors.setIconColor(icon, ThemeColors.OUTDATED);
         }
 
         hBox.getChildren().add(label);
@@ -282,7 +287,7 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
 
     BaseLoadingColumn.configureColumn(versionsColumn, (value, model) -> {
       Label label = new Label(Integer.toString(CollectionUtils.size(value.getTableFiles())));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -316,7 +321,7 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
 
     BaseLoadingColumn.configureColumn(updatedColumn, (value, model) -> {
       Label label = new Label(dateFormat.format(Instant.ofEpochMilli(value.getUpdatedAt()).atZone(ZoneId.systemDefault()).toLocalDate()));
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       return label;
     }, this, true);
 
@@ -491,5 +496,12 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
       versionId = (gameByVpsTable != null) ? gameByVpsTable.getExtTableVersionId() : null;
       updates = (gameByVpsTable != null) ? gameByVpsTable.getVpsUpdates() : null;
     }
+  }
+
+  /**
+   * The first toolbar row, the TablesController appends the view actions (preferences, show details panel) to it.
+   */
+  public ObservableList<Node> getToolbarItems() {
+    return toolbar.getItems();
   }
 }

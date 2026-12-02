@@ -11,314 +11,233 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.players.dialogs.PlayerDialogController">
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="760.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.players.dialogs.PlayerDialogController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
-   <bottom>
-      <HBox alignment="BASELINE_RIGHT" BorderPane.alignment="CENTER">
-         <children>
-          <Button fx:id="cancelButton" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel">
-               <HBox.margin>
-                  <Insets right="12.0" />
-               </HBox.margin>
-            </Button>
-            <Button fx:id="saveBtn" layoutX="418.0" layoutY="10.0" mnemonicParsing="false" onAction="#onSaveClick" styleClass="submit-button" text="%backups.backup_source_folder.save">
-               <HBox.margin>
-                  <Insets />
-               </HBox.margin>
-            </Button>
-         </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-      </HBox>
-   </bottom>
    <center>
-      <VBox prefWidth="581.0" BorderPane.alignment="CENTER">
+      <HBox spacing="14.0">
          <children>
-            <GridPane prefWidth="552.0" vgap="3.0">
-              <columnConstraints>
-                <ColumnConstraints hgrow="SOMETIMES" maxWidth="180.0" minWidth="180.0" prefWidth="180.0" />
-                <ColumnConstraints hgrow="SOMETIMES" maxWidth="699.3999176025391" minWidth="10.0" prefWidth="427.9999267578126" />
-              </columnConstraints>
-              <rowConstraints>
-                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-              </rowConstraints>
+            <!-- avatar: avatarStack is snapshotted on save, keep it a plain 200x200 stack -->
+            <VBox minWidth="254.0" prefWidth="254.0" spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
                <children>
-                  <Label text="%backglass.directb2s_sidebar.name" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <TextField fx:id="nameField" promptText="%players.player_edit.enter_the_name_of_the_player_here" GridPane.columnIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font></TextField>
-                  <Label layoutX="10.0" layoutY="33.0" text="%players.player_edit.initials" textFill="WHITE" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <TextField fx:id="initialsField" layoutX="164.0" layoutY="16.0" promptText="%players.player_edit.enter_the_three_letter_initials_here" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </TextField>
-               </children>
-            </GridPane>
-            <GridPane fx:id="iScoredBox" layoutX="10.0" layoutY="10.0" prefWidth="552.0" vgap="3.0">
-               <columnConstraints>
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="180.0" minWidth="180.0" prefWidth="180.0" />
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="699.3999176025391" minWidth="10.0" prefWidth="427.9999267578126" />
-               </columnConstraints>
-               <rowConstraints>
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-               </rowConstraints>
-               <children>
-                  <HBox alignment="CENTER_LEFT" spacing="6.0">
+                  <HBox alignment="CENTER_LEFT" spacing="10.0">
                      <children>
-                        <Label text="%competitions.discord_competition_edit.competition_name" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <Label>
-                           <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                           </graphic>
-                           <tooltip>
-                              <Tooltip prefWidth="400.0" text="%players.player_edit.you_can_input_a_different_name_here_that" wrapText="true" />
-                           </tooltip>
-                        </Label>
+                        <FontIcon iconLiteral="mdi2a-account-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                        <Label styleClass="sm-title" text="%players.player_edit.section_avatar" />
                      </children>
                   </HBox>
-                  <TextField fx:id="iScoredNameField" promptText="%players.player_edit.enter_the_competition_name_for_the_player_here" GridPane.columnIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </TextField>
-               </children>
-               <VBox.margin>
-                  <Insets top="3.0" />
-               </VBox.margin>
-            </GridPane>
-            <GridPane prefWidth="552.0" vgap="3.0">
-               <columnConstraints>
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="180.0" minWidth="180.0" prefWidth="180.0" />
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="699.3999176025391" minWidth="10.0" prefWidth="427.9999267578126" />
-               </columnConstraints>
-               <rowConstraints>
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-               </rowConstraints>
-               <children>
-                  <Label layoutX="10.0" layoutY="33.0" text="%players.player_edit.vpin_default_player" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
+                  <StackPane styleClass="sm-inset">
                      <children>
-                        <CheckBox fx:id="adminRoleCheckbox" mnemonicParsing="false" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </CheckBox>
-                        <Label>
+                        <Pane maxHeight="200.0" maxWidth="200.0" minHeight="200.0" minWidth="200.0" prefHeight="200.0" prefWidth="200.0">
+                           <children>
+                              <StackPane fx:id="avatarStack" prefHeight="200.0" prefWidth="200.0">
+                                 <children>
+                                    <BorderPane fx:id="avatarPane" prefHeight="200.0" prefWidth="200.0" />
+                                    <BorderPane>
+                                       <center>
+                                          <Label fx:id="initialsOverlayLabel" style="-fx-text-fill: -c-black;" text="???" BorderPane.alignment="CENTER" />
+                                       </center>
+                                    </BorderPane>
+                                 </children>
+                              </StackPane>
+                           </children>
+                        </Pane>
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="0.0" right="0.0" top="10.0" />
+                     </padding>
+                  </StackPane>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <Button maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onFileSelect" styleClass="sm-button" text="%players.player_edit.select_image" HBox.hgrow="ALWAYS">
                            <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
+                              <FontIcon iconLiteral="mdi2u-upload" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                        </Button>
+                        <Button mnemonicParsing="false" onAction="#onDelete" styleClass="sm-button, sm-button-icon">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2u-undo" iconSize="18" styleClass="c-icon-white" />
                            </graphic>
                            <tooltip>
-                              <Tooltip prefWidth="400.0" text="%players.player_edit.this_user_is_the_default_owner_of_competitions" wrapText="true" />
+                              <Tooltip text="%players.player_edit.reset_avatar" />
                            </tooltip>
-                        </Label>
-                     </children>
-                  </HBox>
-               </children>
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-            </GridPane>
-            <VBox fx:id="tournamentGroup">
-               <children>
-                  <GridPane prefWidth="552.0" vgap="3.0">
-                     <columnConstraints>
-                        <ColumnConstraints hgrow="SOMETIMES" maxWidth="180.0" minWidth="180.0" prefWidth="180.0" />
-                        <ColumnConstraints hgrow="SOMETIMES" maxWidth="699.3999176025391" minWidth="10.0" prefWidth="427.9999267578126" />
-                     </columnConstraints>
-                     <rowConstraints>
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                     </rowConstraints>
-                     <children>
-                        <Label layoutX="10.0" layoutY="49.0" text="%players.player_edit.vpin_mania_player" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1">
-                           <children>
-                              <CheckBox fx:id="vpinManiaPlayerCheckbox" mnemonicParsing="false" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </CheckBox>
-                              <Label>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                 </graphic>
-                                 <tooltip>
-                                    <Tooltip prefWidth="400.0" text="%players.player_edit.if_checked_a_copy_of_this_player_will" wrapText="true" />
-                                 </tooltip>
-                              </Label>
-                           </children>
-                        </HBox>
-                        <Label layoutX="10.0" layoutY="15.0" text="%players.player_edit.vpin_mania_name" textFill="WHITE" GridPane.rowIndex="1">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                           <children>
-                              <TextField fx:id="maniaNameField" prefWidth="390.0">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </TextField>
-                              <Label>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                 </graphic>
-                                 <tooltip>
-                                    <Tooltip prefWidth="400.0" text="%players.player_edit.this_is_the_public_name_that_will_be" wrapText="true" />
-                                 </tooltip>
-                              </Label>
-                           </children>
-                        </HBox>
-                        <Label layoutX="10.0" layoutY="15.0" text="%players.player_edit.visibility" textFill="WHITE" GridPane.rowIndex="2">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                        </Label>
-                        <HBox alignment="CENTER_LEFT" layoutX="160.0" layoutY="10.0" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                           <children>
-                              <CheckBox fx:id="visibilityCheckbox" mnemonicParsing="false" text="%mania.account_row_panel.public_player" textFill="WHITE">
-                                 <font>
-                                    <Font size="14.0" />
-                                 </font>
-                              </CheckBox>
-                              <Label>
-                                 <graphic>
-                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                 </graphic>
-                                 <tooltip>
-                                    <Tooltip prefWidth="400.0" text="%players.player_edit.if_checked_the_highscores_of_the_player_are" wrapText="true" />
-                                 </tooltip>
-                              </Label>
-                           </children>
-                        </HBox>
-                     </children>
-                  </GridPane>
-               </children>
-               <VBox.margin>
-                  <Insets top="4.0" />
-               </VBox.margin>
-            </VBox>
-            <GridPane layoutX="10.0" layoutY="74.0" prefWidth="552.0" vgap="3.0">
-               <columnConstraints>
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="180.0" minWidth="180.0" prefWidth="180.0" />
-                  <ColumnConstraints hgrow="SOMETIMES" maxWidth="699.3999176025391" minWidth="10.0" prefWidth="427.9999267578126" />
-               </columnConstraints>
-               <rowConstraints>
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                  <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-               </rowConstraints>
-               <children>
-                  <Label layoutX="10.0" layoutY="189.0" text="%players.player_edit.avatar" textFill="WHITE">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <Button mnemonicParsing="false" onAction="#onFileSelect" text="%players.player_edit.select_image" textFill="WHITE" GridPane.columnIndex="1">
-                     <graphic>
-                        <FontIcon iconColor="WHITE" iconLiteral="mdi2u-upload" iconSize="18" />
-                     </graphic>
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Button>
-                  <Label text="%players.player_edit.avatar_preview" textFill="WHITE" GridPane.rowIndex="1">
-                     <font>
-                        <Font size="14.0" />
-                     </font>
-                  </Label>
-                  <HBox alignment="BASELINE_RIGHT" GridPane.columnIndex="1" GridPane.rowIndex="1">
-                     <children>
-                        <Button layoutX="360.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDelete" text="%cards.template_editor_background.reset" textFill="WHITE">
-                           <font>
-                              <Font size="14.0" />
-                           </font>
-                           <graphic>
-                              <FontIcon iconColor="WHITE" iconLiteral="mdi2u-undo" iconSize="18" />
-                           </graphic>
                         </Button>
                      </children>
                   </HBox>
+                  <Label styleClass="sm-small" text="%players.player_edit.avatar_hint" wrapText="true" />
                </children>
-               <VBox.margin>
-                  <Insets top="6.0" />
-               </VBox.margin>
-            </GridPane>
-            <VBox alignment="CENTER" prefHeight="200.0">
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <VBox spacing="14.0" HBox.hgrow="ALWAYS">
                <children>
-                  <Pane prefHeight="200.0" prefWidth="200.0">
+                  <!-- profile -->
+                  <VBox spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
                      <children>
-                        <StackPane fx:id="avatarStack" prefHeight="200.0" prefWidth="200.0">
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
                            <children>
-                              <BorderPane fx:id="avatarPane" prefHeight="200.0" prefWidth="200.0">
-                                 <StackPane.margin>
-                                    <Insets />
-                                 </StackPane.margin>
-                              </BorderPane>
-                              <BorderPane>
-                                 <center>
-                                    <Label fx:id="initialsOverlayLabel" style="-fx-text-fill: #000000;" text="???" BorderPane.alignment="CENTER">
-                                       <font>
-                                          <Font size="48.0" />
-                                       </font>
-                                       <BorderPane.margin>
-                                          <Insets />
-                                       </BorderPane.margin>
-                                    </Label>
-                                 </center>
-                                 <StackPane.margin>
-                                    <Insets />
-                                 </StackPane.margin>
-                              </BorderPane>
+                              <FontIcon iconLiteral="mdi2a-account-outline" iconSize="18" styleClass="c-icon-muted" />
+                              <Label styleClass="sm-title" text="%players.player_edit.section_profile" />
                            </children>
-                        </StackPane>
+                        </HBox>
+                        <GridPane hgap="8.0" vgap="8.0">
+                           <columnConstraints>
+                              <ColumnConstraints minWidth="150.0" prefWidth="150.0" />
+                              <ColumnConstraints hgrow="ALWAYS" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints />
+                              <RowConstraints />
+                           </rowConstraints>
+                           <children>
+                              <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.name" />
+                              <TextField fx:id="nameField" maxWidth="1.7976931348623157E308" promptText="%players.player_edit.enter_the_name_of_the_player_here" GridPane.columnIndex="1" />
+                              <Label styleClass="sm-text" text="%players.player_edit.initials" GridPane.rowIndex="1" />
+                              <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <children>
+                                    <TextField fx:id="initialsField" maxWidth="80.0" minWidth="80.0" prefWidth="80.0" />
+                                    <Label styleClass="sm-hint" text="%players.player_edit.initials_hint" wrapText="true" HBox.hgrow="ALWAYS" />
+                                 </children>
+                              </HBox>
+                           </children>
+                        </GridPane>
+                        <GridPane fx:id="iScoredBox" hgap="8.0" vgap="8.0">
+                           <columnConstraints>
+                              <ColumnConstraints minWidth="150.0" prefWidth="150.0" />
+                              <ColumnConstraints hgrow="ALWAYS" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints />
+                           </rowConstraints>
+                           <children>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%competitions.discord_competition_edit.competition_name" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="400.0" text="%players.player_edit.you_can_input_a_different_name_here_that" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <TextField fx:id="iScoredNameField" maxWidth="1.7976931348623157E308" promptText="%players.player_edit.enter_the_competition_name_for_the_player_here" GridPane.columnIndex="1" />
+                           </children>
+                        </GridPane>
                      </children>
-                     <VBox.margin>
-                        <Insets left="150.0" />
-                     </VBox.margin>
-                  </Pane>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+
+                  <!-- options -->
+                  <VBox spacing="4.0" styleClass="sm-tile, sm-tile-bordered">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                           <children>
+                              <FontIcon iconLiteral="mdi2c-cog-outline" iconSize="18" styleClass="c-icon-muted" />
+                              <Label styleClass="sm-title" text="%players.player_edit.section_options" />
+                           </children>
+                           <VBox.margin>
+                              <Insets bottom="6.0" />
+                           </VBox.margin>
+                        </HBox>
+                        <CheckBox fx:id="adminRoleCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%players.player_edit.default_player" />
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%players.player_edit.this_user_is_the_default_owner_of_competitions" wrapText="true" />
+                        <CheckBox fx:id="achievementsCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%players.player_edit.track_achievements">
+                           <VBox.margin>
+                              <Insets top="8.0" />
+                           </VBox.margin>
+                        </CheckBox>
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%players.player_edit.track_achievements_tooltip" wrapText="true" />
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+
+                  <!-- vpin mania -->
+                  <VBox fx:id="tournamentGroup" spacing="4.0" styleClass="sm-tile, sm-tile-bordered">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                           <children>
+                              <FontIcon iconLiteral="mdi2w-web" iconSize="18" styleClass="c-icon-muted" />
+                              <Label styleClass="sm-title" text="%players.player_edit.section_mania" />
+                           </children>
+                           <VBox.margin>
+                              <Insets bottom="6.0" />
+                           </VBox.margin>
+                        </HBox>
+                        <CheckBox fx:id="vpinManiaPlayerCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%players.player_edit.register_for_mania" />
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%players.player_edit.if_checked_a_copy_of_this_player_will" wrapText="true" />
+                        <GridPane hgap="8.0" vgap="8.0">
+                           <columnConstraints>
+                              <ColumnConstraints minWidth="150.0" prefWidth="150.0" />
+                              <ColumnConstraints hgrow="ALWAYS" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints />
+                           </rowConstraints>
+                           <children>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%players.player_edit.vpin_mania_name" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="400.0" text="%players.player_edit.this_is_the_public_name_that_will_be" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <TextField fx:id="maniaNameField" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
+                           </children>
+                           <VBox.margin>
+                              <Insets bottom="4.0" top="10.0" />
+                           </VBox.margin>
+                        </GridPane>
+                        <CheckBox fx:id="visibilityCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%mania.account_row_panel.public_player">
+                           <VBox.margin>
+                              <Insets top="8.0" />
+                           </VBox.margin>
+                        </CheckBox>
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%players.player_edit.if_checked_the_highscores_of_the_player_are" wrapText="true" />
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
                </children>
-               <VBox.margin>
-                  <Insets right="1.0" />
-               </VBox.margin>
             </VBox>
          </children>
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-      </VBox>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="saveBtn" defaultButton="true" mnemonicParsing="false" onAction="#onSaveClick" styleClass="submit-button" text="%backups.backup_source_folder.save" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>

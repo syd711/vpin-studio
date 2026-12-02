@@ -124,6 +124,29 @@ public class SystemServiceClient extends VPinStudioClientService {
     return restTemplate.getForObject(getRestClient().getBaseUrl() + API + "system/update/install", Boolean.class);
   }
 
+  /**
+   * The Java runtime of the server, compared against the latest release's runtime manifest.
+   */
+  public RuntimeInfo getRuntimeInfo(boolean reload) {
+    final RestTemplate restTemplate = new RestTemplate();
+    return restTemplate.getForObject(getRestClient().getBaseUrl() + API + "system/runtime?reload=" + reload, RuntimeInfo.class);
+  }
+
+  public boolean startRuntimeUpdate() {
+    final RestTemplate restTemplate = new RestTemplate();
+    return Boolean.TRUE.equals(restTemplate.getForObject(getRestClient().getBaseUrl() + API + "system/runtime/download/start", Boolean.class));
+  }
+
+  public RuntimeUpdateStatus getRuntimeUpdateStatus() {
+    final RestTemplate restTemplate = new RestTemplate();
+    return restTemplate.getForObject(getRestClient().getBaseUrl() + API + "system/runtime/download/status", RuntimeUpdateStatus.class);
+  }
+
+  public boolean installRuntimeUpdate() {
+    final RestTemplate restTemplate = new RestTemplate();
+    return Boolean.TRUE.equals(restTemplate.getForObject(getRestClient().getBaseUrl() + API + "system/runtime/install", Boolean.class));
+  }
+
   public int getRemoteClientProgress() {
     final RestTemplate restTemplate = new RestTemplate();
     return restTemplate.getForObject(getRestClient().getBaseUrl() + API + "system/clientupdate/download/status", Integer.class);
@@ -218,6 +241,16 @@ public class SystemServiceClient extends VPinStudioClientService {
 
   public void clearCache() {
     getRestClient().clearCache(API + "system/info");
+  }
+
+  /**
+   * Shows the overlay on the cabinet for the given number of seconds.
+   *
+   * @return false if the server has no overlay, e.g. because it runs headless
+   */
+  public boolean testOverlay(int seconds) {
+    Boolean result = getRestClient().get(API + "system/overlay/test/" + seconds, Boolean.class);
+    return result != null && result;
   }
 
   public void testPauseMenu(GameRepresentation game, Integer value) {

@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static de.mephisto.vpin.server.VPinStudioServer.Features;
@@ -61,6 +62,15 @@ public class PupPacksService implements InitializingBean {
   private final Map<String, PupPack> pupPackCache = new ConcurrentHashMap<>();
 
   private final AtomicBoolean pupPackScanActive = new AtomicBoolean(false);
+
+  private final List<Runnable> refreshListeners = new CopyOnWriteArrayList<>();
+
+  /**
+   * The listener is called every time the PUP pack folder has been scanned again.
+   */
+  public void addRefreshListener(@NonNull Runnable listener) {
+    refreshListeners.add(listener);
+  }
 
   /**
    * Return where pinup player is installed, read it today from installation directory,
@@ -107,8 +117,8 @@ public class PupPacksService implements InitializingBean {
 
   @Nullable
   private PupPack getCachedPupPack(@NonNull Game game) {
-    if (!StringUtils.isEmpty(game.getPupPackName()) && pupPackCache.containsKey(game.getPupPackName().toLowerCase())) {
-      return pupPackCache.get(game.getPupPackName().toLowerCase());
+    if (!StringUtils.isEmpty(game.getScannedPupPackName()) && pupPackCache.containsKey(game.getScannedPupPackName().toLowerCase())) {
+      return pupPackCache.get(game.getScannedPupPackName().toLowerCase());
     }
     if (!StringUtils.isEmpty(game.getRomAlias()) && pupPackCache.containsKey(game.getRomAlias().toLowerCase())) {
       return pupPackCache.get(game.getRomAlias().toLowerCase());
@@ -157,6 +167,15 @@ public class PupPacksService implements InitializingBean {
     long end = System.currentTimeMillis();
     LOG.info("Finished PUP pack scan, found {} packs ({}ms)", pupPackCache.size(), (end - start));
     pupPackScanActive.set(false);
+
+    for (Runnable listener : refreshListeners) {
+      try {
+        listener.run();
+      }
+      catch (Exception e) {
+        LOG.error("PUP pack refresh listener failed: {}", e.getMessage(), e);
+      }
+    }
   }
 
   public PupPack loadPupPack(File packFolder) {

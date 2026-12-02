@@ -138,7 +138,11 @@ public class AltColorService implements InitializingBean {
         }
         // the name is used as subfolder, it must never resolve to the altcolor folder itself or anything above
         if (de.mephisto.vpin.restclient.util.FileUtils.isSafeRelativePath(name)) {
-          folders = folderLookupService.getAltColorFolders(game, name);
+          List<File> candidates = folderLookupService.getAltColorFolders(game, name);
+          // a Zen game keeps its DMDext folder unless the colorization exists under one of the ROM names
+          if (!game.isZenGame() || candidates.stream().anyMatch(File::exists)) {
+            folders = candidates;
+          }
         }
       }
     }

@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
+import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
@@ -33,6 +34,15 @@ import static de.mephisto.vpin.ui.Studio.client;
 
 public class TableMoveCopyController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  /**
+   * The last used subfolder naming pattern, so that it does not have to be selected again for every move/copy.
+   */
+  private static final String SUBFOLDER_NAMING = "tableMoveCopySubfolderNaming";
+  /**
+   * The last state of the "skip VPinMAME files" checkbox (VPX 10.8.1 targets only).
+   */
+  private static final String SKIP_VPINMAME_FILES = "tableMoveCopySkipVPinMAMEFiles";
 
   @FXML
   private RadioButton moveRadio;
@@ -71,6 +81,8 @@ public class TableMoveCopyController implements Initializable, DialogController 
   private RadioButton tableDisplayNameRadio;
   @FXML
   private RadioButton tableFilenameRadio;
+  @FXML
+  private ToggleGroup subfolderNamingGroup;
 
   @FXML
   private Button okBtn;
@@ -183,6 +195,27 @@ public class TableMoveCopyController implements Initializable, DialogController 
     return SubfolderNaming.TABLE_NAME;
   }
 
+  private void selectSubfolderNaming(SubfolderNaming naming) {
+    switch (naming) {
+      case TABLE_DISPLAY_NAME -> tableDisplayNameRadio.setSelected(true);
+      case TABLE_FILENAME -> tableFilenameRadio.setSelected(true);
+      default -> tableNameRadio.setSelected(true);
+    }
+  }
+
+  private static SubfolderNaming loadSubfolderNaming() {
+    String value = LocalUISettings.getString(SUBFOLDER_NAMING);
+    if (!StringUtils.isEmpty(value)) {
+      try {
+        return SubfolderNaming.valueOf(value);
+      }
+      catch (IllegalArgumentException e) {
+        LOG.warn("Invalid stored subfolder naming \"{}\", using default.", value);
+      }
+    }
+    return SubfolderNaming.TABLE_NAME;
+  }
+
   @FXML
   private void onCancelClick(ActionEvent e) {
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
@@ -194,6 +227,14 @@ public class TableMoveCopyController implements Initializable, DialogController 
     //populated in setData(), the emulator list depends on the game(s) being moved/copied
     subfolderNamingBox.setDisable(true);
     setSkipVPinMAMEVisible(false);
+    selectSubfolderNaming(loadSubfolderNaming());
+    skipVPinMAMECheckBox.setSelected(Boolean.parseBoolean(LocalUISettings.getString(SKIP_VPINMAME_FILES)));
+    skipVPinMAMECheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> LocalUISettings.saveProperty(SKIP_VPINMAME_FILES, String.valueOf(newValue)));
+    subfolderNamingGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> {
+      if (newValue != null) {
+        LocalUISettings.saveProperty(SUBFOLDER_NAMING, getSelectedSubfolderNaming().name());
+      }
+    });
     targetEmulatorCombo.valueProperty().addListener((obs, oldValue, newValue) -> onTargetEmulatorChange(newValue));
     operationGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> {
       // keep one operation selected at all times

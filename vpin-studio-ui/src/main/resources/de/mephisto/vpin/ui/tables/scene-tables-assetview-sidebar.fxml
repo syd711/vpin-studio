@@ -1,20 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.TitledPane?>
-<?import javafx.scene.layout.BorderPane?>
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox fx:id="assetSidebarVBox" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesAssetViewSidebarController">
-   <children>
-      <TitledPane fx:id="titledPaneDefaultBackground" collapsible="false" maxHeight="1.7976931348623157E308">
-         <graphic>
-            <BorderPane maxHeight="1.7976931348623157E308">
-               <left>
-                  <Label text="%cards.template_editor.asset_manager" BorderPane.alignment="CENTER" />
-               </left>
-            </BorderPane>
-         </graphic>
-      </TitledPane>
-   </children>
+<!-- asset view (Ctrl+M): same width as the tables sidebar, the content (dialog-table-asset-manager-embedded.fxml)
+     is added by TablesAssetViewSidebarController below the common details header -->
+<VBox fx:id="assetSidebarVBox" maxHeight="1.7976931348623157E308" maxWidth="620.0" prefWidth="620.0" VBox.vgrow="ALWAYS" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesAssetViewSidebarController">
+   <padding>
+      <Insets bottom="8.0" left="8.0" right="8.0" top="8.0" />
+   </padding>
 </VBox>

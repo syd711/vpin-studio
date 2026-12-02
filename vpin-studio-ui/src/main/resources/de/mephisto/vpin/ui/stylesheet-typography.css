@@ -1,0 +1,86 @@
+/**
+ * Text classes for labels (see UI-STYLEGUIDE.md "Font sizes")
+ */
+.sm-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-white;
+}
+
+.sm-text {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-white;
+}
+
+.sm-hint {
+    -fx-font-size: 14px;
+    -fx-text-fill: -c-muted;
+}
+
+.sm-small {
+    -fx-font-size: 12px;
+    -fx-text-fill: -c-subtle;
+}
+
+.sm-caption {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-subtle;
+}
+
+.sm-version-ok {
+    -fx-text-fill: -c-ok;
+}
+
+.sm-version-warn {
+    -fx-text-fill: -c-warn;
+}
+
+/* VPS sidebar: 20px display name of the selected table, orange monospaced version of a download entry */
+.vps-sidebar-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-white;
+}
+
+.vps-entry-version {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-warn;
+}
+
+.hyperlink.vps-entry-installed, .hyperlink.vps-entry-installed:hover {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-ok;
+    -fx-underline: false;
+    -fx-padding: 0;
+}
+
+.hyperlink.vps-entry-installed:hover {
+    -fx-underline: true;
+}
+/* big number of a KPI tile, see AchievementsUI.big() */
+.sm-kpi-value {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-font-family: 'Monospaced';
+    -fx-text-fill: -c-white;
+}
+
+.sm-text-bold {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-white;
+}
+
+/* file names and paths */
+.sm-mono {
+    -fx-font-family: "Consolas";
+}
+
+/* description below a check box, aligned with the check box text */
+.sm-checkbox-hint {
+    -fx-padding: 0 0 0 28;
+}

@@ -16,6 +16,7 @@ import de.mephisto.vpin.ui.tables.dialogs.TableDataController;
 import de.mephisto.vpin.ui.tables.models.TableStatus;
 import de.mephisto.vpin.ui.tables.panels.BaseFilterController;
 import de.mephisto.vpin.ui.tables.panels.UploadsButtonController;
+import de.mephisto.vpin.ui.util.FlowToolbar;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.tags.TagButton;
@@ -53,7 +54,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
   private VBox tableDataBox;
 
   @FXML
-  private ToolBar toolbar;
+  private FlowToolbar toolbar;
 
   @FXML
   private Button tableEditBtn;
@@ -672,7 +673,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
       gameTheme.setText("-");
       manufacturer.setText("-");
       numberOfPlayers.setText("-");
-      tags.setCenter(new Label("-"));
+      tags.setCenter(emptyTagsLabel());
       category.setText("-");
       author.setText("-");
       launchCustomVar.setText("-");
@@ -699,6 +700,12 @@ public class TablesSidebarTableDetailsController implements Initializable {
     this.tablesSidebarController = tablesSidebarController;
   }
 
+  private static Label emptyTagsLabel() {
+    Label label = new Label("-");
+    label.getStyleClass().add("sm-text");
+    return label;
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     tableFilesBox.managedProperty().bindBidirectional(tableFilesBox.visibleProperty());
@@ -717,7 +724,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
     popperRuntimeFields.setVisible(Features.FIELDS_EXTENDED);
 
 
-    tags.setCenter(new Label("-"));
+    tags.setCenter(emptyTagsLabel());
 
     try {
       FXMLLoader loader = new FXMLLoader(UploadsButtonController.class.getResource("uploads-btn.fxml"));
@@ -725,7 +732,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
       Parent uploadsButton = loader.load();
       uploadsButtonController = loader.getController();
       uploadsButtonController.setCompact(false);
-      toolbar.getItems().addFirst(uploadsButton);
+      toolbar.getChildren().addFirst(uploadsButton);
     }
     catch (IOException e) {
       LOG.error("failed to load uploads button: " + e.getMessage(), e);

@@ -26,7 +26,11 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -67,7 +71,7 @@ public class TablesSidebarMameController implements Initializable {
   private VBox invalidDataBox;
 
   @FXML
-  private VBox noInputDataBox;
+  private Pane noInputDataBox;
 
   @FXML
   private VBox tablesBox;
@@ -340,6 +344,7 @@ public class TablesSidebarMameController implements Initializable {
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     dataBox.managedProperty().bindBidirectional(dataBox.visibleProperty());
+    dataScrollPane.managedProperty().bindBidirectional(dataScrollPane.visibleProperty());
     romValueBox.managedProperty().bindBidirectional(romValueBox.visibleProperty());
     emptyDataBox.managedProperty().bindBidirectional(emptyDataBox.visibleProperty());
     noInputDataBox.managedProperty().bindBidirectional(noInputDataBox.visibleProperty());
@@ -445,18 +450,24 @@ public class TablesSidebarMameController implements Initializable {
         tablesBox.setVisible(true);
         tableListBox.getChildren().removeAll(tableListBox.getChildren());
         for (GameRepresentation sharedGame : sharedGames) {
-          HBox row = new HBox(3);
-          String title = "\"" + sharedGame.getGameDisplayName() + "\"";
-          if (sharedGame.getNvOffset() > 0) {
-            title += " [NVOffset: " + sharedGame.getNvOffset() + "]";
-          }
-          Label label = new Label("- " + title);
-          label.setPrefWidth(464);
-          label.setStyle("");
-          label.getStyleClass().add("default-text");
+          // flat list row (sm-row): name + NVOffset, edit actions right
+          HBox row = new HBox(6);
+          row.setAlignment(Pos.CENTER_LEFT);
+          row.setPadding(new Insets(6, 10, 6, 10));
+          row.getStyleClass().add("sm-row");
+          Label label = new Label(sharedGame.getGameDisplayName());
+          label.getStyleClass().add("sm-text");
+          label.setMaxWidth(Double.MAX_VALUE);
+          HBox.setHgrow(label, Priority.ALWAYS);
           row.getChildren().add(label);
+          if (sharedGame.getNvOffset() > 0) {
+            Label offset = new Label("NVOffset " + sharedGame.getNvOffset());
+            offset.getStyleClass().addAll("sm-pill", "sm-pill-unknown");
+            row.getChildren().add(offset);
+          }
 
-          Button button = new Button("", WidgetFactory.createIcon("mdi2l-lead-pencil"));
+          Button button = new Button("", WidgetFactory.createIcon("mdi2l-lead-pencil", 16, null));
+          button.getStyleClass().addAll("sm-button", "sm-button-icon");
           button.setTooltip(new Tooltip(Messages.get("backglass.directb2s_sidebar.edit_table_data")));
           button.setOnAction(new EventHandler<ActionEvent>() {
             @Override
@@ -467,7 +478,8 @@ public class TablesSidebarMameController implements Initializable {
           row.getChildren().add(button);
 
           if (HighscoreType.NVRam.equals(sharedGame.getHighscoreType())) {
-            Button nvOffsetButton = new Button("", WidgetFactory.createIcon("mdi2s-script-text"));
+            Button nvOffsetButton = new Button("", WidgetFactory.createIcon("mdi2s-script-text", 16, null));
+            nvOffsetButton.getStyleClass().addAll("sm-button", "sm-button-icon");
             nvOffsetButton.setTooltip(new Tooltip(Messages.get("dialog.set_nvoffset")));
             nvOffsetButton.setOnAction(new EventHandler<ActionEvent>() {
               @Override

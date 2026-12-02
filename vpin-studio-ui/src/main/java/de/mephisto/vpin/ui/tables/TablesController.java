@@ -3,7 +3,6 @@ package de.mephisto.vpin.ui.tables;
 import de.mephisto.vpin.commons.fx.pausemenu.PauseMenuUIDefaults;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.TransitionUtil;
-import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.backups.BackupDescriptorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
@@ -20,13 +19,15 @@ import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.JobFinishedEvent;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
-import de.mephisto.vpin.ui.recorder.RecorderController;
 import de.mephisto.vpin.ui.tables.alx.AlxController;
 import de.mephisto.vpin.ui.vps.VpsTablesController;
 import de.mephisto.vpin.ui.vps.VpsTablesSidebarController;
 import de.mephisto.vpin.ui.vpxz.VPXZController;
 import de.mephisto.vpin.ui.vpxz.VPXZSidebarController;
 import javafx.animation.TranslateTransition;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.collections.ObservableList;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
@@ -36,17 +37,18 @@ import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
-import org.kordamp.ikonli.javafx.FontIcon;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,7 +56,9 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
 
@@ -69,9 +73,8 @@ public class TablesController implements Initializable, StudioFXController, Stud
   private static final int TAB_BACKGLASS = 1;
   private static final int TAB_VPS = 2;
   private static final int TAB_STATISTICS = 3;
-  private static final int TAB_RECORDER = 4;
-  private static final int TAB_BACKUPS = 5;
-  private static final int TAB_VPXZ = 6;
+  private static final int TAB_BACKUPS = 4;
+  private static final int TAB_VPXZ = 5;
 
   private TableOverviewController tableOverviewController;
   private BackglassManagerController backglassManagerController;
@@ -112,9 +115,6 @@ public class TablesController implements Initializable, StudioFXController, Stud
   private Tab vpsTablesTab;
 
   @FXML
-  private Tab recorderTab;
-
-  @FXML
   private Tab vpxMobileTab;
 
   @FXML
@@ -130,22 +130,71 @@ public class TablesController implements Initializable, StudioFXController, Stud
   private VpsTablesSidebarController vpsTablesSidebarController; //fxml magic! Not unused
 
   @FXML
-  private RecorderController recorderController; //fxml magic! Not unused
-
-  @FXML
   private TablesAssetViewSidebarController assetViewSideBarController; //fxml magic! Not unused
 
   @FXML
   private StackPane editorRootStack;
 
+  /**
+   * Separator, preferences and "show details panel" button, appended to the first toolbar row of the active page.
+   */
   @FXML
-  private Button toggleSidebarBtn;
+  private HBox viewActions;
 
   @FXML
-  private Button tableSettingsBtn;
+  private Button showSidebarBtn;
+
+  @FXML
+  private HBox sidebarHeader;
+
+  @FXML
+  private Label sidebarTitleLabel;
 
   private Node sidePanelRoot;
   private boolean sidebarVisible = true;
+
+  private final BooleanProperty sidebarHidden = new SimpleBooleanProperty(false);
+  private final BooleanProperty sidebarAvailable = new SimpleBooleanProperty(true);
+
+  /**
+   * The toolbar row that currently holds the view actions.
+   */
+  private ObservableList<Node> viewActionsOwner;
+
+  /**
+   * The name of the item selected in each sidebar, keyed by the sidebar controller.
+   */
+  private final Map<Object, String> sidebarTitles = new HashMap<>();
+
+  /**
+   * The tabs are the pages of this view, they are selected through the navigation.
+   */
+  public void showPage(NavigationItem item, @Nullable NavigationOptions options) {
+    Tab tab = options != null ? tablesTab : getTab(item);
+    if (tabPane.getTabs().contains(tab) && tabPane.getSelectionModel().getSelectedItem() != tab) {
+      // the selection listener activates the page
+      tabPane.getSelectionModel().select(tab);
+    }
+    else {
+      int selectedIndex = tabPane.getSelectionModel().getSelectedIndex();
+      refreshTabSelection(selectedIndex, selectedIndex);
+    }
+
+    if (options != null) {
+      tableOverviewController.selectGameInModel(options.getGameId());
+    }
+  }
+
+  private Tab getTab(NavigationItem item) {
+    return switch (item) {
+      case Backglasses -> backglassManagerTab;
+      case VpsTables -> vpsTablesTab;
+      case TableStatistics -> tablesStatisticsTab;
+      case TableBackups -> tableBackupsTab;
+      case VpxMobile -> vpxMobileTab;
+      default -> tablesTab;
+    };
+  }
 
   @Override
   public void onViewActivated(NavigationOptions options) {
@@ -185,10 +234,6 @@ public class TablesController implements Initializable, StudioFXController, Stud
         PreferencesController.open("vpxz");
         break;
       }
-      case TAB_RECORDER: {
-        PreferencesController.open("validators_screens");
-        break;
-      }
       default: {
         PreferencesController.open("settings_client");
       }
@@ -196,7 +241,7 @@ public class TablesController implements Initializable, StudioFXController, Stud
   }
 
   @FXML
-  private void toggleSidebar() {
+  public void toggleSidebar() {
     sidebarVisible = !sidebarVisible;
 
     UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
@@ -247,12 +292,6 @@ public class TablesController implements Initializable, StudioFXController, Stud
       backglassManagerController = loader.getController();
       backglassManagerController.setRootController(this);
       backglassManagerTab.setContent(directb2sRoot);
-
-      Image image = new Image(Studio.class.getResourceAsStream("b2s.png"));
-      ImageView view = new ImageView(image);
-      view.setFitWidth(18);
-      view.setFitHeight(18);
-      backglassManagerTab.setGraphic(view);
     }
     catch (IOException e) {
       LOG.error("failed to load table overview: " + e.getMessage(), e);
@@ -307,34 +346,10 @@ public class TablesController implements Initializable, StudioFXController, Stud
       vpsTablesController = loader.getController();
       vpsTablesController.setRootController(this);
       vpsTablesTab.setContent(repositoryRoot);
-
-      Image image = new Image(Studio.class.getResourceAsStream("vps.png"));
-      ImageView view = new ImageView(image);
-      view.setFitWidth(18);
-      view.setFitHeight(18);
-      vpsTablesTab.setGraphic(view);
     }
     catch (IOException e) {
       LOG.error("failed to load VPS table tab: " + e.getMessage(), e);
     }
-
-    if (Features.RECORDER && !client.getRecorderService().getRecordingScreens().isEmpty()) {
-      try {
-        FXMLLoader loader = new FXMLLoader(RecorderController.class.getResource("scene-recorder.fxml"));
-        loader.setResources(Messages.getBundle());
-        Parent repositoryRoot = loader.load();
-        recorderController = loader.getController();
-        recorderController.setRootController(this);
-        recorderTab.setContent(repositoryRoot);
-      }
-      catch (IOException e) {
-        LOG.error("failed to load VPS table tab: " + e.getMessage(), e);
-      }
-    }
-    else {
-      tabPane.getTabs().remove(recorderTab);
-    }
-
 
     tabPane.getSelectionModel().selectedIndexProperty().addListener((observableValue, oldValue, newValue) -> {
       refreshTabSelection(oldValue, newValue);
@@ -359,11 +374,15 @@ public class TablesController implements Initializable, StudioFXController, Stud
 
     sidePanelRoot.managedProperty().bindBidirectional(sidePanelRoot.visibleProperty());
 
+    showSidebarBtn.visibleProperty().bind(sidebarHidden.and(sidebarAvailable));
+    showSidebarBtn.managedProperty().bind(showSidebarBtn.visibleProperty());
+    sidebarHeader.managedProperty().bind(sidebarHeader.visibleProperty());
+
     client.getPreferenceService().addListener(this);
   }
 
   public void setSidebarVisible(boolean b) {
-    toggleSidebarBtn.setDisable(getTablesSideBarController().isEmpty());
+    refreshSidebarAvailable();
 
     if (b && sidePanelRoot.isVisible()) {
       return;
@@ -379,24 +398,80 @@ public class TablesController implements Initializable, StudioFXController, Stud
         @Override
         public void handle(ActionEvent event) {
           sidePanelRoot.setVisible(false);
-          FontIcon icon = WidgetFactory.createIcon("mdi2a-arrow-expand-left");
-          toggleSidebarBtn.setGraphic(icon);
+          sidebarHidden.set(true);
         }
       });
       t.play();
     }
     else {
+      sidebarHidden.set(false);
       sidePanelRoot.setVisible(true);
       TranslateTransition t = TransitionUtil.createTranslateByXTransition(sidePanelRoot, PauseMenuUIDefaults.SCROLL_OFFSET, -612);
-      t.onFinishedProperty().set(new EventHandler<ActionEvent>() {
-        @Override
-        public void handle(ActionEvent event) {
-          FontIcon icon = WidgetFactory.createIcon("mdi2a-arrow-expand-right");
-          toggleSidebarBtn.setGraphic(icon);
-        }
-      });
       t.play();
     }
+  }
+
+  /**
+   * The "show details panel" button is only offered on pages with a (non-empty) sidebar.
+   */
+  private void refreshSidebarAvailable() {
+    int selectedTab = getSelectedTab();
+    boolean hasSidebar = selectedTab == TAB_VPS || selectedTab == TAB_BACKUPS || selectedTab == TAB_VPXZ
+        || (selectedTab == TAB_TABLE && !getTablesSideBarController().isEmpty());
+    sidebarAvailable.set(hasSidebar);
+  }
+
+  /**
+   * Moves the view actions (preferences, show details panel) to the end of the first toolbar row of the given page.
+   */
+  private void attachViewActions(int tab) {
+    ObservableList<Node> items = getToolbarItems(tab);
+    if (items == null || items == viewActionsOwner) {
+      return;
+    }
+    if (viewActionsOwner != null) {
+      viewActionsOwner.remove(viewActions);
+    }
+    // in a ToolBar the actions are pushed to the right end, in the HBox row of the backglass manager
+    // the search field already takes the free space
+    HBox.setHgrow(viewActions, tab == TAB_BACKGLASS ? Priority.NEVER : Priority.ALWAYS);
+    items.add(viewActions);
+    viewActionsOwner = items;
+  }
+
+  private ObservableList<Node> getToolbarItems(int tab) {
+    return switch (tab) {
+      case TAB_TABLE -> tableOverviewController.getToolbarItems();
+      case TAB_BACKGLASS -> backglassManagerController.getToolbarItems();
+      case TAB_VPS -> vpsTablesController.getToolbarItems();
+      case TAB_STATISTICS -> alxController.getToolbarItems();
+      case TAB_BACKUPS -> backupsController != null ? backupsController.getToolbarItems() : null;
+      case TAB_VPXZ -> vpxzController.getToolbarItems();
+      default -> null;
+    };
+  }
+
+  public HBox getViewActions() {
+    return viewActions;
+  }
+
+  /**
+   * Sets the name of the item selected in the given sidebar, shown in the header of the details panel.
+   */
+  public void setSidebarTitle(Object sidebarController, @Nullable String title) {
+    sidebarTitles.put(sidebarController, title);
+    refreshSidebarTitle();
+  }
+
+  private void refreshSidebarTitle() {
+    Object sidebarController = switch (getSelectedTab()) {
+      case TAB_TABLE -> tablesSideBarController;
+      case TAB_BACKUPS -> backupsSideBarController;
+      case TAB_VPXZ -> vpxzSidebarController;
+      default -> null;
+    };
+    String title = sidebarController != null ? sidebarTitles.get(sidebarController) : null;
+    sidebarTitleLabel.setText(StringUtils.defaultIfBlank(title, "-"));
   }
 
   private void refreshTabSelection(Number oldValue, Number newValue) {
@@ -408,6 +483,12 @@ public class TablesController implements Initializable, StudioFXController, Stud
 
     int selectedTab = getSelectedTab(newValue.intValue());
     Platform.runLater(() -> {
+      attachViewActions(selectedTab);
+      // the VPS sidebar comes with its own header
+      sidebarHeader.setVisible(selectedTab != TAB_VPS);
+      refreshSidebarTitle();
+      refreshSidebarAvailable();
+
       tableOverviewController.setVisible(selectedTab == TAB_TABLE);
       backupsSideBarController.setVisible(selectedTab == TAB_BACKUPS);
       vpxzSidebarController.setVisible(selectedTab == TAB_VPXZ);
@@ -416,37 +497,26 @@ public class TablesController implements Initializable, StudioFXController, Stud
       if (selectedTab == TAB_TABLE) {
         tableOverviewController.onViewActivated(null);
         root.setRight(sidePanelRoot);
-        toggleSidebarBtn.setDisable(false);
       }
       else if (selectedTab == TAB_BACKGLASS) {
         backglassManagerController.onViewActivated(null);
         root.setRight(null);
-        toggleSidebarBtn.setDisable(true);
       }
       else if (selectedTab == TAB_VPS) {
         vpsTablesController.onViewActivated(null);
         root.setRight(sidePanelRoot);
-        toggleSidebarBtn.setDisable(false);
       }
       else if (selectedTab == TAB_STATISTICS) {
         alxController.onViewActivated(null);
         root.setRight(null);
-        toggleSidebarBtn.setDisable(true);
       }
       else if (selectedTab == TAB_BACKUPS) {
         backupsController.onViewActivated(null);
         root.setRight(sidePanelRoot);
-        toggleSidebarBtn.setDisable(false);
       }
       else if (selectedTab == TAB_VPXZ) {
         vpxzController.onViewActivated(null);
         root.setRight(sidePanelRoot);
-        toggleSidebarBtn.setDisable(false);
-      }
-      else if (selectedTab == TAB_RECORDER) {
-        recorderController.onViewActivated(null);
-        root.setRight(null);
-        toggleSidebarBtn.setDisable(true);
       }
     });
   }
@@ -479,9 +549,6 @@ public class TablesController implements Initializable, StudioFXController, Stud
     if (tabPane.getTabs().contains(vpxMobileTab) && cnt++ == index) {
       return TAB_VPXZ;
     }
-    if (tabPane.getTabs().contains(recorderTab) && cnt++ == index) {
-      return TAB_RECORDER;
-    }
     // should not happen
     return -1;
   }
@@ -511,12 +578,12 @@ public class TablesController implements Initializable, StudioFXController, Stud
   }
 
   public void switchToBackglassManagerTab(GameRepresentation game) {
-    tabPane.getSelectionModel().select(backglassManagerTab);
+    NavigationController.navigateTo(NavigationItem.Backglasses);
     backglassManagerController.selectGame(game);
   }
 
   public void switchToBackupsTab(BackupDescriptorRepresentation backup) {
-    tabPane.getSelectionModel().select(tableBackupsTab);
+    NavigationController.navigateTo(NavigationItem.TableBackups);
     backupsController.selectBackup(backup);
   }
 
@@ -597,22 +664,12 @@ public class TablesController implements Initializable, StudioFXController, Stud
           .thenAcceptLater(game -> {
             if (game != null) {
               this.tableOverviewController.reloadItem(game);
-              if (recorderController != null) {
-                this.recorderController.reloadItem(game);
-              }
             }
             else {
               Optional<GameRepresentationModel> first = this.tableOverviewController.getTableView().getItems().stream().filter(t -> t.getGameId() == gameId).findFirst();
               if (first.isPresent()) {
                 this.tableOverviewController.getTableView().getItems().remove(first.get());
                 this.tableOverviewController.getTableView().refresh();
-              }
-              if (recorderController != null) {
-                first = this.recorderController.getTableView().getItems().stream().filter(t -> t.getGameId() == gameId).findFirst();
-                if (first.isPresent()) {
-                  this.recorderController.getTableView().getItems().remove(first.get());
-                  this.recorderController.getTableView().refresh();
-                }
               }
             }
           });
@@ -666,34 +723,7 @@ public class TablesController implements Initializable, StudioFXController, Stud
 
   @Override
   public void onKeyEvent(KeyEvent ke) {
-    if (!ke.isShiftDown() && !ke.isControlDown() && !ke.isAltDown()) {
-      if (ke.getCode() == KeyCode.F2) {
-        tabPane.getSelectionModel().select(tablesTab);
-      }
-      else if (ke.getCode() == KeyCode.F3) {
-        tabPane.getSelectionModel().select(backglassManagerTab);
-      }
-      else if (ke.getCode() == KeyCode.F4) {
-        tabPane.getSelectionModel().select(vpsTablesTab);
-      }
-      else if (ke.getCode() == KeyCode.F5) {
-        tabPane.getSelectionModel().select(tablesStatisticsTab);
-      }
-      else if (ke.getCode() == KeyCode.F6) {
-        tabPane.getSelectionModel().select(tableBackupsTab);
-      }
-      else if (ke.getCode() == KeyCode.F7) {
-        tabPane.getSelectionModel().select(vpxMobileTab);
-      }
-      else if (ke.getCode() == KeyCode.F8 && Features.RECORDER) {
-        tabPane.getSelectionModel().select(recorderTab);
-      }
-    }
-
-    if (ke.isConsumed()) {
-      return;
-    }
-
+    // F2 - F8 are navigation shortcuts, see NavigationController.handleShortcut
     int selectedTab = getSelectedTab();
     StudioFXController activeController = getController(selectedTab);
     if (activeController != null) {
@@ -717,7 +747,6 @@ public class TablesController implements Initializable, StudioFXController, Stud
       case TAB_STATISTICS -> alxController;
       case TAB_BACKUPS -> backupsController;
       case TAB_VPXZ -> vpxzController;
-      case TAB_RECORDER -> recorderController;
       default -> null;
     };
   }
@@ -727,7 +756,10 @@ public class TablesController implements Initializable, StudioFXController, Stud
     if (PreferenceNames.VPXZ_SETTINGS.equalsIgnoreCase(key)) {
       VPXZSettings vpxzSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPXZ_SETTINGS, VPXZSettings.class);
       if (vpxzSettings.isEnabled()) {
-        tabPane.getTabs().add(5, vpxMobileTab);
+        // always the last page
+        if (!tabPane.getTabs().contains(vpxMobileTab)) {
+          tabPane.getTabs().add(vpxMobileTab);
+        }
       }
       else {
         tabPane.getTabs().remove(vpxMobileTab);

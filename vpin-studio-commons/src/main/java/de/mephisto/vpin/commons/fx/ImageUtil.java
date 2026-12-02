@@ -608,6 +608,16 @@ public class ImageUtil {
   }
 
   /**
+   * Whether the given file is a PNG written by {@link #writePNG(BufferedImage, File, String)} with the given marker
+   */
+  public static boolean hasMarker(File file, String marker) {
+    if (file == null || !file.exists() || !"png".equalsIgnoreCase(FilenameUtils.getExtension(file.getName()))) {
+      return false;
+    }
+    return marker.equals(getAttribute(file, MARKER));
+  }
+
+  /**
    * cf https://www.silverbaytech.com/2014/05/29/iiometadata-tutorial-part-2-retrieving-image-metadata/
    */
   private static String getAttribute(File file, String marker) {

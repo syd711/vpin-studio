@@ -22,12 +22,12 @@ public class ScriptTest {
 
   private final static File scripts = new File("../testsystem/vPinball/VisualPinball/scripts");
   
-  /*@Test
+  @Test
   public void checkExotic() {
     ScanResult result = doScan("Exotic GameName");
     assertEquals("rab_320", result.getGameName());
     assertEquals("ex\"'otic 'and' com'\"plex", result.getTableName());
-  }*/
+  }
 
   @Test
   public void checkStrangerThings() {

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.competitions.dialogs;
 
+import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
@@ -55,18 +56,17 @@ public class VpsGameCellContainer extends HBox {
 
     Label title = new Label(name);
     title.setTooltip(new Tooltip(name));
-    title.setStyle("-fx-text-fill: #FFFFFF;-fx-font-size : 14px;-fx-font-weight : bold;" + customStyles);
+    title.setStyle("-fx-text-fill: " + ThemeColors.WHITE + ";-fx-font-size : 14px;-fx-font-weight : bold;" + customStyles);
     column.getChildren().add(title);
 
     if (games.isEmpty()) {
       Label label = new Label(Messages.get("competitions.vps_game_cell.no_matching_table_installed"));
-      label.setStyle("-fx-padding: 3 6 3 6;" + customStyles);
-      label.getStyleClass().add("error-title");
+      label.getStyleClass().addAll("sm-pill", "sm-pill-error");
       column.getChildren().add(label);
     }
     else if (games.size() > 1) {
       Label label = new Label("+");
-      label.getStyleClass().add("default-text");
+      label.getStyleClass().add("sm-text");
       label.setStyle(customStyles);
       label.setTooltip(new Tooltip(Messages.get("competitions.vps_game_cell.additional_matching_tables_have_been_found", games.size() - 1)));
       label.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
