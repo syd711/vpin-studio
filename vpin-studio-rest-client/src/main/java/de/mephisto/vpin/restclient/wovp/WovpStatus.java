@@ -22,6 +22,18 @@ public class WovpStatus {
    */
   private int syncErrorStatusCode;
   private Date syncDate;
+  /**
+   * Set while WOVP blocks requests ("Too many requests"): the server sends no requests to WOVP until then.
+   */
+  private Date blockedUntil;
+
+  public Date getBlockedUntil() {
+    return blockedUntil;
+  }
+
+  public void setBlockedUntil(Date blockedUntil) {
+    this.blockedUntil = blockedUntil;
+  }
 
   public boolean isEnabled() {
     return enabled;

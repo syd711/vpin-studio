@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.wovp;
 
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.connectors.wovp.Wovp;
+import de.mephisto.vpin.connectors.wovp.WovpRequestException;
 import de.mephisto.vpin.connectors.wovp.models.*;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.competitions.CompetitionScore;
@@ -41,9 +42,14 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -91,7 +97,17 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
 
   private WOVPSettings wovpSettings;
 
+  /**
+   * Validates the key, a key that WOVP has rejected recently is not sent again.
+   */
   public ApiKeyValidationResponse validateKey(@Nullable String apiKey) {
+    return validateKey(apiKey, false);
+  }
+
+  /**
+   * @param force sends the key even if WOVP has rejected it recently (explicit test by the user)
+   */
+  public ApiKeyValidationResponse validateKey(@Nullable String apiKey, boolean force) {
     if (StringUtils.isEmpty(apiKey)) {
       ApiKeyValidationResponse response = new ApiKeyValidationResponse();
       response.setSuccess(false);
@@ -99,7 +115,32 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
     }
 
     Wovp wovp = Wovp.create(apiKey);
-    return wovp.validateKey();
+    return wovp.validateKey(force);
+  }
+
+  /**
+   * The first enabled API key that WOVP has not rejected recently: rejected keys count towards WOVP's brute-force
+   * protection, which blocks all requests of this IP for 10 minutes.
+   */
+  @Nullable
+  private String getRequestApiKey() {
+    for (String apiKey : wovpSettings.getApiKeys()) {
+      if (!Wovp.isRejected(apiKey)) {
+        return apiKey;
+      }
+    }
+    return wovpSettings.getAnyApiKey();
+  }
+
+  /**
+   * The localized error message of a failed request, explains the pause of all requests after a "Too many requests".
+   */
+  private static String getRequestErrorMessage(@NonNull Exception e, @NonNull String messageKey) {
+    if (e instanceof WovpRequestException wovpException && wovpException.isTooManyRequests() && wovpException.getBlockedUntil() != null) {
+      LocalTime time = LocalTime.ofInstant(wovpException.getBlockedUntil(), ZoneId.systemDefault()).truncatedTo(ChronoUnit.MINUTES);
+      return ServerMessages.msg("wovp.error.too_many_requests", time.format(DateTimeFormatter.ofPattern("HH:mm")));
+    }
+    return ServerMessages.msg(messageKey, e.getMessage());
   }
 
   /**
@@ -131,6 +172,8 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
     status.setSyncError(wovpCompetitionSynchronizer.getLastSyncError());
     status.setSyncErrorStatusCode(wovpCompetitionSynchronizer.getLastSyncErrorStatusCode());
     status.setSyncDate(wovpCompetitionSynchronizer.getLastSyncDate());
+    Instant blockedUntil = Wovp.getBlockedUntil();
+    status.setBlockedUntil(blockedUntil != null ? Date.from(blockedUntil) : null);
     return status;
   }
 
@@ -204,7 +247,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
     }
     catch (Exception e) {
       SLOG.info("[WOVP simulate=" + simulate + "] " + "Fetching challenges failed: " + e.getMessage());
-      result.setErrorMessage(ServerMessages.msg("wovp.error.fetch_failed", e.getMessage()));
+      result.setErrorMessage(getRequestErrorMessage(e, "wovp.error.fetch_failed"));
       return result;
     }
 
@@ -244,7 +287,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
       catch (Exception e) {
         SLOG.info("[WOVP simulate=" + simulate + "] " + "Failed to submit WOVP highscore: " + e.getMessage());
         LOG.error("Failed to submit WOVP highscore: {}", e.getMessage(), e);
-        result.setErrorMessage(ServerMessages.msg("wovp.error.submit_failed", e.getMessage()));
+        result.setErrorMessage(getRequestErrorMessage(e, "wovp.error.submit_failed"));
         return result;
       }
     }
@@ -265,10 +308,11 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
 
   public List<CompetitionScore> getWeeklyScores(@NonNull String uuid) {
     try {
-      String anyApiKey = wovpSettings.getAnyApiKey();
+      String anyApiKey = getRequestApiKey();
       if (anyApiKey != null) {
         Wovp wovp = Wovp.create(anyApiKey);
-        Challenges challenges = wovp.getChallenges(true);
+        //while WOVP blocks requests, the cached challenges are shown
+        Challenges challenges = wovp.getChallenges(Wovp.getBlockedUntil() == null);
         if (challenges == null) {
           return Collections.emptyList();
         }
@@ -334,7 +378,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
    * The weekly competitions should remain abstract from the specific competition organizer.
    */
   public boolean synchronize(boolean forceReload) {
-    return wovpCompetitionSynchronizer.synchronizeWovp(wovpSettings.getAnyApiKey(), forceReload);
+    return wovpCompetitionSynchronizer.synchronizeWovp(getRequestApiKey(), forceReload);
   }
 
   /**
@@ -379,6 +423,19 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
       LOG.error("Failed to determine the WOVP competition tables: {}", e.getMessage(), e);
     }
     return gameIds;
+  }
+
+  /**
+   * Validates the keys without a player yet, e.g. because WOVP blocked the requests when the settings were saved.
+   * Keys rejected by WOVP are not sent again, see {@link Wovp#isRejected(String)}.
+   */
+  private void validateUnresolvedKeys() {
+    Set<String> resolvedKeys = Wovp.getPlayers().stream().map(WovpPlayer::getApiKey).collect(Collectors.toSet());
+    for (String apiKey : wovpSettings.getApiKeys()) {
+      if (!resolvedKeys.contains(apiKey)) {
+        validateKey(apiKey);
+      }
+    }
   }
 
   public boolean clearCache() {
@@ -439,6 +496,11 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
         LOG.info("Skipped periodic WOVP sync, an emulator is running.");
         return;
       }
+      if (Wovp.getBlockedUntil() != null) {
+        LOG.info("Skipped periodic WOVP sync, WOVP requests are paused until {}.", Wovp.getBlockedUntil());
+        return;
+      }
+      validateUnresolvedKeys();
       synchronize(false);
     }
     catch (Exception e) {

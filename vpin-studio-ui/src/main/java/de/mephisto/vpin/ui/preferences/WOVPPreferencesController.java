@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import java.awt.*;
 import java.net.URI;
 import java.net.URL;
+import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -246,6 +247,9 @@ public class WOVPPreferencesController implements Initializable {
       return Messages.get("dialog.api_key_validation_failed.unreachable", test.getErrorMessage());
     }
     int statusCode = test.getStatusCode();
+    if (statusCode == 429 && test.getBlockedUntil() != null) {
+      return Messages.get("dialog.api_key_validation_failed.blocked", DateFormat.getTimeInstance(DateFormat.SHORT).format(test.getBlockedUntil()));
+    }
     if (statusCode == 429) {
       return Messages.get("dialog.api_key_validation_failed.too_many_requests");
     }

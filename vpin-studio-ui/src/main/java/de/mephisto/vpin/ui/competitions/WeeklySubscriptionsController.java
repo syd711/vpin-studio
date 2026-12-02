@@ -48,6 +48,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URL;
+import java.text.DateFormat;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -341,9 +342,15 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
     if (!status.isApiKeySet()) {
       errors.add(Messages.get("competitions.competitions_weekly.status.no_api_key"));
     }
+    //WOVP answered "Too many requests": the server pauses all requests, which explains the failed checks and sync
+    boolean blocked = status.getBlockedUntil() != null && status.getBlockedUntil().after(new Date());
+    if (blocked) {
+      errors.add(Messages.get("competitions.competitions_weekly.status.blocked",
+          DateFormat.getTimeInstance(DateFormat.SHORT).format(status.getBlockedUntil())));
+    }
     boolean keyRejected = false;
     for (WovpStatus.WovpApiKeyStatus keyStatus : status.getApiKeys()) {
-      if (keyStatus.isValid()) {
+      if (keyStatus.isValid() || (blocked && keyStatus.getStatusCode() == 429)) {
         continue;
       }
       if (!StringUtils.isEmpty(keyStatus.getErrorMessage())) {
@@ -358,7 +365,7 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       }
     }
 
-    if (!StringUtils.isEmpty(status.getSyncError())) {
+    if (!StringUtils.isEmpty(status.getSyncError()) && !(blocked && status.getSyncErrorStatusCode() == 429)) {
       if (status.isSyncAuthorizationError()) {
         //already explained by a rejected key
         if (!keyRejected) {

@@ -31,7 +31,8 @@ public class WOVPResource {
 
   @GetMapping("/test/{apiKey}")
   public ApiKeyValidationResponse isValid(@PathVariable("apiKey") String apiKey) {
-    return wovpService.validateKey(apiKey);
+    //an explicit test by the user, sent even if the key has been rejected before
+    return wovpService.validateKey(apiKey, true);
   }
 
   @GetMapping("/status")

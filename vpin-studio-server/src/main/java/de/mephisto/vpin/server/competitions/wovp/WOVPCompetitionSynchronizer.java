@@ -136,6 +136,12 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
       lastSyncError = null;
       lastSyncErrorStatusCode = 0;
     }
+    catch (WovpRequestException e) {
+      //already logged by the connector
+      LOG.warn("Failed to synchronize with WOVP: {}", e.getMessage());
+      lastSyncError = e.getMessage();
+      lastSyncErrorStatusCode = e.getStatusCode();
+    }
     catch (Exception e) {
       LOG.error("Failed to synchronize with WOVP: {}", e.getMessage(), e);
       lastSyncError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
