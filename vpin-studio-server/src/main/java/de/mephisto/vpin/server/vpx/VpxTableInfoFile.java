@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.frontend.TableDetails;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -8,10 +9,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -21,7 +27,8 @@ import java.util.List;
  * <pre>
  * {"Info": {"Title": "Twister", "Authors": ["xxx"], "Manufacturer": "Sega", "Year": 1996, "VPSId": "...", "IPDBId": "..."}}
  * </pre>
- * Only the static "Info" part is read, the "User" part belongs to the frontends.
+ * Only the static "Info" part is read and written, the "User" part belongs to the frontends. The file is written for
+ * tables of VPX 10.8.1+ emulators from their {@link TableDetails}, see {@link #write(File, File, TableDetails, String)}.
  */
 public class VpxTableInfoFile {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
@@ -56,6 +63,86 @@ public class VpxTableInfoFile {
       }
     }
     return null;
+  }
+
+  /**
+   * @return the information file to write for the given table: the existing one, otherwise one named after the table
+   * folder, or after the table file when the table lies directly in the games folder
+   */
+  @NonNull
+  public static File resolveTarget(@NonNull File tableFile, @Nullable File gamesFolder) {
+    File existing = find(tableFile);
+    if (existing != null) {
+      return existing;
+    }
+    File folder = tableFile.getAbsoluteFile().getParentFile();
+    boolean ownFolder = gamesFolder == null || !folder.equals(gamesFolder.getAbsoluteFile());
+    String baseName = ownFolder ? folder.getName() : FilenameUtils.getBaseName(tableFile.getName());
+    return new File(folder, baseName + "." + SUFFIX);
+  }
+
+  /**
+   * Creates or updates the information file of the given table with the values of its table details (which are
+   * filled from the VPS data sheet by the auto fill) and its VPS id. Other fields of the "Info" part and the "User"
+   * part of an existing file are kept, as are the values that are empty in the table details.
+   *
+   * @return the written file, or null if it is already up to date
+   */
+  @Nullable
+  public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId) throws Exception {
+    File infoFile = resolveTarget(tableFile, gamesFolder);
+
+    ObjectNode root = null;
+    if (infoFile.isFile()) {
+      try {
+        JsonNode existing = MAPPER.readTree(infoFile);
+        if (existing != null && existing.isObject()) {
+          root = (ObjectNode) existing;
+        }
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to read table information file \"{}\", it is recreated: {}", infoFile.getAbsolutePath(), e.getMessage());
+      }
+    }
+    if (root == null) {
+      root = MAPPER.createObjectNode();
+    }
+    ObjectNode original = root.deepCopy();
+
+    ObjectNode info = root.get("Info") instanceof ObjectNode node ? node : root.putObject("Info");
+    putIfNotEmpty(info, "Title", tableDetails.getGameDisplayName());
+    List<String> authors = splitAuthors(tableDetails.getAuthor());
+    if (!authors.isEmpty()) {
+      ArrayNode authorsNode = info.putArray("Authors");
+      authors.forEach(authorsNode::add);
+    }
+    putIfNotEmpty(info, "Manufacturer", tableDetails.getManufacturer());
+    if (tableDetails.getGameYear() != null && tableDetails.getGameYear() > 0) {
+      info.put("Year", tableDetails.getGameYear());
+    }
+    putIfNotEmpty(info, "VPSId", vpsId);
+    putIfNotEmpty(info, "IPDBId", tableDetails.getIPDBNum());
+
+    if (infoFile.isFile() && root.equals(original)) {
+      return null;
+    }
+    Files.writeString(infoFile.toPath(), MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+    LOG.info("Wrote table information file \"{}\"", infoFile.getAbsolutePath());
+    return infoFile;
+  }
+
+  private static void putIfNotEmpty(@NonNull ObjectNode node, @NonNull String field, @Nullable String value) {
+    if (!StringUtils.isBlank(value)) {
+      node.put(field, value.trim());
+    }
+  }
+
+  @NonNull
+  static List<String> splitAuthors(@Nullable String authors) {
+    if (StringUtils.isBlank(authors)) {
+      return List.of();
+    }
+    return Arrays.stream(authors.split("[,;]")).map(String::trim).filter(a -> !a.isEmpty()).toList();
   }
 
   /**

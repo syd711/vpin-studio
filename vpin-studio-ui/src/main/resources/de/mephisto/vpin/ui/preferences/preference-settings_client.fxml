@@ -166,6 +166,7 @@
                            <children>
                               <VBox prefWidth="180.0" spacing="6.0">
                                  <children>
+                                    <CheckBox fx:id="columnAchievements" mnemonicParsing="false" text="%pref.client.col.achievements" styleClass="sm-text" />
                                     <CheckBox fx:id="columnAltColor" mnemonicParsing="false" text="%pref.client.col.altcolor" styleClass="sm-text" />
                                     <CheckBox fx:id="columnAltSound" mnemonicParsing="false" text="%pref.client.col.altsound" styleClass="sm-text" />
                                     <CheckBox fx:id="columnBackglass" mnemonicParsing="false" text="%pref.client.col.backglass" styleClass="sm-text" />

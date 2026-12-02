@@ -4,6 +4,9 @@ import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.ui.util.FilterPills;
 import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.restclient.achievements.TableAchievements;
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
+import de.mephisto.vpin.ui.achievements.AchievementsUI;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.localsettings.BaseTableSettings;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
@@ -78,9 +81,11 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 
 import org.jspecify.annotations.NonNull;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -95,6 +100,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -181,6 +187,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
   @FXML
   TableColumn<GameRepresentationModel, GameRepresentationModel> columnRating;
+
+  @FXML
+  TableColumn<GameRepresentationModel, GameRepresentationModel> columnAchievements;
 
   @FXML
   TableColumn<GameRepresentationModel, GameRepresentationModel> columnPUPPack;
@@ -376,6 +385,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private boolean showVpsUpdates = true;
   public static final DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd");
   public static final DateTimeFormatter dateTimeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+  /** achievement progress of the default player by lower case ROM, null while not loaded */
+  private volatile Map<String, TableAchievements> achievementsByRom;
+  private final AtomicLong achievementsLoadId = new AtomicLong();
 
   private UISettings uiSettings;
   private VpsSettings vpsSettings;
@@ -923,6 +936,8 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         tableView.getSelectionModel().getSelectedItems().removeListener(this);
         setItems(data);
         refreshFilters();
+        achievementsByRom = null;
+        refreshAchievements();
 
         if (selection != null) {
           final Optional<GameRepresentationModel> updatedGame = this.models.stream().filter(g -> g.getGameId() == selection.getId()).findFirst();
@@ -1515,6 +1530,27 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     }, this, true);
 
 
+    BaseLoadingColumn.configureColumn(columnAchievements, (value, model) -> {
+      TableAchievements t = getTableAchievements(value);
+      if (t == null || !t.hasMap || t.total <= 0) {
+        Label label = new Label(achievementsByRom == null ? "" : "-");
+        label.getStyleClass().add("sm-text");
+        label.setStyle(getLabelCss(value));
+        return label;
+      }
+      boolean completed = t.unlocked >= t.total;
+      HBox root = new HBox(6);
+      root.setAlignment(Pos.CENTER_LEFT);
+      Label label = new Label(t.unlocked + "/" + t.total);
+      label.getStyleClass().add("sm-text");
+      label.setStyle(getLabelCss(value));
+      label.setMinWidth(Region.USE_PREF_SIZE);
+      root.getChildren().addAll(AchievementsUI.progress(Math.max(t.getProgressPct(), t.unlocked > 0 ? 2 : 0),
+          completed ? AchievementsUI.GREEN : AchievementsUI.BLUE, 5), label);
+      Tooltip.install(root, new Tooltip(Math.round(t.getProgressPct()) + "%"));
+      return root;
+    }, this, true);
+
     BaseLoadingColumn.configureColumn(columnDateModified, (value, model) -> {
       Label label = null;
       if (value.getDateUpdated() != null) {
@@ -2051,6 +2087,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       tableView.getColumns().remove(columnRating);
       tableView.getColumns().add(tableView.getColumns().indexOf(columnPlaylists), columnRating);
     }
+    if (!getTableSettings().getColumnOrder().contains(columnAchievements.getId())) {
+      tableView.getColumns().remove(columnAchievements);
+      tableView.getColumns().add(tableView.getColumns().indexOf(columnRating) + 1, columnAchievements);
+    }
     if (!getTableSettings().getColumnOrder().contains(columnTutorials.getId())) {
       tableView.getColumns().remove(columnTutorials);
       tableView.getColumns().add(tableView.getColumns().indexOf(columnHSType), columnTutorials);
@@ -2343,6 +2383,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     columnRom.setVisible(mameMode || pinballMMode || fx1Mode || (vpxMode && !assetManagerMode && uiSettings.isColumnRom()));
     columnB2S.setVisible((vpxMode || fpMode || zenEmulator) && !assetManagerMode && uiSettings.isColumnBackglass());
     columnRating.setVisible((vpxMode || fpMode) && !assetManagerMode && Features.RATINGS && uiSettings.isColumnRating());
+    columnAchievements.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnAchievements());
+    if (columnAchievements.isVisible() && achievementsByRom == null) {
+      refreshAchievements();
+    }
     columnPUPPack.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnPupPack() && Features.PUPPACKS_ENABLED);
     columnPinVol.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnPinVol());
     columnAltSound.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnAltSound());
@@ -2360,6 +2404,53 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     columnComment.setVisible((vpxMode || fpMode || zenEmulator || zaccariaMode) && !assetManagerMode && uiSettings.isColumnComment());
     columnBackupDate.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnBackupDate());
     columnPlaylists.setVisible((vpxMode || fpMode || zenEmulator || zaccariaMode || mameMode) && !assetManagerMode && Features.PLAYLIST_ENABLED && uiSettings.isColumnPlaylists());
+  }
+
+  /**
+   * Loads the achievement progress of the default player for the achievements column.
+   */
+  private void refreshAchievements() {
+    if (!columnAchievements.isVisible()) {
+      return;
+    }
+    long loadId = achievementsLoadId.incrementAndGet();
+    JFXFuture.supplyAsync(() -> {
+      Map<String, TableAchievements> result = new HashMap<>();
+      PlayerRepresentation player = client.getPlayerService().getDefaultPlayer();
+      if (player != null && player.isAchievementsEnabled()) {
+        for (TableAchievements t : client.getAchievementsService().getTables(player.getId())) {
+          if (t.rom != null) {
+            result.put(t.rom.toLowerCase(), t);
+          }
+        }
+      }
+      return result;
+    }).onErrorSupply(e -> {
+      LOG.error("Loading achievement progress failed: {}", e.getMessage(), e);
+      return new HashMap<>();
+    }).thenAcceptLater(result -> {
+      if (loadId == achievementsLoadId.get()) {
+        achievementsByRom = result;
+        tableView.refresh();
+      }
+    });
+  }
+
+  @Nullable
+  private TableAchievements getTableAchievements(@Nullable GameRepresentation game) {
+    Map<String, TableAchievements> byRom = achievementsByRom;
+    if (byRom == null || game == null || StringUtils.isEmpty(game.getRom())) {
+      return null;
+    }
+    return byRom.get(game.getRom().trim().toLowerCase());
+  }
+
+  /**
+   * Progress in percent for sorting, -1 for tables without achievements.
+   */
+  public double getAchievementsProgress(GameRepresentation game) {
+    TableAchievements t = getTableAchievements(game);
+    return t == null || !t.hasMap || t.total <= 0 ? -1 : t.getProgressPct();
   }
 
   @Override
