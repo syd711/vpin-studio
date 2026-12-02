@@ -1,4 +1,4 @@
-## Release Notes 5.8.0
+## Release Notes 6.0.0
 
 ### New Design
 
