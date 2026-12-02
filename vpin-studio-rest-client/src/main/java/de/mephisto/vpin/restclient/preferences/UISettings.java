@@ -93,6 +93,7 @@ public class UISettings extends JsonSettings {
   private boolean columnMusic = true;
   private boolean columnBackglass = true;
   private boolean columnRating = true;
+  private boolean columnAchievements = true;
   private boolean columnDateAdded = true;
   private boolean columnDateModified = false;
   private boolean columnLauncher = false;
@@ -171,6 +172,14 @@ public class UISettings extends JsonSettings {
 
   public void setColumnRating(boolean columnRating) {
     this.columnRating = columnRating;
+  }
+
+  public boolean isColumnAchievements() {
+    return columnAchievements;
+  }
+
+  public void setColumnAchievements(boolean columnAchievements) {
+    this.columnAchievements = columnAchievements;
   }
 
   public String getDefaultUploadMode() {
