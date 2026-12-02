@@ -1,7 +1,10 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.frontend.TableDetails;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -56,6 +59,61 @@ public class VpxTableInfoFileTest {
 
     write(new File(table.getParentFile(), "Twister.info"), "{\"User\": {}}");
     assertThat(VpxTableInfoFile.read(table)).isNull();
+  }
+
+  @Test
+  void write_createsInfoFileNamedAfterTheFolder() throws Exception {
+    File table = createTable("Twister (Sega 1996)", "Twister v1.1.vpx");
+
+    File written = VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "abc123");
+
+    assertThat(written).isEqualTo(new File(table.getParentFile(), "Twister (Sega 1996).info"));
+    VpxTableInfoFile info = VpxTableInfoFile.read(table);
+    assertThat(info).isNotNull();
+    assertThat(info.getTitle()).isEqualTo("Twister");
+    assertThat(info.getAuthors()).containsExactly("Author A", "Author B");
+    assertThat(info.getManufacturer()).isEqualTo("Sega");
+    assertThat(info.getYear()).isEqualTo(1996);
+    assertThat(info.getVpsId()).isEqualTo("abc123");
+    assertThat(info.getIpdbId()).isEqualTo("2984");
+
+    //unchanged: not written again
+    assertThat(VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "abc123")).isNull();
+  }
+
+  @Test
+  void write_tableInGamesFolderIsNamedAfterTheTable() throws Exception {
+    File table = createTable("Tables", "Twister.vpx");
+
+    File written = VpxTableInfoFile.write(table, table.getParentFile(), tableDetails(), null);
+
+    assertThat(written).isEqualTo(new File(table.getParentFile(), "Twister.info"));
+  }
+
+  @Test
+  void write_updatesExistingFileAndKeepsOtherFields() throws Exception {
+    File table = createTable("Twister (Sega 1996)", "Twister v1.1.vpx");
+    File existing = new File(table.getParentFile(), "Twister v1.1.info");
+    write(existing, "{\"Info\": {\"Title\": \"Old\", \"Description\": \"Desc\", \"VPSId\": \"keep\"}, \"User\": {\"Rating\": 8}}");
+
+    File written = VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), null);
+
+    assertThat(written).isEqualTo(existing);
+    JsonNode json = new ObjectMapper().readTree(existing);
+    assertThat(json.path("User").path("Rating").asInt()).isEqualTo(8);
+    assertThat(json.path("Info").path("Description").asString()).isEqualTo("Desc");
+    assertThat(json.path("Info").path("VPSId").asString()).isEqualTo("keep");
+    assertThat(VpxTableInfoFile.read(table).getTitle()).isEqualTo("Twister");
+  }
+
+  private static TableDetails tableDetails() {
+    TableDetails details = new TableDetails();
+    details.setGameDisplayName("Twister");
+    details.setAuthor("Author A, Author B");
+    details.setManufacturer("Sega");
+    details.setGameYear(1996);
+    details.setIPDBNum("2984");
+    return details;
   }
 
   private File createTable(String folder, String name) throws Exception {

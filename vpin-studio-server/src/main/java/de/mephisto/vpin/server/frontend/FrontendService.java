@@ -130,6 +130,7 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   public void saveTableDetails(int id, TableDetails tableDetails) {
     TableDetails newTableDetails = getFrontendConnector().saveTableDetails(id, tableDetails);
     gameLifecycleService.notifyGameDataChanged(id, tableDetails, newTableDetails);
+    writeTableInfoFile(id, newTableDetails != null ? newTableDetails : tableDetails);
   }
 
   public void updateTableFileUpdated(int id) {
@@ -138,6 +139,38 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
   public void vpsLink(int gameId, String extTableId, String extTableVersionId) {
     getFrontendConnector().vpsLink(gameId, extTableId, extTableVersionId);
+    writeTableInfoFile(gameId, null);
+  }
+
+  /**
+   * Creates or updates the information file (see {@link VpxTableInfoFile}) of a table of a VPX 10.8.1+ emulator from
+   * its table details and VPS id, so that it is in sync with the frontend entry.
+   *
+   * @param tableDetails the current table details, null to read them from the frontend
+   */
+  public void writeTableInfoFile(int gameId, @Nullable TableDetails tableDetails) {
+    try {
+      Game game = getOriginalGame(gameId);
+      if (game == null || !game.isVpxGame() || !game.getEmulator().isPerTableFileStructureSupported()) {
+        return;
+      }
+      File tableFile = game.getGameFile();
+      if (tableFile == null || !tableFile.isFile()) {
+        return;
+      }
+      if (tableDetails == null) {
+        tableDetails = getTableDetails(gameId);
+        if (tableDetails == null) {
+          return;
+        }
+      }
+      GameDetails gameDetails = gameDetailsRepositoryService.findByPupId(gameId);
+      String vpsId = gameDetails != null && !StringUtils.isEmpty(gameDetails.getExtTableId()) ? gameDetails.getExtTableId() : game.getExtTableId();
+      VpxTableInfoFile.write(tableFile, game.getEmulator().getGamesFolder(), tableDetails, vpsId);
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to write the table information file of game {}: {}", gameId, e.getMessage(), e);
+    }
   }
 
   //--------------------------

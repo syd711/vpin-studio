@@ -343,6 +343,12 @@ public class GameMediaService extends MediaService {
           if (game.getVBSFile().exists()) {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getVBSFile(), name);
           }
+
+          //an information file named after the table file (VPX 10.8.1), one named after the folder keeps its name
+          File infoFile = new File(game.getGameFile().getParentFile(), existingName + "." + VpxTableInfoFile.SUFFIX);
+          if (infoFile.isFile()) {
+            de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(infoFile, name);
+          }
           LOG.info("Finished game file renaming from \"{}\" to \"{}\"", originalTableDetails.getGameFileName(), updatedTableDetails.getGameFileName());
         }
         else {
@@ -365,6 +371,10 @@ public class GameMediaService extends MediaService {
     }
 
     gameLifecycleService.notifyGameDataChanged(game.getId(), originalTableDetails, updatedTableDetails);
+    if (game.isVpxGame()) {
+      //the table file may have been renamed after the table details were saved
+      frontendService.writeTableInfoFile(gameId, updatedTableDetails);
+    }
 
     return updatedTableDetails;
   }
@@ -580,6 +590,8 @@ public class GameMediaService extends MediaService {
           restoreBackupData(game, uploadDescriptor, analysis, false);
         }
 
+        //a table uploaded to a VPX 10.8.1+ emulator gets an information file, even when no table details were saved
+        frontendService.writeTableInfoFile(game.getId(), null);
 
         uploadDescriptor.setGameId(returningGameId);
         LOG.info("Import of \"{}\" successful.", game.getGameDisplayName());

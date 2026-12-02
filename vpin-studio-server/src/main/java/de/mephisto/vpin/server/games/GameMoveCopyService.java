@@ -18,6 +18,7 @@ import de.mephisto.vpin.server.puppack.PupPack;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -193,6 +194,9 @@ public class GameMoveCopyService {
 
     Game importedGame = gameService.scanGame(returningGameId, true);
 
+    //carry over the information file (incl. the "User" part of the frontends), it is updated with the table details below
+    copyTableInfoFile(sourceFile, target, targetEmulator);
+
     String targetFileName = targetSubFolder != null ? FileUtils.joinGameFileName(targetSubFolder.getName(), target.getName()) : target.getName();
     TableDetails targetTableDetails = resolveTargetTableDetails(original, returningGameId, importedGame, targetEmulator);
     targetTableDetails.setGameFileName(targetFileName);
@@ -275,6 +279,28 @@ public class GameMoveCopyService {
 
     LOG.info("{} of \"{}\" to emulator \"{}\" successful.", move ? "Move" : "Copy", importedGame.getGameDisplayName(), targetEmulator.getName());
     return gameService.getGame(returningGameId);
+  }
+
+  /**
+   * Copies the information file of the original table (VPX 10.8.1 layout, see {@link VpxTableInfoFile}) next to the
+   * target table when the target emulator supports this layout. It is named after the target folder (or table file),
+   * as the folder name usually differs. The file is created or updated from the table details when they are saved.
+   */
+  private void copyTableInfoFile(File sourceFile, File target, GameEmulator targetEmulator) {
+    if (!targetEmulator.isPerTableFileStructureSupported()) {
+      return;
+    }
+    File sourceInfo = VpxTableInfoFile.find(sourceFile);
+    if (sourceInfo == null) {
+      return;
+    }
+    try {
+      File targetInfo = VpxTableInfoFile.resolveTarget(target, targetEmulator.getGamesFolder());
+      copyAssetFile(sourceInfo, targetInfo, "table information file", false);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy table information file \"{}\": {}", sourceInfo.getAbsolutePath(), e.getMessage(), e);
+    }
   }
 
   /**
