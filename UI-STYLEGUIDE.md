@@ -341,7 +341,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   Toolbars at the top of such a page are `sm-actionbar, sm-actionbar-flush` (the page padding is the inset).
 - **Navigation sidebar** (`scene-navigation.fxml`, `nav-*` classes): 230px tile (`-c-tile` background, `-c-panel-border` hairline like `sm-tile, sm-tile-bordered`; 64px when collapsed,
   persisted in `LocalUISettings`), header with 40px round avatar + `sm-title` + `sm-small` system name,
-  12px bold `#9A9A9A` section captions, items = 18px icon (`#BDBDBD`) + 14px label, `#333333` hover, selected =
+  12px bold `#9A9A9A` section captions, items = 18px icon (`#BDBDBD`) + 14px `-c-nav-text` (`#C4C4C4`) label, `#333333` hover, selected =
   `#3D2B17` fill with orange icon and bold label; count badge in warn colors; the item list scrolls on small window
   heights, Collapse is pinned at the bottom (the preferences are opened from the toolbar).
   The preference navigations (`scene-preferences.fxml`, `mania/scene-mania-preferences.fxml`) use the same colors and

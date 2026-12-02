@@ -26,6 +26,13 @@ public class WOVPServiceClient extends VPinStudioClientService {
     return getRestClient().get(API + "wovp/test/" + key, ApiKeyValidationResponse.class);
   }
 
+  /**
+   * @param validate validates all configured API keys against WOVP first, otherwise only the last sync error is returned
+   */
+  public WovpStatus getStatus(boolean validate) {
+    return getRestClient().get(API + "wovp/status?validate=" + validate, WovpStatus.class);
+  }
+
   public List<WovpPlayer> getPlayers() {
     return Arrays.asList(getRestClient().get(API + "wovp/players", WovpPlayer[].class));
   }

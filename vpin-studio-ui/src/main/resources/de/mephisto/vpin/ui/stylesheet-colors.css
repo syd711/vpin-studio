@@ -42,6 +42,7 @@
     -c-subtle: #9A9A9A;                     /* small labels, captions, timestamps */
     -c-text-placeholder: #AAAAAA;
     -c-muted: #BDBDBD;                      /* hints, secondary text, neutral icons */
+    -c-nav-text: #C4C4C4;                   /* entries of the main and preference navigations */
     -c-text-secondary: #CCCCCC;
     -c-text-soft: #DDDDDD;
     -c-text-light: #E0E0E0;                 /* log and script text */

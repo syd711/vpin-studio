@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.wovp;
 import de.mephisto.vpin.connectors.wovp.models.ApiKeyValidationResponse;
 import de.mephisto.vpin.connectors.wovp.models.WovpPlayer;
 import de.mephisto.vpin.restclient.wovp.WovpPatchResult;
+import de.mephisto.vpin.restclient.wovp.WovpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,11 @@ public class WOVPResource {
   @GetMapping("/test/{apiKey}")
   public ApiKeyValidationResponse isValid(@PathVariable("apiKey") String apiKey) {
     return wovpService.validateKey(apiKey);
+  }
+
+  @GetMapping("/status")
+  public WovpStatus getStatus(@RequestParam(value = "validate", defaultValue = "false") boolean validate) {
+    return wovpService.getStatus(validate);
   }
 
   @GetMapping("/players")

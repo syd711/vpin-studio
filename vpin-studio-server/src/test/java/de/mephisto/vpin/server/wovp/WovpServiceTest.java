@@ -179,4 +179,37 @@ public class WovpServiceTest {
 
     assertEquals(ServerMessages.msg("wovp.error.no_active_game"), result.getErrorMessage());
   }
+
+  // ---- getStatus ----
+
+  @Test
+  void getStatus_reportsLastSyncError_withoutValidation() {
+    WOVPSettings settings = new WOVPSettings();
+    settings.setEnabled(true);
+    settings.setApiKey(1, "key");
+    org.mockito.Mockito.when(preferencesService.getJsonPreference(eq(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS), eq(WOVPSettings.class))).thenReturn(settings);
+    org.mockito.Mockito.when(wovpCompetitionSynchronizer.getLastSyncError()).thenReturn("WOVP return status code 401");
+    org.mockito.Mockito.when(wovpCompetitionSynchronizer.getLastSyncErrorStatusCode()).thenReturn(401);
+
+    de.mephisto.vpin.restclient.wovp.WovpStatus status = service.getStatus(false);
+
+    assertTrue(status.isEnabled());
+    assertTrue(status.isApiKeySet());
+    assertTrue(status.getApiKeys().isEmpty());
+    assertEquals("WOVP return status code 401", status.getSyncError());
+    assertTrue(status.isSyncAuthorizationError());
+  }
+
+  @Test
+  void getStatus_reportsMissingApiKey() {
+    WOVPSettings settings = new WOVPSettings();
+    settings.setEnabled(true);
+    org.mockito.Mockito.when(preferencesService.getJsonPreference(eq(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS), eq(WOVPSettings.class))).thenReturn(settings);
+
+    de.mephisto.vpin.restclient.wovp.WovpStatus status = service.getStatus(true);
+
+    assertFalse(status.isApiKeySet());
+    assertTrue(status.getApiKeys().isEmpty());
+    assertNull(status.getSyncError());
+  }
 }

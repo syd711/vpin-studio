@@ -8,6 +8,30 @@ public class ApiKeyValidationResponse {
   private String userId;
   private String firstName;
   private String lastName;
+  /**
+   * The HTTP status of a rejected validation, 0 if WOVP has not answered (see {@link #errorMessage}).
+   */
+  private int statusCode;
+  /**
+   * Set if WOVP could not be reached.
+   */
+  private String errorMessage;
+
+  public int getStatusCode() {
+    return statusCode;
+  }
+
+  public void setStatusCode(int statusCode) {
+    this.statusCode = statusCode;
+  }
+
+  public String getErrorMessage() {
+    return errorMessage;
+  }
+
+  public void setErrorMessage(String errorMessage) {
+    this.errorMessage = errorMessage;
+  }
 
   public String getFirstName() {
     return firstName;

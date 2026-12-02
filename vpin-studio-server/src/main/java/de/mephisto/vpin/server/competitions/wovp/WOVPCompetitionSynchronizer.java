@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.competitions.wovp;
 
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.connectors.wovp.Wovp;
+import de.mephisto.vpin.connectors.wovp.WovpRequestException;
 import de.mephisto.vpin.connectors.wovp.models.*;
 import de.mephisto.vpin.connectors.wovp.patcher.WovpPatchStatus;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -34,6 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -77,7 +79,29 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
   @Autowired
   private GameStatusService gameStatusService;
 
+  /**
+   * The error of the last synchronization, shown in the WOVP competitions view.
+   */
+  private volatile String lastSyncError;
+  private volatile int lastSyncErrorStatusCode;
+  private volatile Date lastSyncDate;
+
+  @Nullable
+  public String getLastSyncError() {
+    return lastSyncError;
+  }
+
+  public int getLastSyncErrorStatusCode() {
+    return lastSyncErrorStatusCode;
+  }
+
+  @Nullable
+  public Date getLastSyncDate() {
+    return lastSyncDate;
+  }
+
   public synchronized boolean synchronizeWovp(String apiKey, boolean forceReload) {
+    lastSyncDate = new Date();
     try {
       LOG.info("------------------------------- WOVP SYNC -----------------------------------------------------------");
       WOVPSettings wovpSettings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
@@ -104,11 +128,18 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
           runTelemetryPatchCheck(wovpSettings);
           runTelemetryCleanupCheck(wovpSettings);
         }
+        lastSyncError = null;
+        lastSyncErrorStatusCode = 0;
         return true;
       }
+      //nothing to synchronize, an old error does not apply anymore
+      lastSyncError = null;
+      lastSyncErrorStatusCode = 0;
     }
     catch (Exception e) {
       LOG.error("Failed to synchronize with WOVP: {}", e.getMessage(), e);
+      lastSyncError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+      lastSyncErrorStatusCode = e instanceof WovpRequestException ? ((WovpRequestException) e).getStatusCode() : 0;
     }
     finally {
       LOG.info("------------------------------- /WOVP SYNC ----------------------------------------------------------");

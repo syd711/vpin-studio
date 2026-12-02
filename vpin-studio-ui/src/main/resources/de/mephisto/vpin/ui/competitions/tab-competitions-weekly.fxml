@@ -12,6 +12,7 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
@@ -56,7 +57,9 @@
                 </StackPane>
             </center>
             <top>
-                <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent" fx:id="toolbar" BorderPane.alignment="CENTER">
+                <VBox BorderPane.alignment="CENTER">
+                <children>
+                <ToolBar styleClass="floating-toolbar, floating-toolbar-transparent" fx:id="toolbar">
                     <items>
                         <Button fx:id="reloadBtn" layoutX="280.0" layoutY="12.0" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
                             <font>
@@ -159,6 +162,42 @@
                         </Button>
                     </items>
                 </ToolBar>
+                <HBox fx:id="errorBox" managed="false" spacing="12.0" styleClass="sm-alert" visible="false">
+                    <children>
+                        <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
+                            <children>
+                                <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
+                            </children>
+                        </StackPane>
+                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                            <children>
+                                <Label fx:id="errorTitle" styleClass="sm-alert-title" wrapText="true" />
+                                <VBox fx:id="errorTextBox" spacing="2.0" />
+                            </children>
+                        </VBox>
+                        <HBox alignment="TOP_RIGHT" spacing="6.0">
+                            <children>
+                                <Button mnemonicParsing="false" onAction="#onWovpPreferences" styleClass="sm-alert-button" text="%competitions.competitions_weekly.status.open_preferences" />
+                                <Button mnemonicParsing="false" onAction="#onErrorDismiss" styleClass="sm-alert-close">
+                                    <graphic>
+                                        <FontIcon iconLiteral="mdi2c-close" iconSize="16" styleClass="c-icon-error-text" />
+                                    </graphic>
+                                    <tooltip>
+                                        <Tooltip text="%competitions.competitions_weekly.status.dismiss" />
+                                    </tooltip>
+                                </Button>
+                            </children>
+                        </HBox>
+                    </children>
+                    <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                    </padding>
+                    <VBox.margin>
+                        <Insets bottom="12.0" />
+                    </VBox.margin>
+                </HBox>
+                </children>
+                </VBox>
             </top>
             <bottom>
                 <BorderPane BorderPane.alignment="CENTER">

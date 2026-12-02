@@ -12,6 +12,7 @@ import de.mephisto.vpin.restclient.highscores.logging.SLOG;
 import de.mephisto.vpin.restclient.preferences.PauseMenuSettings;
 import de.mephisto.vpin.restclient.wovp.ScoreSubmit;
 import de.mephisto.vpin.restclient.wovp.WOVPSettings;
+import de.mephisto.vpin.restclient.wovp.WovpStatus;
 import de.mephisto.vpin.server.competitions.Competition;
 import de.mephisto.vpin.server.competitions.CompetitionService;
 import de.mephisto.vpin.server.competitions.wovp.WOVPCompetitionSynchronizer;
@@ -99,6 +100,38 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
 
     Wovp wovp = Wovp.create(apiKey);
     return wovp.validateKey();
+  }
+
+  /**
+   * @param validate validates all enabled API keys against WOVP, this refreshes the player cache too
+   */
+  public WovpStatus getStatus(boolean validate) {
+    WOVPSettings settings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
+    WovpStatus status = new WovpStatus();
+    status.setEnabled(settings.isEnabled());
+    status.setApiKeySet(!settings.getApiKeys().isEmpty());
+
+    if (validate && settings.isEnabled()) {
+      for (int index = 1; index <= 5; index++) {
+        String apiKey = settings.getApiKey(index);
+        if (StringUtils.isEmpty(apiKey) || !settings.isApiKeyEnabled(index)) {
+          continue;
+        }
+        ApiKeyValidationResponse response = validateKey(apiKey);
+        WovpStatus.WovpApiKeyStatus keyStatus = new WovpStatus.WovpApiKeyStatus();
+        keyStatus.setIndex(index);
+        keyStatus.setValid(response.isSuccess());
+        keyStatus.setPlayerName(response.getName());
+        keyStatus.setStatusCode(response.getStatusCode());
+        keyStatus.setErrorMessage(response.getErrorMessage());
+        status.getApiKeys().add(keyStatus);
+      }
+    }
+
+    status.setSyncError(wovpCompetitionSynchronizer.getLastSyncError());
+    status.setSyncErrorStatusCode(wovpCompetitionSynchronizer.getLastSyncErrorStatusCode());
+    status.setSyncDate(wovpCompetitionSynchronizer.getLastSyncDate());
+    return status;
   }
 
   public WovpPlayer getPlayer(@NonNull String userId) {

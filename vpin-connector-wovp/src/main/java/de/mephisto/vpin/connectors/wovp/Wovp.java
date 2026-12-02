@@ -168,7 +168,9 @@ public class Wovp {
         String responseJson = response.body();
 
         if (response.statusCode() != 200) {
+          LOG.warn("WOVP API key validation failed with status code {}", response.statusCode());
           r.setSuccess(false);
+          r.setStatusCode(response.statusCode());
           return r;
         }
 
@@ -185,6 +187,7 @@ public class Wovp {
       }
       catch (Exception e) {
         LOG.error("Failed to validate WOVP API key: {}", e.getMessage(), e);
+        r.setErrorMessage(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
       }
     }
 
@@ -209,7 +212,7 @@ public class Wovp {
       HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
       String responseJson = response.body();
       if (response.statusCode() != 200) {
-        throw new UnsupportedOperationException("WOVP return status code " + response.statusCode() + " [" + responseJson + "/" + response.body() + "]");
+        throw new WovpRequestException(response.statusCode(), "WOVP return status code " + response.statusCode() + " [" + responseJson + "]");
       }
 
       return objectMapper.readValue(responseJson, clazz);

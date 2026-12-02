@@ -228,7 +228,7 @@ public class ManiaSettingsController extends SettingsSceneController implements 
     PreferencesNavigation.Section cabinet = navigation.section(Messages.get("preferences.nav.section.mania_cabinet"));
     cabinet.item("mania-account-settings.fxml", Messages.get("preferences.nav.mania_account"), "mdi2t-tablet");
     registeredItems.add(cabinet.item("mania-privacy-settings.fxml", Messages.get("preferences.nav.mania_privacy"), "mdi2s-shield-lock-outline"));
-    registeredItems.add(cabinet.item("mania-discord-settings.fxml", Messages.get("preferences.nav.mania_discord"), "mdi2d-discord"));
+    registeredItems.add(cabinet.item("mania-discord-settings.fxml", Messages.get("preferences.nav.mania_discord"), "mdi2m-message-outline"));
     setRegistered(ManiaHelper.isRegistered());
     navigation.select(lastScreen);
 

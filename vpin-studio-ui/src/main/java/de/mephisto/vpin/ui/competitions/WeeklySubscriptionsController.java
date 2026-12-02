@@ -12,6 +12,7 @@ import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.players.PlayerRepresentation;
 import de.mephisto.vpin.restclient.util.DateUtil;
 import de.mephisto.vpin.restclient.wovp.WOVPSettings;
+import de.mephisto.vpin.restclient.wovp.WovpStatus;
 import de.mephisto.vpin.ui.*;
 import de.mephisto.vpin.ui.competitions.dialogs.VpsGameCellContainer;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -109,6 +110,15 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
   @FXML
   private ToolBar toolbar;
 
+  @FXML
+  private HBox errorBox;
+
+  @FXML
+  private Label errorTitle;
+
+  @FXML
+  private VBox errorTextBox;
+
   private Parent loadingOverlay;
 
 
@@ -123,6 +133,11 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
 
   private boolean active = false;
   private boolean markDirty = false;
+
+  /**
+   * The API keys are validated once, when the view is opened the first time (and again after a manual reload).
+   */
+  private volatile boolean apiKeysValidated = false;
 
   // Add a public no-args constructor
   public WeeklySubscriptionsController() {
@@ -195,7 +210,18 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
   }
 
   @FXML
+  private void onWovpPreferences(ActionEvent e) {
+    PreferencesController.open("wovp");
+  }
+
+  @FXML
+  private void onErrorDismiss(ActionEvent e) {
+    setErrorBoxVisible(false);
+  }
+
+  @FXML
   public void onReload() {
+    apiKeysValidated = false;
     client.clearWheelCache();
     client.getImageCache().clear("https://worldofvirtualpinball.com/");
     doReload(true);
@@ -211,6 +237,7 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
 
     WOVPSettings wovpSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
     if (!wovpSettings.isEnabled()) {
+      setErrorBoxVisible(false);
       tableView.setItems(FXCollections.emptyObservableList());
       tableView.refresh();
       tableStack.getChildren().remove(loadingOverlay);
@@ -219,9 +246,29 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
     }
 
     WeeklyCompetitionModel selection = tableView.getSelectionModel().getSelectedItem();
+    boolean validateKeys = !apiKeysValidated;
     JFXFuture.supplyAsync(() -> {
+      WovpStatus status = null;
+      if (!wovpSettings.isApiKeySet()) {
+        status = new WovpStatus();
+        status.setEnabled(true);
+      }
+      else if (validateKeys) {
+        //validate first, so that a rejected key is reported even if the sync below fails
+        status = loadStatus(true);
+      }
       client.getCompetitionService().synchronizeWeeklyCompetitions(forceReload);
       weeklySubscriptions = client.getCompetitionService().getWeeklyCompetitions();
+      WovpStatus syncStatus = wovpSettings.isApiKeySet() ? loadStatus(false) : null;
+      if (status == null) {
+        status = syncStatus;
+      }
+      else if (syncStatus != null) {
+        status.setSyncError(syncStatus.getSyncError());
+        status.setSyncErrorStatusCode(syncStatus.getSyncErrorStatusCode());
+      }
+      WovpStatus finalStatus = status;
+      Platform.runLater(() -> showStatus(finalStatus));
 
       patchStatus.clear();
       for (CompetitionRepresentation weeklySubscription : weeklySubscriptions) {
@@ -258,7 +305,91 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
 
       tableStack.getChildren().remove(loadingOverlay);
       tableView.setVisible(true);
+    }).onErrorLater(e -> {
+      LOG.error("Failed to load WOVP challenges: {}", e.getMessage(), e);
+      showErrors(Messages.get("competitions.competitions_weekly.status.title"),
+          List.of(Messages.get("competitions.competitions_weekly.status.load_failed", e.getMessage())));
+      tableStack.getChildren().remove(loadingOverlay);
+      tableView.setVisible(true);
     });
+  }
+
+  private WovpStatus loadStatus(boolean validate) {
+    try {
+      WovpStatus status = client.getWovpService().getStatus(validate);
+      if (validate) {
+        apiKeysValidated = true;
+      }
+      return status;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to read the WOVP status: {}", e.getMessage(), e);
+      return null;
+    }
+  }
+
+  /**
+   * Shows the API key and synchronization errors reported by the server, hides the error box if there are none.
+   */
+  private void showStatus(WovpStatus status) {
+    if (status == null || !status.isEnabled()) {
+      setErrorBoxVisible(false);
+      return;
+    }
+
+    List<String> errors = new ArrayList<>();
+    if (!status.isApiKeySet()) {
+      errors.add(Messages.get("competitions.competitions_weekly.status.no_api_key"));
+    }
+    boolean keyRejected = false;
+    for (WovpStatus.WovpApiKeyStatus keyStatus : status.getApiKeys()) {
+      if (keyStatus.isValid()) {
+        continue;
+      }
+      if (!StringUtils.isEmpty(keyStatus.getErrorMessage())) {
+        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_unreachable", keyStatus.getIndex(), keyStatus.getErrorMessage()));
+      }
+      else {
+        keyRejected = true;
+        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_invalid", keyStatus.getIndex()));
+      }
+    }
+
+    if (!StringUtils.isEmpty(status.getSyncError())) {
+      if (status.isSyncAuthorizationError()) {
+        //already explained by a rejected key
+        if (!keyRejected) {
+          errors.add(Messages.get("competitions.competitions_weekly.status.sync_unauthorized", status.getSyncErrorStatusCode()));
+        }
+      }
+      else {
+        errors.add(Messages.get("competitions.competitions_weekly.status.sync_failed", status.getSyncError()));
+      }
+    }
+
+    if (errors.isEmpty()) {
+      setErrorBoxVisible(false);
+    }
+    else {
+      showErrors(Messages.get("competitions.competitions_weekly.status.title"), errors);
+    }
+  }
+
+  private void showErrors(String title, List<String> errors) {
+    errorTitle.setText(title);
+    errorTextBox.getChildren().clear();
+    for (String error : errors) {
+      Label label = new Label(error);
+      label.getStyleClass().add("sm-alert-text");
+      label.setWrapText(true);
+      errorTextBox.getChildren().add(label);
+    }
+    setErrorBoxVisible(true);
+  }
+
+  private void setErrorBoxVisible(boolean visible) {
+    errorBox.setVisible(visible);
+    errorBox.setManaged(visible);
   }
 
   @Override
