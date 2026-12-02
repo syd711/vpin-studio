@@ -339,7 +339,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   The Tables view selects its pages through the navigation: its TabPane adds `tile-tabs-headless` (no tab header) and
   the tile starts with a `sm-divider` header row (`sm-title` page name + settings / sidebar icon buttons).
   Toolbars at the top of such a page are `sm-actionbar, sm-actionbar-flush` (the page padding is the inset).
-- **Navigation sidebar** (`scene-navigation.fxml`, `nav-*` classes): 230px `#222222` panel (64px when collapsed,
+- **Navigation sidebar** (`scene-navigation.fxml`, `nav-*` classes): 230px tile (`-c-tile` background, `-c-panel-border` hairline like `sm-tile, sm-tile-bordered`; 64px when collapsed,
   persisted in `LocalUISettings`), header with 40px round avatar + `sm-title` + `sm-small` system name,
   12px bold `#9A9A9A` section captions, items = 18px icon (`#BDBDBD`) + 14px label, `#333333` hover, selected =
   `#3D2B17` fill with orange icon and bold label; count badge in warn colors; the item list scrolls on small window
@@ -623,6 +623,11 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   the roomy `sm-table` (40px round avatar, bold name, mono host, status = `sm-pill-ok` Online / `sm-pill-unknown` Offline
   + muted "discovered" antenna icon + `sm-button-small` wake-on-LAN, `sm-danger-button, sm-button-icon` delete), and an
   `sm-footer` with an info hint and the `sm-accent-button` "Connect".
+- Server installation dialog (`launcher/dialog-installer.fxml`): same page padding and 250px branding tile (logo, name,
+  version, install hint), next to it a column (gap 14) of `sm-tile, sm-tile-bordered` cards: "Frontend Type"
+  (`sm-title` + `sm-hint` lines, the four frontends as `sm-option-card`s in a 2×2 grid) and "Frontend Installation
+  Folder" (`sm-mono` field + `sm-button` "Select Folder…"), then the `sm-alert` (managed only while visible). Footer =
+  `sm-footer` with `default-button` Cancel and the `submit-button` "Install Service".
 
 ## 7. Checklist for a new view
 

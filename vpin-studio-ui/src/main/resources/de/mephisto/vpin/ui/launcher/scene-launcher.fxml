@@ -37,12 +37,12 @@
                         <Label fx:id="versionLabel" styleClass="sm-hint" text="%launcher.installer.version" />
                      </children>
                   </VBox>
-                  <Label styleClass="sm-hint" text="%launcher.launcher.welcome" wrapText="true" />
+                  <Label minHeight="-Infinity" styleClass="sm-hint" text="%launcher.launcher.welcome" wrapText="true" />
                   <Region VBox.vgrow="ALWAYS" />
                   <VBox fx:id="installContainer" spacing="8.0">
                      <children>
                         <Label styleClass="sm-caption" text="%launcher.launcher.this_pc" />
-                        <Label styleClass="sm-small" text="%launcher.launcher.install_hint" wrapText="true" />
+                        <Label minHeight="-Infinity" styleClass="sm-small" text="%launcher.launcher.install_hint" wrapText="true" />
                         <Button fx:id="installBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onInstall" styleClass="sm-button" text="%launcher.installer.install_service">
                            <graphic>
                               <FontIcon iconLiteral="mdi2c-cog-outline" iconSize="18" styleClass="c-icon-white" />

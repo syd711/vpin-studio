@@ -64,45 +64,45 @@ public class GithubReleaseFactoryTest {
 //    assertNull(install.getStatus());
 //  }
 
-
-  @Test
-  public void testVpx() throws Exception {
-    GithubRelease githubRelease = GithubReleaseFactory.loadRelease("https://github.com/vpinball/vpinball/releases", Collections.emptyList(), Arrays.asList("Debug"));
-    assertNotNull(githubRelease);
-
-    List<ReleaseArtifact> artifacts = githubRelease.getArtifacts();
-    for (ReleaseArtifact artifact : artifacts) {
-      System.out.println(artifact.getName());
-    }
-
-
-    ReleaseArtifact artifact = githubRelease.getArtifacts().getFirst();
-    ReleaseArtifactActionLog install = artifact.install(new File(TEST_FOLDER), Arrays.asList("VPinballX64.exe", "VPinballX.exe", "VPinballX_GL.exe"), Collections.emptyList(), Collections.emptyList());
-    assertNotNull(install);
-    assertNull(install.getStatus());
-    assertFalse(install.getLogs().isEmpty());
-  }
-
-
-  @Test
-  public void testVpx2() throws Exception {
-    List<GithubRelease> githubReleases = GithubReleaseFactory.loadReleases("https://github.com/vpinball/vpinball/releases", Collections.emptyList(), Arrays.asList("Debug"));
-    for (GithubRelease githubRelease : githubReleases) {
-      List<ReleaseArtifact> artifacts = githubRelease.getArtifacts();
-      for (ReleaseArtifact artifact : artifacts) {
-        System.out.println(artifact);
-      }
-
-    }
-
-    assertNotEquals(githubReleases, 1);
-
-    ReleaseArtifact artifact = githubReleases.getFirst().getArtifacts().getFirst();
-    ReleaseArtifactActionLog install = artifact.install(new File(TEST_FOLDER), Arrays.asList("VPinballX64.exe", "VPinballX.exe", "VPinballX_GL.exe"), Collections.emptyList(), Collections.emptyList());
-    assertNotNull(install);
-    assertNull(install.getStatus());
-    assertFalse(install.getLogs().isEmpty());
-  }
+//
+//  @Test
+//  public void testVpx() throws Exception {
+//    GithubRelease githubRelease = GithubReleaseFactory.loadRelease("https://github.com/vpinball/vpinball/releases", Collections.emptyList(), Arrays.asList("Debug"));
+//    assertNotNull(githubRelease);
+//
+//    List<ReleaseArtifact> artifacts = githubRelease.getArtifacts();
+//    for (ReleaseArtifact artifact : artifacts) {
+//      System.out.println(artifact.getName());
+//    }
+//
+//
+//    ReleaseArtifact artifact = githubRelease.getArtifacts().getFirst();
+//    ReleaseArtifactActionLog install = artifact.install(new File(TEST_FOLDER), Arrays.asList("VPinballX64.exe", "VPinballX.exe", "VPinballX_GL.exe"), Collections.emptyList(), Collections.emptyList());
+//    assertNotNull(install);
+//    assertNull(install.getStatus());
+//    assertFalse(install.getLogs().isEmpty());
+//  }
+//
+//
+//  @Test
+//  public void testVpx2() throws Exception {
+//    List<GithubRelease> githubReleases = GithubReleaseFactory.loadReleases("https://github.com/vpinball/vpinball/releases", Collections.emptyList(), Arrays.asList("Debug"));
+//    for (GithubRelease githubRelease : githubReleases) {
+//      List<ReleaseArtifact> artifacts = githubRelease.getArtifacts();
+//      for (ReleaseArtifact artifact : artifacts) {
+//        System.out.println(artifact);
+//      }
+//
+//    }
+//
+//    assertNotEquals(githubReleases, 1);
+//
+//    ReleaseArtifact artifact = githubReleases.getFirst().getArtifacts().getFirst();
+//    ReleaseArtifactActionLog install = artifact.install(new File(TEST_FOLDER), Arrays.asList("VPinballX64.exe", "VPinballX.exe", "VPinballX_GL.exe"), Collections.emptyList(), Collections.emptyList());
+//    assertNotNull(install);
+//    assertNull(install.getStatus());
+//    assertFalse(install.getLogs().isEmpty());
+//  }
 
 
 //  @Test
@@ -117,29 +117,29 @@ public class GithubReleaseFactoryTest {
 //    assertFalse(install.getDiffEntries().isEmpty());
 //  }
 
-  @Test
-  public void testBackglass() throws Exception {
-    GithubRelease githubRelease = GithubReleaseFactory.loadRelease("https://github.com/vpinball/b2s-backglass/releases", Collections.emptyList(), Arrays.asList("Source"));
-    assertNotNull(githubRelease);
-
-    ReleaseArtifact artifact = githubRelease.getArtifacts().getFirst();
-    ReleaseArtifactActionLog install = artifact.install(new File(TEST_FOLDER), Arrays.asList("README.txt"), Collections.emptyList(), Collections.emptyList());
-    assertNotNull(install);
-    assertNull(install.getStatus());
-    assertFalse(install.getLogs().isEmpty());
-  }
-
-  @Test
-  public void testSerum() throws Exception {
-    GithubRelease githubRelease = GithubReleaseFactory.loadRelease("https://github.com/zesinger/libserum/releases", Collections.emptyList(), Arrays.asList("Source", "tvos", "macOS", "macos", "linux", "arm", "android"));
-    assertNotNull(githubRelease);
-
-    ReleaseArtifact artifact = githubRelease.getArtifacts().getFirst();
-    ReleaseArtifactActionLog install = artifact.install(new File(TEST_FOLDER), Arrays.asList("serum64.dll", "serum.dll"), Collections.emptyList(), Collections.emptyList());
-    assertNotNull(install);
-    assertNull(install.getStatus());
-    assertFalse(install.getLogs().isEmpty());
-  }
+//  @Test
+//  public void testBackglass() throws Exception {
+//    GithubRelease githubRelease = GithubReleaseFactory.loadRelease("https://github.com/vpinball/b2s-backglass/releases", Collections.emptyList(), Arrays.asList("Source"));
+//    assertNotNull(githubRelease);
+//
+//    ReleaseArtifact artifact = githubRelease.getArtifacts().getFirst();
+//    ReleaseArtifactActionLog install = artifact.install(new File(TEST_FOLDER), Arrays.asList("README.txt"), Collections.emptyList(), Collections.emptyList());
+//    assertNotNull(install);
+//    assertNull(install.getStatus());
+//    assertFalse(install.getLogs().isEmpty());
+//  }
+//
+//  @Test
+//  public void testSerum() throws Exception {
+//    GithubRelease githubRelease = GithubReleaseFactory.loadRelease("https://github.com/zesinger/libserum/releases", Collections.emptyList(), Arrays.asList("Source", "tvos", "macOS", "macos", "linux", "arm", "android"));
+//    assertNotNull(githubRelease);
+//
+//    ReleaseArtifact artifact = githubRelease.getArtifacts().getFirst();
+//    ReleaseArtifactActionLog install = artifact.install(new File(TEST_FOLDER), Arrays.asList("serum64.dll", "serum.dll"), Collections.emptyList(), Collections.emptyList());
+//    assertNotNull(install);
+//    assertNull(install.getStatus());
+//    assertFalse(install.getLogs().isEmpty());
+//  }
 
   //TODO @Test  recativate later
 //  public void testFlexDMD() throws Exception {

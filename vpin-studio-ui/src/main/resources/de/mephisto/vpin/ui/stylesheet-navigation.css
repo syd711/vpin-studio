@@ -161,9 +161,9 @@
     -fx-min-width: 230px;
     -fx-pref-width: 230px;
     -fx-max-width: 230px;
-    -fx-background-color: -c-panel;
+    -fx-background-color: -c-tile;
     -fx-background-radius: 6;
-    -fx-border-color: -c-selected;
+    -fx-border-color: -c-panel-border;
     -fx-border-radius: 6;
     -fx-padding: 0 10 10 10;
 }

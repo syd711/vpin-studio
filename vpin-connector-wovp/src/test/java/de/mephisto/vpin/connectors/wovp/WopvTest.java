@@ -5,6 +5,7 @@ import de.mephisto.vpin.connectors.wovp.models.Challenges;
 import de.mephisto.vpin.connectors.wovp.models.ScoreBoardItem;
 import de.mephisto.vpin.connectors.wovp.models.ScoreSubmitMetadata;
 import org.apache.commons.lang3.StringUtils;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -18,9 +19,18 @@ public class WopvTest {
   @Test
   public void testWovp() throws Exception {
     String key = System.getenv("WOVP_KEY");
-    if (!StringUtils.isEmpty(key)) {
+    Assumptions.assumeFalse(StringUtils.isEmpty(key), "WOVP_KEY not set");
+    {
       Wovp wovp = Wovp.create(key);
-      Challenges challenges = wovp.getChallenges(true);
+      Challenges challenges;
+      try {
+        challenges = wovp.getChallenges(true);
+      }
+      catch (UnsupportedOperationException e) {
+        // live service test: an expired/revoked key must not break the build
+        Assumptions.assumeFalse(e.getMessage() != null && e.getMessage().contains("status code 401"), "WOVP_KEY rejected (401)");
+        throw e;
+      }
       assertFalse(challenges.getItems().isEmpty());
 
       List<Challenge> items = challenges.getItems();

@@ -26,6 +26,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 public class InstallationDialogController implements Initializable, DialogController {
@@ -34,6 +35,8 @@ public class InstallationDialogController implements Initializable, DialogContro
   /** VPX 10.8.1+ may only ship the BGFX or GL build, keep in sync with the server's StandaloneConnector */
   private static final String[] VPX_EXES = {"VPinballX64.exe", "VPinballX_BGFX64.exe", "VPinballX_GL64.exe",
       "VPinballX.exe", "VPinballX_BGFX.exe", "VPinballX_GL.exe", "VPinball995.exe"};
+
+  private static final String SELECTED_CARD = "sm-option-card-selected";
 
   @FXML
   private Label studioLabel;
@@ -62,6 +65,17 @@ public class InstallationDialogController implements Initializable, DialogContro
   @FXML
   private RadioButton radioD;
 
+  @FXML
+  private VBox cardA;
+
+  @FXML
+  private VBox cardB;
+
+  @FXML
+  private VBox cardC;
+
+  @FXML
+  private VBox cardD;
 
   @FXML
   private VBox validationError;
@@ -127,6 +141,7 @@ public class InstallationDialogController implements Initializable, DialogContro
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     this.installBtn.setDisable(true);
+    this.validationError.managedProperty().bind(this.validationError.visibleProperty());
     this.validationError.setVisible(false);
     Font font = Font.font("Impact", FontPosture.findByName("regular"), 28);
     studioLabel.setFont(font);
@@ -141,6 +156,17 @@ public class InstallationDialogController implements Initializable, DialogContro
     radioB.setToggleGroup(toggleGroup);
     radioC.setToggleGroup(toggleGroup);
     radioD.setToggleGroup(toggleGroup);
+
+    Map<RadioButton, VBox> cards = Map.of(radioA, cardA, radioB, cardB, radioC, cardC, radioD, cardD);
+    cards.forEach((radio, card) -> {
+      card.setOnMouseClicked(e -> radio.setSelected(true));
+      radio.selectedProperty().addListener((obs, o, selected) -> {
+        card.getStyleClass().remove(SELECTED_CARD);
+        if (selected) {
+          card.getStyleClass().add(SELECTED_CARD);
+        }
+      });
+    });
 
     toggleGroup.selectedToggleProperty().addListener(new ChangeListener<Toggle>() {
       @Override
