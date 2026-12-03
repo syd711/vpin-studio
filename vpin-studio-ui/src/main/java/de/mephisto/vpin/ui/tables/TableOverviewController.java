@@ -1440,7 +1440,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         builder.append(" / ");
         builder.append(entry.getSecondaryVolume());
 
-        if (entry.getSsfBassVolume() > 0 || entry.getSsfFrontVolume() > 0 || entry.getSsfRearVolume() > 0) {
+        if (entry.getSsfBassVolume() != 0 || entry.getSsfFrontVolume() != 0 || entry.getSsfRearVolume() != 0) {
           builder.append(" / ");
           builder.append(entry.getSsfBassVolume());
           builder.append(" / ");
@@ -1456,7 +1456,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         tt.append(Messages.get("tables.pinvol_settings.secondary_volume") + "\t");
         tt.append(entry.getSecondaryVolume());
         tt.append("\n");
-        if (entry.getSsfBassVolume() > 0 || entry.getSsfFrontVolume() > 0 || entry.getSsfRearVolume() > 0) {
+        if (entry.getSsfBassVolume() != 0 || entry.getSsfFrontVolume() != 0 || entry.getSsfRearVolume() != 0) {
           tt.append(Messages.get("dialog.bass_volume") + "\t\t");
           tt.append(entry.getSsfBassVolume());
           tt.append("\n");

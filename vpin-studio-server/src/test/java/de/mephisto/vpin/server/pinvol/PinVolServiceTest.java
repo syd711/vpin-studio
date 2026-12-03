@@ -106,9 +106,4 @@ public class PinVolServiceTest {
 
     assertThat(result.getName()).isEqualTo("PinVolVol.ini");
   }
-
-  @Test
-  void getPinVolTablePreferences_initiallyNull() {
-    assertThat(pinVolService.getPinVolTablePreferences()).isNull();
-  }
 }

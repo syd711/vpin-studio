@@ -84,8 +84,8 @@ All on the "Game Launch Thread" while VPX loads:
 
 ### 6. File watchers (open, minor)
 - Event-driven (`WatchService`), threads block in `take()`; highscore scans are deferred while an emulator runs. Not an FPS cause.
-- `FileMonitoringThread` registers the *parent folder* with `FILE_TREE` (recursive). For PinVol's default location
-  this is VPin Studio's `resources/` folder, so every DB/cache write wakes two threads (`PinVolService#initListener`).
+- `FileMonitoringThread` registers the *parent folder* with `FILE_TREE` (recursive). `PinVolService` no longer uses it,
+  the PinVol files are checked for changes when they are requested.
 - `MediaMonitor#notifyFolderChange` re-lists the complete media folder on every modify event; one watcher per
   screen per emulator.
 

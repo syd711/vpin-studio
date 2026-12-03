@@ -14,6 +14,7 @@ import de.mephisto.vpin.restclient.system.NVRamsInfo;
 import de.mephisto.vpin.restclient.system.OperatingSystem;
 import de.mephisto.vpin.restclient.system.ScoringDB;
 import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.server.ServerUpdatePreProcessing;
 import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.VPinStudioServer;
@@ -509,6 +510,35 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
   public File getBadgeFile(String badge) {
     File folder = new File(RESOURCES, COMPETITION_BADGES);
     return new File(folder, badge + ".png");
+  }
+
+  /**
+   * Asks the process to close its windows, so that it can save its data, and waits until it has exited.
+   *
+   * @param exeName the name of the executable, e.g. "PinVol.exe"
+   * @return true if the process is not running anymore
+   */
+  public boolean closeProcess(String exeName, long timeoutMs) {
+    if (!OSUtil.isWindows()) {
+      return !isProcessRunning(exeName);
+    }
+    try {
+      SystemCommandExecutor executor = new SystemCommandExecutor(Arrays.asList("taskkill", "/IM", exeName), false);
+      executor.setIgnoreError(true);
+      executor.executeCommand();
+
+      long deadline = System.currentTimeMillis() + timeoutMs;
+      while (isProcessRunning(exeName) && System.currentTimeMillis() < deadline) {
+        Thread.sleep(100);
+      }
+    }
+    catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to close {}: {}", exeName, e.getMessage());
+    }
+    return !isProcessRunning(exeName);
   }
 
   public boolean killProcesses(String name) {

@@ -355,6 +355,11 @@ public class GameMediaService extends MediaService {
           if (infoFile.isFile()) {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(infoFile, name);
           }
+          String oldFileName = originalTableDetails.getGameFileName();
+          String pinVolKey = PinVolService.getKey(game, oldFileName);
+          boolean pinVolKeyShared = gameService.getKnownGames(-1).stream()
+              .anyMatch(g -> g.getId() != game.getId() && pinVolKey.equals(resolve(o -> PinVolService.getKey(o, o.getGameFileName()), g)));
+          pinVolService.rename(game, oldFileName, updatedTableDetails.getGameFileName(), pinVolKeyShared);
           LOG.info("Finished game file renaming from \"{}\" to \"{}\"", originalTableDetails.getGameFileName(), updatedTableDetails.getGameFileName());
         }
         else {
@@ -1184,7 +1189,7 @@ public class GameMediaService extends MediaService {
 
     if (descriptor.isDeletePinVol()) {
       success &= step(game, "PinVol", () -> {
-        if (!isShared(game, otherGames, "PinVol entry", Game::getGameFile)) {
+        if (!isShared(game, otherGames, "PinVol entry", g -> PinVolService.getKey(g, g.getGameFileName()))) {
           pinVolService.delete(game);
         }
         return true;

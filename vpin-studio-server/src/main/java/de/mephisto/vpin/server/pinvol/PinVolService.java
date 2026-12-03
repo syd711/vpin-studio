@@ -1,15 +1,14 @@
 package de.mephisto.vpin.server.pinvol;
 
-import de.mephisto.vpin.commons.utils.FileChangeListener;
-import de.mephisto.vpin.commons.utils.FileMonitoringThread;
+import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.NirCmd;
-import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.pinvol.PinVolPreferences;
 import de.mephisto.vpin.restclient.pinvol.PinVolTableEntry;
 import de.mephisto.vpin.restclient.pinvol.PinVolUpdate;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameLifecycleService;
@@ -17,7 +16,8 @@ import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.configuration2.INIConfiguration;
-import org.apache.commons.io.IOUtils;
+import org.apache.commons.configuration2.ex.ConversionException;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -28,25 +28,33 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.FileReader;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
 
 @Service
-public class PinVolService implements InitializingBean, FileChangeListener {
+public class PinVolService implements InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(PinVolService.class);
 
   private static final String PIN_VOL_TABLES_INI = "PinVolTables.ini";
   private static final String PIN_VOL_SETTINGS_INI = "PinVolSettings.ini";
   private static final String PIN_VOL_VOL_INI = "PinVolVol.ini";
+
+  private static final int CLOSE_TIMEOUT_MS = 3000;
+  /** several changes in a row, e.g. the deletion of multiple tables, should only restart PinVol once */
+  private static final int RESTART_DELAY_MS = 1500;
 
   @Autowired
   private PreferencesService preferencesService;
@@ -60,10 +68,16 @@ public class PinVolService implements InitializingBean, FileChangeListener {
   @Autowired
   private GameLifecycleService gameLifecycleService;
 
+  private final Debouncer debouncer = new Debouncer();
+  /** guards the PinVol files and the fields below */
+  private final Object lock = new Object();
+
   private boolean enabled = false;
+  /** never modified after it has been assigned */
   private PinVolPreferences preferences = null;
-  private File cachedPinVolExe = null;
-  private final List<FileMonitoringThread> monitoringThreads = new ArrayList<>();
+  private String preferencesState = null;
+  private boolean restartPending = false;
+  private volatile File cachedPinVolExe = null;
 
   public boolean isRunning() {
     return systemService.isProcessRunning("PinVol");
@@ -74,7 +88,52 @@ public class PinVolService implements InitializingBean, FileChangeListener {
   }
 
   public boolean killPinVol() {
+    synchronized (lock) {
+      restartPending = false;
+      return stopPinVol();
+    }
+  }
+
+  /**
+   * PinVol saves its changes with a delay of 5 seconds, so it is closed regularly first.
+   */
+  private boolean stopPinVol() {
+    if (isRunning() && systemService.closeProcess("PinVol.exe", CLOSE_TIMEOUT_MS)) {
+      return true;
+    }
     return systemService.killProcesses("PinVol");
+  }
+
+  /**
+   * Runs an action that writes the PinVol files. PinVol keeps all values in memory and would overwrite the
+   * changes with its next save, so it is stopped first and restarted afterwards.
+   */
+  private <T> T writeFiles(@NonNull Callable<T> action) throws Exception {
+    if (isRunning() && isValid()) {
+      if (stopPinVol()) {
+        restartPending = true;
+      }
+      else {
+        LOG.warn("PinVol could not be stopped, it may overwrite the changes.");
+      }
+    }
+    try {
+      return action.call();
+    }
+    finally {
+      if (restartPending) {
+        debouncer.debounce("pinVolRestart", this::restartAfterWrite, RESTART_DELAY_MS);
+      }
+    }
+  }
+
+  private void restartAfterWrite() {
+    synchronized (lock) {
+      if (restartPending) {
+        restartPending = false;
+        startPinVol();
+      }
+    }
   }
 
   private void startPinVol() {
@@ -118,109 +177,107 @@ public class PinVolService implements InitializingBean, FileChangeListener {
   }
 
   public boolean restart() {
-    if (killPinVol()) {
-      long deadline = System.currentTimeMillis() + 5000;
-      while (isRunning() && System.currentTimeMillis() < deadline) {
-        try {
-          Thread.sleep(200);
-        }
-        catch (InterruptedException e) {
-          Thread.currentThread().interrupt();
-          break;
-        }
+    synchronized (lock) {
+      if (killPinVol()) {
+        startPinVol();
       }
-      startPinVol();
     }
     return isRunning();
   }
 
+  /**
+   * Returns the current PinVol settings. The files are only read again if they have been changed.
+   */
   public PinVolPreferences getPinVolTablePreferences() {
-    return preferences;
+    synchronized (lock) {
+      String state = getFilesState();
+      if (preferences == null || !state.equals(preferencesState)) {
+        try {
+          preferences = readPreferences();
+          preferencesState = state;
+        }
+        catch (IOException e) {
+          //e.g. locked by PinVol, retried with the next call
+          LOG.error("Failed to load PinVol settings: {}", e.getMessage(), e);
+        }
+      }
+      return preferences != null ? preferences : new PinVolPreferences();
+    }
   }
 
-  private void loadIni() {
-    preferences = new PinVolPreferences();
+  private String getFilesState() {
+    StringBuilder builder = new StringBuilder();
+    for (File file : List.of(getPinVolTablesIniFile(), getPinVolSettingsIniFile(), getPinVolVolIniFile())) {
+      builder.append(file.getAbsolutePath()).append('|').append(file.lastModified()).append('|').append(file.length()).append('\n');
+    }
+    return builder.toString();
+  }
+
+  /**
+   * @throws IOException if the table entries could not be read. They must not be saved then, all entries would get lost.
+   */
+  @NonNull
+  private PinVolPreferences readPreferences() throws IOException {
+    PinVolPreferences result = new PinVolPreferences();
+    result.setSsfDbLimit(getInt(readIni(getPinVolSettingsIniFile()), "SSFdBLimit", result.getSsfDbLimit()));
+
+    INIConfiguration volumes = readIni(getPinVolVolIniFile());
+    result.setDefaultVol(getInt(volumes, "Default", result.getDefaultVol()));
+    result.setNight(getInt(volumes, "Night", 0));
+    result.setGlobal(getInt(volumes, "Global", 0));
+
+    File tablesIni = getPinVolTablesIniFile();
+    if (!tablesIni.exists()) {
+      LOG.info("No PinVol table settings loaded, because {} was not found.", tablesIni.getAbsolutePath());
+      return result;
+    }
+
+    //like in PinVol, the last entry wins if there are multiple with the same name
+    Map<String, PinVolTableEntry> entries = new LinkedHashMap<>();
+    for (String line : FileUtils.readLines(tablesIni, StandardCharsets.UTF_8)) {
+      PinVolTableEntry entry = parseEntry(line);
+      if (entry != null && entries.put(entry.getName(), entry) != null) {
+        LOG.warn("Filtered duplicate PinVolTables.ini entry: {}", entry.getName());
+      }
+    }
+    result.getTableEntries().addAll(entries.values());
+    LOG.info("Loaded {} PinVol table entries.", entries.size());
+    return result;
+  }
+
+  /**
+   * Parses "name, primary, secondary[, back glass gain, rear gain, front gain]", old PinVol versions have no gains.
+   */
+  @Nullable
+  private static PinVolTableEntry parseEntry(@NonNull String line) {
+    if (line.isBlank() || line.stripLeading().startsWith("#")) {
+      return null;
+    }
+    String[] split = line.split("\t", -1);
     try {
-      INIConfiguration pinVolSettingsConfig = getPinVolSettingsConfig();
-      if (pinVolSettingsConfig != null) {
-        preferences.setSsfDbLimit(pinVolSettingsConfig.getInt("SSFdBLimit", 10));
-      }
-
-      File tablesIni = getPinVolTablesIniFile();
-      if (!tablesIni.exists()) {
-        LOG.info("PinVol service table settings have not been loaded, because {} was not found.", tablesIni.getAbsolutePath());
-        return;
-      }
-      try (FileInputStream fileInputStream = new FileInputStream(tablesIni)) {
-        List<String> entries = IOUtils.readLines(fileInputStream, StandardCharsets.UTF_8);
-
-        LinkedHashSet<String> seen = new LinkedHashSet<>();
-        for (String entry : entries) {
-          if (!seen.add(entry)) {
-            LOG.warn("Filtered duplicate PinVolTables.ini entry: {}", entry);
-          }
-        }
-
-        for (String entry : seen) {
-          PinVolTableEntry e = loadEntry(entry, preferences.getSsfDbLimit());
-          if (e != null) {
-            preferences.getTableEntries().add(e);
-          }
-        }
-        LOG.info("Loaded {} PinVOL table entries.", preferences.getTableEntries().size());
-      }
-      File volIni = getPinVolVolIniFile();
-      if (volIni.exists()) {
-        INIConfiguration iniConfiguration = new INIConfiguration();
-        iniConfiguration.setCommentLeadingCharsUsedInInput("#;");
-        iniConfiguration.setSeparatorUsedInOutput("=");
-        iniConfiguration.setSeparatorUsedInInput("=");
-
-        try (FileReader fileReader = new FileReader(volIni)) {
-          iniConfiguration.read(fileReader);
-        }
-
-        preferences.setDefaultVol(iniConfiguration.getInt("Default", 0));
-        preferences.setNight(iniConfiguration.getInt("Night", 0));
-        preferences.setGlobal(iniConfiguration.getInt("Global", 0));
-        LOG.info("Loaded {}", volIni.getAbsolutePath());
-      }
-      else {
-        LOG.info("Skipped loading of {}, file not found.", volIni.getAbsolutePath());
-      }
-    }
-    catch (Exception e) {
-      LOG.error("Failed to load PinVol settings: {}", e.getMessage(), e);
-    }
-  }
-
-  private PinVolTableEntry loadEntry(String line, int ssfDbLimit) {
-    String[] split = line.split("\\t");
-    if (split.length == 6) {
-      try {
+      if (split.length >= 3) {
         PinVolTableEntry entry = new PinVolTableEntry();
         entry.setName(split[0]);
-        entry.setPrimaryVolume(Integer.parseInt(split[1]));
-        entry.setSecondaryVolume(Integer.parseInt(split[2]));
-        entry.setSsfBassVolume(parseGainValue(split[3], ssfDbLimit));
-        entry.setSsfRearVolume(parseGainValue(split[4], ssfDbLimit));
-        entry.setSsfFrontVolume(parseGainValue(split[5], ssfDbLimit));
+        entry.setPrimaryVolume(Integer.parseInt(split[1].trim()));
+        entry.setSecondaryVolume(Integer.parseInt(split[2].trim()));
+        if (split.length >= 6) {
+          entry.setSsfBassVolume(parseGain(split[3]));
+          entry.setSsfRearVolume(parseGain(split[4]));
+          entry.setSsfFrontVolume(parseGain(split[5]));
+        }
         return entry;
       }
-      catch (NumberFormatException e) {
-        LOG.warn("Skipped malformed PinVolTables.ini entry: {}", line);
-      }
     }
+    catch (NumberFormatException e) {
+      //logged below
+    }
+    LOG.warn("Skipped malformed PinVolTables.ini entry: {}", line);
     return null;
   }
 
-  private int parseGainValue(String value, int ssfDbLimit) {
+  private static int parseGain(@NonNull String value) {
     try {
-      if (StringUtils.isEmpty(value)) {
-        return 0;
-      }
-      int i = Integer.parseInt(value);
-      return PinVolTableEntry.formatGainValue(i, ssfDbLimit);
+      return Integer.parseInt(value.trim());
     }
     catch (NumberFormatException e) {
       return 0;
@@ -248,143 +305,196 @@ public class PinVolService implements InitializingBean, FileChangeListener {
 
   private File resolvePinVolExe() {
     String installFolderPreferences = (String) preferencesService.getPreferenceValue(PreferenceNames.PINVOL_FOLDER);
-    return installFolderPreferences == null ?
+    return StringUtils.isEmpty(installFolderPreferences) ?
         new File(SystemService.RESOURCES, "PinVol.exe") :
         new File(installFolderPreferences, "PinVol.exe");
   }
 
-  private void initListener() {
-    for (FileMonitoringThread thread : monitoringThreads) {
-      thread.stopMonitoring();
-    }
-    monitoringThreads.clear();
-
-    File pinvolTablesFile = getPinVolTablesIniFile();
-    if (pinvolTablesFile.exists()) {
-      FileMonitoringThread monitoringThread = new FileMonitoringThread(this, pinvolTablesFile, true);
-      monitoringThread.startMonitoring();
-      monitoringThreads.add(monitoringThread);
-    }
-
-    File pinvolSettingsFile = getPinVolSettingsIniFile();
-    if (pinvolSettingsFile.exists()) {
-      FileMonitoringThread settingsThread = new FileMonitoringThread(this, pinvolSettingsFile, true);
-      settingsThread.startMonitoring();
-      monitoringThreads.add(settingsThread);
-    }
-  }
-
-  public PinVolPreferences save(@NonNull PinVolUpdate update) {
-    PinVolPreferences updated = update(update);
-    if (isRunning() && isValid()) {
-      restart();
-    }
-    return updated;
-  }
-
-  public PinVolPreferences update(@NonNull PinVolUpdate update) {
-    loadIni();
-    PinVolTableEntry systemVolume = this.preferences.getSystemVolume();
-    if (systemVolume != null) {
-      this.preferences.applyValues(systemVolume.getName(), update.getSystemVolume());
-    }
-
-    List<Integer> gameIds = update.getGameIds();
-    for (Integer gameId : gameIds) {
-      Game game = gameService.getGame(gameId);
-      if (game != null) {
-        String key = PinVolPreferences.getKey(game.getGameFileName(), game.isVpxGame(), game.isFpGame());
-        if (this.preferences.contains(key)) {
-          this.preferences.applyValues(key, update.getTableVolume());
+  public PinVolPreferences save(@NonNull PinVolUpdate update) throws Exception {
+    List<Game> games = new ArrayList<>();
+    if (update.getTableVolume() != null) {
+      for (Integer gameId : update.getGameIds()) {
+        Game game = gameService.getGame(gameId);
+        if (game == null) {
+          continue;
+        }
+        if (game.isVpxGame() || game.isFpGame()) {
+          games.add(game);
         }
         else {
-          PinVolTableEntry entry = new PinVolTableEntry();
-          entry.setName(key);
-          entry.applyValues(update.getTableVolume());
-          this.preferences.getTableEntries().add(entry);
-        }
-        gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.PINVOL, null);
-      }
-    }
-
-    return saveIniFile(this.preferences);
-  }
-
-  private PinVolPreferences saveIniFile(PinVolPreferences preferences) {
-    StringBuilder builder = new StringBuilder();
-    builder.append("# PinVol volume levels list\n");
-    builder.append("# Saved ");
-    DateTimeFormatter df = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss").withZone(ZoneId.systemDefault());
-    builder.append(df.format(Instant.now()));
-    builder.append("\n");
-    builder.append("\n");
-
-    List<PinVolTableEntry> tableEntries = preferences.getTableEntries();
-    for (PinVolTableEntry tableEntry : tableEntries) {
-      String value = tableEntry.toSettingsString(preferences.getSsfDbLimit());
-      builder.append(value);
-    }
-
-    File iniFile = getPinVolTablesIniFile();
-    try {
-      if (iniFile.exists() && !iniFile.delete()) {
-        LOG.error("Saving failed, can not delete {}", iniFile.getAbsolutePath());
-      }
-      else {
-        try (FileOutputStream out = new FileOutputStream(iniFile)) {
-          IOUtils.write(builder.toString(), out, StandardCharsets.UTF_8);
+          LOG.info("Skipped PinVol settings of \"{}\", PinVol only detects VPX and Future Pinball tables.", game.getGameDisplayName());
         }
       }
     }
-    catch (Exception e) {
-      LOG.error("Failed to write {}: {}", iniFile.getAbsolutePath(), e.getMessage(), e);
+
+    synchronized (lock) {
+      writeFiles(() -> {
+        PinVolPreferences current = readPreferences();
+        if (update.getSystemVolume() != null) {
+          applyValues(current, PinVolPreferences.SYSTEM, update.getSystemVolume());
+        }
+        for (Game game : games) {
+          applyValues(current, getKey(game, game.getGameFileName()), update.getTableVolume());
+        }
+        writeTables(current);
+        return null;
+      });
     }
 
-    loadIni();
+    for (Game game : games) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.PINVOL, null);
+    }
     return getPinVolTablePreferences();
   }
 
   public void delete(@NonNull Game game) {
-    PinVolPreferences pinVolTablePreferences = getPinVolTablePreferences();
-    PinVolTableEntry entry = pinVolTablePreferences.getTableEntry(game.getGameFileName(), game.isVpxGame(), game.isFpGame());
-    if (entry != null) {
-      pinVolTablePreferences.getTableEntries().remove(entry);
-      saveIniFile(pinVolTablePreferences);
-      LOG.info("Deleted {}", entry);
-      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.PINVOL, null);
+    String key = getKey(game, game.getGameFileName());
+    synchronized (lock) {
+      if (!getPinVolTablePreferences().contains(key)) {
+        return;
+      }
+      try {
+        writeFiles(() -> {
+          PinVolPreferences current = readPreferences();
+          current.getTableEntries().removeIf(e -> key.equals(e.getName()));
+          writeTables(current);
+          return null;
+        });
+        LOG.info("Deleted PinVol entry \"{}\"", key);
+      }
+      catch (Exception e) {
+        throw new IllegalStateException("Failed to delete PinVol entry \"" + key + "\": " + e.getMessage(), e);
+      }
+    }
+    gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.PINVOL, null);
+  }
+
+  /**
+   * Keeps the volume of a table whose file has been renamed.
+   *
+   * @param keepExisting true if the old name is also used by another table
+   */
+  public void rename(@NonNull Game game, @NonNull String oldFileName, @NonNull String newFileName, boolean keepExisting) {
+    String oldKey = getKey(game, oldFileName);
+    String newKey = getKey(game, newFileName);
+    synchronized (lock) {
+      if (oldKey.equals(newKey) || !getPinVolTablePreferences().contains(oldKey)) {
+        return;
+      }
+      try {
+        writeFiles(() -> {
+          PinVolPreferences current = readPreferences();
+          PinVolTableEntry entry = current.getTableEntry(oldKey);
+          if (entry != null) {
+            applyValues(current, newKey, entry);
+            if (!keepExisting) {
+              current.getTableEntries().remove(entry);
+            }
+            writeTables(current);
+          }
+          return null;
+        });
+        LOG.info("Renamed PinVol entry \"{}\" to \"{}\"", oldKey, newKey);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to rename PinVol entry \"{}\": {}", oldKey, e.getMessage(), e);
+      }
+    }
+  }
+
+  /**
+   * Restores the content of the PinVol files from a backup, empty values are skipped.
+   */
+  public void restoreFiles(@Nullable String volIni, @Nullable String settingsIni, @Nullable String tablesIni) throws Exception {
+    synchronized (lock) {
+      writeFiles(() -> {
+        writeFile(getPinVolVolIniFile(), volIni);
+        writeFile(getPinVolSettingsIniFile(), settingsIni);
+        writeFile(getPinVolTablesIniFile(), tablesIni);
+        return null;
+      });
+    }
+  }
+
+  /**
+   * Returns the name of the PinVol entry of the game, tables with the same file name share it.
+   */
+  @NonNull
+  public static String getKey(@NonNull Game game, @Nullable String fileName) {
+    boolean vpxGame = game.isVpxGame();
+    return PinVolPreferences.getKey(fileName, vpxGame, !vpxGame && game.isFpGame());
+  }
+
+  private static void applyValues(@NonNull PinVolPreferences preferences, @NonNull String key, @NonNull PinVolTableEntry values) {
+    PinVolTableEntry entry = preferences.getTableEntry(key);
+    if (entry == null) {
+      entry = new PinVolTableEntry();
+      entry.setName(key);
+      preferences.getTableEntries().add(entry);
+    }
+    entry.applyValues(values);
+    entry.limitGains(preferences.getSsfDbLimit());
+  }
+
+  private void writeTables(@NonNull PinVolPreferences preferences) throws IOException {
+    DateTimeFormatter df = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss").withZone(ZoneId.systemDefault());
+    StringBuilder builder = new StringBuilder();
+    builder.append("# PinVol volume levels list\r\n");
+    builder.append("# Saved ").append(df.format(Instant.now())).append("\r\n\r\n");
+    for (PinVolTableEntry tableEntry : preferences.getTableEntries()) {
+      builder.append(tableEntry.toSettingsString());
+    }
+    writeFile(getPinVolTablesIniFile(), builder.toString());
+  }
+
+  /**
+   * Replaces the file in one step, so that it is never missing or incomplete.
+   */
+  private void writeFile(@NonNull File file, @Nullable String content) throws IOException {
+    if (StringUtils.isEmpty(content)) {
+      return;
+    }
+    Path tempFile = Files.createTempFile(file.getAbsoluteFile().getParentFile().toPath(), file.getName(), ".tmp");
+    try {
+      Files.writeString(tempFile, content, StandardCharsets.UTF_8);
+      Files.move(tempFile, file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      //the file time may not differ from the previous one
+      preferences = null;
+      LOG.info("Written {}", file.getAbsolutePath());
+    }
+    finally {
+      Files.deleteIfExists(tempFile);
     }
   }
 
   @Nullable
-  private INIConfiguration getPinVolSettingsConfig() {
-    try {
-      File volIni = getPinVolSettingsIniFile();
-      if (volIni.exists()) {
-        INIConfiguration iniConfiguration = new INIConfiguration();
-        iniConfiguration.setCommentLeadingCharsUsedInInput("#;");
-        iniConfiguration.setSeparatorUsedInOutput("=");
-        iniConfiguration.setSeparatorUsedInInput("=");
-
-        try (FileReader fileReader = new FileReader(volIni)) {
-          iniConfiguration.read(fileReader);
-        }
-
-        return iniConfiguration;
-      }
-      else {
-        LOG.info("Skipped loading of {}, file not found.", volIni.getAbsolutePath());
-      }
+  private static INIConfiguration readIni(@NonNull File file) {
+    if (!file.exists()) {
+      LOG.info("Skipped loading of {}, file not found.", file.getAbsolutePath());
+      return null;
+    }
+    INIConfiguration iniConfiguration = new INIConfiguration();
+    iniConfiguration.setCommentLeadingCharsUsedInInput("#;");
+    iniConfiguration.setSeparatorUsedInOutput("=");
+    iniConfiguration.setSeparatorUsedInInput("=");
+    try (FileReader fileReader = new FileReader(file, StandardCharsets.UTF_8)) {
+      iniConfiguration.read(fileReader);
+      return iniConfiguration;
     }
     catch (Exception e) {
-      LOG.error("Failed to load {}", "PinVolSettings.ini", e);
+      LOG.error("Failed to load {}: {}", file.getAbsolutePath(), e.getMessage(), e);
     }
     return null;
   }
 
-  @Override
-  public void notifyFileChange(@Nullable File file) {
-    LOG.info("PinVolSettings changed");
-    loadIni();
+  private static int getInt(@Nullable INIConfiguration iniConfiguration, @NonNull String key, int defaultValue) {
+    try {
+      return iniConfiguration != null ? iniConfiguration.getInt(key, defaultValue) : defaultValue;
+    }
+    catch (ConversionException e) {
+      LOG.warn("Invalid PinVol value for \"{}\": {}", key, e.getMessage());
+      return defaultValue;
+    }
   }
 
   @Override
@@ -407,14 +517,11 @@ public class PinVolService implements InitializingBean, FileChangeListener {
       }, "pinvol-autostart").start();
     }
 
-    loadIni();
-    initListener();
+    getPinVolTablePreferences();
 
     preferencesService.addChangeListener((propertyName, oldValue, newValue) -> {
       if (PreferenceNames.PINVOL_FOLDER.equals(propertyName)) {
         cachedPinVolExe = null;
-        loadIni();
-        initListener();
       }
     });
 

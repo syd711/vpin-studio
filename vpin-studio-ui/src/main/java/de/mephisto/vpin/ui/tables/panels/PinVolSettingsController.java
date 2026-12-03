@@ -1,7 +1,6 @@
 package de.mephisto.vpin.ui.tables.panels;
 
 import de.mephisto.vpin.commons.utils.WidgetFactory;
-import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.pinvol.PinVolPreferences;
 import de.mephisto.vpin.restclient.pinvol.PinVolTableEntry;
@@ -15,7 +14,6 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-import javafx.util.converter.IntegerStringConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,17 +21,14 @@ import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.util.List;
 import java.util.ResourceBundle;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.client;
 import static de.mephisto.vpin.ui.util.FrontendUtil.addIntegerValidation;
-import static de.mephisto.vpin.ui.util.PreferenceBindingUtil.debouncer;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class PinVolSettingsController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
-  public static final int DEBOUNCE_VALUE = 200;
 
   @FXML
     private VBox root;
@@ -78,10 +73,13 @@ public class PinVolSettingsController implements Initializable {
     private Stage stage;
     private List<GameRepresentation> games;
 
-    private PinVolTableEntry entry;
-    private PinVolTableEntry systemVolume;
+    private final BooleanProperty dirty = new SimpleBooleanProperty(false);
 
-    private BooleanProperty dirty = new SimpleBooleanProperty(false);
+    private boolean loaded = false;
+    // true while the spinners are filled, these changes are not made by the user
+    private boolean loading = false;
+    private boolean systemChanged = false;
+    private boolean tableChanged = false;
 
     @FXML
     private void onSave() {
@@ -92,12 +90,16 @@ public class PinVolSettingsController implements Initializable {
     private void onDefaults() {
         PinVolPreferences pinVolTablePreferences = client.getPinVolService().getPinVolTablePreferences();
 
-        int primary = 0;
-        int secondary = 0;
+        int primary = pinVolTablePreferences.getDefaultVol();
+        int secondary = pinVolTablePreferences.getDefaultVol();
         int bass = 0;
         int rear = 0;
         int front = 0;
         List<PinVolTableEntry> tableEntries = pinVolTablePreferences.getTableEntries();
+        if (!tableEntries.isEmpty()) {
+            primary = 0;
+            secondary = 0;
+        }
         for (PinVolTableEntry tableEntry : tableEntries) {
             primary += tableEntry.getPrimaryVolume();
             secondary += tableEntry.getSecondaryVolume();
@@ -140,72 +142,62 @@ public class PinVolSettingsController implements Initializable {
             tableLabel.setText(Messages.get("tables.pinvol_settings.pinvol_settings_for_tables", games.size()));
         }
 
-        reload(false);
+        // PinVol changes the volumes too, so always start with the current values
+        reload(true);
     }
 
     public void reload(boolean clearCache) {
+        loading = true;
         try {
+            loaded = false;
             if (clearCache) {
                 client.getPinVolService().clearCache();
             }
-            PinVolPreferences pinVolTablePreferences = client.getPinVolService().getPinVolTablePreferences();
-            systemVolume = pinVolTablePreferences.getSystemVolume();
-            int ssfDbLimit = pinVolTablePreferences.getSsfDbLimit();
+            PinVolPreferences preferences = client.getPinVolService().getPinVolTablePreferences();
+            int ssfDbLimit = preferences.getSsfDbLimit();
 
+            PinVolTableEntry systemVolume = preferences.getSystemVolume();
             setSpinnerValues(systemVolPrimarySpinner, 0, 100, systemVolume.getPrimaryVolume());
             setSpinnerValues(systemVolSecondarySpinner, 0, 100, systemVolume.getSecondaryVolume());
             setSpinnerValues(systemVolBassSpinner, -ssfDbLimit, ssfDbLimit, systemVolume.getSsfBassVolume());
             setSpinnerValues(systemVolFrontSpinner, -ssfDbLimit, ssfDbLimit, systemVolume.getSsfFrontVolume());
             setSpinnerValues(systemVolRearSpinner, -ssfDbLimit, ssfDbLimit, systemVolume.getSsfRearVolume());
 
-            if (games.size() == 1) {
-                GameRepresentation game = games.getFirst();
-                entry = pinVolTablePreferences.getTableEntry(game.getGameFileName(), client.getEmulatorService().isVpxGame(game), client.getEmulatorService().isFpGame(game));
-            } else {
-                for (GameRepresentation game : games) {
-                    entry = pinVolTablePreferences.getTableEntry(game.getGameFileName(), client.getEmulatorService().isVpxGame(game), client.getEmulatorService().isFpGame(game));
-                    if (entry != null) {
-                        break;
-                    }
+            PinVolTableEntry entry = null;
+            for (GameRepresentation game : games) {
+                entry = preferences.getTableEntry(game.getGameFileName(), client.getEmulatorService().isVpxGame(game), client.getEmulatorService().isFpGame(game));
+                if (entry != null) {
+                    break;
                 }
             }
-
-            if (!games.isEmpty()) {
-                setTableValues(systemVolume, ssfDbLimit);
+            if (entry == null) {
+                entry = preferences.createDefaultEntry(null);
             }
+            setSpinnerValues(tableVolPrimarySpinner, 0, 100, entry.getPrimaryVolume());
+            setSpinnerValues(tableVolSecondarySpinner, 0, 100, entry.getSecondaryVolume());
+            setSpinnerValues(tableVolBassSpinner, -ssfDbLimit, ssfDbLimit, entry.getSsfBassVolume());
+            setSpinnerValues(tableVolFrontSpinner, -ssfDbLimit, ssfDbLimit, entry.getSsfFrontVolume());
+            setSpinnerValues(tableVolRearSpinner, -ssfDbLimit, ssfDbLimit, entry.getSsfRearVolume());
+            loaded = true;
         } catch (Exception e) {
             LOG.error("Failed initializing PinVOL panel: {}", e.getMessage(), e);
+        } finally {
+            loading = false;
+            resetChanges();
         }
     }
 
-    private void setTableValues(PinVolTableEntry systemVolume, int ssfDbLimit) {
-        if (entry == null) {
-            entry = new PinVolTableEntry();
-            entry.setPrimaryVolume(client.getPinVolService().getPinVolTablePreferences().getDefaultVol());
-            entry.setSecondaryVolume(systemVolume.getSecondaryVolume());
-            entry.setSsfBassVolume(systemVolume.getSsfBassVolume());
-            entry.setSsfFrontVolume(systemVolume.getSsfFrontVolume());
-            entry.setSsfRearVolume(systemVolume.getSsfRearVolume());
-        }
-
-        setSpinnerValues(tableVolPrimarySpinner, 0, 100, entry.getPrimaryVolume());
-        setSpinnerValues(tableVolSecondarySpinner, 0, 100, entry.getSecondaryVolume());
-        setSpinnerValues(tableVolBassSpinner, -ssfDbLimit, ssfDbLimit, entry.getSsfBassVolume());
-        setSpinnerValues(tableVolFrontSpinner, -ssfDbLimit, ssfDbLimit, entry.getSsfFrontVolume());
-        setSpinnerValues(tableVolRearSpinner, -ssfDbLimit, ssfDbLimit, entry.getSsfRearVolume());
-
-        // reset the dirty flag
+    private void resetChanges() {
+        systemChanged = false;
+        tableChanged = false;
         dirty.set(false);
     }
 
     private void setSpinnerValues(Spinner<Integer> spinner, int min, int max, int value) {
         SpinnerValueFactory.IntegerSpinnerValueFactory factory = (SpinnerValueFactory.IntegerSpinnerValueFactory) spinner.getValueFactory();
-        addIntegerValidation(spinner);
-
-
-        factory.minProperty().setValue(min);
-        factory.maxProperty().setValue(max);
-        factory.valueProperty().setValue(value);
+        factory.setMin(min);
+        factory.setMax(max);
+        factory.setValue(Math.clamp(value, min, max));
     }
 
     public boolean save(boolean notifyTableChange) {
@@ -213,19 +205,23 @@ public class PinVolSettingsController implements Initializable {
             return true;
         }
 
-        if (systemVolume == null) {
+        if (!loaded) {
             WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.failed_to_save_pinvol_settings_no_system"));
             return false;
         }
 
         PinVolUpdate update = new PinVolUpdate();
-        update.setGameIds(games.stream().map(GameRepresentation::getId).collect(Collectors.toList()));
-        update.setSystemVolume(systemVolume);
-        update.setTableVolume(entry);
+        if (systemChanged) {
+            update.setSystemVolume(createEntry(systemVolPrimarySpinner, systemVolSecondarySpinner, systemVolBassSpinner, systemVolRearSpinner, systemVolFrontSpinner));
+        }
+        if (tableChanged) {
+            update.setGameIds(games.stream().map(GameRepresentation::getId).collect(Collectors.toList()));
+            update.setTableVolume(createEntry(tableVolPrimarySpinner, tableVolSecondarySpinner, tableVolBassSpinner, tableVolRearSpinner, tableVolFrontSpinner));
+        }
 
         try {
             client.getPinVolService().save(update);
-            dirty.set(false);
+            resetChanges();
         } catch (Exception e) {
             LOG.error("Failed to save pinvol update: {}", e.getMessage(), e);
             WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.failed_to_save_pinvol_update", e.getMessage()));
@@ -240,6 +236,16 @@ public class PinVolSettingsController implements Initializable {
         return true;
     }
 
+    private static PinVolTableEntry createEntry(Spinner<Integer> primary, Spinner<Integer> secondary, Spinner<Integer> bass, Spinner<Integer> rear, Spinner<Integer> front) {
+        PinVolTableEntry entry = new PinVolTableEntry();
+        entry.setPrimaryVolume(primary.getValue());
+        entry.setSecondaryVolume(secondary.getValue());
+        entry.setSsfBassVolume(bass.getValue());
+        entry.setSsfRearVolume(rear.getValue());
+        entry.setSsfFrontVolume(front.getValue());
+        return entry;
+    }
+
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         systemVolumeRoot.managedProperty().bindBidirectional(systemVolumeRoot.visibleProperty());
@@ -248,74 +254,25 @@ public class PinVolSettingsController implements Initializable {
         tableSettingsBox.managedProperty().bindBidirectional(tableSettingsBox.visibleProperty());
         saveBtn.managedProperty().bindBidirectional(saveBtn.visibleProperty());
 
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory1 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        systemVolPrimarySpinner.setValueFactory(factory1);
-        factory1.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce("systemVolPrimarySpinner", () -> systemVolume.setPrimaryVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
+        for (Spinner<Integer> spinner : List.of(systemVolPrimarySpinner, systemVolSecondarySpinner, systemVolBassSpinner, systemVolRearSpinner, systemVolFrontSpinner)) {
+            initSpinner(spinner, () -> systemChanged = true);
+        }
+        for (Spinner<Integer> spinner : List.of(tableVolPrimarySpinner, tableVolSecondarySpinner, tableVolBassSpinner, tableVolRearSpinner, tableVolFrontSpinner)) {
+            initSpinner(spinner, () -> tableChanged = true);
+        }
+    }
 
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory2 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        systemVolSecondarySpinner.setValueFactory(factory2);
-        factory2.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce("systemVolSecondarySpinner", () -> systemVolume.setSecondaryVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
-
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory3 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        systemVolBassSpinner.setValueFactory(factory3);
-        factory3.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce("systemVolBassSpinner", () -> systemVolume.setSsfBassVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
-
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory4 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        systemVolFrontSpinner.setValueFactory(factory4);
-        factory4.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce("systemVolFrontSpinner", () -> systemVolume.setSsfFrontVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
-
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory5 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        systemVolRearSpinner.setValueFactory(factory5);
-        factory5.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce("systemVolRearSpinner", () -> systemVolume.setSsfRearVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
-
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory6 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        tableVolPrimarySpinner.setValueFactory(factory6);
-        factory6.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce(PreferenceNames.IDLE_TIMEOUT, () -> entry.setPrimaryVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
-
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory7 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        tableVolSecondarySpinner.setValueFactory(factory7);
-        factory7.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce(PreferenceNames.IDLE_TIMEOUT, () -> entry.setSecondaryVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
-
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory8 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        tableVolBassSpinner.setValueFactory(factory8);
-        factory8.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce(PreferenceNames.IDLE_TIMEOUT, () -> entry.setSsfBassVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
-
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory9 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        tableVolFrontSpinner.setValueFactory(factory9);
-        factory9.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce(PreferenceNames.IDLE_TIMEOUT, () -> entry.setSsfFrontVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
-        });
-
-        SpinnerValueFactory.IntegerSpinnerValueFactory factory10 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50);
-        tableVolRearSpinner.setValueFactory(factory10);
-        factory10.valueProperty().addListener((observableValue, integer, t1) -> {
-            debouncer.debounce(PreferenceNames.IDLE_TIMEOUT, () -> entry.setSsfRearVolume(t1), DEBOUNCE_VALUE);
-            dirty.set(true);
+    private void initSpinner(Spinner<Integer> spinner, Runnable onChange) {
+        spinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 50));
+        addIntegerValidation(spinner);
+        spinner.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue == null) {
+                // the text has been cleared
+                spinner.getValueFactory().setValue(oldValue);
+            } else if (!loading) {
+                onChange.run();
+                dirty.set(true);
+            }
         });
     }
 

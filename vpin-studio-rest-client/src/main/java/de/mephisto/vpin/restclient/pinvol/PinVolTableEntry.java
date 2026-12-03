@@ -66,35 +66,33 @@ public class PinVolTableEntry {
     setSecondaryVolume(tableVolume.getSecondaryVolume());
   }
 
-  public String toSettingsString(int ssfDbLimit) {
+  public String toSettingsString() {
     StringBuilder builder = new StringBuilder(getName());
     builder.append("\t");
     builder.append(getPrimaryVolume());
     builder.append("\t");
     builder.append(getSecondaryVolume());
     builder.append("\t");
-    builder.append(formatGainValue(getSsfBassVolume(), ssfDbLimit));
+    builder.append(getSsfBassVolume());
     builder.append("\t");
-    builder.append(formatGainValue(getSsfRearVolume(), ssfDbLimit));
+    builder.append(getSsfRearVolume());
     builder.append("\t");
-    builder.append(formatGainValue(getSsfFrontVolume(), ssfDbLimit));
-    builder.append("\n");
+    builder.append(getSsfFrontVolume());
+    builder.append("\r\n");
     return builder.toString();
   }
 
-  public static int formatGainValue(int i, int ssfDbLimit) {
-    try {
-      if (i < -ssfDbLimit) {
-        i = -ssfDbLimit;
-      }
-      else if (i > ssfDbLimit) {
-        i = ssfDbLimit;
-      }
-      return i;
-    }
-    catch (NumberFormatException e) {
-      return 0;
-    }
+  /**
+   * Limits the SSF gains to the range configured in PinVol.
+   */
+  public void limitGains(int ssfDbLimit) {
+    setSsfBassVolume(formatGainValue(getSsfBassVolume(), ssfDbLimit));
+    setSsfRearVolume(formatGainValue(getSsfRearVolume(), ssfDbLimit));
+    setSsfFrontVolume(formatGainValue(getSsfFrontVolume(), ssfDbLimit));
+  }
+
+  private static int formatGainValue(int value, int ssfDbLimit) {
+    return Math.clamp(value, -ssfDbLimit, ssfDbLimit);
   }
 
   @Override

@@ -601,6 +601,8 @@ public class TableDataController extends BasePrevNextController implements AutoC
       // instead of a stale name that gets orphaned by the rename.
       if (tableDetails != null) {
         tableDetails = client.getFrontendService().saveTableDetails(tableDetails, game.getId());
+        // the server has renamed the PinVol entry together with the game file
+        client.getPinVolService().clearCache();
       }
       client.getFrontendService().saveVpsMapping(game.getId(), game.getExtTableId(), game.getExtTableVersionId());
 
@@ -851,6 +853,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
       Parent builtInRoot = loader.load();
       pinVolController = loader.getController();
       pinVolTile.getChildren().add(builtInRoot);
+      pinVolTile.managedProperty().bind(pinVolTile.visibleProperty());
       pinVolController.dirtyProperty().addListener((obs, oldValue, newValue) -> {
         if (newValue) {
           setDialogDirty(true);
@@ -1157,6 +1160,8 @@ public class TableDataController extends BasePrevNextController implements AutoC
       }
 
       if (pinVolController != null) {
+        // PinVol only detects the tables of these emulators
+        pinVolTile.setVisible(isVpx || client.getEmulatorService().isFpGame(game));
         pinVolController.setData(stage, List.of(game), false);
       }
 

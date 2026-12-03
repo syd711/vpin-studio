@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class PinVolUpdate {
+  /** null if the system volume should not be changed */
   private PinVolTableEntry systemVolume;
   private PinVolTableEntry tableVolume;
   private List<Integer> gameIds = new ArrayList<>();

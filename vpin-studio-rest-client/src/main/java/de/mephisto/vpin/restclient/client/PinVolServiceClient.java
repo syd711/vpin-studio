@@ -14,17 +14,20 @@ public class PinVolServiceClient extends VPinStudioClientService {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
 
-  private PinVolPreferences pinVolTablePreferences;
+  private volatile PinVolPreferences pinVolTablePreferences;
 
   public PinVolServiceClient(VPinStudioClient client) {
     super(client);
   }
 
   public PinVolPreferences getPinVolTablePreferences() {
-    if (pinVolTablePreferences == null) {
-      pinVolTablePreferences = getRestClient().get(API + "pinvol/preferences", PinVolPreferences.class);
+    //local variable, because the cache may be cleared by another thread
+    PinVolPreferences result = pinVolTablePreferences;
+    if (result == null) {
+      result = getRestClient().get(API + "pinvol/preferences", PinVolPreferences.class);
+      pinVolTablePreferences = result;
     }
-    return pinVolTablePreferences;
+    return result;
   }
 
   public PinVolPreferences save(PinVolUpdate update) throws Exception {

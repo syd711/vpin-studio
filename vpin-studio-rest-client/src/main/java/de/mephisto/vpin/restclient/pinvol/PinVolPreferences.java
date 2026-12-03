@@ -1,16 +1,20 @@
 package de.mephisto.vpin.restclient.pinvol;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.apache.commons.io.FilenameUtils;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 public class PinVolPreferences {
+  public static final String SYSTEM = "System";
+  /** the default volume of PinVol itself */
+  public static final int DEFAULT_VOLUME = 66;
+
   private List<PinVolTableEntry> tableEntries = new ArrayList<>();
   private int global = 0;
   private int night = 0;
-  private int defaultVol = 0;
+  private int defaultVol = DEFAULT_VOLUME;
   private int ssfDbLimit = 10;
 
   public int getSsfDbLimit() {
@@ -53,14 +57,24 @@ public class PinVolPreferences {
     this.tableEntries = tableEntries;
   }
 
+  /**
+   * The volume that PinVol uses for everything that is not a known application or table.
+   * Without a saved entry, the same defaults as in PinVol are returned.
+   */
+  @JsonIgnore
   public PinVolTableEntry getSystemVolume() {
-    Optional<PinVolTableEntry> system = this.tableEntries.stream().filter(p -> p != null && p.getName() != null && p.getName().equals("System")).findFirst();
-    if (system.isPresent()) {
-      return system.get();
-    }
+    PinVolTableEntry entry = getTableEntry(SYSTEM);
+    return entry != null ? entry : createDefaultEntry(SYSTEM);
+  }
+
+  /**
+   * Returns the values PinVol applies when there is no entry for the given name.
+   */
+  public PinVolTableEntry createDefaultEntry(String name) {
     PinVolTableEntry entry = new PinVolTableEntry();
-    entry.setName("System");
-    tableEntries.add(entry);
+    entry.setName(name);
+    entry.setPrimaryVolume(defaultVol);
+    entry.setSecondaryVolume(defaultVol);
     return entry;
   }
 
@@ -71,7 +85,7 @@ public class PinVolPreferences {
 
   public PinVolTableEntry getTableEntry(String key) {
     for (PinVolTableEntry tableEntry : tableEntries) {
-      if (tableEntry != null && tableEntry.getName() != null && tableEntry.getName().contains(key)) {
+      if (tableEntry != null && tableEntry.getName() != null && tableEntry.getName().equals(key)) {
         return tableEntry;
       }
     }
@@ -82,25 +96,21 @@ public class PinVolPreferences {
     return getTableEntry(key) != null;
   }
 
+  /**
+   * Returns the name PinVol uses for the table. PinVol reads it from the window title, "Visual Pinball - [&lt;name&gt;]",
+   * and cuts off all closing brackets and asterisks at the end, including those of the table name.
+   */
   public static String getKey(String fileName, boolean vpxGame, boolean fpGame) {
     String name = FilenameUtils.getBaseName(String.valueOf(fileName));
     String prefix = "";
     if (vpxGame) {
       prefix = "VP.";
+      name = name.replaceAll("[\\]*]+$", "");
     }
     else if (fpGame) {
       prefix = "FP.";
     }
 
     return prefix + name;
-  }
-
-  public void applyValues(String key, PinVolTableEntry tableVolume) {
-    for (PinVolTableEntry tableEntry : tableEntries) {
-      if (tableEntry.getName().equals(key)) {
-        tableEntry.applyValues(tableVolume);
-        return;
-      }
-    }
   }
 }

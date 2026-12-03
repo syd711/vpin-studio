@@ -229,26 +229,7 @@ public class SystemBackupService implements InitializingBean {
       }
 
       if (backupDescriptor.isPinvol()) {
-        String pinVolVolContent = (String) map.get("pinVolVolIni");
-        if (!StringUtils.isEmpty(pinVolVolContent)) {
-          File pinVolVolIni = pinVolService.getPinVolVolIniFile();
-          FileUtils.writeStringToFile(pinVolVolIni, pinVolVolContent, StandardCharsets.UTF_8);
-          LOG.info("Restored {}", pinVolVolIni.getAbsolutePath());
-        }
-
-        String pinVolSettingsContent = (String) map.get("pinVolSettingsIni");
-        if (!StringUtils.isEmpty(pinVolSettingsContent)) {
-          File pinVolSettingsIni = pinVolService.getPinVolSettingsIniFile();
-          FileUtils.writeStringToFile(pinVolSettingsIni, pinVolSettingsContent, StandardCharsets.UTF_8);
-          LOG.info("Restored {}", pinVolSettingsIni.getAbsolutePath());
-        }
-
-        String pinVolTablesContent = (String) map.get("pinVolTablesIni");
-        if (!StringUtils.isEmpty(pinVolTablesContent)) {
-          File pinVolTablesIni = pinVolService.getPinVolTablesIniFile();
-          FileUtils.writeStringToFile(pinVolTablesIni, pinVolTablesContent, StandardCharsets.UTF_8);
-          LOG.info("Restored {}", pinVolTablesIni.getAbsolutePath());
-        }
+        pinVolService.restoreFiles((String) map.get("pinVolVolIni"), (String) map.get("pinVolSettingsIni"), (String) map.get("pinVolTablesIni"));
       }
 
       return true;

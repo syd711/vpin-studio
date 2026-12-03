@@ -63,6 +63,8 @@ answer questions about your cabinet, e.g. "Which tables have no ROM?" or "Why ar
   no longer kills the game.
 - **Backglasses**: Fixed lost animation settings, broken rename/activate/delete for Zen and subfolder tables and the
   ScreenRes writer. The Backglass Manager opens faster.
+- **PinVol**: Fixed volumes saved to or deleted from the wrong table, lost and reverted volume changes and "Apply
+  Defaults". Renamed tables keep their volume.
 - **VR Mode**: Fixed lost or stuck desktop launch scripts and ini files when toggling VR mode.
 - **Uploads**: Uploading and unpacking tables, media and other game assets shows the real progress.
 - **VPXZ**: Packages are written safely, install progress and errors are shown, backglass and ALT color can be
