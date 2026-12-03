@@ -63,21 +63,24 @@
                   <Separator layoutX="571.0" layoutY="10.0" orientation="VERTICAL" />
                   <ComboBox fx:id="sourceCombo" prefHeight="30.0" prefWidth="220.0" />
                   <Separator layoutX="264.0" layoutY="10.0" orientation="VERTICAL" />
-            <Button fx:id="installBtn" layoutX="511.0" layoutY="11.0" mnemonicParsing="false" onAction="#onInstall" text="%vpxz.vpxz.install_on_device" styleClass="sm-button, c-text-white">
+            <Button fx:id="installBtn" layoutX="511.0" layoutY="11.0" mnemonicParsing="false" onAction="#onInstall" styleClass="sm-button, sm-button-icon, c-text-white">
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload-circle" iconSize="18" />
                </graphic>
                <tooltip>
-                  <Tooltip text="%backups.backups.uploads_an_archive_bundle_so_it_can_be" />
+                  <Tooltip text="%vpxz.vpxz.install_on_device" />
                </tooltip>
             </Button>
-            <Button fx:id="deleteDeviceBtn" layoutX="877.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDeviceDelete" text="%vpxz.vpxz.delete_from_device" styleClass="sm-danger-button, c-text-danger">
+            <Button fx:id="deleteDeviceBtn" layoutX="877.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDeviceDelete" styleClass="sm-danger-button, sm-button-icon, c-text-danger">
                <graphic>
-                  <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                  <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2c-cellphone-remove" iconSize="18" />
                </graphic>
+               <tooltip>
+                  <Tooltip text="%vpxz.vpxz.delete_from_device" />
+               </tooltip>
             </Button>
             <Separator layoutX="500.0" layoutY="10.0" orientation="VERTICAL" />
-                  <Button fx:id="addVpxzButton" layoutX="298.0" layoutY="10.0" mnemonicParsing="false" onAction="#onVPXZUpload" text="%backups.backup_upload.upload" styleClass="sm-button, c-text-white">
+                  <Button fx:id="addVpxzButton" layoutX="298.0" layoutY="10.0" mnemonicParsing="false" onAction="#onVPXZUpload" styleClass="sm-button, sm-button-icon, c-text-white">
                       <graphic>
                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
                       </graphic>
@@ -85,7 +88,7 @@
                           <Tooltip text="%backups.backups.uploads_an_archive_bundle_so_it_can_be" />
                       </tooltip>
                   </Button>
-                  <Button fx:id="downloadBtn" layoutX="376.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDownload" text="%backups.backup_download.download" styleClass="sm-button, c-text-white">
+                  <Button fx:id="downloadBtn" layoutX="376.0" layoutY="10.0" mnemonicParsing="false" onAction="#onDownload" styleClass="sm-button, sm-button-icon, c-text-white">
                       <graphic>
                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-download" iconSize="18" />
                       </graphic>
@@ -94,13 +97,16 @@
                       </tooltip>
                   </Button>
                   <Separator layoutX="1022.0" layoutY="10.0" orientation="VERTICAL" />
-                  <Button fx:id="deleteBtn" layoutX="379.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDelete" text="%backups.backups.delete" styleClass="sm-danger-button, c-text-danger">
+                  <Button fx:id="deleteBtn" layoutX="379.0" layoutY="11.0" mnemonicParsing="false" onAction="#onVpxzDelete" styleClass="sm-danger-button, sm-button-icon, c-text-danger">
                       <graphic>
                           <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" />
                       </graphic>
+                      <tooltip>
+                          <Tooltip text="%backups.backups.delete" />
+                      </tooltip>
                   </Button>
                   <Separator fx:id="endSeparator" layoutX="806.0" layoutY="10.0" orientation="VERTICAL" />
-                  <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="sm-button, folder-component, c-text-white" text="%backups.backups.open">
+                  <Button fx:id="openFolderButton" mnemonicParsing="false" onAction="#onFolder" styleClass="sm-button, sm-button-icon, folder-component, c-text-white">
                       <graphic>
                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                       </graphic>

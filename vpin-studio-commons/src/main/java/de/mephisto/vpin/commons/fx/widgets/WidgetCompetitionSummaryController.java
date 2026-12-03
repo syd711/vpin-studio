@@ -252,15 +252,13 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
     }
 
     Image wheel = null;
-    if (scoreSummary != null && scoreSummary.getScores() != null && !scoreSummary.getScores().isEmpty()) {
-      FrontendMediaRepresentation frontendMedia = client.getFrontendService().getFrontendMedia(game.getId());
-      FrontendMediaItemRepresentation item = frontendMedia != null ? frontendMedia.getDefaultMediaItem(VPinScreen.Wheel) : null;
-      if (item != null) {
-        InputStream imageInput = competition.getType().equalsIgnoreCase(CompetitionType.MANIA.name()) ?
-            getWheelImage(client, game.getExtTableId()) : client.getWheelIcon(game.getId(), false);
-        if (imageInput != null) {
-          wheel = new Image(imageInput);
-        }
+    FrontendMediaRepresentation frontendMedia = client.getFrontendService().getFrontendMedia(game.getId());
+    FrontendMediaItemRepresentation item = frontendMedia != null ? frontendMedia.getDefaultMediaItem(VPinScreen.Wheel) : null;
+    if (item != null) {
+      boolean maniaWheel = CompetitionType.MANIA.name().equalsIgnoreCase(competition.getType()) && !StringUtils.isEmpty(game.getExtTableId());
+      InputStream imageInput = maniaWheel ? getWheelImage(client, game.getExtTableId()) : client.getWheelIcon(game.getId(), false);
+      if (imageInput != null) {
+        wheel = new Image(imageInput);
       }
     }
 
@@ -285,7 +283,8 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
     durationLabel.setText(Messages.get("widgets.widget_competition_summary.duration", DateUtil.formatDuration(competition.getStartDate(), competition.getEndDate())));
     tableNameLabel.setText(game.getGameDisplayName());
 
-    competitionWheelImage.setImage(new Image(ServerFX.class.getResourceAsStream("avatar-blank.png")));
+    //the wheel is independent of the scores, a new competition doesn't have any yet
+    competitionWheelImage.setImage(summary.wheel() != null ? summary.wheel() : new Image(ServerFX.class.getResourceAsStream("avatar-blank.png")));
 
     ScoreSummaryRepresentation latestCompetitionScore = summary.scores();
     LOG.info("Loaded score summary: {}", latestCompetitionScore);
@@ -298,10 +297,6 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
         ScoreRepresentation score = scores.get(index);
         names[index].setText(formatScoreText(score));
         scoreLabels[index].setText(score.getFormattedScore());
-      }
-
-      if (summary.wheel() != null) {
-        competitionWheelImage.setImage(summary.wheel());
       }
 
       if (competitionType.equals(CompetitionType.ISCORED)) {

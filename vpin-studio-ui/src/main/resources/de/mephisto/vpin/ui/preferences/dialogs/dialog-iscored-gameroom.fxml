@@ -8,6 +8,7 @@
 <?import javafx.scene.control.Spinner?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.FlowPane?>
@@ -86,7 +87,7 @@
                   </GridPane>
 
                   <!-- settings of the game room, read-only, configured in the iScored admin section -->
-                  <HBox fx:id="flagsBox" alignment="CENTER_LEFT" spacing="12.0" styleClass="sm-inset">
+                  <VBox fx:id="flagsBox" spacing="8.0" styleClass="sm-inset">
                      <children>
                         <Label minWidth="-Infinity" styleClass="sm-caption" text="%pref.iscored_gameroom.iscored_settings">
                            <graphic>
@@ -96,7 +97,7 @@
                               <Tooltip prefWidth="300.0" text="%pref.iscored_gameroom.these_are_read_only_values_and_can_only" wrapText="true" />
                            </tooltip>
                         </Label>
-                        <FlowPane hgap="6.0" vgap="6.0" HBox.hgrow="ALWAYS">
+                        <FlowPane hgap="6.0" prefWrapLength="940.0" vgap="6.0">
                            <children>
                               <Label fx:id="publicReadPill" styleClass="sm-pill, sm-pill-unknown" text="%pref.iscored_gameroom.flag_public_read" />
                               <Label fx:id="publicWritePill" styleClass="sm-pill, sm-pill-unknown" text="%pref.iscored_gameroom.flag_public_entries" />
@@ -111,7 +112,7 @@
                      <padding>
                         <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                      </padding>
-                  </HBox>
+                  </VBox>
 
                   <!-- required game room settings that are disabled -->
                   <HBox fx:id="errorBox" managed="false" spacing="12.0" styleClass="sm-alert" visible="false">
@@ -164,29 +165,36 @@
                            </children>
                         </VBox>
                         <Region minHeight="1.0" prefHeight="1.0" styleClass="sm-divider" />
+                        <VBox spacing="6.0">
+                           <children>
+                              <Label styleClass="sm-small" text="%pref.iscored_gameroom.sync_interval" />
+                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                 <children>
+                                    <Spinner fx:id="syncIntervalSpinner" disable="true" editable="true" prefWidth="100.0" />
+                                    <Label styleClass="sm-text" text="%pref.iscored_gameroom.sync_interval_unit" />
+                                 </children>
+                              </HBox>
+                              <Label styleClass="sm-small" text="%pref.iscored_gameroom.sync_interval_help" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <Region minHeight="1.0" prefHeight="1.0" styleClass="sm-divider" />
                         <HBox spacing="14.0">
                            <children>
-                              <VBox spacing="6.0">
-                                 <children>
-                                    <Label styleClass="sm-small" text="%pref.iscored_gameroom.sync_interval" />
-                                    <HBox alignment="CENTER_LEFT" spacing="8.0">
-                                       <children>
-                                          <Spinner fx:id="syncIntervalSpinner" disable="true" editable="true" prefWidth="100.0" />
-                                          <Label styleClass="sm-text" text="%pref.iscored_gameroom.sync_interval_unit" />
-                                       </children>
-                                    </HBox>
-                                 </children>
-                              </VBox>
-                              <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                              <VBox prefWidth="340.0" spacing="6.0" HBox.hgrow="ALWAYS">
                                  <children>
                                     <Label styleClass="sm-small" text="%pref.iscored_gameroom.table_badge" />
                                     <ComboBox fx:id="badgeCombo" maxWidth="1.7976931348623157E308" />
+                                    <Label styleClass="sm-small" text="%pref.iscored_gameroom.the_badge_will_be_added_to_the_wheel" wrapText="true" />
                                  </children>
                               </VBox>
+                              <!-- badge preview -->
+                              <StackPane maxHeight="100.0" maxWidth="100.0" minHeight="100.0" minWidth="100.0" prefHeight="100.0" prefWidth="100.0" styleClass="sm-inset">
+                                 <children>
+                                    <ImageView fx:id="badgePreview" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true" />
+                                 </children>
+                              </StackPane>
                            </children>
                         </HBox>
-                        <Label styleClass="sm-small" text="%pref.iscored_gameroom.sync_interval_help" wrapText="true" />
-                        <Label styleClass="sm-small" text="%pref.iscored_gameroom.the_badge_will_be_added_to_the_wheel" wrapText="true" />
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

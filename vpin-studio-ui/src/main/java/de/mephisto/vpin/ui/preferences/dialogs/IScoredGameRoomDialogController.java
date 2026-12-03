@@ -29,9 +29,12 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -72,6 +75,8 @@ public class IScoredGameRoomDialogController implements Initializable, DialogCon
   @FXML
   private ComboBox<String> badgeCombo;
 
+  @FXML
+  private ImageView badgePreview;
 
   @FXML
   private Label nameLabel;
@@ -236,6 +241,16 @@ public class IScoredGameRoomDialogController implements Initializable, DialogCon
       saveBtn.setDisable(true);
       summaryLabel.setText(Messages.get("pref.iscored_gameroom.load_failed"));
     }
+
+    // the error box changes the height of the content
+    Window window = urlField.getScene().getWindow();
+    if (window != null && window.isShowing()) {
+      Platform.runLater(window::sizeToScene);
+    }
+  }
+
+  private void refreshBadgePreview(@Nullable String badge) {
+    badgePreview.setImage(badge != null ? new Image(client.getCompetitionService().getCompetitionBadge(badge)) : null);
   }
 
   private void resetFlags() {
@@ -346,7 +361,7 @@ public class IScoredGameRoomDialogController implements Initializable, DialogCon
     ObservableList<String> imageList = FXCollections.observableList(badges);
     badgeCombo.setItems(imageList);
     badgeCombo.setCellFactory(c -> new CompetitionOfflineDialogController.CompetitionImageListCell(client));
-    badgeCombo.setButtonCell(new CompetitionOfflineDialogController.CompetitionImageListCell(client));
+    badgeCombo.valueProperty().addListener((observable, oldValue, newValue) -> refreshBadgePreview(newValue));
     badgeCombo.setDisable(true);
 
     urlField.textProperty().addListener(new ChangeListener<String>() {

@@ -310,14 +310,18 @@ public class HighscoreResolver implements InitializingBean {
       metadata.setModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(nvRam.lastModified()), ZoneId.systemDefault()));
 
       if (!RamOutputToScoreTextConverter.isSupportedRom(nvRamName)) {
-        String msg = "The NV ram file \"" + nvRamName + ".nv\" is currently not supported.";
-        SLOG.info(msg);
-        metadata.setStatus(ServerMessages.msg("highscore.status.nvram_unsupported", nvRamName));
+        setNvRamUnsupported(metadata, nvRamName);
         return null;
       }
       metadata.setType(HighscoreType.NVRam);
 
-      return RamOutputToScoreTextConverter.convertRamTextToMachineReadable(game, nvRam);
+      String raw = RamOutputToScoreTextConverter.convertRamTextToMachineReadable(game, nvRam);
+      //the ROM is known, but its NVRAM map may not contain any highscore entries
+      if (raw != null && StringUtils.isBlank(raw)) {
+        setNvRamUnsupported(metadata, nvRamName);
+        return null;
+      }
+      return raw;
     }
     catch (Exception e) {
       String msg = "Failed to parse highscore: " + e.getMessage();
@@ -326,6 +330,11 @@ public class HighscoreResolver implements InitializingBean {
       LOG.error(msg, e);
     }
     return null;
+  }
+
+  private void setNvRamUnsupported(@NonNull HighscoreMetadata metadata, @NonNull String nvRamName) {
+    SLOG.info("The NV ram file \"" + nvRamName + ".nv\" is currently not supported.");
+    metadata.setStatus(ServerMessages.msg("highscore.status.nvram_unsupported", nvRamName));
   }
 
   /**

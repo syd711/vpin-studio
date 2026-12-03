@@ -133,7 +133,7 @@
    <right>
       <BorderPane styleClass="accordion-container" BorderPane.alignment="CENTER">
          <BorderPane.margin>
-            <Insets />
+            <Insets left="14.0" />
          </BorderPane.margin>
          <center>
             <VBox BorderPane.alignment="CENTER">

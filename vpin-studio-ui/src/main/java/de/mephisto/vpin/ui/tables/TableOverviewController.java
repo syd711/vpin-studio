@@ -1589,7 +1589,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       List<BackupDescriptorRepresentation> backupsForGame = client.getBackupService().getBackups();
       Label label = new Label("-");
       for (BackupDescriptorRepresentation backup : backupsForGame) {
-        if (backup.getTableDetails().getGameFileName().equals(value.getGameFileName())) {
+        if (value.getGameFileName() != null && value.getGameFileName().equals(backup.getTableDetails().getGameFileName())) {
           model.backupDate = backup.getCreatedAt();
           label.setText(dateTimeFormat.format(LocalDateTime.ofInstant(backup.getCreatedAt(), ZoneId.systemDefault())));
           break;
