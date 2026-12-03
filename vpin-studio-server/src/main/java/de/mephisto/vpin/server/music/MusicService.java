@@ -89,7 +89,7 @@ public class MusicService {
     Path root = musicFolder.toPath();
     String currentFolderName = musicFolder.getName(); // e.g., "AMH"
     for (String asset : assetsStr.split("\\|")) {
-      if (StringUtils.isBlank(asset) || asset.contains("/.mp3") || asset.contains("/*.mp3")) {
+      if (isIgnoredAsset(asset)) {
         continue;
       }
 
@@ -148,7 +148,7 @@ public class MusicService {
     }
     List<String> missing = new ArrayList<>();
     for (String asset : assetsStr.split("\\|")) {
-        if (StringUtils.isEmpty(asset) || asset.contains("/.mp3") || asset.contains("/*.mp3")) {
+        if (isIgnoredAsset(asset)) {
             continue;
         }
 
@@ -164,6 +164,14 @@ public class MusicService {
         }
     }
     return missing;
+  }
+
+  /**
+   * Skips patterns that can not be music files. Names with a colon are script texts (e.g. "Setting BG Music:*.mp3"),
+   * the FilenameUtils throw an exception for them on Windows.
+   */
+  private static boolean isIgnoredAsset(String asset) {
+    return StringUtils.isBlank(asset) || asset.contains(":") || asset.contains("/.mp3") || asset.contains("/*.mp3");
   }
 
   private boolean assetExists(File musicFolder, String asset) {

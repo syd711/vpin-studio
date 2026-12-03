@@ -7,11 +7,12 @@ import java.util.ArrayList;
 public class ProcessInputStream extends InputStream {
 
   private InputStream in;
-  private int length, sumRead;
+  private final long length;
+  private long sumRead;
   private java.util.List<FileUploadProgressListener> listeners;
-  private double percent;
+  private double percent = 0;
 
-  public ProcessInputStream(InputStream inputStream, int length) throws IOException {
+  public ProcessInputStream(InputStream inputStream, long length) throws IOException {
     this.in = inputStream;
     listeners = new ArrayList<>();
     sumRead = 0;
@@ -56,11 +57,16 @@ public class ProcessInputStream extends InputStream {
   }
 
   private void evaluatePercent(long readCount) {
-    if (readCount != -1) {
-      sumRead += readCount;
-      percent = sumRead * 1.0 / length;
+    if (readCount <= 0) {
+      return;
     }
-    notifyListener();
+    sumRead += readCount;
+    double value = (double) sumRead / length;
+    // large files are read in many small chunks, do not flood the UI with events
+    if (value - percent >= 0.002 || sumRead == length) {
+      percent = value;
+      notifyListener();
+    }
   }
 
   private void notifyListener() {

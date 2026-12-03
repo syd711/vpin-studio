@@ -29,10 +29,7 @@ public class PupPackUploadProgressModel extends UploadProgressModel {
   @Override
   public void processNext(ProgressResultModel progressResultModel, File next) {
     try {
-      UploadDescriptor result = Studio.client.getPupPackService().uploadPupPack(next, percent ->
-          Platform.runLater(() -> {
-            progressResultModel.setProgress(percent);
-          }));
+      UploadDescriptor result = Studio.client.getPupPackService().uploadPupPack(next, createInstallListener(progressResultModel, next));
       if (!StringUtils.isEmpty(result.getError())) {
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());

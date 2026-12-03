@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.util;
 
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.util.FileUtils;
+import de.mephisto.vpin.restclient.util.InstallProgressListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,6 +54,24 @@ abstract public class UploadProgressModel extends ProgressModel<File> {
   @Override
   public boolean hasNext() {
     return iterator.hasNext();
+  }
+
+  /**
+   * Shows the progress of the upload, followed by the progress of the server unpacking the file.
+   */
+  protected InstallProgressListener createInstallListener(ProgressResultModel progressResultModel, File file) {
+    return new InstallProgressListener() {
+      @Override
+      public void process(double percent) {
+        progressResultModel.setProgress(percent);
+      }
+
+      @Override
+      public void installing(double percent) {
+        progressResultModel.setStatusMessage(Messages.get("dialog.unpacking_please_wait", file.getName()));
+        progressResultModel.setProgress(percent);
+      }
+    };
   }
 
   @Override

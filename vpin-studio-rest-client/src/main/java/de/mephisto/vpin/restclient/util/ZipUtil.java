@@ -33,6 +33,7 @@ public class ZipUtil {
 
   public static boolean unzip(@NonNull File archiveFile, @NonNull File targetFolder, boolean log, @Nullable String archiveFolder, @NonNull List<String> suffixAllowList, @Nullable UnzipChangeListener listener) {
     try {
+      UnpackProgress progress = UnpackProgress.of(archiveFile);
       byte[] buffer = new byte[1024];
       FileInputStream fileInputStream = new FileInputStream(archiveFile);
       ZipInputStream zis = new ZipInputStream(fileInputStream);
@@ -87,6 +88,7 @@ public class ZipUtil {
             int len;
             while ((len = zis.read(buffer)) > 0) {
               fos.write(buffer, 0, len);
+              progress.add(len);
             }
             fos.close();
             LOG.info("Unpacked {}", targetFile.getAbsolutePath());
@@ -115,6 +117,7 @@ public class ZipUtil {
     boolean written = false;
     File destinationDir = targetFile.getParentFile();
     try {
+      UnpackProgress progress = UnpackProgress.of(archiveFile);
       byte[] buffer = new byte[1024];
       FileInputStream fileInputStream = new FileInputStream(archiveFile);
       ZipInputStream zis = new ZipInputStream(fileInputStream);
@@ -136,6 +139,7 @@ public class ZipUtil {
             int len;
             while ((len = zis.read(buffer)) > 0) {
               fos.write(buffer, 0, len);
+              progress.add(len);
             }
             fos.close();
             written = true;

@@ -34,6 +34,7 @@ public class FrontendMediaUploadProgressModel extends ProgressModel<File> {
   private final VPinScreen screen;
   private final boolean append;
   private final List<File> files;
+  private int index = 0;
 
   public FrontendMediaUploadProgressModel(GameRepresentation game, String title, List<File> files, VPinScreen screen, boolean append, VPinScreen loadingScreenId) {
     this(game.getId(), false, title, files, screen, append, loadingScreenId);
@@ -82,8 +83,9 @@ public class FrontendMediaUploadProgressModel extends ProgressModel<File> {
 
   @Override
   public void processNext(ProgressResultModel progressResultModel, File next) {
+    final int fileIndex = index++;
     try {
-      JobDescriptor result = client.getGameMediaService().uploadMedia(next, id, playlistMode, screen, append, loadingScreenId, percent -> progressResultModel.setProgress(percent));
+      JobDescriptor result = client.getGameMediaService().uploadMedia(next, id, playlistMode, screen, append, loadingScreenId, percent -> progressResultModel.setProgress((fileIndex + percent) / files.size()));
       if (!StringUtils.isEmpty(result.getError())) {
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());

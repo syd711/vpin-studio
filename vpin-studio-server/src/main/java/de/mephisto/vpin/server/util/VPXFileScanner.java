@@ -55,6 +55,8 @@ public class VPXFileScanner {
 
   private static final Pattern HS_FILENAME_PATTERN = Pattern.compile(".*HSFileName.*=.*\".*\".*");
   private static final Pattern TXT_FILENAME_PATTERN = Pattern.compile(".*\".*\\.txt\".*");
+  // Matches a Debug.Print statement up to the next statement separator
+  private static final Pattern DEBUG_PRINT_PATTERN = Pattern.compile("\\bDebug\\.Print\\b(?:\"[^\"]*\"|[^\":]++)*+", Pattern.CASE_INSENSITIVE);
   // Matches a VBScript string-concat expression: sequence of quoted strings and identifiers joined by & or +
   // e.g. "MFDOOM\Attract" & i & ".mp3"  or  "Jingel1" + ".mp3"  or  "intro.mp3"
   private static final Pattern MP3_EXPRESSION_PATTERN = Pattern.compile(
@@ -270,6 +272,8 @@ public class VPXFileScanner {
     if (Strings.CI.contains(line, "PuPlayer")) {
       return;
     }
+    // log output is not a music reference
+    line = DEBUG_PRINT_PATTERN.matcher(line).replaceAll("");
     Matcher matcher = MP3_EXPRESSION_PATTERN.matcher(line);
     while (matcher.find()) {
       String expr = matcher.group();
@@ -277,7 +281,8 @@ public class VPXFileScanner {
         continue;
       }
       String filename = buildMusicWildcard(expr);
-      if (filename != null) {
+      // a colon is not allowed in file names, the expression is a text or an absolute path
+      if (filename != null && !filename.contains(":")) {
         if (filename.equalsIgnoreCase(".mp3")
             || filename.equalsIgnoreCase("*.mp3")
             || filename.equalsIgnoreCase(".wav")

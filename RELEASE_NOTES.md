@@ -64,6 +64,7 @@ answer questions about your cabinet, e.g. "Which tables have no ROM?" or "Why ar
 - **Backglasses**: Fixed lost animation settings, broken rename/activate/delete for Zen and subfolder tables and the
   ScreenRes writer. The Backglass Manager opens faster.
 - **VR Mode**: Fixed lost or stuck desktop launch scripts and ini files when toggling VR mode.
+- **Uploads**: Uploading and unpacking tables, media and other game assets shows the real progress.
 - **VPXZ**: Packages are written safely, install progress and errors are shown, backglass and ALT color can be
   included. Removed the HTTP source.
 - **Competitions**: Highscore resets of WOVP and VPin Mania competitions are applied only once.

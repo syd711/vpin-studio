@@ -179,7 +179,27 @@ public class MusicServiceTest {
     assertEquals(1, result.size());
   }
 
+  /**
+   * Batman 66 logs "Setting BG Music:" & TmpStr & ".mp3", which let the backup of the table fail on Windows.
+   */
+  @Test
+  void getMp3Files_skipsAssetsWithColon(@TempDir Path tempDir) throws IOException {
+    File mp3 = Files.createFile(tempDir.resolve("m_end.mp3")).toFile();
+    when(folderLookupService.getGameMusicFolder(game)).thenReturn(tempDir.toFile());
+    game.setAssets("Setting BG Music:*.mp3|m_end.mp3");
+
+    assertEquals(List.of(mp3), musicService.getMp3Files(game));
+  }
+
   // ---- getMissingMp3Files ----
+
+  @Test
+  void getMissingMp3Files_skipsAssetsWithColon(@TempDir Path tempDir) {
+    when(folderLookupService.getGameMusicFolder(game)).thenReturn(tempDir.toFile());
+    game.setAssets("Setting BG Music:*.mp3");
+
+    assertTrue(musicService.getMissingMp3Files(game).isEmpty());
+  }
 
   @Test
   void getMissingMp3Files_returnsEmpty_whenMusicFolderIsNull() {

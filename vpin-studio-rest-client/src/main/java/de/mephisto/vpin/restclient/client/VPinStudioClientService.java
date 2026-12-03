@@ -4,7 +4,9 @@ import de.mephisto.vpin.restclient.RestClient;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.util.FileUploadProgressListener;
+import de.mephisto.vpin.restclient.util.InstallProgressListener;
 import de.mephisto.vpin.restclient.util.ProgressableFileSystemResource;
+import de.mephisto.vpin.restclient.util.UnpackProgressPoller;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -41,6 +43,11 @@ public class VPinStudioClientService {
     String boundary = Long.toHexString(System.currentTimeMillis());
     headers.set("Content-Type", "multipart/form-data; boundary=" + boundary);
     ProgressableFileSystemResource rsr = new ProgressableFileSystemResource(file, listener);
+    if (listener instanceof InstallProgressListener installProgressListener) {
+      UnpackProgressPoller poller = new UnpackProgressPoller(getRestClient().getBaseUrl(), installProgressListener);
+      headers.set(UnpackProgressPoller.HEADER, poller.getId());
+      rsr.setUnpackProgressPoller(poller);
+    }
 
     map.add("file", rsr);
     map.add("objectId", objectId);

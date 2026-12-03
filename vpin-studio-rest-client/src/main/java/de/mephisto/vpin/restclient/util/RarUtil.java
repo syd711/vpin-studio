@@ -91,7 +91,7 @@ public class RarUtil {
 
             RandomAccessFile rafOut = new RandomAccessFile(targetFile, "rw");
             RandomAccessFileOutStream fos = new RandomAccessFileOutStream(rafOut);
-            ExtractOperationResult result = item.extractSlow(fos);
+            ExtractOperationResult result = item.extractSlow(UnpackProgress.of(archiveFile).wrap(fos));
 
             LOG.info("Unrar \"" + targetFile.getAbsolutePath() + "\": " + result.name());
             fos.close();
@@ -131,28 +131,16 @@ public class RarUtil {
       RandomAccessFile randomAccessFile = new RandomAccessFile(archiveFile, "r");
       RandomAccessFileInStream randomAccessFileStream = new RandomAccessFileInStream(randomAccessFile);
       IInArchive inArchive = SevenZip.openInArchive(null, randomAccessFileStream);
-      int total = inArchive.getNumberOfItems();
-      int index = 0;
 
       //first a cheap metadata-only pass to work out which entries to extract and where they go,
-      //so cancellation and progress reporting stay fast even on huge archives
+      //the files are reported to the listener when they are actually extracted
       Map<Integer, File> targetsByIndex = new LinkedHashMap<>();
-      boolean cancelled = false;
 
       for (ISimpleInArchiveItem item : inArchive.getSimpleInterface().getArchiveItems()) {
         if (item.isFolder()) {
           //ignore
         }
         else {
-          if (listener != null) {
-            boolean continueOp = listener.unzipping(item.getPath(), index, total);
-            if (!continueOp) {
-              cancelled = true;
-              break;
-            }
-          }
-          index++;
-
           String entryName = item.getPath().replaceAll("\\\\", "/");
           String suffix = FilenameUtils.getExtension(entryName);
 
@@ -194,9 +182,9 @@ public class RarUtil {
       //extract every matching entry in a single sequential pass through the archive stream instead of calling
       //extractSlow() once per file: for a solid archive, extractSlow() re-decodes the preceding data from the
       //start of the solid block on every call, which turns extraction of many files into a near-quadratic operation
-      if (!cancelled && !targetsByIndex.isEmpty()) {
+      if (!targetsByIndex.isEmpty()) {
         int[] indices = targetsByIndex.keySet().stream().mapToInt(Integer::intValue).sorted().toArray();
-        inArchive.extract(indices, false, new BulkExtractCallback(targetsByIndex));
+        inArchive.extract(indices, false, new BulkExtractCallback(targetsByIndex, listener, UnpackProgress.of(archiveFile)));
       }
 
       inArchive.close();
@@ -220,12 +208,19 @@ public class RarUtil {
    */
   private static class BulkExtractCallback implements IArchiveExtractCallback {
     private final Map<Integer, File> targetsByIndex;
+    @Nullable
+    private final UnzipChangeListener listener;
+    private final UnpackProgress progress;
+    private int fileIndex = 0;
+    private boolean cancelled = false;
     private File currentTarget;
     private RandomAccessFile currentRandomAccessFile;
     private RandomAccessFileOutStream currentOutStream;
 
-    private BulkExtractCallback(Map<Integer, File> targetsByIndex) {
+    private BulkExtractCallback(Map<Integer, File> targetsByIndex, @Nullable UnzipChangeListener listener, UnpackProgress progress) {
       this.targetsByIndex = targetsByIndex;
+      this.listener = listener;
+      this.progress = progress;
     }
 
     @Override
@@ -234,10 +229,16 @@ public class RarUtil {
       if (currentTarget == null || extractAskMode != ExtractAskMode.EXTRACT) {
         return null;
       }
+      if (!cancelled && listener != null) {
+        cancelled = !listener.unzipping(currentTarget.getName(), fileIndex++, targetsByIndex.size());
+      }
+      if (cancelled) {
+        return null;
+      }
       try {
         currentRandomAccessFile = new RandomAccessFile(currentTarget, "rw");
         currentOutStream = new RandomAccessFileOutStream(currentRandomAccessFile);
-        return currentOutStream;
+        return progress.wrap(currentOutStream);
       }
       catch (IOException e) {
         throw new SevenZipException("Failed to open unrar target file " + currentTarget.getAbsolutePath(), e);
@@ -269,7 +270,7 @@ public class RarUtil {
 
     @Override
     public void setTotal(long total) {
-      //no-op, only per-file progress is reported via UnzipChangeListener during the metadata pass
+      //no-op, the written bytes are counted by UnpackProgress
     }
 
     @Override

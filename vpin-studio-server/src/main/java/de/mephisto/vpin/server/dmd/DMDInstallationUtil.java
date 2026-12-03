@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.dmd;
 
 import de.mephisto.vpin.restclient.util.ZipUtil;
+import de.mephisto.vpin.restclient.util.UnpackProgress;
 import net.sf.sevenzipjbinding.ExtractOperationResult;
 import net.sf.sevenzipjbinding.IInArchive;
 import net.sf.sevenzipjbinding.SevenZip;
@@ -50,7 +51,7 @@ public class DMDInstallationUtil {
         File targetFile = new File(dmdFolder, name);
         RandomAccessFile rafOut = new RandomAccessFile(targetFile, "rw");
         RandomAccessFileOutStream fos = new RandomAccessFileOutStream(rafOut);
-        ExtractOperationResult result = item.extractSlow(fos);
+        ExtractOperationResult result = item.extractSlow(UnpackProgress.of(archiveFile).wrap(fos));
         LOG.info("Unrar \"{}\":{}", targetFile.getAbsolutePath(), result.name());
         fos.close();
         rafOut.close();

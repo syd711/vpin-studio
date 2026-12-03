@@ -30,7 +30,7 @@ public class DirectB2SUploadProgressModel extends UploadProgressModel {
   @Override
   public void processNext(ProgressResultModel progressResultModel, File next) {
     try {
-      UploadDescriptor result = Studio.client.getBackglassServiceClient().uploadDirectB2SFile(next, gameId, append, percent -> progressResultModel.setProgress(percent));
+      UploadDescriptor result = Studio.client.getBackglassServiceClient().uploadDirectB2SFile(next, gameId, append, createInstallListener(progressResultModel, next));
       if (StringUtils.isNotEmpty(result.getError())) {
         progressResultModel.addError();
 

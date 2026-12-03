@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.puppack;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.Job;
 import de.mephisto.vpin.restclient.util.PackageUtil;
+import de.mephisto.vpin.restclient.util.UnpackProgress;
 import de.mephisto.vpin.restclient.util.UnzipChangeListener;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -47,22 +48,23 @@ public class PupPackInstallerJob implements Job {
   public void execute(JobDescriptor result) {
     File pupFolder = new File(pupVideosFolder, rom);
     LOG.info("Starting PUP pack installation of '{}' to '{}', using archive root folder + '{}' and ROM '{}'", pupTmpArchive.getAbsolutePath(), pupFolder.getAbsolutePath(), pupPackFolderInArchive, rom);
-    PackageUtil.unpackTargetFolder(pupTmpArchive, pupFolder, pupPackFolderInArchive, Collections.emptyList(), new UnzipChangeListener() {
-      @Override
-      public boolean unzipping(String name, int index, int total) {
-        double progress = (double) (100 * index / total) / 100;
-        result.setProgress(progress);
-        result.setStatus(ServerMessages.get("puppack.install.status", locale, index, total));
+    // the job counts as finished with 1, so this value is set at the end
+    try (UnpackProgress ignored = UnpackProgress.start(percent -> result.setProgress(Math.min(percent, 0.99)))) {
+      PackageUtil.unpackTargetFolder(pupTmpArchive, pupFolder, pupPackFolderInArchive, Collections.emptyList(), new UnzipChangeListener() {
+        @Override
+        public boolean unzipping(String name, int index, int total) {
+          result.setStatus(ServerMessages.get("puppack.install.status", locale, index, total));
 
-        boolean cancelled = result.isCancelled();
-        return !cancelled;
-      }
+          boolean cancelled = result.isCancelled();
+          return !cancelled;
+        }
 
-      @Override
-      public void onError(String error) {
-        result.setError(error);
-      }
-    });
+        @Override
+        public void onError(String error) {
+          result.setError(error);
+        }
+      });
+    }
 
     if (!result.isCancelled()) {
       result.setProgress(1);

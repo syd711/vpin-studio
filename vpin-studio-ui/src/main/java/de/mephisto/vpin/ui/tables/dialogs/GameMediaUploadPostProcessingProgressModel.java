@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.tables.dialogs;
 
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
+import de.mephisto.vpin.restclient.util.InstallProgressListener;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.ProgressModel;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
@@ -54,7 +55,17 @@ public class GameMediaUploadPostProcessingProgressModel extends ProgressModel<Up
   @Override
   public void processNext(ProgressResultModel progressResultModel, UploadDescriptor descriptor) {
     try {
-      UploadDescriptor result = Studio.client.getGameService().proccessTableUpload(uploadDescriptor);
+      UploadDescriptor result = Studio.client.getGameService().proccessTableUpload(uploadDescriptor, new InstallProgressListener() {
+        @Override
+        public void process(double percent) {
+          //the file has already been uploaded
+        }
+
+        @Override
+        public void installing(double percent) {
+          progressResultModel.setProgress(percent);
+        }
+      });
       progressResultModel.getResults().add(result);
     }
     catch (Exception e) {

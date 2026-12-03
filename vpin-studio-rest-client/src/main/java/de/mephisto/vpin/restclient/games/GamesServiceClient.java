@@ -19,6 +19,8 @@ import de.mephisto.vpin.restclient.highscores.ScoreSummaryRepresentation;
 import de.mephisto.vpin.restclient.highscores.logging.HighscoreEventLog;
 import de.mephisto.vpin.restclient.system.FileInfo;
 import de.mephisto.vpin.restclient.util.FileUploadProgressListener;
+import de.mephisto.vpin.restclient.util.InstallProgressListener;
+import de.mephisto.vpin.restclient.util.UnpackProgressPoller;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -26,7 +28,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -132,9 +136,13 @@ public class GamesServiceClient extends VPinStudioClientService {
     }
   }
 
-  public UploadDescriptor proccessTableUpload(UploadDescriptor uploadDescriptor) throws Exception {
-    try {
-      return getRestClient().post(API + "games/process", uploadDescriptor, UploadDescriptor.class);
+  public UploadDescriptor proccessTableUpload(UploadDescriptor uploadDescriptor, InstallProgressListener listener) throws Exception {
+    try (UnpackProgressPoller poller = new UnpackProgressPoller(getRestClient().getBaseUrl(), listener)) {
+      HttpHeaders headers = new HttpHeaders();
+      headers.setContentType(MediaType.APPLICATION_JSON);
+      headers.set(UnpackProgressPoller.HEADER, poller.getId());
+      poller.start();
+      return getRestClient().exchange(API + "games/process", HttpMethod.POST, new HttpEntity<>(uploadDescriptor, headers), UploadDescriptor.class);
     }
     catch (Exception e) {
       LOG.error("Failed to process table: " + e.getMessage(), e);

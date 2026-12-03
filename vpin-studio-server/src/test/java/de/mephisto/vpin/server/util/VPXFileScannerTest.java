@@ -14,6 +14,7 @@ import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -161,6 +162,21 @@ public class VPXFileScannerTest {
       assertEquals(expected, result.getRom(), "RomSet " + romSet);
       assertEquals(expected, result.getGameName(), "RomSet " + romSet);
     }
+  }
+
+  @Test
+  public void testMusicIgnoresLogOutput() throws IOException {
+    String script = """
+        debug.print "Setting BG Music:" & TmpStr & ".mp3"
+        Debug.Print "now playing " & song & ".mp3"
+        Debug.Print "start: intro" : PlayMusic "intro.mp3"
+        MsgBox "Missing file: " & song & ".mp3"
+        PlayMusic "m_end.mp3"
+        """;
+
+    ScanResult result = new ScanResult();
+    VPXFileScanner.scanLines(new File("test.vpx"), scripts, result, script);
+    assertEquals(List.of("intro.mp3", "m_end.mp3"), result.getAssets());
   }
 
   @Test

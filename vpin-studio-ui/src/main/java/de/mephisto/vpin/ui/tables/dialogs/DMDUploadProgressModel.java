@@ -32,8 +32,7 @@ public class DMDUploadProgressModel extends UploadProgressModel {
   @Override
   public void processNext(ProgressResultModel progressResultModel, File next) {
     try {
-      UploadDescriptor result = Studio.client.getDmdService().uploadDMDPackage(next, game.getId(), percent ->
-        progressResultModel.setProgress(percent));
+      UploadDescriptor result = Studio.client.getDmdService().uploadDMDPackage(next, game.getId(), createInstallListener(progressResultModel, next));
       if (!StringUtils.isEmpty(result.getError())) {
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());

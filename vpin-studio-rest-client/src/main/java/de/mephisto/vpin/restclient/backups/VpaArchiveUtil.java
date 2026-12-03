@@ -14,6 +14,7 @@ import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.model.FileHeader;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
+import de.mephisto.vpin.restclient.util.UnpackProgress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -215,6 +216,7 @@ public class VpaArchiveUtil {
               }
             }
             zipFile.extractFile(fileHeader, target.getParentFile().getAbsolutePath(), target.getName());
+            UnpackProgress.of(archiveFile).add(target.length());
             LOG.info("Encrypted unzipped \"{}\": {}", target.getAbsolutePath(), itempath);
           }
         }
@@ -260,6 +262,7 @@ public class VpaArchiveUtil {
       }
 
       zipFile.extractFile(fileHeader, targetFile.getParentFile().getAbsolutePath(), targetFile.getName());
+      UnpackProgress.of(archiveFile).add(targetFile.length());
       if (targetFile.exists()) {
         LOG.info("Written temporary vpa archive file {} / {}", targetFile.getAbsolutePath(), de.mephisto.vpin.restclient.util.FileUtils.readableFileSize(targetFile.length()));
         return true;

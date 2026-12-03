@@ -3,7 +3,6 @@ package de.mephisto.vpin.ui.tables.dialogs;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.ui.util.UploadProgressModel;
-import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,12 +23,7 @@ public class MusicUploadProgressModel extends UploadProgressModel {
   @Override
   public void processNext(ProgressResultModel progressResultModel, File next) {
     try {
-      Studio.client.getVpxService().uploadMusic(next, emulatorId, gameId, percent -> {
-        Platform.runLater(() -> {
-              progressResultModel.setProgress(percent);
-            }
-        );
-      });
+      Studio.client.getVpxService().uploadMusic(next, emulatorId, gameId, createInstallListener(progressResultModel, next));
     }
     catch (Exception e) {
       LOG.error("Music upload failed: " + e.getMessage(), e);
