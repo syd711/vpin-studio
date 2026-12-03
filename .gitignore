@@ -76,6 +76,8 @@ hs_err_pid*
 /resources/flags/
 /resources/maps/
 /resources/maps/**
+/resources/pinread/*
+!/resources/pinread/pinread.zip
 /resources/achievements/
 resources/media-raw/
 resources/media-cropped/

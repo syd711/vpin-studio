@@ -19,6 +19,7 @@ public class ServerUpdatePreProcessingTest {
       "scoringdb.json, false",
       "maps/main.zip, false",
       "superhac/roms.json, false",
+      "pinread/pinread.zip, false",
       "mame-gamelist.txt, false",
       "competition-badges/medal.png, false",
       "maintenance.mp4, false",

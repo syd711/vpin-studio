@@ -20,6 +20,7 @@ import net.nvrams.mapping.NVRamParser;
 import net.nvrams.mapping.NVRamScore;
 import net.nvrams.mapping.map.NVRamMapParser;
 import net.nvrams.mapping.pinemhi.PinemhiRamParser;
+import net.nvrams.mapping.spike.SpikeParser;
 import net.nvrams.mapping.superhac.NVRamSuperhacParser;
 
 /**
@@ -49,6 +50,19 @@ public class NvRamParsingWithParser implements NvRamOutputToRaw, ScoreListAdapte
   public static NvRamParsingWithParser createNvramMapParser(ScoringDB scoringDB) throws IOException {
     NVRamParser mapParser = new NVRamMapParser(SystemInfo.RESOURCES + "maps/");
     return new NvRamParsingWithParser(mapParser);
+  }
+
+  /**
+   * Additional maps for ROMs that are not part of Tom's logic maps.
+   * They must not be merged into the "maps" folder, which is replaced on updates and used by the achievements.
+   */
+  public static NvRamParsingWithParser createPinReadMapParser() throws IOException {
+    NVRamParser mapParser = new NVRamMapParser(SystemInfo.RESOURCES + "pinread/");
+    return new NvRamParsingWithParser(mapParser);
+  }
+
+  public static NvRamParsingWithParser createSpikeParser() throws IOException {
+    return new NvRamParsingWithParser(new SpikeParser());
   }
 
   NvRamParsingWithParser(NVRamParser parser) throws IOException {
