@@ -41,6 +41,14 @@ public interface ComponentFacade {
 
   List<String> getRootFolderInArchiveIndicators();
 
+  /**
+   * The folder the artifact is extracted to, for components with platform specific subfolders.
+   */
+  @NonNull
+  default File getExtractionFolder(@NonNull File targetFolder, @NonNull String artifactName) {
+    return targetFolder;
+  }
+
   default boolean isInstalled() {
     return getModificationDate() != null;
   }

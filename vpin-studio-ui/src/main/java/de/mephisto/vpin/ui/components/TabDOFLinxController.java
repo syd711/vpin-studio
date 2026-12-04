@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.components;
 
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.components.ComponentSummary;
 import de.mephisto.vpin.restclient.components.ComponentSummaryEntry;
@@ -8,7 +9,6 @@ import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
-import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
@@ -44,19 +44,22 @@ public class TabDOFLinxController extends AbstractComponentTab implements Initia
   @FXML
   private void onRestart() {
     restartBtn.setDisable(true);
-    Platform.runLater(() -> {
-      stopBtn.setDisable(!client.getDofLinxService().restart());
-      stopBtn.setDisable(false);
-      restartBtn.setDisable(false);
-      onReload();
-    });
+    stopBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getDofLinxService().restart())
+        .onErrorSupply(e -> false)
+        .thenAcceptLater(started -> {
+          onReload();
+          // the process may not be listed yet
+          stopBtn.setDisable(!started);
+        });
   }
 
   @FXML
   private void onStop() {
-    stopBtn.setDisable(!client.getDofLinxService().kill());
     stopBtn.setDisable(true);
-    onReload();
+    JFXFuture.supplyAsync(() -> client.getDofLinxService().kill())
+        .onErrorSupply(e -> false)
+        .thenAcceptLater(stopped -> onReload());
   }
 
   @FXML
@@ -65,14 +68,21 @@ public class TabDOFLinxController extends AbstractComponentTab implements Initia
     if (running) {
       Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.doflink_running"), Messages.get("dialog.doflinx_is_currently_running"),
           Messages.get("dialog.shutdown_doflink_and_edit_doflinx_ini_file"), Messages.get("dialog.shutdown_and_edit"));
-      if (!result.isPresent() || !result.get().equals(ButtonType.OK)) {
-        client.getDofLinxService().kill();
+      if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+        iniBtn.setDisable(true);
+        JFXFuture.supplyAsync(() -> client.getDofLinxService().kill())
+            .onErrorSupply(e -> false)
+            .thenAcceptLater(stopped -> {
+              onReload();
+              openIniEditor();
+            });
       }
-      else {
-        return;
-      }
+      return;
     }
+    openIniEditor();
+  }
 
+  private void openIniEditor() {
     String installFolder = component.getTargetFolder();
     if (!StringUtils.isEmpty(installFolder)) {
       File folder = new File(installFolder);

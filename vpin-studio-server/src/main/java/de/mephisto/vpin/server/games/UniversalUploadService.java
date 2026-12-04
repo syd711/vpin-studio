@@ -432,7 +432,7 @@ public class UniversalUploadService {
       gameAssetFile = game.getVRIniFile();
     }
 
-    if (UploadType.uploadAndAppend.equals(uploadType)) {
+    if (gameAssetFile != null && UploadType.uploadAndAppend.equals(uploadType)) {
       gameAssetFile = isBackglass ? BackglassNamingHelper.uniqueBackglassFile(gameAssetFile) : FileUtils.uniqueFile(gameAssetFile);
       LOG.info("Creating unique game asset file {}", gameAssetFile.getAbsolutePath());
     }

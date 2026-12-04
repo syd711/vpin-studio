@@ -9,8 +9,8 @@ import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.restclient.util.DateUtil;
 import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
-import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,7 +63,7 @@ public class DOFService implements InitializingBean {
   }
 
   public JobDescriptor asyncSync() {
-    DOFSynchronizationJob job = new DOFSynchronizationJob(getSettings(), SystemService.RESOURCES);
+    DOFSynchronizationJob job = new DOFSynchronizationJob(getSettings());
     JobDescriptor jobDescriptor = new JobDescriptor(JobType.DOF_SYNC);
     jobDescriptor.setTitle(ServerMessages.get("dof.sync.title", resolveLocale()));
     jobDescriptor.setJob(job);
@@ -75,7 +75,7 @@ public class DOFService implements InitializingBean {
 
   public JobDescriptor sync(boolean wait) {
     if (wait) {
-      DOFSynchronizationJob job = new DOFSynchronizationJob(getSettings(), SystemService.RESOURCES);
+      DOFSynchronizationJob job = new DOFSynchronizationJob(getSettings());
       JobDescriptor result = new JobDescriptor();
       result.setTitle(ServerMessages.get("dof.sync.title", resolveLocale()));
       result.setJob(job);
@@ -93,18 +93,14 @@ public class DOFService implements InitializingBean {
     return new File(settings.getInstallationPath(), "config").exists();
   }
 
-  private boolean doSync(String installationPath, int interval) {
-    File configFolder = new File(installationPath, "Config");
-    File mappingsFile = new File(configFolder, "tablemappings.xml");
-
-    if (mappingsFile.exists()) {
-      LocalTime time = LocalDateTime.ofInstant(Instant.ofEpochMilli(mappingsFile.lastModified()), ZoneId.systemDefault()).toLocalTime();
-      LocalTime plus = time.plusHours(interval * 24L);
-      if (plus.isBefore(LocalTime.now())) {
-        return true;
-      }
+  /**
+   * The config is due if it has never been synchronized or if the last synchronization is older than the interval.
+   */
+  static boolean isSyncDue(@NonNull File mappingsFile, int intervalDays, @NonNull Instant now) {
+    if (!mappingsFile.exists()) {
+      return true;
     }
-    return false;
+    return Instant.ofEpochMilli(mappingsFile.lastModified()).plus(Duration.ofDays(intervalDays)).isBefore(now);
   }
 
   @Nullable
@@ -118,12 +114,25 @@ public class DOFService implements InitializingBean {
   }
 
   public boolean isValid() {
-    return getInstallationFolder() != null && getInstallationFolder().exists() && new File(getInstallationFolder(), "DirectOutputComObject.dll").exists();
+    File folder = getInstallationFolder();
+    return folder != null && (hasBinaries(folder) || isMultiPlatformInstallation(folder));
+  }
+
+  /**
+   * The MSI installer puts the DLLs into the subfolders "x64" and "x86", the ZIP releases have them in the root folder.
+   */
+  public static boolean isMultiPlatformInstallation(@NonNull File installationFolder) {
+    return !hasBinaries(installationFolder)
+        && (hasBinaries(new File(installationFolder, "x64")) || hasBinaries(new File(installationFolder, "x86")));
+  }
+
+  private static boolean hasBinaries(@NonNull File folder) {
+    return new File(folder, "DirectOutputComObject.dll").exists();
   }
 
   public ComponentSummary getComponentSummary() {
     ComponentSummary summary = new ComponentSummary();
-    summary.setType(ComponentType.doflinx);
+    summary.setType(ComponentType.dof);
 
     if (isValid()) {
       File tableMappingsfile = new File(getInstallationFolder(), "Config/tablemappings.xml");
@@ -156,7 +165,7 @@ public class DOFService implements InitializingBean {
         if (interval > 0 && !StringUtils.isEmpty(key)) {
           boolean doSync = false;
           if (isValidInstallation(settings)) {
-            doSync = doSync(settings.getInstallationPath(), interval);
+            doSync = isSyncDue(new File(settings.getInstallationPath(), "Config/tablemappings.xml"), interval, Instant.now());
           }
           else {
             LOG.info("Skipped DOF sync, because the config is not valid or set.");

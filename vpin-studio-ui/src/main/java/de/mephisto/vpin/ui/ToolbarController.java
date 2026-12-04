@@ -532,7 +532,7 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
     }
     else if (key.equals(PreferenceNames.DOF_SETTINGS)) {
       DOFSettings settings = client.getDofService().getSettings();
-      boolean valid = settings.isValidDOFFolder() && !StringUtils.isEmpty(settings.getApiKey());
+      boolean valid = settings.isValidDOFFolder() && !StringUtils.isEmpty(settings.getInstallationPath()) && !StringUtils.isEmpty(settings.getApiKey());
       dofSyncEntry.setDisable(!valid);
     }
     else if (key.equals(PreferenceNames.PINVOL_AUTOSTART_ENABLED)) {

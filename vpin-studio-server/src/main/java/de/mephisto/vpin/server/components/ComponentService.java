@@ -7,7 +7,7 @@ import de.mephisto.vpin.restclient.components.ComponentProgressRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.components.facades.*;
 import de.mephisto.vpin.server.emulators.EmulatorService;
-import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +37,7 @@ public class ComponentService implements InitializingBean {
   private ComponentRepository componentRepository;
 
   @Autowired
-  private SystemService systemService;
+  private DOFLinxService dofLinxService;
 
   @Autowired
   private EmulatorService emulatorService;
@@ -323,9 +323,10 @@ public class ComponentService implements InitializingBean {
 
     ComponentFacade componentFacade = getComponentFacade(type);
     File targetFolder = new File(targetDirectory);
+    File extractionFolder = componentFacade.getExtractionFolder(targetFolder, artifact);
     ReleaseArtifact.ArchiveSupplier archive = archiveCache.supplier(type, githubRelease, releaseArtifact);
     if (simulate) {
-      ReleaseArtifactActionLog log = releaseArtifact.simulateInstall(archive, operation, targetFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames());
+      ReleaseArtifactActionLog log = releaseArtifact.simulateInstall(archive, operation, extractionFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames());
       if (log.getStatus() != null) {
         archiveCache.invalidate(type, githubRelease, releaseArtifact);
       }
@@ -346,8 +347,10 @@ public class ComponentService implements InitializingBean {
       return download;
     }
 
-    if (type.equals(ComponentType.b2sbackglass)) {
-      systemService.killProcesses("DFOLinx");
+    // DOFLinx uses the backglass server, so it must not run while the files are replaced
+    boolean restartDOFLinx = type.equals(ComponentType.b2sbackglass) && dofLinxService.isValid() && dofLinxService.isRunning();
+    if (restartDOFLinx) {
+      dofLinxService.killDOFLinx();
     }
 
     componentFacade.preProcess(releaseArtifact, download);
@@ -356,7 +359,10 @@ public class ComponentService implements InitializingBean {
     ReleaseArtifactActionLog install = releaseArtifact.install(log -> {
       log.getLogs().addAll(download.getLogs());
       return archiveFile;
-    }, operation, targetFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames());
+    }, operation, extractionFolder, componentFacade.getRootFolderInArchiveIndicators(), componentFacade.getExcludedFilenames(), componentFacade.getIncludedFilenames());
+    if (restartDOFLinx) {
+      dofLinxService.startDOFLinx();
+    }
     if (install.getStatus() == null) {
       //unzipping was successful, the version is only tracked for the component folder, not for other VPX emulators
       if (isEffectiveTargetFolder(type, targetFolder)) {

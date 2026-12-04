@@ -95,7 +95,7 @@ public class DOFPreferencesController implements Initializable {
 
   private void refresh() {
     settings = client.getDofService().getSettings();
-    downloadBtn.setDisable(StringUtils.isEmpty(apiKeyText.getText()) || !settings.isValidDOFFolder());
+    downloadBtn.setDisable(StringUtils.isEmpty(apiKeyText.getText()) || StringUtils.isEmpty(settings.getInstallationPath()) || !settings.isValidDOFFolder());
     dofFolderErrorLabel.setVisible(!settings.isValidDOFFolder());
 
     client.getPreferenceService().notifyPreferenceChange(PreferenceNames.DOF_SETTINGS, null);

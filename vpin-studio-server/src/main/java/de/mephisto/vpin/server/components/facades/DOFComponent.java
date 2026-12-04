@@ -85,6 +85,15 @@ public class DOFComponent implements ComponentFacade {
 
   }
 
+  @NonNull
+  @Override
+  public File getExtractionFolder(@NonNull File targetFolder, @NonNull String artifactName) {
+    if (DOFService.isMultiPlatformInstallation(targetFolder)) {
+      return new File(targetFolder, artifactName.toLowerCase().contains("x86") ? "x86" : "x64");
+    }
+    return targetFolder;
+  }
+
   @Override
   public List<String> getRootFolderInArchiveIndicators() {
     return List.of("DirectOutput.dll");

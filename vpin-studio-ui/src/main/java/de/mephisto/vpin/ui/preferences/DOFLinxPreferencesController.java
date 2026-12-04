@@ -1,13 +1,13 @@
 package de.mephisto.vpin.ui.preferences;
 
 import de.mephisto.vpin.commons.fx.Debouncer;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.doflinx.DOFLinxSettings;
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.FolderChooserDialog;
-import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
@@ -55,7 +55,7 @@ public class DOFLinxPreferencesController implements Initializable {
     boolean valid = client.getDofLinxService().isValid();
     dofFolderErrorLabel.setVisible(!valid);
     restartBtn.setDisable(!valid);
-    stopBtn.setDisable(!valid);
+    stopBtn.setDisable(!client.getDofLinxService().isRunning());
     toggleAutoStart.setDisable(!valid);
   }
 
@@ -71,17 +71,21 @@ public class DOFLinxPreferencesController implements Initializable {
   @FXML
   private void onRestart() {
     restartBtn.setDisable(true);
-    Platform.runLater(() -> {
-      stopBtn.setDisable(!client.getDofLinxService().restart());
-      stopBtn.setDisable(false);
-      restartBtn.setDisable(false);
-    });
+    stopBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getDofLinxService().restart())
+        .onErrorSupply(e -> false)
+        .thenAcceptLater(started -> {
+          stopBtn.setDisable(!started);
+          restartBtn.setDisable(false);
+        });
   }
 
   @FXML
   private void onStop() {
-    stopBtn.setDisable(!client.getDofLinxService().kill());
     stopBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getDofLinxService().kill())
+        .onErrorSupply(e -> false)
+        .thenAcceptLater(stopBtn::setDisable);
   }
 
   @FXML
@@ -103,7 +107,6 @@ public class DOFLinxPreferencesController implements Initializable {
   public void initialize(URL url, ResourceBundle resourceBundle) {
     DOFLinxSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.DOFLINX_SETTINGS, DOFLinxSettings.class);
 
-    stopBtn.setDisable(!client.getDofLinxService().isRunning());
     toggleAutoStart.setSelected(settings.isAutostart());
     toggleAutoStart.selectedProperty().addListener(new ChangeListener<Boolean>() {
       @Override

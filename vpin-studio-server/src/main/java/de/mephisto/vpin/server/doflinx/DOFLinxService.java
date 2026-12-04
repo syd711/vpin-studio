@@ -16,7 +16,6 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
-import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.configuration2.INIConfiguration;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -35,24 +34,28 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Service
 public class DOFLinxService implements InitializingBean, PreferenceChangedListener {
   private final static Logger LOG = LoggerFactory.getLogger(DOFLinxService.class);
 
   private final static String DOFLINX_INI = "DOFLinx.INI";
+  private final static String DOFLINX_EXE = "DOFLinx.exe";
+
+  private static final int QUIT_TIMEOUT_MS = 8000;
+  private static final int KILL_TIMEOUT_MS = 2000;
 
   @Autowired
   private PreferencesService preferencesService;
 
-  @Autowired
-  private SystemService systemService;
-
   private DOFLinxSettings dofLinxSettings;
-  private INIConfiguration iniConfiguration;
 
   public boolean getDOFLinxAutoStart() {
-    return preferencesService.getPreferences().getPinVolAutoStartEnabled();
+    return dofLinxSettings.isAutostart();
   }
 
   public boolean isValid() {
@@ -70,21 +73,68 @@ public class DOFLinxService implements InitializingBean, PreferenceChangedListen
       return dofLinxSettings.isAutostart();
     }
     catch (Exception e) {
-      LOG.error("Failed to set PinVol autostart flag: {}", e.getMessage(), e);
+      LOG.error("Failed to set DOFLinx autostart flag: {}", e.getMessage(), e);
     }
     return false;
   }
 
   public boolean isRunning() {
-    return systemService.isProcessRunning("DOFLinx");
+    return !getDOFLinxProcesses().isEmpty();
   }
 
-  public boolean killDOFLinx() {
-    File folder = new File(dofLinxSettings.getInstallationFolder());
-    SystemCommandExecutor executor = new SystemCommandExecutor(Arrays.asList("DOFLinxMsg", "QUIT"));
-    executor.setDir(folder);
-    executor.executeCommandAsync();
-    return true;
+  /**
+   * Asks DOFLinx to quit and waits until it has exited, it is only killed if it does not react.
+   *
+   * @return true if DOFLinx is not running anymore
+   */
+  public synchronized boolean killDOFLinx() {
+    List<ProcessHandle> processes = getDOFLinxProcesses();
+    if (processes.isEmpty()) {
+      return true;
+    }
+
+    File folder = getInstallationFolder();
+    if (folder != null && new File(folder, "DOFLinxMsg.exe").exists()) {
+      SystemCommandExecutor executor = new SystemCommandExecutor(Arrays.asList("DOFLinxMsg", "QUIT"));
+      executor.setDir(folder);
+      executor.executeCommandAsync();
+      if (!waitForExit(processes, QUIT_TIMEOUT_MS)) {
+        // a delayed message must not stop the next instance
+        executor.killProcess();
+      }
+    }
+
+    for (ProcessHandle process : processes) {
+      if (process.isAlive()) {
+        LOG.warn("DOFLinx did not quit, killing process {}: {}", process.pid(), process.destroyForcibly());
+      }
+    }
+    return waitForExit(processes, KILL_TIMEOUT_MS);
+  }
+
+  private static boolean waitForExit(@NonNull List<ProcessHandle> processes, long timeoutMs) {
+    try {
+      CompletableFuture.allOf(processes.stream().map(ProcessHandle::onExit).toArray(CompletableFuture[]::new)).get(timeoutMs, TimeUnit.MILLISECONDS);
+    }
+    catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    catch (ExecutionException | TimeoutException e) {
+      LOG.info("DOFLinx is still running after {}ms.", timeoutMs);
+    }
+    return processes.stream().noneMatch(ProcessHandle::isAlive);
+  }
+
+  @NonNull
+  private static List<ProcessHandle> getDOFLinxProcesses() {
+    return ProcessHandle.allProcesses().filter(p -> p.info().command().filter(DOFLinxService::isDOFLinxExe).isPresent()).toList();
+  }
+
+  /**
+   * Only the file name is checked: DOFLinxConfig.exe and other tools are located in the same folder.
+   */
+  static boolean isDOFLinxExe(@NonNull String command) {
+    return FilenameUtils.getName(command).equalsIgnoreCase(DOFLINX_EXE);
   }
 
   @Nullable
@@ -137,30 +187,36 @@ public class DOFLinxService implements InitializingBean, PreferenceChangedListen
     return game.getRom();
   }
 
-  private void startDOFLinx() {
+  /**
+   * @return true if DOFLinx has been launched or was already running
+   */
+  public synchronized boolean startDOFLinx() {
     try {
+      if (isRunning()) {
+        LOG.info("DOFLinx is already running.");
+        return true;
+      }
       if (isValid()) {
-        LOG.info("DOFLinx service launches DOFLink.exe");
+        LOG.info("DOFLinx service launches {}", DOFLINX_EXE);
         File folder = new File(dofLinxSettings.getInstallationFolder());
-        SystemCommandExecutor executor = new SystemCommandExecutor(List.of("DOFLinx.exe"));
+        SystemCommandExecutor executor = new SystemCommandExecutor(List.of(DOFLINX_EXE));
         executor.setDir(folder);
         executor.executeCommandAsync();
+        return true;
       }
+      LOG.warn("DOFLinx was not started, the installation folder is not valid.");
     }
     catch (Exception e) {
       LOG.error("Failed to launch DOFLinx.exe: {}", e.getMessage(), e);
     }
+    return false;
   }
 
   @Nullable
   public File getBackglassFile(Game game) {
-    GameEmulator emulator = game.getEmulator();
-    B2SMapping mapping = BackglassNamingHelper.findBackglassName(game);
-    if (mapping != null) {
-      File backglassesFolder = getBackglassesFolder(emulator);
-      if (backglassesFolder != null && backglassesFolder.exists()) {
-        return new File(backglassesFolder, mapping.getDirectb2s());
-      }
+    File backglassesFolder = getBackglassesFolder(game.getEmulator());
+    if (backglassesFolder != null && backglassesFolder.exists()) {
+      return new File(backglassesFolder, BackglassNamingHelper.getBackglassFileName(game));
     }
     return null;
   }
@@ -196,10 +252,8 @@ public class DOFLinxService implements InitializingBean, PreferenceChangedListen
     return null;
   }
 
-  public boolean restart() {
-    killDOFLinx();
-    startDOFLinx();
-    return true;
+  public synchronized boolean restart() {
+    return killDOFLinx() && startDOFLinx();
   }
 
   public ComponentSummary getComponentSummary() {
@@ -218,8 +272,13 @@ public class DOFLinxService implements InitializingBean, PreferenceChangedListen
     return summary;
   }
 
+  /**
+   * DOFLinx reads the file from its own folder or from the "config" folder, where the current releases have it.
+   */
   public File getDOFLinxINI() {
-    return new File(getInstallationFolder(), DOFLINX_INI);
+    File ini = new File(getInstallationFolder(), DOFLINX_INI);
+    File configIni = new File(getInstallationFolder(), "config/" + DOFLINX_INI);
+    return !ini.exists() && configIni.exists() ? configIni : ini;
   }
 
   @Nullable
@@ -247,7 +306,6 @@ public class DOFLinxService implements InitializingBean, PreferenceChangedListen
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) {
     if (propertyName.equals(PreferenceNames.DOFLINX_SETTINGS)) {
       this.dofLinxSettings = preferencesService.getJsonPreference(PreferenceNames.DOFLINX_SETTINGS, DOFLinxSettings.class);
-      this.iniConfiguration = getConfiguration();
     }
   }
 
@@ -260,8 +318,7 @@ public class DOFLinxService implements InitializingBean, PreferenceChangedListen
         LOG.info("DOFLinx is only available on Windows, autostart skipped.");
       }
       else if (dofLinxSettings.isAutostart()) {
-        startDOFLinx();
-        LOG.info("Auto-started DOFLinx");
+        LOG.info("DOFLinx autostart result: {}", startDOFLinx());
       }
       else {
         LOG.info("Autostart for DOFLinx not enabled.");

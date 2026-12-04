@@ -76,6 +76,8 @@ sharing the work!
   ScreenRes writer. The Backglass Manager opens faster.
 - **PinVol**: Fixed volumes saved to or deleted from the wrong table, lost and reverted volume changes and "Apply
   Defaults". Renamed tables keep their volume.
+- **DOF**: Fixed the ignored sync interval and lost configs after failed downloads. MSI installations are detected.
+- **DOFLinx**: Fixed restarts, updates while DOFLinx is running and the "Edit DOFLinx.INI" confirmation.
 - **VR Mode**: Fixed lost or stuck desktop launch scripts and ini files when toggling VR mode.
 - **Uploads**: Uploading and unpacking tables, media and other game assets shows the real progress.
 - **VPXZ**: Packages are written safely, install progress and errors are shown, backglass and ALT color can be
