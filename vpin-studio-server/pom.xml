@@ -641,6 +641,7 @@
                                         <include>backgrounds/*</include>
                                         <include>themes/**</include>
                                         <include>pinemhi/**</include>
+                                        <include>pinread/**</include>
                                         <include>DOFTest/**</include>
                                         <include>vpbm/**</include>
                                         <include>nvrams/**</include>
