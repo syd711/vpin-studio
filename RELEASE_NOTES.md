@@ -54,6 +54,16 @@ sharing the work!
 - **Less dependent on PINemHi**: 23 more ROMs, e.g. The Walking Dead, AC/DC and Iron Man, can now be read without
   PINemHi, so their highscores are also available on systems other than Windows.
 
+### DOF Tester (Experimental)
+
+The new **DOF Tester** fires the toys of your cabinet without starting a table. This feature is **experimental**,
+please report any issues.
+
+- **Toys per table**: Shows which tables are part of your DOF config and which toys they use.
+- **Test**: Fires a toy for up to 2 seconds. DOF only supports table events, so other toys may react too. They are
+  listed next to the toy.
+- Requires Windows and a valid DOF installation folder in the DOF settings.
+
 ### Changes
 
 - **Backglasses**: Fixed lost animation settings, broken rename/activate/delete for Zen and subfolder tables and the

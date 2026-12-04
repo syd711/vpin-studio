@@ -17,6 +17,7 @@ public class UISettings extends JsonSettings {
   private boolean hideVersions;
 
   private boolean hideComponentWarning;
+  private boolean hideDofTesterWarning;
   private boolean hideVPXStartInfo;
   private boolean hideAudioExtractionInfo;
   private boolean hideFrontendLaunchQuestion;
@@ -672,6 +673,14 @@ public class UISettings extends JsonSettings {
 
   public void setHideComponentWarning(boolean hideComponentWarning) {
     this.hideComponentWarning = hideComponentWarning;
+  }
+
+  public boolean isHideDofTesterWarning() {
+    return hideDofTesterWarning;
+  }
+
+  public void setHideDofTesterWarning(boolean hideDofTesterWarning) {
+    this.hideDofTesterWarning = hideDofTesterWarning;
   }
 
   public boolean isHideDismissConfirmations() {

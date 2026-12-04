@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
 import java.time.*;
+import java.util.stream.Stream;
 
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import de.mephisto.vpin.server.util.ServerMessages;
@@ -32,6 +33,8 @@ import java.util.Locale;
 @Service
 public class DOFService implements InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(DOFService.class);
+
+  public static final String COM_OBJECT_DLL = "DirectOutputComObject.dll";
 
   @Autowired
   private PreferencesService preferencesService;
@@ -114,8 +117,19 @@ public class DOFService implements InitializingBean {
   }
 
   public boolean isValid() {
+    return getBinariesFolder() != null;
+  }
+
+  /**
+   * Returns the folder with the DOF DLLs, the 64-bit version is preferred.
+   */
+  @Nullable
+  public File getBinariesFolder() {
     File folder = getInstallationFolder();
-    return folder != null && (hasBinaries(folder) || isMultiPlatformInstallation(folder));
+    if (folder == null) {
+      return null;
+    }
+    return Stream.of(folder, new File(folder, "x64"), new File(folder, "x86")).filter(DOFService::hasBinaries).findFirst().orElse(null);
   }
 
   /**
@@ -127,7 +141,7 @@ public class DOFService implements InitializingBean {
   }
 
   private static boolean hasBinaries(@NonNull File folder) {
-    return new File(folder, "DirectOutputComObject.dll").exists();
+    return new File(folder, COM_OBJECT_DLL).exists();
   }
 
   public ComponentSummary getComponentSummary() {

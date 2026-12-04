@@ -1,6 +1,6 @@
 # DOF / DOFLinx – Functional Analysis (2026-12-04)
 
-Status (2026-12-04): fixed except for the DOF tester. The findings below describe the state before the fixes.
+Status (2026-12-04): fixed. The findings below describe the state before the fixes.
 
 | # | Fix |
 |---|-----|
@@ -15,7 +15,7 @@ Status (2026-12-04): fixed except for the DOF tester. The findings below describ
 | L7 | Returns the DOFLinx flag |
 | L9 | Zen backglasses without mapping are stored under the table name |
 | L8 | Open: should DOFLinx survive or be restarted with the frontend? |
-| T1–T6 | Open, skipped on purpose (DOF tester) |
+| T1–T6 | Fixed: duration limited, "off" always sent, session closed when idle / on table launch / before DOF updates, all config files and trigger types are read, tables without DOF config can not be tested |
 
 Scope: `server/dof`, `server/doflinx`, `server/doftester`, their component facades, REST clients and UI controllers.
 Checked against the C# DOF sources, the DOF v3.2 and DOFLinx V10.10 release archives and two real DOF installations.

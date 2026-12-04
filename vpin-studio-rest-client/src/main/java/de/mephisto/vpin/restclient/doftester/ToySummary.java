@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ToySummary {
-  private List<String> toys = new ArrayList<>();
+  private List<DOFToy> toys = new ArrayList<>();
   private String error;
   private boolean dofMapped;
 
@@ -24,11 +24,11 @@ public class ToySummary {
     this.error = error;
   }
 
-  public List<String> getToys() {
+  public List<DOFToy> getToys() {
     return toys;
   }
 
-  public void setToys(List<String> toys) {
+  public void setToys(List<DOFToy> toys) {
     this.toys = toys;
   }
 }

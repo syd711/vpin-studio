@@ -3,7 +3,6 @@ package de.mephisto.vpin.ui.components.doftester;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.cards.CardTemplate;
-import de.mephisto.vpin.restclient.dof.DOFSettings;
 import de.mephisto.vpin.restclient.doftester.ToySummaries;
 import de.mephisto.vpin.restclient.doftester.ToySummary;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
@@ -79,7 +78,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   private DOFToysController dofToysController;
   private Parent toysRoot;
   private boolean validDOF;
-  private ToySummaries gamesDofStatus;
+  private ToySummaries gamesDofStatus = new ToySummaries();
 
   public DOFTesterController() {
   }
@@ -115,10 +114,19 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
 
   public void doReload(boolean force) {
     if (force) {
-      validateDOF();
-      gamesDofStatus = client.getDofTesterService().getGamesDofStatus();
+      JFXFuture.runAsync(this::loadDofStatus).thenLater(() -> reloadTables(true));
     }
+    else {
+      reloadTables(false);
+    }
+  }
 
+  private void loadDofStatus() {
+    validDOF = client.getDofService().getSettings().isValidDOFFolder();
+    gamesDofStatus = client.getDofTesterService().getGamesDofStatus();
+  }
+
+  private void reloadTables(boolean force) {
     if (!validDOF) {
       Platform.runLater(() -> {
         VBox msg = new VBox(3);
@@ -142,8 +150,6 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
       });
     }
     else {
-      client.getDofTesterService().clearCache();
-
       Platform.runLater(() -> {
         toysEditorPane.setCenter(toysRoot);
         startReload(Messages.get("components.doftester.dof_tester.loading_tables"));
@@ -201,12 +207,6 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     }
   }
 
-  private boolean validateDOF() {
-    DOFSettings settings = client.getDofService().getSettings();
-    validDOF = settings.isValidDOFFolder();
-    return validDOF;
-  }
-
   @Override
   public void refreshView(GameRepresentationModel model) {
     //Only refresh this if we're actually on that screen
@@ -227,8 +227,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     }
     NavigationController.setBreadCrumb(breadcrumb);
 
-    ToySummary toySummary = game != null ? gamesDofStatus.getSummaries().get(game.getId()) : null;
-    dofToysController.selectTable(Optional.ofNullable(game), toySummary);
+    dofToysController.selectTable(game);
     tableView.refresh();
   }
 
@@ -263,7 +262,6 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
       loader.setResources(Messages.getBundle());
       toysRoot = loader.load();
       dofToysController = loader.getController();
-      dofToysController.setParentController(this);
       toysEditorPane.setCenter(toysRoot);
     }
     catch (IOException e) {
@@ -311,10 +309,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
       return row;
     });
 
-    JFXFuture.supplyAsync(() -> {
-      gamesDofStatus = client.getDofTesterService().getGamesDofStatus();
-      return validateDOF();
-    }).thenAcceptLater((b) -> {
+    JFXFuture.runAsync(this::loadDofStatus).thenLater(() -> {
       EventManager.getInstance().addListener(this);
       this.gameEmulatorChangeListener = new DOFTesterController.GameEmulatorChangeListener();
       doReload(false);
@@ -346,10 +341,12 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
 
   @Override
   public void tableChanged(int id, @Nullable String rom, @Nullable String gameName) {
-    JFXFuture.supplyAsync(() -> client.getGameService().getGame(id))
+    JFXFuture.supplyAsync(() -> {
+          gamesDofStatus = client.getDofTesterService().getGamesDofStatus();
+          return client.getGameService().getGame(id);
+        })
         .thenAcceptLater(refreshedGame -> {
           if (refreshedGame != null) {
-            gamesDofStatus = client.getDofTesterService().getGamesDofStatus();
             reloadItem(refreshedGame);
           }
           else {

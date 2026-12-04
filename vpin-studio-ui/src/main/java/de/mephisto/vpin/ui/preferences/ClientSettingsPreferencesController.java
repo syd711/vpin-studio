@@ -224,6 +224,7 @@ public class ClientSettingsPreferencesController implements Initializable {
       UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
 
       uiSettings.setHideComponentWarning(false);
+      uiSettings.setHideDofTesterWarning(false);
       uiSettings.setHideDismissConfirmations(false);
       uiSettings.setHideVPXStartInfo(false);
       uiSettings.setHideAudioExtractionInfo(false);

@@ -1,178 +1,199 @@
 package de.mephisto.vpin.server.doftester;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.*;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.*;
+import java.util.function.BiPredicate;
 
+/**
+ * Reads the DOF config files. There is one file per output controller, a table can have toys in all of them.
+ */
 public class DOFTesterIniParser {
   private static final Logger LOG = LoggerFactory.getLogger(DOFTesterIniParser.class);
 
-  private final List<String> toyColumns = new ArrayList<>();
-  private final Map<String, Map<String, List<DOFEventCode>>> romToyMap = new LinkedHashMap<>();
+  /**
+   * The ROM lookup of DOF (LedControlConfigList.GetTableConfigDictionary). A step is only used if the previous
+   * one has no match in any file. The last one is case-sensitive in DOF too.
+   */
+  private static final List<BiPredicate<String, String>> ROM_MATCHERS = List.of(
+      (rom, entry) -> rom.equalsIgnoreCase(entry),
+      (rom, entry) -> Strings.CI.startsWith(rom, entry + "_"),
+      (rom, entry) -> rom.startsWith(entry)
+  );
 
-  public DOFTesterIniParser(File iniFile) throws IOException {
-    parse(iniFile);
-    LOG.info("Parsed DOF ini {}: {} ROMs, {} toy columns", iniFile.getName(), romToyMap.size(), toyColumns.size());
+  /**
+   * @param trigger       the trigger to test the toy with
+   * @param alsoTriggered the names of the other toys that react to the same trigger
+   */
+  record Toy(@NonNull String name, @NonNull DOFTrigger trigger, @NonNull List<String> alsoTriggered) {
   }
 
-  private void parse(File iniFile) throws IOException {
-    boolean inConfigSection = false;
-    try (BufferedReader reader = new BufferedReader(new FileReader(iniFile))) {
-      String line;
-      while ((line = reader.readLine()) != null) {
-        line = line.trim();
-        if (line.equalsIgnoreCase("[Config DOF]")) {
-          inConfigSection = true;
-          continue;
-        }
-        if (inConfigSection && line.startsWith("[")) {
-          break;
-        }
-        if (!inConfigSection) {
-          continue;
-        }
-        if (line.startsWith("#") && toyColumns.isEmpty()) {
-          parseToyColumns(line.substring(1).trim());
-        }
-        else if (!line.isEmpty() && !line.startsWith("#")) {
-          parseRomRow(line);
-        }
-      }
+  private final List<ConfigFile> configFiles = new ArrayList<>();
+
+  public DOFTesterIniParser(@NonNull List<File> iniFiles) throws IOException {
+    for (File iniFile : iniFiles) {
+      ConfigFile configFile = new ConfigFile(iniFile);
+      configFiles.add(configFile);
+      LOG.info("Parsed DOF ini {}: {} ROMs, {} toy columns", iniFile.getName(), configFile.rows.size(), configFile.columns.size());
     }
   }
 
-  private void parseToyColumns(String headerLine) {
-    for (String part : headerLine.split(",")) {
-      toyColumns.add(part.trim().replaceAll("^\"|\"$", ""));
-    }
+  public boolean isMapped(@NonNull String romName) {
+    return !getTriggersByToy(romName).isEmpty();
   }
 
-  private void parseRomRow(String line) {
-    String[] parts = line.split(",", -1);
-    if (parts.length == 0) {
-      return;
-    }
-    String romName = parts[0].trim();
-    if (StringUtils.isEmpty(romName)) {
-      return;
-    }
+  /**
+   * Returns the toys of the table, each with the trigger that activates the fewest other toys.
+   */
+  @NonNull
+  List<Toy> getToys(@NonNull String romName) {
+    Map<String, List<DOFTrigger>> triggersByToy = getTriggersByToy(romName);
 
-    Map<String, List<DOFEventCode>> toyEffects = new LinkedHashMap<>();
-    for (int i = 1; i < parts.length && i < toyColumns.size(); i++) {
-      String toyName = toyColumns.get(i);
-      if (StringUtils.isEmpty(toyName)) {
-        continue;
-      }
-      String cellValue = parts[i].trim();
-      if (StringUtils.isEmpty(cellValue) || cellValue.equals("0")) {
-        continue;
-      }
-      List<DOFEventCode> codes = parseEventCodes(cellValue);
-      if (!codes.isEmpty()) {
-        toyEffects.put(toyName, codes);
-      }
-    }
-    romToyMap.put(romName.toLowerCase(), toyEffects);
+    Map<String, Set<String>> toysByElement = new HashMap<>();
+    triggersByToy.forEach((toy, triggers) -> triggers.forEach(trigger -> trigger.elements().keySet()
+        .forEach(element -> toysByElement.computeIfAbsent(element, e -> new LinkedHashSet<>()).add(toy))));
+
+    List<Toy> result = new ArrayList<>();
+    triggersByToy.forEach((name, triggers) -> result.add(triggers.stream()
+        .map(trigger -> new Toy(name, trigger, getOtherToys(name, trigger, toysByElement)))
+        .min(Comparator.comparing((Toy toy) -> toy.trigger().inverted()).thenComparing(toy -> toy.alsoTriggered().size()))
+        .orElseThrow()));
+    return result;
   }
 
-  // Parses "S24 I60/E102/L33 Blink fu500" → [S:24, E:102, L:33]
-  private List<DOFEventCode> parseEventCodes(String cellValue) {
-    List<DOFEventCode> result = new ArrayList<>();
-    for (String segment : cellValue.split("/")) {
-      String token = segment.trim().split("\\s+")[0];
-      if (token.length() < 2) {
-        continue;
+  private static List<String> getOtherToys(String name, DOFTrigger trigger, Map<String, Set<String>> toysByElement) {
+    return trigger.elements().keySet().stream()
+        .flatMap(element -> toysByElement.get(element).stream())
+        .filter(toy -> !toy.equals(name))
+        .distinct()
+        .toList();
+  }
+
+  private Map<String, List<DOFTrigger>> getTriggersByToy(@NonNull String romName) {
+    Map<String, List<DOFTrigger>> result = new LinkedHashMap<>();
+    findEntries(romName).forEach((configFile, entry) -> configFile.collectTriggers(entry, result));
+    return result;
+  }
+
+  private Map<ConfigFile, String> findEntries(@NonNull String romName) {
+    Map<ConfigFile, String> result = new LinkedHashMap<>();
+    for (BiPredicate<String, String> matcher : ROM_MATCHERS) {
+      for (ConfigFile configFile : configFiles) {
+        for (String entry : configFile.rows.keySet()) {
+          if (matcher.test(romName, entry)) {
+            result.put(configFile, entry);
+            break;
+          }
+        }
       }
-      char typeChar = token.charAt(0);
-      if (!Character.isLetter(typeChar) || token.equals("ON") || token.equals("Blink")) {
-        continue;
-      }
-      String numStr = token.substring(1);
-      try {
-        int number = Integer.parseInt(numStr);
-        result.add(new DOFEventCode(String.valueOf(typeChar), number));
-      }
-      catch (NumberFormatException ignored) {
+      if (!result.isEmpty()) {
+        break;
       }
     }
     return result;
   }
 
-  public List<String> getToys(String romName) {
-    Map<String, List<DOFEventCode>> effects = resolve(romName);
-    if (effects == null) {
-      return Collections.emptyList();
-    }
-    return new ArrayList<>(effects.keySet());
-  }
+  private static class ConfigFile {
+    private final List<String> columns = new ArrayList<>();
+    private final Map<String, String> rows = new LinkedHashMap<>();
+    private final Map<String, String> variables = new LinkedHashMap<>();
+    private final Map<String, Map<String, String>> tableVariables = new HashMap<>();
 
-  public List<DOFEventCode> getEventCodes(String romName, String toyName) {
-    Map<String, List<DOFEventCode>> effects = resolve(romName);
-    if (effects == null) {
-      return Collections.emptyList();
-    }
-    return effects.getOrDefault(toyName, Collections.emptyList());
-  }
-
-  /**
-   * Reverse lookup: given a ROM name and an event code, returns the toy column name
-   * that triggers it, or null if not found.
-   */
-  public String getToyNameForCode(String romName, DOFEventCode code) {
-    Map<String, List<DOFEventCode>> effects = resolve(romName);
-    if (effects == null) {
-      return null;
-    }
-    for (Map.Entry<String, List<DOFEventCode>> entry : effects.entrySet()) {
-      for (DOFEventCode c : entry.getValue()) {
-        if (c.getType().equalsIgnoreCase(code.getType()) && c.getNumber() == code.getNumber()) {
-          return entry.getKey();
+    ConfigFile(@NonNull File iniFile) throws IOException {
+      String section = "";
+      // the files are not always UTF-8, with this charset no byte is invalid
+      for (String rawLine : Files.readAllLines(iniFile.toPath(), StandardCharsets.ISO_8859_1)) {
+        String line = rawLine.trim();
+        if (line.startsWith("[") && line.endsWith("]")) {
+          section = line.toLowerCase();
+          continue;
+        }
+        switch (section) {
+          case "[config dof]", "[config outs]" -> parseConfigLine(line);
+          case "[variables dof]" -> parseVariable(line, variables);
+          case "[tablevariables]" -> parseTableVariables(line);
+          default -> {
+          }
         }
       }
     }
-    return null;
-  }
 
-  /**
-   * Mirrors DOF's three-stage ROM lookup (LedControlConfigList::GetTableConfigDictionary):
-   *   1. Exact match (case-insensitive)
-   *   2. Version-suffix match: romName starts with "<entry>_"  (e.g. afm_113b matches afm)
-   *   3. Bare-prefix match:    romName starts with "<entry>"   (e.g. afmtest matches afm)
-   * Stages 2 and 3 iterate all config entries; stage 2 returns immediately on first hit,
-   * stage 3 returns the first hit after the full scan.
-   */
-  private Map<String, List<DOFEventCode>> resolve(String romName) {
-    String lower = romName.toLowerCase();
-
-    // Stage 1: exact match
-    Map<String, List<DOFEventCode>> exact = romToyMap.get(lower);
-    if (exact != null) {
-      return exact;
-    }
-
-    exact = romToyMap.get(lower.replaceAll("_", ""));
-    if (exact != null) {
-      return exact;
-    }
-
-    Map<String, List<DOFEventCode>> prefixMatch = null;
-    for (Map.Entry<String, Map<String, List<DOFEventCode>>> entry : romToyMap.entrySet()) {
-      String entryKey = entry.getKey(); // already stored lowercase
-
-      // Stage 2: version-suffix match — e.g. "afm_113b" starts with "afm_"
-      if (lower.startsWith(entryKey + "_")) {
-        return entry.getValue();
+    private void parseConfigLine(@NonNull String line) {
+      if (line.startsWith("#")) {
+        if (columns.isEmpty()) {
+          for (String column : line.substring(1).split(",")) {
+            columns.add(StringUtils.strip(column.trim(), "\""));
+          }
+        }
+        return;
       }
-
-      // Stage 3: bare-prefix match — e.g. "afmtest" starts with "afm"
-      if (prefixMatch == null && lower.startsWith(entryKey)) {
-        prefixMatch = entry.getValue();
+      String romName = StringUtils.substringBefore(line, ",").trim();
+      if (!romName.isEmpty()) {
+        rows.putIfAbsent(romName, line);
       }
     }
 
-    return prefixMatch;
+    private void parseTableVariables(@NonNull String line) {
+      Map<String, String> values = tableVariables.computeIfAbsent(StringUtils.substringBefore(line, ",").trim(), k -> new LinkedHashMap<>());
+      for (String variable : StringUtils.substringAfter(line, ",").split("/")) {
+        parseVariable(variable, values);
+      }
+    }
+
+    private static void parseVariable(@NonNull String definition, @NonNull Map<String, String> target) {
+      int separator = definition.indexOf('=');
+      if (separator > 0) {
+        target.putIfAbsent(definition.substring(0, separator).trim(), StringUtils.strip(definition.substring(separator + 1), " {}"));
+      }
+    }
+
+    void collectTriggers(@NonNull String entry, @NonNull Map<String, List<DOFTrigger>> triggersByToy) {
+      String row = replaceVariables(rows.get(entry), tableVariables.getOrDefault(entry, Collections.emptyMap()));
+      row = replaceVariables(row, variables);
+
+      // the header has a column for every output, but there is only one cell for the three outputs of an RGB toy
+      int output = 1;
+      String[] cells = row.split(",(?![^()]*\\))");
+      for (int i = 1; i < cells.length; i++) {
+        String[] settings = cells[i].split("/");
+        String toy = getToyName(output);
+        output += Arrays.stream(settings).anyMatch(DOFTrigger::isRgb) ? 3 : 1;
+        if (toy.isEmpty()) {
+          continue;
+        }
+        for (String setting : settings) {
+          List<DOFTrigger> triggers = DOFTrigger.parse(setting);
+          if (!triggers.isEmpty()) {
+            triggersByToy.computeIfAbsent(toy, t -> new ArrayList<>()).addAll(triggers);
+          }
+        }
+      }
+    }
+
+    private String getToyName(int output) {
+      if (columns.isEmpty()) {
+        // old config files have no header
+        return "Output " + output;
+      }
+      return output < columns.size() ? columns.get(output) : "";
+    }
+
+    private static String replaceVariables(@NonNull String row, @NonNull Map<String, String> variables) {
+      String result = row;
+      if (result.contains("@")) {
+        for (Map.Entry<String, String> variable : variables.entrySet()) {
+          result = result.replace("@" + variable.getKey() + "@", variable.getValue());
+        }
+      }
+      return result;
+    }
   }
 }

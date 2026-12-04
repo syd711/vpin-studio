@@ -58,7 +58,6 @@ public class DOFSyncProgressModel extends ProgressModel<String> {
     try {
       JobDescriptor sync = client.getDofService().sync(true);
       progressResultModel.getResults().add(sync);
-      client.getDofTesterService().clearCache();
     } catch (Exception e) {
       progressResultModel.getResults().add(Messages.get("dialog.error_synchronizing_dof", e.getMessage()));
       LOG.error("Error synchronizing DOF: " + e.getMessage(), e);

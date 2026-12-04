@@ -1,134 +1,66 @@
 package de.mephisto.vpin.ui.components.doftester;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
-import de.mephisto.vpin.commons.utils.TrashBin;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.doftester.DOFTesterSettings;
+import de.mephisto.vpin.restclient.doftester.DOFToy;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
-import de.mephisto.vpin.restclient.util.DateUtil;
-import de.mephisto.vpin.restclient.util.FileUtils;
-import de.mephisto.vpin.restclient.util.OSUtil;
-import de.mephisto.vpin.ui.NavigationController;
-import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.Studio;
-import de.mephisto.vpin.ui.dropins.DropInManager;
-import de.mephisto.vpin.ui.tables.TablesController;
-import de.mephisto.vpin.ui.util.SystemUtil;
-import javafx.event.ActionEvent;
-import javafx.event.EventHandler;
 import javafx.fxml.FXML;
-import javafx.fxml.Initializable;
-import javafx.scene.control.*;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
-import javafx.scene.input.*;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
-import org.apache.commons.io.FilenameUtils;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ToolBar;
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.io.File;
-import java.io.FileInputStream;
-import java.net.URL;
-import java.util.*;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
-public class ToyContainerController implements Initializable {
-  private final static Logger LOG = LoggerFactory.getLogger(ToyContainerController.class);
-
-  private final static int IMAGE_WIDTH = 100;
+public class ToyContainerController {
 
   @FXML
-  private BorderPane root;
+  private Label nameLabel;
 
   @FXML
-  private VBox dataPanel;
+  private Label eventLabel;
 
   @FXML
-  private VBox dragHandler;
+  private ToolBar toolbar;
 
   @FXML
-  private Label filenameLabel;
+  private Button testBtn;
+
+  private GameRepresentation game;
+  private DOFToy toy;
 
   @FXML
-  private Label sizeLabel;
-
-  private Optional<GameRepresentation> game;
-  private String toy;
-
-  @FXML
-  private void onOpen() {
-
-  }
-
-  @FXML
-  private void onDelete() {
-
-  }
-
-  @FXML
-  private void onTest(ActionEvent e) {
-    Button button = (Button) e.getSource();
-
-    DOFTesterSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.DOF_TESTER_SETTINGS, DOFTesterSettings.class);
-    button.setDisable(true);
-
+  private void onTest() {
+    testBtn.setDisable(true);
     JFXFuture.supplyAsync(() -> {
-      return client.getDofTesterService().testToy(game.get().getId(), toy, settings.getTestDuration());
-    }).thenAcceptLater((b) -> {
-      button.setDisable(false);
+      DOFTesterSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.DOF_TESTER_SETTINGS, DOFTesterSettings.class);
+      return client.getDofTesterService().testToy(game.getId(), toy.getName(), settings.getTestDuration());
+    }).thenAcceptLater(result -> {
+      testBtn.setDisable(false);
+      if (!result.isOk()) {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getMessage());
+      }
     });
   }
 
-  public void setData(@NonNull Optional<GameRepresentation> game, @NonNull String toy) {
+  public void setData(@NonNull GameRepresentation game, @NonNull DOFToy toy) {
     this.game = game;
     this.toy = toy;
 
-    filenameLabel.setText(toy);
-    filenameLabel.setStyle("-fx-font-size: 1.143em;-fx-font-weight: bold;");
-    sizeLabel.setText("---");
-    sizeLabel.setStyle("-fx-font-size: 1em");
-  }
+    nameLabel.setText(toy.getName());
 
-  @Override
-  public void initialize(URL location, ResourceBundle resources) {
-    dragHandler.setStyle("-fx-cursor: hand;");
-    dataPanel.setStyle("-fx-cursor: hand;");
-//
-//    root.setFocusTraversable(true);
-//    root.setOnMousePressed(e -> root.requestFocus());
-//    root.setOnKeyPressed(e -> {
-//      if (e.getCode() == KeyCode.DELETE) {
-//        onDelete();
-//        e.consume();
-//      }
-//    });
-//
-//    root.setOnDragDetected(new EventHandler<MouseEvent>() {
-//      public void handle(MouseEvent event) {
-//        Dragboard db = root.startDragAndDrop(TransferMode.ANY);
-//        db.setDragView(root.snapshot(null, null));
-//
-//        Map<DataFormat, Object> data = new HashMap<>();
-////        data.put(DataFormat.FILES, Arrays.asList(file));
-//        db.setContent(data);
-//        event.consume();
-//      }
-//    });
-//
-//    root.setOnDragDone(new EventHandler<DragEvent>() {
-//      @Override
-//      public void handle(DragEvent event) {
-////        if (dropInButton != null) {
-////          dropInButton.hide();
-////        }
-//      }
-//    });
+    boolean testable = toy.getEvent() != null;
+    toolbar.setVisible(testable);
+    eventLabel.setVisible(testable);
+    eventLabel.setManaged(testable);
+    if (testable) {
+      eventLabel.setText(toy.getAlsoTriggered().isEmpty()
+          ? Messages.get("components.doftester.toy_container.event", toy.getEvent())
+          : Messages.get("components.doftester.toy_container.also_triggered", toy.getEvent(), String.join(", ", toy.getAlsoTriggered())));
+    }
   }
 }

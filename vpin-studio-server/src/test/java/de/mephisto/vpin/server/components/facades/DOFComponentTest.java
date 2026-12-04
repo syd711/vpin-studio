@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.components.facades;
 
 import de.mephisto.vpin.server.dof.DOFService;
+import de.mephisto.vpin.server.doftester.DOFTesterService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +23,9 @@ public class DOFComponentTest {
 
   @Mock
   private FrontendService frontendService;
+
+  @Mock
+  private DOFTesterService dofTesterService;
 
   @InjectMocks
   private DOFComponent component;

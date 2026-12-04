@@ -5,6 +5,7 @@ import de.mephisto.vpin.connectors.github.GithubReleaseFactory;
 import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
 import de.mephisto.vpin.server.dof.DOFService;
+import de.mephisto.vpin.server.doftester.DOFTesterService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -25,6 +26,9 @@ public class DOFComponent implements ComponentFacade {
 
   @Autowired
   private DOFService dofService;
+
+  @Autowired
+  private DOFTesterService dofTesterService;
 
   @Autowired
   private FrontendService frontendService;
@@ -78,6 +82,8 @@ public class DOFComponent implements ComponentFacade {
   @Override
   public void preProcess(@NonNull ReleaseArtifact releaseArtifact, @NonNull ReleaseArtifactActionLog install) {
     frontendService.killFrontend();
+    // the test session locks the DLLs
+    dofTesterService.closeSession();
   }
 
   @Override

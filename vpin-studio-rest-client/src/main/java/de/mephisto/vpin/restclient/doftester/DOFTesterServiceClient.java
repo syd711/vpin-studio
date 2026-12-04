@@ -2,6 +2,7 @@ package de.mephisto.vpin.restclient.doftester;
 
 import de.mephisto.vpin.restclient.client.VPinStudioClient;
 import de.mephisto.vpin.restclient.client.VPinStudioClientService;
+import de.mephisto.vpin.restclient.util.ReturnMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,33 +40,13 @@ public class DOFTesterServiceClient extends VPinStudioClientService {
     }
   }
 
-  public boolean testToy(int gameId, String toyName, int durationMs) {
+  public ReturnMessage testToy(int gameId, String toyName, int durationMs) {
     try {
-      Boolean result = getRestClient().post(API + "doftester/test/" + gameId + "/" + toyName + "?durationMs=" + durationMs, null, Boolean.class);
-      return Boolean.TRUE.equals(result);
+      return getRestClient().post(API + "doftester/test/" + gameId, new DOFToyTest(toyName, durationMs), ReturnMessage.class);
     }
     catch (Exception e) {
       LOG.error("Failed to test DOF toy '{}' for gameId {}: {}", toyName, gameId, e.getMessage(), e);
-      return false;
+      return ReturnMessage.error(e);
     }
-  }
-
-  public boolean testToy(int gameId, String toyName) {
-    return testToy(gameId, toyName, 200);
-  }
-
-  public boolean reloadConfig() {
-    try {
-      Boolean result = getRestClient().post(API + "doftester/reload", null, Boolean.class);
-      return Boolean.TRUE.equals(result);
-    }
-    catch (Exception e) {
-      LOG.error("Failed to reload DOF tester config: {}", e.getMessage(), e);
-      return false;
-    }
-  }
-
-  public boolean clearCache() {
-    return getRestClient().get(API + "doftester/clearcache", Boolean.class);
   }
 }
