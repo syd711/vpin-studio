@@ -139,10 +139,16 @@ public class ServerUpdatePreProcessing {
                 download = true;
             }
 
-            if (download) {
+            // The archive may be shipped with the package (e.g. on Linux) without being unpacked.
+            boolean unpackOnly = !download && isZip && BooleanUtils.isTrue(entry.isEmptyParentFolder()) && isOnlyFileInFolder(localFile);
+            if (unpackOnly) {
+                LOG.info("[NOT-UNPACKED] {} -> unpacking", entry.getName());
+            }
+
+            if (download || unpackOnly) {
                 boolean installed;
                 if (BooleanUtils.isTrue(entry.isEmptyParentFolder())) {
-                    installed = installIntoFolder(entry, localFile, isZip);
+                    installed = installIntoFolder(entry, localFile, isZip, unpackOnly);
                 }
                 else {
                     // File-based download: download to RESOURCES/<key>
@@ -184,9 +190,10 @@ public class ServerUpdatePreProcessing {
      * into a staging folder next to the parent folder, which only replaces the parent folder when everything succeeded.
      * So the current folder stays usable during the download and is kept when the download or unpacking fails.
      *
+     * @param useLocalFile use the existing, valid local file instead of downloading it
      * @return true if the parent folder has been replaced with the new content
      */
-    private boolean installIntoFolder(ServerUpdateFileEntry entry, File localFile, boolean isZip) throws IOException {
+    private boolean installIntoFolder(ServerUpdateFileEntry entry, File localFile, boolean isZip, boolean useLocalFile) throws IOException {
         File parentFolder = localFile.getParentFile();
         File stagingFolder = new File(parentFolder.getParentFile(), parentFolder.getName() + ".sync");
         if (stagingFolder.exists()) {
@@ -199,8 +206,13 @@ public class ServerUpdatePreProcessing {
 
         try {
             File stagedFile = new File(stagingFolder, localFile.getName());
-            LOG.info("Downloading resource file {} into staging folder {}", entry.getName(), stagingFolder.getAbsolutePath());
-            ServerUpdatePreProcessorUI.downloadWithProgressDialog(resolveUrl(entry), stagedFile, null);
+            if (useLocalFile) {
+                FileUtils.copyFile(localFile, stagedFile);
+            }
+            else {
+                LOG.info("Downloading resource file {} into staging folder {}", entry.getName(), stagingFolder.getAbsolutePath());
+                ServerUpdatePreProcessorUI.downloadWithProgressDialog(resolveUrl(entry), stagedFile, null);
+            }
             if (!stagedFile.isFile() || stagedFile.length() == 0) {
                 LOG.warn("Download of {} failed, keeping the existing folder {}", entry.getName(), parentFolder.getAbsolutePath());
                 return false;
@@ -226,6 +238,14 @@ public class ServerUpdatePreProcessing {
                 FileUtils.deleteQuietly(stagingFolder);
             }
         }
+    }
+
+    /**
+     * Returns {@code true} if the given file exists and its folder contains nothing else.
+     */
+    static boolean isOnlyFileInFolder(File file) {
+        String[] content = file.getAbsoluteFile().getParentFile().list();
+        return file.isFile() && content != null && content.length == 1;
     }
 
     private void updateEntry(ServerUpdateFileEntry entry, File localFile) {

@@ -1,9 +1,18 @@
 package de.mephisto.vpin.server;
 
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ServerUpdatePreProcessingTest {
 
@@ -27,5 +36,17 @@ public class ServerUpdatePreProcessingTest {
   public void testIsWindowsOnly(String name, boolean expected) {
     ServerUpdateFileEntry entry = new ServerUpdateFileEntry(name, null, null, null, null);
     assertEquals(expected, ServerUpdatePreProcessing.isWindowsOnly(entry));
+  }
+
+  @Test
+  public void testIsOnlyFileInFolder(@TempDir Path folder) throws IOException {
+    File zip = folder.resolve("pinread.zip").toFile();
+    assertFalse(ServerUpdatePreProcessing.isOnlyFileInFolder(zip));
+
+    Files.createFile(zip.toPath());
+    assertTrue(ServerUpdatePreProcessing.isOnlyFileInFolder(zip));
+
+    Files.createFile(folder.resolve("index.json"));
+    assertFalse(ServerUpdatePreProcessing.isOnlyFileInFolder(zip));
   }
 }
