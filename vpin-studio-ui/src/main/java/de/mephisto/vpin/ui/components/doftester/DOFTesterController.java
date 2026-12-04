@@ -1,15 +1,17 @@
 package de.mephisto.vpin.ui.components.doftester;
 
+import de.mephisto.vpin.commons.fx.ConfirmationResult;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
-import de.mephisto.vpin.restclient.cards.CardTemplate;
+import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
+import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.doftester.ToySummaries;
 import de.mephisto.vpin.restclient.doftester.ToySummary;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.*;
-import de.mephisto.vpin.ui.cards.HighscoreCardsController;
-import de.mephisto.vpin.ui.competitions.WeeklySubscriptionsController;
+import de.mephisto.vpin.ui.achievements.AchievementsUI;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
@@ -18,27 +20,25 @@ import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.panels.BaseLoadingColumn;
 import de.mephisto.vpin.ui.tables.panels.BaseTableController;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
+import de.mephisto.vpin.ui.util.FilterPills;
+import de.mephisto.vpin.ui.util.ThemeColors;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
-import javafx.event.ActionEvent;
-import javafx.event.EventHandler;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
-import javafx.geometry.Insets;
-import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.HBox;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
 import java.net.URL;
 import java.util.*;
+import java.util.function.Predicate;
 
 import static de.mephisto.vpin.ui.Studio.client;
 import static de.mephisto.vpin.ui.preferences.PreferenceType.dofSettings;
@@ -47,7 +47,9 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 public class DOFTesterController extends BaseTableController<GameRepresentation, GameRepresentationModel>
     implements Initializable, StudioFXController, StudioEventListener {
 
-  private final static Logger LOG = LoggerFactory.getLogger(HighscoreCardsController.class);
+  private final static Logger LOG = LoggerFactory.getLogger(DOFTesterController.class);
+
+  private static final String DIVIDER_KEY = "dofTesterDivider";
 
   @FXML
   TableColumn<GameRepresentationModel, GameRepresentationModel> columnDisplayName;
@@ -71,16 +73,51 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   private ComboBox<GameEmulatorRepresentation> emulatorCombo;
 
   @FXML
-  private BorderPane toysEditorPane;
+  private HBox hint;
 
-  private DOFTesterController.GameEmulatorChangeListener gameEmulatorChangeListener;
+  @FXML
+  private HBox statusPills;
 
-  private DOFToysController dofToysController;
-  private Parent toysRoot;
+  @FXML
+  private SplitPane splitPane;
+
+  @FXML
+  private DOFToysController dofToysController; // fx:include
+
+  private final GameEmulatorChangeListener gameEmulatorChangeListener = new GameEmulatorChangeListener();
+
+  private ToggleButton allPill;
+  private ToggleButton mappedPill;
+  private ToggleButton unmappedPill;
+  private Predicate<GameRepresentationModel> panelPredicate = model -> true;
+
   private boolean validDOF;
   private ToySummaries gamesDofStatus = new ToySummaries();
 
   public DOFTesterController() {
+  }
+
+  @FXML
+  private void onDiscord() {
+    Studio.browse(Messages.get("components.components.https_discord_gg_ampwvazhvy"));
+  }
+
+  @FXML
+  private void onGitHub() {
+    Studio.browse(Messages.get("components.components.https_github_com_syd711_vpin_studio_issues"));
+  }
+
+  @FXML
+  private void onDismiss() {
+    ConfirmationResult result = WidgetFactory.showConfirmationWithCheckbox(Studio.stage, Messages.get("dialog.hide_this_warning"), Messages.get("dialog.hide_warning"), Messages.get("dialog.select_the_checkbox_below_if_you_do_2"), null, Messages.get("dialog.do_not_show_again"), false);
+    if (!result.isApplyClicked()) {
+      AchievementsUI.show(hint, false);
+      if (result.isChecked()) {
+        UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
+        uiSettings.setHideDofTesterWarning(true);
+        client.getPreferenceService().setJsonPreference(uiSettings);
+      }
+    }
   }
 
   @FXML
@@ -127,84 +164,88 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   }
 
   private void reloadTables(boolean force) {
-    if (!validDOF) {
-      Platform.runLater(() -> {
-        VBox msg = new VBox(3);
-        msg.setPadding(new Insets(12));
-        Label defaultLabel = WidgetFactory.createDefaultLabel(Messages.get("components.doftester.dof_tester.invalid_dof_settings"));
-        defaultLabel.getStyleClass().add("sm-title");
+    Platform.runLater(() -> {
+      dofToysController.setValidDOF(validDOF);
+      if (!validDOF) {
+        return;
+      }
 
-        Button button = new Button(Messages.get("components.doftester.dof_tester.dof_settings"), WidgetFactory.createIcon("mdi2c-cog"));
-        button.getStyleClass().add("sm-button");
-        button.setOnAction(new EventHandler<ActionEvent>() {
-          @Override
-          public void handle(ActionEvent event) {
-            PreferencesController.open("dof");
-          }
-        });
+      startReload(Messages.get("components.doftester.dof_tester.loading_tables"));
+      refreshPlaylists();
+      refreshEmulators();
 
-        msg.getChildren().add(defaultLabel);
-        msg.getChildren().add(WidgetFactory.createDefaultLabel(Messages.get("components.doftester.dof_tester.open_the_dof_settings_and_configure")));
-        msg.getChildren().add(button);
-        toysEditorPane.setCenter(msg);
+      // capture the selected emulator on the FX thread after refreshEmulators() has run,
+      // so the background task filters by the correct emulator from the start
+      final GameEmulatorRepresentation selectedEmu = emulatorCombo.getValue();
+
+      JFXFuture.supplyAsync(() -> loadGames(selectedEmu, force)).onErrorSupply(e -> {
+        Platform.runLater(() -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.loading_tables_failed", e.getMessage())));
+        return Collections.emptyList();
+      }).thenAcceptLater(games -> {
+        // keep current selection
+        GameRepresentationModel selectedItem = getSelectedModel();
+
+        setItems(games);
+
+        if (games.isEmpty()) {
+          tableView.setPlaceholder(new Label(Messages.get("components.doftester.dof_tester.no_tables_found")));
+        }
+
+        tableView.refresh();
+        tableView.requestFocus();
+
+        setSelectionOrFirst(selectedItem);
+        endReload();
       });
+    });
+  }
+
+  private static List<GameRepresentation> loadGames(@Nullable GameEmulatorRepresentation emulator, boolean force) {
+    if (force) {
+      client.getGameService().clearCache();
     }
-    else {
-      Platform.runLater(() -> {
-        toysEditorPane.setCenter(toysRoot);
-        startReload(Messages.get("components.doftester.dof_tester.loading_tables"));
-        refreshEmulators();
-
-        // capture the selected emulator on the FX thread after refreshEmulators() has run,
-        // so the background task filters by the correct emulator from the start
-        final GameEmulatorRepresentation selectedEmu = emulatorCombo.getValue();
-
-        // load in parallel games and templates, it will ensure templates are cached before the columns access them
-        JFXFuture.supplyAllAsync(
-            () -> client.getHighscoreCardTemplatesClient().getTemplates(),
-            () -> {
-              if (force) {
-                client.getGameService().clearCache();
-              }
-
-              List<GameRepresentation> games = new ArrayList<>();
-              if (selectedEmu != null) {
-                games.addAll(client.getGameService().getGamesByEmulator(selectedEmu.getId()));
-              }
-              else {
-                games.addAll(client.getGameService().getVpxGamesCached());
-                games.addAll(client.getGameService().getFPGamesCached());
-              }
-
-              return games;
-            }
-        ).onErrorSupply(e -> {
-          Platform.runLater(() -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.loading_tables_failed", e.getMessage())));
-          return new Object[]{Collections.emptyList(), Collections.emptyList()};
-        }).thenAcceptLater(objs -> {
-          @SuppressWarnings({"unchecked", "unused"})
-          List<CardTemplate> _templates = (List<CardTemplate>) objs[0];
-          @SuppressWarnings("unchecked")
-          List<GameRepresentation> games = (List<GameRepresentation>) objs[1];
-
-          // keep current selection
-          GameRepresentationModel selectedItem = getSelectedModel();
-
-          setItems(games);
-
-          if (games.isEmpty()) {
-            tableView.setPlaceholder(new Label(Messages.get("components.doftester.dof_tester.no_tables_found")));
-          }
-
-          tableView.refresh();
-          tableView.requestFocus();
-
-          // select the game, it will refresh the view and select associated template
-          setSelectionOrFirst(selectedItem);
-          endReload();
-        });
-      });
+    if (emulator != null) {
+      return client.getGameService().getGamesByEmulator(emulator.getId());
     }
+    List<GameRepresentation> games = new ArrayList<>(client.getGameService().getVpxGamesCached());
+    games.addAll(client.getGameService().getFPGamesCached());
+    return games;
+  }
+
+  private void initStatusPills() {
+    ToggleGroup group = new ToggleGroup();
+    allPill = FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_all"), null, 0);
+    mappedPill = FilterPills.create(group, Messages.get("components.doftester.dof_tester.status_mapped"), ThemeColors.OK, 0);
+    unmappedPill = FilterPills.create(group, Messages.get("components.doftester.dof_tester.status_unmapped"), ThemeColors.DISABLED, 0);
+    allPill.setSelected(true);
+    for (ToggleButton pill : List.of(allPill, mappedPill, unmappedPill)) {
+      pill.setOnAction(e -> applyFilter());
+      statusPills.getChildren().add(pill);
+    }
+  }
+
+  private boolean isDofMapped(@NonNull GameRepresentationModel model) {
+    ToySummary summary = gamesDofStatus.get(model.getGameId());
+    return summary != null && summary.isDofMapped();
+  }
+
+  @Override
+  protected Predicate<GameRepresentationModel> narrowPredicate(Predicate<GameRepresentationModel> panelPredicate) {
+    this.panelPredicate = panelPredicate;
+    return panelPredicate.and(model -> allPill.isSelected() || mappedPill.isSelected() == isDofMapped(model));
+  }
+
+  /**
+   * The pills count all tables matching the search and the playlist.
+   */
+  @Override
+  protected void applyTableCount() {
+    super.applyTableCount();
+    List<GameRepresentationModel> matches = models.stream().filter(panelPredicate).toList();
+    long mapped = matches.stream().filter(this::isDofMapped).count();
+    FilterPills.setCount(allPill, matches.size());
+    FilterPills.setCount(mappedPill, mapped);
+    FilterPills.setCount(unmappedPill, matches.size() - mapped);
   }
 
   @Override
@@ -243,30 +284,41 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     }
 
     refreshEmulators();
+
+    String divider = LocalUISettings.getString(DIVIDER_KEY);
+    if (!StringUtils.isEmpty(divider)) {
+      splitPane.getDividers().getFirst().setPosition(Double.parseDouble(divider));
+    }
   }
 
+  @Override
+  public void onViewDeactivated() {
+    LocalUISettings.saveProperty(DIVIDER_KEY, String.valueOf(splitPane.getDividers().getFirst().getPosition()));
+  }
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    super.initialize("DOF Tester ", "DOF Tester", new DOFTesterColumnSorter(this));
-    super.loadFilterPanel("scene-dof-tester-filter.fxml");
+    super.initialize(Messages.get("dialog.noun_table"), Messages.get("dialog.noun_tables"), new DOFTesterColumnSorter(this));
+    initStatusPills();
+
+    filterController = new DOFTesterFilterController();
+    filterController.setTableController(this);
+    filterController.bindSearchField(searchTextField, clearBtn);
+    loadPlaylistCombo();
+
+    AchievementsUI.show(hint, false);
+    refreshHint();
+    client.getPreferenceService().addListener((key, value) -> {
+      if (PreferenceNames.UI_SETTINGS.equals(key)) {
+        refreshHint();
+      }
+    });
 
     tableOpenBtn.setDisable(true);
     tableEditBtn.setDisable(true);
     scriptBtn.setDisable(true);
 
     NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.section.system"), Messages.get("components.components.dof_tester")));
-
-    try {
-      FXMLLoader loader = new FXMLLoader(DOFToysController.class.getResource("dof-toys.fxml"));
-      loader.setResources(Messages.getBundle());
-      toysRoot = loader.load();
-      dofToysController = loader.getController();
-      toysEditorPane.setCenter(toysRoot);
-    }
-    catch (IOException e) {
-      LOG.error("failed to load template editor: " + e.getMessage(), e);
-    }
 
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());
@@ -284,9 +336,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     BaseLoadingColumn.configureColumn(columnDOFMapping, (value, model) -> {
       Label label = new Label();
       label.getStyleClass().add("sm-text");
-      ToySummary toySummary = gamesDofStatus.getSummaries().get(value.getId());
-
-      if (toySummary != null && toySummary.isDofMapped()) {
+      if (isDofMapped(model)) {
         label.setGraphic(WidgetFactory.createCheckIcon());
       }
 
@@ -311,11 +361,15 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
 
     JFXFuture.runAsync(this::loadDofStatus).thenLater(() -> {
       EventManager.getInstance().addListener(this);
-      this.gameEmulatorChangeListener = new DOFTesterController.GameEmulatorChangeListener();
       doReload(false);
     });
   }
 
+
+  private void refreshHint() {
+    JFXFuture.supplyAsync(() -> client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class))
+        .thenAcceptLater(uiSettings -> AchievementsUI.show(hint, !uiSettings.isHideDofTesterWarning()));
+  }
 
   private void refreshEmulators() {
     this.emulatorCombo.valueProperty().removeListener(gameEmulatorChangeListener);
@@ -357,6 +411,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
             }
           }
 
+          applyFilter();
           tableView.refresh();
         });
   }

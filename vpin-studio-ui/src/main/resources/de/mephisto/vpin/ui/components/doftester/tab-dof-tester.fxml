@@ -9,119 +9,163 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.DOFTesterController">
-    <padding>
-        <Insets bottom="12.0" right="12.0" />
-    </padding>
-    <center>
-        <SplitPane fx:id="splitPane" dividerPositions="0.4">
-            <items>
-                <BorderPane minWidth="200.0" prefWidth="440.0">
-                    <center>
-                        <StackPane fx:id="loaderStack" BorderPane.alignment="CENTER">
-                            <children>
-                                <StackPane fx:id="tableStack" style="-fx-background-color: -c-panel;">
-                                    <children>
-                                        <TableView fx:id="tableView" prefWidth="258.0" styleClass="base-component">
-                                            <columns>
-                                                <TableColumn fx:id="columnDisplayName" minWidth="100.0" prefWidth="320.0" style="-fx-alignment: BASELINE_LEFT;" text="%cards.highscore_cards.display_name" />
-                                    <TableColumn fx:id="columnDOFMapping" minWidth="100.0" prefWidth="90.0" style="-fx-alignment: BASELINE_CENTER;" text="%components.doftester.dof_tester.dof_mapped" />
-                                    <TableColumn fx:id="columnROM" minWidth="100.0" prefWidth="130.0" style="-fx-alignment: BASELINE_LEFT;" text="%backups.backup_restore.rom" />
-                                            </columns>
-                                        </TableView>
-                                    </children>
-                                </StackPane>
-                            </children>
-                        </StackPane>
-                    </center>
-                    <top>
-                        <VBox BorderPane.alignment="CENTER">
-                            <children>
-                                <ToolBar styleClass="floating-toolbar" fx:id="toolbar">
-                                    <items>
-                                        <Button fx:id="filterBtn" mnemonicParsing="false" onAction="#onFilter" styleClass="sm-button, sm-button-icon, c-text-white">
-                                            <tooltip>
-                                                <Tooltip text="%backglass.directb2s_admin.toggle_filter_view" />
-                                            </tooltip>
-                                            <graphic>
-                                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-filter-menu-outline" iconSize="18" />
-                                            </graphic>
-                                        </Button>
-                                        <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button, sm-button-icon, c-text-white">
-                                            <graphic>
-                                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-reload" iconSize="18" />
-                                            </graphic>
-                                            <tooltip>
-                                                <Tooltip text="%backglass.directb2s_admin.reload_all_table_data" />
-                                            </tooltip>
-                                        </Button>
-                                        <Separator orientation="VERTICAL" prefWidth="12.0" />
-                                        <StackPane alignment="CENTER_RIGHT">
-                                            <children>
-                                                <TextField fx:id="searchTextField" onKeyPressed="#onSearchKeyPressed" prefHeight="30.0" prefWidth="200.0" promptText="%cards.highscore_cards.search_table">
-                                                </TextField>
-                                                <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button, c-text-white" visible="false">
-                                                    <graphic>
-                                                        <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2c-close-thick" iconSize="18" />
-                                                    </graphic>
-                                                </Button>
-                                            </children>
-                                        </StackPane>
+   <center>
+      <VBox spacing="14.0" styleClass="sm-tile, sm-tile-bordered">
+         <children>
+            <!-- experimental feature, same alert as in the updates overview -->
+            <HBox fx:id="hint" minHeight="-Infinity" spacing="14.0" styleClass="sm-alert">
+               <children>
+                  <StackPane maxHeight="30.0" maxWidth="30.0" minHeight="30.0" minWidth="30.0" styleClass="sm-alert-icon">
+                     <children>
+                        <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="18" styleClass="c-icon-white" />
+                     </children>
+                  </StackPane>
+                  <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="sm-alert-title" text="%components.doftester.dof_tester.warning_title" />
+                        <Label styleClass="sm-alert-text" text="%components.doftester.dof_tester.warning_text" wrapText="true">
+                           <graphic>
+                              <Label styleClass="sm-alert-text" text="•" />
+                           </graphic>
+                        </Label>
+                        <Label styleClass="sm-alert-text" text="%components.doftester.dof_tester.warning_feedback" wrapText="true">
+                           <graphic>
+                              <Label styleClass="sm-alert-text" text="•" />
+                           </graphic>
+                        </Label>
+                     </children>
+                  </VBox>
+                  <VBox alignment="TOP_RIGHT" minWidth="-Infinity" spacing="10.0">
+                     <children>
+                        <Button mnemonicParsing="false" onAction="#onDismiss" styleClass="sm-alert-close">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2c-close" iconSize="18" styleClass="c-icon-error-text" />
+                           </graphic>
+                        </Button>
+                        <Region VBox.vgrow="ALWAYS" />
+                        <HBox spacing="6.0">
+                           <children>
+                              <Button mnemonicParsing="false" onAction="#onDiscord" styleClass="sm-alert-button" text="%components.overview.discord" />
+                              <Button mnemonicParsing="false" onAction="#onGitHub" styleClass="sm-alert-button" text="%components.overview.github_issues" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="12.0" top="14.0" />
+               </padding>
+            </HBox>
 
-                                        <Separator orientation="VERTICAL" prefHeight="0.0" prefWidth="0.0" />
-
-                                        <Button fx:id="tableEditBtn" mnemonicParsing="false" onAction="#onTableEdit" styleClass="sm-button, sm-button-icon, c-text-white">
-                                            <graphic>
-                                                <FontIcon styleClass="c-icon-white" iconLiteral="mdi2t-table-edit" iconSize="18" />
-                                            </graphic>
-                                            <tooltip>
-                                                <Tooltip text="%cards.highscore_cards.open_table_in_table_overview" />
-                                            </tooltip>
-                                        </Button>
-                              <Button fx:id="scriptBtn" mnemonicParsing="false" onAction="#onScriptEdit" styleClass="sm-button, sm-button-icon, c-text-white">
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" />
-                                 </graphic>
-                                 <tooltip>
-                                    <Tooltip text="%components.doftester.dof_tester.edit_script_with_the_linked_vbs_file_system" />
-                                 </tooltip>
-                              </Button>
-                              <Button fx:id="tableOpenBtn" mnemonicParsing="false" onAction="#onTableData" styleClass="sm-button, sm-button-icon, c-text-white">
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
-                                 </graphic>
-                                 <tooltip>
-                                    <Tooltip text="%components.doftester.dof_tester.edit_table_data_ctrl_o" />
-                                 </tooltip>
-                              </Button>
-                                    </items>
-                                </ToolBar>
-                                <ToolBar styleClass="floating-toolbar" prefHeight="40.0" prefWidth="200.0">
-                                    <items>
-                                        <Label text="%cards.highscore_cards.emulator" styleClass="c-text-white">
-                                            <padding>
-                                                <Insets right="3.0" />
-                                            </padding>
-                                        </Label>
-                                        <ComboBox fx:id="emulatorCombo" prefWidth="220.0" />
-                                    </items>
-                                </ToolBar>
-                            </children>
+            <SplitPane fx:id="splitPane" dividerPositions="0.55" styleClass="sm-split" VBox.vgrow="ALWAYS">
+               <items>
+                  <!-- table list -->
+                  <VBox spacing="10.0">
+                     <children>
+                        <!-- toolbar rows: no extra spacing between them, like the table overview -->
+                        <VBox>
+                           <children>
+                              <HBox alignment="CENTER_LEFT" styleClass="sm-actionbar, sm-actionbar-flush">
+                                 <children>
+                                    <Button fx:id="reloadBtn" mnemonicParsing="false" onAction="#onReload" styleClass="sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2r-reload" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%backglass.directb2s_admin.reload_all_table_data" />
+                                       </tooltip>
+                                    </Button>
+                                    <Separator orientation="VERTICAL" />
+                                    <StackPane alignment="CENTER_RIGHT" HBox.hgrow="ALWAYS">
+                                       <children>
+                                          <TextField fx:id="searchTextField" minWidth="140.0" onKeyPressed="#onSearchKeyPressed" prefHeight="30.0" promptText="%cards.highscore_cards.search_table" />
+                                          <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClear" styleClass="ghost-icon-button" visible="false">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2c-close-thick" iconSize="18" styleClass="c-icon-muted" />
+                                             </graphic>
+                                          </Button>
+                                       </children>
+                                    </StackPane>
+                                    <Separator orientation="VERTICAL" />
+                                    <ComboBox fx:id="emulatorCombo" prefWidth="180.0" />
+                                    <Separator orientation="VERTICAL" />
+                                    <ComboBox fx:id="playlistCombo" prefHeight="30.0" prefWidth="170.0" />
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" styleClass="sm-actionbar, sm-actionbar-inset">
+                                 <children>
+                                    <Button fx:id="tableOpenBtn" mnemonicParsing="false" onAction="#onTableData" styleClass="sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%components.doftester.dof_tester.edit_table_data_ctrl_o" />
+                                       </tooltip>
+                                    </Button>
+                                    <Button fx:id="scriptBtn" mnemonicParsing="false" onAction="#onScriptEdit" styleClass="sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%components.doftester.dof_tester.edit_script_with_the_linked_vbs_file_system" />
+                                       </tooltip>
+                                    </Button>
+                                    <Button fx:id="tableEditBtn" mnemonicParsing="false" onAction="#onTableEdit" styleClass="sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2t-table-edit" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%cards.highscore_cards.open_table_in_table_overview" />
+                                       </tooltip>
+                                    </Button>
+                                    <Pane HBox.hgrow="ALWAYS" />
+                                    <Label fx:id="labelCount" styleClass="sm-hint" />
+                                 </children>
+                              </HBox>
+                           </children>
                         </VBox>
-                    </top>
-                </BorderPane>
-                <BorderPane fx:id="toysEditorPane" />
-            </items>
-            <BorderPane.margin>
-                <Insets />
-            </BorderPane.margin>
-        </SplitPane>
-    </center>
+
+                        <!-- DOF config filter pills (FilterPills) -->
+                        <HBox fx:id="statusPills" alignment="CENTER_LEFT" spacing="8.0" />
+
+                        <StackPane fx:id="loaderStack" VBox.vgrow="ALWAYS">
+                           <children>
+                              <StackPane fx:id="tableStack">
+                                 <children>
+                                    <TableView fx:id="tableView">
+                                       <columns>
+                                          <TableColumn fx:id="columnDisplayName" minWidth="100.0" prefWidth="320.0" style="-fx-alignment: BASELINE_LEFT;" text="%cards.highscore_cards.display_name" />
+                                          <TableColumn fx:id="columnDOFMapping" minWidth="100.0" prefWidth="110.0" style="-fx-alignment: CENTER;" text="%components.doftester.dof_tester.dof_mapped" />
+                                          <TableColumn fx:id="columnROM" minWidth="100.0" prefWidth="130.0" style="-fx-alignment: BASELINE_LEFT;" text="%backups.backup_restore.rom" />
+                                       </columns>
+                                    </TableView>
+                                 </children>
+                              </StackPane>
+                           </children>
+                        </StackPane>
+                     </children>
+                  </VBox>
+
+                  <fx:include fx:id="dofToys" minWidth="460.0" source="dof-toys.fxml" />
+               </items>
+            </SplitPane>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+         </padding>
+      </VBox>
+   </center>
+   <padding>
+      <Insets bottom="12.0" right="12.0" />
+   </padding>
 </BorderPane>

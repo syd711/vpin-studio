@@ -522,6 +522,11 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   option rows (150px `sm-text` label, help icon tooltips, `sm-button-small` "Edit command") and an `sm-caption`
   "PREVIEW" `sm-inset` that is hidden when the card is narrower than 560px. No enabled screen = `sm-inset` info row. The tab has no sidebar, so `TablesController` hides the sidebar toggle.
 
+### DOF tester (`components/doftester/tab-dof-tester.fxml`, `dof-toys.fxml`, `toy-container.fxml`)
+- Dismissable "experimental" `sm-alert` like the risk alert of the Updates overview, below it the split view of the backglass manager.
+- Toys `sm-panel`: one `sm-row` per toy (name + `sm-small` side effects, event pill, "Test"), selected while the test runs.
+  Events that can not be tested are plain `sm-pill-unknown` pills below an `sm-empty-state`.
+
 ### Designer (`cards/scene-highscore-cards.fxml`, `cards/panels/template-editor.fxml`)
 - Three borderless `sm-tile`s (like the Achievements and Players tiles) in an `sm-split`: table list (search field `designer-search` with a 18px `mdi2m-magnify` icon,
   filter / reload icon buttons, emulator combo with a muted "Emulator" prefix, two columns TABLE / TEMPLATE where custom

@@ -8,10 +8,11 @@ import de.mephisto.vpin.restclient.doftester.DOFTesterSettings;
 import de.mephisto.vpin.restclient.doftester.DOFToy;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.achievements.AchievementsUI;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ToolBar;
+import javafx.scene.layout.HBox;
 import org.jspecify.annotations.NonNull;
 
 import static de.mephisto.vpin.ui.Studio.client;
@@ -19,13 +20,16 @@ import static de.mephisto.vpin.ui.Studio.client;
 public class ToyContainerController {
 
   @FXML
+  private HBox root;
+
+  @FXML
   private Label nameLabel;
 
   @FXML
-  private Label eventLabel;
+  private Label alsoTriggeredLabel;
 
   @FXML
-  private ToolBar toolbar;
+  private Label eventLabel;
 
   @FXML
   private Button testBtn;
@@ -35,16 +39,21 @@ public class ToyContainerController {
 
   @FXML
   private void onTest() {
-    testBtn.setDisable(true);
+    setTesting(true);
     JFXFuture.supplyAsync(() -> {
       DOFTesterSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.DOF_TESTER_SETTINGS, DOFTesterSettings.class);
       return client.getDofTesterService().testToy(game.getId(), toy.getName(), settings.getTestDuration());
     }).thenAcceptLater(result -> {
-      testBtn.setDisable(false);
+      setTesting(false);
       if (!result.isOk()) {
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getMessage());
       }
     });
+  }
+
+  private void setTesting(boolean testing) {
+    testBtn.setDisable(testing);
+    AchievementsUI.selectRow(root, testing);
   }
 
   public void setData(@NonNull GameRepresentation game, @NonNull DOFToy toy) {
@@ -52,15 +61,8 @@ public class ToyContainerController {
     this.toy = toy;
 
     nameLabel.setText(toy.getName());
-
-    boolean testable = toy.getEvent() != null;
-    toolbar.setVisible(testable);
-    eventLabel.setVisible(testable);
-    eventLabel.setManaged(testable);
-    if (testable) {
-      eventLabel.setText(toy.getAlsoTriggered().isEmpty()
-          ? Messages.get("components.doftester.toy_container.event", toy.getEvent())
-          : Messages.get("components.doftester.toy_container.also_triggered", toy.getEvent(), String.join(", ", toy.getAlsoTriggered())));
-    }
+    eventLabel.setText(toy.getEvent());
+    alsoTriggeredLabel.setText(Messages.get("components.doftester.toy_container.also_triggered", String.join(", ", toy.getAlsoTriggered())));
+    AchievementsUI.show(alsoTriggeredLabel, !toy.getAlsoTriggered().isEmpty());
   }
 }

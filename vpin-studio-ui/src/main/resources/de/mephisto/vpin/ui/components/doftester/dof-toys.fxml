@@ -4,53 +4,115 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.Spinner?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
-<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.DOFToysController">
-    <center>
-    </center>
-   <top>
-      <ToolBar styleClass="floating-toolbar" BorderPane.alignment="CENTER">
-         <items>
-            <Button mnemonicParsing="false" onAction="#onDOFSettings" styleClass="sm-button, sm-button-icon">
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%components.doftester.dof_toys.open_settings" />
-               </tooltip>
-            </Button>
-            <Separator orientation="VERTICAL" prefWidth="12.0" />
-            <HBox alignment="CENTER_LEFT" spacing="3.0">
+<VBox fx:id="root" styleClass="sm-panel" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.DOFToysController">
+   <children>
+      <!-- header: selected table and test settings -->
+      <HBox spacing="8.0" styleClass="sm-divider">
+         <children>
+            <VBox spacing="4.0" HBox.hgrow="ALWAYS">
                <children>
-                  <Label text="%components.doftester.dof_toys.test_duration" styleClass="c-text-white">
-                     <padding>
-                        <Insets right="3.0" />
-                     </padding>
-                  </Label>
+                  <Label styleClass="sm-caption" text="%components.doftester.dof_toys.panel_caption" />
+                  <Label fx:id="titleLabel" styleClass="vps-sidebar-title" text="-" wrapText="true" />
+                  <Label fx:id="romLabel" styleClass="sm-hint" text="-" />
+               </children>
+            </VBox>
+            <HBox alignment="CENTER_LEFT" maxHeight="-Infinity" minWidth="-Infinity" spacing="8.0">
+               <children>
+                  <Label styleClass="sm-small" text="%components.doftester.dof_toys.test_duration" />
                   <Spinner fx:id="durationSpinner" prefWidth="90.0" />
-                  <Label layoutX="10.0" layoutY="10.0" text="%components.doftester.dof_toys.ms" styleClass="c-text-white">
-                     <padding>
-                        <Insets right="3.0" />
-                     </padding>
-                  </Label>
+                  <Label styleClass="sm-small" text="%components.doftester.dof_toys.ms" />
+                  <Button mnemonicParsing="false" onAction="#onDOFSettings" styleClass="sm-button, sm-button-icon">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2c-cog" iconSize="18" styleClass="c-icon-white" />
+                     </graphic>
+                     <tooltip>
+                        <Tooltip text="%components.doftester.dof_tester.dof_settings" />
+                     </tooltip>
+                  </Button>
                </children>
             </HBox>
-         </items>
-      </ToolBar>
-   </top>
-   <center>
-      <ScrollPane hbarPolicy="NEVER" prefHeight="200.0" prefWidth="200.0" BorderPane.alignment="CENTER">
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="18.0" right="18.0" top="16.0" />
+         </padding>
+      </HBox>
+
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
          <content>
-            <VBox fx:id="toyListPane" />
+            <VBox spacing="14.0">
+               <children>
+                  <!-- invalid DOF installation folder -->
+                  <HBox fx:id="settingsError" spacing="12.0" styleClass="sm-alert">
+                     <children>
+                        <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
+                           <children>
+                              <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
+                           </children>
+                        </StackPane>
+                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label styleClass="sm-alert-title" text="%components.doftester.dof_tester.invalid_dof_settings" wrapText="true" />
+                              <Label styleClass="sm-alert-text" text="%components.doftester.dof_tester.open_the_dof_settings_and_configure" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <HBox alignment="TOP_RIGHT" minWidth="-Infinity">
+                           <children>
+                              <Button mnemonicParsing="false" onAction="#onDOFSettings" styleClass="sm-alert-button" text="%components.doftester.dof_tester.dof_settings" />
+                           </children>
+                        </HBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </HBox>
+
+                  <!-- no table selected or no toys to test -->
+                  <HBox fx:id="emptyState" alignment="TOP_LEFT" styleClass="sm-empty-state">
+                     <children>
+                        <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-muted" />
+                        <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label fx:id="emptyTitle" styleClass="sm-text-bold" text="%components.doftester.dof_toys.no_toys_title" wrapText="true" />
+                              <Label fx:id="emptyText" styleClass="sm-hint" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+
+                  <!-- toys of the DOF config: one toy-container.fxml per toy -->
+                  <VBox fx:id="toysSection" spacing="8.0">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label styleClass="sm-caption" text="%components.doftester.dof_toys.toys" />
+                              <Label fx:id="toyCountLabel" styleClass="sm-small" />
+                           </children>
+                        </HBox>
+                        <VBox fx:id="toyList" styleClass="sm-tile" />
+                     </children>
+                  </VBox>
+
+                  <!-- script events of tables without DOF config, they can not be tested -->
+                  <VBox fx:id="eventsSection" spacing="8.0">
+                     <children>
+                        <Label styleClass="sm-caption" text="%components.doftester.dof_toys.script_events" />
+                        <FlowPane fx:id="eventList" hgap="6.0" vgap="6.0" />
+                     </children>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
+               </padding>
+            </VBox>
          </content>
       </ScrollPane>
-   </center>
-</BorderPane>
+   </children>
+</VBox>
