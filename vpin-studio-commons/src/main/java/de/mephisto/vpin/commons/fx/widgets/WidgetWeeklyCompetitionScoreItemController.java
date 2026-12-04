@@ -204,6 +204,10 @@ public class WidgetWeeklyCompetitionScoreItemController extends WidgetController
 
   @Nullable
   private static BufferedImage getFlagBackground(CompetitionScore score) throws Exception {
+    if (StringUtils.isEmpty(score.getFlagUrl())) {
+      return null;
+    }
+
     URL url = URI.create(score.getFlagUrl()).toURL();
     String flagFileName = FilenameUtils.getName(url.getFile());
     //Add basePath to make sure it writes to correct folder for Mac
