@@ -98,10 +98,15 @@
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                      </padding>
                   </VBox>
-                  <VBox spacing="6.0" styleClass="sm-tile">
+                  <VBox fx:id="playersCard" spacing="6.0" styleClass="sm-tile">
                      <children>
                         <Label styleClass="preference-subtitle" text="%mania.mania_privacy_settings.players_privacy" />
-                        <VBox fx:id="playersBox" prefWidth="850.0" />
+                        <Label styleClass="preference-description" text="%mania.account_row_panel.if_checked_the_player_is_visible_and_ranked" wrapText="true" />
+                        <VBox fx:id="playersBox" styleClass="sm-inset">
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </VBox>
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

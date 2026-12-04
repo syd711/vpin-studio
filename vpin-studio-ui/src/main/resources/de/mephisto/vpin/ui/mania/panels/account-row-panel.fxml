@@ -1,64 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import java.lang.String?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ToolBar?>
-<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.image.ImageView?>
-<?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.VBox?>
-<?import org.kordamp.ikonli.javafx.FontIcon?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.shape.Circle?>
 
-<BorderPane fx:id="root" prefWidth="850.0" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.mania.panels.AccountRowPanelController">
-    <center>
-    <HBox alignment="CENTER_LEFT">
-
-        <children>
-            <Label fx:id="nameLabel" styleClass="sm-title" text="-" wrapText="true" />
-        </children>
-         <BorderPane.margin>
-            <Insets left="12.0" />
-         </BorderPane.margin>
-    </HBox>
-    </center>
-   <left>
-      <ImageView fx:id="avatarView" fitHeight="50.0" fitWidth="50.0" pickOnBounds="true" preserveRatio="true" BorderPane.alignment="CENTER" />
-   </left>
+<HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="sm-row" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.mania.panels.AccountRowPanelController">
+   <children>
+      <ImageView fx:id="avatarView" fitHeight="40.0" fitWidth="40.0" pickOnBounds="true" preserveRatio="true">
+         <clip>
+            <Circle centerX="20.0" centerY="20.0" radius="20.0" />
+         </clip>
+      </ImageView>
+      <Label fx:id="nameLabel" styleClass="sm-text-bold" />
+      <Label fx:id="initialsLabel" minWidth="-Infinity" styleClass="sm-small" />
+      <Region HBox.hgrow="ALWAYS" />
+      <CheckBox fx:id="visibilityCheckbox" minWidth="-Infinity" mnemonicParsing="false" styleClass="sm-text" text="%mania.account_row_panel.public_player" />
+   </children>
    <padding>
-      <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+      <Insets bottom="8.0" left="10.0" right="12.0" top="8.0" />
    </padding>
-   <styleClass>
-      <String fx:value="base-component" />
-      <String fx:value="subpanel" />
-   </styleClass>
-   <right>
-      <VBox alignment="CENTER" BorderPane.alignment="CENTER">
-         <children>
-            <ToolBar fx:id="toolbar" nodeOrientation="LEFT_TO_RIGHT" styleClass="floating-toolbar-inverted">
-               <items>
-                  <HBox alignment="CENTER_LEFT" spacing="6.0">
-                     <children>
-                        <CheckBox fx:id="visibilityCheckbox" mnemonicParsing="false" text="%mania.account_row_panel.public_player" styleClass="c-text-white">
-                           <HBox.margin>
-                              <Insets bottom="2.0" left="2.0" top="2.0" />
-                           </HBox.margin>
-                        </CheckBox>
-                        <Label styleClass="c-text-white">
-                           <graphic>
-                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                           </graphic>
-                           <tooltip>
-                              <Tooltip prefWidth="300.0" text="%mania.account_row_panel.if_checked_the_player_is_visible_and_ranked" wrapText="true" />
-                           </tooltip>
-                        </Label>
-                     </children>
-                  </HBox>
-               </items>
-            </ToolBar>
-         </children>
-      </VBox>
-   </right>
-</BorderPane>
+</HBox>

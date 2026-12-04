@@ -1,6 +1,5 @@
 package de.mephisto.vpin.ui.mania.panels;
 
-import de.mephisto.vpin.commons.utils.CommonImageUtil;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.connectors.mania.model.Account;
 import de.mephisto.vpin.connectors.mania.model.AccountVisibility;
@@ -14,10 +13,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ToolBar;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.BorderPane;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,26 +27,18 @@ public class AccountRowPanelController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(AccountRowPanelController.class);
 
   @FXML
-  private BorderPane root;
-
-  @FXML
   private Label nameLabel;
 
   @FXML
   private CheckBox visibilityCheckbox;
 
   @FXML
-  private ToolBar toolbar;
+  private Label initialsLabel;
 
   @FXML
   private ImageView avatarView;
 
-  private Account account;
-
-  public void setData(String cabinetUuid, Account account) {
-    this.account = account;
-    this.toolbar.setVisible(String.valueOf(cabinetUuid).equals(maniaClient.getCabinetClient().getDefaultCabinetCached().getUuid()));
-
+  public void setData(Account account) {
     visibilityCheckbox.setSelected(AccountVisibility.searchable.equals(account.getVisibility()));
     visibilityCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
       @Override
@@ -69,19 +57,9 @@ public class AccountRowPanelController implements Initializable {
       }
     });
 
-
-    refresh(account);
-  }
-
-  private void refresh(Account account) {
-    new Thread(() -> {
-      Platform.runLater(() -> {
-        Image avatarImage = ManiaAvatarCache.getAvatarImage(account.getUuid());
-        avatarView.setImage(avatarImage);
-        CommonImageUtil.setClippedImage(avatarView, (int) (avatarImage.getWidth() / 2));
-        nameLabel.setText(account.getDisplayName() + " [" + account.getInitials() + "]");
-      });
-    }).start();
+    nameLabel.setText(account.getDisplayName());
+    initialsLabel.setText(account.getInitials());
+    avatarView.setImage(ManiaAvatarCache.getAvatarImage(account.getUuid()));
   }
 
   @Override

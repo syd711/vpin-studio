@@ -1,13 +1,14 @@
 package de.mephisto.vpin.ui.mania;
 
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.connectors.mania.model.Account;
 import de.mephisto.vpin.connectors.mania.model.Cabinet;
 import de.mephisto.vpin.connectors.mania.model.CabinetSettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.mania.ManiaSettings;
 import de.mephisto.vpin.ui.HeaderResizeableController;
 import de.mephisto.vpin.ui.Studio;
-import de.mephisto.vpin.ui.mania.panels.CabinetRowPanelController;
+import de.mephisto.vpin.ui.mania.panels.AccountRowPanelController;
 import de.mephisto.vpin.ui.mania.util.ManiaHelper;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -24,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.net.URL;
+import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
 
@@ -62,6 +64,9 @@ public class ManiaPrivacySettingsController implements Initializable, ManiaSetti
   private Button syncScoresBtn;
 
   @FXML
+  private VBox playersCard;
+
+  @FXML
   private VBox playersBox;
 
   private ManiaSettings settings;
@@ -87,6 +92,9 @@ public class ManiaPrivacySettingsController implements Initializable, ManiaSetti
   public void initialize(URL url, ResourceBundle resourceBundle) {
     syncTablesBtn.setDisable(true);
     syncScoresBtn.setDisable(true);
+
+    playersCard.managedProperty().bindBidirectional(playersCard.visibleProperty());
+    playersCard.setVisible(false);
   }
 
   @Override
@@ -224,13 +232,24 @@ public class ManiaPrivacySettingsController implements Initializable, ManiaSetti
       }
     });
 
+    loadPlayers(data.getAccounts());
+  }
+
+  private void loadPlayers(List<Account> accounts) {
+    if (accounts == null || accounts.isEmpty()) {
+      return;
+    }
+
     try {
-      FXMLLoader loader = new FXMLLoader(CabinetRowPanelController.class.getResource("cabinet-row-panel.fxml"));
-      loader.setResources(Messages.getBundle());
-      Pane node = loader.load();
-      CabinetRowPanelController friendController = loader.getController();
-      friendController.setData(this, cabinet, data.getAccounts());
-      playersBox.getChildren().add(node);
+      for (Account account : accounts) {
+        FXMLLoader loader = new FXMLLoader(AccountRowPanelController.class.getResource("account-row-panel.fxml"));
+        loader.setResources(Messages.getBundle());
+        Pane node = loader.load();
+        AccountRowPanelController rowController = loader.getController();
+        rowController.setData(account);
+        playersBox.getChildren().add(node);
+      }
+      playersCard.setVisible(true);
     }
     catch (Exception e) {
       LOG.error("Error loading cabinet player data: " + e.getMessage(), e);

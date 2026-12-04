@@ -1,16 +1,17 @@
 package de.mephisto.vpin.ui.mania;
 
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.connectors.mania.model.Account;
 import de.mephisto.vpin.connectors.mania.model.Cabinet;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.mania.ManiaSettings;
+import de.mephisto.vpin.ui.mania.util.ManiaAvatarCache;
 import de.mephisto.vpin.ui.mania.util.ManiaHelper;
 import de.mephisto.vpin.ui.util.ProgressModel;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -119,11 +120,10 @@ public class ManiaSettingsLoadProgressModel extends ProgressModel<ManiaSettingsL
           break;
         }
         case avatar: {
-          Cabinet cabinet = data.getCabinet();
-          if (cabinet != null) {
-            // warms up the image cache, so that the cabinet panel can render the avatar without blocking
-            try (InputStream in = client.getCachedUrlImage(maniaClient.getCabinetClient().getAvatarUrl(cabinet.getUuid()))) {
-              // nothing to read
+          if (data.getAccounts() != null) {
+            // warms up the image cache, so that the player rows can render the avatars without blocking
+            for (Account account : data.getAccounts()) {
+              ManiaAvatarCache.getAvatarImage(account.getUuid());
             }
           }
           break;
