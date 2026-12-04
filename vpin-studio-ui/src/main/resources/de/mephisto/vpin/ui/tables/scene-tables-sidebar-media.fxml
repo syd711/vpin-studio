@@ -13,9 +13,9 @@
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import de.mephisto.vpin.ui.tables.dialogs.TableAssetManagerPane?>
 
-<BorderPane fx:id="mediaRoot" maxHeight="1.7976931348623157E308" prefWidth="600.0" stylesheets="@../stylesheet.css" BorderPane.alignment="CENTER" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarMediaController">
+<BorderPane fx:id="mediaRoot" maxHeight="1.7976931348623157E308" prefWidth="600.0" styleClass="sidebar-panel, sidebar-panel-inset" stylesheets="@../stylesheet.css" BorderPane.alignment="CENTER" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarMediaController">
     <center>
-        <ScrollPane fitToWidth="true" maxHeight="1.7976931348623157E308" styleClass="accordion-container" BorderPane.alignment="CENTER">
+        <ScrollPane fitToWidth="true" maxHeight="1.7976931348623157E308" styleClass="accordion-container, sm-transparent-scroll" BorderPane.alignment="CENTER">
             <content>
                 <TableAssetManagerPane fx:id="mediaRootPane" BorderPane.alignment="CENTER" HBox.hgrow="ALWAYS" >
                 </TableAssetManagerPane>

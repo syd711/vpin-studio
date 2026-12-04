@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import java.lang.String?>
+<?import de.mephisto.vpin.ui.util.FlowToolbar?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.CheckBox?>
@@ -12,296 +12,218 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
-<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="0.0" minWidth="0.0" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.editors.AltSound2EditorController">
-   <bottom>
-      <BorderPane BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-         </BorderPane.margin>
-         <left>
-            <HBox alignment="CENTER_LEFT" BorderPane.alignment="CENTER">
-               <children>
-                  <CheckBox fx:id="romVolCtrlCheckbox" mnemonicParsing="false" text="%tables.editors.editor_altsound2.rom_volume_control" styleClass="c-text-white">
-                  </CheckBox>
-                  <Label>
-                     <graphic>
-                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound2.the_altsound_processor_attempts_to_recreate_original_playbac" wrapText="true" />
-                     </tooltip>
-                     <HBox.margin>
-                        <Insets left="12.0" />
-                     </HBox.margin>
-                  </Label>
-                  <CheckBox fx:id="recordSoundCmdsCheckbox" layoutX="10.0" layoutY="16.0" mnemonicParsing="false" text="%tables.editors.editor_altsound2.record_sound_commands" styleClass="c-text-white">
-                     <HBox.margin>
-                        <Insets left="36.0" />
-                     </HBox.margin>
-                  </CheckBox>
-                  <Label>
-                     <graphic>
-                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound2.records_all_received_sound_commands_and_relative_playback" wrapText="true" />
-                     </tooltip>
-                     <HBox.margin>
-                        <Insets left="12.0" />
-                     </HBox.margin>
-                  </Label>
-                  <Spinner fx:id="skipCountSpinner" prefWidth="60.0">
-                     <HBox.margin>
-                        <Insets left="36.0" />
-                     </HBox.margin>
-                  </Spinner>
-                  <Label styleClass="sm-text" text="%tables.editors.editor_altsound2.command_skip_count">
-                     <HBox.margin>
-                        <Insets left="6.0" />
-                     </HBox.margin>
-                  </Label>
-                  <Label>
-                     <graphic>
-                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound2.allows_authors_to_specify_n_initial_sound_commands" wrapText="true" />
-                     </tooltip>
-                     <HBox.margin>
-                        <Insets left="12.0" />
-                     </HBox.margin>
-                  </Label>
-               </children>
-            </HBox>
-         </left>
-         <right>
-            <HBox alignment="BASELINE_RIGHT" spacing="12.0" BorderPane.alignment="CENTER">
-               <children>
-                  <Button fx:id="exportNamesBtn" mnemonicParsing="false" onAction="#onExportNames" styleClass="default-button" text="%tables.editors.editor_altsound2.export_names">
-                     <graphic>
-                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-export-variant" iconSize="18" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%tables.editors.editor_altsound2.export_names_tooltip" />
-                     </tooltip>
-                  </Button>
-                <Button fx:id="cancelButton" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%update_info.close">
-                     <HBox.margin>
-                        <Insets />
-                     </HBox.margin>
-                  </Button>
-                  <Button fx:id="saveBtn" layoutX="84.0" layoutY="10.0" mnemonicParsing="false" onAction="#onSaveClick" styleClass="submit-button" text="%backups.backup_source_folder.save" />
-               </children>
-            </HBox>
-         </right>
-      </BorderPane>
-   </bottom>
+<BorderPane fx:id="root" minHeight="0.0" minWidth="0.0" styleClass="base-component, subpanel" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.editors.AltSound2EditorController">
+   <padding>
+      <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+   </padding>
+   <top>
+      <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
+         <TextField fx:id="searchText" prefWidth="180.0" promptText="%tables.editors.editor_altsound.entry_search" />
+         <Separator orientation="VERTICAL" />
+         <HBox alignment="CENTER_LEFT" spacing="8.0">
+            <children>
+               <Label minWidth="-Infinity" styleClass="sm-text" text="%backups.backups_sidebar.filename" />
+               <ComboBox fx:id="filenameFilterCombo" prefWidth="200.0" />
+               <Button fx:id="editFileBtn" mnemonicParsing="false" onAction="#onFileEdit" styleClass="sm-button, sm-button-icon">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="18" styleClass="c-icon-white" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%tables.editors.editor_altsound2.change_filename" />
+                  </tooltip>
+               </Button>
+            </children>
+         </HBox>
+         <Separator orientation="VERTICAL" />
+         <HBox alignment="CENTER_LEFT" spacing="8.0">
+            <children>
+               <Label minWidth="-Infinity" styleClass="sm-text" text="%tables.editors.altsound2_sample_type.sample_type" />
+               <ComboBox fx:id="typeFilterCombo" prefWidth="120.0" />
+               <Button fx:id="editGroupBtn" mnemonicParsing="false" onAction="#onSampleTypes" styleClass="sm-button, sm-button-icon">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="18" styleClass="c-icon-white" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%tables.editors.editor_altsound2.edit_sample_type" />
+                  </tooltip>
+               </Button>
+            </children>
+         </HBox>
+         <Separator orientation="VERTICAL" />
+         <HBox alignment="CENTER_LEFT" spacing="8.0">
+            <children>
+               <Label minWidth="-Infinity" styleClass="sm-text" text="%tables.editors.editor_altsound2.ducking_profile_2" />
+               <ComboBox fx:id="profilesCombo" prefWidth="140.0" />
+               <Button fx:id="addBtn" mnemonicParsing="false" onAction="#onProfileAdd" styleClass="sm-button, sm-button-icon">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2p-plus-circle-outline" iconSize="18" styleClass="c-icon-white" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%tables.editors.editor_altsound2.add_new_ducking_profile" />
+                  </tooltip>
+               </Button>
+               <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onProfileEdit" styleClass="sm-button, sm-button-icon">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="18" styleClass="c-icon-white" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%tables.editors.editor_altsound2.edit_ducking_profile" />
+                  </tooltip>
+               </Button>
+               <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onProfileDelete" styleClass="sm-danger-button, sm-button-icon">
+                  <graphic>
+                     <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" styleClass="c-icon-danger" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%tables.editors.editor_altsound2.delete_ducking_profile" />
+                  </tooltip>
+               </Button>
+            </children>
+         </HBox>
+      </FlowToolbar>
+   </top>
    <center>
-      <BorderPane minHeight="500.0" BorderPane.alignment="CENTER">
-         <BorderPane.margin>
-            <Insets />
-         </BorderPane.margin>
-         <center>
-            <StackPane styleClass="media-parent" BorderPane.alignment="CENTER">
-               <children>
-                  <TableView fx:id="tableView" styleClass="base-component">
-                    <columns>
-                      <TableColumn fx:id="columnId" prefWidth="75.0" style="-fx-alignment: BASELINE_LEFT;" text="%tables.editors.editor_altsound.id" />
-                      <TableColumn fx:id="columnType" prefWidth="140.0" style="-fx-alignment: CENTER;" text="%tables.editors.editor_altsound2.type" />
-                        <TableColumn fx:id="columnDuck" prefWidth="137.59996032714844" style="-fx-alignment: CENTER;" text="%tables.editors.editor_altsound2.ducking_profile" />
-                        <TableColumn fx:id="columnGain" prefWidth="65.5999755859375" style="-fx-alignment: CENTER;" text="%tables.editors.editor_altsound.gain" />
-                        <TableColumn fx:id="columnFilename" prefWidth="340.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.editors.editor_altsound.filename" />
-                        <TableColumn fx:id="columnFilesize" prefWidth="91.2000732421875" style="-fx-alignment: CENTER;" text="%tables.editors.editor_altsound.filesize" />
-                    </columns>
-                  </TableView>
-               </children>
-            </StackPane>
-         </center>
-      </BorderPane>
+      <TableView fx:id="tableView" minHeight="0.0" minWidth="0.0" BorderPane.alignment="CENTER">
+         <columns>
+            <TableColumn fx:id="columnId" prefWidth="75.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.editors.editor_altsound.id" />
+            <TableColumn fx:id="columnType" prefWidth="140.0" style="-fx-alignment: CENTER;" text="%tables.editors.editor_altsound2.type" />
+            <TableColumn fx:id="columnDuck" prefWidth="138.0" style="-fx-alignment: CENTER;" text="%tables.editors.editor_altsound2.ducking_profile" />
+            <TableColumn fx:id="columnGain" prefWidth="66.0" style="-fx-alignment: CENTER;" text="%tables.editors.editor_altsound.gain" />
+            <TableColumn fx:id="columnFilename" prefWidth="340.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.editors.editor_altsound.filename" />
+            <TableColumn fx:id="columnFilesize" prefWidth="91.0" style="-fx-alignment: CENTER;" text="%tables.editors.editor_altsound.filesize" />
+         </columns>
+      </TableView>
    </center>
    <right>
-      <BorderPane styleClass="accordion-container" BorderPane.alignment="CENTER">
+      <VBox maxWidth="320.0" minWidth="320.0" prefWidth="320.0" spacing="14.0" BorderPane.alignment="CENTER">
          <BorderPane.margin>
             <Insets left="14.0" />
          </BorderPane.margin>
-         <center>
-            <VBox BorderPane.alignment="CENTER">
+         <children>
+            <!-- selected entries -->
+            <VBox minHeight="0.0" spacing="12.0" styleClass="sm-tile" VBox.vgrow="ALWAYS">
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
                <children>
-                  <VBox minHeight="130.0">
+                  <GridPane hgap="12.0" minHeight="-Infinity" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="-Infinity" />
+                        <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                     </columnConstraints>
                      <children>
-                        <GridPane vgap="3.0">
-                          <columnConstraints>
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="170.199951171875" minWidth="10.0" prefWidth="117.6" />
-                            <ColumnConstraints hgrow="SOMETIMES" maxWidth="251.0" minWidth="10.0" />
-                          </columnConstraints>
-                          <rowConstraints>
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                          </rowConstraints>
-                           <children>
-                              <Label layoutX="10.0" layoutY="45.0" prefHeight="20.0" prefWidth="122.0" text="%tables.editors.editor_altsound.selected_entries" styleClass="c-text-white">
-                                 <padding>
-                                    <Insets right="6.0" />
-                                 </padding>
-                              </Label>
-                              <Label layoutX="10.0" layoutY="49.0" text="%tables.editors.altsound2_sample_type.sample_type" styleClass="c-text-white" GridPane.rowIndex="1">
-                                 <padding>
-                                    <Insets right="6.0" />
-                                 </padding>
-                              </Label>
-                              <Label fx:id="entriesLabel" layoutX="10.0" layoutY="15.0" prefHeight="20.0" prefWidth="132.0" text="-" styleClass="c-text-white" GridPane.columnIndex="1">
-                                 <padding>
-                                    <Insets right="6.0" />
-                                 </padding>
-                              </Label>
-                              <ComboBox fx:id="channelCombo" prefWidth="180.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                              <Label layoutX="10.0" layoutY="49.0" text="%tables.editors.editor_altsound2.ducking_profile_2" styleClass="c-text-white" GridPane.rowIndex="2">
-                                 <padding>
-                                    <Insets right="6.0" />
-                                 </padding>
-                              </Label>
-                              <ComboBox fx:id="duckingProfileCombo" layoutX="128.0" layoutY="44.0" prefWidth="180.0" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                           </children>
-                        </GridPane>
+                        <Label styleClass="sm-text" text="%tables.editors.editor_altsound.selected_entries" />
+                        <Label fx:id="entriesLabel" styleClass="sm-text-bold" text="-" GridPane.columnIndex="1" />
+                        <Label styleClass="sm-text" text="%tables.editors.altsound2_sample_type.sample_type" GridPane.rowIndex="1" />
+                        <ComboBox fx:id="channelCombo" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label styleClass="sm-text" text="%tables.editors.editor_altsound2.ducking_profile_2" GridPane.rowIndex="2" />
+                        <ComboBox fx:id="duckingProfileCombo" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                     </children>
+                  </GridPane>
+                  <HBox alignment="CENTER_LEFT" minHeight="-Infinity" spacing="8.0">
+                     <children>
+                        <Label styleClass="sm-text" text="%tables.editors.editor_altsound.gain" />
+                        <Label minWidth="-Infinity">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip prefWidth="300.0" text="%tables.editors.editor_altsound.the_gain_value_determines_the_absolute_volume_of" wrapText="true" />
+                           </tooltip>
+                        </Label>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label fx:id="gainLabel" styleClass="c-text-white" style="-fx-font-size: 1.857em; -fx-font-weight: bold;" text="-" />
+                     </children>
+                  </HBox>
+                  <VBox alignment="CENTER" minHeight="0.0" VBox.vgrow="ALWAYS">
+                     <children>
+                        <Slider fx:id="gainVolume" minHeight="80.0" orientation="VERTICAL" showTickLabels="true" showTickMarks="true" VBox.vgrow="ALWAYS" />
                      </children>
                   </VBox>
-                  <GridPane>
-                    <columnConstraints>
-                      <ColumnConstraints halignment="CENTER" hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />
-                    </columnConstraints>
-                    <rowConstraints>
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="500.0" vgrow="SOMETIMES" />
-                      <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                        <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                    </rowConstraints>
+               </children>
+            </VBox>
+
+            <!-- options of the ALT sound package -->
+            <VBox minHeight="-Infinity" spacing="12.0" styleClass="sm-tile">
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+               <children>
+                  <Label styleClass="sm-title" text="%playlistmanager.playlist_manager.options" />
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
                      <children>
-                        <Slider fx:id="gainVolume" layoutX="10.0" layoutY="35.0" orientation="VERTICAL" showTickLabels="true" showTickMarks="true" GridPane.rowIndex="1" />
-                        <HBox alignment="CENTER" GridPane.rowIndex="2">
-                           <GridPane.margin>
-                              <Insets right="16.0" top="12.0" />
-                           </GridPane.margin>
-                           <children>
-                              <Label text="%tables.editors.editor_altsound.gain" styleClass="c-text-white">
-                                 <padding>
-                                    <Insets right="6.0" />
-                                 </padding>
-                              </Label>
-                              <Label>
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2h-help-circle-outline" iconSize="18" />
-                                 </graphic>
-                                 <tooltip>
-                                    <Tooltip prefWidth="300.0" text="%tables.editors.editor_altsound.the_gain_value_determines_the_absolute_volume_of" wrapText="true" />
-                                 </tooltip>
-                              </Label>
-                           </children>
-                        </HBox>
-                        <Label fx:id="gainLabel" layoutX="85.0" layoutY="15.0" text="-" styleClass="c-text-white" style="-fx-font-size: 2.571em; -fx-font-weight: bold;">
-                           <padding>
-                              <Insets right="6.0" />
-                           </padding>
-                           <GridPane.margin>
-                              <Insets bottom="24.0" right="22.0" />
-                           </GridPane.margin>
+                        <CheckBox fx:id="romVolCtrlCheckbox" mnemonicParsing="false" styleClass="c-text-white" text="%tables.editors.editor_altsound2.rom_volume_control" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label minWidth="-Infinity">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound2.the_altsound_processor_attempts_to_recreate_original_playbac" wrapText="true" />
+                           </tooltip>
                         </Label>
                      </children>
-                     <VBox.margin>
-                        <Insets top="24.0" />
-                     </VBox.margin>
-                  </GridPane>
+                  </HBox>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <CheckBox fx:id="recordSoundCmdsCheckbox" mnemonicParsing="false" styleClass="c-text-white" text="%tables.editors.editor_altsound2.record_sound_commands" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label minWidth="-Infinity">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound2.records_all_received_sound_commands_and_relative_playback" wrapText="true" />
+                           </tooltip>
+                        </Label>
+                     </children>
+                  </HBox>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <Label minHeight="-Infinity" styleClass="sm-text" text="%tables.editors.editor_altsound2.command_skip_count" wrapText="true" />
+                        <Spinner fx:id="skipCountSpinner" minWidth="80.0" prefWidth="80.0" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label minWidth="-Infinity">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound2.allows_authors_to_specify_n_initial_sound_commands" wrapText="true" />
+                           </tooltip>
+                        </Label>
+                     </children>
+                  </HBox>
                </children>
-               <BorderPane.margin>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </BorderPane.margin>
             </VBox>
-         </center>
-      </BorderPane>
+         </children>
+      </VBox>
    </right>
-   <top>
-      <ToolBar styleClass="floating-toolbar" BorderPane.alignment="CENTER">
-         <items>
-            <TextField fx:id="searchText" prefWidth="180.0" promptText="%tables.editors.editor_altsound.entry_search">
-            </TextField>
-            <Separator layoutX="264.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
-            <Label layoutX="244.0" layoutY="16.0" text="%backups.backups_sidebar.filename" styleClass="c-text-white">
-               <padding>
-                  <Insets right="6.0" />
-               </padding>
-            </Label>
-            <ComboBox fx:id="filenameFilterCombo" layoutX="296.0" layoutY="11.0" prefWidth="200.0" />
-            <Button fx:id="editFileBtn" layoutX="1059.0" layoutY="11.0" mnemonicParsing="false" onAction="#onFileEdit" styleClass="sm-button, sm-button-icon, c-text-white">
+   <bottom>
+      <HBox alignment="CENTER_RIGHT" spacing="8.0" BorderPane.alignment="CENTER">
+         <BorderPane.margin>
+            <Insets top="14.0" />
+         </BorderPane.margin>
+         <children>
+            <Button fx:id="exportNamesBtn" mnemonicParsing="false" onAction="#onExportNames" styleClass="default-button" text="%tables.editors.editor_altsound2.export_names">
                <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" />
+                  <FontIcon iconLiteral="mdi2e-export-variant" iconSize="18" styleClass="c-icon-white" />
                </graphic>
                <tooltip>
-                  <Tooltip text="%tables.editors.editor_altsound2.change_filename" />
+                  <Tooltip text="%tables.editors.editor_altsound2.export_names_tooltip" />
                </tooltip>
             </Button>
-            <Separator layoutX="316.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
-            <Label layoutX="10.0" layoutY="16.0" text="%tables.editors.altsound2_sample_type.sample_type" styleClass="c-text-white">
-               <padding>
-                  <Insets right="6.0" />
-               </padding>
-            </Label>
-            <ComboBox fx:id="typeFilterCombo" layoutX="74.0" layoutY="11.0" prefWidth="120.0" />
-            <Button fx:id="editGroupBtn" layoutX="1232.0" layoutY="11.0" mnemonicParsing="false" onAction="#onSampleTypes" styleClass="sm-button, sm-button-icon, c-text-white">
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%tables.editors.editor_altsound2.edit_sample_type" />
-               </tooltip>
-            </Button>
-            <Separator layoutX="450.0" layoutY="10.0" orientation="VERTICAL" prefWidth="12.0" />
-            <Label layoutX="466.0" layoutY="16.0" text="%tables.editors.editor_altsound2.ducking_profile_2" styleClass="c-text-white">
-               <padding>
-                  <Insets right="6.0" />
-               </padding>
-            </Label>
-            <ComboBox fx:id="profilesCombo" layoutX="535.0" layoutY="11.0" prefHeight="30.0" prefWidth="140.0" />
-            <Button fx:id="addBtn" mnemonicParsing="false" onAction="#onProfileAdd" styleClass="sm-button, sm-button-icon, c-text-white">
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-plus-circle-outline" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%tables.editors.editor_altsound2.add_new_ducking_profile" />
-               </tooltip>
-            </Button>
-            <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onProfileEdit" styleClass="sm-button, sm-button-icon, c-text-white">
-               <graphic>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%tables.editors.editor_altsound2.edit_ducking_profile" />
-               </tooltip>
-            </Button>
-            <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onProfileDelete" styleClass="sm-danger-button, sm-button-icon, c-text-danger">
-               <graphic>
-                  <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" />
-               </graphic>
-               <tooltip>
-                  <Tooltip text="%tables.editors.editor_altsound2.delete_ducking_profile" />
-               </tooltip>
-            </Button>
-         </items>
-      </ToolBar>
-   </top>
-   <styleClass>
-      <String fx:value="base-component" />
-      <String fx:value="subpanel" />
-   </styleClass>
+            <Button fx:id="cancelButton" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%update_info.close" />
+            <Button fx:id="saveBtn" mnemonicParsing="false" onAction="#onSaveClick" styleClass="submit-button" text="%backups.backup_source_folder.save" />
+         </children>
+      </HBox>
+   </bottom>
 </BorderPane>

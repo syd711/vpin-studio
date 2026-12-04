@@ -15,7 +15,7 @@
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!-- tables sidebar collapsible, see UI-STYLEGUIDE.md "Tables sidebar panels" -->
-<BorderPane fx:id="altColorRoot" prefWidth="600.0" styleClass="accordion-container" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarAltColorController">
+<BorderPane fx:id="altColorRoot" prefWidth="600.0" styleClass="accordion-container, sidebar-panel" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarAltColorController">
    <top>
       <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
          <Button fx:id="uploadBtn" mnemonicParsing="false" onAction="#onUpload" styleClass="sm-button" text="%backups.backup_upload.upload">

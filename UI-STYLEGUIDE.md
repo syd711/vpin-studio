@@ -315,8 +315,10 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 
 ### Tables sidebar panels (`tables/scene-tables-sidebar-*.fxml`, except the media panel)
 - Content of each collapsible: `floating-toolbar, floating-toolbar-transparent` row(s) on top (a second row only when
-  one does not fit 576px), then a VBox `sidebar-body` (padding `4 12 14 12`, spacing 14), wrapped in an
+  one does not fit 588px), then a VBox `sidebar-body` (padding `4 6 6 6`, spacing 14), wrapped in an
   `sm-transparent-scroll` ScrollPane (`fitToWidth`) when it can grow long.
+- The root of the panel has the class `sidebar-panel` (also in the backups / VPX Mobile sidebars): it removes the default
+  JavaFX padding and borders, so the content lines up with the 16px tile padding of the main view.
 - Order in the body: `sm-alert` error box, data sections, empty state. A section = VBox `sidebar-section` (spacing 6):
   `sm-caption` heading (upper-cased by `util/Captions`, trailing colons dropped; called by `TablesSidebarController`
   after loading the panels), optional actions / check box right-aligned in the heading row, then the content.
@@ -404,7 +406,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   the tab content, 12px gap below. `sm-actionbar-flush` / `-inset` rows use the same inset. Spacing is identical in all of
   them: 8px between items, vertical `Separator`s get 4px on each side from the CSS and carry no `prefWidth` / `prefHeight`
   in FXML; an `HBox` group inside a toolbar uses `spacing="8.0"`. Search field / combo groups are framed by separators
-  the same way as in the table overview (filter, reload | search | emulator | playlist). This includes the toolbars in the table sidebar collapsibles (`floating-toolbar, floating-toolbar-transparent`, inset `8 12 4 12` on the card; `tables/scene-tables-sidebar-*.fxml`, no fixed
+  the same way as in the table overview (filter, reload | search | emulator | playlist). This includes the toolbars in the table sidebar collapsibles (`floating-toolbar, floating-toolbar-transparent`, inset `6 6 4 6` on the card; `tables/scene-tables-sidebar-*.fxml`, no fixed
   `prefWidth` / `prefHeight`); the only exception is `sm-actionbar`. The sidebar toolbars are `FlowToolbar`s (`ui/util/FlowToolbar`)
   instead of a `ToolBar`: buttons that do not fit break into a second row (8px gaps, rows vertically centered) instead of
   disappearing in the overflow menu, vertical separators get the row height and are left out at the start / end of a row;

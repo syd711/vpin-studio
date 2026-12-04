@@ -19,7 +19,7 @@
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!-- tables sidebar collapsible, see UI-STYLEGUIDE.md "Tables sidebar panels" -->
-<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="accordion-container" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarMameController">
+<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="accordion-container, sidebar-panel" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarMameController">
    <top>
       <FlowToolbar styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
          <Button fx:id="applyDefaultsBtn" mnemonicParsing="false" onAction="#onApplyDefaults" styleClass="sm-button" text="%tables.pinvol_settings.apply_defaults">

@@ -28,7 +28,7 @@
                         </HBox>
                     </graphic>
                     <content>
-                        <ScrollPane hbarPolicy="NEVER">
+                        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sidebar-panel, sm-transparent-scroll">
                             <content>
                                 <VBox>
                                     <children>
@@ -190,7 +190,7 @@
                                         </GridPane>
                                     </children>
                                     <padding>
-                                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                                        <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
                                     </padding>
                                 </VBox>
                             </content>
@@ -207,7 +207,7 @@
                         </HBox>
                     </graphic>
                     <content>
-                        <ScrollPane hbarPolicy="NEVER">
+                        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sidebar-panel, sm-transparent-scroll">
                             <content>
                                 <VBox>
                                     <children>
@@ -356,7 +356,7 @@
                               </GridPane>
                                     </children>
                                     <padding>
-                                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                                        <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
                                     </padding>
                                 </VBox>
                             </content>
@@ -373,7 +373,7 @@
                         </HBox>
                     </graphic>
                     <content>
-                        <ScrollPane hbarPolicy="NEVER">
+                        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sidebar-panel, sm-transparent-scroll">
                             <content>
                                 <VBox>
                                     <children>
@@ -410,7 +410,7 @@
                                         </GridPane>
                                     </children>
                                     <padding>
-                                        <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                                        <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
                                     </padding>
                                 </VBox>
                             </content>

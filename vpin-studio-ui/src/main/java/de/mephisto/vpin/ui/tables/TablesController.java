@@ -378,6 +378,9 @@ public class TablesController implements Initializable, StudioFXController, Stud
     showSidebarBtn.managedProperty().bind(showSidebarBtn.visibleProperty());
     sidebarHeader.managedProperty().bind(sidebarHeader.visibleProperty());
 
+    // the table overview is the initial page, it is shown on startup without any page selection
+    attachViewActions(TAB_TABLE);
+
     client.getPreferenceService().addListener(this);
   }
 

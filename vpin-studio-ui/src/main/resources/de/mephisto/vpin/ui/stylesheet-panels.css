@@ -396,10 +396,25 @@
     -fx-background-color: -c-warn-bg;
 }
 
+/* root of a sidebar collapsible: drops the 0.8em modena padding of panes in a TitledPane and the 1px transparent borders
+   of the scroll panes, so the 6px inset of the content lines up with the 16px tile padding of the main view */
+.titled-pane > .content > .sidebar-panel,
+.titled-pane > .content > .sidebar-panel > .viewport,
+.titled-pane > .content > .sidebar-panel .scroll-pane.sm-transparent-scroll,
+.titled-pane > .content > .sidebar-panel .scroll-pane.sm-transparent-scroll > .viewport {
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+/* panel without toolbar / sidebar-body (media) */
+.titled-pane > .content > .sidebar-panel.sidebar-panel-inset {
+    -fx-padding: 6;
+}
+
 /* tables sidebar collapsibles (tables/scene-tables-sidebar-*.fxml): the content column below the toolbar,
    a section = sm-caption header row (+ pill / sm-small right) above an sm-fact-grid or an sm-inset form */
 .sidebar-body {
-    -fx-padding: 4 12 14 12;
+    -fx-padding: 4 6 6 6;
     -fx-spacing: 14;
 }
 

@@ -144,7 +144,7 @@
                         <HBox prefHeight="400.0" spacing="12.0">
                            <children>
                               <TableAssetManagerPane fx:id="mediaRootPane" minWidth="240.0" prefWidth="260.0" HBox.hgrow="SOMETIMES" />
-                              <VBox minWidth="180.0" spacing="8.0" HBox.hgrow="ALWAYS">
+                              <VBox maxWidth="-Infinity" minWidth="-Infinity" prefWidth="300.0" spacing="8.0">
                                  <children>
                                     <BorderPane fx:id="mediaPane" styleClass="am-preview" VBox.vgrow="ALWAYS" />
                                     <Label fx:id="mediaInfoLabel" styleClass="sm-small" />

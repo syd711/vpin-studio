@@ -14,7 +14,7 @@
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!-- tables sidebar collapsible, see UI-STYLEGUIDE.md "Tables sidebar panels"; also the Playlists tab of the table data manager (dialog mode) -->
-<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="accordion-container" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarPlaylistsController">
+<BorderPane fx:id="defaultBackgroundBorderPane" prefWidth="600.0" styleClass="accordion-container, sidebar-panel" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.TablesSidebarPlaylistsController">
    <top>
       <FlowToolbar fx:id="toolbar" styleClass="floating-toolbar, floating-toolbar-transparent" BorderPane.alignment="CENTER">
          <Button fx:id="playlistManagerBtn" mnemonicParsing="false" onAction="#onPlaylistManager" styleClass="sm-button" text="%tables.tables_sidebar_playlists.playlist_manager">
