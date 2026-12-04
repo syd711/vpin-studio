@@ -9,10 +9,12 @@ import de.mephisto.vpin.restclient.doftester.ToySummaries;
 import de.mephisto.vpin.restclient.doftester.ToySummary;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.*;
 import de.mephisto.vpin.ui.achievements.AchievementsUI;
 import de.mephisto.vpin.ui.events.EventManager;
+import de.mephisto.vpin.ui.events.JobFinishedEvent;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
 import de.mephisto.vpin.ui.tables.GameRepresentationModel;
@@ -91,7 +93,6 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   private ToggleButton unmappedPill;
   private Predicate<GameRepresentationModel> panelPredicate = model -> true;
 
-  private boolean validDOF;
   private ToySummaries gamesDofStatus = new ToySummaries();
 
   public DOFTesterController() {
@@ -159,16 +160,12 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   }
 
   private void loadDofStatus() {
-    validDOF = client.getDofService().getSettings().isValidDOFFolder();
     gamesDofStatus = client.getDofTesterService().getGamesDofStatus();
   }
 
   private void reloadTables(boolean force) {
     Platform.runLater(() -> {
-      dofToysController.setValidDOF(validDOF);
-      if (!validDOF) {
-        return;
-      }
+      dofToysController.setSetupError(gamesDofStatus.getError());
 
       startReload(Messages.get("components.doftester.dof_tester.loading_tables"));
       refreshPlaylists();
@@ -424,6 +421,13 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   @Override
   protected GameRepresentationModel toModel(GameRepresentation game) {
     return new GameRepresentationModel(game);
+  }
+
+  @Override
+  public void jobFinished(@NonNull JobFinishedEvent event) {
+    if (JobType.DOF_SYNC.equals(event.getJobType())) {
+      doReload(true);
+    }
   }
 
   @Override

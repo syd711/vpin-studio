@@ -103,7 +103,10 @@ Source: "..\..\..\Output\VPin-Studio\config\info.txt"; DestDir: "{app}\config"; 
 Source: "..\..\..\Output\VPin-Studio\VPin-Studio-Server.exe"; DestDir: "{app}"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\VPin-Studio\VPin-Studio-App.exe"; DestDir: "{app}"; Flags: ignoreversion; Permissions: everyone-full
 Source: "..\..\..\Output\Vpin-Studio\win32\*"; DestDir: "{app}\win32"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: everyone-full
-Source: "..\..\..\Output\Vpin-Studio\resources\*"; DestDir: "{app}\resources"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: everyone-full
+Source: "..\..\..\Output\Vpin-Studio\resources\*"; DestDir: "{app}\resources"; Excludes: "\maps\main.zip,\pinread\pinread.zip"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: everyone-full
+; The server unpacks these archives. Existing ones are kept, otherwise the server would treat a new archive as already unpacked.
+Source: "..\..\..\Output\Vpin-Studio\resources\maps\main.zip"; DestDir: "{app}\resources\maps"; Flags: onlyifdoesntexist; Permissions: everyone-full
+Source: "..\..\..\Output\Vpin-Studio\resources\pinread\pinread.zip"; DestDir: "{app}\resources\pinread"; Flags: onlyifdoesntexist; Permissions: everyone-full
 Source: "..\..\..\Output\Vpin-Studio\VPin-Studio-Server.l4j.ini"; DestDir: "{app}"; Flags: ignoreversion; Permissions: everyone-full
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 

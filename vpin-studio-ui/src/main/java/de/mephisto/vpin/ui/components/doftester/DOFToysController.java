@@ -41,7 +41,7 @@ public class DOFToysController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   private GameRepresentation selectedGame;
-  private boolean validDOF = true;
+  private String setupError;
 
   @FXML
   private VBox root;
@@ -54,6 +54,9 @@ public class DOFToysController implements Initializable {
 
   @FXML
   private HBox settingsError;
+
+  @FXML
+  private Label settingsErrorText;
 
   @FXML
   private HBox emptyState;
@@ -87,8 +90,12 @@ public class DOFToysController implements Initializable {
     PreferencesController.open("dof");
   }
 
-  public void setValidDOF(boolean validDOF) {
-    this.validDOF = validDOF;
+  /**
+   * @param setupError the reason why no toys can be tested or null if DOF is set up
+   */
+  public void setSetupError(@Nullable String setupError) {
+    this.setupError = setupError;
+    settingsErrorText.setText(setupError);
     selectTable(selectedGame);
   }
 
@@ -97,17 +104,17 @@ public class DOFToysController implements Initializable {
     titleLabel.setText(game != null ? game.getGameDisplayName() : "-");
     romLabel.setText(game != null && !StringUtils.isEmpty(game.getRom()) ? game.getRom() : "-");
 
-    AchievementsUI.show(settingsError, !validDOF);
+    AchievementsUI.show(settingsError, setupError != null);
     AchievementsUI.show(toysSection, false);
     AchievementsUI.show(eventsSection, false);
-    AchievementsUI.show(emptyState, validDOF && game == null);
+    AchievementsUI.show(emptyState, setupError == null && game == null);
     AchievementsUI.show(emptyTitle, false);
     emptyText.setText(Messages.get("components.doftester.dof_toys.select_table"));
 
-    if (validDOF && game != null) {
+    if (setupError == null && game != null) {
       JFXFuture.supplyAsync(() -> client.getDofTesterService().getToys(game.getId())).thenAcceptLater(toys -> {
         // the selection may have changed in the meantime
-        if (game == selectedGame && validDOF) {
+        if (game == selectedGame && setupError == null) {
           showToys(game, toys);
         }
       });

@@ -83,6 +83,7 @@ public class DOFPreferencesController implements Initializable {
             WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.dof_configuration_download_failed"), result.getError());
           }
           else {
+            PreferencesController.markDirty(PreferenceType.dofSettings);
             WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.dof_configuration_download_finished_successfully"), null);
           }
         }

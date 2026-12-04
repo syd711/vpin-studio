@@ -104,7 +104,26 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
     }
     ToySummaries toySummaries = new ToySummaries();
     toySummaries.setSummaries(result);
+    toySummaries.setError(getSetupError());
     return toySummaries;
+  }
+
+  /**
+   * Returns the reason why no toy of any table can be tested or null if DOF is set up.
+   */
+  @Nullable
+  String getSetupError() {
+    File installationFolder = dofService.getInstallationFolder();
+    if (installationFolder == null) {
+      return ServerMessages.msg("dof.tester.error.not_configured");
+    }
+    if (dofService.getBinariesFolder() == null || !OSUtil.isWindows()) {
+      return ServerMessages.msg("dof.tester.error.not_installed");
+    }
+    if (findIniFiles().isEmpty()) {
+      return ServerMessages.msg("dof.tester.error.no_config", getConfigFolder(installationFolder).getAbsolutePath());
+    }
+    return null;
   }
 
   /**
@@ -162,9 +181,9 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
 
   @NonNull
   public ReturnMessage testToy(int gameId, @Nullable String toyName, int durationMs) {
-    File binariesFolder = dofService.getBinariesFolder();
-    if (binariesFolder == null || !OSUtil.isWindows()) {
-      return error("dof.tester.error.not_installed");
+    String setupError = getSetupError();
+    if (setupError != null) {
+      return ReturnMessage.error(setupError);
     }
     if (gameStatusService.isActive()) {
       return error("dof.tester.error.game_running");
@@ -185,7 +204,7 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
     synchronized (sessionLock) {
       try {
         LOG.info("DOF test: firing {} for toy '{}' of ROM '{}' ({}ms)", toy.trigger(), toy.name(), romName, duration);
-        getOrCreateSession(new File(binariesFolder, DOFService.COM_OBJECT_DLL), romName).fire(toy.trigger(), duration);
+        getOrCreateSession(new File(dofService.getBinariesFolder(), DOFService.COM_OBJECT_DLL), romName).fire(toy.trigger(), duration);
         startIdleTimeout();
         return ReturnMessage.OK();
       }
@@ -301,7 +320,12 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
   @NonNull
   private List<File> findIniFiles() {
     File installationFolder = dofService.getInstallationFolder();
-    return installationFolder == null ? Collections.emptyList() : findIniFiles(new File(installationFolder, "Config"));
+    return installationFolder == null ? Collections.emptyList() : findIniFiles(getConfigFolder(installationFolder));
+  }
+
+  @NonNull
+  private static File getConfigFolder(@NonNull File installationFolder) {
+    return new File(installationFolder, "Config");
   }
 
   /**

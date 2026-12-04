@@ -642,6 +642,8 @@
                                         <include>themes/**</include>
                                         <include>pinemhi/**</include>
                                         <include>pinread/**</include>
+                                        <include>maps/main.zip</include>
+                                        <include>superhac/**</include>
                                         <include>DOFTest/**</include>
                                         <include>vpbm/**</include>
                                         <include>nvrams/**</include>
@@ -660,6 +662,7 @@
                                         <include>logos.txt</include>
                                         <include>maintenance.jpg</include>
                                         <include>maintenance.mp4</include>
+                                        <include>blank-loading.mov</include>
                                         <include>competition-bg-default.png</include>
                                         <include>empty-b2s-preview.png</include>
                                         <include>vpbm-128.png</include>

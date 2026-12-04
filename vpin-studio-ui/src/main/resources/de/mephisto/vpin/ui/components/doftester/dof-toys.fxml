@@ -49,7 +49,7 @@
          <content>
             <VBox spacing="14.0">
                <children>
-                  <!-- invalid DOF installation folder -->
+                  <!-- DOF is not installed or has no config files -->
                   <HBox fx:id="settingsError" spacing="12.0" styleClass="sm-alert">
                      <children>
                         <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
@@ -59,8 +59,8 @@
                         </StackPane>
                         <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                            <children>
-                              <Label styleClass="sm-alert-title" text="%components.doftester.dof_tester.invalid_dof_settings" wrapText="true" />
-                              <Label styleClass="sm-alert-text" text="%components.doftester.dof_tester.open_the_dof_settings_and_configure" wrapText="true" />
+                              <Label styleClass="sm-alert-title" text="%components.doftester.dof_toys.setup_error_title" wrapText="true" />
+                              <Label fx:id="settingsErrorText" styleClass="sm-alert-text" wrapText="true" />
                            </children>
                         </VBox>
                         <HBox alignment="TOP_RIGHT" minWidth="-Infinity">

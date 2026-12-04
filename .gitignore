@@ -74,8 +74,8 @@ hs_err_pid*
 /resources/b2s-raw/
 /resources/b2s-cropped/
 /resources/flags/
-/resources/maps/
-/resources/maps/**
+/resources/maps/*
+!/resources/maps/main.zip
 /resources/pinread/*
 !/resources/pinread/pinread.zip
 /resources/achievements/
