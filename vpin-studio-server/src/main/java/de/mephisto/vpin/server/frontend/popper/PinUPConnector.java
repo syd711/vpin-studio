@@ -1734,7 +1734,13 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
   }
 
   @NonNull
-  private EmulatorType getEmulatorType(String emuName, String dirGames, String extension, String launchScript) {
+  EmulatorType getEmulatorType(String emuName, String dirGames, String extension, String launchScript) {
+    //these extensions are unambiguous, while names are not: "Visual Pinball X BGFX" is not a Pinball FX emulator
+    EmulatorType extensionType = EmulatorType.fromExtension(extension);
+    if (extensionType != null && (extensionType.isVpxEmulator() || extensionType.isFpEmulator())) {
+      return extensionType;
+    }
+
     if (emuName.toLowerCase().contains("fx")) {
       if (launchScript != null && launchScript.toLowerCase().contains("fx3")) {
         return EmulatorType.ZenFX3;
@@ -1758,12 +1764,11 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
       return EmulatorType.PinballM;
     }
 
-    EmulatorType type = EmulatorType.fromExtension(extension);
-    if (type != null) {
-      return type;
+    if (extensionType != null) {
+      return extensionType;
     }
 
-    type = EmulatorType.fromName(emuName);
+    EmulatorType type = EmulatorType.fromName(emuName);
     if (type != null) {
       return type;
     }

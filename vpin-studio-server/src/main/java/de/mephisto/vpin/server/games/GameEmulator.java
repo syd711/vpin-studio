@@ -32,6 +32,10 @@ public class GameEmulator {
   private String mameDirectory;
   private String romDirectory;
   /**
+   * The VPinMAME roms folder that applies if no romDirectory is configured. Display only, never persisted.
+   */
+  private String defaultRomDirectory;
+  /**
    * PinMAME files (roms, nvram, cfg) live next to each table instead of in a shared VPinMAME folder,
    * see FolderLookupService. Uploads of these assets need a table then, not an emulator.
    */
@@ -311,6 +315,14 @@ public class GameEmulator {
 
   public void setRomDirectory(String romDirectory) {
     this.romDirectory = romDirectory;
+  }
+
+  public String getDefaultRomDirectory() {
+    return defaultRomDirectory;
+  }
+
+  public void setDefaultRomDirectory(String defaultRomDirectory) {
+    this.defaultRomDirectory = defaultRomDirectory;
   }
 
   @Nullable

@@ -16,6 +16,10 @@ public class GameEmulatorRepresentation {
   private String mediaDirectory;
   private String romDirectory;
   /**
+   * The VPinMAME roms folder that applies if no romDirectory is configured. Display only, never persisted.
+   */
+  private String defaultRomDirectory;
+  /**
    * The server keeps roms, nvram and cfg files next to each table (Linux standalone installs without a
    * VPinMAME folder). Uploads of these assets need a table then instead of an emulator.
    */
@@ -122,6 +126,14 @@ public class GameEmulatorRepresentation {
 
   public void setRomDirectory(String romDirectory) {
     this.romDirectory = romDirectory;
+  }
+
+  public String getDefaultRomDirectory() {
+    return defaultRomDirectory;
+  }
+
+  public void setDefaultRomDirectory(String defaultRomDirectory) {
+    this.defaultRomDirectory = defaultRomDirectory;
   }
 
   public boolean isFpEmulator() {

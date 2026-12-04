@@ -200,6 +200,10 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   @FXML
   private void onFolderRoms() {
+    if (StringUtils.isEmpty(romsFolderField.getText()) && !StringUtils.isEmpty(romsFolderField.getPromptText())) {
+      SystemUtil.openFolder(new File(romsFolderField.getPromptText()));
+      return;
+    }
     openFolder(romsFolderField);
   }
 
@@ -529,6 +533,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     customField2.setText("");
     customField1.setText("");
     romsFolderField.setText("");
+    romsFolderField.setPromptText("");
 
     generalSection.setDisable(empty);
     foldersSection.setDisable(empty);
@@ -584,6 +589,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       launchFolderField.setText(emu.getInstallationDirectory());
       gamesFolderField.setText(emu.getGamesDirectory());
       romsFolderField.setText(emu.getRomDirectory());
+      romsFolderField.setPromptText(emu.getDefaultRomDirectory());
 
       FrontendType frontendType = client.getFrontendService().getFrontendType();
       if (frontendType.equals(FrontendType.Popper)) {

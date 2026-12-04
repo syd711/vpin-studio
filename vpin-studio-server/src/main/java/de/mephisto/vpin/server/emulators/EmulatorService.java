@@ -21,7 +21,6 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -199,17 +198,15 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
       }
 
       if (emulator.isVpxEmulator()) {
-        // mind that popper may set a specific romDirectory
-        if (StringUtils.isEmpty(emulator.getRomDirectory())) {
-          File romFolder = vPinMameService.getRomsFolder();
-          if (romFolder != null && romFolder.exists()) {
-            emulator.setRomDirectory(romFolder.getAbsolutePath());
-          }
-          else if (mameFolder.exists()) {
-            emulator.setRomDirectory(new File(mameFolder, "roms").getAbsolutePath());
-          }
-          // else standalone layout: roms are next to each table, see FolderLookupService
+        // do not touch the romDirectory here: it is the value configured in the frontend and may be empty on purpose
+        File romFolder = vPinMameService.getRomsFolder();
+        if (romFolder != null && romFolder.exists()) {
+          emulator.setDefaultRomDirectory(romFolder.getAbsolutePath());
         }
+        else if (mameFolder.exists()) {
+          emulator.setDefaultRomDirectory(new File(mameFolder, "roms").getAbsolutePath());
+        }
+        // else standalone layout: roms are next to each table, see FolderLookupService
       }
 
       if (emulator.isZenEmulator() && dofLinxService.isValid() && dofLinxService.getBackglassesFolder(emulator) != null) {
