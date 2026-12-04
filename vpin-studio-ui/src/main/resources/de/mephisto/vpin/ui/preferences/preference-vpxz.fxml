@@ -27,7 +27,7 @@
 
       <VBox spacing="14.0" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label styleClass="preference-title" text="%pref.asset_sources.vpin_studio_preferences" wrapText="true" />
+            <Label fx:id="preferenceTitle" styleClass="preference-title" wrapText="true" />
                   <HBox prefWidth="200.0" styleClass="sm-inset">
                      <children>
                         <Label styleClass="sm-text-bold" text="%pref.vpxz.this_feature_is_still_in_an_experimental_state" wrapText="true" />

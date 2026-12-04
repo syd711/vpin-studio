@@ -20,7 +20,7 @@
 
       <VBox spacing="14.0" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label styleClass="preference-title" text="%pref.pinballx_settings.frontend_preferences" wrapText="true" />
+            <Label fx:id="preferenceTitle" styleClass="preference-title" wrapText="true" />
             <VBox spacing="6.0" styleClass="sm-tile">
                <children>
                      <Label styleClass="preference-subtitle" text="%pref.pinbally_settings.pinbally_settings" wrapText="true" />

@@ -22,7 +22,7 @@
          <content>
             <VBox spacing="14.0" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page">
                <children>
-                  <Label styleClass="preference-title" text="%pref.mcp.title" />
+                  <Label fx:id="preferenceTitle" styleClass="preference-title" />
                   <Label maxWidth="620.0" styleClass="preference-description" text="%pref.mcp.description" wrapText="true" />
 
                   <VBox spacing="6.0" styleClass="sm-tile">

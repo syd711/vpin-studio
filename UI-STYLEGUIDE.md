@@ -551,7 +551,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - The page is loaded into `preferencesMain` of `scene-preferences.fxml` / `mania/scene-mania-preferences.fxml`, a 900px
   `sm-tile, sm-tile-bordered` wrapper next to the `pref-nav` navigation.
 - Page = `sm-transparent-scroll` ScrollPane (`fitToWidth`) → VBox `pref-page` (`fx:id="preferenceList"`, prefWidth 850,
-  spacing 14, padding 24) with a `preference-title` (20px bold, the preference group) and one **card per section**.
+  spacing 14, padding 24) with a `preference-title` (20px bold, `fx:id="preferenceTitle"` without text:
+  `PreferencesController` sets the navigation section of the page) and one **card per section**.
 - Card = VBox `sm-tile` (drawn as a panel inside the wrapper), spacing 6, padding `14 16 14 16`. The first row is the
   `preference-subtitle` (16px bold, no margin), then `preference-description` lines (14px `-c-muted`) and the controls.
   A container that is shown / hidden by the controller (`fx:id`) is the card itself, never wrapped in another card;

@@ -148,6 +148,14 @@ public class PreferencesNavigation {
     return null;
   }
 
+  /**
+   * The title of the section that contains the given page, as shown in the navigation, or null.
+   */
+  public String getSectionTitle(String screen) {
+    Item item = find(screen);
+    return item != null ? item.section.getTitle() : null;
+  }
+
   private void refresh() {
     boolean searching = !query.isEmpty();
     boolean anyShown = false;
@@ -222,7 +230,7 @@ public class PreferencesNavigation {
       root.managedProperty().bind(root.visibleProperty());
       body.managedProperty().bind(body.visibleProperty());
 
-      Label label = new Label(caption.toUpperCase(Messages.getLocale()));
+      Label label = new Label(getTitle());
       label.getStyleClass().add("pref-nav-section-label");
       Region spacer = new Region();
       HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -248,6 +256,10 @@ public class PreferencesNavigation {
       items.add(item);
       body.getChildren().add(item.button);
       return item;
+    }
+
+    private String getTitle() {
+      return caption.toUpperCase(Messages.getLocale());
     }
 
     public boolean isCollapsed() {

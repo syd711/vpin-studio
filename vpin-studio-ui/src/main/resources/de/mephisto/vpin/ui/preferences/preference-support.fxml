@@ -21,7 +21,7 @@
 
       <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
-            <Label prefHeight="32.0" prefWidth="310.0" styleClass="preference-title" text="%pref.shortcuts.help_support" wrapText="true" />
+            <Label fx:id="preferenceTitle" prefHeight="32.0" prefWidth="310.0" styleClass="preference-title" wrapText="true" />
             <VBox spacing="6.0" styleClass="sm-tile">
                <children>
                   <Label styleClass="preference-subtitle" text="%pref.support.submit_a_bug_report" wrapText="true" />

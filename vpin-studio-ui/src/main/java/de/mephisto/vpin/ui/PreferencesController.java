@@ -196,6 +196,11 @@ public class PreferencesController extends SettingsSceneController implements In
       FXMLLoader loader = new FXMLLoader(ClientSettingsPreferencesController.class.getResource(screen));
       loader.setResources(Messages.getBundle());
       Node node = loader.load();
+      // the page title is the navigation section of the page
+      String sectionTitle = navigation.getSectionTitle(screen);
+      if (sectionTitle != null && loader.getNamespace().get("preferenceTitle") instanceof Label titleLabel) {
+        titleLabel.setText(sectionTitle);
+      }
       preferencesMain.setCenter(node);
     }
     catch (Exception e) {

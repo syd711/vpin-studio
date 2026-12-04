@@ -26,7 +26,7 @@
 
             <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
                <children>
-                  <Label styleClass="preference-title" text="%pref.title" wrapText="true" />
+                  <Label fx:id="preferenceTitle" styleClass="preference-title" wrapText="true" />
                   <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
                         <Label styleClass="preference-subtitle" text="%pref.client.title" wrapText="true" />
