@@ -97,13 +97,16 @@ public class TablesSidebarDMDController implements Initializable {
 
   @FXML
   private void onDmdDevice() {
+    int emulatorId = game.map(GameRepresentation::getEmulatorId).orElse(0);
     if (client.getSystemService().isLocal()) {
-      File ini = client.getMameService().getDmdDeviceIni();
+      File ini = client.getMameService().getDmdDeviceIni(emulatorId);
       Dialogs.editFile(ini);
     }
     else {
       try {
-        boolean b = Dialogs.openTextEditor(new TextEditorFile(TextEditorFileTypes.DmdDeviceIni), "DmdDevice.ini");
+        TextEditorFile textEditorFile = new TextEditorFile(TextEditorFileTypes.DmdDeviceIni);
+        textEditorFile.setEmulatorId(emulatorId);
+        boolean b = Dialogs.openTextEditor(textEditorFile, "DmdDevice.ini");
         if (b) {
           client.getMameService().clearCache();
           EventManager.getInstance().notifyTablesChanged();

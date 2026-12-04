@@ -16,7 +16,6 @@ import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
-import de.mephisto.vpin.server.util.FileUpdateWriter;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -213,7 +212,7 @@ public class VPinMameService implements InitializingBean {
    */
   public boolean fillDmdPosition(String rom, DMDInfoZone dmdinfo) {
     List<String> romFolders = getMameEntries(false);
-    boolean existInRegistry = romFolders.contains(rom.toLowerCase());
+    boolean existInRegistry = romFolders.stream().anyMatch(rom::equalsIgnoreCase);
 
     Map<String, Object> values = systemService.getCurrentUserValues(MAME_REG_FOLDER_KEY +
         (existInRegistry ? rom : VPinMameOptions.DEFAULT_KEY));
@@ -226,7 +225,7 @@ public class VPinMameService implements InitializingBean {
 
   public boolean saveDmdPosition(String rom, DMDInfoZone dmdinfo) {
     List<String> romFolders = getMameEntries(true);
-    if (!romFolders.contains(rom.toLowerCase())) {
+    if (romFolders.stream().noneMatch(rom::equalsIgnoreCase)) {
       systemService.createUserKey(MAME_REG_FOLDER_KEY + rom);
       getMameEntries(true);
     }
@@ -570,24 +569,15 @@ public class VPinMameService implements InitializingBean {
     return true;
   }
 
+  /**
+   * The DmdDevice.ini that is not bound to an emulator, the environment variable wins like in dmdext.
+   */
   public File getDmdDeviceIni() {
-    File mameFolder = getMameFolder();
-    return new File(mameFolder, "DMDDevice.ini");
-  }
-
-  public boolean deleteDMDDeviceIniEntry(@NonNull Game game) {
-    FileUpdateWriter iniConfiguration = new FileUpdateWriter();
-    try {
-      iniConfiguration.read(getDmdDeviceIni().toPath());
-      iniConfiguration.removeSection(game.getRom());
-      iniConfiguration.removeSection(game.getTableName());
-      iniConfiguration.write(getDmdDeviceIni().toPath());
+    String config = System.getenv("DMDDEVICE_CONFIG");
+    if (!StringUtils.isEmpty(config) && new File(config).exists()) {
+      return new File(config);
     }
-    catch (IOException e) {
-      LOG.error("Failed to write DMDDevice.ini: {}", e.getMessage(), e);
-      return false;
-    }
-    return true;
+    return new File(getMameFolder(), "DmdDevice.ini");
   }
 
   private List<String> getMameEntries(boolean forceReload) {

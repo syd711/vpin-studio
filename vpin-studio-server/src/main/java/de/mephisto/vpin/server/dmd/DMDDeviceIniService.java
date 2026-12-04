@@ -6,11 +6,7 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
-import org.apache.commons.configuration2.INIConfiguration;
-import org.apache.commons.configuration2.SubnodeConfiguration;
-import org.apache.commons.io.ByteOrderMark;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.io.input.BOMInputStream;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -20,15 +16,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
-import java.io.*;
+import java.io.File;
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-
-import static de.mephisto.vpin.server.ini.IniUtil.safeGet;
-import static de.mephisto.vpin.server.ini.IniUtil.safeGetBoolean;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.function.Consumer;
 
 @Service
 public class DMDDeviceIniService {
@@ -36,7 +29,10 @@ public class DMDDeviceIniService {
 
   public static final String DMD_DEVICE_INI = "DmdDevice.ini";
 
-  private final Map<Integer, INIConfiguration> dmdDeviceIniFiles = new HashMap<>();
+  private static final String NETWORK_STREAM = "networkstream";
+  private static final String VIRTUAL_DMD = "virtualdmd";
+  private static final String ALPHANUMERIC = "alphanumeric";
+  private static final String[] POSITION_KEYS = {"left", "top", "width", "height"};
 
   @Autowired
   private EmulatorService emulatorService;
@@ -76,12 +72,33 @@ public class DMDDeviceIniService {
     return iniFile;
   }
 
+  /**
+   * @return the ini of the emulator, or the one of the shared VPinMAME folder if there is no such emulator
+   */
+  @NonNull
+  public File getDmdDeviceIniFile(int emulatorId) {
+    GameEmulator gameEmulator = emulatorId > 0 ? emulatorService.getGameEmulator(emulatorId) : null;
+    return gameEmulator != null ? getDmdDeviceIniFile(gameEmulator) : vPinMameService.getDmdDeviceIni();
+  }
+
+  /**
+   * @return all existing inis: the one of the shared VPinMAME folder and those of emulators that have their own one
+   */
+  @NonNull
+  public Set<File> getDmdDeviceIniFiles() {
+    Set<File> files = new LinkedHashSet<>();
+    files.add(vPinMameService.getDmdDeviceIni().getAbsoluteFile());
+    for (GameEmulator gameEmulator : emulatorService.getVpxGameEmulators()) {
+      files.add(getDmdDeviceIniFile(gameEmulator).getAbsoluteFile());
+    }
+    files.removeIf(f -> !f.exists());
+    return files;
+  }
+
   @Nullable
   public DMDDeviceIniConfiguration getDmdDeviceIni(@NonNull GameEmulator gameEmulator) {
-    loadDmdDeviceIni(gameEmulator);
-
-    INIConfiguration dmdDeviceIni = dmdDeviceIniFiles.get(gameEmulator.getId());
-    if (dmdDeviceIni == null) {
+    DmdDeviceIni ini = load(gameEmulator);
+    if (ini == null) {
       LOG.warn("No dmddevice.ini found for {}", gameEmulator.getName());
       return null;
     }
@@ -89,241 +106,166 @@ public class DMDDeviceIniService {
     DMDDeviceIniConfiguration config = new DMDDeviceIniConfiguration();
     config.setEmulatorId(gameEmulator.getId());
 
-    SubnodeConfiguration section = dmdDeviceIni.getSection("networkstream");
-    if (section != null) {
-      config.setNetworkStreamEnabled(section.getBoolean("enabled", false));
-      String existingWebSocketUrl = section.getString("url", "");
-      String webSocketUrl = "ws://127.0.0.1:" + systemService.getServerPort() + DMDDeviceIniConfiguration.WEBSOCKET_DMD_PATH;
-      config.setWebSocketUrl(existingWebSocketUrl);
-      config.setWebSocketUrlInvalid(!webSocketUrl.equals(existingWebSocketUrl));
-    }
+    config.setNetworkStreamEnabled(ini.getBoolean(NETWORK_STREAM, "enabled", false));
+    String existingWebSocketUrl = StringUtils.defaultString(ini.get(NETWORK_STREAM, "url"));
+    config.setWebSocketUrl(existingWebSocketUrl);
+    config.setWebSocketUrlInvalid(!getWebSocketUrl().equals(existingWebSocketUrl));
 
-    section = dmdDeviceIni.getSection("virtualdmd");
-    if (section != null) {
-      config.setUseRegistry(section.getBoolean("useregistry", false));
-      config.setStayOnTop(section.getBoolean("stayontop", false));
-      config.setIgnoreAspectRatio(section.getBoolean("ignorear", false));
-      config.setEnabled(section.getBoolean("enabled", true));
-    }
+    config.setUseRegistry(isUseRegistry(ini));
+    config.setStayOnTop(ini.getBoolean(VIRTUAL_DMD, "stayontop", false));
+    config.setIgnoreAspectRatio(ini.getBoolean(VIRTUAL_DMD, "ignorear", false));
+    config.setEnabled(ini.getBoolean(VIRTUAL_DMD, "enabled", true));
     return config;
   }
 
-  public DMDDeviceIniConfiguration save(DMDDeviceIniConfiguration dmddeviceini) {
-    GameEmulator gameEmulator = emulatorService.getGameEmulator(dmddeviceini.getEmulatorId());
-    if (!dmdDeviceIniFiles.containsKey(dmddeviceini.getEmulatorId())) {
-      loadDmdDeviceIni(gameEmulator);
+  @Nullable
+  public DMDDeviceIniConfiguration save(@NonNull DMDDeviceIniConfiguration config) {
+    GameEmulator gameEmulator = emulatorService.getGameEmulator(config.getEmulatorId());
+    if (gameEmulator == null) {
+      return null;
     }
-
-    INIConfiguration dmdDeviceIni = dmdDeviceIniFiles.get(gameEmulator.getId());
-    SubnodeConfiguration section = dmdDeviceIni.getSection("networkstream");
-    boolean dirty = false;
-    if (section != null) {
-      section.setProperty("enabled", dmddeviceini.isNetworkStreamEnabled());
+    update(gameEmulator, ini -> {
+      setFlag(ini, NETWORK_STREAM, "enabled", config.isNetworkStreamEnabled(), false);
       // update the url only if the stream is enabled and the url change confirmed
-      if (dmddeviceini.isNetworkStreamEnabled() && dmddeviceini.getWebSocketUrl() == null) {
-        String webSocketUrl = "ws://127.0.0.1:" + systemService.getServerPort() + DMDDeviceIniConfiguration.WEBSOCKET_DMD_PATH;
-        section.setProperty("url", webSocketUrl);
+      if (config.isNetworkStreamEnabled() && config.getWebSocketUrl() == null) {
+        ini.set(NETWORK_STREAM, "url", getWebSocketUrl());
       }
-      dirty = true;
-    }
-
-    section = dmdDeviceIni.getSection("virtualdmd");
-    if (section != null) {
-      section.setProperty("useregistry", dmddeviceini.isUseRegistry());
-      section.setProperty("stayontop", dmddeviceini.isStayOnTop());
-      section.setProperty("ignorear", dmddeviceini.isIgnoreAspectRatio());
-      section.setProperty("enabled", dmddeviceini.isEnabled());
-      dirty = true;
-    }
-
-    if (dirty) {
-      saveDmdDeviceIni(gameEmulator, dmdDeviceIni);
-    }
-
+      setFlag(ini, VIRTUAL_DMD, "useregistry", config.isUseRegistry(), false);
+      setFlag(ini, VIRTUAL_DMD, "stayontop", config.isStayOnTop(), false);
+      setFlag(ini, VIRTUAL_DMD, "ignorear", config.isIgnoreAspectRatio(), false);
+      setFlag(ini, VIRTUAL_DMD, "enabled", config.isEnabled(), true);
+    });
     return getDmdDeviceIni(gameEmulator);
   }
 
-  public boolean saveVirtualDMDInfoInIni(@NonNull Game game, DMDInfo dmdinfo, DMDInfoZone dmdinfoZone, boolean locallySaved) {
-    INIConfiguration iniConfiguration = getIniConfiguration(game);
-    String dmdStoreName = escapeIniSectionName(dmdinfo.getDmdStoreName());
-
-    SubnodeConfiguration virtualdmdConf = iniConfiguration.getSection("virtualdmd");
-    SubnodeConfiguration alphaNumericConf = iniConfiguration.getSection("alphanumeric");
-    //SubnodeConfiguration conf = iniConfiguration.getSection();
-
-    // if the global virtualDMD is not enabled, force enable=true
-    if (!safeGetBoolean(virtualdmdConf, "enabled", false)) {
-      iniConfiguration.setProperty(dmdStoreName + ".virtualdmd enabled", true);
-    }
-    // else as virtual dmd is enabled, no need for key in the rom section
-    else {
-      iniConfiguration.clearProperty(dmdStoreName + ".virtualdmd enabled");
-    }
-    // if the global alphaNumeric is enabled, force enable=false
-    if (safeGetBoolean(alphaNumericConf, "enabled", false)) {
-      iniConfiguration.setProperty(dmdStoreName + ".alphanumeric enabled", false);
-    }
-    // else globally not enabled, no need for key in rom
-    else {
-      iniConfiguration.clearProperty(dmdStoreName + ".alphanumeric enabled");
-    }
-
-    // now store the positions in the good section
-    if (locallySaved) {
-      iniConfiguration.setProperty(dmdStoreName + ".virtualdmd left", (int) dmdinfoZone.getX());
-      iniConfiguration.setProperty(dmdStoreName + ".virtualdmd top", (int) dmdinfoZone.getY());
-      iniConfiguration.setProperty(dmdStoreName + ".virtualdmd width", (int) dmdinfoZone.getWidth());
-      iniConfiguration.setProperty(dmdStoreName + ".virtualdmd height", (int) dmdinfoZone.getHeight());
-      saveScalingOptions(iniConfiguration.getSection(dmdStoreName), dmdinfo);
-    }
-    else {
-      // else update the global ones
-      virtualdmdConf.setProperty("left", (int) dmdinfoZone.getX());
-      virtualdmdConf.setProperty("top", (int) dmdinfoZone.getY());
-      virtualdmdConf.setProperty("width", (int) dmdinfoZone.getWidth());
-      virtualdmdConf.setProperty("height", (int) dmdinfoZone.getHeight());
-    }
-
-    return saveDmdDeviceIni(game.getEmulator(), iniConfiguration);
-  }
-
   /**
-   * Writes the table specific scaling options, keys are only written when a value is set
+   * @param locallySaved true to store the position for this table, false to change the global position
    */
-  private void saveScalingOptions(SubnodeConfiguration conf, DMDInfo dmdinfo) {
-    if (dmdinfo.getScaleToHd() != null) {
-      conf.setProperty("scaletohd", dmdinfo.getScaleToHd());
-    }
-    else {
-      conf.clearProperty("scaletohd");
-    }
-
-    if (!StringUtils.isEmpty(dmdinfo.getScalerMode())) {
-      conf.setProperty("scalermode", dmdinfo.getScalerMode());
-    }
-    else {
-      conf.clearProperty("scalermode");
-    }
-  }
-
-  public boolean saveAlphaNumericDMDInfoInIni(Game game, DMDInfo dmdinfo) {
-    INIConfiguration iniConfiguration = getIniConfiguration(game);
-    if (iniConfiguration == null) {
+  public boolean saveVirtualDMDInfoInIni(@NonNull Game game, @NonNull DMDInfo dmdinfo, @NonNull DMDInfoZone zone, boolean locallySaved) {
+    String section = getStoreName(game);
+    if (locallySaved && section == null) {
+      LOG.warn("The DMD position of {} cannot be stored for the table, it has no ROM or DMD name", game.getGameDisplayName());
       return false;
     }
 
-    String rom = Objects.toString(game.getRomAlias(), game.getRom());
-
-    SubnodeConfiguration virtualdmdConf = iniConfiguration.getSection("virtualdmd");
-    SubnodeConfiguration alphaNumericConf = iniConfiguration.getSection("alphanumeric");
-    SubnodeConfiguration conf = iniConfiguration.getSection(escapeIniSectionName(rom));
-
-    // if the global virtualDMD is enabled, force enable=false
-    if (safeGetBoolean(virtualdmdConf, "enabled", false)) {
-      conf.setProperty("virtualdmd enabled", false);
-    }
-    // else as virtual dmd is not enabled, no need for key in the rom section
-    else {
-      conf.clearProperty("virtualdmd enabled");
-    }
-    // if the global alphaNumeric is not enabled, force enable=true
-    if (!safeGetBoolean(alphaNumericConf, "enabled", false)) {
-      conf.setProperty("alphanumeric enabled", true);
-    }
-    // else as alphanumeric dmd is enabled globally, no need for key in the rom section
-    else {
-      conf.clearProperty("alphanumeric enabled");
-    }
-
-    int pos = 0;
-    for (DMDInfoZone score : dmdinfo.getZones()) {
-      conf.setProperty("alphanumeric pos.." + pos + "..left", Math.round(score.getX()));
-      conf.setProperty("alphanumeric pos.." + pos + "..top", Math.round(score.getY()));
-      conf.setProperty("alphanumeric pos.." + pos + "..height", Math.round(score.getHeight()));
-      // width is not used by external dmd but persisted by studio
-      conf.setProperty("alphanumeric pos.." + pos + "..width", Math.round(score.getWidth()));
-      pos++;
-    }
-
-    return saveDmdDeviceIni(game.getEmulator(), iniConfiguration);
-  }
-
-
-  public void disableDMDInIni(Game game, String rom) {
-    INIConfiguration iniConfiguration = getIniConfiguration(game);
-    if (iniConfiguration != null && rom != null) {
-      SubnodeConfiguration virtualdmdConf = iniConfiguration.getSection("virtualdmd");
-      SubnodeConfiguration alphaNumericConf = iniConfiguration.getSection("alphanumeric");
-      SubnodeConfiguration conf = iniConfiguration.getSection(escapeIniSectionName(rom));
-
-      // if the global virtualconf is enabled, force enable=false
-      if (safeGetBoolean(virtualdmdConf, "enabled", false)) {
-        conf.setProperty("virtualdmd enabled", false);
+    return update(game.getEmulator(), ini -> {
+      if (section != null) {
+        enableDisplay(ini, section, true, false);
+        saveScalingOptions(ini, section, dmdinfo);
+        // the position of the table would win over the global one
+        removePosition(ini, section);
+      }
+      if (locallySaved) {
+        setPosition(ini, section, "virtualdmd ", zone.getX(), zone.getY(), zone.getWidth(), zone.getHeight());
       }
       else {
-        // as the virtualdmd is globally deactivated, no need to add a property
-        conf.clearProperty("virtualdmd enabled");
+        setPosition(ini, VIRTUAL_DMD, "", zone.getX(), zone.getY(), zone.getWidth(), zone.getHeight());
       }
-
-      // if the global alphaNumeric is enabled, force enable=false
-      if (safeGetBoolean(alphaNumericConf, "enabled", false)) {
-        conf.setProperty("alphanumeric enabled", false);
-      }
-      else {
-        // as the virtualdmd is globally deactivated, no need to add a property
-        conf.clearProperty("alphanumeric enabled");
-      }
-
-      saveDmdDeviceIni(game.getEmulator(), iniConfiguration);
-    }
+    });
   }
 
-  public boolean saveDMDInfoInRegistry(Game game, DMDInfo info, DMDInfoZone dmdinfo) {
-    // clear any values in dmddevice that could overwrite registry values
-    String rom = Objects.toString(game.getRomAlias(), game.getRom());
-
-    // mind that iniConfiguration can be null if externalDMD is not used
-    INIConfiguration iniConfiguration = getIniConfiguration(game);
-    if (iniConfiguration != null) {
-      SubnodeConfiguration conf = iniConfiguration.getSection(escapeIniSectionName(rom));
-      conf.clear();
-
-      SubnodeConfiguration virtualdmdConf = iniConfiguration.getSection("virtualdmd");
-      // if the global virtualconf is not enabled, force enable=true
-      if (!safeGetBoolean(virtualdmdConf, "enabled", false)) {
-        conf.setProperty("virtualdmd enabled", true);
+  public boolean saveAlphaNumericDMDInfoInIni(@NonNull Game game, @NonNull DMDInfo dmdinfo) {
+    String section = getStoreName(game);
+    return section != null && update(game.getEmulator(), ini -> {
+      enableDisplay(ini, section, false, true);
+      int pos = 0;
+      for (DMDInfoZone score : dmdinfo.getZones()) {
+        // width is not used by external dmd but persisted by studio
+        setPosition(ini, section, "alphanumeric pos." + pos + ".", score.getX(), score.getY(), score.getWidth(), score.getHeight());
+        pos++;
       }
-      // scaling options are not stored in registry, keep them in the rom section
-      saveScalingOptions(conf, info);
-      saveDmdDeviceIni(game.getEmulator(), iniConfiguration);
-    }
-
-    return vPinMameService.saveDmdPosition(rom, dmdinfo);
+    });
   }
 
+  public boolean disableDMDInIni(@NonNull Game game) {
+    String section = getStoreName(game);
+    return section != null && update(game.getEmulator(), ini -> enableDisplay(ini, section, false, false));
+  }
+
+  /**
+   * Stores the position where dmdext reads it with "useregistry = true". Positions in the ini would win, so they are removed.
+   */
+  public boolean saveDMDInfoInRegistry(@NonNull Game game, @NonNull DMDInfo info, @NonNull DMDInfoZone zone) {
+    String section = getStoreName(game);
+    return section != null && update(game.getEmulator(), ini -> {
+      enableDisplay(ini, section, true, false);
+      removePosition(ini, section);
+      // scaling options are not stored in registry, keep them in the section of the table
+      saveScalingOptions(ini, section, info);
+    }) && vPinMameService.saveDmdPosition(section, zone);
+  }
+
+  /**
+   * @return the position stored for the table, null if it uses the global one
+   */
   @Nullable
-  public DMDBackupData getBackupData(Game game) {
-    String storeName = getStoreName(game);
-    if (!StringUtils.isEmpty(storeName)) {
-      INIConfiguration iniConfiguration = getIniConfiguration(game);
-      if (iniConfiguration != null) {
-        SubnodeConfiguration conf = iniConfiguration.getSection(escapeIniSectionName(storeName));
-        if (conf != null) {
-          DMDBackupData data = new DMDBackupData();
-          data.setX(safeGet(conf, "virtualdmd left", safeGet(conf, "left")));
-          data.setY(safeGet(conf, "virtualdmd top", safeGet(conf, "top")));
-          data.setWidth(safeGet(conf, "virtualdmd width", safeGet(conf, "width")));
-          data.setHeight(safeGet(conf, "virtualdmd height", safeGet(conf, "height")));
-          return data;
+  public DMDBackupData getBackupData(@NonNull Game game) {
+    DmdDeviceIni ini = load(game.getEmulator());
+    String section = getStoreName(game);
+    if (ini == null || !hasPosition(ini, section)) {
+      return null;
+    }
+    DMDInfoZone zone = new DMDInfoZone();
+    fillPosition(ini, section, zone);
+    DMDBackupData data = new DMDBackupData();
+    data.setX(zone.getX());
+    data.setY(zone.getY());
+    data.setWidth(zone.getWidth());
+    data.setHeight(zone.getHeight());
+    return data;
+  }
+
+  public void restore(@NonNull Game game, @NonNull DMDBackupData data) {
+    // older backups contain an empty position for tables that use the global one
+    if (data.getWidth() <= 0 || data.getHeight() <= 0) {
+      LOG.info("Skipped restoring DMDDevice.ini settings for {}, the backup contains no position.", game.getGameDisplayName());
+      return;
+    }
+
+    String section = getStoreName(game);
+    DmdDeviceIni current = load(game.getEmulator());
+    if (section == null || current == null) {
+      return;
+    }
+    if (isUseRegistry(current)) {
+      LOG.info("Skipped restoring DMDDevice.ini settings for {}, because the registry storage is used.", game.getGameDisplayName());
+      return;
+    }
+    LOG.info("Restoring DMDDevice.ini entry [{}]", section);
+    update(game.getEmulator(), ini -> setPosition(ini, section, "virtualdmd ", data.getX(), data.getY(), data.getWidth(), data.getHeight()));
+  }
+
+  /**
+   * @return true if there is no entry for the table afterwards, also if there was none
+   */
+  public boolean deleteEntry(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !getDmdDeviceIniFile(emulator).exists()) {
+      return true;
+    }
+    return update(emulator, ini -> {
+      for (String section : new String[]{getStoreName(game), game.getRom(), game.getTableName()}) {
+        if (!StringUtils.isBlank(section)) {
+          ini.removeSection(section);
         }
       }
-    }
-    return null;
+    });
   }
 
+  /**
+   * @return the ROM name (alias) the table is started with, null if there is none
+   */
+  @Nullable
+  public String getRom(@NonNull Game game) {
+    return StringUtils.firstNonBlank(game.getRomAlias(), game.getRom());
+  }
 
-  public String getStoreName(Game game) {
-    String storeName = Objects.toString(game.getRomAlias(), game.getRom());
+  /**
+   * @return the name dmdext knows the table by, used for its section in the DmdDevice.ini and its registry key, null if there is none
+   */
+  @Nullable
+  public String getStoreName(@NonNull Game game) {
+    String storeName = getRom(game);
     if (DMDPackageTypes.UltraDMD.equals(game.getDMDType())) {
       storeName = FilenameUtils.getBaseName(game.getGameFileName());
       // cf https://github.com/vbousquet/flexdmd/blob/6357c1874e896777a53348094eafa86f386dd8fe/FlexDMD/FlexDMD.cs#L188
@@ -334,105 +276,126 @@ public class DMDDeviceIniService {
       // cf https://github.com/vbousquet/flexdmd/blob/6357c1874e896777a53348094eafa86f386dd8fe/FlexDMD/FlexDMD.cs#L188
       storeName = storeName.replaceAll("[\\s_vV][\\d_\\.]+[a-z]?(-DOF)?\\*?$", "").trim();
     }
-    return storeName;
+    return StringUtils.trimToNull(storeName);
+  }
+
+  //---------------------------------------------- ini access
+
+  /**
+   * Always reads the file, it is also changed by dmdext, the text editor, the VR mode and other emulators.
+   */
+  @Nullable
+  DmdDeviceIni load(@Nullable GameEmulator gameEmulator) {
+    if (gameEmulator == null) {
+      return null;
+    }
+    File iniFile = getDmdDeviceIniFile(gameEmulator);
+    if (!iniFile.exists()) {
+      return null;
+    }
+    try {
+      return DmdDeviceIni.read(iniFile);
+    }
+    catch (IOException e) {
+      LOG.error("Cannot read {}: {}", iniFile.getAbsolutePath(), e.getMessage(), e);
+      return null;
+    }
+  }
+
+  private synchronized boolean update(@Nullable GameEmulator gameEmulator, @NonNull Consumer<DmdDeviceIni> changes) {
+    DmdDeviceIni ini = load(gameEmulator);
+    if (ini == null) {
+      return false;
+    }
+    try {
+      changes.accept(ini);
+      ini.save();
+      return true;
+    }
+    catch (IOException e) {
+      LOG.error("Failed to write dmddevice.ini: {}", e.getMessage(), e);
+      return false;
+    }
+  }
+
+  boolean isUseRegistry(@NonNull DmdDeviceIni ini) {
+    return ini.getBoolean(VIRTUAL_DMD, "useregistry", false);
   }
 
   /**
-   * Commons Configuration2 treats "." as the hierarchical delimiter between section and key names,
-   * so a literal dot in a ROM/store name (e.g. a version number like "1.0.0") must be escaped by
-   * doubling it, or it would otherwise be misread as a nested section path.
+   * @return true if the table has its own position. Empty sizes were written by older versions and are ignored.
    */
-  public String escapeIniSectionName(String name) {
-    return name != null && name.contains(".") ? name.replace(".", "..") : name;
+  boolean hasPosition(@NonNull DmdDeviceIni ini, @Nullable String section) {
+    boolean found = false;
+    for (String key : POSITION_KEYS) {
+      Integer value = getPositionValue(ini, section, key);
+      if (value != null && value <= 0 && (key.equals("width") || key.equals("height"))) {
+        return false;
+      }
+      found |= value != null;
+    }
+    return found;
+  }
+
+  /**
+   * Fills the zone with the position of the table, or the global one if it has none.
+   */
+  void fillPosition(@NonNull DmdDeviceIni ini, @Nullable String section, @NonNull DMDInfoZone zone) {
+    String source = hasPosition(ini, section) ? section : null;
+    int[] values = new int[POSITION_KEYS.length];
+    for (int i = 0; i < values.length; i++) {
+      Integer value = getPositionValue(ini, source, POSITION_KEYS[i]);
+      values[i] = value != null ? value : ini.getInt(VIRTUAL_DMD, POSITION_KEYS[i], 0);
+    }
+    zone.setX(values[0]);
+    zone.setY(values[1]);
+    zone.setWidth(values[2]);
+    zone.setHeight(values[3]);
   }
 
   @Nullable
-  public INIConfiguration getIniConfiguration(Game game) {
-    GameEmulator gameEmulator = game.getEmulator();
-
-    // the deactivation is always stored in the rom section
-    if (!dmdDeviceIniFiles.containsKey(gameEmulator.getId())) {
-      loadDmdDeviceIni(gameEmulator);
-    }
-
-    return dmdDeviceIniFiles.get(gameEmulator.getId());
+  private Integer getPositionValue(@NonNull DmdDeviceIni ini, @Nullable String section, @NonNull String key) {
+    Integer value = ini.getInt(section, "virtualdmd " + key);
+    return value != null ? value : ini.getInt(section, key);
   }
 
-  public boolean saveDmdDeviceIni(GameEmulator emulator, INIConfiguration iniConfiguration) {
-    File iniFile = getDmdDeviceIniFile(emulator);
-    if (!iniFile.exists()) {
-      return false;
-    }
-
-    try (OutputStreamWriter osw = new OutputStreamWriter(new FileOutputStream(iniFile), StandardCharsets.UTF_8);
-         BufferedWriter writer = new BufferedWriter(osw)) {
-      writer.write('\ufeff');
-      iniConfiguration.write(writer);
-      LOG.info("Written DMD configuration {}", iniFile.getAbsolutePath());
-      return true;
-    }
-    catch (Exception e) {
-      LOG.error("Failed to write dmddevice.ini", e);
-      return false;
+  private void removePosition(@NonNull DmdDeviceIni ini, @NonNull String section) {
+    for (String key : POSITION_KEYS) {
+      ini.remove(section, "virtualdmd " + key, key);
     }
   }
 
-  public void restore(Game game, DMDBackupData dmdBackupData) {
-    GameEmulator emulator = game.getEmulator();
-    if (emulator != null) {
-      DMDDeviceIniConfiguration dmdDeviceIni = getDmdDeviceIni(emulator);
-      if (dmdDeviceIni != null && !dmdDeviceIni.isUseRegistry()) {
-        INIConfiguration iniConfiguration = getIniConfiguration(game);
-        if (iniConfiguration != null) {
-          String dmdStoreName = escapeIniSectionName(getStoreName(game));
+  private void setPosition(@NonNull DmdDeviceIni ini, @NonNull String section, @NonNull String prefix, int x, int y, int width, int height) {
+    ini.set(section, prefix + "left", x);
+    ini.set(section, prefix + "top", y);
+    ini.set(section, prefix + "width", width);
+    ini.set(section, prefix + "height", height);
+  }
 
-          LOG.info("Restoring DMDDevice.ini entry {}", dmdDeviceIni);
-          iniConfiguration.setProperty(dmdStoreName + ".virtualdmd left", (int) dmdBackupData.getX());
-          iniConfiguration.setProperty(dmdStoreName + ".virtualdmd top", (int) dmdBackupData.getY());
-          iniConfiguration.setProperty(dmdStoreName + ".virtualdmd width", (int) dmdBackupData.getWidth());
-          iniConfiguration.setProperty(dmdStoreName + ".virtualdmd height", (int) dmdBackupData.getHeight());
+  /**
+   * Turns the displays on or off for the table, keys are only written where the global setting differs.
+   */
+  private void enableDisplay(@NonNull DmdDeviceIni ini, @NonNull String section, boolean virtualDmd, boolean alphaNumeric) {
+    ini.setOrRemove(section, "virtualdmd enabled", Boolean.valueOf(virtualDmd).equals(ini.getBoolean(VIRTUAL_DMD, "enabled")) ? null : virtualDmd);
+    ini.setOrRemove(section, "alphanumeric enabled", Boolean.valueOf(alphaNumeric).equals(ini.getBoolean(ALPHANUMERIC, "enabled")) ? null : alphaNumeric);
+  }
 
-          saveDmdDeviceIni(game.getEmulator(), iniConfiguration);
-        }
-      }
-      else {
-        LOG.info("Skipped restoring DMDDevice.ini settings for {}, because the registry storage is used.", game.getGameDisplayName());
-      }
+  /**
+   * Writes the table specific scaling options, keys are only written when a value is set
+   */
+  private void saveScalingOptions(@NonNull DmdDeviceIni ini, @NonNull String section, @NonNull DMDInfo dmdinfo) {
+    ini.setOrRemove(section, "scaletohd", dmdinfo.getScaleToHd());
+    ini.setOrRemove(section, "scalermode", dmdinfo.getScalerMode());
+  }
+
+  private void setFlag(@NonNull DmdDeviceIni ini, @NonNull String section, @NonNull String key, boolean value, boolean defaultValue) {
+    if (ini.getBoolean(section, key, defaultValue) != value) {
+      ini.set(section, key, value);
     }
   }
 
-  private void loadDmdDeviceIni(@NonNull GameEmulator gameEmulator) {
-    File iniFile = getDmdDeviceIniFile(gameEmulator);
-    if (!iniFile.exists()) {
-      LOG.error("No {} file found.", DMD_DEVICE_INI);
-      return;
-    }
-
-    INIConfiguration dmdDeviceIni = new INIConfiguration();
-    dmdDeviceIni.setCommentLeadingCharsUsedInInput(";");
-    dmdDeviceIni.setSeparatorUsedInOutput(" = ");
-    dmdDeviceIni.setSeparatorUsedInInput("=");
-
-    String defaultCharset = "UTF-8";
-    try (FileInputStream in = new FileInputStream(iniFile)) {
-      try (BOMInputStream bOMInputStream = BOMInputStream.builder().setInputStream(in).get()) {
-        ByteOrderMark bom = bOMInputStream.getBOM();
-        String charsetName = bom == null ? defaultCharset : bom.getCharsetName();
-        try (InputStreamReader reader = new InputStreamReader(new BufferedInputStream(bOMInputStream), charsetName)) {
-          dmdDeviceIni.read(reader);
-        }
-        catch (Exception e) {
-          LOG.error("Cannot parse {}", iniFile.getAbsolutePath(), e);
-        }
-
-        dmdDeviceIniFiles.put(gameEmulator.getId(), dmdDeviceIni);
-      }
-      catch (Exception e) {
-        LOG.error("Cannot decode charset of {}}", iniFile.getAbsolutePath(), e);
-      }
-    }
-    catch (Exception e) {
-      LOG.error("Cannot open {}", iniFile.getAbsolutePath(), e);
-    }
+  @NonNull
+  private String getWebSocketUrl() {
+    return "ws://127.0.0.1:" + systemService.getServerPort() + DMDDeviceIniConfiguration.WEBSOCKET_DMD_PATH;
   }
 }

@@ -1,10 +1,36 @@
 # server/dmd – Functional Analysis (2026-12-04)
 
-Scope: `vpin-studio-server/.../server/dmd` (8 classes, 1850 lines) plus its callers. Branch `main`, no code changed.
+Scope: `vpin-studio-server/.../server/dmd` (8 classes, 1850 lines) plus its callers. Branch `main`.
 
 **[R]** = reproduced by running the package's classes with mocked dependencies and temporary ini files.
 **[C]** = found by reading the code, not executed.
-What dmdext itself does with a bad entry was not tested.
+
+## Fix status (2026-12-04)
+
+All findings are fixed. The text below describes the state before the fixes.
+
+| # | Fix |
+|---|---|
+| H1, H2, H4, M1, L2-L4, L6, L11, L12 | new `DmdDeviceIni`: line based, always read from disk, only changed lines are written (temp file + move). No cache, no `INIConfiguration` |
+| H3 | no backup data without an own position; empty sizes are skipped on restore and ignored when reading |
+| H4 (UI) | `DMDPreferencesController`: showing the values no longer saves them |
+| M2, L10 | `DMDInstallationUtil` removed, all formats use `PackageUtil`; errors reach the upload dialog. `ZipUtil`/`RarUtil`/`VpaArchiveUtil` refuse entries outside of the target folder, zip/rar release the archive after errors |
+| M3, L9 | cast to double, null check |
+| M4 | one section per table: the store name (also for the registry position and the entry deletion) |
+| M5 | "Save globally" removes the position of the table |
+| M6 | AlphaNumericDMD only with backglass scores |
+| M7, L7, L8 | failed saves return an error, VPinMAME options are changed after the ini was written; unknown games: 404 |
+| M8 | hidden scores are shown again for every other DMD type |
+| M9 | `DMDDEVICE_CONFIG` is used everywhere, entries are deleted in the ini of the emulator. The editor of the table sidebar opens the ini of the emulator, the Freezy summary lists every ini; the edit buttons of the component tabs open the one of the shared VPinMAME folder |
+| L1 | plugins are listed |
+| L5 | default false, like dmdext |
+| L13 | debug code and the `dmd/clearcache` endpoint with its callers removed |
+
+Checked in the dmdext source (`Configuration.cs`, `DmdDevice.cs`): section names match exactly, the position of the table in the ini wins over
+the registry, the registry key is the store name, `virtualdmd` and `alphanumeric` are enabled by default.
+
+Tests: `DmdDeviceIniTest` (new), `DMDPositionServiceTest` (rewritten), `DMDServiceTest` (install). Full server suite: only
+`GameServiceTest.testGames` fails, also without these changes.
 
 ## 1. How it works
 

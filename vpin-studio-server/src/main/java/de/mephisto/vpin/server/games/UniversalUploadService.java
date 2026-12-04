@@ -315,7 +315,10 @@ public class UniversalUploadService {
       case DMD_PACK: {
         if (!validateAssetType || analysis.validateAssetTypeInArchive(AssetType.DMD_PACK) == null) {
           if (game != null) {
-            dmdService.installDMDPackage(tempFile, analysis, game);
+            String error = dmdService.installDMDPackage(tempFile, analysis, game);
+            if (error != null) {
+              uploadDescriptor.setError(error);
+            }
             gameLifecycleService.notifyGameAssetsChanged(game.getId(), assetType, updatedAssetName);
           }
         }

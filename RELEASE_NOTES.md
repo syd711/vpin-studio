@@ -56,40 +56,42 @@ sharing the work!
 
 ### Changes
 
-- **Java Runtime**: The bundled Java runtime can be updated without a reinstall ("Preferences → Help & Support").
-- **Players**: Removed the "Discord Players" tab.
-- **System Manager**: VPX updates per emulator (new emulator selection), the overview shows the version of every VPX
-  emulator, downloaded component archives are cached.
-- **VPX 10.8.1**: The table information file (`<table>.info`) is written from the table details and the VPS link.
-- **VPinMAME**: ROM options changed during a game (F1 menu) now refresh the table validation.
-- **Overlay**: New "Test Overlay" button. Settings apply without a server restart, the selected overlay screen is
-  used, the overlay hides on table launch and frontend exit and no longer blocks the idle shutdown.
-- **Notifications**: Fixed notifications stopping after a failed one, "new highscore" floods on the first scan and
-  toasts on top of a starting table.
-- **Discord**: Fixed the ignored "Bot commands enabled" toggle and allow list, case-sensitive `/hs` and `/find`,
-  dropped long replies and duplicate highscore posts. Changing the bot token keeps the server and channels.
-- **Webhooks**: Fixed player webhooks and the ignored "Enabled" flag and event types. New "Send Test" button with
-  delivery status, selectable HTTP method and custom headers, more data in the payload.
-- **Media Recorder**: Failed recordings are no longer saved, in-game recordings start immediately and cancelling one
-  no longer kills the game.
 - **Backglasses**: Fixed lost animation settings, broken rename/activate/delete for Zen and subfolder tables and the
   ScreenRes writer. The Backglass Manager opens faster.
-- **PinVol**: Fixed volumes saved to or deleted from the wrong table, lost and reverted volume changes and "Apply
-  Defaults". Renamed tables keep their volume.
-- **DOF**: Fixed the ignored sync interval and lost configs after failed downloads. MSI installations are detected.
-- **DOFLinx**: Fixed restarts, updates while DOFLinx is running and the "Edit DOFLinx.INI" confirmation.
-- **VR Mode**: Fixed lost or stuck desktop launch scripts and ini files when toggling VR mode.
-- **Uploads**: Uploading and unpacking tables, media and other game assets shows the real progress.
-- **VPXZ**: Packages are written safely, install progress and errors are shown, backglass and ALT color can be
-  included. Removed the HTTP source.
 - **Competitions**: Highscore resets of WOVP and VPin Mania competitions are applied only once. The WOVP telemetry log
   of patched tables is sent along with submitted scores.
-- **Highscore Cards**: Fixed template import, template deletion and wheel generation.
-- **Table Deletion**: The dialog only offers the options that apply to the emulators of the selected tables.
-- **Table Cache**: Fixed stale highscores and race conditions, fewer full reloads.
-- **Text Editor**: Fixed encoding and line ending losses, added conflict detection, search/replace and an
-  unsaved-changes check.
-- **Logs**: All log files are written into the `logs` subfolder.
+- **Discord**: Fixed the ignored "Bot commands enabled" toggle and allow list, case-sensitive `/hs` and `/find`,
+  dropped long replies and duplicate highscore posts. Changing the bot token keeps the server and channels.
+- **DMD**: Fixed a lost or overwritten DmdDevice.ini (comments are kept now), empty DMD positions after restoring or copying
+  tables, incomplete 7z/RAR DMD packs and resized DMDs in the position dialog.
+- **DOF**: Fixed the ignored sync interval and lost configs after failed downloads. MSI installations are detected.
+- **DOFLinx**: Fixed restarts, updates while DOFLinx is running and the "Edit DOFLinx.INI" confirmation.
 - **Export API**: CSV follows RFC 4180, downloads are `.csv` instead of `.xls`, the `filepath` parameter was removed.
+- **Highscore Cards**: Fixed template import, template deletion and wheel generation.
+- **Java Runtime**: The bundled Java runtime can be updated without a reinstall ("Preferences → Help & Support").
+- **Logs**: All log files are written into the `logs` subfolder.
+- **Media Recorder**: Failed recordings are no longer saved, in-game recordings start immediately and cancelling one
+  no longer kills the game.
+- **Notifications**: Fixed notifications stopping after a failed one, "new highscore" floods on the first scan and
+  toasts on top of a starting table.
+- **Overlay**: New "Test Overlay" button. Settings apply without a server restart, the selected overlay screen is
+  used, the overlay hides on table launch and frontend exit and no longer blocks the idle shutdown.
+- **PinVol**: Fixed volumes saved to or deleted from the wrong table, lost and reverted volume changes and "Apply
+  Defaults". Renamed tables keep their volume.
+- **Players**: Removed the "Discord Players" tab.
 - **Playlist Manager (PinUP Popper)**: Playlists can be nested and reordered by drag and drop. Playlists with
   children can be deleted, deleting a playlist also deletes its media.
+- **System Manager**: VPX updates per emulator (new emulator selection), the overview shows the version of every VPX
+  emulator, downloaded component archives are cached.
+- **Table Cache**: Fixed stale highscores and race conditions, fewer full reloads.
+- **Table Deletion**: The dialog only offers the options that apply to the emulators of the selected tables.
+- **Text Editor**: Fixed encoding and line ending losses, added conflict detection, search/replace and an
+  unsaved-changes check.
+- **Uploads**: Uploading and unpacking tables, media and other game assets shows the real progress.
+- **VPinMAME**: ROM options changed during a game (F1 menu) now refresh the table validation.
+- **VPX 10.8.1**: The table information file (`<table>.info`) is written from the table details and the VPS link.
+- **VPXZ**: Packages are written safely, install progress and errors are shown, backglass and ALT color can be
+  included. Removed the HTTP source.
+- **VR Mode**: Fixed lost or stuck desktop launch scripts and ini files when toggling VR mode.
+- **Webhooks**: Fixed player webhooks and the ignored "Enabled" flag and event types. New "Send Test" button with
+  delivery status, selectable HTTP method and custom headers, more data in the payload.

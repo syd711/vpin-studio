@@ -357,7 +357,7 @@ public class VpaService implements InitializingBean {
 
     if (backupSettings.isDmdDeviceData()) {
       DMDBackupData backupData = dmdDeviceIniService.getBackupData(game);
-      if (!zipDmdDeviceIni(jobDescriptor, backupData, zipOut)) {
+      if (backupData != null && !zipDmdDeviceIni(jobDescriptor, backupData, zipOut)) {
         return;
       }
     }

@@ -26,15 +26,14 @@ public class ClearCacheProgressModel extends ProgressModel<String> {
       "System",
       "Mame",
       "PupPack",
-      "Dmd",
       "Frontend",
       "Emulator"
   };
   private final static String[] RELOADGAMES_CACHES_WITH_MAME = {
-      "PinVol", "Frontend", "Games", "Game Details", "Mame", "Dmd", "System"
+      "PinVol", "Frontend", "Games", "Game Details", "Mame", "System"
   };
   private final static String[] RELOADGAMES_CACHES = {
-      "PinVol", "Frontend", "Games", "Dmd", "System"
+      "PinVol", "Frontend", "Games", "System"
   };
 
 
@@ -150,9 +149,6 @@ public class ClearCacheProgressModel extends ProgressModel<String> {
           break;
         case "PupPack":
           client.getPupPackService().clearCache();
-          break;
-        case "Dmd":
-          client.getDmdService().clearCache();
           break;
         case "Frontend":
           client.getFrontendService().clearCache();

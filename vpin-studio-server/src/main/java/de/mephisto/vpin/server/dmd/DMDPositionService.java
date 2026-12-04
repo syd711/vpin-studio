@@ -19,12 +19,16 @@ import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.system.DefaultPictureService;
 
-import org.apache.commons.configuration2.INIConfiguration;
-import org.apache.commons.configuration2.SubnodeConfiguration;
+import de.mephisto.vpin.server.util.ServerMessages;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.imageio.ImageIO;
 
@@ -33,10 +37,6 @@ import java.io.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
-
-import static de.mephisto.vpin.server.ini.IniUtil.safeGet;
-import static de.mephisto.vpin.server.ini.IniUtil.safeGetBoolean;
 
 @Service
 public class DMDPositionService {
@@ -61,8 +61,8 @@ public class DMDPositionService {
   private DMDDeviceIniService dmdDeviceIniService;
 
   public DMDInfo getDMDInfo(int gameId) {
-    Game game = gameService.getGame(gameId);
-    String rom = Objects.toString(game.getRomAlias(), game.getRom());
+    Game game = getGame(gameId);
+    String rom = dmdDeviceIniService.getRom(game);
     String storeName = dmdDeviceIniService.getStoreName(game);
 
     DMDInfo dmdinfo = new DMDInfo();
@@ -84,7 +84,7 @@ public class DMDPositionService {
   }
 
   public DMDInfo switchDMDInfo(DMDInfo dmdinfo, DMDType type) {
-    Game game = gameService.getGame(dmdinfo.getGameId());
+    Game game = getGame(dmdinfo.getGameId());
     return loadDMDInfo(dmdinfo, game, type);
   }
 
@@ -94,7 +94,7 @@ public class DMDPositionService {
    */
   public DMDInfo resetToScores(DMDInfo dmdinfo) {
     if (DMDType.AlphaNumericDMD.equals(dmdinfo.getDMDType())) {
-      Game game = gameService.getGame(dmdinfo.getGameId());
+      Game game = getGame(dmdinfo.getGameId());
       List<FrontendPlayerDisplay> screenResDisplays = screenService.getScreenResDisplays(game);
       List<DMDInfoZone> alphaNumZones = getAlphaNumericScores(game, screenResDisplays);
       dmdinfo.setZones(alphaNumZones);
@@ -113,28 +113,31 @@ public class DMDPositionService {
     DMDInfoZone mainZone = new DMDInfoZone();
     List<DMDInfoZone> alphaNumZones = getAlphaNumericScores(game, screenResDisplays);
 
-    INIConfiguration iniConfiguration = dmdDeviceIniService.getIniConfiguration(game);
+    DmdDeviceIni ini = dmdDeviceIniService.load(game.getEmulator());
     boolean forceAspectRatio = false;
     if (type == null || type.equals(DMDType.VirtualDMD) || type.equals(DMDType.AlphaNumericDMD)) {
-      if (iniConfiguration != null) {
+      if (ini != null) {
 
         // now determine type if not set
         if (type == null) {
-          SubnodeConfiguration virtualdmdConf = iniConfiguration.getSection("virtualdmd");
-          SubnodeConfiguration alphaNumericConf = iniConfiguration.getSection("alphanumeric");
-          SubnodeConfiguration conf = iniConfiguration.getSection(dmdDeviceIniService.escapeIniSectionName(dmdinfo.getDmdStoreName()));
-          Boolean virtualDmdEnabled = safeGetBoolean(conf, "virtualdmd enabled", safeGetBoolean(virtualdmdConf, "enabled", null));
-          boolean alphaNumericEnabled = safeGetBoolean(conf, "alphanumeric enabled", safeGetBoolean(alphaNumericConf, "enabled", false));
-          type = alphaNumericEnabled ? DMDType.AlphaNumericDMD :
+          String section = dmdinfo.getDmdStoreName();
+          Boolean virtualDmdEnabled = ini.getBoolean(section, "virtualdmd enabled");
+          if (virtualDmdEnabled == null) {
+            virtualDmdEnabled = ini.getBoolean("virtualdmd", "enabled");
+          }
+          boolean alphaNumericEnabled = ini.getBoolean(section, "alphanumeric enabled", ini.getBoolean("alphanumeric", "enabled", false));
+          // both are enabled by default, dmdext only uses the alphanumeric display for tables with scores
+          type = alphaNumericEnabled && !alphaNumZones.isEmpty() ? DMDType.AlphaNumericDMD :
               virtualDmdEnabled == null? DMDType.VpinMAMEDMD: 
               virtualDmdEnabled ? DMDType.VirtualDMD : DMDType.NoDMD;
         }
 
-        boolean hasRomInDmdDeviceIni = fillDMDInfoFromIni(dmdinfo, mainZone, alphaNumZones, iniConfiguration);
-        if (!hasRomInDmdDeviceIni && useRegistry(iniConfiguration)) {
-          fillDMDInfoFromRegistry(dmdinfo, mainZone);
+        fillDMDInfoFromIni(dmdinfo, mainZone, alphaNumZones, ini, type);
+        // like in dmdext, the position of the table in the ini wins over the registry
+        if (!dmdinfo.isLocallySaved() && !type.equals(DMDType.AlphaNumericDMD) && dmdDeviceIniService.isUseRegistry(ini)) {
+          fillDMDInfoFromRegistry(dmdinfo, mainZone, dmdinfo.getDmdStoreName());
         }
-        forceAspectRatio = keepAspectRatio(iniConfiguration);
+        forceAspectRatio = !ini.getBoolean("virtualdmd", "ignorear", false);
       }
       else {
         type = DMDType.VpinMAMEDMD;
@@ -142,7 +145,7 @@ public class DMDPositionService {
     }
 
     if (type.equals(DMDType.VpinMAMEDMD)) {
-      fillDMDInfoFromRegistry(dmdinfo, mainZone);
+      fillDMDInfoFromRegistry(dmdinfo, mainZone, dmdinfo.getGameRom());
     }
 
     // set the type
@@ -162,7 +165,7 @@ public class DMDPositionService {
       dmdinfo.setForceAspectRatio(forceAspectRatio);
       DMDAspectRatio aspectRatio = DMDAspectRatio.ratioOff;
       if (forceAspectRatio) {
-        double ratio = mainZone.getWidth() / mainZone.getHeight();
+        double ratio = (double) mainZone.getWidth() / mainZone.getHeight();
         for (DMDAspectRatio ar : DMDAspectRatio.values()) {
           // if existing dmd size ratio is close to a standard AR, activate the checkbox
           if (ar.isKeepRatio() && Math.abs(ratio - ar.getValue()) < 0.01) {
@@ -189,7 +192,7 @@ public class DMDPositionService {
     FrontendPlayerDisplay fulldmdDisplay = FrontendPlayerDisplay.valueOfScreen(screenResDisplays, VPinScreen.Menu);
     dmdinfo.setSupportFullDmd(fulldmdDisplay != null);
 
-    dmdinfo.setSupportExtDmd(iniConfiguration != null);
+    dmdinfo.setSupportExtDmd(ini != null);
 
     dmdinfo.setSupportAlphaNumericDmd(alphaNumZones != null && alphaNumZones.size() > 0);
 
@@ -246,45 +249,37 @@ public class DMDPositionService {
     return alphaNumZones;
   }
 
-  private void fillDMDInfoFromRegistry(DMDInfo dmdinfo, DMDInfoZone zone) {
-    if (dmdinfo.getGameRom() != null) {
+  private void fillDMDInfoFromRegistry(DMDInfo dmdinfo, DMDInfoZone zone, @Nullable String name) {
+    if (!StringUtils.isBlank(name)) {
       dmdinfo.setUseRegistry(true);
-      boolean existInRegistry = vPinMameService.fillDmdPosition(dmdinfo.getGameRom(), zone);
+      boolean existInRegistry = vPinMameService.fillDmdPosition(name, zone);
       dmdinfo.setLocallySaved(existInRegistry);
     }
   }
 
-  private boolean fillDMDInfoFromIni(DMDInfo info, DMDInfoZone main, List<DMDInfoZone> alphaNumZones, INIConfiguration iniConfiguration) {
-    if (info.getDmdStoreName() != null) {
-      SubnodeConfiguration virtualdmdConf = iniConfiguration.getSection("virtualdmd");
-      SubnodeConfiguration conf = iniConfiguration.getSection(dmdDeviceIniService.escapeIniSectionName(info.getDmdStoreName()));
+  private void fillDMDInfoFromIni(DMDInfo info, DMDInfoZone main, List<DMDInfoZone> alphaNumZones, DmdDeviceIni ini, DMDType type) {
+    String section = info.getDmdStoreName();
+    info.setUseRegistry(false);
+    info.setLocallySaved(DMDType.AlphaNumericDMD.equals(type) ?
+        ini.contains(section, "alphanumeric pos.0.left") : dmdDeviceIniService.hasPosition(ini, section));
 
-      info.setLocallySaved(!conf.isEmpty());
-      info.setUseRegistry(false);
+    dmdDeviceIniService.fillPosition(ini, section, main);
 
-      main.setX(safeGet(conf, "virtualdmd left", safeGet(virtualdmdConf, "left")));
-      main.setY(safeGet(conf, "virtualdmd top", safeGet(virtualdmdConf, "top")));
-      main.setWidth(safeGet(conf, "virtualdmd width", safeGet(virtualdmdConf, "width")));
-      main.setHeight(safeGet(conf, "virtualdmd height", safeGet(virtualdmdConf, "height")));
+    // scaling options, only the table specific ones, null when not set
+    info.setScaleToHd(ini.getBoolean(section, "scaletohd"));
+    info.setScalerMode(ini.get(section, "scalermode"));
 
-      // scaling options, only the table specific ones, null when not set
-      info.setScaleToHd(safeGetBoolean(conf, "scaletohd", null));
-      info.setScalerMode(conf.containsKey("scalermode") ? conf.getString("scalermode") : null);
-
-      // load alphanumeric scores if any
-      int pos = 0;
-      for (DMDInfoZone zone : alphaNumZones) {
-        zone.setX(safeGet(conf, "alphanumeric pos.." + pos + "..left", zone.getX()));
-        zone.setY(safeGet(conf, "alphanumeric pos.." + pos + "..top", zone.getY()));
-        zone.setHeight(safeGet(conf, "alphanumeric pos.." + pos + "..height", zone.getHeight()));
-        // width is not used in dmddevice.ini but persisted by studio
-        zone.setWidth(safeGet(conf, "alphanumeric pos.." + pos + "..width", zone.getWidth()));
-        pos++;
-      }
-
-      return !conf.isEmpty();
+    // load alphanumeric scores if any
+    int pos = 0;
+    for (DMDInfoZone zone : alphaNumZones) {
+      String prefix = "alphanumeric pos." + pos + ".";
+      zone.setX(ini.getInt(section, prefix + "left", zone.getX()));
+      zone.setY(ini.getInt(section, prefix + "top", zone.getY()));
+      zone.setHeight(ini.getInt(section, prefix + "height", zone.getHeight()));
+      // width is not used in dmddevice.ini but persisted by studio
+      zone.setWidth(ini.getInt(section, prefix + "width", zone.getWidth()));
+      pos++;
     }
-    return false;
   }
 
   private void fillScreenInfo(DMDInfoZone dmdinfo, List<FrontendPlayerDisplay> screenResDisplays) {
@@ -345,7 +340,7 @@ public class DMDPositionService {
   // MOVE AND POSITION
 
   public DMDInfoZone moveDMDInfo(int gameId, DMDInfoZone dmdinfo, VPinScreen targetScreen) {
-    Game game = gameService.getGame(gameId);
+    Game game = getGame(gameId);
 
     List<FrontendPlayerDisplay> screenResDisplays = screenService.getScreenResDisplays(game);
 
@@ -365,7 +360,7 @@ public class DMDPositionService {
   }
 
   public DMDInfoZone autoPositionDMDInfo(int gameId, DMDInfoZone dmdinfo) {
-    Game game = gameService.getGame(gameId);
+    Game game = getGame(gameId);
     List<FrontendPlayerDisplay> screenResDisplays = screenService.getScreenResDisplays(game);
     //DirectB2sScreenRes screenres = backglassService.getScreenRes(game, false);
 
@@ -378,8 +373,8 @@ public class DMDPositionService {
       if (image != null) {
         try {
           BufferedImage buffered = ImageIO.read(new ByteArrayInputStream(image));
-          DMDPositionDetector detector = new DMDPositionDetector();
-          List<Integer> position = detector.processImage(buffered);
+          // null if the format is not supported
+          List<Integer> position = buffered != null ? new DMDPositionDetector().processImage(buffered) : null;
           if (position != null && position.size() == 4) {
             // coordinates are in pixels, transform in screen coordinate
             factorX /= buffered.getWidth();
@@ -405,8 +400,8 @@ public class DMDPositionService {
   // SAVE
 
   public boolean saveDMDInfo(DMDInfo dmdinfo) {
-    Game game = gameService.getGame(dmdinfo.getGameId());
-    String rom = Objects.toString(game.getRomAlias(), game.getRom());
+    Game game = getGame(dmdinfo.getGameId());
+    String rom = dmdDeviceIniService.getRom(game);
     String storeName = dmdDeviceIniService.getStoreName(game);
 
     dmdinfo.setDmdStoreName(storeName);
@@ -436,15 +431,15 @@ public class DMDPositionService {
     //----------
     // Case of NO DMD
     if (dmdinfo.getDMDType().equals(DMDType.NoDMD)) {
-      if (dmdinfo.isDisableViaIni()) {
-        dmdDeviceIniService.disableDMDInIni(game, rom);
-      }
-      if (dmdinfo.isDisableInVpinMame()) {
+      boolean disabled = dmdinfo.isDisableViaIni() && dmdDeviceIniService.disableDMDInIni(game);
+      if (dmdinfo.isDisableInVpinMame() && rom != null) {
         setMameOptions(rom, false, false);
+        disabled = true;
       }
+      checkSaved(disabled);
 
-      // recativate scores if they were disabled
-      backglassService.upddateScoresDisplayState(game, false);
+      // reactivate scores if they were disabled
+      showBackglassScores(game);
 
       // also persist preference for next dmd
       try {
@@ -462,33 +457,32 @@ public class DMDPositionService {
     //----------
     // Case of PinMAME DMD
     else if (dmdinfo.getDMDType().equals(DMDType.VpinMAMEDMD)) {
+      DMDInfoZone mainZone = getMainZone(dmdinfo);
+      checkSaved(rom != null && mainZone != null);
       setMameOptions(rom, true, false);
-      //... and disable dmdext
-      //disableDMDInIni(game, rom);
+      showBackglassScores(game);
 
       // then save positions in registry
-      DMDInfoZone mainZone = getMainZone(dmdinfo);
       return vPinMameService.saveDmdPosition(rom, mainZone);
     }
     //----------
     // case of VirtualDMD
     else if (dmdinfo.getDMDType().equals(DMDType.VirtualDMD)) {
-      setMameOptions(rom, false, true);
+      DmdDeviceIni ini = dmdDeviceIniService.load(game.getEmulator());
+      DMDInfoZone mainZone = getMainZone(dmdinfo);
+      checkSaved(ini != null && mainZone != null && (dmdDeviceIniService.isUseRegistry(ini) ?
+          dmdDeviceIniService.saveDMDInfoInRegistry(game, dmdinfo, mainZone) :
+          dmdDeviceIniService.saveVirtualDMDInfoInIni(game, dmdinfo, mainZone, dmdinfo.isLocallySaved())));
 
-      DMDDeviceIniConfiguration dmdDeviceIni = dmdDeviceIniService.getDmdDeviceIni(game.getEmulator());
-      if (dmdDeviceIni != null) {
-        DMDInfoZone mainZone = getMainZone(dmdinfo);
-        if (dmdDeviceIni.isUseRegistry()) {
-          return dmdDeviceIniService.saveDMDInfoInRegistry(game, dmdinfo, mainZone);
-        }
-        else {
-          return dmdDeviceIniService.saveVirtualDMDInfoInIni(game, dmdinfo, mainZone, dmdinfo.isLocallySaved());
-        }
-      }
+      // only use the external DMD if it is configured
+      setMameOptions(rom, false, true);
+      showBackglassScores(game);
+      return true;
     }
     //----------
     // case of AlphaNumericDMD
     else if (dmdinfo.getDMDType().equals(DMDType.AlphaNumericDMD)) {
+      checkSaved(dmdDeviceIniService.saveAlphaNumericDMDInfoInIni(game, dmdinfo));
 
       // update scores in backglass
       backglassService.upddateScoresDisplayState(game, dmdinfo.isDisableBackglassScores());
@@ -504,12 +498,30 @@ public class DMDPositionService {
       }
 
       setMameOptions(rom, false, true);
-        return dmdDeviceIniService.saveAlphaNumericDMDInfoInIni(game, dmdinfo);
+      return true;
     }
     else {
       throw new RuntimeException("DMD Type " + dmdinfo.getDMDType() + " not supported");
     }
-    return false;
+  }
+
+  /**
+   * Fails the request instead of reporting success, so that the user sees that the position was not stored.
+   */
+  private void checkSaved(boolean saved) {
+    if (!saved) {
+      throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ServerMessages.msg("dmd.error.not_saved"));
+    }
+  }
+
+  /**
+   * Shows the backglass scores again that were hidden for the alphanumeric DMD. The backglass is only rewritten if there are hidden ones.
+   */
+  private void showBackglassScores(@NonNull Game game) {
+    DirectB2SData data = backglassService.getDirectB2SData(game);
+    if (data != null && data.getNbScores() > 0 && data.getScores().stream().anyMatch(s -> s.getDisplayState() != 0)) {
+      backglassService.upddateScoresDisplayState(game, false);
+    }
   }
 
   private DMDInfoZone getMainZone(DMDInfo dmdinfo) {
@@ -520,6 +532,15 @@ public class DMDPositionService {
 
   //------------------------------------
   // Utilities
+
+  @NonNull
+  private Game getGame(int gameId) {
+    Game game = gameService.getGame(gameId);
+    if (game == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No game found for id " + gameId);
+    }
+    return game;
+  }
 
   private boolean isShowDmd(String rom) {
     return rom != null ? vPinMameService.getOptions(rom).isShowDmd() : false;
@@ -537,15 +558,5 @@ public class DMDPositionService {
       vPinMameService.saveOptions(options);
       gameLifecycleService.notifyGameAssetsChanged(AssetType.DMD_PACK, rom);
     }
-  }
-
-  private boolean useRegistry(INIConfiguration iniConfiguration) {
-    SubnodeConfiguration conf = iniConfiguration.getSection("virtualdmd");
-    return conf.containsKey("useregistry") ? conf.getBoolean("useregistry") : true;
-  }
-
-  private boolean keepAspectRatio(INIConfiguration iniConfiguration) {
-    SubnodeConfiguration conf = iniConfiguration.getSection("virtualdmd");
-    return conf.containsKey("ignorear") ? !conf.getBoolean("ignorear") : true;
   }
 }

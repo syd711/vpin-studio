@@ -127,10 +127,9 @@ public class RarUtil {
 
   public static boolean unrar(@NonNull File archiveFile, @NonNull File targetFolder, @Nullable String archiveFolder, @NonNull List<String> suffixAllowList, @Nullable UnzipChangeListener listener) {
     boolean success = true;
-    try {
-      RandomAccessFile randomAccessFile = new RandomAccessFile(archiveFile, "r");
-      RandomAccessFileInStream randomAccessFileStream = new RandomAccessFileInStream(randomAccessFile);
-      IInArchive inArchive = SevenZip.openInArchive(null, randomAccessFileStream);
+    try (RandomAccessFile randomAccessFile = new RandomAccessFile(archiveFile, "r");
+         RandomAccessFileInStream randomAccessFileStream = new RandomAccessFileInStream(randomAccessFile);
+         IInArchive inArchive = SevenZip.openInArchive(null, randomAccessFileStream)) {
 
       //first a cheap metadata-only pass to work out which entries to extract and where they go,
       //the files are reported to the listener when they are actually extracted
@@ -161,6 +160,7 @@ public class RarUtil {
               }
             }
             File target = new File(targetFolder, itempath);
+            FileUtils.checkExtractionTarget(targetFolder, target);
             // delete existing file and don't simply write in it
             // that would corrupt the file in case conten tto be comied is smaller than previous size
             if (target.isFile() && target.exists() && !target.delete()) {
@@ -186,10 +186,6 @@ public class RarUtil {
         int[] indices = targetsByIndex.keySet().stream().mapToInt(Integer::intValue).sorted().toArray();
         inArchive.extract(indices, false, new BulkExtractCallback(targetsByIndex, listener, UnpackProgress.of(archiveFile)));
       }
-
-      inArchive.close();
-      randomAccessFileStream.close();
-      randomAccessFile.close();
     }
     catch (Exception e) {
       success = false;

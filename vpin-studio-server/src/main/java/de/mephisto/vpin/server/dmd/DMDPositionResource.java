@@ -54,6 +54,9 @@ public class DMDPositionResource {
   @GetMapping("/picture/{gameId}/{onScreen}.png")
   public ResponseEntity<Resource> getPicture(@PathVariable("gameId") int gameId, @PathVariable("onScreen") String onScreen) {
     Game game = gameService.getGame(gameId);
+    if (game == null) {
+      return ResponseEntity.notFound().build();
+    }
     return download(defaultPictureService.getPicture(game, VPinScreen.valueOf(onScreen)), onScreen + ".png", false);
   }
 
@@ -96,6 +99,10 @@ public class DMDPositionResource {
   public boolean saveDMD(@RequestBody DMDInfo dmdInfo) {
     try {
       return dmdPositionService.saveDMDInfo(dmdInfo);
+    }
+    catch (ResponseStatusException e) {
+      LOG.error("Saving DMD position failed: {}", e.getReason());
+      throw e;
     }
     catch (Exception e) {
       LOG.error("Saving DMD position failed", e);

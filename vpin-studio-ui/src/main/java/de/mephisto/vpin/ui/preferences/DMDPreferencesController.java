@@ -136,6 +136,18 @@ public class DMDPreferencesController implements Initializable {
   }
 
   private void refresUI() {
+    // showing the values must not trigger the save listeners
+    boolean initializing = inInitialize;
+    inInitialize = true;
+    try {
+      showValues();
+    }
+    finally {
+      inInitialize = initializing;
+    }
+  }
+
+  private void showValues() {
     networkStreamCheckbox.setDisable(dmdDeviceIni == null);
     virtualdmdEnabledCheckbox.setDisable(dmdDeviceIni == null);
     virtualdmdStayOnTopCheckbox.setDisable(dmdDeviceIni == null);

@@ -32,11 +32,10 @@ public class ZipUtil {
   }
 
   public static boolean unzip(@NonNull File archiveFile, @NonNull File targetFolder, boolean log, @Nullable String archiveFolder, @NonNull List<String> suffixAllowList, @Nullable UnzipChangeListener listener) {
-    try {
+    try (FileInputStream fileInputStream = new FileInputStream(archiveFile);
+         ZipInputStream zis = new ZipInputStream(fileInputStream)) {
       UnpackProgress progress = UnpackProgress.of(archiveFile);
       byte[] buffer = new byte[1024];
-      FileInputStream fileInputStream = new FileInputStream(archiveFile);
-      ZipInputStream zis = new ZipInputStream(fileInputStream);
       ZipEntry zipEntry = zis.getNextEntry();
 
       ZipFile zipFile = new ZipFile(archiveFile);
@@ -79,27 +78,25 @@ public class ZipUtil {
 
 
             File targetFile = new File(targetFolder, itempath);
+            FileUtils.checkExtractionTarget(targetFolder, targetFile);
             // fix for targetFile-created archives
             File parent = targetFile.getParentFile();
             if (!parent.isDirectory() && !parent.mkdirs()) {
               throw new IOException("Failed to create directory " + parent);
             }
-            FileOutputStream fos = new FileOutputStream(targetFile);
-            int len;
-            while ((len = zis.read(buffer)) > 0) {
-              fos.write(buffer, 0, len);
-              progress.add(len);
+            try (FileOutputStream fos = new FileOutputStream(targetFile)) {
+              int len;
+              while ((len = zis.read(buffer)) > 0) {
+                fos.write(buffer, 0, len);
+                progress.add(len);
+              }
             }
-            fos.close();
             LOG.info("Unpacked {}", targetFile.getAbsolutePath());
           }
         }
         zis.closeEntry();
         zipEntry = zis.getNextEntry();
       }
-      fileInputStream.close();
-      zis.closeEntry();
-      zis.close();
 
       LOG.info("Successfully extracted " + archiveFile.getAbsolutePath());
       return true;

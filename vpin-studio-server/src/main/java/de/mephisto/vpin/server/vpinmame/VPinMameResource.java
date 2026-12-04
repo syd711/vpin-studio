@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.vpinmame;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
+import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -34,6 +35,9 @@ public class VPinMameResource {
   private VPinMameService vPinMameService;
 
   @Autowired
+  private DMDDeviceIniService dmdDeviceIniService;
+
+  @Autowired
   private EmulatorService emulatorService;
 
   @Autowired
@@ -43,8 +47,8 @@ public class VPinMameResource {
   private GameCachingService gameCachingService;
 
   @GetMapping("/dmddevice.ini") 
-  public File getDmdDeviceIni() {
-    return vPinMameService.getDmdDeviceIni();
+  public File getDmdDeviceIni(@RequestParam(value = "emulatorId", defaultValue = "0") int emulatorId) {
+    return dmdDeviceIniService.getDmdDeviceIniFile(emulatorId);
   }
 
   @GetMapping("/setup")

@@ -203,6 +203,7 @@ public class VpaArchiveUtil {
               itempath = itempath.substring(archiveFolder.length());
             }
             File target = new File(targetFolder, itempath);
+            de.mephisto.vpin.restclient.util.FileUtils.checkExtractionTarget(targetFolder, target);
             // delete existing file and don't simply write in it
             // that would corrupt the file in case conten tto be comied is smaller than previous size
             if (target.isFile() && target.exists() && !target.delete()) {
@@ -221,6 +222,7 @@ public class VpaArchiveUtil {
           }
         }
       }
+      return true;
     }
     catch (Exception e) {
       LOG.error("Failed to extract folder {} from {}: {}", archiveFolder, archiveFile.getAbsolutePath(), e.getMessage(), e);

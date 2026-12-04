@@ -9,6 +9,7 @@ import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.assets.AssetRepository;
 import de.mephisto.vpin.server.assets.AssetService;
 import de.mephisto.vpin.server.directb2s.BackglassService;
+import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.music.MusicService;
@@ -76,6 +77,8 @@ public class GameMediaServiceDeleteTest {
   @Mock
   private DMDService dmdService;
   @Mock
+  private DMDDeviceIniService dmdDeviceIniService;
+  @Mock
   private VPinMameRomAliasService vPinMameRomAliasService;
   @Mock
   private AltSoundService altSoundService;
@@ -124,7 +127,7 @@ public class GameMediaServiceDeleteTest {
 
     // the registry and the DMD device ini are Windows only
     doReturn(true).when(vPinMameService).deleteOptions(any());
-    doReturn(true).when(vPinMameService).deleteDMDDeviceIniEntry(any());
+    doReturn(true).when(dmdDeviceIniService).deleteEntry(any());
 
     // the collaborators that are not about files in the table folder report success
     when(defaultPictureService.deleteAllPictures(any())).thenReturn(true);
@@ -324,7 +327,7 @@ public class GameMediaServiceDeleteTest {
     doThrow(new IllegalStateException("highscores")).when(highscoreService).deleteHighscore(any());
     when(pupPacksService.delete(any())).thenThrow(new IllegalStateException("pup pack"));
     when(vPinMameRomAliasService.deleteAlias(any(), any())).thenThrow(new IllegalStateException("alias"));
-    doThrow(new IllegalStateException("dmd device ini")).when(vPinMameService).deleteDMDDeviceIniEntry(any());
+    doThrow(new IllegalStateException("dmd device ini")).when(dmdDeviceIniService).deleteEntry(any());
 
     assertThat(service.deleteGame(everything())).isFalse();
 
@@ -475,7 +478,7 @@ public class GameMediaServiceDeleteTest {
     assertThat(tableFolder).exists();
     verify(highscoreService, never()).deleteHighscore(any());
     verify(pupPacksService, never()).delete(any());
-    verify(vPinMameService, never()).deleteDMDDeviceIniEntry(any());
+    verify(dmdDeviceIniService, never()).deleteEntry(any());
   }
 
   @Test

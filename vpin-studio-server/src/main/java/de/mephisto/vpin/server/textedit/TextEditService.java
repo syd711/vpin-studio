@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
+import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -61,6 +62,9 @@ public class TextEditService {
   private PreferencesService preferencesService;
 
   @Autowired
+  private DMDDeviceIniService dmdDeviceIniService;
+
+  @Autowired
   private DOFLinxService dofLinxService;
 
   @Autowired
@@ -71,7 +75,7 @@ public class TextEditService {
       TextEditorFileTypes type = getType(textEditorFile);
       switch (type) {
         case DmdDeviceIni: {
-          return load(textEditorFile, getDmdDeviceIni());
+          return load(textEditorFile, dmdDeviceIniService.getDmdDeviceIniFile(textEditorFile.getEmulatorId()));
         }
         case DOFLinxINI: {
           return load(textEditorFile, dofLinxService.getDOFLinxINI());
@@ -127,7 +131,7 @@ public class TextEditService {
 
       switch (type) {
         case DmdDeviceIni: {
-          return write(textEditorFile, getDmdDeviceIni());
+          return write(textEditorFile, dmdDeviceIniService.getDmdDeviceIniFile(textEditorFile.getEmulatorId()));
         }
         case DOFLinxINI: {
           return write(textEditorFile, dofLinxService.getDOFLinxINI());
@@ -185,10 +189,6 @@ public class TextEditService {
       throw new ResponseStatusException(BAD_REQUEST, "The file type is missing");
     }
     return textEditorFile.getFile();
-  }
-
-  private File getDmdDeviceIni() {
-    return new File(vPinMameService.getMameFolder(), "DmdDevice.ini");
   }
 
   private TextEditorFile load(TextEditorFile textEditorFile, File file) throws IOException {

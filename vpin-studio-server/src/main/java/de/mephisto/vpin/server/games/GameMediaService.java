@@ -1231,10 +1231,11 @@ public class GameMediaService extends MediaService {
     }
 
     if (descriptor.isDeleteDMDDeviceIni()) {
-      //the entry is stored by ROM name and table name
+      //the entry is stored by ROM name, table name or DMD name
       success &= step(game, "DMDDevice.ini entry", () -> isShared(game, otherGames, "DMDDevice.ini entry", Game::getRom)
           || isShared(game, otherGames, "DMDDevice.ini entry", Game::getTableName)
-          || vPinMameService.deleteDMDDeviceIniEntry(game));
+          || isShared(game, otherGames, "DMDDevice.ini entry", g -> dmdDeviceIniService.getStoreName(g))
+          || dmdDeviceIniService.deleteEntry(game));
     }
 
     //cfg files belong to MAME

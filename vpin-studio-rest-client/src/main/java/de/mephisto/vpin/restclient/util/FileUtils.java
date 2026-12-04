@@ -117,6 +117,15 @@ public class FileUtils {
     }
   }
 
+  /**
+   * Protects the extraction of archives against entries like "../file" that would be written outside of the target folder.
+   */
+  public static void checkExtractionTarget(@NonNull File targetFolder, @NonNull File file) throws IOException {
+    if (!file.toPath().toAbsolutePath().normalize().startsWith(targetFolder.toPath().toAbsolutePath().normalize())) {
+      throw new IOException("Archive entry \"" + file + "\" is outside of the target folder \"" + targetFolder + "\"");
+    }
+  }
+
   public static boolean isTempFile(File file) {
     String filename = file.getName();
     return Strings.CI.endsWith(filename, "tmp")

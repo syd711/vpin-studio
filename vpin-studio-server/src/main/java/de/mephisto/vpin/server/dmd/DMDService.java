@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.dmd;
 
 import de.mephisto.vpin.restclient.components.ComponentSummary;
+import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.dmd.DMDPackage;
 import de.mephisto.vpin.restclient.dmd.DMDPackageTypes;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -11,7 +12,7 @@ import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
-import org.apache.commons.io.FilenameUtils;
+import de.mephisto.vpin.server.util.ServerMessages;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.NonNull;
@@ -32,6 +33,7 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -44,6 +46,9 @@ public class DMDService implements InitializingBean {
 
   @Autowired
   private VPinMameService vPinMameService;
+
+  @Autowired
+  private DMDDeviceIniService dmdDeviceIniService;
 
   /**
    * Returns the DMD project folder of the game, or null if the configured project folder does not
@@ -148,35 +153,44 @@ public class DMDService implements InitializingBean {
     return null;
   }
 
-  public void installDMDPackage(@NonNull File archive, UploaderAnalysis analysis, @NonNull Game game) {
+  /**
+   * @return the error message if the package was not installed, null otherwise
+   */
+  @Nullable
+  public String installDMDPackage(@NonNull File archive, UploaderAnalysis analysis, @NonNull Game game) {
+    File tableFolder = game.getGameFile().getParentFile();
     File dmdFolder = StringUtils.isNotBlank(game.getDMDProjectFolder()) ? getDmdFolder(game) :
-        analysis.getDMDPath() != null ? new File(game.getGameFile().getParentFile(), analysis.getDMDPath()) :
+        analysis.getDMDPath() != null ? new File(tableFolder, analysis.getDMDPath()) :
             null;
 
-    if (dmdFolder != null) {
-      String extension = FilenameUtils.getExtension(archive.getName()).toLowerCase();
-      if (extension.equals(PackageUtil.ARCHIVE_ZIP) || extension.equals(PackageUtil.ARCHIVE_VPA)) {
-        PackageUtil.unpackTargetFolder(archive, dmdFolder, analysis.getDMDPath(), Collections.emptyList(), null);
-      }
-      else if (extension.equals(PackageUtil.ARCHIVE_7Z) || extension.equals(PackageUtil.ARCHIVE_RAR)) {
-        DMDInstallationUtil.unrar(archive, dmdFolder);
-      }
-      else {
-        throw new UnsupportedOperationException("Unsupported archive format for DMD pack " + archive.getName());
-      }
+    if (dmdFolder == null || !FileUtils.isStrictlyBelow(tableFolder, dmdFolder)) {
+      LOG.error("Skipped DMD extraction for {}, there is no valid DMD folder in the table script or the archive.", game);
+      return ServerMessages.msg("upload.error.dmd_no_folder");
     }
-    else {
-      LOG.info("Skipped DMD extraction, no DMD path found in archive.");
+    if (!PackageUtil.unpackTargetFolder(archive, dmdFolder, analysis.getDMDPath(), Collections.emptyList(), null)) {
+      return ServerMessages.msg("upload.error.dmd_failed");
     }
+    return null;
   }
 
   public ComponentSummary getFreezySummary() {
-    File mameFolder = vPinMameService.getMameFolder();
-    return FreezySummarizer.summarizeFreezy(mameFolder);
-  }
+    Set<File> iniFiles = dmdDeviceIniService.getDmdDeviceIniFiles();
+    if (iniFiles.size() <= 1) {
+      return FreezySummarizer.summarizeFreezy(iniFiles.isEmpty() ? vPinMameService.getDmdDeviceIni() : iniFiles.iterator().next());
+    }
 
-  public boolean clearCache() {
-    return true;
+    // emulators with their own VPinMAME folder: list the settings of every file below its path
+    ComponentSummary result = new ComponentSummary();
+    result.setType(ComponentType.freezy);
+    for (File iniFile : iniFiles) {
+      ComponentSummary summary = FreezySummarizer.summarizeFreezy(iniFile);
+      result.addEntry(DMDDeviceIniService.DMD_DEVICE_INI, iniFile.getAbsolutePath());
+      result.getEntries().addAll(summary.getEntries());
+      if (summary.getError() != null) {
+        result.setError(summary.getError());
+      }
+    }
+    return result;
   }
 
   @Override

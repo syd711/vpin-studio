@@ -20,7 +20,6 @@ public class TableScanProgressModel extends ProgressModel<GameRepresentation> {
     super(title);
     iterator = gameRepresentations.iterator();
     this.gameRepresentations = gameRepresentations;
-    Studio.client.getDmdService().clearCache();
   }
 
   @Override

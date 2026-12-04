@@ -1,20 +1,10 @@
 package de.mephisto.vpin.server.dmd;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.imageio.ImageIO;
-
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
 import org.ddogleg.struct.DogArray_I32;
@@ -93,12 +83,7 @@ public class DMDPositionDetector {
 
       List<List<Point2D_I32>> polylines = contourToPolylines(contours, 6);
 
-      //printPolylines(polylines);
-      //drawPolylines(buffered, polylines, "contours.png");
-
       List<Integer> dmd = polylinesToBiggestRectangle(polylines, buffered.getWidth() * buffered.getHeight());
-      
-      //drawDMD(buffered, dmd, "outcome.png");
       
       long after = System.nanoTime();
       timeInSeconds = (after - before)*1e-9;
@@ -167,86 +152,5 @@ public class DMDPositionDetector {
     }
 
     return ret;
-  }
-
-  //------------------------
-
-  protected void drawPolylines(BufferedImage buffered, List<List<Point2D_I32>> polylines, String filename) {
-    BufferedImage b = new BufferedImage(buffered.getWidth(), buffered.getHeight(), buffered.getType());
-    Graphics2D g = (Graphics2D) b.getGraphics();
-    
-      g.drawImage(buffered, 0, 0, null);
-      
-      g.setColor(Color.GREEN);
-      g.setStroke(new BasicStroke(2));
-      
-      for (int i = 0; i < polylines.size(); i++) {
-        List<Point2D_I32> points = polylines.get(i);
-        points.add(points.getFirst());
-        for (int j = 1; j < points.size(); j++) {
-          Point2D_I32 pt1 = points.get(j - 1); 
-          Point2D_I32 pt2 = points.get(j); 
-          g.drawLine(pt1.x, pt1.y, pt2.x, pt2.y);
-        }
-      }
-    g.dispose();
-    try (FileOutputStream fout = new FileOutputStream(new File("c:/temp/", filename))) {
-      ImageIO.write(b, "png", fout);
-    }
-    catch (IOException ioe) {
-      LOG.error("cannot write image", ioe);
-    }
-  }
-
-  protected void drawDMD(BufferedImage buffered, List<Integer> dmd, String filename) {
-    if (dmd == null) {
-      return;
-    }
-
-    BufferedImage b = new BufferedImage(buffered.getWidth(), buffered.getHeight(), buffered.getType());
-    Graphics g = b.getGraphics();
-    
-      g.drawImage(buffered, 0, 0, null);
-      g.setColor(Color.GREEN);
-
-      int minX = dmd.getFirst();
-      int minY = dmd.get(1);
-      int maxX = dmd.get(2);
-      int maxY = dmd.get(3);
-
-      g.drawLine(minX, minY, minX, maxY);
-      g.drawLine(minX, maxY, maxX, maxY);
-      g.drawLine(maxX, maxY, maxX, minY);
-      g.drawLine(maxX, minY, minX, minY);
-
-      g.dispose();
-    try (FileOutputStream fout = new FileOutputStream(new File("c:/temp/", filename))) {
-      ImageIO.write(b, "png", fout);
-    }
-    catch (IOException ioe) {
-      LOG.error("cannot write image", ioe);
-    }
-  }
-
-
-  protected void printPolylines(List<List<Point2D_I32>> polylines) {
-    for (int i = 0; i < polylines.size(); i++) {
-			List<Point2D_I32> points = polylines.get(i);
-      StringBuilder bld = new StringBuilder();
-      for (int j = 0; j < points.size(); j++) {
-        Point2D_I32 pt = points.get(j); 
-        bld.append(j>0 ? ", " : "").append(pt);
-      }
-      System.out.println("line " + i + ": " + bld.toString());
-    }
-	}
-
-  public static void main(String[] args) throws Exception {
-    BufferedImage img = null;
-    try (FileInputStream is = new FileInputStream("c:/temp/contours.png")) {
-      img = ImageIO.read(is);
-    }
-    DMDPositionDetector detector = new DMDPositionDetector();
-    detector.processImage(img);
   }
 }

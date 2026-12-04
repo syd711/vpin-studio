@@ -35,7 +35,14 @@ public class VPinMameServiceClient extends VPinStudioClientService {
   }
 
   public File getDmdDeviceIni() {
-    return getRestClient().get(API + "mame/dmddevice.ini", File.class);
+    return getDmdDeviceIni(0);
+  }
+
+  /**
+   * @param emulatorId the emulator whose file is used, 0 for the one of the shared VPinMAME folder
+   */
+  public File getDmdDeviceIni(int emulatorId) {
+    return getRestClient().get(API + "mame/dmddevice.ini?emulatorId=" + emulatorId, File.class);
   }
 
   public boolean runSetup() {

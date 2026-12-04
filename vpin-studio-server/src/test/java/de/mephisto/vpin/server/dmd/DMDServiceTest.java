@@ -2,8 +2,11 @@ package de.mephisto.vpin.server.dmd;
 
 import de.mephisto.vpin.restclient.dmd.DMDPackage;
 import de.mephisto.vpin.restclient.dmd.DMDPackageTypes;
+import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
+import net.sf.sevenzipjbinding.SevenZip;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -14,9 +17,15 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -28,6 +37,9 @@ public class DMDServiceTest {
 
   @Mock
   private VPinMameService vPinMameService;
+
+  @Mock
+  private DMDDeviceIniService dmdDeviceIniService;
 
   @InjectMocks
   private DMDService service;
@@ -186,10 +198,73 @@ public class DMDServiceTest {
     assertThat(dmdDir.toFile()).doesNotExist();
   }
 
-  // ---- clearCache ----
+  // ---- installDMDPackage ----
+
+  /** 7z archive with Foo.UltraDMD/a.png and Foo.UltraDMD/sub/b.png, 5 bytes each */
+  private static final String ARCHIVE_7Z = "N3q8ryccAAO/AI7rkgAAAAAAAAAiAAAAAAAAABwJuUQAMOh+jIrLQPKs///52mAAAACBMweuD87ysgwHyEOAg4Fb/6x2z3g/DmekujWuldSm29kDZngr+KyQvgI0F0kxNd8o+0vyaGm+4tvbTqLisFADXi1NozQYjBg3RJNlmpRVgdu3MRW+zYu824HMcPXljKB4KZiv7leGCpQOnxuSYm82Wq4aJ0B/bp/dih//75OgABcGEAEJgIIABwsBAAEjAwEBBV0AAIAADIDOCgFRqDptAAA=";
+
+  @BeforeAll
+  static void initSevenZip() throws Exception {
+    if (!SevenZip.isInitializedSuccessfully()) {
+      SevenZip.initSevenZipFromPlatformJAR(Files.createTempDirectory("sevenzip").toFile());
+    }
+  }
+
+  private String install(File archive, Game game) throws Exception {
+    UploaderAnalysis analysis = new UploaderAnalysis(false, archive);
+    analysis.analyze();
+    return service.installDMDPackage(archive, analysis, game);
+  }
 
   @Test
-  void clearCache_alwaysReturnsTrue() {
-    assertThat(service.clearCache()).isTrue();
+  void install_7z_withSubfoldersOverExistingFiles() throws Exception {
+    File archive = tempDir.resolve("pack.7z").toFile();
+    Files.write(archive.toPath(), Base64.getDecoder().decode(ARCHIVE_7Z));
+    Path folder = Files.createDirectory(tempDir.resolve("Foo.UltraDMD"));
+    Files.write(folder.resolve("a.png"), new byte[1000]);
+
+    assertThat(install(archive, buildGame(DMDPackageTypes.UltraDMD, "Foo.UltraDMD"))).isNull();
+
+    assertThat(folder.resolve("a.png")).hasSize(5);
+    assertThat(folder.resolve("sub/b.png")).hasSize(5);
+    assertThat(archive.delete()).isTrue();
+  }
+
+  @Test
+  void install_reportsInvalidProjectFolder() throws Exception {
+    File archive = tempDir.resolve("pack.7z").toFile();
+    Files.write(archive.toPath(), Base64.getDecoder().decode(ARCHIVE_7Z));
+
+    assertThat(install(archive, buildGame(DMDPackageTypes.UltraDMD, ".."))).isNotNull();
+  }
+
+  @Test
+  void install_refusesEntriesOutsideOfTheFolder() throws Exception {
+    File archive = tempDir.resolve("pack.zip").toFile();
+    try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(archive))) {
+      for (String name : new String[]{"Foo.UltraDMD/a.png", "Foo.UltraDMD/../../evil.txt"}) {
+        out.putNextEntry(new ZipEntry(name));
+        out.write(1);
+        out.closeEntry();
+      }
+    }
+    Path tables = Files.createDirectory(tempDir.resolve("tables"));
+    Game game = buildGame(DMDPackageTypes.UltraDMD, "Foo.UltraDMD");
+    when(game.getGameFile()).thenReturn(tables.resolve("game.vpx").toFile());
+
+    assertThat(install(archive, game)).isNotNull();
+    assertThat(tempDir.resolve("evil.txt")).doesNotExist();
+  }
+
+  // ---- getFreezySummary ----
+
+  @Test
+  void summary_listsEveryIniBelowItsPath() throws IOException {
+    File shared = Files.writeString(tempDir.resolve("shared.ini"), "[global]\nplugin.0.path = a.dll\n").toFile();
+    File own = Files.writeString(tempDir.resolve("own.ini"), "[global]\nplugin.0.path = b.dll\n").toFile();
+    when(dmdDeviceIniService.getDmdDeviceIniFiles()).thenReturn(new LinkedHashSet<>(List.of(shared, own)));
+
+    assertThat(service.getFreezySummary().getEntries()).extracting("value")
+        .containsSubsequence(shared.getAbsolutePath(), "a.dll", own.getAbsolutePath(), "b.dll");
   }
 }

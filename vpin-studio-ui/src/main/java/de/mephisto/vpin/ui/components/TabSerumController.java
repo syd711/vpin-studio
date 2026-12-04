@@ -30,7 +30,6 @@ public class TabSerumController extends AbstractComponentTab implements Initiali
 
   @FXML
   private void onReload() {
-    client.getDmdService().clearCache();
     refreshCustomValues();
   }
 

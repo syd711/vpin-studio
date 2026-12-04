@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
@@ -44,11 +43,6 @@ public class DMDServiceClient extends VPinStudioClientService {
 
   public ComponentSummary getFreezySummary() {
     return getRestClient().get(API + "dmd/freezy", ComponentSummary.class);
-  }
-
-  public boolean clearCache() {
-    final RestTemplate restTemplate = new RestTemplate();
-    return restTemplate.getForObject(getRestClient().getBaseUrl() + API + "dmd/clearcache", Boolean.class);
   }
 
   public DMDDeviceIniConfiguration getDMDDeviceIniConfiguration(int emulatorId) {

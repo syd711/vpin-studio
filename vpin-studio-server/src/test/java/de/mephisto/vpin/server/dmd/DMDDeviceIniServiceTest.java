@@ -135,26 +135,10 @@ public class DMDDeviceIniServiceTest {
   @Test
   void getDmdDeviceIni_returnsNullWhenIniFileMissing() {
     GameEmulator emulator = mock(GameEmulator.class);
-    when(emulator.getId()).thenReturn(1);
     when(emulator.getName()).thenReturn("VPX");
     when(emulator.getMameFolder()).thenReturn(tempDir.toFile());
 
     var result = dmdDeviceIniService.getDmdDeviceIni(emulator);
-
-    assertThat(result).isNull();
-  }
-
-  // ---- getIniConfiguration returns null when file missing ----
-
-  @Test
-  void getIniConfiguration_returnsNullWhenIniFileMissing() {
-    GameEmulator emulator = mock(GameEmulator.class);
-    when(emulator.getId()).thenReturn(1);
-    when(emulator.getMameFolder()).thenReturn(tempDir.toFile());
-    Game game = mock(Game.class);
-    when(game.getEmulator()).thenReturn(emulator);
-
-    var result = dmdDeviceIniService.getIniConfiguration(game);
 
     assertThat(result).isNull();
   }

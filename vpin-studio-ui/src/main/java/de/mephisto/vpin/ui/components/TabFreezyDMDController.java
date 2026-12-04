@@ -37,7 +37,6 @@ public class TabFreezyDMDController extends AbstractComponentTab implements Init
 
   @FXML
   private void onReload() {
-    client.getDmdService().clearCache();
     refreshCustomValues();
   }
 

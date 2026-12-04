@@ -60,11 +60,6 @@ public class DMDResource {
     return dmdDeviceIniService.save(dmddeviceini);
   }
 
-  @GetMapping("/clearcache")
-  public boolean clearCache() {
-    return dmdService.clearCache();
-  }
-
   @GetMapping("/freezy")
   public ComponentSummary getFreezySummary() {
     return dmdService.getFreezySummary();
