@@ -31,7 +31,10 @@ public class RamOutputToScoreTextConverter {
     svcs.add(converter);
   }
 
-  public static boolean isSupportedRom(String rom) {
+  public static boolean isSupportedRom(@Nullable String rom) {
+    if (rom == null) {
+      return false;
+    }
     for (NvRamOutputToRaw svc : svcs) {
       if (svc.isSupportedRom(rom)) {
         return true;

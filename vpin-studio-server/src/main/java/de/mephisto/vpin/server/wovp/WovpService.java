@@ -4,6 +4,7 @@ import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.connectors.wovp.Wovp;
 import de.mephisto.vpin.connectors.wovp.WovpRequestException;
 import de.mephisto.vpin.connectors.wovp.models.*;
+import de.mephisto.vpin.connectors.wovp.patcher.WovpTelemetryLog;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.competitions.CompetitionScore;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
@@ -40,9 +41,12 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -281,6 +285,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
 
       try {
         wovp.submitScore(screenshotFile, challenge.get().getId(), 0, message, getMetadata(game));
+        submitTelemetryLog(wovp, challenge.get().getId());
         LOG.info("[WOVP simulate={}] WOVP score submit finished. Submitted a score for {}", simulate, cachedPlayer.getName());
         SLOG.info("[WOVP simulate=" + simulate + "] " + "WOVP score submit finished. Submitted a score for " + cachedPlayer.getName());
       }
@@ -293,6 +298,36 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
     }
 
     return result;
+  }
+
+  /**
+   * Sends the telemetry log of the active game after its score has been submitted.
+   * The upload runs in the background and never affects the result of the score submission.
+   */
+  private void submitTelemetryLog(@NonNull Wovp wovp, @NonNull String challengeId) {
+    try {
+      OffsetDateTime started = gameStatusService.getStatus().getStarted();
+      File logFile = started != null ? WovpTelemetryLog.find(WovpTelemetryLog.LOG_FOLDER, started.toInstant()) : null;
+      if (logFile == null) {
+        SLOG.info("[WOVP] No telemetry log found for the active game.");
+        return;
+      }
+
+      //the script only writes base64 encoded lines
+      String content = Files.readString(logFile.toPath(), StandardCharsets.ISO_8859_1);
+      Thread.ofVirtual().name("WOVP Log Upload").start(() -> {
+        try {
+          wovp.submitLog(logFile.getName(), content, challengeId);
+          LOG.info("Submitted WOVP telemetry log {}", logFile.getAbsolutePath());
+        }
+        catch (Exception e) {
+          LOG.warn("Failed to submit WOVP telemetry log {}: {}", logFile.getAbsolutePath(), e.getMessage());
+        }
+      });
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to read the WOVP telemetry log: {}", e.getMessage(), e);
+    }
   }
 
   private ScoreSubmitMetadata getMetadata(@NonNull Game game) {

@@ -43,6 +43,17 @@ answer questions about your cabinet, e.g. "Which tables have no ROM?" or "Why ar
   manage competitions (it asks before deleting anything).
 - Like the REST API, the endpoint has no password: everyone in your network can use it while it is enabled.
 
+### Highscores for Stern SPIKE Tables
+
+VPin Studio can now read the highscores of **Stern SPIKE-1** tables, based on the
+[PinRead](https://github.com/buffdriver/PinRead) project. Big kudos to @buffdriver for figuring out these formats and
+sharing the work!
+
+- **New tables**: Ghostbusters, Game of Thrones, KISS, Pabst Can Crusher and Whoa Nellie! Big Juicy Melons
+  (ROMs `gbust_117`, `gbust_117h`, `got_137`, `got_137h`, `kiss15_141`, `kiss15_141h`, `pabst_101`, `wnbjm_155`).
+- **Less dependent on PINemHi**: 23 more ROMs, e.g. The Walking Dead, AC/DC and Iron Man, can now be read without
+  PINemHi, so their highscores are also available on systems other than Windows.
+
 ### Changes
 
 - **Java Runtime**: The bundled Java runtime can be updated without a reinstall ("Preferences → Help & Support").
@@ -69,7 +80,8 @@ answer questions about your cabinet, e.g. "Which tables have no ROM?" or "Why ar
 - **Uploads**: Uploading and unpacking tables, media and other game assets shows the real progress.
 - **VPXZ**: Packages are written safely, install progress and errors are shown, backglass and ALT color can be
   included. Removed the HTTP source.
-- **Competitions**: Highscore resets of WOVP and VPin Mania competitions are applied only once.
+- **Competitions**: Highscore resets of WOVP and VPin Mania competitions are applied only once. The WOVP telemetry log
+  of patched tables is sent along with submitted scores.
 - **Highscore Cards**: Fixed template import, template deletion and wheel generation.
 - **Table Deletion**: The dialog only offers the options that apply to the emulators of the selected tables.
 - **Table Cache**: Fixed stale highscores and race conditions, fewer full reloads.

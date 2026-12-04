@@ -24,6 +24,7 @@ import tools.jackson.databind.cfg.EnumFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -47,6 +48,7 @@ public class Wovp {
   public static final String URL = "https://worldofvirtualpinball.com/api/whsc/v1/";
   public static final String SCORE_PHOTO_URL = URL + "scores/submit-photo";
   public static final String SCORE_SUBMIT_URL = URL + "scores/submit";
+  public static final String LOGS_URL = URL + "logs";
   public static final String VALIDATION_URL = URL + "validate-apikey";
   public static final String CHALLENGES_URL = URL + "challenges/search";
 
@@ -205,24 +207,56 @@ public class Wovp {
     return challenges;
   }
 
+  /**
+   * @throws IOException if WOVP has answered one of the requests with errors, no score has been submitted then.
+   */
   public void submitScore(@NonNull File screenshots, @NonNull String challengeId, long score, @Nullable String message, @NonNull ScoreSubmitMetadata scoreSubmitMetadata) throws Exception {
     long start = System.currentTimeMillis();
     UploadResponse uploadResponse = submitPhoto(screenshots);
-    if (uploadResponse != null && uploadResponse.getData().getErrors().isEmpty()) {
-      LOG.info("Resolved temporary photo id {}", uploadResponse.getData().getPhotoTempId());
-      ScoreSubmit scoreSubmit = new ScoreSubmit();
-      scoreSubmit.setMetadata(scoreSubmitMetadata);
-      scoreSubmit.setScore(score);
-      scoreSubmit.setNote(message);
-      scoreSubmit.setPlayingPlatform(0);
-      scoreSubmit.setChallengeId(challengeId);
-      scoreSubmit.setPlayingPlatform(scoreSubmitMetadata.getPlatform());
-      scoreSubmit.setPhotoTempId(uploadResponse.getData().getPhotoTempId());
+    if (uploadResponse == null || uploadResponse.getData() == null) {
+      throw new IOException("WOVP returned no result for the screenshot upload.");
+    }
+    checkErrors(uploadResponse);
 
-      String json = objectMapper.writeValueAsString(scoreSubmit);
-      doPost(json, UploadResponse.class, SCORE_SUBMIT_URL);
-      long duration = System.currentTimeMillis() - start;
-      LOG.info("WOVP score submission finished, submitted score of {}, took {}ms.", score, duration);
+    LOG.info("Resolved temporary photo id {}", uploadResponse.getData().getPhotoTempId());
+    ScoreSubmit scoreSubmit = new ScoreSubmit();
+    scoreSubmit.setMetadata(scoreSubmitMetadata);
+    scoreSubmit.setScore(score);
+    scoreSubmit.setNote(message);
+    scoreSubmit.setPlayingPlatform(0);
+    scoreSubmit.setChallengeId(challengeId);
+    scoreSubmit.setPlayingPlatform(scoreSubmitMetadata.getPlatform());
+    scoreSubmit.setPhotoTempId(uploadResponse.getData().getPhotoTempId());
+
+    String json = objectMapper.writeValueAsString(scoreSubmit);
+    checkErrors(doPost(json, UploadResponse.class, SCORE_SUBMIT_URL));
+    long duration = System.currentTimeMillis() - start;
+    LOG.info("WOVP score submission finished, submitted score of {}, took {}ms.", score, duration);
+  }
+
+  /**
+   * WOVP reports rejected submissions with HTTP 200 and a list of errors.
+   */
+  static void checkErrors(@Nullable UploadResponse response) throws IOException {
+    if (response != null && response.getData() != null) {
+      List<String> errors = response.getData().getErrors();
+      if (errors != null && !errors.isEmpty()) {
+        throw new IOException(String.join(", ", errors));
+      }
+    }
+  }
+
+  /**
+   * Uploads the telemetry log of a patched table. WOVP links it to the player and the score submitted before.
+   */
+  public void submitLog(@NonNull String fileName, @NonNull String content, @NonNull String challengeId) throws Exception {
+    checkBlocked();
+    String json = objectMapper.writeValueAsString(Map.of("challengeId", challengeId, "fileName", fileName, "content", content));
+    HttpResponse<String> response = send(json, LOGS_URL);
+    //the key has just been accepted for the score, so a 401/403 does not mark it as rejected here
+    if (response.statusCode() < 200 || response.statusCode() > 299) {
+      throw new WovpRequestException(response.statusCode(), "WOVP log upload failed with code " + response.statusCode()
+          + " [" + StringUtils.abbreviate(response.body(), 500) + "]");
     }
   }
 
@@ -352,25 +386,9 @@ public class Wovp {
 
   private <T> T doPost(String json, Class<T> clazz, String url) throws Exception {
     checkBlocked();
-    HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
-
-    HttpRequest request = HttpRequest.newBuilder()
-        .uri(URI.create(url))
-        .header("Content-Type", "application/json")
-        .header("X-Client-ID", "vpin-studio")
-        .header("Authorization", "Bearer " + apiKey)
-        .timeout(REQUEST_TIMEOUT)
-        .POST(HttpRequest.BodyPublishers.ofString(json))
-        .build();
-
     try {
-      // Send the request and get the response
-      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      HttpResponse<String> response = send(json, url);
       String responseJson = response.body();
-      if (response.statusCode() == TOO_MANY_REQUESTS) {
-        Instant until = block(response.headers().firstValue("Retry-After").orElse(null));
-        throw new WovpRequestException(TOO_MANY_REQUESTS, "WOVP answered \"Too many requests\", no requests are sent until " + until + ".", until);
-      }
       if (response.statusCode() != 200) {
         handleStatusCode(response.statusCode());
         throw new WovpRequestException(response.statusCode(), "WOVP return status code " + response.statusCode() + " [" + responseJson + "]");
@@ -386,5 +404,25 @@ public class Wovp {
       LOG.error("Failed to send wovp request: {}", e.getMessage(), e);
       throw e;
     }
+  }
+
+  private HttpResponse<String> send(String json, String url) throws Exception {
+    HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
+
+    HttpRequest request = HttpRequest.newBuilder()
+        .uri(URI.create(url))
+        .header("Content-Type", "application/json")
+        .header("X-Client-ID", "vpin-studio")
+        .header("Authorization", "Bearer " + apiKey)
+        .timeout(REQUEST_TIMEOUT)
+        .POST(HttpRequest.BodyPublishers.ofString(json))
+        .build();
+
+    HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() == TOO_MANY_REQUESTS) {
+      Instant until = block(response.headers().firstValue("Retry-After").orElse(null));
+      throw new WovpRequestException(TOO_MANY_REQUESTS, "WOVP answered \"Too many requests\", no requests are sent until " + until + ".", until);
+    }
+    return response;
   }
 }
