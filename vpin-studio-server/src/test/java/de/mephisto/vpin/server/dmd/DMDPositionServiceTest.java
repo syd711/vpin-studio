@@ -359,7 +359,8 @@ public class DMDPositionServiceTest {
     File own = tempDir.resolve("DmdDevice.ini").toFile();
     File shared = Files.writeString(tempDir.resolve("shared.ini"), INI).toFile();
     when(vPinMameService.getDmdDeviceIni()).thenReturn(shared);
-    when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(emulator, emulator(2)));
+    GameEmulator other = emulator(2);
+    when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(emulator, other));
 
     assertThat(iniService.getDmdDeviceIniFile(1)).isEqualTo(own);
     assertThat(iniService.getDmdDeviceIniFile(0)).isEqualTo(shared);
