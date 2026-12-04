@@ -44,7 +44,6 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -644,7 +643,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   @Override
   public void onViewActivated(@Nullable NavigationOptions options) {
-    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.section.library"), Messages.get("components.components.emulators")));
+    NavigationController.setBreadCrumb(List.of(Messages.get("components.components.emulators")));
     client.getPreferenceService().notifyPreferenceChange(PreferenceNames.VR_SETTINGS, null);
     if (options != null && options.getModel() instanceof GameEmulatorRepresentation emulator) {
       setSelection(Optional.of(emulator));

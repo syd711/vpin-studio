@@ -259,7 +259,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     tableOpenBtn.setDisable(game ==null);
     scriptBtn.setDisable(game ==null);
 
-    List<String> breadcrumb = new ArrayList<>(Arrays.asList(Messages.get("navigation.section.system"), Messages.get("components.components.dof_tester")));
+    List<String> breadcrumb = new ArrayList<>(List.of(Messages.get("components.components.dof_tester")));
     if (game != null) {
       breadcrumb.add(game.getGameDisplayName());
     }
@@ -271,7 +271,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
 
   @Override
   public void onViewActivated(NavigationOptions options) {
-    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.section.system"), Messages.get("components.components.dof_tester")));
+    NavigationController.setBreadCrumb(List.of(Messages.get("components.components.dof_tester")));
 
     if (options != null && options.getGameId() > 0) {
       GameRepresentationModel selectedItem = tableView.getItems().stream().filter(g -> g.getGameId() == options.getGameId()).findFirst().orElse(null);
@@ -315,7 +315,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     tableEditBtn.setDisable(true);
     scriptBtn.setDisable(true);
 
-    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.section.system"), Messages.get("components.components.dof_tester")));
+    NavigationController.setBreadCrumb(List.of(Messages.get("components.components.dof_tester")));
 
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());

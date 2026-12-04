@@ -39,7 +39,6 @@ import org.slf4j.LoggerFactory;
 
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -190,7 +189,7 @@ public class ScreensController implements Initializable, StudioFXController {
 
   @Override
   public void onViewActivated(@Nullable NavigationOptions options) {
-    NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.section.system"), Messages.get("components.components.screens")));
+    NavigationController.setBreadCrumb(List.of(Messages.get("components.components.screens")));
   }
 
   @Override
