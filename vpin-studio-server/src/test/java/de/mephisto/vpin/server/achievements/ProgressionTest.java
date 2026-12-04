@@ -7,6 +7,7 @@ import de.mephisto.vpin.server.achievements.progression.BadgeEvaluator;
 import de.mephisto.vpin.server.achievements.progression.BadgeStats;
 import de.mephisto.vpin.server.achievements.progression.LevelCalculator;
 import de.mephisto.vpin.server.achievements.progression.RarityTier;
+import de.mephisto.vpin.server.players.Player;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -72,7 +73,8 @@ public class ProgressionTest {
   void badgesMatchWatcher() throws Exception {
     List<Map<String, String>> expected = new ObjectMapper().readValue(new File(RomRuleGeneratorGoldenTest.GOLDEN, "badges.json"), new TypeReference<>() {
     });
-    assertThat(Badge.values()).hasSize(expected.size());
+    // the VPin Studio badges follow the Watcher badges
+    assertThat(Badge.values()).hasSize(expected.size() + 2);
     for (int i = 0; i < expected.size(); i++) {
       Badge b = Badge.values()[i];
       assertThat(b.name()).isEqualTo(expected.get(i).get("id"));
@@ -102,6 +104,33 @@ public class ProgressionTest {
     assertThat(byId.get("hot_streak").progressText).isEqualTo("best: 4");
     assertThat(byId.get("level_10").progressText).isEqualTo("Level 6 / 10");
     assertThat(byId.get("cloud_pioneer").earned).isTrue();
+    assertThat(byId.get("vpin_maniac").earned).isFalse();
+    assertThat(byId.get("spike_master").progressText).isEqualTo("0 / 6");
+  }
+
+  @Test
+  void studioBadges() {
+    BadgeStats s = new BadgeStats();
+    s.maniaNameMatch = true;
+    s.spike1TablesPlayed = 6;
+    assertThat(BadgeEvaluator.evaluate(s, Set.of(), null)).filteredOn(b -> b.earned).extracting(b -> b.id)
+        .containsExactly("vpin_maniac", "spike_master");
+  }
+
+  @Test
+  void maniaNameMatch() {
+    ManiaAccountNames names = new ManiaAccountNames();
+    Player player = new Player();
+    player.setName("Jane Doe");
+    assertThat(names.matches(player)).isFalse();
+    player.setManiaAccountUuid("uuid");
+    assertThat(names.matches(player)).isFalse();
+    names.put("uuid", "jane doe ");
+    assertThat(names.matches(player)).isTrue();
+    names.put("uuid", "Somebody");
+    assertThat(names.matches(player)).isFalse();
+    names.put("uuid", null);
+    assertThat(names.matches(player)).isFalse();
   }
 
   @Test

@@ -3,7 +3,9 @@ package de.mephisto.vpin.server.achievements.progression;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The 31 badges of the Achievement Watcher (ids, names and descriptions unchanged for migration compatibility).
+ * The 31 badges of the Achievement Watcher (ids, names and descriptions unchanged for migration compatibility),
+ * followed by the badges added by VPin Studio. New ids must also be added to {@code AchievementService.php} of VPin
+ * Mania, unknown ids are dropped there.
  */
 public enum Badge {
   first_steps("First Steps", "Unlock your very first achievement", Category.Milestones),
@@ -36,7 +38,10 @@ public enum Badge {
   legendary_hunter("Legendary Hunter", "Unlock a Legendary achievement", Category.Rarity),
   cloud_pioneer("Cloud Pioneer", "Complete your first cloud upload", Category.CloudAndLevel),
   level_5("Level 5", "Reach Player Level 5", Category.CloudAndLevel),
-  level_10("Level 10", "Reach Player Level 10", Category.CloudAndLevel);
+  level_10("Level 10", "Reach Player Level 10", Category.CloudAndLevel),
+  // VPin Studio badges
+  vpin_maniac("VPin Maniac", "Be registered at VPin Mania with your player name", Category.CloudAndLevel),
+  spike_master("Spike Master", "Play all Stern Spike 1 tables", Category.Exploration);
 
   public enum Category {
     Milestones("Milestones"), Prestige("Prestige"), Exploration("Exploration"), Playtime("Playtime"),

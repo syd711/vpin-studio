@@ -20,6 +20,7 @@ import de.mephisto.vpin.server.achievements.progression.BadgeEvaluator;
 import de.mephisto.vpin.server.achievements.progression.BadgeStats;
 import de.mephisto.vpin.server.achievements.progression.LevelCalculator;
 import de.mephisto.vpin.server.achievements.progression.RarityTier;
+import de.mephisto.vpin.server.achievements.progression.Spike1Tables;
 import de.mephisto.vpin.server.achievements.rules.AchievementRule;
 import de.mephisto.vpin.server.achievements.rules.PlayerProgress;
 import de.mephisto.vpin.server.achievements.rules.RuleEvaluator;
@@ -111,6 +112,8 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   @Autowired
   private AchievementRarityCache rarityCache;
   @Autowired
+  private ManiaAccountNames maniaAccountNames;
+  @Autowired
   private AchievementUnlockRepository unlockRepository;
   @Autowired
   private AchievementSessionRepository sessionRepository;
@@ -146,6 +149,8 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   private AchievementsSettings settings = new AchievementsSettings();
 
   private volatile long alxPlaytimeSec = -1;
+  /** ids of the games played at least once, updated with the playtime */
+  private volatile Set<Integer> alxPlayedGames = Collections.emptySet();
   private volatile long alxFetchedAt = 0;
 
   /**
@@ -800,7 +805,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       }
     }
     s.totalPlaytimeSec = getAlxPlaytimeSec();
+    s.spike1TablesPlayed = countSpike1TablesPlayed();
     s.cloudUploadDone = state.isCloudUploadDone();
+    s.maniaNameMatch = maniaAccountNames.matches(playerService.getBuildInPlayer(state.getPlayerId()));
 
     String playerKey = String.valueOf(state.getPlayerId());
     for (AchievementSession session : sessionRepository.findAll()) {
@@ -838,22 +845,43 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     return s;
   }
 
+  /**
+   * Spike 1 tables have no ROM and therefore no tracked sessions: the play counts of the frontend are used.
+   */
+  private int countSpike1TablesPlayed() {
+    getAlxPlaytimeSec(); // refreshes the played games
+    Map<Integer, String> vpsTables = gameIndex.get().vpsTableByGameId;
+    Set<String> played = new HashSet<>();
+    for (Integer gameId : alxPlayedGames) {
+      String vpsTableId = vpsTables.get(gameId);
+      if (vpsTableId != null && Spike1Tables.VPS_TABLE_IDS.contains(vpsTableId)) {
+        played.add(vpsTableId);
+      }
+    }
+    return played.size();
+  }
+
   public long getAlxPlaytimeSec() {
     if (alxPlaytimeSec >= 0 && System.currentTimeMillis() - alxFetchedAt < ALX_CACHE_MS) {
       return alxPlaytimeSec;
     }
     long total = 0;
+    Set<Integer> played = new HashSet<>();
     try {
       AlxSummary summary = alxService.getAlxSummary();
       if (summary != null) {
         for (TableAlxEntry entry : summary.getEntries()) {
           total += entry.getTimePlayedSecs();
+          if (entry.getNumberOfPlays() > 0) {
+            played.add(entry.getGameId());
+          }
         }
       }
     }
     catch (Exception e) {
       LOG.warn("Achievements: failed to read the frontend playtime: {}", e.getMessage());
     }
+    alxPlayedGames = played;
     alxPlaytimeSec = total;
     alxFetchedAt = System.currentTimeMillis();
     return total;

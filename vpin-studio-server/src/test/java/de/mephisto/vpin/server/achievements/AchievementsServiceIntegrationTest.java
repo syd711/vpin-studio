@@ -102,7 +102,7 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
       assertThat(overview.unlockedCount).isEqualTo(AchievementsService.uniqueTitles(unlocks));
       assertThat(overview.unlockedThisWeek).isEqualTo(overview.unlockedCount);
       assertThat(overview.recentUnlocks).isNotEmpty();
-      assertThat(overview.badges).hasSize(31);
+      assertThat(overview.badges).hasSize(33);
       assertThat(overview.badges).anyMatch(b -> b.id.equals("first_steps") && b.earned);
 
       List<TableAchievements> tables = queryService.getTables(tracked.getId());

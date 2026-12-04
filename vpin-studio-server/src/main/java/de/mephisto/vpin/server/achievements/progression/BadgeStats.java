@@ -27,6 +27,10 @@ public class BadgeStats {
   public boolean hasEpic;
   public boolean hasLegendary;
   public boolean cloudUploadDone;
+  /** the VPin Mania account has the same name as the player */
+  public boolean maniaNameMatch;
+  /** number of different {@link Spike1Tables} played on this cabinet */
+  public int spike1TablesPlayed;
 
   public int manufacturerCount(String manufacturer) {
     Set<String> roms = manufacturerRoms.get(manufacturer);

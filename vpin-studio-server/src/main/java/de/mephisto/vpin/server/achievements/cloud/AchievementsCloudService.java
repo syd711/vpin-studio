@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.achievements.cloud;
 
 import de.mephisto.vpin.connectors.mania.VPinManiaClient;
+import de.mephisto.vpin.connectors.mania.model.Account;
 import de.mephisto.vpin.connectors.mania.model.AchievementAccountData;
 import de.mephisto.vpin.connectors.mania.model.AchievementImportRequest;
 import de.mephisto.vpin.connectors.mania.model.AchievementProgress;
@@ -13,6 +14,7 @@ import de.mephisto.vpin.restclient.achievements.AchievementsSyncResult;
 import de.mephisto.vpin.server.achievements.AchievementGameIndex;
 import de.mephisto.vpin.server.achievements.AchievementKeys;
 import de.mephisto.vpin.server.achievements.AchievementRarityCache;
+import de.mephisto.vpin.server.achievements.ManiaAccountNames;
 import de.mephisto.vpin.server.achievements.AchievementRuleStore;
 import de.mephisto.vpin.server.achievements.AchievementStateStore;
 import de.mephisto.vpin.server.achievements.AchievementsService;
@@ -70,6 +72,8 @@ public class AchievementsCloudService implements AchievementsService.Achievement
   @Autowired
   private AchievementRarityCache rarityCache;
   @Autowired
+  private ManiaAccountNames maniaAccountNames;
+  @Autowired
   private AchievementUnlockRepository unlockRepository;
 
   private static final long ACCOUNT_CHECK_TTL_MS = 10 * 60 * 1000;
@@ -122,8 +126,10 @@ public class AchievementsCloudService implements AchievementsService.Achievement
     }
     try {
       // the search matches the UUID exactly and ignores the visibility of the account
-      boolean exists = client.getAccountClient().searchAccounts(accountUuid).stream()
-          .anyMatch(a -> accountUuid.equals(a.getUuid()));
+      Account account = client.getAccountClient().searchAccounts(accountUuid).stream()
+          .filter(a -> accountUuid.equals(a.getUuid())).findFirst().orElse(null);
+      boolean exists = account != null;
+      maniaAccountNames.put(accountUuid, exists ? account.getDisplayName() : null);
       if (!exists) {
         LOG.info("Achievements: VPin Mania account {} does not exist (anymore), the player is handled as local only.", accountUuid);
       }
@@ -214,6 +220,12 @@ public class AchievementsCloudService implements AchievementsService.Achievement
 
       List<AchievementUnlock> unlocks = unlockRepository.findByPlayerId(player.getId());
       List<AchievementUnlock> pending = unlocks.stream().filter(u -> u.getSyncedAt() == null && u.isUploadable()).toList();
+      // the account name is only known after the account check: the VPin Maniac badge
+      state = stateStore.getState(player.getId());
+      if (!achievementsService.updateBadges(state, unlocks).isEmpty()) {
+        state.setSummaryDirty(true);
+        stateStore.save(state);
+      }
       if (pending.isEmpty() && !state.isSummaryDirty() && !force) {
         return 0;
       }

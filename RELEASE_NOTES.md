@@ -20,7 +20,7 @@ Dashboard. A huge shoutout to @Solters for building the original tool and helpin
 
 - **Tracking**: Achievements are evaluated from the NVRAM audits after every game of a ROM-based table: 120+ global
   achievements, rule sets for 1,500+ ROMs. Optional live tracking for VPX 10.8.1 (score-server plugin).
-- **Views**: Overview, Tables, Badges and Leaderboards tabs with levels, 31 badges, per-table progress, rarity and
+- **Views**: Overview, Tables, Badges and Leaderboards tabs with levels, 33 badges, per-table progress, rarity and
   played games with session highlights.
 - **Players**: New "Track achievements" option (on by default). All tracked players are credited for a game,
   multiplayer games only count towards global achievements.

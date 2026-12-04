@@ -49,6 +49,8 @@ public class AchievementGameIndex {
     public final Map<String, String> manufacturerByRom = new HashMap<>();
     /** roms with a NVRAM map */
     public final Set<String> romsWithMap = new HashSet<>();
+    /** game id -> VPS table id, including games without a ROM and Future Pinball games */
+    public final Map<Integer, String> vpsTableByGameId = new HashMap<>();
   }
 
   @NonNull
@@ -68,7 +70,11 @@ public class AchievementGameIndex {
   private Snapshot build() {
     Snapshot s = new Snapshot();
     try {
+      for (Game game : gameService.getKnownFpGames(-1)) {
+        addVpsTable(s, game);
+      }
       for (Game game : gameService.getGames()) {
+        addVpsTable(s, game);
         String rom = romOf(game);
         if (rom == null) {
           continue;
@@ -89,6 +95,12 @@ public class AchievementGameIndex {
       LOG.error("Failed to build achievement game index: {}", e.getMessage(), e);
     }
     return s;
+  }
+
+  private static void addVpsTable(Snapshot s, @Nullable Game game) {
+    if (game != null && !StringUtils.isEmpty(game.getExtTableId())) {
+      s.vpsTableByGameId.put(game.getId(), game.getExtTableId());
+    }
   }
 
   @Nullable

@@ -89,6 +89,8 @@ public final class BadgeEvaluator {
       case cloud_pioneer -> flag(i, s.cloudUploadDone);
       case level_5 -> level(i, s.level, 5);
       case level_10 -> level(i, s.level, 10);
+      case vpin_maniac -> flag(i, s.maniaNameMatch);
+      case spike_master -> count(i, s.spike1TablesPlayed, Spike1Tables.VPS_TABLE_IDS.size());
     }
   }
 
