@@ -45,6 +45,14 @@ public class WOVPResource {
     return wovpService.getPlayers();
   }
 
+  /**
+   * The players of the configured API keys as known from their last validation, does not contact WOVP.
+   */
+  @GetMapping("/apikeys")
+  public List<WovpStatus.WovpApiKeyStatus> getApiKeyPlayers() {
+    return wovpService.getApiKeyPlayers();
+  }
+
   @GetMapping("/clearCache")
   public boolean clearCache() {
     return wovpService.clearCache();

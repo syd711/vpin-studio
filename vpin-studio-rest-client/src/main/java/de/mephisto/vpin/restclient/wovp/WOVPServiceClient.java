@@ -18,11 +18,18 @@ import java.util.List;
 public class WOVPServiceClient extends VPinStudioClientService {
   private final static Logger LOG = LoggerFactory.getLogger(WOVPServiceClient.class);
 
+  /**
+   * The players of the API keys, kept while the client is running, see {@link #invalidateApiKeyPlayers()}.
+   */
+  private volatile List<WovpStatus.WovpApiKeyStatus> apiKeyPlayers;
+
   public WOVPServiceClient(VPinStudioClient client) {
     super(client);
   }
 
   public ApiKeyValidationResponse test(@NonNull String key) {
+    //the validation updates the server's player cache
+    invalidateApiKeyPlayers();
     return getRestClient().get(API + "wovp/test/" + key, ApiKeyValidationResponse.class);
   }
 
@@ -37,7 +44,25 @@ public class WOVPServiceClient extends VPinStudioClientService {
     return Arrays.asList(getRestClient().get(API + "wovp/players", WovpPlayer[].class));
   }
 
+  /**
+   * The players of the configured API keys as known from their last validation, the server does not contact WOVP.
+   * The result is cached until {@link #invalidateApiKeyPlayers()} is called, e.g. after the API keys have been changed.
+   */
+  public List<WovpStatus.WovpApiKeyStatus> getApiKeyPlayers() {
+    List<WovpStatus.WovpApiKeyStatus> result = apiKeyPlayers;
+    if (result == null) {
+      result = List.of(getRestClient().get(API + "wovp/apikeys", WovpStatus.WovpApiKeyStatus[].class));
+      apiKeyPlayers = result;
+    }
+    return result;
+  }
+
+  public void invalidateApiKeyPlayers() {
+    apiKeyPlayers = null;
+  }
+
   public boolean clearCache() {
+    invalidateApiKeyPlayers();
     return getRestClient().get(API + "wovp/clearCache", Boolean.class);
   }
 

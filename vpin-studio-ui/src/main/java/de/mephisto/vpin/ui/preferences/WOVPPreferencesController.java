@@ -6,6 +6,7 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.connectors.wovp.models.ApiKeyValidationResponse;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.wovp.WOVPSettings;
+import de.mephisto.vpin.restclient.wovp.WovpStatus;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.tags.TagField;
@@ -18,9 +19,12 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Pane;
 import org.apache.commons.lang3.StringUtils;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -79,6 +83,17 @@ public class WOVPPreferencesController implements Initializable {
   private TextField apiKeyText5;
 
   @FXML
+  private Label playerLabel1;
+  @FXML
+  private Label playerLabel2;
+  @FXML
+  private Label playerLabel3;
+  @FXML
+  private Label playerLabel4;
+  @FXML
+  private Label playerLabel5;
+
+  @FXML
   private Button upBtn1;
   @FXML
   private Button upBtn2;
@@ -129,6 +144,7 @@ public class WOVPPreferencesController implements Initializable {
   private CheckBox[] enabledCheckboxes;
   private Button[] upButtons;
   private Button[] downButtons;
+  private Label[] playerLabels;
 
   /**
    * Set while the fields are populated from the settings, so that the listeners do not write them back.
@@ -169,6 +185,63 @@ public class WOVPPreferencesController implements Initializable {
       WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
     }
     refreshApiKeys();
+    refreshPlayers();
+  }
+
+  /**
+   * Shows the WOVP account of each API key, as known by the server from the last validation of the keys.
+   */
+  private void refreshPlayers() {
+    refreshPlayers(true);
+  }
+
+  /**
+   * @param reload drops the client's cached players first, needed after the API keys have been changed or validated
+   */
+  private void refreshPlayers(boolean reload) {
+    if (reload) {
+      client.getWovpService().invalidateApiKeyPlayers();
+    }
+    JFXFuture.supplyAsync(() -> client.getWovpService().getApiKeyPlayers())
+        .thenAcceptLater(this::showPlayers)
+        .onErrorLater(e -> LOG.error("Failed to read the WOVP players: {}", e.getMessage(), e));
+  }
+
+  private void showPlayers(List<WovpStatus.WovpApiKeyStatus> keyStatuses) {
+    for (int i = 0; i < playerLabels.length; i++) {
+      Label label = playerLabels[i];
+      int slot = i + 1;
+      WovpStatus.WovpApiKeyStatus keyStatus = keyStatuses.stream().filter(k -> k.getIndex() == slot).findFirst().orElse(null);
+      label.getStyleClass().removeAll("sm-pill", "sm-pill-ok", "sm-pill-error", "sm-pill-unknown");
+      label.setTooltip(null);
+      if (keyStatus == null) {
+        label.setText(null);
+        label.setGraphic(null);
+        continue;
+      }
+
+      label.getStyleClass().add("sm-pill");
+      if (keyStatus.isValid()) {
+        label.getStyleClass().add("sm-pill-ok");
+        label.setText(keyStatus.getPlayerName());
+        FontIcon icon = new FontIcon("bi-person-check");
+        icon.setIconSize(14);
+        icon.getStyleClass().add("c-icon-ok");
+        label.setGraphic(icon);
+        label.setTooltip(new Tooltip(Messages.get("pref.wovp.player.tooltip", keyStatus.getPlayerName(), keyStatus.getPlayerId())));
+      }
+      else if (keyStatus.getStatusCode() > 0) {
+        label.getStyleClass().add("sm-pill-error");
+        label.setText(Messages.get("pref.wovp.player.rejected"));
+        label.setGraphic(null);
+        label.setTooltip(new Tooltip(Messages.get("dialog.api_key_validation_failed.rejected", String.valueOf(keyStatus.getStatusCode()))));
+      }
+      else {
+        label.getStyleClass().add("sm-pill-unknown");
+        label.setText(Messages.get(wovpSettings.isApiKeyEnabled(slot) ? "pref.wovp.player.not_validated" : "pref.wovp.player.disabled"));
+        label.setGraphic(null);
+      }
+    }
   }
 
   private void refreshApiKeys() {
@@ -195,6 +268,7 @@ public class WOVPPreferencesController implements Initializable {
       return client.getWovpService().clearCache();
     }).thenAcceptLater(success -> {
       invalidateAllBtn.setDisable(false);
+      refreshPlayers();
     });
   }
 
@@ -232,6 +306,7 @@ public class WOVPPreferencesController implements Initializable {
         else {
           WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.api_key_validation_failed"), getValidationFailure(test));
         }
+        refreshPlayers();
       }
     }
   }
@@ -336,8 +411,11 @@ public class WOVPPreferencesController implements Initializable {
     enabledCheckboxes = new CheckBox[]{enabledCheckbox1, enabledCheckbox2, enabledCheckbox3, enabledCheckbox4, enabledCheckbox5};
     upButtons = new Button[]{upBtn1, upBtn2, upBtn3, upBtn4, upBtn5};
     downButtons = new Button[]{downBtn1, downBtn2, downBtn3, downBtn4, downBtn5};
+    playerLabels = new Label[]{playerLabel1, playerLabel2, playerLabel3, playerLabel4, playerLabel5};
 
     refreshApiKeys();
+    //cached while the client is running
+    refreshPlayers(false);
     for (int i = 0; i < apiKeyTexts.length; i++) {
       final int slot = i + 1;
       final TextField apiKeyText = apiKeyTexts[i];
@@ -350,6 +428,7 @@ public class WOVPPreferencesController implements Initializable {
             wovpSettings.setApiKey(slot, newValue);
             client.getPreferenceService().setJsonPreference(wovpSettings);
             PreferencesController.markDirty(PreferenceType.competitionSettings);
+            refreshPlayers();
           }
           catch (Exception e) {
             WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
@@ -364,6 +443,7 @@ public class WOVPPreferencesController implements Initializable {
         wovpSettings.setApiKeyEnabled(slot, newValue);
         apiKeyText.setDisable(!newValue);
         client.getPreferenceService().setJsonPreference(wovpSettings);
+        refreshPlayers();
       });
     }
 

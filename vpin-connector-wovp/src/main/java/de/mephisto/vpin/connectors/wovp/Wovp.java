@@ -138,6 +138,14 @@ public class Wovp {
     return apiKey != null && getRejection(apiKey) != null;
   }
 
+  /**
+   * The HTTP status WOVP has rejected the key with recently, 0 if it has not been rejected.
+   */
+  public static int getRejectedStatusCode(@Nullable String apiKey) {
+    Rejection rejection = apiKey != null ? getRejection(apiKey) : null;
+    return rejection != null ? rejection.statusCode() : 0;
+  }
+
   @Nullable
   private static Rejection getRejection(@NonNull String apiKey) {
     Rejection rejection = rejectedKeys.get(apiKey);

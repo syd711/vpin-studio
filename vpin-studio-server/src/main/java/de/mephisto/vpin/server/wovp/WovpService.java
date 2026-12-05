@@ -167,6 +167,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
         keyStatus.setIndex(index);
         keyStatus.setValid(response.isSuccess());
         keyStatus.setPlayerName(response.getName());
+        keyStatus.setPlayerId(response.getUserId());
         keyStatus.setStatusCode(response.getStatusCode());
         keyStatus.setErrorMessage(response.getErrorMessage());
         status.getApiKeys().add(keyStatus);
@@ -179,6 +180,36 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
     Instant blockedUntil = Wovp.getBlockedUntil();
     status.setBlockedUntil(blockedUntil != null ? Date.from(blockedUntil) : null);
     return status;
+  }
+
+  /**
+   * The players of all configured API keys (slots 1-5) as known from the last validation: no request is sent to WOVP.
+   * A key that has neither been validated nor rejected yet is returned as not valid with status code 0.
+   */
+  public List<WovpStatus.WovpApiKeyStatus> getApiKeyPlayers() {
+    WOVPSettings settings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
+    List<WovpPlayer> players = Wovp.getPlayers();
+    List<WovpStatus.WovpApiKeyStatus> result = new ArrayList<>();
+    for (int index = 1; index <= 5; index++) {
+      String apiKey = settings.getApiKey(index);
+      if (StringUtils.isBlank(apiKey)) {
+        continue;
+      }
+      String trimmedKey = apiKey.trim();
+      WovpStatus.WovpApiKeyStatus keyStatus = new WovpStatus.WovpApiKeyStatus();
+      keyStatus.setIndex(index);
+      WovpPlayer player = players.stream().filter(p -> apiKey.equals(p.getApiKey()) || trimmedKey.equals(p.getApiKey())).findFirst().orElse(null);
+      if (player != null) {
+        keyStatus.setValid(true);
+        keyStatus.setPlayerName(player.getName());
+        keyStatus.setPlayerId(player.getId());
+      }
+      else {
+        keyStatus.setStatusCode(Wovp.getRejectedStatusCode(apiKey));
+      }
+      result.add(keyStatus);
+    }
+    return result;
   }
 
   public WovpPlayer getPlayer(@NonNull String userId) {
@@ -441,8 +472,13 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
     if (PreferenceNames.WOVP_SETTINGS.equals(propertyName)) {
+      Set<String> oldApiKeys = wovpSettings != null ? new HashSet<>(wovpSettings.getApiKeys()) : null;
       wovpSettings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
-      clearCache();
+      //only re-validate the keys with WOVP if the enabled keys have changed: a new order does not change the players,
+      //and every validation counts towards WOVP's request limits
+      if (!new HashSet<>(wovpSettings.getApiKeys()).equals(oldApiKeys)) {
+        clearCache();
+      }
       new Thread(() -> {
         synchronize(false);
       }).start();

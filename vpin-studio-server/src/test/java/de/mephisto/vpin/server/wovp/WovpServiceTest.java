@@ -212,4 +212,71 @@ public class WovpServiceTest {
     assertTrue(status.getApiKeys().isEmpty());
     assertNull(status.getSyncError());
   }
+
+  // ---- preferenceChanged ----
+
+  @Test
+  void preferenceChanged_keepsPlayers_whenOnlyOtherSettingsChange() throws Exception {
+    wovpSettings.setApiKey(1, "api-key");
+    cachedPlayer();
+    WOVPSettings changed = new WOVPSettings();
+    changed.setApiKey(1, "api-key");
+    changed.setBadgeEnabled(!wovpSettings.isBadgeEnabled());
+    org.mockito.Mockito.when(preferencesService.getJsonPreference(eq(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS), eq(WOVPSettings.class))).thenReturn(changed);
+
+    service.preferenceChanged(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS, null, null);
+
+    assertEquals(1, Wovp.getPlayers().size());
+  }
+
+  @Test
+  void preferenceChanged_keepsPlayers_whenKeysAreReordered() throws Exception {
+    wovpSettings.setApiKey(1, "api-key");
+    wovpSettings.setApiKey(2, "other-key");
+    cachedPlayer();
+    WOVPSettings changed = new WOVPSettings();
+    changed.setApiKey(1, "other-key");
+    changed.setApiKey(2, "api-key");
+    org.mockito.Mockito.when(preferencesService.getJsonPreference(eq(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS), eq(WOVPSettings.class))).thenReturn(changed);
+
+    service.preferenceChanged(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS, null, null);
+
+    assertEquals(1, Wovp.getPlayers().size());
+  }
+
+  @Test
+  void preferenceChanged_clearsPlayers_whenKeysChange() throws Exception {
+    wovpSettings.setApiKey(1, "api-key");
+    cachedPlayer();
+    //no keys left, so the re-validation sends no request
+    WOVPSettings changed = new WOVPSettings();
+    org.mockito.Mockito.when(preferencesService.getJsonPreference(eq(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS), eq(WOVPSettings.class))).thenReturn(changed);
+
+    service.preferenceChanged(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS, null, null);
+
+    assertTrue(Wovp.getPlayers().isEmpty());
+  }
+
+  // ---- getApiKeyPlayers ----
+
+  @Test
+  void getApiKeyPlayers_returnsCachedPlayersPerSlot() throws Exception {
+    WOVPSettings settings = new WOVPSettings();
+    settings.setApiKey(2, "api-key");
+    settings.setApiKey(4, "unknown-key");
+    org.mockito.Mockito.when(preferencesService.getJsonPreference(eq(de.mephisto.vpin.restclient.PreferenceNames.WOVP_SETTINGS), eq(WOVPSettings.class))).thenReturn(settings);
+    WovpPlayer player = cachedPlayer();
+    player.setName("Pinball Wizard");
+
+    java.util.List<de.mephisto.vpin.restclient.wovp.WovpStatus.WovpApiKeyStatus> result = service.getApiKeyPlayers();
+
+    assertEquals(2, result.size());
+    assertEquals(2, result.get(0).getIndex());
+    assertTrue(result.get(0).isValid());
+    assertEquals("Pinball Wizard", result.get(0).getPlayerName());
+    assertEquals("player-1", result.get(0).getPlayerId());
+    assertEquals(4, result.get(1).getIndex());
+    assertFalse(result.get(1).isValid());
+    assertEquals(0, result.get(1).getStatusCode());
+  }
 }
