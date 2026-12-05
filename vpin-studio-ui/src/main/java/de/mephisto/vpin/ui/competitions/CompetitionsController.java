@@ -169,7 +169,7 @@ public class CompetitionsController implements Initializable, StudioFXController
         else if (competitionType.equals(CompetitionType.ISCORED) && iScoredSettings.isEnabled()) {
           tabPane.getSelectionModel().select(iScoredSubscriptionsTab);
         }
-        else if (competitionType.equals(CompetitionType.WEEKLY) && wovpSettings.isEnabled() && wovpSettings.isApiKeySet()) {
+        else if (competitionType.equals(CompetitionType.WEEKLY) && wovpSettings.isEnabled()) {
           tabPane.getSelectionModel().select(weeklySubscriptionsTab);
         }
       }
@@ -670,7 +670,8 @@ public class CompetitionsController implements Initializable, StudioFXController
       weeklySubscriptionsTab.setContent(parent);
 
       WOVPSettings wovpSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
-      if (!wovpSettings.isEnabled() || !wovpSettings.isApiKeySet()) {
+      //the API keys are stored on the players, the tab reports a missing key itself
+      if (!wovpSettings.isEnabled()) {
         tabPane.getTabs().remove(weeklySubscriptionsTab);
       }
     }
@@ -769,7 +770,7 @@ public class CompetitionsController implements Initializable, StudioFXController
           selectedTab = offlineTab;
         }
 
-        if (wovpSettings.isEnabled() && wovpSettings.isApiKeySet()) {
+        if (wovpSettings.isEnabled()) {
           if (!tabPane.getTabs().contains(weeklySubscriptionsTab)) {
             tabPane.getTabs().add(weeklySubscriptionsTab);
           }

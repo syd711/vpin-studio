@@ -249,18 +249,12 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
     WeeklyCompetitionModel selection = tableView.getSelectionModel().getSelectedItem();
     boolean validateKeys = !apiKeysValidated;
     JFXFuture.supplyAsync(() -> {
-      WovpStatus status = null;
-      if (!wovpSettings.isApiKeySet()) {
-        status = new WovpStatus();
-        status.setEnabled(true);
-      }
-      else if (validateKeys) {
-        //validate first, so that a rejected key is reported even if the sync below fails
-        status = loadStatus(true);
-      }
+      //validate first, so that a rejected key is reported even if the sync below fails;
+      //the server knows the API keys (stored on the players, legacy ones in the settings)
+      WovpStatus status = validateKeys ? loadStatus(true) : null;
       client.getCompetitionService().synchronizeWeeklyCompetitions(forceReload);
       weeklySubscriptions = client.getCompetitionService().getWeeklyCompetitions();
-      WovpStatus syncStatus = wovpSettings.isApiKeySet() ? loadStatus(false) : null;
+      WovpStatus syncStatus = loadStatus(false);
       if (status == null) {
         status = syncStatus;
       }

@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.dialogs.KeyBindingsDialogController">
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+   </top>
+   <center>
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
+         <content>
+            <VBox spacing="14.0">
+               <children>
+                  <VBox spacing="2.0">
+                     <children>
+                        <Label styleClass="sm-text, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.click_the_bind_key_button_and_then_press" wrapText="true" />
+                        <Label styleClass="sm-text, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.note_that_only_single_key_inputs_are_supported" wrapText="true" />
+                        <Label styleClass="sm-text, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.avoid_using_emulator_key_bindings_e_g_p" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="8.0" styleClass="sm-tile, sm-tile-bordered">
+                     <children>
+                        <Label styleClass="sm-caption" text="%pref.table_pause_btn_recorder_dialog.section_actions" />
+                        <Label styleClass="sm-small, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.section_actions_description" wrapText="true" />
+                        <GridPane hgap="8.0" vgap="4.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="ALWAYS" minWidth="200.0" />
+                              <ColumnConstraints minWidth="130.0" prefWidth="130.0" />
+                              <ColumnConstraints halignment="CENTER" minWidth="100.0" prefWidth="100.0" />
+                              <ColumnConstraints minWidth="120.0" prefWidth="120.0" />
+                              <ColumnConstraints minWidth="100.0" prefWidth="100.0" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                           </rowConstraints>
+                           <children>
+                              <Label styleClass="sm-small, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.input" />
+                              <Label styleClass="sm-small, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.key_code" GridPane.columnIndex="1" />
+                              <Label styleClass="sm-small, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.press_twice" GridPane.columnIndex="2" />
+                              <HBox GridPane.rowIndex="1" alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.reset_key" wrapText="true" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%pref.table_pause_btn_recorder_dialog.when_pressed_the_active_emulator_will_be_killed" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <Label fx:id="keyCodeReset" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <CheckBox fx:id="doublePressResetCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="1" />
+                              <Button fx:id="bindResetBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="1" />
+                              <Button fx:id="deleteResetBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="1" />
+                              <HBox GridPane.rowIndex="2" alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.overlay_key" wrapText="true" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%pref.table_pause_btn_recorder_dialog.when_pressed_a_fullscreen_overlay_is_shown_on" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <Label fx:id="keyCodeOverlay" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                              <CheckBox fx:id="doublePressOverlayCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="2" />
+                              <Button fx:id="bindOverlayBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="2" />
+                              <Button fx:id="deleteOverlayBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="2" />
+                              <HBox GridPane.rowIndex="3" alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.screenshot_key" wrapText="true" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%pref.table_pause_btn_recorder_dialog.when_pressed_a_screenshot_bundle_is_generated_from" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <Label fx:id="keyCodeScreenshot" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                              <CheckBox fx:id="doublePressScreenshotCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="3" />
+                              <Button fx:id="bindScreenshotBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="3" />
+                              <Button fx:id="deleteScreenshotBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="3" />
+                              <HBox GridPane.rowIndex="4" alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.pause_button_key" wrapText="true" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%pref.table_pause_btn_recorder_dialog.keep_the_pause_key_p_in_vpx_and" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <Label fx:id="keyCodePause" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                              <CheckBox fx:id="doublePressPauseCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="4" />
+                              <Button fx:id="bindPauseBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="4" />
+                              <Button fx:id="deletePauseBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="4" />
+                              <HBox GridPane.rowIndex="5" alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.start_recording_key" wrapText="true" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%pref.table_pause_btn_recorder_dialog.only_press_the_button_once_to_start_a" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <Label fx:id="keyCodeRecording" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                              <CheckBox fx:id="doublePressRecordingCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="5" />
+                              <Button fx:id="bindRecordingBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="5" />
+                              <Button fx:id="deleteRecordingBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="5" />
+                              <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.toggle_vr_mode_key" wrapText="true" GridPane.rowIndex="6" />
+                              <Label fx:id="keyToggleVr" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6" />
+                              <CheckBox fx:id="doublePressVrCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="6" />
+                              <Button fx:id="bindVrButton" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="6" />
+                              <Button fx:id="deleteVrBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="6" />
+                           </children>
+                        </GridPane>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.double_press_interval" />
+                              <Spinner fx:id="doublePressIntervalSpinner" editable="true" prefWidth="100.0" />
+                              <Label styleClass="sm-text" text="ms" />
+                              <Label>
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip prefWidth="300.0" text="%pref.table_pause_btn_recorder_dialog.double_press_interval_tooltip" wrapText="true" />
+                                 </tooltip>
+                              </Label>
+                           </children>
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </HBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="8.0" styleClass="sm-tile, sm-tile-bordered">
+                     <children>
+                        <Label styleClass="sm-caption" text="%pref.table_pause_btn_recorder_dialog.section_navigation" />
+                        <Label styleClass="sm-small, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.section_navigation_description" wrapText="true" />
+                        <GridPane hgap="8.0" vgap="4.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="ALWAYS" minWidth="200.0" />
+                              <ColumnConstraints minWidth="130.0" prefWidth="130.0" />
+                              <ColumnConstraints halignment="CENTER" minWidth="100.0" prefWidth="100.0" />
+                              <ColumnConstraints minWidth="120.0" prefWidth="120.0" />
+                              <ColumnConstraints minWidth="100.0" prefWidth="100.0" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                              <RowConstraints minHeight="30.0" vgrow="NEVER" />
+                           </rowConstraints>
+                           <children>
+                              <Label styleClass="sm-small, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.input" />
+                              <Label styleClass="sm-small, c-text-muted" text="%pref.table_pause_btn_recorder_dialog.key_code" GridPane.columnIndex="1" />
+                              <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.start_key" wrapText="true" GridPane.rowIndex="1" />
+                              <Label fx:id="keyCodeStart" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                              <Button fx:id="bindStartBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="1" />
+                              <Button fx:id="deleteStartBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="1" />
+                              <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.navigate_left_key" wrapText="true" GridPane.rowIndex="2" />
+                              <Label fx:id="keyCodeLeft" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                              <Button fx:id="bindLeftBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="2" />
+                              <Button fx:id="deleteLeftBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="2" />
+                              <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.navigate_right_key" wrapText="true" GridPane.rowIndex="3" />
+                              <Label fx:id="keyCodeRight" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                              <Button fx:id="bindRightBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="3" />
+                              <Button fx:id="deleteRightBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="3" />
+                           </children>
+                        </GridPane>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+               </padding>
+            </VBox>
+         </content>
+      </ScrollPane>
+   </center>
+   <bottom>
+      <BorderPane BorderPane.alignment="CENTER">
+         <BorderPane.margin>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="0.0" />
+         </BorderPane.margin>
+         <left>
+            <Button mnemonicParsing="false" onAction="#onDelete" styleClass="default-button" text="%pref.table_pause_btn_recorder_dialog.delete_all_bindings" BorderPane.alignment="CENTER" />
+         </left>
+         <right>
+            <HBox spacing="6.0" BorderPane.alignment="CENTER">
+               <children>
+                  <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%update_info.close" />
+                  <Button fx:id="okBtn" mnemonicParsing="false" onAction="#onSave" styleClass="submit-button" text="%pref.table_pause_btn_recorder_dialog.save_bindings" />
+               </children>
+            </HBox>
+         </right>
+      </BorderPane>
+   </bottom>
+</BorderPane>

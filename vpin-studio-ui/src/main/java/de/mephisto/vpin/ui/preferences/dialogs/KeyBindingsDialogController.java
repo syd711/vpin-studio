@@ -11,7 +11,10 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -22,8 +25,8 @@ import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
-public class BtnRecorderDialogController implements Initializable, DialogController, GameControllerInputListener {
-  private final static Logger LOG = LoggerFactory.getLogger(BtnRecorderDialogController.class);
+public class KeyBindingsDialogController implements Initializable, DialogController, GameControllerInputListener {
+  private final static Logger LOG = LoggerFactory.getLogger(KeyBindingsDialogController.class);
   public static final String PRESS_KEY = Messages.get("dialog.press_key");
 
   @FXML
@@ -112,6 +115,27 @@ public class BtnRecorderDialogController implements Initializable, DialogControl
 
   @FXML
   private Label keyToggleVr;
+
+  @FXML
+  private CheckBox doublePressResetCheckbox;
+
+  @FXML
+  private CheckBox doublePressOverlayCheckbox;
+
+  @FXML
+  private CheckBox doublePressScreenshotCheckbox;
+
+  @FXML
+  private CheckBox doublePressPauseCheckbox;
+
+  @FXML
+  private CheckBox doublePressRecordingCheckbox;
+
+  @FXML
+  private CheckBox doublePressVrCheckbox;
+
+  @FXML
+  private Spinner<Integer> doublePressIntervalSpinner;
 
   private PauseMenuSettings pauseMenuSettings;
 
@@ -219,6 +243,13 @@ public class BtnRecorderDialogController implements Initializable, DialogControl
     keyCodeReset.setText(getInputValue(pauseMenuSettings.getResetButton()));
     keyCodeRecording.setText(getInputValue(pauseMenuSettings.getRecordingButton()));
     keyToggleVr.setText(getInputValue(pauseMenuSettings.getVrToggleButton()));
+
+    doublePressResetCheckbox.setSelected(pauseMenuSettings.isResetButtonDoublePress());
+    doublePressOverlayCheckbox.setSelected(pauseMenuSettings.isOverlayButtonDoublePress());
+    doublePressScreenshotCheckbox.setSelected(pauseMenuSettings.isScreenshotButtonDoublePress());
+    doublePressPauseCheckbox.setSelected(pauseMenuSettings.isPauseButtonDoublePress());
+    doublePressRecordingCheckbox.setSelected(pauseMenuSettings.isRecordingButtonDoublePress());
+    doublePressVrCheckbox.setSelected(pauseMenuSettings.isVrToggleButtonDoublePress());
   }
 
   private String getInputValue(String customButton) {
@@ -254,6 +285,12 @@ public class BtnRecorderDialogController implements Initializable, DialogControl
     pauseMenuSettings.setRecordingButton(null);
     pauseMenuSettings.setScreenshotButton(null);
     pauseMenuSettings.setVrToggleButton(null);
+    pauseMenuSettings.setResetButtonDoublePress(false);
+    pauseMenuSettings.setOverlayButtonDoublePress(false);
+    pauseMenuSettings.setScreenshotButtonDoublePress(false);
+    pauseMenuSettings.setPauseButtonDoublePress(false);
+    pauseMenuSettings.setRecordingButtonDoublePress(false);
+    pauseMenuSettings.setVrToggleButtonDoublePress(false);
     client.getPreferenceService().setJsonPreference(pauseMenuSettings);
     refreshView();
   }
@@ -261,6 +298,21 @@ public class BtnRecorderDialogController implements Initializable, DialogControl
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     pauseMenuSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.PAUSE_MENU_SETTINGS, PauseMenuSettings.class);
+
+    doublePressResetCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setResetButtonDoublePress(n));
+    doublePressOverlayCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setOverlayButtonDoublePress(n));
+    doublePressScreenshotCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setScreenshotButtonDoublePress(n));
+    doublePressPauseCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setPauseButtonDoublePress(n));
+    doublePressRecordingCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setRecordingButtonDoublePress(n));
+    doublePressVrCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setVrToggleButtonDoublePress(n));
+
+    SpinnerValueFactory.IntegerSpinnerValueFactory factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(50, 2000, pauseMenuSettings.getDoublePressIntervalMs(), 10);
+    doublePressIntervalSpinner.setValueFactory(factory);
+    factory.valueProperty().addListener((obs, o, n) -> {
+      if (n != null) {
+        pauseMenuSettings.setDoublePressIntervalMs(n);
+      }
+    });
 
     GameController.getInstance().addListener(this);
     refreshView();
@@ -326,7 +378,7 @@ public class BtnRecorderDialogController implements Initializable, DialogControl
         bindVrButton.setDisable(false);
         keyToggleVr.setText(value);
         pauseMenuSettings.setVrToggleButton(value);
-        LOG.info("Registered " + value + " for recording.");
+        LOG.info("Registered " + value + " for VR toggle.");
       }
       refreshView();
     });

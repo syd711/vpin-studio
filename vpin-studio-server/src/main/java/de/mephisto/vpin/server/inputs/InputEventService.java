@@ -90,6 +90,7 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
   private volatile boolean emulatorRunning = false;
 
   private final Map<String, Long> timingMap = new ConcurrentHashMap<>();
+  private final DoublePressTracker doublePressTracker = new DoublePressTracker();
   private PauseMenuSettings pauseMenuSettings;
 
   //-------------- Event Listening -------------------------------------------------------------------------------------
@@ -119,12 +120,18 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
     }
 
     boolean showPauseInsteadOfOverlay = pauseMenuSettings.isUseOverlayKey();
-    String pauseBtn = pauseMenuSettings.getPauseButton();
-    String overlayBtn = pauseMenuSettings.getOverlayButton();
-    String recordBtn = pauseMenuSettings.getRecordingButton();
-    String screenshotBtn = pauseMenuSettings.getScreenshotButton();
-    String resetBtn = pauseMenuSettings.getResetButton();
-    String vrToggleBtn = pauseMenuSettings.getVrToggleButton();
+    //registered after the overlay check: the key press that hides the overlay must not count as the first of a pair
+    boolean doublePressed = doublePressTracker.registerPress(name, System.currentTimeMillis(), pauseMenuSettings.getDoublePressIntervalMs());
+    //an open pause menu is always closed with a single press of the pause key
+    boolean pauseSingle = !pauseMenuSettings.isPauseButtonDoublePress() || isPauseMenuVisible();
+
+    //a key that requires a double press is treated as unbound for this event until it was pressed twice
+    String pauseBtn = actionKey(pauseMenuSettings.getPauseButton(), !pauseSingle, doublePressed);
+    String overlayBtn = actionKey(pauseMenuSettings.getOverlayButton(), pauseMenuSettings.isOverlayButtonDoublePress(), doublePressed);
+    String recordBtn = actionKey(pauseMenuSettings.getRecordingButton(), pauseMenuSettings.isRecordingButtonDoublePress(), doublePressed);
+    String screenshotBtn = actionKey(pauseMenuSettings.getScreenshotButton(), pauseMenuSettings.isScreenshotButtonDoublePress(), doublePressed);
+    String resetBtn = actionKey(pauseMenuSettings.getResetButton(), pauseMenuSettings.isResetButtonDoublePress(), doublePressed);
+    String vrToggleBtn = actionKey(pauseMenuSettings.getVrToggleButton(), pauseMenuSettings.isVrToggleButtonDoublePress(), doublePressed);
 
     if (name.equals("Q") && frontendStatusService.getGameStatus().isActive()) {
       HighscoreEventLog highscoreEventLog = SLOG.finalizeEventLog();
@@ -160,7 +167,8 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       }
     }
 
-    if (overlayBtn != null) {
+    //checks the binding, not overlayBtn: that is null for an overlay key that waits for its second press
+    if (pauseMenuSettings.getOverlayButton() != null) {
       if (name.equals(overlayBtn) || (showPauseInsteadOfOverlay && name.equals(pauseBtn))) {
         if (showPauseInsteadOfOverlay && SystemService.isPinballEmulatorRunning()) {
           onTogglePauseMenu();
@@ -197,6 +205,21 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       onVrToggle();
       return;
     }
+  }
+
+  /**
+   * Returns the bound key of an action, or null if the action requires a double press and the current
+   * key event did not complete one.
+   */
+  static String actionKey(String key, boolean doublePressRequired, boolean doublePressed) {
+    if (key == null || (doublePressRequired && !doublePressed)) {
+      return null;
+    }
+    return key;
+  }
+
+  private boolean isPauseMenuVisible() {
+    return !GraphicsEnvironment.isHeadless() && PauseMenu.getInstance().isVisible();
   }
 
   //-------------- Event Execution -------------------------------------------------------------------------------------
@@ -361,6 +384,7 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) {
     timingMap.clear();
+    doublePressTracker.clear();
 
     try {
       switch (propertyName) {

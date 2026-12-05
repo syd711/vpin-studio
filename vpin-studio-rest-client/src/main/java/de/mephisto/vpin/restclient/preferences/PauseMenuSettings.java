@@ -58,6 +58,71 @@ public class PauseMenuSettings extends JsonSettings {
   private String vrToggleButton;
   private String inputFilterList;
 
+  //action keys that only trigger when pressed twice within doublePressIntervalMs
+  private boolean pauseButtonDoublePress;
+  private boolean overlayButtonDoublePress;
+  private boolean screenshotButtonDoublePress;
+  private boolean resetButtonDoublePress;
+  private boolean recordingButtonDoublePress;
+  private boolean vrToggleButtonDoublePress;
+  private int doublePressIntervalMs = 250;
+
+  public boolean isPauseButtonDoublePress() {
+    return pauseButtonDoublePress;
+  }
+
+  public void setPauseButtonDoublePress(boolean pauseButtonDoublePress) {
+    this.pauseButtonDoublePress = pauseButtonDoublePress;
+  }
+
+  public boolean isOverlayButtonDoublePress() {
+    return overlayButtonDoublePress;
+  }
+
+  public void setOverlayButtonDoublePress(boolean overlayButtonDoublePress) {
+    this.overlayButtonDoublePress = overlayButtonDoublePress;
+  }
+
+  public boolean isScreenshotButtonDoublePress() {
+    return screenshotButtonDoublePress;
+  }
+
+  public void setScreenshotButtonDoublePress(boolean screenshotButtonDoublePress) {
+    this.screenshotButtonDoublePress = screenshotButtonDoublePress;
+  }
+
+  public boolean isResetButtonDoublePress() {
+    return resetButtonDoublePress;
+  }
+
+  public void setResetButtonDoublePress(boolean resetButtonDoublePress) {
+    this.resetButtonDoublePress = resetButtonDoublePress;
+  }
+
+  public boolean isRecordingButtonDoublePress() {
+    return recordingButtonDoublePress;
+  }
+
+  public void setRecordingButtonDoublePress(boolean recordingButtonDoublePress) {
+    this.recordingButtonDoublePress = recordingButtonDoublePress;
+  }
+
+  public boolean isVrToggleButtonDoublePress() {
+    return vrToggleButtonDoublePress;
+  }
+
+  public void setVrToggleButtonDoublePress(boolean vrToggleButtonDoublePress) {
+    this.vrToggleButtonDoublePress = vrToggleButtonDoublePress;
+  }
+
+  public int getDoublePressIntervalMs() {
+    return doublePressIntervalMs;
+  }
+
+  public void setDoublePressIntervalMs(int doublePressIntervalMs) {
+    this.doublePressIntervalMs = doublePressIntervalMs;
+  }
+
   public boolean isAutoScale() {
     return autoScale;
   }

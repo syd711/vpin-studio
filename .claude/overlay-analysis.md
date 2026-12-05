@@ -31,7 +31,7 @@ where they interact with the overlay.
 | Step | Code |
 |------|------|
 | Settings (`designType`, `pageUrl`, `showOnStartup`, `overlayScreenId`) | `OverlaySettings`, key `overlaySettings`; edited in `OverlayPreferencesController`, also writable via MCP (`McpSettingsTools`) |
-| Overlay key binding | `PauseMenuSettings.overlayButton` / `useOverlayKey` ("show pause menu instead of overlay"), `BtnRecorderDialogController` |
+| Overlay key binding | `PauseMenuSettings.overlayButton` / `useOverlayKey` ("show pause menu instead of overlay"), `KeyBindingsDialogController` |
 | JavaFX bootstrap inside the server | `InputEventService.onApplicationReady` → `ServerFX.main` → `ServerFX.start` creates the overlay stage (always on top, full screen, primary monitor) |
 | Toggling | `InputEventService.controllerEvent` → `onToggleOverlayEvent` → `Platform.runLater` → `ServerFX.showOverlay(bool)` |
 | Show on startup | `InputEventService.frontendLaunched` (if `showOnStartup`) |

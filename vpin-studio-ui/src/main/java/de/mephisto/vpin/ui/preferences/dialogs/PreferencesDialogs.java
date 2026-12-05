@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.preferences.dialogs;
 
+import de.mephisto.vpin.commons.utils.FXResizeHelper;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
 import de.mephisto.vpin.connectors.assets.TableAssetSourceType;
@@ -68,8 +69,10 @@ public class PreferencesDialogs {
   }
 
   public static void openButtonRecorder() {
-    Stage stage = Dialogs.createStudioDialogStage(BtnRecorderDialogController.class, "preference-table-pause-btn-recorder-dialog.fxml", Messages.get("dialog.controller_bindings"));
-    BtnRecorderDialogController controller = (BtnRecorderDialogController) stage.getUserData();
+    Stage stage = Dialogs.createStudioDialogStage(KeyBindingsDialogController.class, "dialog-key-bindings.fxml", Messages.get("dialog.controller_bindings"));
+    FXResizeHelper.install(stage, 30, 6);
+    stage.setMinWidth(720);
+    stage.setMinHeight(420);
     stage.showAndWait();
   }
 

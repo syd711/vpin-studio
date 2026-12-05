@@ -255,15 +255,6 @@ public class WOVPSettings extends JsonSettings {
     return enabled;
   }
 
-  @JsonIgnore
-  public boolean isApiKeySet() {
-    return !StringUtils.isEmpty(apiKey1) ||
-        !StringUtils.isEmpty(apiKey2) ||
-        !StringUtils.isEmpty(apiKey3) ||
-        !StringUtils.isEmpty(apiKey4) ||
-        !StringUtils.isEmpty(apiKey5);
-  }
-
   public void setEnabled(boolean enabled) {
     this.enabled = enabled;
   }
