@@ -16,6 +16,7 @@ import de.mephisto.vpin.ui.util.AvatarFactory;
 import de.mephisto.vpin.ui.achievements.AchievementsUI;
 import org.kordamp.ikonli.javafx.FontIcon;
 import de.mephisto.vpin.ui.util.Dialogs;
+import de.mephisto.vpin.ui.players.dialogs.PlayerSaveProgressModel;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
@@ -152,30 +153,124 @@ public class BuiltInPlayersController extends BasePlayersController implements I
   @FXML
   private void onDelete() {
     PlayerRepresentation selection = tableView.getSelectionModel().getSelectedItem();
-    if (selection != null) {
-      Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_player", selection.getName()));
-      if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-        if (Features.MANIA_ENABLED && selection.getManiaAccountUuid() != null) {
-          Optional<ButtonType> result2 = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.vpin_mania_player"), Messages.get("msg.the_player_is_a_registered_vpin_mania", selection.getName()), Messages.get("dialog.this_will_delete_the_online_account_and"));
-          if (result2.isPresent() && result2.get().equals(ButtonType.OK)) {
-            client.getPlayerService().deletePlayer(selection);
+    if (selection == null) {
+      return;
+    }
 
-            Account acc = maniaClient.getAccountClient().getAccountByUuid(selection.getManiaAccountUuid());
-            if (acc != null) {
-              Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
-              maniaClient.getAccountClient().deleteAccount(cabinet.getId(), acc.getId());
-            }
-            tableView.getSelectionModel().clearSelection();
-            onReload();
-          }
-        }
-        else {
-          client.getPlayerService().deletePlayer(selection);
-          tableView.getSelectionModel().clearSelection();
-          onReload();
-        }
+    if (selection.isAdministrative()) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("players.delete.default_player_title"),
+          Messages.get("players.delete.default_player_text", selection.getName()),
+          Messages.get("players.delete.default_player_help"));
+      return;
+    }
+
+    boolean maniaLinked = isManiaLinked(selection);
+    boolean wovpLinked = !StringUtils.isEmpty(selection.getWovpApiKey());
+    if (maniaLinked || wovpLinked) {
+      if (!confirmLinkedPlayerDeletion(selection, maniaLinked, wovpLinked)) {
+        return;
       }
     }
+    else {
+      Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_player", selection.getName()));
+      if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+        return;
+      }
+    }
+
+    // the online account goes first: if that fails, the player is kept, so the deletion can be retried
+    if (maniaLinked && !deleteManiaAccount(selection)) {
+      return;
+    }
+
+    client.getPlayerService().deletePlayer(selection);
+    tableView.getSelectionModel().clearSelection();
+    onReload();
+  }
+
+  /**
+   * A stored account uuid alone does not make a player linked: the account may have been deleted on VPin Mania
+   * (the table and the Mania preferences show such a player as not linked). If VPin Mania can not be reached, the
+   * player is treated as linked, so the deletion is confirmed and the account deletion is attempted.
+   */
+  private boolean isManiaLinked(PlayerRepresentation player) {
+    String uuid = player.getManiaAccountUuid();
+    if (!Features.MANIA_ENABLED || StringUtils.isEmpty(uuid)) {
+      return false;
+    }
+    try {
+      boolean linked = PlayerSaveProgressModel.findManiaAccount(uuid) != null;
+      if (!linked) {
+        LOG.info("VPin Mania account {} of {} does not exist anymore, the player is not linked.", uuid, player.getName());
+      }
+      return linked;
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to load VPin Mania account {} of {}: {}", uuid, player.getName(), e.getMessage());
+      return true;
+    }
+  }
+
+  /**
+   * Deletes the VPin Mania account of the player, together with its highscores and achievements.
+   *
+   * @return true if the account was deleted or does not exist anymore
+   */
+  private boolean deleteManiaAccount(PlayerRepresentation player) {
+    String uuid = player.getManiaAccountUuid();
+    try {
+      Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
+      if (cabinet == null) {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("players.delete.mania_failed"),
+            Messages.get("players.player_edit.mania_no_cabinet"));
+        return false;
+      }
+
+      Account account = PlayerSaveProgressModel.findManiaAccount(uuid);
+      if (account == null) {
+        LOG.info("VPin Mania account {} of {} does not exist anymore.", uuid, player.getName());
+        return true;
+      }
+      if (!maniaClient.getAccountClient().deleteAccount(cabinet.getId(), account.getId())) {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("players.delete.mania_failed"),
+            Messages.get("players.delete.mania_failed_help"));
+        return false;
+      }
+      LOG.info("Deleted VPin Mania account {} of {}", uuid, player.getName());
+      return true;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to delete VPin Mania account {} of {}: {}", uuid, player.getName(), e.getMessage(), e);
+      WidgetFactory.showAlert(Studio.stage, Messages.get("players.delete.mania_failed"), e.getMessage(),
+          Messages.get("players.delete.mania_failed_help"));
+      return false;
+    }
+  }
+
+  /**
+   * A player that is linked to online accounts must be confirmed by entering the player's initials.
+   */
+  private boolean confirmLinkedPlayerDeletion(PlayerRepresentation player, boolean maniaLinked, boolean wovpLinked) {
+    String expected = StringUtils.isEmpty(player.getInitials()) ? player.getName() : player.getInitials();
+    List<String> links = new ArrayList<>();
+    if (maniaLinked) {
+      links.add(Messages.get("players.delete.linked_mania"));
+    }
+    if (wovpLinked) {
+      links.add(Messages.get("players.delete.linked_wovp"));
+    }
+
+    String input = WidgetFactory.showInputDialog(Studio.stage, Messages.get("players.delete.title"),
+        Messages.get("msg.delete_player", player.getName()), String.join("\n", links),
+        Messages.get("players.delete.enter_initials", expected), "");
+    if (input == null) {
+      return false;
+    }
+    if (!input.trim().equalsIgnoreCase(expected.trim())) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("players.delete.initials_mismatch", input.trim(), expected));
+      return false;
+    }
+    return true;
   }
 
   public void setPlayersController(PlayersController playersController) {

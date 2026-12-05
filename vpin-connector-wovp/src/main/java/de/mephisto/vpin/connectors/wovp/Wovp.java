@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -116,6 +117,24 @@ public class Wovp {
 
   public static void clearCache() {
     players.clear();
+  }
+
+  /**
+   * Removes the cached players whose API key is not one of the given keys anymore.
+   */
+  public static void retainPlayers(@NonNull Collection<String> apiKeys) {
+    players.values().removeIf(player -> !apiKeys.contains(player.getApiKey()));
+  }
+
+  /**
+   * The cached player of the given API key, null if the key has not been validated (yet).
+   */
+  @Nullable
+  public static WovpPlayer getPlayerForApiKey(@Nullable String apiKey) {
+    if (apiKey == null) {
+      return null;
+    }
+    return players.values().stream().filter(player -> apiKey.equals(player.getApiKey())).findFirst().orElse(null);
   }
 
   /**

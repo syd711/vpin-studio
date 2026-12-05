@@ -4,6 +4,7 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
@@ -17,15 +18,18 @@
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="760.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.players.dialogs.PlayerDialogController">
+<BorderPane prefWidth="760.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.players.dialogs.PlayerDialogController">
    <top>
-      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
    <center>
+      <!-- the dialog is resizeable: the content scrolls when it is made smaller than the content -->
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
+         <content>
       <HBox spacing="14.0">
          <children>
             <!-- avatar: avatarStack is snapshotted on save, keep it a plain 200x200 stack -->
-            <VBox minWidth="254.0" prefWidth="254.0" spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
+            <VBox maxHeight="-Infinity" minWidth="254.0" prefWidth="254.0" spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
                <children>
                   <HBox alignment="CENTER_LEFT" spacing="10.0">
                      <children>
@@ -167,6 +171,56 @@
                      </padding>
                   </VBox>
 
+                  <!-- world of virtual pinball, shown if the WOVP competitions are enabled -->
+                  <VBox fx:id="wovpGroup" spacing="4.0" styleClass="sm-tile, sm-tile-bordered">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                           <children>
+                              <FontIcon iconLiteral="mdi2t-trophy-outline" iconSize="18" styleClass="c-icon-muted" />
+                              <Label styleClass="sm-title" text="%pref.wovp.world_of_virtual_pinball" />
+                           </children>
+                           <VBox.margin>
+                              <Insets bottom="6.0" />
+                           </VBox.margin>
+                        </HBox>
+                        <GridPane hgap="8.0" vgap="8.0">
+                           <columnConstraints>
+                              <ColumnConstraints minWidth="150.0" prefWidth="150.0" />
+                              <ColumnConstraints hgrow="ALWAYS" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints />
+                              <RowConstraints />
+                           </rowConstraints>
+                           <children>
+                              <Label styleClass="sm-text" text="%pref.wovp.api_key" />
+                              <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="1">
+                                 <children>
+                                    <TextField fx:id="wovpApiKeyField" maxWidth="1.7976931348623157E308" promptText="%pref.wovp.enter_the_api_key_here" HBox.hgrow="ALWAYS" />
+                                    <Button fx:id="wovpTestBtn" mnemonicParsing="false" onAction="#onWovpTest" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="bi-shield-check" iconSize="16" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%pref.wovp.test_api_key" />
+                                       </tooltip>
+                                    </Button>
+                                 </children>
+                              </HBox>
+                              <Label fx:id="wovpAccountLabel" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                           </children>
+                        </GridPane>
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%players.player_edit.wovp_hint" wrapText="true">
+                           <VBox.margin>
+                              <Insets top="4.0" />
+                           </VBox.margin>
+                        </Label>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+
                   <!-- vpin mania -->
                   <VBox fx:id="tournamentGroup" spacing="4.0" styleClass="sm-tile, sm-tile-bordered">
                      <children>
@@ -227,6 +281,8 @@
             <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
          </padding>
       </HBox>
+         </content>
+      </ScrollPane>
    </center>
    <bottom>
       <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer">

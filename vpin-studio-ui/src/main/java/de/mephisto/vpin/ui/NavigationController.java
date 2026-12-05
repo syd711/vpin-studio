@@ -25,6 +25,9 @@ import de.mephisto.vpin.ui.players.PlayersController;
 import de.mephisto.vpin.ui.recorder.RecorderController;
 import de.mephisto.vpin.ui.tables.TablesController;
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.event.EventHandler;
+import javafx.event.EventTarget;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
@@ -35,10 +38,13 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 import org.apache.commons.lang3.StringUtils;
@@ -153,8 +159,33 @@ public class NavigationController implements Initializable, StudioEventListener,
 
   private NavigationView highscoreCardsNavigationView;
 
+  /**
+   * Below this window width the navigation is always collapsed, expanding it shows it as overlay above the content.
+   */
+  private static final double OVERLAY_THRESHOLD = 1280;
+  private static final String OVERLAY_CLASS = "nav-sidebar-overlay";
+
+  private static NavigationController instance;
+
   private boolean collapsed = false;
+  /** the collapsed state chosen by the user, applies to wide windows only */
+  private boolean userCollapsed = false;
+  private boolean narrow = false;
+  private boolean overlayOpen = false;
   private int updateCount = 0;
+
+  private final EventHandler<MouseEvent> outsideClickFilter = e -> {
+    if (overlayOpen && !isInSidebar(e.getTarget())) {
+      closeOverlay();
+    }
+  };
+
+  private final EventHandler<KeyEvent> escapeFilter = e -> {
+    if (overlayOpen && e.getCode() == KeyCode.ESCAPE) {
+      closeOverlay();
+      e.consume();
+    }
+  };
 
   // Add a public no-args constructor
   public NavigationController() {
@@ -264,8 +295,91 @@ public class NavigationController implements Initializable, StudioEventListener,
 
   @FXML
   private void onCollapseClick() {
-    setCollapsed(!collapsed);
-    LocalUISettings.saveProperty(COLLAPSED_KEY, String.valueOf(collapsed));
+    if (narrow) {
+      overlayOpen = !overlayOpen;
+    }
+    else {
+      userCollapsed = !userCollapsed;
+      LocalUISettings.saveProperty(COLLAPSED_KEY, String.valueOf(userCollapsed));
+    }
+    applyLayout();
+  }
+
+  private void closeOverlay() {
+    if (overlayOpen) {
+      overlayOpen = false;
+      applyLayout();
+    }
+  }
+
+  /**
+   * Wide windows use the collapsed state of the user, narrow windows are always collapsed and
+   * show the expanded navigation as overlay above the content.
+   */
+  private void applyLayout() {
+    Region navRoot = (Region) sidebar.getParent();
+    if (overlayOpen) {
+      // keep the space of the collapsed navigation, the expanded sidebar overflows into the content
+      double width = navRoot.getWidth();
+      navRoot.setMinWidth(width);
+      navRoot.setPrefWidth(width);
+      navRoot.setMaxWidth(width);
+    }
+    else {
+      navRoot.setMinWidth(Region.USE_COMPUTED_SIZE);
+      navRoot.setPrefWidth(Region.USE_COMPUTED_SIZE);
+      navRoot.setMaxWidth(Region.USE_COMPUTED_SIZE);
+    }
+
+    // draw above the content, toFront() must not be used: it reorders the children and the parent BorderPane drops its left node
+    navRoot.setViewOrder(overlayOpen ? -1 : 0);
+
+    sidebar.getStyleClass().remove(OVERLAY_CLASS);
+    if (overlayOpen) {
+      sidebar.getStyleClass().add(OVERLAY_CLASS);
+    }
+
+    setCollapsed(narrow ? !overlayOpen : userCollapsed);
+  }
+
+  private void onWindowWidthChanged(double width) {
+    if (width <= 0) {
+      return;
+    }
+    boolean isNarrow = width < OVERLAY_THRESHOLD;
+    if (isNarrow != narrow) {
+      narrow = isNarrow;
+      overlayOpen = false;
+      applyLayout();
+    }
+  }
+
+  private boolean isInSidebar(EventTarget target) {
+    Node node = target instanceof Node ? (Node) target : null;
+    while (node != null) {
+      if (node == sidebar) {
+        return true;
+      }
+      node = node.getParent();
+    }
+    return false;
+  }
+
+  private void installSceneListeners() {
+    ChangeListener<Number> widthListener = (obs, o, n) -> onWindowWidthChanged(n.doubleValue());
+    sidebar.sceneProperty().addListener((obs, oldScene, newScene) -> {
+      if (oldScene != null) {
+        oldScene.widthProperty().removeListener(widthListener);
+        oldScene.removeEventFilter(MouseEvent.MOUSE_PRESSED, outsideClickFilter);
+        oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, escapeFilter);
+      }
+      if (newScene != null) {
+        newScene.widthProperty().addListener(widthListener);
+        newScene.addEventFilter(MouseEvent.MOUSE_PRESSED, outsideClickFilter);
+        newScene.addEventFilter(KeyEvent.KEY_PRESSED, escapeFilter);
+        onWindowWidthChanged(newScene.getWidth());
+      }
+    });
   }
 
   /**
@@ -354,6 +468,9 @@ public class NavigationController implements Initializable, StudioEventListener,
   }
 
   public static void navigateTo(NavigationItem item, NavigationOptions options) {
+    if (instance != null) {
+      instance.closeOverlay();
+    }
     NavigationView navigationView = navigationItemMap.get(item);
     NavigationView contentView = getContentView(navigationView);
     if (activeNavigation != null) {
@@ -600,7 +717,10 @@ public class NavigationController implements Initializable, StudioEventListener,
     navigationItemMap.put(NavigationItem.DofTester, new NavigationView(NavigationItem.DofTester, DOFTesterController.class, dofTesterBtn, "tab-dof-tester.fxml"));
     navigationItemMap.put(NavigationItem.Updates, new NavigationView(NavigationItem.Updates, ComponentsController.class, updatesBtn, "scene-components.fxml"));
 
-    setCollapsed(LocalUISettings.getBoolean(COLLAPSED_KEY));
+    instance = this;
+    userCollapsed = LocalUISettings.getBoolean(COLLAPSED_KEY);
+    setCollapsed(userCollapsed);
+    installSceneListeners();
     loadUpdateCount();
   }
 }

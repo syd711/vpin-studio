@@ -88,10 +88,20 @@ public class WovpStatus {
   }
 
   /**
-   * The validation result of the API key in the given settings slot (1-5). The key itself is not exposed.
+   * The validation result of an API key, which belongs to a VPin Studio player or, not assigned to a player yet, to a
+   * slot (1-5) of the WOVP settings. The key itself is not exposed.
    */
   public static class WovpApiKeyStatus {
+    /**
+     * The slot of a key from the WOVP settings that is not assigned to a player, 0 for a key of a player.
+     */
     private int index;
+    private Long studioPlayerId;
+    private String studioPlayerName;
+    /**
+     * Only keys from the WOVP settings can be disabled.
+     */
+    private boolean disabled;
     private boolean valid;
     private String playerName;
     private String playerId;
@@ -104,6 +114,30 @@ public class WovpStatus {
 
     public void setIndex(int index) {
       this.index = index;
+    }
+
+    public Long getStudioPlayerId() {
+      return studioPlayerId;
+    }
+
+    public void setStudioPlayerId(Long studioPlayerId) {
+      this.studioPlayerId = studioPlayerId;
+    }
+
+    public String getStudioPlayerName() {
+      return studioPlayerName;
+    }
+
+    public void setStudioPlayerName(String studioPlayerName) {
+      this.studioPlayerName = studioPlayerName;
+    }
+
+    public boolean isDisabled() {
+      return disabled;
+    }
+
+    public void setDisabled(boolean disabled) {
+      this.disabled = disabled;
     }
 
     public boolean isValid() {

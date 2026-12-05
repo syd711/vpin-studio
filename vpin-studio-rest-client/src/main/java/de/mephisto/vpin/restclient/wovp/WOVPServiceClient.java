@@ -57,6 +57,14 @@ public class WOVPServiceClient extends VPinStudioClientService {
     return result;
   }
 
+  /**
+   * Assigns the API key of a slot (1-5) of the WOVP settings, a key of an older version, to a VPin Studio player.
+   */
+  public boolean assignApiKey(int index, long playerId) {
+    invalidateApiKeyPlayers();
+    return getRestClient().post(API + "wovp/apikeys/" + index + "/assign/" + playerId, new HashMap<>(), Boolean.class);
+  }
+
   public void invalidateApiKeyPlayers() {
     apiKeyPlayers = null;
   }

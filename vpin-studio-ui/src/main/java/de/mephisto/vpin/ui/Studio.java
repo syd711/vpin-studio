@@ -488,7 +488,7 @@ public class Studio extends Application {
               stage.getIcons().add(new Image(Objects.requireNonNull(Studio.class.getResourceAsStream("logo-128.png"))));
             }
             stage.setScene(scene);
-            stage.setMinWidth(1280);
+            stage.setMinWidth(1100); // below NavigationController.OVERLAY_THRESHOLD, the navigation collapses there
             stage.setMinHeight(700);
             stage.setResizable(true);
             stage.initStyle(StageStyle.TRANSPARENT);

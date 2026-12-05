@@ -9,7 +9,11 @@ import de.mephisto.vpin.connectors.mania.model.Cabinet;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.iscored.IScoredSettings;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.restclient.players.PlayerRepresentation;
+import de.mephisto.vpin.restclient.wovp.WOVPSettings;
+import de.mephisto.vpin.restclient.wovp.WovpStatus;
+import de.mephisto.vpin.ui.preferences.WovpAccountUI;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.ui.util.StudioFileChooser;
@@ -91,6 +95,18 @@ public class PlayerDialogController implements Initializable, DialogController {
   @FXML
   private Node iScoredBox;
 
+  @FXML
+  private VBox wovpGroup;
+
+  @FXML
+  private TextField wovpApiKeyField;
+
+  @FXML
+  private Button wovpTestBtn;
+
+  @FXML
+  private Label wovpAccountLabel;
+
   /**
    * The working copy that is edited, the player passed by the caller stays untouched until it has been saved.
    */
@@ -171,6 +187,36 @@ public class PlayerDialogController implements Initializable, DialogController {
       this.result = saved;
       stage.close();
     }
+  }
+
+  @FXML
+  private void onWovpTest() {
+    String key = StringUtils.trimToNull(wovpApiKeyField.getText());
+    if (key == null) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> client.getWovpService().test(key))
+        .thenAcceptLater(response -> WovpAccountUI.showValidation(wovpAccountLabel, response))
+        .onErrorLater(e -> LOG.error("Failed to test the WOVP API key: {}", e.getMessage(), e));
+  }
+
+  /**
+   * Shows the WOVP account of the player's saved key, as known by the server.
+   */
+  private void showWovpAccount() {
+    long playerId = this.player.getId();
+    String savedKey = this.player.getWovpApiKey();
+    JFXFuture.supplyAsync(() -> client.getWovpService().getApiKeyPlayers())
+        .thenAcceptLater(statuses -> {
+          //the key may have been edited in the meantime
+          if (!StringUtils.equals(StringUtils.trimToNull(wovpApiKeyField.getText()), StringUtils.trimToNull(savedKey))) {
+            return;
+          }
+          WovpStatus.WovpApiKeyStatus status = statuses.stream()
+              .filter(s -> s.getStudioPlayerId() != null && s.getStudioPlayerId() == playerId).findFirst().orElse(null);
+          WovpAccountUI.showStatus(wovpAccountLabel, status);
+        })
+        .onErrorLater(e -> LOG.error("Failed to read the WOVP accounts: {}", e.getMessage(), e));
   }
 
   @FXML
@@ -335,6 +381,10 @@ public class PlayerDialogController implements Initializable, DialogController {
       iScoredNameField.setText(this.player.getCompetitionName());
       adminRoleCheckbox.setSelected(this.player.isAdministrative());
       achievementsCheckbox.setSelected(this.player.isAchievementsEnabled());
+      wovpApiKeyField.setText(this.player.getWovpApiKey());
+      if (wovpGroup.isVisible() && !StringUtils.isBlank(this.player.getWovpApiKey())) {
+        showWovpAccount();
+      }
 
       showPlayerAvatar();
       loadManiaAccount();
@@ -353,6 +403,12 @@ public class PlayerDialogController implements Initializable, DialogController {
     tournamentGroup.managedProperty().bindBidirectional(tournamentGroup.visibleProperty());
     tournamentGroup.setVisible(Features.MANIA_ENABLED);
     iScoredBox.managedProperty().bindBidirectional(iScoredBox.visibleProperty());
+
+    wovpGroup.managedProperty().bindBidirectional(wovpGroup.visibleProperty());
+    WOVPSettings wovpSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
+    wovpGroup.setVisible(wovpSettings.isEnabled());
+    wovpAccountLabel.setMinWidth(0);
+    wovpAccountLabel.setMaxWidth(260);
 
     IScoredSettings iScoredSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.ISCORED_SETTINGS, IScoredSettings.class);
     iScoredBox.setVisible(iScoredSettings.isEnabled() && Features.ISCORED_ENABLED);
@@ -382,6 +438,11 @@ public class PlayerDialogController implements Initializable, DialogController {
     });
 
     iScoredNameField.textProperty().addListener((observableValue, s, t1) -> player.setCompetitionName(t1));
+    wovpApiKeyField.textProperty().addListener((observableValue, s, t1) -> {
+      player.setWovpApiKey(StringUtils.trimToNull(t1));
+      WovpAccountUI.clear(wovpAccountLabel);
+    });
+    wovpTestBtn.disableProperty().bind(wovpApiKeyField.textProperty().isEmpty());
     adminRoleCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> player.setAdministrative(newValue));
     achievementsCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> player.setAchievementsEnabled(newValue));
     vpinManiaPlayerCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {

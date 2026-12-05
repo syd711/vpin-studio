@@ -4,6 +4,10 @@ public class ScoreSubmit {
   private long latestScore;
   private String playerName;
   private String playerId;
+  /**
+   * The VPin Studio player whose API key is used, null for a key that is not assigned to a player.
+   */
+  private Long studioPlayerId;
   private String message;
   private String errorMessage;
   private boolean simulate;
@@ -26,6 +30,14 @@ public class ScoreSubmit {
 
   public void setSimulate(boolean simulate) {
     this.simulate = simulate;
+  }
+
+  public Long getStudioPlayerId() {
+    return studioPlayerId;
+  }
+
+  public void setStudioPlayerId(Long studioPlayerId) {
+    this.studioPlayerId = studioPlayerId;
   }
 
   public String getPlayerId() {

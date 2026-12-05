@@ -205,6 +205,16 @@ public class PlayerServiceTest {
   }
 
   @Test
+  void delete_rejectsDefaultPlayer() {
+    when(playerRepository.findById(7L)).thenReturn(Optional.of(player(7L, "Admin", "ADM", true)));
+
+    assertThrows(IllegalStateException.class, () -> playerService.delete(7L));
+
+    verify(playerRepository, never()).deleteById(anyLong());
+    verify(assetRepository, never()).delete(any());
+  }
+
+  @Test
   void delete_doesNothing_whenPlayerNotFound() {
     when(playerRepository.findById(99L)).thenReturn(Optional.empty());
 

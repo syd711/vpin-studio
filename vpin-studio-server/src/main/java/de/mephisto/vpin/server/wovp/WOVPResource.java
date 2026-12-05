@@ -53,6 +53,14 @@ public class WOVPResource {
     return wovpService.getApiKeyPlayers();
   }
 
+  /**
+   * Assigns the API key of a slot of the WOVP settings (keys of older versions) to a VPin Studio player.
+   */
+  @PostMapping("/apikeys/{index}/assign/{playerId}")
+  public boolean assignApiKey(@PathVariable("index") int index, @PathVariable("playerId") long playerId) throws Exception {
+    return wovpService.assignApiKey(index, playerId);
+  }
+
   @GetMapping("/clearCache")
   public boolean clearCache() {
     return wovpService.clearCache();

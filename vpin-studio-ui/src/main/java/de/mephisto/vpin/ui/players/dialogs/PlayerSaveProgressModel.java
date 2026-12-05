@@ -219,7 +219,7 @@ public class PlayerSaveProgressModel extends ProgressModel<PlayerRepresentation>
    * @return the account or null if it does not exist (anymore)
    */
   @Nullable
-  static Account findManiaAccount(@NonNull String uuid) {
+  public static Account findManiaAccount(@NonNull String uuid) {
     return maniaClient.getAccountClient().searchAccounts(uuid).stream()
         .filter(a -> uuid.equals(a.getUuid()))
         .findFirst().orElse(null);

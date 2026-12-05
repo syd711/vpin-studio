@@ -70,6 +70,11 @@ please report any issues.
   ScreenRes writer. The Backglass Manager opens faster.
 - **Competitions**: Highscore resets of WOVP and VPin Mania competitions are applied only once. The WOVP telemetry log
   of patched tables is sent along with submitted scores.
+- **WOVP accounts**: The WOVP API keys belong to the VPin Studio players now: enter them in "Preferences → World of
+  Virtual Pinball" or in the player dialog. The pause menu shows the player names and submits with the selected player's
+  key, the preferences show the WOVP account of each key. A single existing key is assigned to the default player,
+  several keys to the players whose names match the WOVP accounts; keys that cannot be matched are listed in the
+  preferences to be assigned manually.
 - **Discord**: Fixed the ignored "Bot commands enabled" toggle and allow list, case-sensitive `/hs` and `/find`,
   dropped long replies and duplicate highscore posts. Changing the bot token keeps the server and channels.
 - **DMD**: Fixed a lost or overwritten DmdDevice.ini (comments are kept now), empty DMD positions after restoring or copying

@@ -8,6 +8,30 @@ public class WovpPlayer {
   private String id;
   private String name;
   private String apiKey;
+  /**
+   * The VPin Studio player the API key belongs to, null if the key is not assigned to a player.
+   */
+  private Long studioPlayerId;
+  /**
+   * The name of the WOVP account, {@link #name} is the name of the VPin Studio player if the key is assigned to one.
+   */
+  private String accountName;
+
+  public Long getStudioPlayerId() {
+    return studioPlayerId;
+  }
+
+  public void setStudioPlayerId(Long studioPlayerId) {
+    this.studioPlayerId = studioPlayerId;
+  }
+
+  public String getAccountName() {
+    return accountName;
+  }
+
+  public void setAccountName(String accountName) {
+    this.accountName = accountName;
+  }
 
   @JsonIgnore
   public String getApiKey() {
@@ -38,12 +62,12 @@ public class WovpPlayer {
   public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
     WovpPlayer that = (WovpPlayer) o;
-    return Objects.equals(id, that.id) && Objects.equals(name, that.name);
+    return Objects.equals(id, that.id) && Objects.equals(name, that.name) && Objects.equals(studioPlayerId, that.studioPlayerId);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(id, name);
+    return Objects.hash(id, name, studioPlayerId);
   }
 
   @Override

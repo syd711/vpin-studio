@@ -171,6 +171,7 @@ public class PlayerService {
     model.setInitials(normalizeInitials(player.getInitials()));
     model.setAdministrative(player.isAdministrative());
     model.setAchievementsEnabled(player.isAchievementsEnabled());
+    model.setWovpApiKey(StringUtils.trimToNull(player.getWovpApiKey()));
     model.setManiaAccountUuid(player.getManiaAccountUuid());
 
     Player updated = playerRepository.saveAndFlush(model);
@@ -200,10 +201,18 @@ public class PlayerService {
     return trimmed != null ? trimmed.toUpperCase(Locale.ROOT) : null;
   }
 
+  /**
+   * Deletes the player with the given id.
+   *
+   * @throws IllegalStateException if the player is the default player of the cabinet, which can't be deleted
+   */
   public void delete(long id) {
     Optional<Player> byId = playerRepository.findById(id);
     if (byId.isPresent()) {
       Player player = byId.get();
+      if (player.isAdministrative()) {
+        throw new IllegalStateException("\"" + player.getName() + "\" is the default player and can't be deleted.");
+      }
       Asset avatar = player.getAvatar();
 
       playerRepository.deleteById(id);

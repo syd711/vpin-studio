@@ -25,7 +25,10 @@ public class PlayersServiceClient extends VPinStudioClientService {
 
   public PlayerRepresentation savePlayer(PlayerRepresentation p) throws Exception {
     try {
-      return getRestClient().post(API + "players/save", p, PlayerRepresentation.class);
+      PlayerRepresentation saved = getRestClient().post(API + "players/save", p, PlayerRepresentation.class);
+      //the WOVP API key is stored on the player, the server has validated a new key already
+      client.getWovpService().invalidateApiKeyPlayers();
+      return saved;
     } catch (Exception e) {
       LOG.error("Failed to save player: " + e.getMessage(), e);
       throw e;
@@ -35,6 +38,7 @@ public class PlayersServiceClient extends VPinStudioClientService {
   public void deletePlayer(PlayerRepresentation p) {
     try {
       getRestClient().delete(API + "players/" + p.getId());
+      client.getWovpService().invalidateApiKeyPlayers();
     } catch (Exception e) {
       LOG.error("Failed to delete player: " + e.getMessage(), e);
     }

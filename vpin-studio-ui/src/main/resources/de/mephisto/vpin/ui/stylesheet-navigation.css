@@ -176,6 +176,11 @@
     -fx-padding: 0 8 10 8;
 }
 
+/* expanded over the content on narrow windows (NavigationController.OVERLAY_THRESHOLD) */
+.nav-sidebar-overlay {
+    -fx-effect: dropshadow(gaussian, -c-shadow, 16, 0.2, 0, 4);
+}
+
 .nav-header {
     -fx-padding: 16 6 16 6;
     -fx-border-color: transparent transparent -c-selected transparent;

@@ -16,7 +16,7 @@
       <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
    </padding>
    <center>
-      <VBox fx:id="sidebar" styleClass="nav-sidebar" BorderPane.alignment="CENTER">
+      <VBox fx:id="sidebar" styleClass="nav-sidebar" BorderPane.alignment="TOP_LEFT">
          <children>
             <HBox fx:id="headerBox" alignment="CENTER_LEFT" spacing="12.0" styleClass="nav-header">
                <children>

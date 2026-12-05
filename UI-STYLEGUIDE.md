@@ -391,7 +391,9 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   persisted in `LocalUISettings`), header with 40px round avatar + `sm-title` + `sm-small` system name,
   12px bold `#9A9A9A` section captions, items = 18px icon (`#BDBDBD`) + 14px `-c-nav-text` (`#C4C4C4`) label, `#333333` hover, selected =
   `#3D2B17` fill with orange icon and bold label; count badge in warn colors; the item list scrolls on small window
-  heights, Collapse is pinned at the bottom (the preferences are opened from the toolbar).
+  heights, Collapse is pinned at the bottom (the preferences are opened from the toolbar). Windows narrower than
+  1280px always show it collapsed; Expand then opens it as overlay above the content (`nav-sidebar-overlay` shadow),
+  closed again by a selection, a click outside or Esc (the persisted state only applies to wide windows).
   The preference navigations (`scene-preferences.fxml`, `mania/scene-mania-preferences.fxml`) use the same colors and
   are built in Java by `preferences/PreferencesNavigation` (sections and entries are defined in the controller, an entry
   is identified by the fxml of its page; never add buttons to the fxml): 280px borderless `pref-nav-panel` with a

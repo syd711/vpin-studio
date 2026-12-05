@@ -64,7 +64,12 @@ public class CompetitionResource {
 
   @PostMapping("/weekly/submit")
   public ScoreSubmit submitScore(@RequestBody ScoreSubmit scoreSubmit) {
-    WovpPlayer player = wovpService.getPlayer(scoreSubmit.getPlayerId());
+    //the key is resolved by the server: the key of the VPin Studio player, otherwise the one of the WOVP account
+    WovpPlayer player = new WovpPlayer();
+    player.setId(scoreSubmit.getPlayerId());
+    player.setStudioPlayerId(scoreSubmit.getStudioPlayerId());
+    WovpPlayer account = wovpService.getPlayer(scoreSubmit.getPlayerId());
+    player.setName(account != null ? account.getName() : null);
     return wovpService.submitScore(player, scoreSubmit.getMessage(), scoreSubmit.isSimulate(), scoreSubmit.getGameId());
   }
 

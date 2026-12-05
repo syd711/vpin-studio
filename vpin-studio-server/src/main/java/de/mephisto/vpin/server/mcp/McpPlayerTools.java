@@ -231,6 +231,7 @@ public class McpPlayerTools implements McpToolProvider {
     m.put("administrator", p.isAdministrative());
     m.put("achievementsEnabled", p.isAchievementsEnabled());
     m.put("maniaAccountLinked", StringUtils.isNotEmpty(p.getManiaAccountUuid()));
+    m.put("wovpApiKeySet", StringUtils.isNotBlank(p.getWovpApiKey()));
     return m;
   }
 }

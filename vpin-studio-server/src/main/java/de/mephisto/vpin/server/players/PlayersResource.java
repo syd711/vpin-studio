@@ -74,7 +74,12 @@ public class PlayersResource {
 
   @DeleteMapping("/{id}")
   public void deletePlayer(@PathVariable("id") int id) {
-    playerService.delete(id);
+    try {
+      playerService.delete(id);
+    }
+    catch (IllegalStateException e) {
+      throw new ResponseStatusException(CONFLICT, e.getMessage());
+    }
   }
 
   @GetMapping("/ranked")

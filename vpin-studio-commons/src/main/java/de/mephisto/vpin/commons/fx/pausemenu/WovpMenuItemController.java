@@ -160,17 +160,24 @@ public class WovpMenuItemController implements Initializable {
     });
 
 
-    JFXFuture.supplyAsync(() -> {
-      if (players == null) {
-        players = client.getWovpService().getPlayers();
+    //read on every pause: the players and their API keys may have changed, the server answers from its cache
+    JFXFuture.supplyAsync(() -> client.getWovpService().getPlayers()).thenAcceptLater(players -> {
+      WovpMenuItemController.players = players;
+      if (players.isEmpty()) {
+        loadingIndicator.setVisible(false);
+        errorContainer.setVisible(true);
+        errorMsg.setText(Messages.get("pausemenu.wovp_menu_item.no_players"));
+        submitBtn.setVisible(false);
+        playerSelectorBox.setVisible(false);
+        return;
       }
-      return players;
-    }).thenAcceptLater(players -> {
-      if (this.wovpPlayer == null) {
-        this.wovpPlayer = players.getFirst();
-      }
+      //keep the selected player if it is still there
+      int index = this.wovpPlayer != null ? players.indexOf(this.wovpPlayer) : -1;
+      playerSelectionIndex = Math.max(index, 0);
+      this.wovpPlayer = players.get(playerSelectionIndex);
+      leftBtn.setVisible(playerSelectionIndex > 0);
       this.playerSelectorBox.setVisible(players.size() > 1);
-      this.rightBtn.setVisible(players.size() > 1);
+      this.rightBtn.setVisible(playerSelectionIndex + 1 < players.size());
 
       if (this.playerSelectorBox.isVisible()) {
         activate(this.playerBtn, this.submitBtn);

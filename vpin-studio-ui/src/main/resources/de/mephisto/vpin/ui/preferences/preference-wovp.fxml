@@ -6,16 +6,12 @@
 <?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
-<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.preferences.WOVPPreferencesController">
    <center>
@@ -48,205 +44,39 @@
                   <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
                         <Label styleClass="preference-subtitle" text="%pref.dof.account_settings" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.wovp.accounts_description" wrapText="true" />
                         <Label styleClass="preference-description" text="%pref.wovp.you_find_the_api_key_in_the_account" wrapText="true" />
                         <Hyperlink styleClass="sm-link" onAction="#onLink" text="%pref.wovp.https_worldofvirtualpinball_com_en_challenge_settings_tab_ge">
                            <VBox.margin>
                               <Insets left="-5.0" />
-                           </VBox.margin></Hyperlink>
-                        <Label styleClass="preference-description" text="%pref.wovp.multiple_accounts_are_supported_and_you_can_select" wrapText="true">
+                           </VBox.margin>
+                        </Hyperlink>
+                        <!-- one row per VPin Studio player, built by the controller -->
+                        <VBox fx:id="playersBox" styleClass="sm-inset">
+                           <VBox.margin>
+                              <Insets top="10.0" />
+                           </VBox.margin>
+                        </VBox>
+                        <!-- keys of older versions that are not assigned to a player yet -->
+                        <VBox fx:id="unassignedBox" spacing="6.0">
+                           <children>
+                              <Label styleClass="sm-caption" text="%pref.wovp.unassigned_keys" />
+                              <Label styleClass="sm-hint" text="%pref.wovp.unassigned_keys_description" wrapText="true" />
+                              <VBox fx:id="unassignedList" styleClass="sm-inset" />
+                           </children>
+                           <VBox.margin>
+                              <Insets top="10.0" />
+                           </VBox.margin>
+                        </VBox>
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                           <children>
+                              <Button fx:id="invalidateAllBtn" mnemonicParsing="false" onAction="#onClearCache" styleClass="sm-button" text="%competitions.competitions_discord.clear_cache" />
+                              <Label styleClass="sm-hint" text="%pref.wovp.clear_cache_hint" wrapText="true" />
+                           </children>
                            <VBox.margin>
                               <Insets top="6.0" />
                            </VBox.margin>
-                        </Label>
-                        <GridPane hgap="3.0" vgap="3.0">
-                          <columnConstraints>
-                            <ColumnConstraints hgrow="NEVER" minWidth="140.0" />
-                            <ColumnConstraints hgrow="ALWAYS" minWidth="160.0" />
-                              <ColumnConstraints hgrow="NEVER" />
-                              <ColumnConstraints hgrow="NEVER" />
-                              <ColumnConstraints hgrow="NEVER" maxWidth="200.0" minWidth="200.0" prefWidth="200.0" />
-                          </columnConstraints>
-                          <rowConstraints>
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                            <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                              <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                          </rowConstraints>
-                           <children>
-                              <TextField fx:id="apiKeyText1" prefHeight="30.0" prefWidth="233.0" promptText="%pref.wovp.enter_the_api_key_here" GridPane.columnIndex="1" />
-                              <Label styleClass="sm-text" text="%pref.wovp.api_key_player_1" wrapText="true" />
-                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="2">
-                                 <children>
-                                    <Button fx:id="testBtn1" mnemonicParsing="false" onAction="#onApiKeyTest" text="%pref.wovp.test_api_key" styleClass="sm-button" />
-                                    <CheckBox fx:id="enabledCheckbox1" mnemonicParsing="false" styleClass="sm-text" text="%pref.webhook_set.enabled" />
-                                 </children>
-                              </HBox>
-                              <Label styleClass="sm-text" text="%pref.wovp.api_key_player_2" wrapText="true" GridPane.rowIndex="1" />
-                              <Label styleClass="sm-text" text="%pref.wovp.api_key_player_3" wrapText="true" GridPane.rowIndex="2" />
-                              <Label styleClass="sm-text" text="%pref.wovp.api_key_player_4" wrapText="true" GridPane.rowIndex="3" />
-                              <Label styleClass="sm-text" text="%pref.wovp.api_key_player_5" wrapText="true" GridPane.rowIndex="4" />
-                              <TextField fx:id="apiKeyText2" prefHeight="30.0" prefWidth="233.0" promptText="%pref.wovp.enter_the_api_key_here" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                              <TextField fx:id="apiKeyText4" prefHeight="30.0" prefWidth="233.0" promptText="%pref.wovp.enter_the_api_key_here" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                              <TextField fx:id="apiKeyText3" prefHeight="30.0" prefWidth="233.0" promptText="%pref.wovp.enter_the_api_key_here" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                              <TextField fx:id="apiKeyText5" prefHeight="30.0" prefWidth="233.0" promptText="%pref.wovp.enter_the_api_key_here" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
-                                 <children>
-                                    <Button fx:id="testBtn2" mnemonicParsing="false" onAction="#onApiKeyTest" text="%pref.wovp.test_api_key" styleClass="sm-button" />
-                                    <CheckBox fx:id="enabledCheckbox2" mnemonicParsing="false" styleClass="sm-text" text="%pref.webhook_set.enabled" />
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="2">
-                                 <children>
-                                    <Button fx:id="testBtn3" mnemonicParsing="false" onAction="#onApiKeyTest" text="%pref.wovp.test_api_key" styleClass="sm-button" />
-                                    <CheckBox fx:id="enabledCheckbox3" mnemonicParsing="false" styleClass="sm-text" text="%pref.webhook_set.enabled" />
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="3">
-                                 <children>
-                                    <Button fx:id="testBtn4" mnemonicParsing="false" onAction="#onApiKeyTest" text="%pref.wovp.test_api_key" styleClass="sm-button" />
-                                    <CheckBox fx:id="enabledCheckbox4" mnemonicParsing="false" styleClass="sm-text" text="%pref.webhook_set.enabled" />
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="4">
-                                 <children>
-                                    <Button fx:id="testBtn5" mnemonicParsing="false" onAction="#onApiKeyTest" text="%pref.wovp.test_api_key" styleClass="sm-button" />
-                                    <CheckBox fx:id="enabledCheckbox5" mnemonicParsing="false" styleClass="sm-text" text="%pref.webhook_set.enabled" />
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="0">
-                                 <children>
-                                    <Button fx:id="upBtn1" mnemonicParsing="false" onAction="#onMoveUp" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-up" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_up" />
-                                       </tooltip>
-                                    </Button>
-                                    <Button fx:id="downBtn1" mnemonicParsing="false" onAction="#onMoveDown" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-down" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_down" />
-                                       </tooltip>
-                                    </Button>
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="1">
-                                 <children>
-                                    <Button fx:id="upBtn2" mnemonicParsing="false" onAction="#onMoveUp" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-up" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_up" />
-                                       </tooltip>
-                                    </Button>
-                                    <Button fx:id="downBtn2" mnemonicParsing="false" onAction="#onMoveDown" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-down" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_down" />
-                                       </tooltip>
-                                    </Button>
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="2">
-                                 <children>
-                                    <Button fx:id="upBtn3" mnemonicParsing="false" onAction="#onMoveUp" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-up" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_up" />
-                                       </tooltip>
-                                    </Button>
-                                    <Button fx:id="downBtn3" mnemonicParsing="false" onAction="#onMoveDown" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-down" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_down" />
-                                       </tooltip>
-                                    </Button>
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="3">
-                                 <children>
-                                    <Button fx:id="upBtn4" mnemonicParsing="false" onAction="#onMoveUp" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-up" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_up" />
-                                       </tooltip>
-                                    </Button>
-                                    <Button fx:id="downBtn4" mnemonicParsing="false" onAction="#onMoveDown" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-down" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_down" />
-                                       </tooltip>
-                                    </Button>
-                                 </children>
-                              </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="4">
-                                 <children>
-                                    <Button fx:id="upBtn5" mnemonicParsing="false" onAction="#onMoveUp" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-up" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_up" />
-                                       </tooltip>
-                                    </Button>
-                                    <Button fx:id="downBtn5" mnemonicParsing="false" onAction="#onMoveDown" prefHeight="30.0" prefWidth="34.0" styleClass="sm-button, sm-button-icon">
-                                       <graphic>
-                                          <FontIcon styleClass="c-icon-white" iconLiteral="bi-arrow-down" iconSize="16" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%pref.wovp.move_api_key_down" />
-                                       </tooltip>
-                                    </Button>
-                                 </children>
-                              </HBox>
-                              <Label fx:id="playerLabel1" maxWidth="200.0" GridPane.columnIndex="4" GridPane.rowIndex="0">
-                                 <GridPane.margin>
-                                    <Insets left="6.0" />
-                                 </GridPane.margin>
-                              </Label>
-                              <Label fx:id="playerLabel2" maxWidth="200.0" GridPane.columnIndex="4" GridPane.rowIndex="1">
-                                 <GridPane.margin>
-                                    <Insets left="6.0" />
-                                 </GridPane.margin>
-                              </Label>
-                              <Label fx:id="playerLabel3" maxWidth="200.0" GridPane.columnIndex="4" GridPane.rowIndex="2">
-                                 <GridPane.margin>
-                                    <Insets left="6.0" />
-                                 </GridPane.margin>
-                              </Label>
-                              <Label fx:id="playerLabel4" maxWidth="200.0" GridPane.columnIndex="4" GridPane.rowIndex="3">
-                                 <GridPane.margin>
-                                    <Insets left="6.0" />
-                                 </GridPane.margin>
-                              </Label>
-                              <Label fx:id="playerLabel5" maxWidth="200.0" GridPane.columnIndex="4" GridPane.rowIndex="4">
-                                 <GridPane.margin>
-                                    <Insets left="6.0" />
-                                 </GridPane.margin>
-                              </Label>
-                              <Button fx:id="invalidateAllBtn" mnemonicParsing="false" onAction="#onClearCache" text="%competitions.competitions_discord.clear_cache" styleClass="sm-button" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                           </children>
-                           <VBox.margin>
-                              <Insets top="12.0" />
-                           </VBox.margin>
-                        </GridPane>
+                        </HBox>
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

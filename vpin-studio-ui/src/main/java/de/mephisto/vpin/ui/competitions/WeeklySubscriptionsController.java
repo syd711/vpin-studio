@@ -330,6 +330,16 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
   }
 
   /**
+   * The VPin Studio player of the key, or the slot of a key that is not assigned to a player.
+   */
+  private static String getKeyLabel(WovpStatus.WovpApiKeyStatus keyStatus) {
+    if (keyStatus.getStudioPlayerName() != null) {
+      return keyStatus.getStudioPlayerName();
+    }
+    return Messages.get("pref.wovp.unassigned_key", keyStatus.getIndex());
+  }
+
+  /**
    * Shows the API key and synchronization errors reported by the server, hides the error box if there are none.
    */
   private void showStatus(WovpStatus status) {
@@ -354,14 +364,14 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
         continue;
       }
       if (!StringUtils.isEmpty(keyStatus.getErrorMessage())) {
-        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_unreachable", keyStatus.getIndex(), keyStatus.getErrorMessage()));
+        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_unreachable", getKeyLabel(keyStatus), keyStatus.getErrorMessage()));
       }
       else if (keyStatus.getStatusCode() == 429) {
-        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_too_many_requests", keyStatus.getIndex()));
+        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_too_many_requests", getKeyLabel(keyStatus)));
       }
       else {
         keyRejected = true;
-        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_invalid", keyStatus.getIndex()));
+        errors.add(Messages.get("competitions.competitions_weekly.status.api_key_invalid", getKeyLabel(keyStatus)));
       }
     }
 

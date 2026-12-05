@@ -264,18 +264,51 @@ public class RecordingProgressDialogController implements Initializable, DialogC
         }).thenLater(() -> EventManager.getInstance().notifyTableChange(gameId, null));
       }
 
-      if (jobDescriptor.getError() != null) {
-        WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.recording_failed"), jobDescriptor.getError(), jobDescriptor.getErrorHint());
-      }
-      else if (cancelled) {
+      if (cancelled) {
         ProgressDialog.createProgressDialog(new CancelRecordingProgressModel());
-        WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.recording_cancelled"), Messages.get("dialog.the_recording_has_been_cancelled"), jobDescriptor.getErrorHint());
-      }
-      else {
-        WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.recording_finished"), Messages.get("recorder.recording_progress_dialog.recording_summary", recordingDataSummary.size(), jobDescriptor.getUserData()));
       }
 
+      // the summary is centered on the main window: an iconified window on Windows sits at -32000/-32000,
+      // so wait until the restore has finished, otherwise the modal summary opens off-screen and blocks the UI
+      whenMainStageRestored(() -> showSummary(cancelled));
     });
+  }
+
+  private void showSummary(boolean cancelled) {
+    Studio.stage.toFront();
+    if (jobDescriptor.getError() != null) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.recording_failed"), jobDescriptor.getError(), jobDescriptor.getErrorHint());
+    }
+    else if (cancelled) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.recording_cancelled"), Messages.get("dialog.the_recording_has_been_cancelled"), jobDescriptor.getErrorHint());
+    }
+    else {
+      WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.recording_finished"), Messages.get("recorder.recording_progress_dialog.recording_summary", recordingDataSummary.size(), jobDescriptor.getUserData()));
+    }
+  }
+
+  private static void whenMainStageRestored(Runnable action) {
+    JFXFuture.runAsync(() -> {
+      // max. 3 seconds, the restore usually takes a few hundred milliseconds
+      for (int i = 0; i < 30; i++) {
+        if (!Studio.stage.isIconified() && Studio.stage.getX() > -10000 && Studio.stage.getY() > -10000) {
+          break;
+        }
+        try {
+          Thread.sleep(100);
+        }
+        catch (InterruptedException e) {
+          return;
+        }
+      }
+      try {
+        // let the window manager finish the restore animation
+        Thread.sleep(200);
+      }
+      catch (InterruptedException e) {
+        //ignore
+      }
+    }).thenLater(action);
   }
 
   public void setData(Stage stage, GameEmulatorRepresentation emulator, RecorderController recorderController, RecordingDataSummary recordingDataSummary) {

@@ -128,7 +128,11 @@ public class Dialogs {
     FXMLLoader fxmlLoader = new FXMLLoader(PlayerDialogController.class.getResource("dialog-player-edit.fxml"));
     fxmlLoader.setResources(Messages.getBundle());
     Stage stage = WidgetFactory.createDialogStage("player-edit", fxmlLoader, Studio.stage, title);
+    //read before the resize helper is installed, it replaces the user data of the stage
     PlayerDialogController controller = (PlayerDialogController) stage.getUserData();
+    FXResizeHelper.install(stage, 30, 6);
+    stage.setMinWidth(640);
+    stage.setMinHeight(400);
     controller.setPlayer(selection, players);
     stage.showAndWait();
 

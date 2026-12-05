@@ -45,6 +45,7 @@ public class CompetitionsServiceClient extends VPinStudioClientService {
     submit.setGameId(gameId);
     submit.setMessage(message);
     submit.setPlayerId(player.getId());
+    submit.setStudioPlayerId(player.getStudioPlayerId());
     submit.setSimulate(simulate);
     ScoreSubmit result = getRestClient().post(API + "competitions/weekly/submit", submit, ScoreSubmit.class);
     if (result == null) {

@@ -1,5 +1,7 @@
 package de.mephisto.vpin.restclient.players;
 
+import de.mephisto.vpin.restclient.Secret;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import de.mephisto.vpin.connectors.mania.model.Account;
@@ -36,6 +38,12 @@ public class PlayerRepresentation {
 
   private boolean achievementsEnabled = true;
 
+  /**
+   * The API key of the player's "World of Virtual Pinball" account.
+   */
+  @Secret
+  private String wovpApiKey;
+
   //the uuid of the account on mania.net
   private String maniaAccountUuid;
 
@@ -67,6 +75,7 @@ public class PlayerRepresentation {
     copy.bot = bot;
     copy.administrative = administrative;
     copy.achievementsEnabled = achievementsEnabled;
+    copy.wovpApiKey = wovpApiKey;
     copy.maniaAccountUuid = maniaAccountUuid;
     return copy;
   }
@@ -85,6 +94,14 @@ public class PlayerRepresentation {
 
   public void setManiaAccountUuid(String maniaAccountUuid) {
     this.maniaAccountUuid = maniaAccountUuid;
+  }
+
+  public String getWovpApiKey() {
+    return wovpApiKey;
+  }
+
+  public void setWovpApiKey(String wovpApiKey) {
+    this.wovpApiKey = wovpApiKey;
   }
 
   public boolean isAchievementsEnabled() {

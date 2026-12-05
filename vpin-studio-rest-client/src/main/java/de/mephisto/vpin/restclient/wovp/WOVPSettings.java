@@ -11,6 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class WOVPSettings extends JsonSettings {
+  /*
+   * The API keys are stored on the VPin Studio players. These slots hold the keys of older versions that are not
+   * assigned to a player yet: the server assigns them automatically if it can, the rest is assigned in the preferences.
+   */
   @Secret
   private String apiKey1;
   @Secret
@@ -35,6 +39,18 @@ public class WOVPSettings extends JsonSettings {
   private boolean autoPatchTables = true;
   private boolean useScoreSubmitter = true;
   private boolean allowAdditionalInput = false;
+  /**
+   * Set once the server has tried to assign the keys of the slots to the VPin Studio players.
+   */
+  private boolean legacyKeysMigrated = false;
+
+  public boolean isLegacyKeysMigrated() {
+    return legacyKeysMigrated;
+  }
+
+  public void setLegacyKeysMigrated(boolean legacyKeysMigrated) {
+    this.legacyKeysMigrated = legacyKeysMigrated;
+  }
   private List<String> tags = new ArrayList<>();
 
   @JsonIgnore
@@ -83,32 +99,6 @@ public class WOVPSettings extends JsonSettings {
       case 5 -> setApiKey5Enabled(enabled);
       default -> throw new UnsupportedOperationException("No valid user id set.");
     }
-  }
-
-  /**
-   * Swaps the API keys, including their enabled state, of two slots (1-5).
-   */
-  @JsonIgnore
-  public void swapApiKeys(int index1, int index2) {
-    String apiKey = getApiKey(index1);
-    boolean enabled = isApiKeyEnabled(index1);
-    setApiKey(index1, getApiKey(index2));
-    setApiKeyEnabled(index1, isApiKeyEnabled(index2));
-    setApiKey(index2, apiKey);
-    setApiKeyEnabled(index2, enabled);
-  }
-
-  @JsonIgnore
-  public String getAnyApiKey() {
-    int index = 1;
-    while (index <= 5) {
-      String apiKey = getApiKey(index);
-      if (!StringUtils.isEmpty(apiKey) && isApiKeyEnabled(index)) {
-        return apiKey;
-      }
-      index++;
-    }
-    return null;
   }
 
   @JsonIgnore

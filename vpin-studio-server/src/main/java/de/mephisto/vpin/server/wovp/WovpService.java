@@ -24,6 +24,9 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.GameStatusService;
+import de.mephisto.vpin.server.players.Player;
+import de.mephisto.vpin.server.players.PlayerLifecycleListener;
+import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.recorder.ScreenshotService;
@@ -61,7 +64,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
-public class WovpService implements InitializingBean, PreferenceChangedListener {
+public class WovpService implements InitializingBean, PreferenceChangedListener, PlayerLifecycleListener {
   private final static Logger LOG = LoggerFactory.getLogger(WovpService.class);
 
   private static final Duration SYNC_INTERVAL = Duration.ofMinutes(15);
@@ -99,7 +102,56 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
   @Autowired
   private FrontendStatusService frontendStatusService;
 
+  @Autowired
+  private PlayerService playerService;
+
   private WOVPSettings wovpSettings;
+
+  /**
+   * The enabled API keys at the last check, see {@link #onApiKeysChanged()}.
+   */
+  private Set<String> knownApiKeys = new HashSet<>();
+
+  /**
+   * An API key and its owner: a VPin Studio player or, for a key of an older version that is not assigned to a
+   * player yet, the slot (1-5) of the WOVP settings.
+   */
+  record ApiKeyEntry(@NonNull String apiKey, @Nullable Player player, int index, boolean enabled) {
+  }
+
+  /**
+   * The API keys of the players (the default player first, then by name), followed by the keys of the WOVP settings
+   * that are not assigned to a player.
+   *
+   * @param includeDisabled includes the disabled keys of the settings
+   */
+  List<ApiKeyEntry> getApiKeyEntries(boolean includeDisabled) {
+    List<ApiKeyEntry> entries = new ArrayList<>();
+    Set<String> playerKeys = new HashSet<>();
+    List<Player> players = new ArrayList<>(playerService.getBuildInPlayers());
+    //stable sort, the players are sorted by name
+    players.sort(Comparator.comparing(player -> !player.isAdministrative()));
+    for (Player player : players) {
+      String apiKey = StringUtils.trimToNull(player.getWovpApiKey());
+      if (apiKey != null) {
+        entries.add(new ApiKeyEntry(apiKey, player, 0, true));
+        playerKeys.add(apiKey);
+      }
+    }
+
+    for (int index = 1; index <= 5; index++) {
+      String apiKey = StringUtils.trimToNull(wovpSettings.getApiKey(index));
+      boolean enabled = wovpSettings.isApiKeyEnabled(index);
+      if (apiKey != null && !playerKeys.contains(apiKey) && (enabled || includeDisabled)) {
+        entries.add(new ApiKeyEntry(apiKey, null, index, enabled));
+      }
+    }
+    return entries;
+  }
+
+  private Set<String> getEnabledApiKeys() {
+    return getApiKeyEntries(false).stream().map(ApiKeyEntry::apiKey).collect(Collectors.toCollection(HashSet::new));
+  }
 
   /**
    * Validates the key, a key that WOVP has rejected recently is not sent again.
@@ -128,12 +180,13 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
    */
   @Nullable
   private String getRequestApiKey() {
-    for (String apiKey : wovpSettings.getApiKeys()) {
-      if (!Wovp.isRejected(apiKey)) {
-        return apiKey;
+    List<ApiKeyEntry> entries = getApiKeyEntries(false);
+    for (ApiKeyEntry entry : entries) {
+      if (!Wovp.isRejected(entry.apiKey())) {
+        return entry.apiKey();
       }
     }
-    return wovpSettings.getAnyApiKey();
+    return entries.isEmpty() ? null : entries.getFirst().apiKey();
   }
 
   /**
@@ -152,19 +205,16 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
    */
   public WovpStatus getStatus(boolean validate) {
     WOVPSettings settings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
+    wovpSettings = settings;
+    List<ApiKeyEntry> entries = getApiKeyEntries(false);
     WovpStatus status = new WovpStatus();
     status.setEnabled(settings.isEnabled());
-    status.setApiKeySet(!settings.getApiKeys().isEmpty());
+    status.setApiKeySet(!entries.isEmpty());
 
     if (validate && settings.isEnabled()) {
-      for (int index = 1; index <= 5; index++) {
-        String apiKey = settings.getApiKey(index);
-        if (StringUtils.isEmpty(apiKey) || !settings.isApiKeyEnabled(index)) {
-          continue;
-        }
-        ApiKeyValidationResponse response = validateKey(apiKey);
-        WovpStatus.WovpApiKeyStatus keyStatus = new WovpStatus.WovpApiKeyStatus();
-        keyStatus.setIndex(index);
+      for (ApiKeyEntry entry : entries) {
+        ApiKeyValidationResponse response = validateKey(entry.apiKey());
+        WovpStatus.WovpApiKeyStatus keyStatus = createKeyStatus(entry);
         keyStatus.setValid(response.isSuccess());
         keyStatus.setPlayerName(response.getName());
         keyStatus.setPlayerId(response.getUserId());
@@ -183,37 +233,78 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
   }
 
   /**
-   * The players of all configured API keys (slots 1-5) as known from the last validation: no request is sent to WOVP.
+   * The WOVP accounts of all API keys (of the players and the unassigned ones of the settings, disabled ones included)
+   * as known from the last validation: no request is sent to WOVP.
    * A key that has neither been validated nor rejected yet is returned as not valid with status code 0.
    */
   public List<WovpStatus.WovpApiKeyStatus> getApiKeyPlayers() {
-    WOVPSettings settings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
-    List<WovpPlayer> players = Wovp.getPlayers();
     List<WovpStatus.WovpApiKeyStatus> result = new ArrayList<>();
-    for (int index = 1; index <= 5; index++) {
-      String apiKey = settings.getApiKey(index);
-      if (StringUtils.isBlank(apiKey)) {
-        continue;
-      }
-      String trimmedKey = apiKey.trim();
-      WovpStatus.WovpApiKeyStatus keyStatus = new WovpStatus.WovpApiKeyStatus();
-      keyStatus.setIndex(index);
-      WovpPlayer player = players.stream().filter(p -> apiKey.equals(p.getApiKey()) || trimmedKey.equals(p.getApiKey())).findFirst().orElse(null);
-      if (player != null) {
+    for (ApiKeyEntry entry : getApiKeyEntries(true)) {
+      WovpStatus.WovpApiKeyStatus keyStatus = createKeyStatus(entry);
+      WovpPlayer account = Wovp.getPlayerForApiKey(entry.apiKey());
+      if (account != null) {
         keyStatus.setValid(true);
-        keyStatus.setPlayerName(player.getName());
-        keyStatus.setPlayerId(player.getId());
+        keyStatus.setPlayerName(account.getName());
+        keyStatus.setPlayerId(account.getId());
       }
       else {
-        keyStatus.setStatusCode(Wovp.getRejectedStatusCode(apiKey));
+        keyStatus.setStatusCode(Wovp.getRejectedStatusCode(entry.apiKey()));
       }
       result.add(keyStatus);
     }
     return result;
   }
 
-  public WovpPlayer getPlayer(@NonNull String userId) {
-    return Wovp.getPlayer(userId);
+  private static WovpStatus.WovpApiKeyStatus createKeyStatus(ApiKeyEntry entry) {
+    WovpStatus.WovpApiKeyStatus keyStatus = new WovpStatus.WovpApiKeyStatus();
+    keyStatus.setIndex(entry.index());
+    keyStatus.setDisabled(!entry.enabled());
+    if (entry.player() != null) {
+      keyStatus.setStudioPlayerId(entry.player().getId());
+      keyStatus.setStudioPlayerName(entry.player().getName());
+    }
+    return keyStatus;
+  }
+
+  /**
+   * Assigns the API key of a slot of the WOVP settings to a VPin Studio player and removes it from the settings.
+   */
+  public boolean assignApiKey(int index, long playerId) throws Exception {
+    WOVPSettings settings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
+    String apiKey = StringUtils.trimToNull(settings.getApiKey(index));
+    Player player = playerService.getBuildInPlayer(playerId);
+    if (apiKey == null || player == null) {
+      return false;
+    }
+    player.setWovpApiKey(apiKey);
+    playerService.save(player);
+    settings.setApiKey(index, null);
+    settings.setApiKeyEnabled(index, true);
+    preferencesService.savePreference(settings);
+    LOG.info("Assigned the WOVP API key of slot {} to {}", index, player);
+    return true;
+  }
+
+  @Nullable
+  public WovpPlayer getPlayer(@Nullable String userId) {
+    return userId != null ? Wovp.getPlayer(userId) : null;
+  }
+
+  /**
+   * The API key to submit with: the key of the VPin Studio player, otherwise the key of the WOVP account
+   * (a key that is not assigned to a player). A player sent by a client does not carry the key.
+   */
+  @Nullable
+  private String getApiKey(@NonNull WovpPlayer wovpPlayer) {
+    if (!StringUtils.isEmpty(wovpPlayer.getApiKey())) {
+      return wovpPlayer.getApiKey();
+    }
+    if (wovpPlayer.getStudioPlayerId() != null) {
+      Player player = playerService.getBuildInPlayer(wovpPlayer.getStudioPlayerId());
+      return player != null ? StringUtils.trimToNull(player.getWovpApiKey()) : null;
+    }
+    WovpPlayer account = getPlayer(wovpPlayer.getId());
+    return account != null ? account.getApiKey() : null;
   }
 
   public ScoreSubmit submitScore(@NonNull WovpPlayer wovpPlayer, @Nullable String message, boolean simulate) {
@@ -239,9 +330,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
       return result;
     }
 
-    //the serialized player does not have the api key
-    WovpPlayer cachedPlayer = getPlayer(wovpPlayer.getId());
-    String apiKey = cachedPlayer.getApiKey();
+    String apiKey = getApiKey(wovpPlayer);
     if (StringUtils.isEmpty(apiKey)) {
       SLOG.info("[WOVP simulate=" + simulate + "] " + "No API key set.");
       result.setErrorMessage(ServerMessages.msg("wovp.error.no_api_key"));
@@ -317,8 +406,8 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
       try {
         wovp.submitScore(screenshotFile, challenge.get().getId(), 0, message, getMetadata(game));
         submitTelemetryLog(wovp, challenge.get().getId());
-        LOG.info("[WOVP simulate={}] WOVP score submit finished. Submitted a score for {}", simulate, cachedPlayer.getName());
-        SLOG.info("[WOVP simulate=" + simulate + "] " + "WOVP score submit finished. Submitted a score for " + cachedPlayer.getName());
+        LOG.info("[WOVP simulate={}] WOVP score submit finished. Submitted a score for {}", simulate, wovpPlayer.getName());
+        SLOG.info("[WOVP simulate=" + simulate + "] " + "WOVP score submit finished. Submitted a score for " + wovpPlayer.getName());
       }
       catch (Exception e) {
         SLOG.info("[WOVP simulate=" + simulate + "] " + "Failed to submit WOVP highscore: " + e.getMessage());
@@ -456,33 +545,70 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
   }
 
   /**
-   * Returns the validated players in the order of their API keys.
+   * The players that can submit scores: the VPin Studio players with a validated API key (named after the Studio
+   * player, the default player first), followed by the WOVP accounts of the keys that are not assigned to a player.
    */
   public List<WovpPlayer> getPlayers() {
-    List<String> apiKeys = wovpSettings.getApiKeys();
-    List<WovpPlayer> players = new ArrayList<>(Wovp.getPlayers());
-    //players of unknown keys are sorted to the end, the sort is stable
-    players.sort(Comparator.comparingInt(p -> {
-      int index = apiKeys.indexOf(p.getApiKey());
-      return index >= 0 ? index : Integer.MAX_VALUE;
-    }));
+    List<WovpPlayer> players = new ArrayList<>();
+    for (ApiKeyEntry entry : getApiKeyEntries(false)) {
+      WovpPlayer account = Wovp.getPlayerForApiKey(entry.apiKey());
+      if (account == null) {
+        continue;
+      }
+      WovpPlayer player = new WovpPlayer();
+      player.setId(account.getId());
+      player.setApiKey(entry.apiKey());
+      player.setAccountName(account.getName());
+      if (entry.player() != null) {
+        player.setStudioPlayerId(entry.player().getId());
+        player.setName(entry.player().getName());
+      }
+      else {
+        player.setName(account.getName());
+      }
+      players.add(player);
+    }
     return players;
   }
 
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
     if (PreferenceNames.WOVP_SETTINGS.equals(propertyName)) {
-      Set<String> oldApiKeys = wovpSettings != null ? new HashSet<>(wovpSettings.getApiKeys()) : null;
       wovpSettings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
-      //only re-validate the keys with WOVP if the enabled keys have changed: a new order does not change the players,
-      //and every validation counts towards WOVP's request limits
-      if (!new HashSet<>(wovpSettings.getApiKeys()).equals(oldApiKeys)) {
-        clearCache();
-      }
+      onApiKeysChanged();
       new Thread(() -> {
         synchronize(false);
       }).start();
     }
+  }
+
+  @Override
+  public void playerCreated(@NonNull Player player) {
+    onApiKeysChanged();
+  }
+
+  @Override
+  public void playerUpdated(@NonNull Player player) {
+    onApiKeysChanged();
+  }
+
+  @Override
+  public void playerDeleted(@NonNull Player player) {
+    onApiKeysChanged();
+  }
+
+  /**
+   * Only new API keys are validated with WOVP, since every validation counts towards WOVP's request limits.
+   * The accounts of removed keys are dropped.
+   */
+  synchronized void onApiKeysChanged() {
+    Set<String> apiKeys = getEnabledApiKeys();
+    if (apiKeys.equals(knownApiKeys)) {
+      return;
+    }
+    knownApiKeys = apiKeys;
+    Wovp.retainPlayers(apiKeys);
+    validateUnresolvedKeys();
   }
 
   /**
@@ -510,18 +636,92 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
    */
   private void validateUnresolvedKeys() {
     Set<String> resolvedKeys = Wovp.getPlayers().stream().map(WovpPlayer::getApiKey).collect(Collectors.toSet());
-    for (String apiKey : wovpSettings.getApiKeys()) {
+    for (String apiKey : getEnabledApiKeys()) {
       if (!resolvedKeys.contains(apiKey)) {
         validateKey(apiKey);
       }
     }
   }
 
+  /**
+   * Older versions stored up to five API keys in the WOVP settings, without a player. A single key is assigned to the
+   * default player (or to the only player), several keys to the VPin Studio players whose names match the WOVP
+   * accounts: keys that can not be matched stay in the settings until they are assigned in the preferences.
+   * Runs until all keys could be checked once.
+   */
+  void migrateLegacyApiKeys() {
+    try {
+      WOVPSettings settings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
+      if (settings.isLegacyKeysMigrated()) {
+        return;
+      }
+
+      List<Player> players = playerService.getBuildInPlayers();
+      List<Integer> slots = new ArrayList<>();
+      for (int index = 1; index <= 5; index++) {
+        if (!StringUtils.isBlank(settings.getApiKey(index))) {
+          slots.add(index);
+        }
+      }
+
+      boolean complete = true;
+      for (int index : slots) {
+        String apiKey = settings.getApiKey(index).trim();
+        boolean assigned = players.stream().anyMatch(player -> apiKey.equals(StringUtils.trimToNull(player.getWovpApiKey())));
+        if (assigned) {
+          settings.setApiKey(index, null);
+          settings.setApiKeyEnabled(index, true);
+          continue;
+        }
+        //a disabled key is not assigned automatically, assigning it enables it
+        if (!settings.isApiKeyEnabled(index)) {
+          continue;
+        }
+
+        List<Player> candidates = players.stream().filter(player -> StringUtils.isBlank(player.getWovpApiKey())).toList();
+        Player match = null;
+        if (slots.size() == 1) {
+          //the only key belongs to the default player, or to the only player if there is no default player
+          match = candidates.stream().filter(Player::isAdministrative).findFirst()
+              .orElse(players.size() == 1 && !candidates.isEmpty() ? candidates.getFirst() : null);
+        }
+        if (match == null && !candidates.isEmpty() && !(slots.size() == 1 && players.size() == 1)) {
+          ApiKeyValidationResponse response = validateKey(apiKey);
+          if (response.isSuccess()) {
+            match = WovpPlayerMatcher.match(response.getFirstName(), response.getLastName(), candidates);
+          }
+          else if (response.getStatusCode() == 0 || response.getStatusCode() == 429) {
+            //WOVP not reachable or blocking: try again on the next start
+            complete = false;
+          }
+        }
+
+        if (match != null) {
+          match.setWovpApiKey(apiKey);
+          playerService.save(match);
+          settings.setApiKey(index, null);
+          settings.setApiKeyEnabled(index, true);
+          LOG.info("Assigned the WOVP API key of slot {} to {}", index, match);
+        }
+        else {
+          LOG.info("The WOVP API key of slot {} could not be assigned to a player, it has to be assigned in the preferences.", index);
+        }
+      }
+
+      settings.setLegacyKeysMigrated(complete);
+      preferencesService.savePreference(settings, true);
+      wovpSettings = settings;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to assign the WOVP API keys to the players: {}", e.getMessage(), e);
+    }
+  }
+
   public boolean clearCache() {
     Wovp.clearCache();
     wovpSettings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
-    List<String> apiKeys = wovpSettings.getApiKeys();
-    for (String apiKey : apiKeys) {
+    knownApiKeys = getEnabledApiKeys();
+    for (String apiKey : knownApiKeys) {
       validateKey(apiKey);
     }
     return true;
@@ -531,6 +731,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
   public void afterPropertiesSet() throws Exception {
     wovpSettings = preferencesService.getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
     preferencesService.addChangeListener(this);
+    playerService.addPlayerLifecycleListener(this);
     LOG.info("Initialized {}", this.getClass().getSimpleName());
   }
 
@@ -542,10 +743,8 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
     new Thread(() -> {
       Thread.currentThread().setName("WOVP Synchronizer");
       long start = System.currentTimeMillis();
-      List<String> apiKeys = wovpSettings.getApiKeys();
-      for (String apiKey : apiKeys) {
-        validateKey(apiKey);
-      }
+      migrateLegacyApiKeys();
+      onApiKeysChanged();
       if (wovpSettings.isEnabled()) {
         //only the tables of weekly competitions are touched by the sync (competition ids, wheel badges, telemetry
         //patches), so these are invalidated before and after instead of rebuilding the complete game cache

@@ -58,6 +58,21 @@ public class Player {
   @Column(name = "achievementsEnabled", nullable = false, columnDefinition = "boolean default true")
   private boolean achievementsEnabled = true;
 
+  /**
+   * The API key of the player's "World of Virtual Pinball" account, used to submit the player's scores.
+   */
+  @Column(name = "wovpApiKey", nullable = true)
+  private String wovpApiKey;
+
+  @Nullable
+  public String getWovpApiKey() {
+    return wovpApiKey;
+  }
+
+  public void setWovpApiKey(@Nullable String wovpApiKey) {
+    this.wovpApiKey = wovpApiKey;
+  }
+
   public String getCompetitionName() {
     return competitionName;
   }
