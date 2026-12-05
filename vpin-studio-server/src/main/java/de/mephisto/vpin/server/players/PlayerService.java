@@ -169,7 +169,8 @@ public class PlayerService {
     model.setName(player.getName());
     model.setCompetitionName(player.getCompetitionName());
     model.setInitials(normalizeInitials(player.getInitials()));
-    model.setAdministrative(player.isAdministrative());
+    // the first player of the cabinet is always the default player
+    model.setAdministrative(player.isAdministrative() || (!existingPlayer && playerRepository.count() == 0));
     model.setAchievementsEnabled(player.isAchievementsEnabled());
     model.setWovpApiKey(StringUtils.trimToNull(player.getWovpApiKey()));
     model.setManiaAccountUuid(player.getManiaAccountUuid());

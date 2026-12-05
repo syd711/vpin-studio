@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.players.dialogs;
 
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.connectors.mania.model.Account;
@@ -139,6 +140,7 @@ public class PlayerSaveProgressModel extends ProgressModel<PlayerRepresentation>
     client.getFrontendService().clearCache();
 
     progressResultModel.getResults().add(saved);
+    EventManager.getInstance().notifyPlayersChanged();
     if (maniaError != null) {
       progressResultModel.getResults().add(maniaError);
     }

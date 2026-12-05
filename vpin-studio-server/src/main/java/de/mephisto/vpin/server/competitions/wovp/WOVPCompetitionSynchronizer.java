@@ -234,7 +234,9 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
       if (!add && competitionService.getWeeklyCompetitions().stream().anyMatch(c -> c.getGameId() == game.getId())) {
         return;
       }
-      if (wovpPatchService.isPatched(game.getId()) == add) {
+      //tables patched with an outdated telemetry script are updated
+      boolean done = add ? wovpPatchService.isPatchUpToDate(game.getId()) : !wovpPatchService.isPatched(game.getId());
+      if (done) {
         return;
       }
       GameStatus status = gameStatusService.getStatus();

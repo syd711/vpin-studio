@@ -584,6 +584,14 @@ public class WovpService implements InitializingBean, PreferenceChangedListener,
 
   @Override
   public void playerCreated(@NonNull Player player) {
+    if (!wovpSettings.isLegacyKeysMigrated()) {
+      //the legacy keys could not be assigned while there was no player, the validation may need a request to WOVP
+      Thread.ofVirtual().name("WOVP Key Migration").start(() -> {
+        migrateLegacyApiKeys();
+        onApiKeysChanged();
+      });
+      return;
+    }
     onApiKeysChanged();
   }
 
@@ -664,7 +672,8 @@ public class WovpService implements InitializingBean, PreferenceChangedListener,
         }
       }
 
-      boolean complete = true;
+      //without a player nothing can be assigned yet: the migration is repeated when the first player is created
+      boolean complete = !players.isEmpty() || slots.isEmpty();
       for (int index : slots) {
         String apiKey = settings.getApiKey(index).trim();
         boolean assigned = players.stream().anyMatch(player -> apiKey.equals(StringUtils.trimToNull(player.getWovpApiKey())));

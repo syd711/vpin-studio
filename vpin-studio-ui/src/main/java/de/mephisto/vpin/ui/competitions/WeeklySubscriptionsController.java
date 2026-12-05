@@ -231,6 +231,8 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
   private void doReload(boolean forceReload) {
     markDirty = false;
     tableView.setVisible(false);
+    //no actions on stale rows while the challenges are re-synchronized
+    toolbar.setDisable(true);
 
     if (!tableStack.getChildren().contains(loadingOverlay)) {
       tableStack.getChildren().add(loadingOverlay);
@@ -243,6 +245,7 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
       tableView.refresh();
       tableStack.getChildren().remove(loadingOverlay);
       tableView.setVisible(true);
+      toolbar.setDisable(false);
       return;
     }
 
@@ -300,12 +303,14 @@ public class WeeklySubscriptionsController extends BaseCompetitionController imp
 
       tableStack.getChildren().remove(loadingOverlay);
       tableView.setVisible(true);
+      toolbar.setDisable(false);
     }).onErrorLater(e -> {
       LOG.error("Failed to load WOVP challenges: {}", e.getMessage(), e);
       showErrors(Messages.get("competitions.competitions_weekly.status.title"),
           List.of(Messages.get("competitions.competitions_weekly.status.load_failed", e.getMessage())));
       tableStack.getChildren().remove(loadingOverlay);
       tableView.setVisible(true);
+      toolbar.setDisable(false);
     });
   }
 

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.connectors.wovp.patcher;
 
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -17,9 +18,11 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -30,6 +33,8 @@ import java.util.regex.Pattern;
  *   <li>adds the two timers "WoVP_Timer" (1000ms) and "WoVP_FastTimer" (50ms) to the game items</li>
  *   <li>appends the WoVP telemetry block (wovp_script.vbs) to the table script</li>
  * </ul>
+ * A table that has been patched with an older version of the telemetry block gets the current block instead, the
+ * timers are kept. The version is identified by the "PATCH|script=&lt;version&gt;" line of the block.
  * The folder has to be assembled with <code>vpxtool assemble</code> afterwards.
  * Running the vpxtool is not part of this class, since only the server knows where it is installed.
  */
@@ -48,8 +53,12 @@ public class WovpTablePatcher {
 
   /** Same check as wovp.ps1: the script is considered injected when the timer sub exists. */
   private static final Pattern INJECTED_SCRIPT_PATTERN = Pattern.compile("(?im)^\\s*Sub\\s+WoVP_Timer_Timer\\b");
-  /** Second line of the injected block, used to find its beginning when the patch is removed. */
+  /** Second line of the injected block, used to find its beginning when the patch is removed or updated. */
   private static final String SCRIPT_BLOCK_MARKER = "' WoVP Telemetry";
+  /** Version marker the block writes into the log, missing in the first version (v1) of the block. */
+  private static final Pattern SCRIPT_VERSION_PATTERN = Pattern.compile("PATCH\\|script=[0-9.]+");
+
+  private static String scriptVersionMarker;
 
   private static final String FILE_NAME = "file_name";
   private static final byte[] UTF8_BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
@@ -65,7 +74,7 @@ public class WovpTablePatcher {
    * Adds the WoVP timers and the telemetry script to an extracted table.
    *
    * @param tableDir the folder created by "vpxtool extract", containing gameitems.json
-   * @return PATCHED or ALREADY_PATCHED
+   * @return PATCHED, UPDATED or ALREADY_PATCHED
    */
   @NonNull
   public static WovpPatchStatus patch(@NonNull File tableDir) throws IOException {
@@ -73,8 +82,7 @@ public class WovpTablePatcher {
     ArrayNode index = readIndex(indexFile);
 
     if (!findWovpEntries(index).isEmpty()) {
-      LOG.info("WoVP timers already exist in {}, nothing to do.", tableDir.getAbsolutePath());
-      return WovpPatchStatus.ALREADY_PATCHED;
+      return updateScript(tableDir);
     }
 
     // wovp.ps1 clones the first existing timer, so that all fields of the vpxtool version in use are kept.
@@ -156,10 +164,62 @@ public class WovpTablePatcher {
   }
 
   /**
+   * The timers of a patched table are kept, only an outdated telemetry block is replaced by the current one,
+   * same as wovp.ps1 does.
+   */
+  @NonNull
+  private static WovpPatchStatus updateScript(@NonNull File tableDir) throws IOException {
+    File scriptFile = getScriptFile(tableDir);
+    byte[] script = Files.readAllBytes(scriptFile.toPath());
+    String text = new String(script, StandardCharsets.ISO_8859_1);
+    if (isCurrentPatch(text)) {
+      LOG.info("WoVP telemetry of {} is up to date ({}), nothing to do.", tableDir.getAbsolutePath(), getScriptVersionMarker());
+      return WovpPatchStatus.ALREADY_PATCHED;
+    }
+    byte[] updated = replaceScript(script, loadScriptTemplate());
+    if (updated == null) {
+      LOG.info("WoVP timers exist in {}, but the injected script has not been recognized, nothing changed.", tableDir.getAbsolutePath());
+      return WovpPatchStatus.ALREADY_PATCHED;
+    }
+    Files.write(scriptFile.toPath(), updated);
+    LOG.info("Updated WoVP script of {} to {}", scriptFile.getAbsolutePath(), getScriptVersionMarker());
+    return WovpPatchStatus.UPDATED;
+  }
+
+  /**
    * @return true if the given table script contains the WoVP telemetry block.
    */
   public static boolean isPatched(@Nullable String script) {
     return script != null && INJECTED_SCRIPT_PATTERN.matcher(script).find();
+  }
+
+  /**
+   * @return true if the given table script contains the current version of the WoVP telemetry block.
+   */
+  public static boolean isCurrentPatch(@Nullable String script) {
+    if (!isPatched(script)) {
+      return false;
+    }
+    String marker = getScriptVersionMarker();
+    return marker == null || script.contains(marker);
+  }
+
+  /**
+   * @return the "PATCH|script=&lt;version&gt;" line of the bundled telemetry block, null if it has none.
+   */
+  @Nullable
+  static synchronized String getScriptVersionMarker() {
+    if (scriptVersionMarker == null) {
+      try {
+        Matcher m = SCRIPT_VERSION_PATTERN.matcher(new String(loadScriptTemplate(), StandardCharsets.ISO_8859_1));
+        scriptVersionMarker = m.find() ? m.group() : "";
+      }
+      catch (IOException e) {
+        LOG.error("Failed to read the WoVP script version: {}", e.getMessage(), e);
+        return null;
+      }
+    }
+    return StringUtils.isEmpty(scriptVersionMarker) ? null : scriptVersionMarker;
   }
 
   @NonNull
@@ -316,13 +376,42 @@ public class WovpTablePatcher {
    */
   @Nullable
   static byte[] removeScript(byte[] script) {
+    int blockStart = findScriptBlock(script);
+    if (blockStart < 0) {
+      return null;
+    }
+    int end = trimmedLength(script, blockStart);
+    ByteArrayOutputStream out = new ByteArrayOutputStream(end + 2);
+    out.write(script, 0, end);
+    out.writeBytes("\r\n".getBytes(StandardCharsets.US_ASCII));
+    return out.toByteArray();
+  }
+
+  /**
+   * The WoVP block is always appended to the end of the script, so everything from its beginning is replaced.
+   *
+   * @return the script with the given block instead of the existing WoVP block or null if the block was not found.
+   */
+  @Nullable
+  static byte[] replaceScript(byte[] script, byte[] block) {
+    int blockStart = findScriptBlock(script);
+    if (blockStart < 0) {
+      return null;
+    }
+    return injectScript(Arrays.copyOf(script, blockStart), block);
+  }
+
+  /**
+   * @return the offset of the first line of the WoVP block or -1 if the script does not contain the block.
+   */
+  private static int findScriptBlock(byte[] script) {
     String text = new String(script, StandardCharsets.ISO_8859_1);
     if (!isPatched(text)) {
-      return null;
+      return -1;
     }
     int marker = text.lastIndexOf(SCRIPT_BLOCK_MARKER);
     if (marker < 0) {
-      return null;
+      return -1;
     }
     // the block starts with the "' =====" line in front of the marker
     int lineStart = text.lastIndexOf('\n', marker - 1);
@@ -330,11 +419,7 @@ public class WovpTablePatcher {
     if (!text.startsWith("'", blockStart)) {
       blockStart = lineStart + 1;
     }
-    int end = trimmedLength(script, blockStart);
-    ByteArrayOutputStream out = new ByteArrayOutputStream(end + 2);
-    out.write(script, 0, end);
-    out.writeBytes("\r\n".getBytes(StandardCharsets.US_ASCII));
-    return out.toByteArray();
+    return blockStart;
   }
 
   private static int trimmedLength(byte[] data, int length) {

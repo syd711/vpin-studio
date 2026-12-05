@@ -132,7 +132,7 @@ public class WovpPatchProgressModel extends ProgressModel<GameRepresentation> {
     else {
       progressResultModel.addProcessed(result);
     }
-    if (result.getStatus() == WovpPatchStatus.PATCHED || result.getStatus() == WovpPatchStatus.UNPATCHED) {
+    if (result.getStatus() == WovpPatchStatus.PATCHED || result.getStatus() == WovpPatchStatus.UPDATED || result.getStatus() == WovpPatchStatus.UNPATCHED) {
       EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
     }
   }

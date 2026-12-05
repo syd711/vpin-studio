@@ -299,6 +299,26 @@ public class PlayerServiceTest {
   }
 
   @Test
+  void save_makesTheFirstPlayerTheDefaultPlayer() {
+    when(playerRepository.count()).thenReturn(0L);
+    when(playerRepository.saveAndFlush(any(Player.class))).thenAnswer(i -> i.getArgument(0));
+
+    Player result = playerService.save(player(0, "First", "FIR", false));
+
+    assertTrue(result.isAdministrative());
+  }
+
+  @Test
+  void save_doesNotMakeFurtherPlayersTheDefaultPlayer() {
+    when(playerRepository.count()).thenReturn(1L);
+    when(playerRepository.saveAndFlush(any(Player.class))).thenAnswer(i -> i.getArgument(0));
+
+    Player result = playerService.save(player(0, "Second", "SEC", false));
+
+    assertFalse(result.isAdministrative());
+  }
+
+  @Test
   void save_throws_whenPlayerIdIsUnknown() {
     when(playerRepository.findById(9L)).thenReturn(Optional.empty());
 

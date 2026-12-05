@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.players;
 
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.connectors.mania.model.Account;
 import de.mephisto.vpin.connectors.mania.model.Cabinet;
@@ -164,7 +165,9 @@ public class BuiltInPlayersController extends BasePlayersController implements I
       return;
     }
 
-    boolean maniaLinked = isManiaLinked(selection);
+    // null: VPin Mania could not be reached, it is unknown whether the account still exists
+    Boolean maniaState = isManiaLinked(selection);
+    boolean maniaLinked = Boolean.TRUE.equals(maniaState);
     boolean wovpLinked = !StringUtils.isEmpty(selection.getWovpApiKey());
     if (maniaLinked || wovpLinked) {
       if (!confirmLinkedPlayerDeletion(selection, maniaLinked, wovpLinked)) {
@@ -172,7 +175,10 @@ public class BuiltInPlayersController extends BasePlayersController implements I
       }
     }
     else {
-      Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_player", selection.getName()));
+      Optional<ButtonType> result = maniaState == null
+          ? WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_player", selection.getName()),
+              Messages.get("players.delete.mania_unreachable"), Messages.get("players.delete.mania_unreachable_help"))
+          : WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_player", selection.getName()));
       if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
         return;
       }
@@ -184,16 +190,19 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     }
 
     client.getPlayerService().deletePlayer(selection);
+    EventManager.getInstance().notifyPlayersChanged();
     tableView.getSelectionModel().clearSelection();
     onReload();
   }
 
   /**
    * A stored account uuid alone does not make a player linked: the account may have been deleted on VPin Mania
-   * (the table and the Mania preferences show such a player as not linked). If VPin Mania can not be reached, the
-   * player is treated as linked, so the deletion is confirmed and the account deletion is attempted.
+   * (the table and the Mania preferences show such a player as not linked).
+   *
+   * @return null if VPin Mania can not be reached: the account deletion could not succeed either, so only the local
+   * player can be deleted (the user is told that a still existing online account is kept)
    */
-  private boolean isManiaLinked(PlayerRepresentation player) {
+  private Boolean isManiaLinked(PlayerRepresentation player) {
     String uuid = player.getManiaAccountUuid();
     if (!Features.MANIA_ENABLED || StringUtils.isEmpty(uuid)) {
       return false;
@@ -207,7 +216,7 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     }
     catch (Exception e) {
       LOG.warn("Failed to load VPin Mania account {} of {}: {}", uuid, player.getName(), e.getMessage());
-      return true;
+      return null;
     }
   }
 

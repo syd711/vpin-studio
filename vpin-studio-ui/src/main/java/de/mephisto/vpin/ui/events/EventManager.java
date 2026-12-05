@@ -110,6 +110,14 @@ public class EventManager {
     }).start();
   }
 
+  public void notifyPlayersChanged() {
+    Platform.runLater(() -> {
+      for (StudioEventListener listener : new ArrayList<>(listeners)) {
+        listener.playersChanged();
+      }
+    });
+  }
+
   public void notifyAlxUpdate(@Nullable GameRepresentation game) {
     new Thread(() -> {
       for (StudioEventListener listener : new ArrayList<>(listeners)) {

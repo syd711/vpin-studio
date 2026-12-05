@@ -91,6 +91,20 @@ public class WovpPatchService {
     return false;
   }
 
+  /**
+   * Fast check based on the script embedded in the table, no extraction needed.
+   *
+   * @return true if the table contains the current version of the telemetry script, false for unpatched tables and
+   * tables patched with an outdated version that {@link #patch(int, boolean)} would update.
+   */
+  public boolean isPatchUpToDate(int gameId) {
+    Game game = gameService.getGame(gameId);
+    if (game != null && game.isVpxGame() && game.getGameFile().exists()) {
+      return WovpTablePatcher.isCurrentPatch(VPXUtil.readScript(game.getGameFile()));
+    }
+    return false;
+  }
+
   @NonNull
   private WovpPatchResult run(int gameId, boolean backup, boolean patch) {
     WovpPatchResult result = new WovpPatchResult(gameId, WovpPatchStatus.FAILED);
@@ -142,8 +156,8 @@ public class WovpPatchService {
         throw new IOException("Assembling failed: " + StringUtils.defaultIfBlank(err, "no table file created"));
       }
 
-      // 4. finalize
-      if (backup) {
+      // 4. finalize, an update has no original to back up: the table already contains the outdated telemetry
+      if (backup && status != WovpPatchStatus.UPDATED) {
         File backupFile = getBackupFile(gameFile);
         if (backupFile.exists()) {
           LOG.info("Existing backup {} has been kept.", backupFile.getAbsolutePath());

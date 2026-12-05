@@ -150,6 +150,12 @@ public class NavigationController implements Initializable, StudioEventListener,
   @FXML
   private Label updateBadge;
 
+  @FXML
+  private FontIcon playersIcon;
+
+  @FXML
+  private FontIcon playersAlertIcon;
+
   private static ImageView staticAvatarView;
   private static Label staticSystemLabel;
 
@@ -173,6 +179,7 @@ public class NavigationController implements Initializable, StudioEventListener,
   private boolean narrow = false;
   private boolean overlayOpen = false;
   private int updateCount = 0;
+  private boolean defaultPlayerMissing = false;
 
   private final EventHandler<MouseEvent> outsideClickFilter = e -> {
     if (overlayOpen && !isInSidebar(e.getTarget())) {
@@ -424,6 +431,7 @@ public class NavigationController implements Initializable, StudioEventListener,
     collapseIcon.setIconLiteral(collapsed ? "mdi2c-chevron-double-right" : "mdi2c-chevron-double-left");
     getItemLabel(collapseBtn).ifPresent(l -> l.setText(Messages.get(collapsed ? "navigation.expand" : "navigation.collapse")));
     refreshUpdateIndicator();
+    refreshPlayersIndicator();
   }
 
   private List<Node> getEntries() {
@@ -447,6 +455,42 @@ public class NavigationController implements Initializable, StudioEventListener,
     if (updateCount > 0 && collapsed) {
       updatesIcon.getStyleClass().add("nav-icon-update");
     }
+  }
+
+  /**
+   * Without a default player an alert icon is shown next to the players entry, in the collapsed mode the
+   * players icon turns orange instead.
+   */
+  private void refreshPlayersIndicator() {
+    boolean showAlert = defaultPlayerMissing && !collapsed;
+    playersAlertIcon.setVisible(showAlert);
+    playersAlertIcon.setManaged(showAlert);
+
+    playersIcon.getStyleClass().remove("nav-icon-alert");
+    if (defaultPlayerMissing && collapsed) {
+      playersIcon.getStyleClass().add("nav-icon-alert");
+    }
+
+    Tooltip tooltip = (Tooltip) playersBtn.getProperties().get(TOOLTIP_KEY);
+    if (tooltip != null) {
+      tooltip.textProperty().unbind();
+      String text = Messages.get("navigation.players");
+      tooltip.setText(defaultPlayerMissing ? text + "\n" + Messages.get("navigation.players.no_default_player") : text);
+    }
+  }
+
+  private void loadDefaultPlayer() {
+    JFXFuture.supplyAsync(() -> client.getPlayerService().getDefaultPlayer() == null)
+        .thenAcceptLater(missing -> {
+          defaultPlayerMissing = missing;
+          refreshPlayersIndicator();
+        })
+        .onErrorLater(e -> LOG.error("Failed to check the default player: {}", e.getMessage(), e));
+  }
+
+  @Override
+  public void playersChanged() {
+    loadDefaultPlayer();
   }
 
   public static void navigateTo(NavigationItem item) {
@@ -696,6 +740,8 @@ public class NavigationController implements Initializable, StudioEventListener,
       }
     }
 
+    Tooltip.install(playersAlertIcon, new Tooltip(Messages.get("navigation.players.no_default_player")));
+
     navigationItemMap.put(NavigationItem.Tables, new NavigationView(NavigationItem.Tables, TablesController.class, tablesBtn, "scene-tables.fxml"));
     navigationItemMap.put(NavigationItem.Emulators, new NavigationView(NavigationItem.Emulators, EmulatorsController.class, emulatorsBtn, "tab-emulators.fxml"));
     navigationItemMap.put(NavigationItem.Backglasses, new NavigationView(NavigationItem.Backglasses, backglassesBtn, NavigationItem.Tables));
@@ -722,5 +768,6 @@ public class NavigationController implements Initializable, StudioEventListener,
     setCollapsed(userCollapsed);
     installSceneListeners();
     loadUpdateCount();
+    loadDefaultPlayer();
   }
 }

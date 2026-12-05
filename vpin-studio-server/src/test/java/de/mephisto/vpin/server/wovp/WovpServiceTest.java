@@ -401,6 +401,18 @@ public class WovpServiceTest {
   }
 
   @Test
+  void migrateLegacyApiKeys_staysOpenWithoutPlayers() throws Exception {
+    stubSettings(wovpSettings);
+    wovpSettings.setApiKey(1, "key-legacy");
+
+    service.migrateLegacyApiKeys();
+
+    //the key is still used as unassigned key and is assigned to the first player that is created
+    assertEquals("key-legacy", wovpSettings.getApiKey(1));
+    assertFalse(wovpSettings.isLegacyKeysMigrated());
+  }
+
+  @Test
   void migrateLegacyApiKeys_runsOnlyOnce() throws Exception {
     wovpSettings.setLegacyKeysMigrated(true);
     stubSettings(wovpSettings);

@@ -235,7 +235,8 @@
 }
 
 .nav-item-selected .ikonli-font-icon, .nav-item-selected:hover .ikonli-font-icon,
-.nav-item .ikonli-font-icon.nav-icon-update {
+.nav-item .ikonli-font-icon.nav-icon-update,
+.nav-item .ikonli-font-icon.nav-icon-alert {
     -fx-icon-color: -c-warn;
 }
 

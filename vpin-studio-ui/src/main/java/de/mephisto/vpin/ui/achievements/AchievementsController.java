@@ -31,6 +31,7 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -70,6 +71,8 @@ public class AchievementsController implements Initializable, StudioFXController
   private BorderPane leaderboardsPane;
   @FXML
   private ToolBar toolbar;
+  @FXML
+  private VBox noDefaultPlayerBox;
   @FXML
   private ComboBox<PlayerAchievements> playerCombo;
   @FXML
@@ -225,11 +228,22 @@ public class AchievementsController implements Initializable, StudioFXController
   public void reload() {
     Long selectedId = current != null ? current.playerId : null;
     JFXFuture.supplyAsync(() -> {
+          if (client.getPlayerService().getDefaultPlayer() == null) {
+            return null;
+          }
           // the cabinet registration check is blocking, so it is done once per reload in the background
           maniaRegistered = !AchievementsUI.isManiaAvailable() || ManiaHelper.isRegistered();
           return client.getAchievementsService().getPlayers();
         })
         .thenAcceptLater(players -> {
+          // achievements need a default player, until one is created only an info is shown
+          boolean noDefaultPlayer = players == null;
+          tabPane.setVisible(!noDefaultPlayer);
+          noDefaultPlayerBox.setVisible(noDefaultPlayer);
+          if (noDefaultPlayer) {
+            current = null;
+            return;
+          }
           updatingCombo = true;
           playerCombo.getItems().setAll(players);
           PlayerAchievements select = null;

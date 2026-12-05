@@ -13,6 +13,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.achievements.AchievementsController">
@@ -121,6 +122,25 @@
                   </Tab>
                </tabs>
             </TabPane>
+            <!-- shown instead of the tabs as long as there is no default player -->
+            <VBox fx:id="noDefaultPlayerBox" maxWidth="640.0" visible="false" StackPane.alignment="TOP_CENTER">
+               <children>
+                  <HBox alignment="TOP_LEFT" styleClass="sm-empty-state">
+                     <children>
+                        <FontIcon iconLiteral="mdi2a-account-alert-outline" iconSize="18" styleClass="c-icon-muted" />
+                        <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-text-bold" text="%achievements.no_default_player.title" wrapText="true" />
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%achievements.no_default_player.text" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+               </children>
+               <StackPane.margin>
+                  <Insets top="48.0" left="24.0" right="24.0" />
+               </StackPane.margin>
+            </VBox>
          </children>
          <BorderPane.margin>
             <Insets bottom="12.0" right="12.0" />

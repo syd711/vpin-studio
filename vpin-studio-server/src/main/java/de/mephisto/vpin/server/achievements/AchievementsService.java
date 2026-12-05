@@ -234,7 +234,11 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
         return;
       }
       String rom = AchievementGameIndex.romOf(game);
-      if (rom == null || getTrackedPlayers().isEmpty()) {
+      if (rom == null) {
+        return;
+      }
+      if (getTrackedPlayers().isEmpty()) {
+        LOG.info("Achievements: no player with \"Track achievements\" enabled, \"{}\" is not tracked. Create a player to use achievements.", game.getGameDisplayName());
         return;
       }
       if (!ruleStore.isSupported(rom)) {

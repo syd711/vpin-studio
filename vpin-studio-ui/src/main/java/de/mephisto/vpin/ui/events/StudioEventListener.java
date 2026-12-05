@@ -61,4 +61,11 @@ public interface StudioEventListener {
   default void vrModeEnabled(boolean b) {
 
   }
+
+  /**
+   * A built-in player has been created, updated or deleted. Called on the JavaFX thread.
+   */
+  default void playersChanged() {
+
+  }
 }

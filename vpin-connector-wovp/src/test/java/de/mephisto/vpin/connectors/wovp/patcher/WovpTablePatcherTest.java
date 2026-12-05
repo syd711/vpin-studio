@@ -147,9 +147,54 @@ public class WovpTablePatcherTest {
   }
 
   @Test
+  void patch_outdatedScript_isUpdated() throws Exception {
+    File table = createTable(true);
+    WovpTablePatcher.patch(table);
+    File scriptFile = new File(table, "script.vbs");
+    String index = Files.readString(new File(table, "gameitems.json").toPath());
+
+    // simulate a table patched with the first version of the block, which has no version marker
+    String v1Block = "' ============================================================\r\n" +
+        "' WoVP Telemetry v1\r\n" +
+        "' ============================================================\r\n" +
+        "Sub WoVP_Timer_Timer()\r\nEnd Sub\r\n";
+    Files.write(scriptFile.toPath(), WovpTablePatcher.injectScript(SCRIPT, v1Block.getBytes(StandardCharsets.US_ASCII)));
+    String outdated = new String(Files.readAllBytes(scriptFile.toPath()), StandardCharsets.ISO_8859_1);
+    assertTrue(WovpTablePatcher.isPatched(outdated));
+    assertFalse(WovpTablePatcher.isCurrentPatch(outdated));
+
+    assertEquals(WovpPatchStatus.UPDATED, WovpTablePatcher.patch(table));
+
+    String text = new String(Files.readAllBytes(scriptFile.toPath()), StandardCharsets.ISO_8859_1);
+    assertTrue(text.startsWith("Option Explicit\r\n' Café\r\nSub Table1_Init\r\nEnd Sub\r\n\r\n' ====="), text);
+    assertFalse(text.contains("WoVP Telemetry v1"));
+    assertTrue(WovpTablePatcher.isCurrentPatch(text));
+    assertEquals(1, text.split("Sub WoVP_Timer_Timer\\(\\)", -1).length - 1);
+    // the timers are kept
+    assertEquals(index, Files.readString(new File(table, "gameitems.json").toPath()));
+
+    assertEquals(WovpPatchStatus.ALREADY_PATCHED, WovpTablePatcher.patch(table));
+  }
+
+  @Test
+  void patch_unrecognizedScript_isKept() throws Exception {
+    File table = createTable(true);
+    WovpTablePatcher.patch(table);
+    File scriptFile = new File(table, "script.vbs");
+    byte[] script = (new String(SCRIPT, StandardCharsets.ISO_8859_1) + "Sub WoVP_Timer_Timer()\r\nEnd Sub\r\n").getBytes(StandardCharsets.ISO_8859_1);
+    Files.write(scriptFile.toPath(), script);
+
+    assertEquals(WovpPatchStatus.ALREADY_PATCHED, WovpTablePatcher.patch(table));
+    assertArrayEquals(script, Files.readAllBytes(scriptFile.toPath()));
+  }
+
+  @Test
   void loadScriptTemplate() throws Exception {
     String template = new String(WovpTablePatcher.loadScriptTemplate(), StandardCharsets.US_ASCII);
     assertTrue(WovpTablePatcher.isPatched(template));
+    assertTrue(WovpTablePatcher.isCurrentPatch(template));
     assertTrue(template.contains("Sub WoVP_FastTimer_Timer()"));
+    assertTrue(template.contains("Sub WoVP_BIH_Check()"));
+    assertEquals("PATCH|script=2.0", WovpTablePatcher.getScriptVersionMarker());
   }
 }
