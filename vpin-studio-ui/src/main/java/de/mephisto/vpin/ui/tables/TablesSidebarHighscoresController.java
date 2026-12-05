@@ -377,10 +377,16 @@ public class TablesSidebarHighscoresController implements Initializable {
       JFXFuture.supplyAsync(() -> {
         return Studio.client.getHigscoreBackupService().get(game.getId());
       }).thenAcceptLater((backups) -> {
-        highscoreBackups = Studio.client.getHigscoreBackupService().get(game.getId());
+        //the selection may have changed while loading
+        if (this.game.isEmpty() || this.game.get().getId() != game.getId()) {
+          return;
+        }
+        highscoreBackups = backups;
         backupCountLabel.setText(String.valueOf(highscoreBackups.size()));
         if (!highscoreBackups.isEmpty()) {
           restoreBtn.setText(Messages.get("dialog.restore_named", highscoreBackups.size()));
+          //backups can be restored even if there is no highscore file (anymore)
+          restoreBtn.setDisable(false);
         }
       });
 

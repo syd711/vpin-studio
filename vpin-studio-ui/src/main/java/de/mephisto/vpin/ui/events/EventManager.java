@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.events;
 
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
@@ -114,6 +115,14 @@ public class EventManager {
     Platform.runLater(() -> {
       for (StudioEventListener listener : new ArrayList<>(listeners)) {
         listener.playersChanged();
+      }
+    });
+  }
+
+  public void notifyActivePlayerChanged(@Nullable PlayerRepresentation activePlayer) {
+    Platform.runLater(() -> {
+      for (StudioEventListener listener : new ArrayList<>(listeners)) {
+        listener.activePlayerChanged(activePlayer);
       }
     });
   }

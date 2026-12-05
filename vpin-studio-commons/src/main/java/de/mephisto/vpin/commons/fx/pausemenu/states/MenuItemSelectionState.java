@@ -31,6 +31,9 @@ public class MenuItemSelectionState extends MenuState {
     if (item.getItemType().equals(PauseMenuItemTypes.exit)) {
       PauseMenu.getInstance().exitPauseMenu();
     }
+    else if (item.getItemType().equals(PauseMenuItemTypes.playerSwitch)) {
+      menuController.switchPlayer();
+    }
     else {
       menuController.enter();
     }

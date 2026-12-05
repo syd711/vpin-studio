@@ -20,7 +20,16 @@ public class AvatarFactory {
       in = Studio.class.getResourceAsStream("avatar-blank.png");
     }
 
-    Image image = new Image(in);
+    return create(new Image(in), size);
+  }
+
+  /**
+   * @param image the avatar, the blank avatar if null
+   */
+  public static ImageView create(Image image, double size) {
+    if (image == null) {
+      image = new Image(Studio.class.getResourceAsStream("avatar-blank.png"));
+    }
     ImageView imageView = new ImageView(image);
     imageView.setFitWidth(size);
     imageView.setPreserveRatio(true);

@@ -146,6 +146,23 @@
                               <CheckBox fx:id="doublePressVrCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="6" />
                               <Button fx:id="bindVrButton" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="6" />
                               <Button fx:id="deleteVrBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="6" />
+                              <HBox GridPane.rowIndex="7" alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" text="%pref.table_pause_btn_recorder_dialog.switch_player_key" wrapText="true" />
+                                    <Label>
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%pref.table_pause_btn_recorder_dialog.switch_player_key_tooltip" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <Label fx:id="keyCodePlayerSwitch" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7" />
+                              <CheckBox fx:id="doublePressPlayerSwitchCheckbox" mnemonicParsing="false" styleClass="sm-text" GridPane.columnIndex="2" GridPane.rowIndex="7" />
+                              <Button fx:id="bindPlayerSwitchBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onBindClick" styleClass="sm-button" text="%pref.table_pause_btn_recorder_dialog.bind_key" GridPane.columnIndex="3" GridPane.rowIndex="7" />
+                              <Button fx:id="deletePlayerSwitchBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDeleteBinding" styleClass="sm-danger-button" text="%backups.backups.delete" GridPane.columnIndex="4" GridPane.rowIndex="7" />
                            </children>
                         </GridPane>
                         <HBox alignment="CENTER_LEFT" spacing="8.0">

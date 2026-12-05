@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.highscores;
 import de.mephisto.vpin.commons.fx.UIDefaults;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
+import de.mephisto.vpin.server.players.ActivePlayerService;
 import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -24,6 +25,9 @@ public class ScoreFilter implements InitializingBean, PreferenceChangedListener 
   @Autowired
   private PlayerService playerService;
 
+  @Autowired
+  private ActivePlayerService activePlayerService;
+
   private boolean highscoreFilterEnabled;
 
   public boolean isScoreFiltered(@NonNull Score score) {
@@ -39,9 +43,9 @@ public class ScoreFilter implements InitializingBean, PreferenceChangedListener 
       return true;
     }
 
-    if (playerService.getAdminPlayer() == null && score.getPlayerInitials().equalsIgnoreCase("???")) {
-      LOG.info("Filtered highscore update \"{}\": player initials are ??? and there is no default player set.", score);
-      SLOG.info("Filtered highscore update \"" + score + "\": player initials are ??? and there is no default player set.");
+    if (activePlayerService.getActivePlayer() == null && score.getPlayerInitials().equalsIgnoreCase("???")) {
+      LOG.info("Filtered highscore update \"{}\": player initials are ??? and there is no active or default player set.", score);
+      SLOG.info("Filtered highscore update \"" + score + "\": player initials are ??? and there is no active or default player set.");
       return true;
     }
 

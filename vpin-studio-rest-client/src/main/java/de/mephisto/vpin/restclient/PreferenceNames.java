@@ -93,6 +93,11 @@ public interface PreferenceNames {
   String ACHIEVEMENTS_SETTINGS = "achievementsSettings";
   String MCP_SETTINGS = "mcpSettings";
   String ISCORED_RESET_STATE = "iScoredResetState";
+  String PLAYER_SETTINGS = "playerSettings";
+  /**
+   * Id of the player who is currently playing on the cabinet, -1 for the default player.
+   */
+  String ACTIVE_PLAYER_ID = "activePlayerId";
 
   static Class<? extends JsonSettings> getClassFromKey(String key) {
     return switch (key) {
@@ -131,6 +136,7 @@ public interface PreferenceNames {
       case PreferenceNames.MCP_SETTINGS -> de.mephisto.vpin.restclient.mcp.McpSettings.class;
       case PreferenceNames.ISCORED_RESET_STATE -> de.mephisto.vpin.restclient.iscored.IScoredResetState.class;
       case PreferenceNames.DISCORD_CLIENT_SETTINGS -> DiscordClientSettings.class;
+      case PreferenceNames.PLAYER_SETTINGS -> de.mephisto.vpin.restclient.players.PlayerSettings.class;
       default -> throw new UnsupportedOperationException("JSON format not supported for preference '" + key + "'");
     };
   }

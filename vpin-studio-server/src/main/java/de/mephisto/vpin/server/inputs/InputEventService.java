@@ -31,6 +31,8 @@ import java.util.Locale;
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.commons.fx.notifications.NotificationFactory;
 import de.mephisto.vpin.server.notifications.NotificationService;
+import de.mephisto.vpin.server.players.ActivePlayerService;
+import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.webhooks.WebhooksService;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -43,8 +45,14 @@ import org.springframework.stereotype.Service;
 import java.awt.*;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class InputEventService implements TableStatusChangeListener, FrontendStatusChangeListener, PreferenceChangedListener, GameControllerInputListener, PauseMenuStatusChangeListener {
@@ -78,6 +86,9 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
   private NotificationService notificationService;
 
   @Autowired
+  private ActivePlayerService activePlayerService;
+
+  @Autowired
   private JobQueue queue;
 
   @Autowired
@@ -91,6 +102,13 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
 
   private final Map<String, Long> timingMap = new ConcurrentHashMap<>();
   private final DoublePressTracker doublePressTracker = new DoublePressTracker();
+  /** single press actions of keys that are also bound to a double press, waiting for a possible second press */
+  private final Map<String, ScheduledFuture<?>> pendingSinglePresses = new ConcurrentHashMap<>();
+  private final ScheduledExecutorService singlePressScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+    Thread t = new Thread(r, "Single Key Press");
+    t.setDaemon(true);
+    return t;
+  });
   private PauseMenuSettings pauseMenuSettings;
 
   //-------------- Event Listening -------------------------------------------------------------------------------------
@@ -119,19 +137,10 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       return;
     }
 
-    boolean showPauseInsteadOfOverlay = pauseMenuSettings.isUseOverlayKey();
     //registered after the overlay check: the key press that hides the overlay must not count as the first of a pair
     boolean doublePressed = doublePressTracker.registerPress(name, System.currentTimeMillis(), pauseMenuSettings.getDoublePressIntervalMs());
     //an open pause menu is always closed with a single press of the pause key
-    boolean pauseSingle = !pauseMenuSettings.isPauseButtonDoublePress() || isPauseMenuVisible();
-
-    //a key that requires a double press is treated as unbound for this event until it was pressed twice
-    String pauseBtn = actionKey(pauseMenuSettings.getPauseButton(), !pauseSingle, doublePressed);
-    String overlayBtn = actionKey(pauseMenuSettings.getOverlayButton(), pauseMenuSettings.isOverlayButtonDoublePress(), doublePressed);
-    String recordBtn = actionKey(pauseMenuSettings.getRecordingButton(), pauseMenuSettings.isRecordingButtonDoublePress(), doublePressed);
-    String screenshotBtn = actionKey(pauseMenuSettings.getScreenshotButton(), pauseMenuSettings.isScreenshotButtonDoublePress(), doublePressed);
-    String resetBtn = actionKey(pauseMenuSettings.getResetButton(), pauseMenuSettings.isResetButtonDoublePress(), doublePressed);
-    String vrToggleBtn = actionKey(pauseMenuSettings.getVrToggleButton(), pauseMenuSettings.isVrToggleButtonDoublePress(), doublePressed);
+    boolean pauseDouble = pauseMenuSettings.isPauseButtonDoublePress() && !isPauseMenuVisible();
 
     if (name.equals("Q") && frontendStatusService.getGameStatus().isActive()) {
       HighscoreEventLog highscoreEventLog = SLOG.finalizeEventLog();
@@ -140,6 +149,39 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       }
       return;
     }
+
+    //a key bound to a single press and to a double press action: the single press action waits whether a second press follows
+    if (isBoundToSingleAndDoublePress(name, getBindings(pauseDouble))) {
+      if (doublePressed) {
+        cancelPendingSinglePress(name);
+        dispatch(name, pauseDouble, true, false, true);
+      }
+      else {
+        scheduleSinglePress(name, pauseDouble);
+      }
+      return;
+    }
+
+    dispatch(name, pauseDouble, doublePressed, true, true);
+  }
+
+  /**
+   * Executes the actions bound to the key.
+   *
+   * @param singleActions execute the actions bound to a single press
+   * @param doubleActions execute the actions bound to a double press (only if doublePressed)
+   */
+  private void dispatch(String name, boolean pauseDouble, boolean doublePressed, boolean singleActions, boolean doubleActions) {
+    boolean showPauseInsteadOfOverlay = pauseMenuSettings.isUseOverlayKey();
+
+    //a key that requires a double press is treated as unbound for this event until it was pressed twice
+    String pauseBtn = actionKey(pauseMenuSettings.getPauseButton(), pauseDouble, doublePressed, singleActions, doubleActions);
+    String overlayBtn = actionKey(pauseMenuSettings.getOverlayButton(), pauseMenuSettings.isOverlayButtonDoublePress(), doublePressed, singleActions, doubleActions);
+    String recordBtn = actionKey(pauseMenuSettings.getRecordingButton(), pauseMenuSettings.isRecordingButtonDoublePress(), doublePressed, singleActions, doubleActions);
+    String screenshotBtn = actionKey(pauseMenuSettings.getScreenshotButton(), pauseMenuSettings.isScreenshotButtonDoublePress(), doublePressed, singleActions, doubleActions);
+    String resetBtn = actionKey(pauseMenuSettings.getResetButton(), pauseMenuSettings.isResetButtonDoublePress(), doublePressed, singleActions, doubleActions);
+    String vrToggleBtn = actionKey(pauseMenuSettings.getVrToggleButton(), pauseMenuSettings.isVrToggleButtonDoublePress(), doublePressed, singleActions, doubleActions);
+    String playerSwitchBtn = actionKey(pauseMenuSettings.getPlayerSwitchButton(), pauseMenuSettings.isPlayerSwitchButtonDoublePress(), doublePressed, singleActions, doubleActions);
 
     if (name.equals(recordBtn)) {
       if (frontendStatusService.getGameStatus().isActive() && SystemService.isPinballEmulatorRunning()) {
@@ -205,6 +247,12 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       onVrToggle();
       return;
     }
+
+    //handle key based player switch, the notification is shown by the ActivePlayerStatusListener
+    if (name.equals(playerSwitchBtn) && (frontendIsRunning || emulatorRunning)) {
+      onPlayerSwitch();
+      return;
+    }
   }
 
   /**
@@ -212,10 +260,91 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
    * key event did not complete one.
    */
   static String actionKey(String key, boolean doublePressRequired, boolean doublePressed) {
-    if (key == null || (doublePressRequired && !doublePressed)) {
+    return actionKey(key, doublePressRequired, doublePressed, true, true);
+  }
+
+  /**
+   * Returns the bound key of an action, or null if the action is not executed for this key event.
+   *
+   * @param singleActions the actions bound to a single press are executed
+   * @param doubleActions the actions bound to a double press are executed
+   */
+  static String actionKey(String key, boolean doublePressRequired, boolean doublePressed, boolean singleActions, boolean doubleActions) {
+    if (key == null) {
       return null;
     }
-    return key;
+    if (doublePressRequired) {
+      return doubleActions && doublePressed ? key : null;
+    }
+    return singleActions ? key : null;
+  }
+
+  /**
+   * A key binding of an action.
+   *
+   * @param doublePress the action is executed on a double press of the key
+   */
+  record Binding(String key, boolean doublePress) {
+  }
+
+  private List<Binding> getBindings(boolean pauseDouble) {
+    List<Binding> bindings = new ArrayList<>();
+    bindings.add(new Binding(pauseMenuSettings.getPauseButton(), pauseDouble));
+    bindings.add(new Binding(pauseMenuSettings.getOverlayButton(), pauseMenuSettings.isOverlayButtonDoublePress()));
+    bindings.add(new Binding(pauseMenuSettings.getRecordingButton(), pauseMenuSettings.isRecordingButtonDoublePress()));
+    bindings.add(new Binding(pauseMenuSettings.getScreenshotButton(), pauseMenuSettings.isScreenshotButtonDoublePress()));
+    bindings.add(new Binding(pauseMenuSettings.getResetButton(), pauseMenuSettings.isResetButtonDoublePress()));
+    bindings.add(new Binding(pauseMenuSettings.getVrToggleButton(), pauseMenuSettings.isVrToggleButtonDoublePress()));
+    bindings.add(new Binding(pauseMenuSettings.getPlayerSwitchButton(), pauseMenuSettings.isPlayerSwitchButtonDoublePress()));
+    return bindings;
+  }
+
+  /**
+   * @return true if the key is bound to an action on a single press and to another one on a double press
+   */
+  static boolean isBoundToSingleAndDoublePress(String name, List<Binding> bindings) {
+    boolean single = false;
+    boolean twice = false;
+    for (Binding binding : bindings) {
+      if (name.equals(binding.key())) {
+        if (binding.doublePress()) {
+          twice = true;
+        }
+        else {
+          single = true;
+        }
+      }
+    }
+    return single && twice;
+  }
+
+  /**
+   * Executes the single press actions of the key after the double press interval, unless a second press came first.
+   */
+  private void scheduleSinglePress(String name, boolean pauseDouble) {
+    long delay = pauseMenuSettings.getDoublePressIntervalMs();
+    ScheduledFuture<?> pending = singlePressScheduler.schedule(() -> {
+      if (pendingSinglePresses.remove(name) == null) {
+        return;
+      }
+      try {
+        dispatch(name, pauseDouble, false, true, false);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to execute the key event '{}': {}", name, e.getMessage(), e);
+      }
+    }, delay, TimeUnit.MILLISECONDS);
+    ScheduledFuture<?> previous = pendingSinglePresses.put(name, pending);
+    if (previous != null) {
+      previous.cancel(false);
+    }
+  }
+
+  private void cancelPendingSinglePress(String name) {
+    ScheduledFuture<?> pending = pendingSinglePresses.remove(name);
+    if (pending != null) {
+      pending.cancel(false);
+    }
   }
 
   private boolean isPauseMenuVisible() {
@@ -279,6 +408,15 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
     }, "VR Toggle").start();
   }
 
+
+  private void onPlayerSwitch() {
+    new Thread(() -> {
+      Player player = activePlayerService.switchToNextPlayer();
+      if (player != null) {
+        SLOG.info("Player switch button pressed, active player is now " + player.getName());
+      }
+    }, "Player Switch").start();
+  }
 
   private boolean isEventFiltered(String name) {
     if (pauseMenuSettings != null) {

@@ -10,6 +10,7 @@ import java.lang.invoke.MethodHandles;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 
 
@@ -67,6 +68,30 @@ public class PlayersServiceClient extends VPinStudioClientService {
 
   public ScoreSummaryRepresentation getPlayerScores(String initials) {
     return getRestClient().get(API + "players/highscores/" + URLEncoder.encode(initials, StandardCharsets.UTF_8), ScoreSummaryRepresentation.class);
+  }
+
+  /**
+   * @return the player who is currently playing on the cabinet (the default player if none was selected), null if
+   * there are no players
+   */
+  public PlayerRepresentation getActivePlayer() {
+    try {
+      return getRestClient().get(API + "players/active", PlayerRepresentation.class);
+    } catch (Exception e) {
+      LOG.info("No active player: {}", e.getMessage());
+    }
+    return null;
+  }
+
+  public PlayerRepresentation setActivePlayer(long playerId) {
+    return getRestClient().put(API + "players/active/" + playerId, new HashMap<>(), PlayerRepresentation.class);
+  }
+
+  /**
+   * Switches to the next player, the last one wraps to the first.
+   */
+  public PlayerRepresentation switchToNextPlayer() {
+    return getRestClient().post(API + "players/active/next", new HashMap<>(), PlayerRepresentation.class);
   }
 
   public PlayerRepresentation getDefaultPlayer() {

@@ -30,6 +30,9 @@ import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.layout.HBox;
+import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.ui.events.StudioEventListener;
 import javafx.scene.layout.StackPane;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -46,7 +49,9 @@ import java.util.*;
 import static de.mephisto.vpin.ui.Studio.*;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
-public class BuiltInPlayersController extends BasePlayersController implements Initializable, PreferenceChangeListener {
+public class BuiltInPlayersController extends BasePlayersController implements Initializable, PreferenceChangeListener, StudioEventListener {
+
+  private volatile long activePlayerId = -1;
   private final static Logger LOG = LoggerFactory.getLogger(BuiltInPlayersController.class);
   private final static double AVATAR_SIZE = 44;
 
@@ -109,6 +114,8 @@ public class BuiltInPlayersController extends BasePlayersController implements I
 
     new Thread(() -> {
       players = client.getPlayerService().getPlayers();
+      PlayerRepresentation active = client.getPlayerService().getActivePlayer();
+      activePlayerId = active != null ? active.getId() : -1;
 
       Platform.runLater(() -> {
         data = FXCollections.observableList(filterPlayers(players));
@@ -363,8 +370,17 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     adminColumn.setVisible(true);
     adminColumn.setCellValueFactory(cellData -> {
       PlayerRepresentation value = cellData.getValue();
-      if (value.isAdministrative()) {
-        return new SimpleObjectProperty<>(pill(Messages.get("players.builtin_users.default"), "sm-pill-ok", "mdi2c-check"));
+      // the active player is only shown if there is something to switch
+      boolean active = players != null && players.size() > 1 && value.getId() == activePlayerId;
+      if (value.isAdministrative() || active) {
+        HBox pills = new HBox(4);
+        if (value.isAdministrative()) {
+          pills.getChildren().add(pill(Messages.get("players.builtin_users.default"), "sm-pill-ok", "mdi2c-check"));
+        }
+        if (active) {
+          pills.getChildren().add(pill(Messages.get("players.builtin_users.active"), "sm-pill-info", "mdi2g-gamepad-variant-outline"));
+        }
+        return new SimpleObjectProperty<>(new Label("", pills));
       }
       Label label = new Label("—");
       label.getStyleClass().add("sm-hint");
@@ -440,6 +456,7 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     });
 
     client.getPreferenceService().addListener(this);
+    EventManager.getInstance().addListener(this);
 
     preferencesChanged(PreferenceNames.MANIA_SETTINGS, null);
     this.onReload();
@@ -474,6 +491,14 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     addItem.setOnAction(e -> onAdd());
     ctxMenu.getItems().add(addItem);
 
+    if (players != null && players.size() > 1) {
+      MenuItem activeItem = new MenuItem(Messages.get("players.builtin_users.context_menu.make_active"));
+      activeItem.setGraphic(WidgetFactory.createIcon("mdi2g-gamepad-variant-outline"));
+      activeItem.setDisable(player.getId() == activePlayerId);
+      activeItem.setOnAction(e -> makeActive(player));
+      ctxMenu.getItems().add(activeItem);
+    }
+
     ctxMenu.getItems().add(new SeparatorMenuItem());
 
     MenuItem copyInitialsItem = new MenuItem(Messages.get("players.builtin_users.context_menu.copy_initials"));
@@ -494,12 +519,34 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     ctxMenu.getItems().add(deleteItem);
   }
 
+  private void makeActive(PlayerRepresentation player) {
+    JFXFuture.supplyAsync(() -> client.getPlayerService().setActivePlayer(player.getId()))
+        .thenAcceptLater(active -> {
+          activePlayerId = active != null ? active.getId() : -1;
+          tableView.refresh();
+          EventManager.getInstance().notifyActivePlayerChanged(active);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to switch the active player: {}", e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("header_resizeable.active_player_switch_failed"), e.getMessage());
+        });
+  }
+
+  @Override
+  public void activePlayerChanged(@Nullable PlayerRepresentation activePlayer) {
+    long id = activePlayer != null ? activePlayer.getId() : -1;
+    if (id != activePlayerId) {
+      activePlayerId = id;
+      tableView.refresh();
+    }
+  }
+
   private static Label pill(String text, String variant, String iconLiteral) {
     Label label = new Label(text);
     label.getStyleClass().addAll("sm-pill", variant);
     FontIcon icon = new FontIcon(iconLiteral);
     icon.setIconSize(12);
-    icon.getStyleClass().add(variant.equals("sm-pill-ok") ? "c-icon-ok" : "c-icon-error");
+    icon.getStyleClass().add(variant.equals("sm-pill-ok") ? "c-icon-ok" : variant.equals("sm-pill-info") ? "c-icon-info" : "c-icon-error");
     label.setGraphic(icon);
     return label;
   }

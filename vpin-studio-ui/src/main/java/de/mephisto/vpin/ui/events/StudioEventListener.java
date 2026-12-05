@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.events;
 
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
@@ -66,6 +67,13 @@ public interface StudioEventListener {
    * A built-in player has been created, updated or deleted. Called on the JavaFX thread.
    */
   default void playersChanged() {
+
+  }
+
+  /**
+   * The active player of the cabinet has changed (by the Studio or on the cabinet), called on the FX thread.
+   */
+  default void activePlayerChanged(@Nullable PlayerRepresentation activePlayer) {
 
   }
 }

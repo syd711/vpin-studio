@@ -43,6 +43,7 @@ public class PauseMenuSettings extends JsonSettings {
   private boolean showAchievements = true;
   private boolean showRules = true;
   private boolean showInfoCard = true;
+  private boolean showPlayerSwitcher = true;
 
 
   private int visibleItemCount = 3;
@@ -56,6 +57,7 @@ public class PauseMenuSettings extends JsonSettings {
   private String resetButton;
   private String recordingButton;
   private String vrToggleButton;
+  private String playerSwitchButton;
   private String inputFilterList;
 
   //action keys that only trigger when pressed twice within doublePressIntervalMs
@@ -65,6 +67,7 @@ public class PauseMenuSettings extends JsonSettings {
   private boolean resetButtonDoublePress;
   private boolean recordingButtonDoublePress;
   private boolean vrToggleButtonDoublePress;
+  private boolean playerSwitchButtonDoublePress;
   private int doublePressIntervalMs = 250;
 
   public boolean isPauseButtonDoublePress() {
@@ -113,6 +116,33 @@ public class PauseMenuSettings extends JsonSettings {
 
   public void setVrToggleButtonDoublePress(boolean vrToggleButtonDoublePress) {
     this.vrToggleButtonDoublePress = vrToggleButtonDoublePress;
+  }
+
+  public String getPlayerSwitchButton() {
+    return playerSwitchButton;
+  }
+
+  public void setPlayerSwitchButton(String playerSwitchButton) {
+    this.playerSwitchButton = playerSwitchButton;
+  }
+
+  public boolean isPlayerSwitchButtonDoublePress() {
+    return playerSwitchButtonDoublePress;
+  }
+
+  public void setPlayerSwitchButtonDoublePress(boolean playerSwitchButtonDoublePress) {
+    this.playerSwitchButtonDoublePress = playerSwitchButtonDoublePress;
+  }
+
+  /**
+   * Pause menu entry to switch the active player, only shown with two or more players.
+   */
+  public boolean isShowPlayerSwitcher() {
+    return showPlayerSwitcher;
+  }
+
+  public void setShowPlayerSwitcher(boolean showPlayerSwitcher) {
+    this.showPlayerSwitcher = showPlayerSwitcher;
   }
 
   public int getDoublePressIntervalMs() {

@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuButton?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
@@ -30,6 +31,18 @@
             <left>
                 <HBox alignment="CENTER_RIGHT" BorderPane.alignment="BOTTOM_RIGHT">
                     <children>
+                        <VBox>
+                            <HBox.margin>
+                                <Insets right="12.0"/>
+                            </HBox.margin>
+                            <children>
+                                <MenuButton fx:id="playerSwitchBtn" mnemonicParsing="false" styleClass="bar-button-single" text="-">
+                                    <tooltip>
+                                        <Tooltip text="%header_resizeable.active_player_tooltip" wrapText="true" />
+                                    </tooltip>
+                                </MenuButton>
+                            </children>
+                        </VBox>
                         <VBox>
                             <HBox.margin>
                                 <Insets right="24.0"/>

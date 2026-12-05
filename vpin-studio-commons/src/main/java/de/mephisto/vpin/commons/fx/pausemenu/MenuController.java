@@ -30,6 +30,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
@@ -209,6 +210,34 @@ public class MenuController implements Initializable {
     }
   }
 
+  /**
+   * Switches to the next player and updates the selected player switcher item in place, the menu stays open.
+   * The cabinet notification is shown by the server.
+   */
+  public void switchPlayer() {
+    PauseMenuItem item = getSelection();
+    Node node = currentSelection;
+    JFXFuture.supplyAsync(() -> {
+      PlayerRepresentation active = client.getPlayerService().switchToNextPlayer();
+      if (active != null) {
+        PauseMenuItemsFactory.applyActivePlayer(item, active);
+      }
+      return active;
+    }).thenAcceptLater(active -> {
+      if (active == null) {
+        return;
+      }
+      // see PauseMenuItemComponentFactory: BorderPane > StackPane > ImageView
+      if (node instanceof BorderPane pane && pane.getCenter() instanceof StackPane stack
+          && !stack.getChildren().isEmpty() && stack.getChildren().getFirst() instanceof ImageView imageView) {
+        imageView.setImage(item.getImage());
+      }
+      if (activeSelection == item) {
+        nameLabel.setText(item.getDescription());
+      }
+    }).onErrorLater(e -> LOG.error("Failed to switch the player: {}", e.getMessage(), e));
+  }
+
   public void right() {
     PauseMenuItemTypes itemType = getSelection().getItemType();
     if (itemType.equals(todos)) {
@@ -345,7 +374,7 @@ public class MenuController implements Initializable {
     customView.setVisible(false);
     scoreView.setVisible(false);
 
-    if (activeSelection.getItemType().equals(PauseMenuItemTypes.exit)) {
+    if (activeSelection.getItemType().equals(PauseMenuItemTypes.exit) || activeSelection.getItemType().equals(PauseMenuItemTypes.playerSwitch)) {
       customView.setVisible(true);
     }
     else if (activeSelection.getItemType().equals(PauseMenuItemTypes.iScored)) {

@@ -21,6 +21,7 @@ import org.jspecify.annotations.NonNull;
 import java.nio.file.Files;
 import java.util.Base64;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.players.ActivePlayerService;
 import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
@@ -56,6 +57,8 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
   @Autowired
   private PlayerService playerService;
   @Autowired
+  private ActivePlayerService activePlayerService;
+  @Autowired
   private FolderLookupService folderLookupService;
   @Autowired
   private AchievementGameIndex gameIndex;
@@ -64,6 +67,18 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
   public void setup() {
     setupSystem();
     gameIndex.invalidate();
+  }
+
+  /**
+   * The test system has no players: the first one created becomes the default player, which can't be deleted.
+   */
+  private void deletePlayer(Player player) {
+    Player stored = playerService.getBuildInPlayer(player.getId());
+    if (stored != null && stored.isAdministrative()) {
+      stored.setAdministrative(false);
+      playerService.save(stored);
+    }
+    playerService.delete(player.getId());
   }
 
   private Player createPlayer(String name, String initials, boolean tracked) {
@@ -75,10 +90,11 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
   }
 
   @Test
-  public void evaluatesGameForTrackedPlayers() throws Exception {
+  public void evaluatesGameForTheActivePlayer() throws Exception {
     Player tracked = createPlayer("Tracked", "TRK", true);
     Player untracked = createPlayer("Untracked", "UNT", false);
     try {
+      activePlayerService.setActivePlayer(tracked.getId());
       Game game = gameService.getGameByFilename(1, NVRAM_TABLE_NAME);
       assertThat(game).isNotNull();
       String rom = game.getRom().toLowerCase();
@@ -90,6 +106,12 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
       endAudits.replaceAll((k, v) -> v instanceof Long l && !k.startsWith("P1") ? l + 30 : v);
       NvramSnapshot end = new NvramSnapshot(endAudits, 1);
 
+      // an active player without achievement tracking gets nothing
+      activePlayerService.setActivePlayer(untracked.getId());
+      assertThat(achievementsService.evaluateGame(game, rom, start, end, Instant.now().minusSeconds(700), Instant.now(), 700)).isEmpty();
+      assertThat(unlockRepository.findByPlayerId(untracked.getId())).isEmpty();
+
+      activePlayerService.setActivePlayer(tracked.getId());
       List<Long> changed = achievementsService.evaluateGame(game, rom, start, end, Instant.now().minusSeconds(700), Instant.now(), 700);
       assertThat(changed).containsExactly(tracked.getId());
 
@@ -139,16 +161,21 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
       // multiplayer games skip the per ROM achievements
       Player second = createPlayer("Second", "SEC", true);
       try {
-        achievementsService.evaluateGame(game, rom, start, new NvramSnapshot(endAudits, 2), Instant.now().minusSeconds(700), Instant.now(), 700);
+        activePlayerService.setActivePlayer(second.getId());
+        int trackedUnlocks = unlockRepository.findByPlayerId(tracked.getId()).size();
+        assertThat(achievementsService.evaluateGame(game, rom, start, new NvramSnapshot(endAudits, 2), Instant.now().minusSeconds(700), Instant.now(), 700))
+            .containsExactly(second.getId());
         assertThat(unlockRepository.findByPlayerId(second.getId())).noneMatch(u -> "rom".equals(u.getScope()));
+        // only the active player is credited
+        assertThat(unlockRepository.findByPlayerId(tracked.getId())).hasSize(trackedUnlocks);
       }
       finally {
-        playerService.delete(second.getId());
+        deletePlayer(second);
       }
     }
     finally {
-      playerService.delete(tracked.getId());
-      playerService.delete(untracked.getId());
+      deletePlayer(tracked);
+      deletePlayer(untracked);
     }
     assertThat(unlockRepository.findByPlayerId(tracked.getId())).isEmpty();
   }
@@ -157,6 +184,7 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
   public void evaluatesLiveTrackedGame() throws Exception {
     Player tracked = createPlayer("Live", "LIV", true);
     try {
+      activePlayerService.setActivePlayer(tracked.getId());
       Game game = gameService.getGameByFilename(1, NVRAM_TABLE_NAME);
       String rom = game.getRom().toLowerCase();
       NvramSnapshot start = ruleStore.read(rom, folderLookupService.getNvRamFile(game));
@@ -204,6 +232,7 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
       // the plugin knows better than the map: 2 players -> no per ROM achievements
       Player second = createPlayer("Second", "SEC", true);
       try {
+        activePlayerService.setActivePlayer(second.getId());
         AchievementsService.GameExtras mp = new AchievementsService.GameExtras(2, null, Map.of(1, 10L, 2, 20L), true, Map.of());
         achievementsService.evaluateGame(game, rom, start, end, Instant.now().minusSeconds(700), Instant.now(), 700, mp);
         assertThat(unlockRepository.findByPlayerId(second.getId())).noneMatch(u -> "rom".equals(u.getScope()));
@@ -212,11 +241,11 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
         assertThat(mpSession.playerScores).isEqualTo(Map.of(1, 10L, 2, 20L));
       }
       finally {
-        playerService.delete(second.getId());
+        deletePlayer(second);
       }
     }
     finally {
-      playerService.delete(tracked.getId());
+      deletePlayer(tracked);
     }
   }
 
@@ -226,6 +255,7 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
   @Test
   public void tracksGamesReportedByTheScoreServerPlugin() throws Exception {
     Player tracked = createPlayer("Plugin", "PLG", true);
+    activePlayerService.setActivePlayer(tracked.getId());
     int minSeconds = achievementsService.getSettings().getMinSessionSeconds();
     try (TestScoreServer server = new TestScoreServer()) {
       achievementsService.getSettings().setMinSessionSeconds(0);
@@ -287,7 +317,7 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
     finally {
       achievementsService.stopScoreServerClient();
       achievementsService.getSettings().setMinSessionSeconds(minSeconds);
-      playerService.delete(tracked.getId());
+      deletePlayer(tracked);
     }
   }
 
@@ -340,7 +370,7 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
       assertThat(ramps.legacy).isTrue();
     }
     finally {
-      playerService.delete(player.getId());
+      deletePlayer(player);
       FileUtils.deleteQuietly(ruleStore.getRomRuleFile("afm_113b"));
     }
   }

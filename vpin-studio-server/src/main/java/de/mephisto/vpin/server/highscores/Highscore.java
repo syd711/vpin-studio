@@ -42,6 +42,20 @@ public class Highscore {
   @Column(length = 1024)
   private String options;
 
+  /**
+   * The players anonymous ("???") scores of this game are credited to, see {@link AnonymousScores}.
+   */
+  @Column(length = 2048)
+  private String anonymousPlayers;
+
+  public String getAnonymousPlayers() {
+    return anonymousPlayers;
+  }
+
+  public void setAnonymousPlayers(String anonymousPlayers) {
+    this.anonymousPlayers = anonymousPlayers;
+  }
+
   //--------------------
 
   public int getGameId() {

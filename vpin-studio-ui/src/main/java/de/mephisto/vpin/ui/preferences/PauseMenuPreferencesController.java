@@ -52,6 +52,9 @@ public class PauseMenuPreferencesController implements Initializable {
   private CheckBox achievementsCheckbox;
 
   @FXML
+  private CheckBox playerSwitcherCheckbox;
+
+  @FXML
   private Pane iScoredScoresBox;
 
   @FXML
@@ -259,6 +262,12 @@ public class PauseMenuPreferencesController implements Initializable {
     maniaScoresCheckbox.setSelected(pauseMenuSettings.isShowManiaScores());
     maniaScoresCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
       pauseMenuSettings.setShowManiaScores(newValue);
+      client.getPreferenceService().setJsonPreference(pauseMenuSettings);
+    });
+
+    playerSwitcherCheckbox.setSelected(pauseMenuSettings.isShowPlayerSwitcher());
+    playerSwitcherCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
+      pauseMenuSettings.setShowPlayerSwitcher(newValue);
       client.getPreferenceService().setJsonPreference(pauseMenuSettings);
     });
 

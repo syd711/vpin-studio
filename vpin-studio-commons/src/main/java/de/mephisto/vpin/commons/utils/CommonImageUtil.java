@@ -49,18 +49,66 @@ public class CommonImageUtil {
     return clipped;
   }
 
+  /**
+   * 500x500 avatar frame: the ring spans 34..473 px, its inner circle 68..431 px on both axes.
+   * The transparent padding around the ring is cropped, so the frame fills the avatar.
+   */
+  private static final String AVATAR_BLANK = "pausemenu/avatar-blank.png";
+  private static final int AVATAR_BLANK_CROP_OFFSET = 34;
+  private static final int AVATAR_BLANK_CROP_SIZE = 440;
+  private static final int AVATAR_INNER_MARGIN = 68 - AVATAR_BLANK_CROP_OFFSET;
+  private static final int AVATAR_INNER_SIZE = 364;
+
+  /**
+   * @return the cropped 440x440 avatar frame
+   */
+  private static BufferedImage loadAvatarBlank() throws IOException {
+    BufferedImage blank = ImageIO.read(ServerFX.class.getResourceAsStream(AVATAR_BLANK));
+    BufferedImage image = new BufferedImage(AVATAR_BLANK_CROP_SIZE, AVATAR_BLANK_CROP_SIZE, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D g = image.createGraphics();
+    g.drawImage(blank, -AVATAR_BLANK_CROP_OFFSET, -AVATAR_BLANK_CROP_OFFSET, null);
+    g.dispose();
+    return image;
+  }
+
+  /**
+   * Draws the picture into the inner circle of the avatar frame.
+   */
+  private static Image createPictureAvatar(Image fxImage) throws IOException {
+    BufferedImage image = loadAvatarBlank();
+    Graphics2D g = (Graphics2D) image.getGraphics();
+    setRendingHints(g);
+
+    int margin = AVATAR_INNER_MARGIN;
+    BufferedImage avatarImage = SwingFXUtils.fromFXImage(fxImage, null);
+    avatarImage = resizeImage(avatarImage, AVATAR_INNER_SIZE, AVATAR_INNER_SIZE);
+    int width = avatarImage.getWidth();
+    g.setClip(new Ellipse2D.Float(margin, margin, width, width));
+    g.drawImage(avatarImage, margin, margin, width, width, null);
+
+    return SwingFXUtils.toFXImage(image, null);
+  }
+
   public static Image createAvatar(String initials) {
     try {
-      BufferedImage image = ImageIO.read(ServerFX.class.getResourceAsStream("avatar-blank.png"));
+      // the initials are drawn into the inner circle of the frame
+      BufferedImage image = loadAvatarBlank();
       Graphics2D g = (Graphics2D) image.getGraphics();
       setRendingHints(g);
 
-      int fontSize = 40;
-      g.setFont(new Font("System", 1, 42));
+      int fontSize = (int) (AVATAR_INNER_SIZE * 0.41);
+      int maxTextWidth = (int) (AVATAR_INNER_SIZE * 0.85);
+      g.setFont(new Font("System", Font.BOLD, fontSize));
+      while (g.getFontMetrics().stringWidth(initials) > maxTextWidth && fontSize > 10) {
+        fontSize -= 4;
+        g.setFont(new Font("System", Font.BOLD, fontSize));
+      }
       g.setColor(Color.BLACK);
 
-      int y = image.getHeight() / 2 + 14;
-      int x = image.getWidth() / 2 - g.getFontMetrics().stringWidth(initials) / 2;
+      FontMetrics metrics = g.getFontMetrics();
+      int center = AVATAR_INNER_MARGIN + AVATAR_INNER_SIZE / 2;
+      int y = center + (metrics.getAscent() - metrics.getDescent()) / 2;
+      int x = center - metrics.stringWidth(initials) / 2;
       g.drawString(initials, x, y);
 
 
@@ -73,19 +121,7 @@ public class CommonImageUtil {
 
   public static Image createAvatarFromBytes(byte[] data) {
     try {
-      BufferedImage image = ImageIO.read(ServerFX.class.getResourceAsStream("avatar-blank.png"));
-      Graphics2D g = (Graphics2D) image.getGraphics();
-      setRendingHints(g);
-
-      int offset = 24;
-      Image fxImage = new Image(new ByteArrayInputStream(data));
-      BufferedImage avatarImage = SwingFXUtils.fromFXImage(fxImage, null);
-      avatarImage = resizeImage(avatarImage, image.getWidth() - offset, image.getHeight() - offset);
-      int width = avatarImage.getWidth();
-      g.setClip(new Ellipse2D.Float(offset/2, offset/2, width, width));
-      g.drawImage(avatarImage, offset/2, offset/2, width, width, null);
-
-      return SwingFXUtils.toFXImage(image, null);
+      return createPictureAvatar(new Image(new ByteArrayInputStream(data)));
     } catch (Exception e) {
       LOG.error("Failed to generate avatar image: " + e.getMessage(), e);
     }
@@ -94,19 +130,7 @@ public class CommonImageUtil {
 
   public static Image createAvatarFromUrl(String url) {
     try {
-      BufferedImage image = ImageIO.read(ServerFX.class.getResourceAsStream("avatar-blank.png"));
-      Graphics2D g = (Graphics2D) image.getGraphics();
-      setRendingHints(g);
-
-      int offset = 24;
-      Image fxImage = new Image(url);
-      BufferedImage avatarImage = SwingFXUtils.fromFXImage(fxImage, null);
-      avatarImage = resizeImage(avatarImage, image.getWidth() - offset, image.getHeight() - offset);
-      int width = avatarImage.getWidth();
-      g.setClip(new Ellipse2D.Float(offset/2, offset/2, width, width));
-      g.drawImage(avatarImage, offset/2, offset/2, width, width, null);
-
-      return SwingFXUtils.toFXImage(image, null);
+      return createPictureAvatar(new Image(url));
     } catch (Exception e) {
       LOG.error("Failed to generate avatar image: " + e.getMessage(), e);
     }

@@ -6,6 +6,7 @@ import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import de.mephisto.vpin.connectors.wovp.models.WovpPlayer;
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.competitions.CompetitionRepresentation;
 import de.mephisto.vpin.restclient.competitions.CompetitionScore;
@@ -109,6 +110,7 @@ public class WovpMenuItemController implements Initializable {
   private static List<WovpPlayer> players;
   private WovpPlayer wovpPlayer;
   private int playerSelectionIndex = 0;
+  private volatile long activePlayerId = -1;
   private static Image screenshotImage;
   private Transition submitBlink;
   private PauseMenuItem pauseMenuItem;
@@ -161,7 +163,11 @@ public class WovpMenuItemController implements Initializable {
 
 
     //read on every pause: the players and their API keys may have changed, the server answers from its cache
-    JFXFuture.supplyAsync(() -> client.getWovpService().getPlayers()).thenAcceptLater(players -> {
+    JFXFuture.supplyAsync(() -> {
+      PlayerRepresentation active = client.getPlayerService().getActivePlayer();
+      activePlayerId = active != null ? active.getId() : -1;
+      return client.getWovpService().getPlayers();
+    }).thenAcceptLater(players -> {
       WovpMenuItemController.players = players;
       if (players.isEmpty()) {
         loadingIndicator.setVisible(false);
@@ -171,8 +177,14 @@ public class WovpMenuItemController implements Initializable {
         playerSelectorBox.setVisible(false);
         return;
       }
-      //keep the selected player if it is still there
+      //keep the selected player if it is still there, else the account of the active player
       int index = this.wovpPlayer != null ? players.indexOf(this.wovpPlayer) : -1;
+      for (int i = 0; index < 0 && i < players.size(); i++) {
+        Long studioPlayerId = players.get(i).getStudioPlayerId();
+        if (studioPlayerId != null && studioPlayerId == activePlayerId) {
+          index = i;
+        }
+      }
       playerSelectionIndex = Math.max(index, 0);
       this.wovpPlayer = players.get(playerSelectionIndex);
       leftBtn.setVisible(playerSelectionIndex > 0);

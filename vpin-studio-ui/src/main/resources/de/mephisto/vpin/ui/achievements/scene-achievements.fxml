@@ -32,7 +32,11 @@
             <Separator orientation="VERTICAL" />
             <Label text="%achievements.player" styleClass="c-text-white">
             </Label>
-            <ComboBox fx:id="playerCombo" prefWidth="240.0" />
+            <Label fx:id="activePlayerLabel" styleClass="sm-text-bold, c-text-white">
+               <tooltip>
+                  <Tooltip text="%achievements.active_player_tooltip" wrapText="true" />
+               </tooltip>
+            </Label>
             <Separator fx:id="syncSeparator" orientation="VERTICAL" />
             <Button fx:id="syncBtn" mnemonicParsing="false" onAction="#onSync" text="%achievements.sync" styleClass="sm-button, c-text-white">
                <graphic>

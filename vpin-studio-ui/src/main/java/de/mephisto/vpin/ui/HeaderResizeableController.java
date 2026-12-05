@@ -29,6 +29,24 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.restclient.assets.AssetType;
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
+import de.mephisto.vpin.ui.events.EventManager;
+import de.mephisto.vpin.ui.events.StudioEventListener;
+import de.mephisto.vpin.ui.util.AvatarFactory;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ToggleGroup;
+import javafx.util.Duration;
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.net.URL;
 import java.util.Optional;
 import java.util.ResourceBundle;
@@ -36,7 +54,7 @@ import java.util.ResourceBundle;
 import static de.mephisto.vpin.ui.Studio.*;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
-public class HeaderResizeableController implements Initializable {
+public class HeaderResizeableController implements Initializable, StudioEventListener {
   private static final PseudoClass MAXIMIZED = PseudoClass.getPseudoClass("maximized");
   private final static Logger LOG = LoggerFactory.getLogger(HeaderResizeableController.class);
   private final Debouncer debouncer = new Debouncer();
@@ -57,6 +75,17 @@ public class HeaderResizeableController implements Initializable {
   private Label maniaIconLabel;
 
   @FXML
+  private MenuButton playerSwitchBtn;
+
+  /** the cabinet can switch the active player too (key, pause menu), there is no push channel from the server */
+  private static final int ACTIVE_PLAYER_POLL_SECONDS = 10;
+  private static final double PLAYER_AVATAR_SIZE = 18;
+
+  private final Map<String, Image> avatarCache = new HashMap<>();
+  private long shownActivePlayerId = -1;
+  private boolean playersLoading = false;
+
+  @FXML
   private Label titleLabel;
 
   @FXML
@@ -67,7 +96,8 @@ public class HeaderResizeableController implements Initializable {
 
   @FXML
   private void onMouseClick(MouseEvent e) {
-    if (e.getClickCount() == 2) {
+    // a double click on a title bar control (e.g. the player selector) does not maximize the window
+    if (e.getClickCount() == 2 && !FXResizeHelper.isOnButton(e.getPickResult().getIntersectedNode())) {
       FXResizeHelper helper = (FXResizeHelper) getStage().getUserData();
       boolean isMaximize = helper.switchWindowedMode(e);
       refreshWindowMaximizedState(isMaximize);
@@ -168,6 +198,139 @@ public class HeaderResizeableController implements Initializable {
     getStage().setIconified(true);
   }
 
+  //------------------------------------------- Player switcher -------------------------------------------------------
+
+  @Override
+  public void playersChanged() {
+    refreshPlayers(false);
+  }
+
+  @Override
+  public void activePlayerChanged(PlayerRepresentation activePlayer) {
+    long id = activePlayer != null ? activePlayer.getId() : -1;
+    if (id != shownActivePlayerId) {
+      // switched in another view, the event was fired already
+      shownActivePlayerId = id;
+      refreshPlayers(false);
+    }
+  }
+
+  /**
+   * Loads the players and the active player, the switcher is only shown with two or more players.
+   *
+   * @param notify fire the active player event if the active player has changed
+   */
+  private void refreshPlayers(boolean notify) {
+    if (playersLoading) {
+      return;
+    }
+    playersLoading = true;
+    JFXFuture.supplyAsync(() -> {
+      List<PlayerRepresentation> players = new ArrayList<>(client.getPlayerService().getPlayers());
+      PlayerRepresentation active = client.getPlayerService().getActivePlayer();
+      Map<Long, Image> avatars = new HashMap<>();
+      for (PlayerRepresentation p : players) {
+        avatars.put(p.getId(), loadAvatar(p));
+      }
+      return new Object[]{players, active, avatars};
+    }).thenAcceptLater(result -> {
+      playersLoading = false;
+      @SuppressWarnings("unchecked") List<PlayerRepresentation> players = (List<PlayerRepresentation>) result[0];
+      PlayerRepresentation active = (PlayerRepresentation) result[1];
+      @SuppressWarnings("unchecked") Map<Long, Image> avatars = (Map<Long, Image>) result[2];
+      applyPlayers(players, active, avatars);
+      long activeId = active != null ? active.getId() : -1;
+      if (activeId != shownActivePlayerId) {
+        shownActivePlayerId = activeId;
+        if (notify) {
+          EventManager.getInstance().notifyActivePlayerChanged(active);
+        }
+      }
+    }).onErrorLater(e -> {
+      playersLoading = false;
+      LOG.warn("Failed to load the players for the player switcher: {}", e.getMessage());
+    });
+  }
+
+  private void applyPlayers(List<PlayerRepresentation> players, PlayerRepresentation active, Map<Long, Image> avatars) {
+    playerSwitchBtn.setVisible(players.size() > 1 && active != null);
+    playerSwitchBtn.getItems().clear();
+    if (!playerSwitchBtn.isVisible()) {
+      return;
+    }
+    playerSwitchBtn.setText(displayName(active));
+    playerSwitchBtn.setGraphic(createAvatarView(avatars.get(active.getId())));
+
+    ToggleGroup group = new ToggleGroup();
+    for (PlayerRepresentation player : players) {
+      RadioMenuItem item = new RadioMenuItem(displayName(player));
+      item.setToggleGroup(group);
+      item.setGraphic(createAvatarView(avatars.get(player.getId())));
+      item.setSelected(player.getId() == active.getId());
+      item.setOnAction(e -> switchTo(player));
+      playerSwitchBtn.getItems().add(item);
+    }
+  }
+
+  private void switchTo(PlayerRepresentation player) {
+    JFXFuture.supplyAsync(() -> client.getPlayerService().setActivePlayer(player.getId()))
+        .thenAcceptLater(active -> refreshPlayers(true))
+        .onErrorLater(e -> {
+          LOG.error("Failed to switch the active player: {}", e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("header_resizeable.active_player_switch_failed"), e.getMessage());
+        });
+  }
+
+  private void pollActivePlayer() {
+    if (!playerSwitchBtn.isVisible() || playersLoading || getStage() == null || getStage().isIconified()) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> {
+      PlayerRepresentation active = client.getPlayerService().getActivePlayer();
+      return active != null ? active.getId() : -1L;
+    }).thenAcceptLater(id -> {
+      if (id != shownActivePlayerId) {
+        refreshPlayers(true);
+      }
+    }).onErrorLater(e -> LOG.debug("Active player poll failed: {}", e.getMessage()));
+  }
+
+  private Image loadAvatar(PlayerRepresentation player) {
+    if (player.getAvatar() == null || player.getAvatar().getUuid() == null) {
+      return null;
+    }
+    String uuid = player.getAvatar().getUuid();
+    synchronized (avatarCache) {
+      if (avatarCache.containsKey(uuid)) {
+        return avatarCache.get(uuid);
+      }
+    }
+    Image image = null;
+    try {
+      ByteArrayInputStream in = client.getAssetService().getAsset(AssetType.AVATAR, uuid);
+      if (in != null) {
+        image = new Image(in);
+      }
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to load the avatar of {}: {}", player.getName(), e.getMessage());
+    }
+    synchronized (avatarCache) {
+      avatarCache.put(uuid, image);
+    }
+    return image;
+  }
+
+  private static ImageView createAvatarView(Image image) {
+    ImageView view = AvatarFactory.create(image, PLAYER_AVATAR_SIZE);
+    view.setFitHeight(PLAYER_AVATAR_SIZE);
+    return view;
+  }
+
+  private static String displayName(PlayerRepresentation player) {
+    return StringUtils.defaultIfBlank(player.getName(), player.getInitials());
+  }
+
   public void setTitle(String title) {
     titleLabel.setText(title);
   }
@@ -197,6 +360,14 @@ public class HeaderResizeableController implements Initializable {
     WidgetFactory.bindIconSizeToFontSize(iconMedia);
     WidgetFactory.bindIconSizesToFontSize(maniaOpenBtn);
 
+    playerSwitchBtn.managedProperty().bindBidirectional(playerSwitchBtn.visibleProperty());
+    playerSwitchBtn.setVisible(false);
+    EventManager.getInstance().addListener(this);
+    refreshPlayers(false);
+    Timeline poll = new Timeline(new KeyFrame(Duration.seconds(ACTIVE_PLAYER_POLL_SECONDS), e -> pollActivePlayer()));
+    poll.setCycleCount(Animation.INDEFINITE);
+    poll.play();
+
     titleLabel.setText("VPin Studio (" + Studio.getVersion() + ")");
     PreferenceEntryRepresentation systemNameEntry = client.getPreferenceService().getPreference(PreferenceNames.SYSTEM_NAME);
     String name = UIDefaults.VPIN_NAME;
@@ -219,6 +390,13 @@ public class HeaderResizeableController implements Initializable {
           onDragDone();
         });
 
+
+        // a switch on the cabinet is shown as soon as the Studio window is used again
+        stage.focusedProperty().addListener((obs, o, focused) -> {
+          if (focused) {
+            refreshPlayers(true);
+          }
+        });
 
         header.setOnMouseMoved(new EventHandler<MouseEvent>() {
               @Override

@@ -375,17 +375,7 @@ public class DirectB2SResource {
     try {
       descriptor.upload();
       descriptor.setUploadType(UploadType.valueOf(uploadType.replaceAll("\"", ""))); //????
-      universalUploadService.importFileBasedAssets(descriptor, AssetType.DIRECTB2S);
-      gameService.resetUpdate(gameId, VpsDiffTypes.b2s);
-      // only the backglass of the game changed, no need for a full re-scan
-      Game game = gameService.getGame(gameId);
-      if (game != null) {
-        backglassService.getDirectB2SAndVersions(game);
-      }
-      else {
-        backglassService.clearCache();
-      }
-      gameCachingService.invalidate(gameId);
+      importDirectB2s(descriptor);
       return descriptor;
     }
     catch (Exception e) {
@@ -395,6 +385,25 @@ public class DirectB2SResource {
     finally {
       descriptor.finalizeUpload();
     }
+  }
+
+  /**
+   * Imports the backglass of an upload, a backglass file or an archive containing one, into the game of the
+   * descriptor. The uploaded file must already be written to the descriptor's temp file.
+   */
+  public void importDirectB2s(UploadDescriptor descriptor) throws Exception {
+    int gameId = descriptor.getGameId();
+    universalUploadService.importFileBasedAssets(descriptor, AssetType.DIRECTB2S);
+    gameService.resetUpdate(gameId, VpsDiffTypes.b2s);
+    // only the backglass of the game changed, no need for a full re-scan
+    Game game = gameService.getGame(gameId);
+    if (game != null) {
+      backglassService.getDirectB2SAndVersions(game);
+    }
+    else {
+      backglassService.clearCache();
+    }
+    gameCachingService.invalidate(gameId);
   }
 
   @PostMapping("/uploadDmdImage")

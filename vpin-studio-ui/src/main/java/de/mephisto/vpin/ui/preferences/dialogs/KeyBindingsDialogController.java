@@ -57,6 +57,18 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
   private Button deleteVrBtn;
 
   @FXML
+  private Button deletePlayerSwitchBtn;
+
+  @FXML
+  private Button bindPlayerSwitchBtn;
+
+  @FXML
+  private Label keyCodePlayerSwitch;
+
+  @FXML
+  private CheckBox doublePressPlayerSwitchCheckbox;
+
+  @FXML
   private Button deleteResetBtn;
 
   @FXML
@@ -169,6 +181,9 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
     else if (source.equals(deleteVrBtn)) {
       pauseMenuSettings.setVrToggleButton(null);
     }
+    else if (source.equals(deletePlayerSwitchBtn)) {
+      pauseMenuSettings.setPlayerSwitchButton(null);
+    }
     refreshView();
   }
 
@@ -221,6 +236,11 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
       keyToggleVr.setText(PRESS_KEY);
       keyToggleVr.requestFocus();
     }
+    else if (source.equals(bindPlayerSwitchBtn)) {
+      bindPlayerSwitchBtn.setDisable(true);
+      keyCodePlayerSwitch.setText(PRESS_KEY);
+      keyCodePlayerSwitch.requestFocus();
+    }
   }
 
   private void refreshView() {
@@ -233,6 +253,7 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
     bindRecordingBtn.setDisable(false);
     bindScreenshotBtn.setDisable(false);
     bindVrButton.setDisable(false);
+    bindPlayerSwitchBtn.setDisable(false);
 
     keyCodePause.setText(getInputValue(pauseMenuSettings.getPauseButton()));
     keyCodeStart.setText(getInputValue(pauseMenuSettings.getStartButton()));
@@ -243,6 +264,7 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
     keyCodeReset.setText(getInputValue(pauseMenuSettings.getResetButton()));
     keyCodeRecording.setText(getInputValue(pauseMenuSettings.getRecordingButton()));
     keyToggleVr.setText(getInputValue(pauseMenuSettings.getVrToggleButton()));
+    keyCodePlayerSwitch.setText(getInputValue(pauseMenuSettings.getPlayerSwitchButton()));
 
     doublePressResetCheckbox.setSelected(pauseMenuSettings.isResetButtonDoublePress());
     doublePressOverlayCheckbox.setSelected(pauseMenuSettings.isOverlayButtonDoublePress());
@@ -250,6 +272,7 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
     doublePressPauseCheckbox.setSelected(pauseMenuSettings.isPauseButtonDoublePress());
     doublePressRecordingCheckbox.setSelected(pauseMenuSettings.isRecordingButtonDoublePress());
     doublePressVrCheckbox.setSelected(pauseMenuSettings.isVrToggleButtonDoublePress());
+    doublePressPlayerSwitchCheckbox.setSelected(pauseMenuSettings.isPlayerSwitchButtonDoublePress());
   }
 
   private String getInputValue(String customButton) {
@@ -285,12 +308,14 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
     pauseMenuSettings.setRecordingButton(null);
     pauseMenuSettings.setScreenshotButton(null);
     pauseMenuSettings.setVrToggleButton(null);
+    pauseMenuSettings.setPlayerSwitchButton(null);
     pauseMenuSettings.setResetButtonDoublePress(false);
     pauseMenuSettings.setOverlayButtonDoublePress(false);
     pauseMenuSettings.setScreenshotButtonDoublePress(false);
     pauseMenuSettings.setPauseButtonDoublePress(false);
     pauseMenuSettings.setRecordingButtonDoublePress(false);
     pauseMenuSettings.setVrToggleButtonDoublePress(false);
+    pauseMenuSettings.setPlayerSwitchButtonDoublePress(false);
     client.getPreferenceService().setJsonPreference(pauseMenuSettings);
     refreshView();
   }
@@ -305,6 +330,7 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
     doublePressPauseCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setPauseButtonDoublePress(n));
     doublePressRecordingCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setRecordingButtonDoublePress(n));
     doublePressVrCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setVrToggleButtonDoublePress(n));
+    doublePressPlayerSwitchCheckbox.selectedProperty().addListener((obs, o, n) -> pauseMenuSettings.setPlayerSwitchButtonDoublePress(n));
 
     SpinnerValueFactory.IntegerSpinnerValueFactory factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(50, 2000, pauseMenuSettings.getDoublePressIntervalMs(), 10);
     doublePressIntervalSpinner.setValueFactory(factory);
@@ -379,6 +405,12 @@ public class KeyBindingsDialogController implements Initializable, DialogControl
         keyToggleVr.setText(value);
         pauseMenuSettings.setVrToggleButton(value);
         LOG.info("Registered " + value + " for VR toggle.");
+      }
+      else if (bindPlayerSwitchBtn.isDisabled()) {
+        bindPlayerSwitchBtn.setDisable(false);
+        keyCodePlayerSwitch.setText(value);
+        pauseMenuSettings.setPlayerSwitchButton(value);
+        LOG.info("Registered " + value + " for player switch.");
       }
       refreshView();
     });

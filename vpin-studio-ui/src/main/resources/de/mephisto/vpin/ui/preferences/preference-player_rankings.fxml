@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Spinner?>
@@ -20,6 +21,17 @@
       <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
             <Label fx:id="preferenceTitle" styleClass="preference-title" wrapText="true" />
+            <VBox spacing="6.0" styleClass="sm-tile">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.players.active_player" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.players.active_player_description" wrapText="true" />
+                  <CheckBox fx:id="rememberActivePlayerCheckbox" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.players.remember_active_player" />
+                  <Label styleClass="checkbox-description" text="%pref.players.remember_active_player_description" wrapText="true" />
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
             <VBox spacing="6.0" styleClass="sm-tile">
                <children>
                   <Label styleClass="preference-subtitle" text="%pref.player_rankings.ranking" wrapText="true" />

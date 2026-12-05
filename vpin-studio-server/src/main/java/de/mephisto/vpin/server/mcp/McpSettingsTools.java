@@ -51,6 +51,7 @@ public class McpSettingsTools implements McpToolProvider {
     SETTINGS.put(PreferenceNames.DOF_SETTINGS, new SettingsInfo("DirectOutput Framework: installation folder, synchronization of the DOF config (the API key is secret).", "DOF"));
     SETTINGS.put(PreferenceNames.DOFLINX_SETTINGS, new SettingsInfo("DOFLinx: installation folder and autostart.", "DOFLinx"));
     SETTINGS.put(PreferenceNames.DOF_TESTER_SETTINGS, new SettingsInfo("The DOF tester: test duration.", "DOF"));
+    SETTINGS.put(PreferenceNames.PLAYER_SETTINGS, new SettingsInfo("Players: whether the active player is remembered, otherwise the default player is active again after a server or frontend start. Use set_active_player to switch the player.", "Players"));
     SETTINGS.put(PreferenceNames.ACHIEVEMENTS_SETTINGS, new SettingsInfo("Achievements: tracking, cloud sync, minimum session length and live tracking.", "Achievements"));
     SETTINGS.put(PreferenceNames.MANIA_SETTINGS, new SettingsInfo("VPin Mania: which data is shared (scores, ratings, played tables, online status) and challenge options (the API key is secret).", "VPin Mania"));
     SETTINGS.put(PreferenceNames.ISCORED_SETTINGS, new SettingsInfo("iScored: enabled flag and game rooms. Prefer the add/remove_iscored_game_room tools for the game rooms.", "iScored"));

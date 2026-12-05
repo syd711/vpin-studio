@@ -2406,8 +2406,13 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     columnPlaylists.setVisible((vpxMode || fpMode || zenEmulator || zaccariaMode || mameMode) && !assetManagerMode && Features.PLAYLIST_ENABLED && uiSettings.isColumnPlaylists());
   }
 
+  @Override
+  public void activePlayerChanged(@Nullable PlayerRepresentation activePlayer) {
+    refreshAchievements();
+  }
+
   /**
-   * Loads the achievement progress of the default player for the achievements column.
+   * Loads the achievement progress of the active player for the achievements column.
    */
   private void refreshAchievements() {
     if (!columnAchievements.isVisible()) {
@@ -2416,7 +2421,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     long loadId = achievementsLoadId.incrementAndGet();
     JFXFuture.supplyAsync(() -> {
       Map<String, TableAchievements> result = new HashMap<>();
-      PlayerRepresentation player = client.getPlayerService().getDefaultPlayer();
+      PlayerRepresentation player = client.getPlayerService().getActivePlayer();
       if (player != null && player.isAchievementsEnabled()) {
         for (TableAchievements t : client.getAchievementsService().getTables(player.getId())) {
           if (t.rom != null) {

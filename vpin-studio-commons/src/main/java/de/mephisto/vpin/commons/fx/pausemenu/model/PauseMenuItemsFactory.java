@@ -15,6 +15,8 @@ import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.FrontendMediaRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.preferences.PauseMenuSettings;
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
+import de.mephisto.vpin.commons.utils.PlayerAvatars;
 import de.mephisto.vpin.restclient.system.FeaturesInfo;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import javafx.scene.image.Image;
@@ -46,6 +48,13 @@ public class PauseMenuItemsFactory {
     List<PauseMenuItem> pauseMenuItems = new ArrayList<>();
     PauseMenuItem item = new PauseMenuItem(PauseMenuItemTypes.exit, Messages.get("pausemenu.items_factory.continue"), Messages.get("pausemenu.items_factory.continue_game"), new Image(PauseMenu.class.getResourceAsStream("continue.png")));
     pauseMenuItems.add(item);
+
+    if (pauseMenuSettings.isShowPlayerSwitcher()) {
+      PauseMenuItem playerItem = createPlayerSwitchItem();
+      if (playerItem != null) {
+        pauseMenuItems.add(playerItem);
+      }
+    }
 
     if (state.isScoreSubmitterEnabled()) {
       Optional<CompetitionRepresentation> first = client.getCompetitionService().getWeeklyCompetitions().stream().filter(c -> c.getGameId() == game.getId()).findFirst();
@@ -117,6 +126,37 @@ public class PauseMenuItemsFactory {
     }
 
     return pauseMenuItems;
+  }
+
+  /**
+   * The player switcher, only with two or more players. "Start" switches to the next player.
+   */
+  @Nullable
+  private static PauseMenuItem createPlayerSwitchItem() {
+    try {
+      if (client.getPlayerService().getPlayers().size() < 2) {
+        return null;
+      }
+      PlayerRepresentation active = client.getPlayerService().getActivePlayer();
+      if (active == null) {
+        return null;
+      }
+      PauseMenuItem item = new PauseMenuItem(PauseMenuItemTypes.playerSwitch, Messages.get("pausemenu.items_factory.player"), null, null);
+      applyActivePlayer(item, active);
+      return item;
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to create the player switcher for the pause menu: {}", e.getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Shows the given player as active player on the player switcher item.
+   */
+  public static void applyActivePlayer(@NonNull PauseMenuItem item, @NonNull PlayerRepresentation active) {
+    item.setDescription(Messages.get("pausemenu.items_factory.player_active", StringUtils.defaultIfBlank(active.getName(), active.getInitials())));
+    item.setImage(PlayerAvatars.createBadge(client, active));
   }
 
   /**

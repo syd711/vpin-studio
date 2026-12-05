@@ -213,6 +213,34 @@
     -fx-cursor: hand;
 }
 
+/* player switcher in the window header: a single bar button (MenuButton) with the avatar and name of the active player */
+.bar-button-single {
+    -fx-min-height: 1.857em; /* 26px at 14px */
+    -fx-padding: 0;
+    -fx-border-radius: 0 0 4 4;
+    -fx-background-radius: 0 0 5 5;
+    -fx-background-color: -c-bar-button;
+    -fx-border-style: solid;
+    -fx-border-width: 1;
+    -fx-font-size: 1em;
+    -fx-font-weight: bold;
+    -fx-border-color: -c-bar-button-border;
+}
+.bar-button-single > .label {
+    -fx-text-fill: -c-text-soft;
+    -fx-padding: 2 4 0 10;
+}
+.bar-button-single > .arrow-button {
+    -fx-padding: 2 10 0 4;
+}
+.bar-button-single:hover, .bar-button-single:showing {
+    -fx-background-color: -c-bar-button-hover;
+    -fx-border-color: -c-bar-button-border;
+}
+.bar-button-single:hover > .label, .bar-button-single:showing > .label {
+    -fx-text-fill: -c-on-color;
+}
+
 .bar-button-selected, .bar-button-selected:hover {
     -fx-background-color: -fx-font-hover;
     -fx-background-color: -c-highlight;

@@ -18,6 +18,7 @@ import de.mephisto.vpin.server.games.GameStatusService;
 import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.highscores.Score;
 import de.mephisto.vpin.server.listeners.EventOrigin;
+import de.mephisto.vpin.server.players.ActivePlayerService;
 import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -67,6 +68,9 @@ public class ScreenshotService {
   private PlayerService playerService;
 
   @Autowired
+  private ActivePlayerService activePlayerService;
+
+  @Autowired
   private HighscoreService highscoreService;
 
   @Autowired
@@ -114,7 +118,7 @@ public class ScreenshotService {
       return;
     }
 
-    Player adminPlayer = playerService.getAdminPlayer();
+    Player adminPlayer = activePlayerService.getActivePlayer();
     if (adminPlayer != null) {
       if (gameStatusService.getStatus() != null) {
         GameStatus status = gameStatusService.getStatus();

@@ -7,6 +7,9 @@ import de.mephisto.vpin.restclient.achievements.PlayerAchievements;
 import de.mephisto.vpin.restclient.achievements.TableAchievements;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.players.PlayerRepresentation;
+import de.mephisto.vpin.ui.events.EventManager;
+import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
@@ -24,7 +27,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Tab;
@@ -32,7 +34,6 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +49,7 @@ import static de.mephisto.vpin.ui.Studio.client;
 /**
  * The achievements section (ported VPX Achievement Watcher), replaces the former dashboard.
  */
-public class AchievementsController implements Initializable, StudioFXController {
+public class AchievementsController implements Initializable, StudioFXController, StudioEventListener {
   private final static Logger LOG = LoggerFactory.getLogger(AchievementsController.class);
 
   @FXML
@@ -73,8 +74,11 @@ public class AchievementsController implements Initializable, StudioFXController
   private ToolBar toolbar;
   @FXML
   private VBox noDefaultPlayerBox;
+  /** the achievements of the active player are shown, it is switched in the window header */
   @FXML
-  private ComboBox<PlayerAchievements> playerCombo;
+  private Label activePlayerLabel;
+
+  private volatile long activePlayerId = -1;
   @FXML
   private Separator syncSeparator;
   @FXML
@@ -100,11 +104,11 @@ public class AchievementsController implements Initializable, StudioFXController
   private LeaderboardsTabController leaderboardsController;
 
   private PlayerAchievements current;
-  private boolean updatingCombo;
   private volatile boolean maniaRegistered = true;
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    EventManager.getInstance().addListener(this);
     for (AchievementsTab tab : tabs()) {
       tab.setAchievementsController(this);
     }
@@ -114,25 +118,6 @@ public class AchievementsController implements Initializable, StudioFXController
     syncSeparator.setVisible(Features.MANIA_ENABLED);
     syncSeparator.setManaged(Features.MANIA_ENABLED);
 
-    playerCombo.setConverter(new StringConverter<>() {
-      @Override
-      public String toString(PlayerAchievements p) {
-        if (p == null) {
-          return "";
-        }
-        return p.name + (p.initials != null ? " (" + p.initials + ")" : "") + (p.tracked ? "" : " – " + Messages.get("achievements.not_tracked"));
-      }
-
-      @Override
-      public PlayerAchievements fromString(String s) {
-        return null;
-      }
-    });
-    playerCombo.valueProperty().addListener((obs, o, n) -> {
-      if (!updatingCombo && n != null) {
-        loadPlayer(n.playerId);
-      }
-    });
     tabPane.getSelectionModel().selectedItemProperty().addListener((obs, o, n) -> {
       attachToolbar();
       refreshSelectedTab();
@@ -225,12 +210,23 @@ public class AchievementsController implements Initializable, StudioFXController
     reload();
   }
 
+  /**
+   * The view shows the achievements of the active player.
+   */
+  @Override
+  public void activePlayerChanged(@Nullable PlayerRepresentation activePlayer) {
+    if (activePlayer != null && (current == null || current.playerId != activePlayer.getId())) {
+      reload();
+    }
+  }
+
   public void reload() {
-    Long selectedId = current != null ? current.playerId : null;
     JFXFuture.supplyAsync(() -> {
           if (client.getPlayerService().getDefaultPlayer() == null) {
             return null;
           }
+          PlayerRepresentation active = client.getPlayerService().getActivePlayer();
+          activePlayerId = active != null ? active.getId() : -1;
           // the cabinet registration check is blocking, so it is done once per reload in the background
           maniaRegistered = !AchievementsUI.isManiaAvailable() || ManiaHelper.isRegistered();
           return client.getAchievementsService().getPlayers();
@@ -244,19 +240,8 @@ public class AchievementsController implements Initializable, StudioFXController
             current = null;
             return;
           }
-          updatingCombo = true;
-          playerCombo.getItems().setAll(players);
-          PlayerAchievements select = null;
-          for (PlayerAchievements p : players) {
-            if (selectedId != null && p.playerId == selectedId) {
-              select = p;
-            }
-          }
-          if (select == null) {
-            select = players.stream().filter(p -> p.tracked).findFirst().orElse(players.isEmpty() ? null : players.get(0));
-          }
-          playerCombo.setValue(select);
-          updatingCombo = false;
+          PlayerAchievements select = players.stream().filter(p -> p.playerId == activePlayerId).findFirst().orElse(null);
+          activePlayerLabel.setText(select != null ? select.name + (select.initials != null ? " (" + select.initials + ")" : "") : "-");
           if (select != null) {
             loadPlayer(select.playerId);
           }

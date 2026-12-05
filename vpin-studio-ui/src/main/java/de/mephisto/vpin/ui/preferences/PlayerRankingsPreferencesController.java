@@ -3,9 +3,11 @@ package de.mephisto.vpin.ui.preferences;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.UIDefaults;
 import de.mephisto.vpin.restclient.PreferenceNames;
+import de.mephisto.vpin.restclient.players.PlayerSettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 
@@ -32,8 +34,18 @@ public class PlayerRankingsPreferencesController implements Initializable {
   @FXML
   private Spinner<Integer> spinnerCompetitions;
 
+  @FXML
+  private CheckBox rememberActivePlayerCheckbox;
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    PlayerSettings playerSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.PLAYER_SETTINGS, PlayerSettings.class);
+    rememberActivePlayerCheckbox.setSelected(playerSettings.isRememberActivePlayer());
+    rememberActivePlayerCheckbox.selectedProperty().addListener((obs, o, n) -> {
+      playerSettings.setRememberActivePlayer(n);
+      client.getPreferenceService().setJsonPreference(playerSettings);
+    });
+
     SpinnerValueFactory.IntegerSpinnerValueFactory factory1 = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 10, 0);
     spinner1.setValueFactory(factory1);
       addIntegerValidation(spinner1);

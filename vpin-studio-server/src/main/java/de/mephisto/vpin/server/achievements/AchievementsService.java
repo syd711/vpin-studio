@@ -39,6 +39,8 @@ import de.mephisto.vpin.server.games.TableStatusChangedEvent;
 import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.server.notifications.NotificationService;
 import de.mephisto.vpin.server.players.Player;
+import de.mephisto.vpin.server.players.ActivePlayerChangeListener;
+import de.mephisto.vpin.server.players.ActivePlayerService;
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.server.players.PlayerLifecycleListener;
 import de.mephisto.vpin.server.players.PlayerService;
@@ -62,6 +64,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -81,7 +84,8 @@ import java.util.concurrent.TimeUnit;
  * launched and evaluates the achievement rules for every tracked player when the table is exited.
  */
 @Service
-public class AchievementsService implements TableStatusChangeListener, PreferenceChangedListener, PlayerLifecycleListener, InitializingBean {
+public class AchievementsService implements TableStatusChangeListener, PreferenceChangedListener, PlayerLifecycleListener,
+    ActivePlayerChangeListener, InitializingBean {
   private static final Logger LOG = LoggerFactory.getLogger(AchievementsService.class);
 
   private static final long NV_FLUSH_TIMEOUT_MS = 10_000;
@@ -97,6 +101,8 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   private FrontendService frontendService;
   @Autowired
   private PlayerService playerService;
+  @Autowired
+  private ActivePlayerService activePlayerService;
   @Autowired
   private FolderLookupService folderLookupService;
   @Autowired
@@ -490,7 +496,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   private synchronized void evaluateLive(@NonNull LiveTable table, @NonNull LiveRound round, @NonNull NvramSnapshot audits, long durationSec) {
     String rom = table.session.rom();
     List<PlayerNotice> notices = new ArrayList<>();
-    for (Player player : getTrackedPlayers()) {
+    for (Player player : getCreditedPlayers()) {
       long playerId = player.getId();
       List<AchievementUnlock> unlocks = unlockRepository.findByPlayerId(playerId);
       PlayerProgress progress = stateStore.toProgress(stateStore.getState(playerId), unlocks);
@@ -639,7 +645,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   //------------------------------------------- Evaluation ------------------------------------------------------------
 
   /**
-   * Evaluates a finished game for all tracked players. Public for tests and manual re-evaluation.
+   * Evaluates a finished game for the active player. Public for tests and manual re-evaluation.
    */
   public List<Long> evaluateGame(@Nullable Game game, @NonNull String rom, @NonNull NvramSnapshot start, @NonNull NvramSnapshot end,
                                  @NonNull Instant startedAt, @NonNull Instant endedAt, long durationSec) {
@@ -647,13 +653,13 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   }
 
   /**
-   * Evaluates a finished game for all tracked players.
+   * Evaluates a finished game for the active player, that is the player who is active when the game ends.
    *
    * @param extras data of the score-server plugin, null without the plugin
    */
   public synchronized List<Long> evaluateGame(@Nullable Game game, @NonNull String rom, @NonNull NvramSnapshot start, @NonNull NvramSnapshot end,
                                               @NonNull Instant startedAt, @NonNull Instant endedAt, long durationSec, @Nullable GameExtras extras) {
-    List<Player> players = getTrackedPlayers();
+    List<Player> players = getCreditedPlayers();
     if (players.isEmpty()) {
       return Collections.emptyList();
     }
@@ -1003,6 +1009,92 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
 
   //------------------------------------------- Helpers ---------------------------------------------------------------
 
+  /**
+   * The players a game is credited to: the active player, if achievements are tracked for this player.
+   */
+  @NonNull
+  List<Player> getCreditedPlayers() {
+    Player active = activePlayerService.getActivePlayer();
+    if (active == null || active.getId() == null) {
+      return Collections.emptyList();
+    }
+    if (!active.isAchievementsEnabled()) {
+      LOG.info("Achievements: the active player {} does not track achievements, nothing is recorded.", active.getName());
+      return Collections.emptyList();
+    }
+    return List.of(active);
+  }
+
+  /**
+   * A switch of the active player during a game applies to this game: the achievements already unlocked live are
+   * moved to the new active player (dropped if that player has them already or does not track achievements).
+   */
+  @Override
+  public void activePlayerChanged(@Nullable Player previous, @NonNull Player active, boolean showNotification) {
+    executor.submit(() -> {
+      try {
+        moveLiveUnlocks(active);
+      }
+      catch (Exception e) {
+        LOG.error("Achievements: failed to move the live unlocks to {}: {}", active.getName(), e.getMessage(), e);
+      }
+    });
+  }
+
+  private synchronized void moveLiveUnlocks(@NonNull Player active) {
+    LiveTable table = live;
+    LiveRound round = table != null ? table.round : null;
+    if (round == null || round.liveUnlocks.isEmpty() || active.getId() == null) {
+      return;
+    }
+    long activeId = active.getId();
+    Set<Long> changed = new HashSet<>();
+    List<AchievementUnlock> moved = new ArrayList<>();
+    Set<String> owned = new HashSet<>();
+    for (AchievementUnlock u : unlockRepository.findByPlayerId(activeId)) {
+      owned.add(u.getTitle().strip());
+    }
+    for (Iterator<Map.Entry<Long, List<AchievementUnlock>>> it = round.liveUnlocks.entrySet().iterator(); it.hasNext(); ) {
+      Map.Entry<Long, List<AchievementUnlock>> entry = it.next();
+      if (entry.getKey() == activeId) {
+        continue;
+      }
+      it.remove();
+      changed.add(entry.getKey());
+      for (AchievementUnlock u : entry.getValue()) {
+        if (!active.isAchievementsEnabled() || !owned.add(u.getTitle().strip())) {
+          unlockRepository.delete(u);
+          continue;
+        }
+        u.setPlayerId(activeId);
+        u.setSyncedAt(null);
+        moved.add(unlockRepository.save(u));
+      }
+      AchievementPlayerState state = stateStore.getState(entry.getKey());
+      state.setSummaryDirty(true);
+      stateStore.save(state);
+    }
+    if (changed.isEmpty()) {
+      return;
+    }
+    if (!moved.isEmpty()) {
+      round.liveUnlocks.computeIfAbsent(activeId, p -> new ArrayList<>()).addAll(moved);
+      changed.add(activeId);
+    }
+    LOG.info("Achievements: active player switched during the game, {} live unlock(s) moved to {}", moved.size(), active.getName());
+    for (AchievementsChangeListener listener : listeners) {
+      try {
+        listener.achievementsChanged(changed);
+      }
+      catch (Exception e) {
+        LOG.error("Achievements change listener failed: {}", e.getMessage(), e);
+      }
+    }
+  }
+
+  /**
+   * The players that may be credited (achievements enabled), used for the cloud sync and restore.
+   */
   @NonNull
   public List<Player> getTrackedPlayers() {
     List<Player> result = new ArrayList<>();
@@ -1125,6 +1217,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     preferencesService.addChangeListener(this);
     frontendStatusService.addTableStatusChangeListener(this);
     playerService.addPlayerLifecycleListener(this);
+    activePlayerService.addActivePlayerChangeListener(this);
     applyLiveTracking(false);
     pluginCheckScheduler.scheduleWithFixedDelay(this::checkPlugins, PLUGIN_CHECK_MINUTES, PLUGIN_CHECK_MINUTES, TimeUnit.MINUTES);
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());

@@ -142,6 +142,27 @@ public class Preferences {
   @Column(name = "activeGame", nullable = false, columnDefinition = "int default -1")
   private int activeGame = -1;
 
+  @Column(name = "activePlayerId", nullable = false, columnDefinition = "bigint default -1")
+  private long activePlayerId = -1;
+
+  private String playerSettings;
+
+  public long getActivePlayerId() {
+    return activePlayerId;
+  }
+
+  public void setActivePlayerId(long activePlayerId) {
+    this.activePlayerId = activePlayerId;
+  }
+
+  public String getPlayerSettings() {
+    return playerSettings;
+  }
+
+  public void setPlayerSettings(String playerSettings) {
+    this.playerSettings = playerSettings;
+  }
+
   @Column(name = "previewEnabled", nullable = false, columnDefinition = "boolean default true")
   private boolean previewEnabled;
 

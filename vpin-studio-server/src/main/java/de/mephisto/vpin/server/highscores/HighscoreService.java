@@ -584,6 +584,13 @@ public class HighscoreService implements InitializingBean {
      * Diff calculation:
      * Note that this only determines if the highscore has changed locally and a change event should be fired.
      */
+    //new anonymous scores belong to the active player, stored before the parsing that resolves them
+    String anonymousPlayers = highscoreParser.recordAnonymousScores(oldHighscore, oldRaw, newRaw, game);
+    if (anonymousPlayers != null) {
+      oldHighscore.setAnonymousPlayers(anonymousPlayers);
+      oldHighscore = highscoreRepository.saveAndFlush(oldHighscore);
+    }
+
     long serverId = preferencesService.getPreferenceValueLong(PreferenceNames.DISCORD_GUILD_ID, -1);
     List<Score> newScores = highscoreParser.parseScores(newHighscore.getLastModified(), newHighscore.getRaw(), game, serverId);
     List<Score> oldScores = getOrCloneOldHighscores(oldHighscore, game, oldRaw, serverId, newScores);

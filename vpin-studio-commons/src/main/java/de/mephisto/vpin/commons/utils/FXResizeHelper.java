@@ -356,6 +356,10 @@ public class FXResizeHelper {
       // only refreshed on MOUSE_MOVED and can be stale (e.g. a SplitPane divider sets its own
       // cursor on its node), which used to resize the window while dragging an inner splitter.
       activeCursor = event.isPrimaryButtonDown() ? cursorAt(event.getSceneX(), event.getSceneY()) : Cursor.DEFAULT;
+      // a press on a control in the title bar (e.g. the player selector) must not move the window
+      if (activeCursor == Cursor.OPEN_HAND && isOnButton(event.getPickResult().getIntersectedNode())) {
+        activeCursor = Cursor.DEFAULT;
+      }
 
       mPresSceneX = event.getSceneX();
       mPresSceneY = event.getSceneY();
@@ -412,6 +416,19 @@ public class FXResizeHelper {
    * Maps a Scene position to the resize/drag cursor of the hit-zone it falls into
    * ({@link Cursor#DEFAULT} if it is in none).
    */
+  /**
+   * @return true if the node is (inside) a button, menu button or split menu button
+   */
+  public static boolean isOnButton(javafx.scene.Node node) {
+    while (node != null) {
+      if (node instanceof javafx.scene.control.ButtonBase) {
+        return true;
+      }
+      node = node.getParent();
+    }
+    return false;
+  }
+
   private Cursor cursorAt(double sx, double sy) {
     double left = MARGIN;
     double top = MARGIN;

@@ -427,6 +427,7 @@
                             <RowConstraints minHeight="10.0" valignment="TOP" vgrow="SOMETIMES" />
                               <RowConstraints minHeight="10.0" prefHeight="30.0" valignment="CENTER" vgrow="SOMETIMES" />
                               <RowConstraints minHeight="10.0" valignment="CENTER" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="10.0" prefHeight="30.0" valignment="CENTER" vgrow="SOMETIMES" />
                           </rowConstraints>
                            <VBox.margin>
                               <Insets top="3.0" />
@@ -535,6 +536,20 @@
                                        </graphic>
                                        <tooltip>
                                           <Tooltip prefWidth="300.0" text="%pref.pause_menu.achievements_tooltip" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
+                              <Label styleClass="preference-label" text="%pref.pause_menu.players" wrapText="true" GridPane.rowIndex="5" />
+                              <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="5">
+                                 <children>
+                                    <CheckBox fx:id="playerSwitcherCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.pause_menu.show_player_switcher" />
+                                    <Label styleClass="c-text-white" wrapText="true">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2h-help-circle-outline" iconSize="16" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%pref.pause_menu.show_player_switcher_tooltip" wrapText="true" />
                                        </tooltip>
                                     </Label>
                                  </children>

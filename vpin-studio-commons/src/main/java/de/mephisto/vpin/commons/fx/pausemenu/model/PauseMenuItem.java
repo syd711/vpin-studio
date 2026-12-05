@@ -6,8 +6,8 @@ import javafx.scene.image.Image;
 public class PauseMenuItem {
   private final PauseMenuItemTypes itemType;
   private final String name;
-  private final String description;
-  private final Image image;
+  private String description;
+  private Image image;
 
   private String dataImageUrl;
   private String youTubeUrl;
@@ -59,5 +59,13 @@ public class PauseMenuItem {
 
   public String getDescription() {
     return description;
+  }
+
+  public void setDescription(String description) {
+    this.description = description;
+  }
+
+  public void setImage(Image image) {
+    this.image = image;
   }
 }

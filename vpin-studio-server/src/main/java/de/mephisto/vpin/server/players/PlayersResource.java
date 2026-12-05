@@ -26,9 +26,45 @@ public class PlayersResource {
   @Autowired
   private HighscoreService highscoreService;
 
+  @Autowired
+  private ActivePlayerService activePlayerService;
+
   @GetMapping
   public List<Player> getPlayers() {
     return playerService.getBuildInPlayers();
+  }
+
+  /**
+   * The player who is currently playing on the cabinet, the default player if none was selected.
+   */
+  @GetMapping("/active")
+  public Player getActivePlayer() {
+    Player player = activePlayerService.getActivePlayer();
+    if (player == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No active player, there are no players.");
+    }
+    return player;
+  }
+
+  /**
+   * Used by the Studio UI, so no notification is shown on the cabinet.
+   */
+  @PutMapping("/active/{id}")
+  public Player setActivePlayer(@PathVariable("id") long id) {
+    Player player = activePlayerService.setActivePlayer(id, false);
+    if (player == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No player found for id " + id);
+    }
+    return player;
+  }
+
+  /**
+   * Switches to the next player, the active player stays if there are less than two players.
+   */
+  @PostMapping("/active/next")
+  public Player switchToNextPlayer() {
+    activePlayerService.switchToNextPlayer();
+    return getActivePlayer();
   }
 
   @GetMapping("/domain/{domain}")

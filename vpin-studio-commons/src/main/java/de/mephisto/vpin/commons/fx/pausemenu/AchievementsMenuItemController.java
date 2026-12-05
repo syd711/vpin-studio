@@ -89,14 +89,14 @@ public class AchievementsMenuItemController implements Initializable {
   }
 
   /**
-   * The player shown in the pause menu: the administrative player if achievements are tracked for it, else the
-   * first tracked player.
+   * The player shown in the pause menu: the active player, achievements are only recorded for this player.
+   *
+   * @return null if the active player does not track achievements
    */
   @Nullable
   public static PlayerRepresentation trackedPlayer() {
-    List<PlayerRepresentation> players = client.getPlayerService().getPlayers();
-    return players.stream().filter(p -> p.isAchievementsEnabled() && p.isAdministrative()).findFirst()
-        .orElse(players.stream().filter(PlayerRepresentation::isAchievementsEnabled).findFirst().orElse(null));
+    PlayerRepresentation active = client.getPlayerService().getActivePlayer();
+    return active != null && active.isAchievementsEnabled() ? active : null;
   }
 
   @Nullable
