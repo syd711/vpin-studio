@@ -45,8 +45,13 @@ import static de.mephisto.vpin.commons.utils.WidgetFactory.getScoreFontSmall;
 public class WidgetWeeklyCompetitionScoreItemController extends WidgetController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  private static int DEFAULT_AVATARSIZE = 60;
-  private static int COMPACT_DEFAULT_AVATARSIZE = 40;
+  private static final int DEFAULT_AVATARSIZE = 60;
+  private static final int COMPACT_AVATARSIZE = 40;
+
+  /**
+   * Fixed height of a compact row, the pause menu lays out a fixed number of rows.
+   */
+  public static final int COMPACT_ROW_HEIGHT = 76;
 
   @FXML
   private BorderPane root;
@@ -70,6 +75,7 @@ public class WidgetWeeklyCompetitionScoreItemController extends WidgetController
   private Label changeDateLabel;
 
   private boolean compactMode = false;
+  private int avatarSize = DEFAULT_AVATARSIZE;
 
   private CompetitionScore score;
 
@@ -99,9 +105,10 @@ public class WidgetWeeklyCompetitionScoreItemController extends WidgetController
     }
 
     JFXFuture.supplyAsync(() -> {
-      Image image = new Image(client.getCachedUrlImage(score.getAvatarUrl()));
-      BufferedImage avatarImage = SwingFXUtils.fromFXImage(image, null);
-      if (avatarImage.getWidth() == 40) {
+      //WOVP does not return a profile picture for every participant
+      Image image = StringUtils.isEmpty(score.getAvatarUrl()) ? null : new Image(client.getCachedUrlImage(score.getAvatarUrl()));
+      BufferedImage avatarImage = image != null ? SwingFXUtils.fromFXImage(image, null) : null;
+      if (avatarImage == null || avatarImage.getWidth() == 40) {
         image = new Image(ServerFX.class.getResourceAsStream("avatar-blank.png"));
         avatarImage = SwingFXUtils.fromFXImage(image, null);
       }
@@ -109,17 +116,17 @@ public class WidgetWeeklyCompetitionScoreItemController extends WidgetController
       return SwingFXUtils.toFXImage(avatarImage, null);
     }).thenAcceptLater((image) -> {
       javafx.scene.shape.Rectangle clip = new Rectangle();
-      clip.setWidth(DEFAULT_AVATARSIZE);
-      clip.setHeight(DEFAULT_AVATARSIZE);
+      clip.setWidth(avatarSize);
+      clip.setHeight(avatarSize);
 
-      clip.setArcHeight(DEFAULT_AVATARSIZE);
-      clip.setArcWidth(DEFAULT_AVATARSIZE);
+      clip.setArcHeight(avatarSize);
+      clip.setArcWidth(avatarSize);
       clip.setStroke(javafx.scene.paint.Color.WHITE);
       clip.setStrokeWidth(0);
 
       avatarImageView.setPreserveRatio(true);
       avatarImageView.setSmooth(true);
-      avatarImageView.setFitWidth(DEFAULT_AVATARSIZE);
+      avatarImageView.setFitWidth(avatarSize);
       avatarImageView.setImage(image);
       avatarImageView.setClip(clip);
 
@@ -240,7 +247,10 @@ public class WidgetWeeklyCompetitionScoreItemController extends WidgetController
 
   public void setCompact() {
     compactMode = true;
-    DEFAULT_AVATARSIZE = COMPACT_DEFAULT_AVATARSIZE;
+    avatarSize = COMPACT_AVATARSIZE;
+    //sized before the avatar has been loaded, so the row keeps its height
+    avatarImageView.setFitWidth(avatarSize);
+    avatarImageView.setFitHeight(avatarSize);
     Font scoreFont = getScoreFontSmall();
     scoreLabel.setFont(scoreFont);
   }

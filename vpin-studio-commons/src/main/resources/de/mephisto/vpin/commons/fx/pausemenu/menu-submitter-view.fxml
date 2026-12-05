@@ -72,11 +72,16 @@
                      <center>
                         <StackPane BorderPane.alignment="CENTER">
                            <children>
-                              <VBox fx:id="scoresBox" maxHeight="386.0" maxWidth="450.0" minWidth="450.0" prefHeight="386.0" styleClass="scores-container">
+                              <VBox fx:id="scoresBox" maxHeight="386.0" maxWidth="450.0" minHeight="386.0" minWidth="450.0" prefHeight="386.0" prefWidth="450.0" styleClass="scores-container">
                                  <padding>
                                     <Insets left="12.0" right="12.0" />
                                  </padding>
                               </VBox>
+                              <Label fx:id="noScoresLabel" text="%pausemenu.menu_custom_view.no_scores_found" textFill="WHITE" visible="false" wrapText="true">
+                                 <font>
+                                    <Font size="18.0" />
+                                 </font>
+                              </Label>
                               <VBox fx:id="scoresLoader" alignment="CENTER">
                                  <children>
                                     <LoadingArc radius="40.0" />
@@ -91,7 +96,7 @@
                         </StackPane>
                      </center>
                      <left>
-                        <StackPane maxWidth="740.0" minWidth="740.0" prefWidth="740.0" styleClass="scores-container" BorderPane.alignment="CENTER">
+                        <StackPane maxHeight="386.0" maxWidth="740.0" minHeight="386.0" minWidth="740.0" prefHeight="386.0" prefWidth="740.0" styleClass="scores-container" BorderPane.alignment="CENTER">
                            <children>
                               <ImageView fx:id="screenshotView" fitHeight="370.0" fitWidth="730.0" pickOnBounds="true" preserveRatio="true" />
                               <VBox fx:id="loadingIndicator" alignment="CENTER" spacing="6.0">

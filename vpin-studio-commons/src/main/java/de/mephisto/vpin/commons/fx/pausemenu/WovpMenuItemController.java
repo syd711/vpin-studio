@@ -44,6 +44,11 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 public class WovpMenuItemController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+  /**
+   * 5 rows or 4 rows and the placeholder fit into the 386px high score list.
+   */
+  private static final int PLACEHOLDER_HEIGHT = 40;
+
   @FXML
   private ImageView sectionIcon;
 
@@ -58,6 +63,9 @@ public class WovpMenuItemController implements Initializable {
 
   @FXML
   private Label errorMsg;
+
+  @FXML
+  private Label infoLabel;
 
   @FXML
   private VBox errorContainer;
@@ -90,6 +98,9 @@ public class WovpMenuItemController implements Initializable {
   private Pane scoresLoader;
 
   @FXML
+  private Label noScoresLabel;
+
+  @FXML
   private TextField messageText;
 
   @FXML
@@ -102,6 +113,11 @@ public class WovpMenuItemController implements Initializable {
   private Transition submitBlink;
   private PauseMenuItem pauseMenuItem;
   private GameRepresentation game;
+
+  /**
+   * Only the result of the latest score request is shown, older ones may arrive later (player switch, submit).
+   */
+  private int scoresRequestId = 0;
 
   public void setData(GameRepresentation game, PauseMenuItem pauseMenuItem, VpsTable tableById, Image sectionImage) {
     this.game = game;
@@ -169,13 +185,27 @@ public class WovpMenuItemController implements Initializable {
 
   private void refreshScores(PauseMenuItem pauseMenuItem) {
     this.pauseMenuItem = pauseMenuItem;
+    int requestId = ++scoresRequestId;
+    //the current rows stay (dimmed) until the new ones are there, so the list keeps its size
     scoresLoader.setVisible(true);
-    scoresBox.getChildren().removeAll(scoresBox.getChildren());
+    scoresBox.setOpacity(scoresBox.getChildren().isEmpty() ? 1 : 0.3);
+    noScoresLabel.setVisible(false);
 
     JFXFuture.supplyAsync(() -> {
       CompetitionRepresentation competition = pauseMenuItem.getCompetition();
       return client.getCompetitionService().getWeeklyCompetitionScores(competition.getUuid());
     }).thenAcceptLater(weeklyCompetitionScores -> {
+      if (requestId != scoresRequestId) {
+        return;
+      }
+      scoresLoader.setVisible(false);
+      scoresBox.setOpacity(1);
+      if (weeklyCompetitionScores.isEmpty() && !scoresBox.getChildren().isEmpty()) {
+        //WOVP may not have answered (e.g. right after a submit), the last list is better than none
+        LOG.warn("No WOVP scores returned for \"{}\", keeping the previous list.", game.getGameDisplayName());
+        return;
+      }
+
       List<Pane> children = new ArrayList<>();
       try {
         Optional<CompetitionScore> myScore = Optional.empty();
@@ -209,13 +239,15 @@ public class WovpMenuItemController implements Initializable {
         LOG.error("Failed to load competition score panel: {}", e.getMessage(), e);
       }
 
-      scoresBox.getChildren().removeAll(scoresBox.getChildren());
-      scoresBox.getChildren().addAll(children);
-      scoresBox.setVisible(!children.isEmpty());
-      scoresLoader.setVisible(false);
+      scoresBox.getChildren().setAll(children);
+      noScoresLabel.setVisible(children.isEmpty());
     }).onErrorLater(ex -> {
       LOG.error("Failed to load competition scores: {}", ex.getMessage(), ex);
-      scoresLoader.setVisible(false);
+      if (requestId == scoresRequestId) {
+        scoresLoader.setVisible(false);
+        scoresBox.setOpacity(1);
+        noScoresLabel.setVisible(scoresBox.getChildren().isEmpty());
+      }
     });
   }
 
@@ -225,8 +257,12 @@ public class WovpMenuItemController implements Initializable {
     loader.setResources(Messages.getBundle());
     BorderPane row = loader.load();
     WidgetWeeklyCompetitionScoreItemController controller = loader.getController();
+    //fixed size: the item FXML uses its pref size as min size, long names or late loaded avatars would resize the list
+    row.setMinWidth(0);
     row.setMaxWidth(Double.MAX_VALUE);
-    row.setMaxHeight(100);
+    row.setMinHeight(WidgetWeeklyCompetitionScoreItemController.COMPACT_ROW_HEIGHT);
+    row.setPrefHeight(WidgetWeeklyCompetitionScoreItemController.COMPACT_ROW_HEIGHT);
+    row.setMaxHeight(WidgetWeeklyCompetitionScoreItemController.COMPACT_ROW_HEIGHT);
     controller.setCompact();
     controller.setData(score);
     return row;
@@ -250,13 +286,20 @@ public class WovpMenuItemController implements Initializable {
 
     JFXFuture.supplyAsync(() -> {
       ScoreSubmit scoreSubmit = client.getCompetitionService().submitScore(wovpPlayer, messageText.getText(), true, game.getId());
+      //loaded once per pause, an unread stream would keep the server request open until its timeout
+      if (screenshotImage == null) {
+        try (InputStream screenshot = client.getScreenshot()) {
+          if (screenshot != null) {
+            screenshotImage = new Image(screenshot);
+          }
+        }
+        catch (IOException e) {
+          LOG.warn("Failed to read screenshot: {}", e.getMessage());
+        }
+      }
       return scoreSubmit;
     }).thenAcceptLater(result -> {
       loadingIndicator.setVisible(false);
-      InputStream screenshot = client.getScreenshot();
-      if (screenshotImage == null && screenshot != null) {
-        screenshotImage = new Image(screenshot);
-      }
       screenshotView.setImage(screenshotImage);
 
       submitBtn.setDisable(false);
@@ -346,6 +389,8 @@ public class WovpMenuItemController implements Initializable {
       }
       else {
         submitBtn.setText(Messages.get("pausemenu.wovp_menu_item.your_highscore_has_been_submitted"));
+        //WOVP lists the score only after it has read it from the screenshot
+        infoLabel.setText(Messages.get("pausemenu.wovp_menu_item.score_review_hint"));
       }
 
       JFXFuture.supplyAsync(() -> {
@@ -392,14 +437,16 @@ public class WovpMenuItemController implements Initializable {
     VBox ph = new VBox();
     ph.setAlignment(Pos.CENTER);
     ph.getChildren().addAll(label1);
-    ph.setMinHeight(100);
-    ph.setMaxHeight(100);
+    ph.setMinHeight(PLACEHOLDER_HEIGHT);
+    ph.setPrefHeight(PLACEHOLDER_HEIGHT);
+    ph.setMaxHeight(PLACEHOLDER_HEIGHT);
     return ph;
   }
 
   @Override
   public void initialize(URL location, ResourceBundle resources) {
     scoresLoader.setVisible(true);
+    noScoresLabel.setVisible(false);
 
     playerSelectorBox.managedProperty().bindBidirectional(playerSelectorBox.visibleProperty());
     playerSelectorBox.setVisible(false);

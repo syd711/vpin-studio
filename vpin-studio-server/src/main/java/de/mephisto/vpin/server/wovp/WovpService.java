@@ -349,6 +349,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
         //while WOVP blocks requests, the cached challenges are shown
         Challenges challenges = wovp.getChallenges(Wovp.getBlockedUntil() == null);
         if (challenges == null) {
+          LOG.warn("No WOVP challenges returned, the scores of challenge {} are not available.", uuid);
           return Collections.emptyList();
         }
         Optional<Challenge> first = challenges.getItems().stream().filter(c -> c.getId().equals(uuid)).findFirst();
@@ -357,6 +358,10 @@ public class WovpService implements InitializingBean, PreferenceChangedListener 
           List<ScoreBoardItem> items = challenge.getScoreBoard().getItems();
           return items.stream().map(item -> toCompetitionScore(challenge, item)).collect(Collectors.toList());
         }
+        LOG.warn("WOVP challenge {} not found in the {} active challenges.", uuid, challenges.getItems().size());
+      }
+      else {
+        LOG.warn("No valid WOVP API key, the scores of challenge {} are not available.", uuid);
       }
     }
     catch (Exception e) {
