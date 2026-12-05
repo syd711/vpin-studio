@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.server.AbstractVPinServerTest;
 import de.mephisto.vpin.server.backups.adapters.vpa.BackupSourceAdapterFolder;
 import de.mephisto.vpin.server.backups.adapters.vpa.TableBackupAdapterVpa;
+import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -20,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +39,12 @@ public class BackupRestoreTableInfoFileTest extends AbstractVPinServerTest {
   @TempDir
   File backupFolder;
 
+  /**
+   * The emulator's tables folder during the test, so that nothing is restored into the test system.
+   */
+  @TempDir
+  File tempFolder;
+
   @Autowired
   private EmulatorService emulatorService;
 
@@ -45,32 +54,52 @@ public class BackupRestoreTableInfoFileTest extends AbstractVPinServerTest {
   @Autowired
   private CardService cardService;
 
+  @Autowired
+  private BackglassService backglassService;
+
   private GameEmulator emulator;
-  private boolean perTableSupported;
+  private String gamesDirectory;
   private File tableFolder;
+  private File b2sSettingsXml;
+  private byte[] b2sSettings;
 
   @BeforeEach
-  public void init() {
+  public void init() throws IOException {
     setupSystem();
     VpaArchiveUtil.setPassword("test");
-    emulator = emulatorService.getGameEmulator(1);
-    perTableSupported = emulator.isPerTableFileStructureSupported();
-    tableFolder = new File(emulator.getGamesFolder(), "Jaws");
+
+    // the restore adds the table to the B2S server settings, which are shared and stay in the test system
+    b2sSettingsXml = backglassService.getB2STableSettingsXml();
+    b2sSettings = Files.readAllBytes(b2sSettingsXml.toPath());
+
+    // the restored table goes to the emulator's tables folder, which is redirected into a temp folder
+    // (a subfolder, the table backups folder is created next to it)
+    File tablesFolder = new File(tempFolder, "Tables");
+    FileUtils.copyFileToDirectory(VPREG_TABLE, tablesFolder);
+    FileUtils.copyFileToDirectory(new File(VPREG_TABLE.getParentFile(), VPREG_B2S_NAME), tablesFolder);
+
+    GameEmulator testEmulator = emulatorService.getGameEmulator(1);
+    gamesDirectory = testEmulator.getGamesDirectory();
+    testEmulator.setGamesDirectory(tablesFolder.getAbsolutePath());
+    emulator = emulatorService.save(testEmulator);
+    emulator.setPerTableFileStructureSupported(true);
+    tableFolder = new File(tablesFolder, "Jaws");
   }
 
   @AfterEach
-  public void cleanup() {
-    emulator.setPerTableFileStructureSupported(perTableSupported);
+  public void cleanup() throws IOException {
     VpaArchiveUtil.setPassword(null);
-    FileUtils.deleteQuietly(tableFolder);
-    FileUtils.deleteQuietly(new File(emulator.getGamesFolder(), "Jaws.info"));
-    FileUtils.deleteQuietly(emulator.getTableBackupsFolder());
+    GameEmulator testEmulator = emulatorService.getGameEmulator(1);
+    testEmulator.setGamesDirectory(gamesDirectory);
+    emulatorService.save(testEmulator);
+
+    Files.write(b2sSettingsXml.toPath(), b2sSettings);
+    backglassService.clearCache();
   }
 
   @Test
   public void restoredAsNewTable() {
     BackupDescriptor backup = createBackup();
-    emulator.setPerTableFileStructureSupported(true);
 
     restore(backup, false);
 
@@ -80,11 +109,10 @@ public class BackupRestoreTableInfoFileTest extends AbstractVPinServerTest {
   @Test
   public void restoredOverExistingTable() {
     BackupDescriptor backup = createBackup();
-    emulator.setPerTableFileStructureSupported(true);
 
     restore(backup, true);
 
-    assertInfoFile(VPREG_TABLE);
+    assertInfoFile(new File(emulator.getGamesFolder(), VPREG_TABLE_NAME));
   }
 
   private BackupDescriptor createBackup() {
