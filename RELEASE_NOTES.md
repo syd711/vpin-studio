@@ -40,7 +40,7 @@ answer questions about your cabinet, e.g. "Which tables have no ROM?" or "Why ar
 - **Content**: Table search, details, highscores and assets, all competition types with an iScored check, and the
   VPin Studio wiki for "how do I…" questions.
 - **Read-only mode**: On by default. When switched off, the assistant can also change, launch and delete tables and
-  manage competitions (it asks before deleting anything).
+  manage competitions, players (including their avatars), backglass settings and install backglasses from a download link (it asks before deleting anything).
 - Like the REST API, the endpoint has no password: everyone in your network can use it while it is enabled.
 
 ### Highscores for Stern SPIKE Tables
@@ -70,9 +70,10 @@ please report any issues.
   ScreenRes writer. The Backglass Manager opens faster.
 - **Competitions**: Highscore resets of WOVP and VPin Mania competitions are applied only once. The WOVP telemetry log
   of patched tables is sent along with submitted scores.
-- **Controller Bindings**: The pause, overlay, screenshot, reset, recording and VR toggle keys can be set to "Press
-  Twice", so they only react when pressed twice in a row, e.g. to avoid an accidental reset. The double press
-  interval is configurable. An open pause menu is still closed with a single press.
+- **Controller Bindings**: The pause, overlay, screenshot, reset, recording, VR toggle and switch player keys can be
+  set to "Press Twice", so they only react when pressed twice in a row, e.g. to avoid an accidental reset. The double
+  press interval is configurable. An open pause menu is still closed with a single press, see the
+  [wiki](https://github.com/syd711/vpin-studio/wiki/VPin-Studio-Preferences#press-twice).
 - **WOVP accounts**: The WOVP API keys belong to the VPin Studio players now: enter them in "Preferences → World of
   Virtual Pinball" or in the player dialog. The pause menu shows the player names and submits with the selected player's
   key, the preferences show the WOVP account of each key. A single existing key is assigned to the default player,

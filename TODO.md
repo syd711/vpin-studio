@@ -31,83 +31,20 @@ MCP server or documentation.
 
 ## Active player
 
-Planned 2026-12-05, nothing implemented yet. The default player (`Player.administrative`) stays the cabinet owner,
-can't be deleted and is the fallback. New: the **active player**, the one player who is currently playing. It gets
-anonymous `???` scores and the achievements. Switching needs ≥ 2 built-in players; the order is by name, "next" wraps.
+Implemented 2026-12-05 (uncommitted), details in CLAUDE.md "Active player". Decisions: "Remember the active player"
+default off (reset on server and frontend start), a switch during a game applies to that game, players without
+achievement tracking can be active (scores only), the pause menu entry depends only on its pause menu setting.
 
-Decisions:
-- "Remember the active player" is a setting, **default off**
-- A switch while a table runs applies to the **current game** (the player active at game end gets the credit)
-- Players with "Track achievements" off can be active: they get the `???` scores, no achievements are recorded
-- The pause menu entry depends only on its pause menu setting, not on a bound switch key
+Done: `ActivePlayerService` + REST + MCP (`get_active_player`, `set_active_player`), cabinet notification with avatar,
+"Switch Player" key, window header switcher, pause menu entry after "Continue", Players view marker + "Make Active
+Player", "Preferences → Players" (renamed from "Player Ranking") with the remember option, `???` scores credited per game
+(`Highscore.anonymousPlayers`), achievements only for the active player (live unlocks moved on a mid-game switch),
+Achievements view without its own player selection (shows the active player), i18n (6 languages), wiki (Players, Achievements, Preferences), unit + integration tests.
 
-### Server
-- [ ] New JSON settings `PlayerSettings` (`PreferenceNames.PLAYER_SETTINGS`): `rememberActivePlayer = false`,
-  `activePlayerId`. Also needs the String field + getter/setter in the server `Preferences` entity
-- [ ] `PlayerService`: `getActivePlayer()` (falls back to the default player), `setActivePlayer(id)`,
-  `switchToNextPlayer()`, `ActivePlayerChangeListener`; `playerDeleted` of the active player → default player
-- [ ] Remember off: the active player is reset to the default player on server start and on every frontend
-  (re)start (`FrontendStatusService.notifyFrontendRestart` / frontend launch). So a cabinet that is switched on starts
-  with the default player; a switch lasts until the next restart. Remember on: kept until someone switches
-- [ ] REST `PlayersResource`: `GET /api/v1/players/active`, `PUT /api/v1/players/active/{id}`,
-  `POST /api/v1/players/active/next` + `PlayersServiceClient`
-- [ ] Notification on every switch: `showNotificationNow` (also during a game), player name, avatar as round badge via
-  `Notification.setGraphic` (initials badge without avatar), texts in `ServerMessages`
-- [ ] MCP: `get_active_player`, `set_active_player` in `McpPlayerTools`
-
-### Preferences
-- [ ] Rename nav item `preferences.nav.rankings` "Player Ranking" → "Players" (all bundles), page
-  `preference-player_rankings.fxml` (`PreferencesController:285`)
-- [ ] New `sm-tile` card "Active player" on that page: checkbox "Remember the active player" + description of the
-  off behaviour (reset to the default player when the server or the frontend starts)
-- [ ] Pause menu preferences: checkbox "Show player switcher" (`PauseMenuSettings.showPlayerSwitcher = true`)
-
-### Key binding
-- [ ] `PauseMenuSettings`: `playerSwitchButton`, `playerSwitchButtonDoublePress`
-- [ ] `KeyBindingsDialogController` + FXML: row "Switch player" with double press checkbox (like the VR toggle)
-- [ ] `InputEventService.onPlayerSwitch()` (own thread, frontend or emulator running, ignored with < 2 players):
-  `switchToNextPlayer()` + notification
-
-### Window toolbar
-- [ ] `scene-header-resizeable.fxml`: player switcher before `maniaBtn` (`MenuButton`: avatar + name of the active
-  player, menu lists all players, active one checked), hidden with < 2 players, styleguide tokens only
-- [ ] Sync without push channel: reload on window focus, on player changes in the UI and by a light poll (~10 s)
-
-### Pause menu
-- [ ] `PauseMenuItemTypes.playerSwitch`, added by `PauseMenuItemsFactory` directly after "Continue" if
-  `showPlayerSwitcher` and ≥ 2 players; title "Player", description = active player name, avatar as image
-- [ ] `MenuItemSelectionState.enter()`: "Start" switches to the next player, updates the item in place, shows the
-  notification, the menu stays open
-- [ ] `AchievementsMenuItemController.trackedPlayer()` → active player (null if not tracked → item hidden)
-- [ ] `WovpMenuItemController`: preselect the active player's WOVP account (instead of default player first)
-
-### Highscores (`???` scores)
-`parseScores` runs again for history, versions, summaries, Discord and offline competitions, so resolving `???` to
-the *current* active player would re-credit all old anonymous scores on every switch.
-- [ ] `HighscoreService.updateHighscore`: for a changed position with `???`, record the active player in a new nullable
-  JSON column on `Highscore` (+ `HighscoreVersion`): score value → player id (value, because entries move positions)
-- [ ] `HighscoreParsingService.parseScores` uses that mapping; without an entry (old data) the default player as today
-- [ ] `PlayerService.validateInitials`, `ScoreFilter` ("no default player" → "no active player"),
-  `ScreenshotService.writeScore` → active player
-- [ ] A switch during a running game: the score is detected after the exit, so it already gets the new player
-
-### Achievements
-- [ ] `AchievementsService.evaluateGame` / `evaluateLive`: only the active player instead of all tracked players;
-  player kept on `ActiveSession`, a switch during the game updates it and moves the live unlocks of that game
-  (`round.liveUnlocks`) to the new player. Active player not tracked → nothing recorded, log message
-- [ ] Multiplayer games: only the active player (global tallies still count)
-- [ ] Notifications: single player, no "who" lists any more
-- [ ] `getTrackedPlayers()` stays for cloud sync/restore (`AchievementsCloudService`) and the "no tracked player" check
-- [ ] "Track achievements" wording in the player dialog and achievements preferences: "may be tracked when active"
-- [ ] UI: `AchievementsController` starts on the active player; `TableOverviewController` achievements column uses
-  the active player and reloads after a switch
-- [ ] CLAUDE.md "Attribution" design decision → credited to the active player
-
-### Other
-- [ ] Players view (`BuiltInPlayersController`): "active" marker next to "default", context action "Make active"
-- [ ] Renamed/deleted players: switcher and pause item reload
-- [ ] Tests: `PlayerServiceTest` (active, next, wrap, delete fallback, reset on start when not remembered), input key
-  test, `???` mapping in the highscore parser, `AchievementsServiceIntegrationTest` (only active player, mid-game
-  switch); restore `testsystem/` afterwards
-- [ ] i18n: all UI, commons and server bundles (literal characters, `…`)
-- [ ] Wiki: Achievements attribution, Players, Key bindings, Pause menu
+- [ ] Test on the cabinet: key switch + notification (avatar and initials badge), pause menu entry (Start switches,
+  image/label update in place), header switcher follows a cabinet switch (10 s poll / window focus), frontend restart
+  resets the player when not remembered
+- [ ] Mid-game switch with live tracking (score-server plugin): live unlocks are moved to the new player — no
+  automated test (needs a running `LiveTable`)
+- [ ] Studio clients connected to the same cabinet only see a switch after the poll (no push channel)
+- [ ] Header switcher avatars don't follow the Ctrl +/- font size (fixed 18px, the round clip doesn't scale)

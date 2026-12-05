@@ -339,6 +339,27 @@ Derives the game-specific music subfolder from the stored asset paths:
 3. Between releases (security patch): upload the new `runtime.json` as asset of the current latest GitHub release
    (replace the old one). Installed clients pick it up within an hour or on "Check".
 
+## Active player
+
+The default player (`Player.administrative`) is the cabinet owner and fallback. The **active player** is the one
+currently playing (`ActivePlayerService`, preference `activePlayerId`, -1 = default player): anonymous `???` highscores
+and achievements are credited to it. It depends only on `PlayerService` + `PreferencesService` (used in the highscore
+chain, no cycles); notification + frontend start reset live in `ActivePlayerStatusListener`.
+
+- Switching (≥ 2 players, order by name, wraps): window header switcher (`HeaderResizeableController`, polls every
+  10 s / on focus, no push channel), key `PauseMenuSettings.playerSwitchButton` (`InputEventService`), pause menu entry
+  after "Continue" (`PauseMenuItemTypes.playerSwitch`, setting `showPlayerSwitcher`), Players view context menu, MCP
+  `set_active_player`, REST `GET /players/active`, `PUT /players/active/{id}` (Studio UI, no cabinet
+  notification), `POST /players/active/next`. The cabinet notification is only shown for switches on the cabinet
+  (key, pause menu), by MCP and for the reset on frontend start.
+  UI event `StudioEventListener#activePlayerChanged`.
+- `PlayerSettings.rememberActivePlayer` (default false, "Preferences → Players"): otherwise reset to the default player on
+  server start and frontend start/restart.
+- `???` scores: `HighscoreParsingService#recordAnonymousScores` stores "score value → player id" per game
+  (`Highscore.anonymousPlayers`, `AnonymousScores`) when a new anonymous score appears; parsing resolves through it,
+  unknown values (older scores) go to the default player. Never resolve `???` to the *current* active player while
+  parsing: history/versions are parsed again and would be re-credited.
+
 ## Achievements
 
 Java port of the Python **VPX Achievement Watcher** (AW). The "Achievements" navigation item replaced the
@@ -372,7 +393,9 @@ User docs: wiki page `Achievements` (clone at `C:\workspace\vpin-studio.wiki`).
 
 ### Design decisions
 
-- **Attribution:** every game is credited to all players with "Track achievements" on; no active-player concept.
+- **Attribution:** a game is credited to the **active player** (`ActivePlayerService`, see "Active player") if
+  "Track achievements" is on for this player, otherwise nothing is recorded. A switch during a running game applies to
+  that game: the player active at the game end gets it, live unlocks are moved (`AchievementsService#activePlayerChanged`).
 - **Tallies** are deltas since tracking started (no absolute audit sums); playtime comes from ALX.
 - **Multiplayer games** (player count > 1) skip per-ROM rules; global tallies still count. With live tracking
   (opt-in, `liveTrackingEnabled`) single-player games are checked live from ball 2.

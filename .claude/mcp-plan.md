@@ -4,7 +4,10 @@ Status as of 2026-11-27. The code lives in `vpin-studio-server/.../server/mcp/`.
 
 ## Implementation status (2026-11-27): all phases implemented
 
-66 tools in total. User docs: wiki page `AI-Assistants`. Tests: `McpResourceTest`, `McpSecretsTest`, `McpSettingsToolsTest`.
+66 tools in total. User docs: wiki page `AI-Assistants`. Tests: `McpResourceTest`, `McpSecretsTest`, `McpSettingsToolsTest`, `McpPlayerToolsTest`.
+2026-12-05: `create_player`, `delete_player` and `update_player.defaultPlayer` added (players are fully configurable); `set_player_avatar` (URL or base64, scaled to 300 px) and
+  `McpBackglassTools` (`get/update_backglass_settings`, `get/update_backglass_server_settings`, `install_backglass` (background job
+  `McpBackglassInstallJob`, type DIRECTB2S_INSTALL) via `DirectB2SResource#importDirectB2s` and `McpDownloads`, tests `McpBackglassToolsTest`, `McpDownloadsTest`).
 
 - Permission groups: `McpToolGroup` (TABLES, COMPETITIONS, PLAYLISTS, MEDIA, SETTINGS, SYSTEM) with `McpSettings.allow*`;
   SETTINGS and SYSTEM default off, the others default on (keeps the behaviour of existing installations).
