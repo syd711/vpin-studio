@@ -36,7 +36,18 @@ public class NVRamSynchronizer {
       "| Table | ROM | Available | Submitted By |\n" +
       "| ----- | --- | --------- |--------------|\n";
 
-  private static String AUTHOR = "Gorgatron";
+  private static String AUTHOR = "Buffdriver";
+
+  /**
+   * Table names for resetted nvrams that are not listed in the pinemhi.ini.template (e.g. Stern SPIKE ROMs).
+   */
+  private final static Map<String, String> ADDITIONAL_TABLE_NAMES = Map.of(
+      "gbust_117h.nv", "Ghostbusters",
+      "got_137h.nv", "Game of Thrones",
+      "kiss15_141h.nv", "Kiss",
+      "pabst_101.nv", "Pabst Can Crusher",
+      "wnbjm_155.nv", "Whoa Nellie"
+  );
 
   public static void main(String[] args) throws Exception {
     synchonizeNVRamRepo();
@@ -71,6 +82,27 @@ public class NVRamSynchronizer {
       }
     }
 
+    //add resetted nvrams that are not part of the pinemhi.ini, the ROM name is used as table name
+    File[] clearedFiles = new File("./resources/nvrams/").listFiles((dir, name) -> name.toLowerCase().endsWith(".nv"));
+    if (clearedFiles != null) {
+      java.util.Arrays.sort(clearedFiles);
+      for (File clearedFile : clearedFiles) {
+        String name = clearedFile.getName();
+        boolean known = false;
+        for (String key : nvrams.keySet()) {
+          known |= key.equalsIgnoreCase(name);
+        }
+        if (!known) {
+          String tableName = ADDITIONAL_TABLE_NAMES.get(name);
+          if (tableName == null) {
+            tableName = FilenameUtils.getBaseName(name);
+            System.out.println("WARNING: " + name + " is not listed in " + init.getName() + " or ADDITIONAL_TABLE_NAMES, added with the ROM name as table name.");
+          }
+          nvrams = insertSorted(nvrams, name, tableName);
+        }
+      }
+    }
+
     StringBuilder indexTxt = new StringBuilder();
     for (Map.Entry<String, String> nvram : nvrams.entrySet()) {
       //create string entry and folder for the nvrams
@@ -83,9 +115,15 @@ public class NVRamSynchronizer {
       File clearedNV = new File("./resources/nvrams/", nvram.getKey());
       if (clearedNV.exists()) {
         //copy file anyway
-        readmeLine = readMeLines.stream().filter(l -> l.contains(nvram.getKey())).findFirst().get();
+        readmeLine = readMeLines.stream().filter(l -> l.contains("| " + nvram.getKey() + " |")).findFirst().orElse(readmeLine);
         if (!readmeLine.contains("YES")) {
           readmeLine = "| " + nvram.getValue() + " | " + nvram.getKey() + " | YES | " + AUTHOR + " |";
+        }
+        else if (ADDITIONAL_TABLE_NAMES.containsKey(nvram.getKey())) {
+          //keep the submitter, but update the table name, which may have been written as the ROM name before
+          String author = readmeLine.substring(0, readmeLine.lastIndexOf('|'));
+          author = author.substring(author.lastIndexOf('|') + 1).trim();
+          readmeLine = "| " + nvram.getValue() + " | " + nvram.getKey() + " | YES | " + author + " |";
         }
         File target = new File(targetFolder, nvram.getKey());
         if (target.exists()) {
@@ -113,6 +151,36 @@ public class NVRamSynchronizer {
     IOUtils.write(builder.toString(), new FileOutputStream(readme), Charset.defaultCharset());
     System.out.println("Written " + readme.getAbsolutePath());
 
+  }
+
+  /**
+   * Inserts the entry after the last entry that sorts before it, using the same order as the
+   * pinemhi.ini.template lines ("Table=rom.nv", case-sensitive), so the existing order is kept.
+   * "Last" instead of "first greater" skips the few lowercase outliers of the template (e.g. "machinaZOIS").
+   */
+  private static Map<String, String> insertSorted(Map<String, String> nvrams, String nvram, String table) {
+    String sortKey = table + "=" + nvram;
+    int index = 0;
+    int insertAt = 0;
+    for (Map.Entry<String, String> entry : nvrams.entrySet()) {
+      index++;
+      if ((entry.getValue() + "=" + entry.getKey()).compareTo(sortKey) < 0) {
+        insertAt = index;
+      }
+    }
+
+    Map<String, String> result = new LinkedHashMap<>();
+    index = 0;
+    for (Map.Entry<String, String> entry : nvrams.entrySet()) {
+      if (index++ == insertAt) {
+        result.put(nvram, table);
+      }
+      result.put(entry.getKey(), entry.getValue());
+    }
+    if (insertAt == nvrams.size()) {
+      result.put(nvram, table);
+    }
+    return result;
   }
 
   private static void zipFile(File fileToZip, String fileName, ZipOutputStream zipOut) throws IOException {
