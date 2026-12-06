@@ -21,6 +21,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -43,6 +45,84 @@ public class VPinMameRomAliasService implements InitializingBean {
   @JsonIgnore
   public File getVPMAliasFile(@NonNull GameEmulator emulator) {
     return new File(emulator.getMameFolder(), VPM_ALIAS);
+  }
+
+  /**
+   * VPX 10.9 ignores VPMAlias.txt and only reads the alias file of the PinMAME plugin in the table folder,
+   * pinmame/alias.txt, which has the same format (one line per table preferred).
+   */
+  public static final String TABLE_ALIAS_FILE = "pinmame/alias.txt";
+
+  /**
+   * Resolves the alias with the alias file of the table folder (VPX 10.8.1 layout) first, VPMAlias.txt next.
+   */
+  @Nullable
+  public String getRomForAlias(@NonNull GameEmulator emulator, @Nullable File gameFolder, @Nullable String romAlias) {
+    if (romAlias != null && gameFolder != null) {
+      String rom = getTableAliasMapping(gameFolder).get(romAlias.trim());
+      if (!StringUtils.isEmpty(rom)) {
+        return rom.trim();
+      }
+    }
+    return getRomForAlias(emulator, romAlias);
+  }
+
+  /**
+   * @return alias name to ROM name of pinmame/alias.txt in the given table folder, empty if there is none
+   */
+  @NonNull
+  public static Map<String, String> getTableAliasMapping(@NonNull File tableFolder) {
+    File aliasFile = new File(tableFolder, TABLE_ALIAS_FILE);
+    if (!aliasFile.isFile()) {
+      return Map.of();
+    }
+    try {
+      return parseAliasLines(TextFileContent.read(aliasFile).normalizedText().split("\\R"));
+    }
+    catch (IOException e) {
+      LOG.error("Error loading {}: {}", aliasFile.getAbsolutePath(), e.getMessage(), e);
+      return Map.of();
+    }
+  }
+
+  /**
+   * Adds (or replaces) the alias line of a table to pinmame/alias.txt of its table folder, where the PinMAME plugin of
+   * VPX 10.9 looks for it.
+   */
+  public static void writeTableAlias(@NonNull File tableFolder, @Nullable String rom, @Nullable String alias) throws IOException {
+    if (StringUtils.isEmpty(rom) || StringUtils.isEmpty(alias)) {
+      return;
+    }
+    File aliasFile = new File(tableFolder, TABLE_ALIAS_FILE);
+    Map<String, String> mapping = new LinkedHashMap<>(getTableAliasMapping(tableFolder));
+    mapping.put(alias.trim(), rom.trim());
+    StringBuilder builder = new StringBuilder();
+    for (Map.Entry<String, String> entry : mapping.entrySet()) {
+      builder.append(entry.getKey()).append(",").append(entry.getValue()).append("\r\n");
+    }
+    aliasFile.getParentFile().mkdirs();
+    Files.writeString(aliasFile.toPath(), builder.toString(), StandardCharsets.UTF_8);
+    LOG.info("Written alias mapping {},{} to {}", alias, rom, aliasFile.getAbsolutePath());
+  }
+
+  /**
+   * The format is {@code <Alias_Name>[,<Alias_Name>...],<Real_ROM_Name>}.
+   */
+  @NonNull
+  private static Map<String, String> parseAliasLines(@NonNull String[] lines) {
+    Map<String, String> aliasToRomMapping = new LinkedHashMap<>();
+    for (String line : lines) {
+      String mapping = line.trim();
+      if (mapping.isEmpty() || mapping.startsWith("#") || mapping.startsWith(";") || !mapping.contains(",")) {
+        continue;
+      }
+      String[] split = mapping.split(",");
+      String originalRom = split[split.length - 1].trim();
+      for (int i = 0; i < split.length - 1; i++) {
+        aliasToRomMapping.put(split[i].trim(), originalRom);
+      }
+    }
+    return aliasToRomMapping;
   }
 
   @Nullable

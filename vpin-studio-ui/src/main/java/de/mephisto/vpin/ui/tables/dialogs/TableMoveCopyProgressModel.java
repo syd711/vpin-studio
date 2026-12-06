@@ -3,6 +3,7 @@ package de.mephisto.vpin.ui.tables.dialogs;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.ProgressModel;
@@ -28,9 +29,11 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
   private final boolean createSubfolder;
   private final SubfolderNaming subfolderNaming;
   private final boolean skipVPinMAMEFiles;
+  private final boolean exportMedias;
+  private final boolean copyCoinDoorSettings;
 
   public TableMoveCopyProgressModel(List<GameRepresentation> games, GameEmulatorRepresentation targetEmulator, boolean move, boolean createSubfolder, SubfolderNaming subfolderNaming,
-                                    boolean skipVPinMAMEFiles) {
+                                    boolean skipVPinMAMEFiles, boolean exportMedias, boolean copyCoinDoorSettings) {
     super(move ? Messages.get("dialog.moving_table") : Messages.get("dialog.copying_table_title"));
     this.games = games;
     this.gameIterator = games.iterator();
@@ -39,6 +42,8 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
     this.createSubfolder = createSubfolder;
     this.subfolderNaming = subfolderNaming;
     this.skipVPinMAMEFiles = skipVPinMAMEFiles;
+    this.exportMedias = exportMedias;
+    this.copyCoinDoorSettings = copyCoinDoorSettings;
   }
 
   @Override
@@ -75,7 +80,16 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
   @Override
   public void processNext(ProgressResultModel progressResultModel, GameRepresentation game) {
     try {
-      client.getGameService().moveOrCopyGame(game.getId(), targetEmulator.getId(), move, createSubfolder, subfolderNaming, skipVPinMAMEFiles);
+      MoveCopyDescriptor descriptor = new MoveCopyDescriptor();
+      descriptor.setGameId(game.getId());
+      descriptor.setTargetEmulatorId(targetEmulator.getId());
+      descriptor.setMove(move);
+      descriptor.setCreateSubfolder(createSubfolder);
+      descriptor.setSubfolderNaming(subfolderNaming);
+      descriptor.setSkipVPinMAMEFiles(skipVPinMAMEFiles);
+      descriptor.setExportMediasFolder(exportMedias);
+      descriptor.setCopyCoinDoorSettings(copyCoinDoorSettings);
+      client.getGameService().moveOrCopyGame(descriptor);
       progressResultModel.addProcessed(game.getId());
     }
     catch (Exception e) {

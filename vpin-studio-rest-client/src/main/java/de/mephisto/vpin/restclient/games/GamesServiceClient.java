@@ -8,6 +8,8 @@ import de.mephisto.vpin.restclient.client.VPinStudioClientService;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
@@ -197,26 +199,48 @@ public class GamesServiceClient extends VPinStudioClientService {
    */
   public GameRepresentation moveOrCopyGame(int gameId, int targetEmulatorId, boolean move, boolean createSubfolder, SubfolderNaming subfolderNaming,
                                            boolean skipVPinMAMEFiles) throws Exception {
-    try {
-      MoveCopyDescriptor descriptor = new MoveCopyDescriptor();
-      descriptor.setGameId(gameId);
-      descriptor.setTargetEmulatorId(targetEmulatorId);
-      descriptor.setMove(move);
-      descriptor.setCreateSubfolder(createSubfolder);
-      descriptor.setSubfolderNaming(subfolderNaming);
-      descriptor.setSkipVPinMAMEFiles(skipVPinMAMEFiles);
+    MoveCopyDescriptor descriptor = new MoveCopyDescriptor();
+    descriptor.setGameId(gameId);
+    descriptor.setTargetEmulatorId(targetEmulatorId);
+    descriptor.setMove(move);
+    descriptor.setCreateSubfolder(createSubfolder);
+    descriptor.setSubfolderNaming(subfolderNaming);
+    descriptor.setSkipVPinMAMEFiles(skipVPinMAMEFiles);
+    return moveOrCopyGame(descriptor);
+  }
 
-      GameRepresentation sourceGame = getGameCached(gameId);
+  /**
+   * Moves or copies a VPX table to a different VPX emulator with all options of the descriptor.
+   */
+  public GameRepresentation moveOrCopyGame(MoveCopyDescriptor descriptor) throws Exception {
+    try {
+      GameRepresentation sourceGame = getGameCached(descriptor.getGameId());
       GameRepresentation result = getRestClient().post(API + "games/moveOrCopy", descriptor, GameRepresentation.class);
       if (sourceGame != null) {
         clearCache(sourceGame.getEmulatorId());
       }
-      clearCache(targetEmulatorId);
+      clearCache(descriptor.getTargetEmulatorId());
       return result;
     }
     catch (Exception e) {
-      LOG.error("Failed to " + (move ? "move" : "copy") + " game " + gameId + ": " + e.getMessage(), e);
+      LOG.error("Failed to " + (descriptor.isMove() ? "move" : "copy") + " game " + descriptor.getGameId() + ": " + e.getMessage(), e);
       throw e;
+    }
+  }
+
+  /**
+   * Checks the given tables before they are moved or copied to the given VPX emulator, see {@link MoveCopyCheck}.
+   */
+  public MoveCopyCheck checkMoveOrCopy(List<Integer> gameIds, int targetEmulatorId) {
+    try {
+      MoveCopyCheckDescriptor descriptor = new MoveCopyCheckDescriptor();
+      descriptor.setGameIds(gameIds);
+      descriptor.setTargetEmulatorId(targetEmulatorId);
+      return getRestClient().post(API + "games/moveOrCopy/check", descriptor, MoveCopyCheck.class);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to check the move/copy of games " + gameIds + ": " + e.getMessage(), e);
+      return new MoveCopyCheck();
     }
   }
 

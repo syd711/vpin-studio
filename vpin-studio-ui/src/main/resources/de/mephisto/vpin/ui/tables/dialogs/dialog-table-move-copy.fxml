@@ -6,6 +6,7 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
@@ -14,12 +15,15 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane fx:id="root" prefWidth="600.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableMoveCopyController">
+<BorderPane fx:id="root" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minWidth="520.0" prefWidth="600.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableMoveCopyController">
    <top>
-      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
    <center>
-      <VBox spacing="14.0" BorderPane.alignment="CENTER">
+      <!-- resizable: the content scrolls when the dialog is smaller than it -->
+      <ScrollPane fx:id="contentScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
+         <content>
+      <VBox fx:id="contentBox" spacing="14.0">
          <children>
             <!-- operation and target -->
             <GridPane hgap="8.0" styleClass="sm-tile, sm-tile-bordered" vgap="8.0">
@@ -88,9 +92,32 @@
                         <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_move_copy.skip_vpinmame_files_hint" wrapText="true" />
                      </children>
                   </VBox>
+                  <VBox fx:id="exportMediasBox" spacing="4.0">
+                     <children>
+                        <CheckBox fx:id="exportMediasCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.export_medias" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_move_copy.export_medias_hint" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox fx:id="coinDoorBox" spacing="4.0">
+                     <children>
+                        <CheckBox fx:id="coinDoorCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.copy_coin_door_settings" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_move_copy.copy_coin_door_settings_hint" wrapText="true" />
+                     </children>
+                  </VBox>
                </children>
                <padding>
                   <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+
+            <!-- what has to be set up by hand on the target -->
+            <VBox fx:id="hintsBox" spacing="6.0" styleClass="sm-inset">
+               <children>
+                  <Label styleClass="sm-text-bold" text="%tables.table_move_copy.hints_title" />
+                  <VBox fx:id="hintsList" spacing="6.0" />
+               </children>
+               <padding>
+                  <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
                </padding>
             </VBox>
          </children>
@@ -98,6 +125,8 @@
             <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
          </padding>
       </VBox>
+         </content>
+      </ScrollPane>
    </center>
    <bottom>
       <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">

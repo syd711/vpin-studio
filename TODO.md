@@ -28,3 +28,22 @@ MCP server or documentation.
   versioned column set?
 - [ ] Breaking changes for possible external users: `filepath` removed, CSV now RFC 4180 (no `\` escaping), column
   names `…Exists` / `frontend.…`, downloads are `.csv` instead of `.xls` → mention in the release notes
+
+## VPX 10.9 transition / move & copy to the 10.8.1 layout
+
+Done 2026-12-06 (checked against the "Transitioning to 10.9 from a 10.8 Install" wiki and vpinball `docs/FileLayout.md`,
+release notes 6.0.1, wiki `VPX-10.8.1-Migration#vpx-109`): `.vbs`/`.nix`/`.scv` moved along, ROM alias →
+`pinmame/alias.txt` (+ lookup in `VPinMameRomAliasService#getRomForAlias(emulator, gameFolder, alias)`), remaining files
+of a per table source folder copied, `VPReg.ini` support (`VPRegIni` maps it onto an in-memory POIFS for the
+adapters), EM text file / `pinmame/altsound` fallbacks, `<tables>/user` watched. Dialog: options "Copy the media into
+the medias folder" and "Copy the coin door settings (VPMKeys.vbs)", setup hints from `POST games/moveOrCopy/check`
+(`GameMoveCopyService#check`). B2S table settings need no copy (`B2STableSettings.xml` is keyed by ROM).
+
+- [ ] App check: dialog with a 10.9 target (hints, coin door option only when the files differ, medias export),
+  move of a per table table with alias, `VPReg.ini` highscores of a real 10.9 table
+- [ ] Plugin ids of the `[Plugin.<id>]` sections (PinMAME, B2S, PUP, Serum, VNI, AltSound) verified against a real 10.9
+  `VPinballX.ini`? Only `PinMAME` is confirmed (score-server installer)
+- [ ] `mINI` value quoting in `VPReg.ini` is unverified (values are read/written raw, separator style is kept)
+- [ ] Per table `user` folders are not watched by `HighscoreMonitoringService` (only the installation and tables
+  `user` folders); highscores are still read when the game ends
+- [ ] Open: bulk migration of a whole installation — the dialog already takes a multi-selection, so probably not needed

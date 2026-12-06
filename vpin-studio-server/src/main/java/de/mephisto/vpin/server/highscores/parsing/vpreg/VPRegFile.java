@@ -55,6 +55,11 @@ public class VPRegFile {
   private ScoreParsingSummary scoreParsingSummary;
 
 
+  /**
+   * Set while a VPX 10.9 {@code VPReg.ini} is open, see {@link VPRegIni}.
+   */
+  private VPRegIni ini;
+
   public VPRegFile(File vpregFile, String rom, String tablename) {
     this.vpregFile = vpregFile;
     this.rom = rom;
@@ -66,7 +71,7 @@ public class VPRegFile {
     List<String> result = new ArrayList<>();
     POIFSFileSystem fs = null;
     try {
-      fs = new POIFSFileSystem(vpregFile, false);
+      fs = open(false);
       DirectoryEntry root = fs.getRoot();
       if (root != null) {
         Iterator<Entry> entries = root.getEntries();
@@ -94,7 +99,7 @@ public class VPRegFile {
   public void dump() {
     POIFSFileSystem fs = null;
     try {
-      fs = new POIFSFileSystem(vpregFile, false);
+      fs = open(false);
       DirectoryEntry root = fs.getRoot();
       if (root != null) {
         Iterator<Entry> entries = root.getEntries();
@@ -139,17 +144,21 @@ public class VPRegFile {
   public boolean resetHighscores(long score) {
     POIFSFileSystem fs = null;
     try {
-      fs = new POIFSFileSystem(vpregFile, false);
+      fs = open(false);
       DirectoryEntry root = fs.getRoot();
       DirectoryEntry gameFolder = getGameDirectory(root);
       if (gameFolder != null) {
         for (VPRegHighscoreAdapter adapter : adapters.values()) {
           if (adapter.isApplicable(gameFolder)) {
             LOG.info("Resetting highscore using {}", adapter.getClass().getSimpleName());
-            return adapter.resetHighscore(fs, gameFolder, score);
+            boolean result = adapter.resetHighscore(fs, gameFolder, score);
+            if (ini != null) {
+              commit(fs);
+            }
+            return result;
           }
         }
-        fs.writeFilesystem();
+        commit(fs);
         return true;
       }
     }
@@ -172,7 +181,7 @@ public class VPRegFile {
   public String toJson() {
     POIFSFileSystem fs = null;
     try {
-      fs = new POIFSFileSystem(vpregFile, true);
+      fs = open(true);
       DirectoryEntry root = fs.getRoot();
 
       DirectoryEntry gameFolder = getGameDirectory(root);
@@ -228,7 +237,7 @@ public class VPRegFile {
       };
       HashMap<String, String> values = objectMapper.readValue(data, typeRef);
 
-      fs = new POIFSFileSystem(vpregFile, false);
+      fs = open(false);
       DirectoryEntry root = fs.getRoot();
       DirectoryEntry gameFolder = getOrCreateGameDirectory(root);
       Set<String> entryNames = gameFolder.getEntryNames();
@@ -247,7 +256,7 @@ public class VPRegFile {
         }
       }
 
-      fs.writeFilesystem();
+      commit(fs);
     }
     catch (Exception e) {
       LOG.error("Failed to read VPReg.stg: {}", e.getMessage(), e);
@@ -271,7 +280,7 @@ public class VPRegFile {
 
     POIFSFileSystem fs = null;
     try {
-      fs = new POIFSFileSystem(vpregFile, true);
+      fs = open(true);
       DirectoryEntry root = fs.getRoot();
       DirectoryEntry gameFolder = getGameDirectory(root);
       if (gameFolder != null) {
@@ -301,7 +310,7 @@ public class VPRegFile {
   public void deleteEntry(String amh) {
     POIFSFileSystem fs = null;
     try {
-      fs = new POIFSFileSystem(vpregFile, false);
+      fs = open(false);
       DirectoryEntry root = fs.getRoot();
       DirectoryEntry gameFolder = getGameDirectory(root);
       if (gameFolder != null) {
@@ -315,7 +324,7 @@ public class VPRegFile {
         LOG.info("Deleted all entries for {}", gameFolder.getName());
       }
 
-      fs.writeFilesystem();
+      commit(fs);
     }
     catch (Exception e) {
       LOG.error("Failed to deleting entry from VPReg.stg: {}", e.getMessage(), e);
@@ -379,6 +388,34 @@ public class VPRegFile {
     }
 
     return root.createDirectory(rom);
+  }
+
+  /**
+   * Opens the OLE storage of a {@code VPReg.stg}, or the in-memory storage a {@code VPReg.ini} is mapped onto.
+   */
+  private POIFSFileSystem open(boolean readOnly) throws IOException {
+    if (VPRegIni.isIni(vpregFile)) {
+      ini = VPRegIni.read(vpregFile);
+      return ini.toFileSystem();
+    }
+    ini = null;
+    return new POIFSFileSystem(vpregFile, readOnly);
+  }
+
+  private void commit(POIFSFileSystem fs) throws IOException {
+    if (ini != null) {
+      ini.write(fs);
+    }
+    else {
+      fs.writeFilesystem();
+    }
+  }
+
+  /**
+   * @return true for the {@code VPReg.ini} of VPX 10.9, false for a legacy {@code VPReg.stg}
+   */
+  public boolean isIni() {
+    return VPRegIni.isIni(vpregFile);
   }
 
   public ScoreParsingSummary getScoreParsingSummary() {

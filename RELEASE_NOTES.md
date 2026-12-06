@@ -1,3 +1,32 @@
+## Release Notes 6.0.1
+
+- **Table Upload**: The upload dialog can now be resized (minimum width 1000 px) and remembers its size.
+- **Move/Copy Table**: The dialog can now be resized and remembers its size, its content scrolls when it does not fit.
+- **VPX 10.9 Support** The **Move/Copy Table** dialog has been extended based on the [Transitioning to 10.9 guide](https://github.com/dekay/vpinball-wiki/wiki/Transitioning-to-10.9-from-a-10.8-Install),
+see the [VPX 10.8.1 Migration](https://github.com/syd711/vpin-studio/wiki/VPX-10.8.1-Migration) wiki page.
+  - **Highscores**: Highscores of tables that save them via the script are now also read from the `user/VPReg.ini` file
+    of VPX 10.9 (successor of `VPReg.stg`), including reset, backup and restore. Highscore text files of EM tables are
+    also found in the `user` folder next to the table and in the tables folder.
+  - **ROM aliases**: VPX 10.9 ignores `VPMAlias.txt`. A moved or copied table gets its alias written into
+    `pinmame/alias.txt` of its table folder, and VPin Studio resolves the aliases of this file too.
+  - **Script override kept**: The `.vbs` file of a table was deleted when the table was moved. It is now moved along,
+    like the Nixie (`.nix`) and ScoreView (`.scv`) layouts.
+  - **Complete table folders**: When a table in the VPX 10.8.1 layout is moved, all other files of its folder (rule
+    sheets, scripts, PinMAME memory maps and game definitions, …) are taken over before the folder is deleted.
+  - **New option "Copy the media into the medias folder of the table"**: Copies the frontend media as
+    `medias/(Type) name.ext` for the built-in frontend of VPX 10.9 (PinUP Popper keeps using its own media folders).
+  - **New option "Copy the coin door settings"**: Shown when the `VPMKeys.vbs` of the target installation differs.
+    VPX 10.9 still reads the coin door switches only from this file.
+  - **Setup hints**: The dialog lists what has to be done by hand on the target: VPX plugins that are not enabled in the
+    `VPinballX.ini` (PinMAME, B2S, PUP, Serum, VNI, AltSound), PUP pack screen setup, adding the DMD to the backglasses
+    in the B2S plugin, PAC colorizations (not supported by the plugins), `DmdDevice.ini` positions and the PINemHi
+    leaderboard (not supported by VPX 10.9).
+  - **ALT sound**: ALT sound packages in `pinmame/altsound` of a table folder are found too.
+
+
+--- 
+
+
 ## Release Notes 6.0.0
 
 ### New Design

@@ -51,6 +51,10 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
   private final static Logger LOG = LoggerFactory.getLogger(HighscoreMonitoringService.class);
 
   private final static String VPREG_FILE_NAME = "VPReg.stg";
+  /**
+   * VPX 10.9 stores the script values in VPReg.ini, see {@link de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegIni}.
+   */
+  private final static String VPREG_INI_FILE_NAME = "VPReg.ini";
   private final static String HIGHSCORE_DEBOUNCE_KEY = "vpx-highscore-file-change";
   private final static int HIGHSCORE_DEBOUNCE_MS = 1000;
 
@@ -112,6 +116,8 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
     for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
       registerWatch(watchesByPath, resolveNvRamFolder(emulator), FileKind.NVRAM, emulator);
       registerWatch(watchesByPath, resolveUserFolder(emulator), FileKind.VPX_USER, emulator);
+      // VPX 10.9 writes into the user folder next to the table, for tables directly in the tables folder this one
+      registerWatch(watchesByPath, new File(emulator.getGamesFolder(), "user"), FileKind.VPX_USER, emulator);
     }
 
     for (GameEmulator emulator : emulatorService.getFpGameEmulators()) {
@@ -240,7 +246,7 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
 
   @NonNull
   private List<Game> resolveVpxUserGames(@NonNull List<GameEmulator> emulators, @NonNull File file) {
-    if (VPREG_FILE_NAME.equalsIgnoreCase(file.getName())) {
+    if (VPREG_FILE_NAME.equalsIgnoreCase(file.getName()) || VPREG_INI_FILE_NAME.equalsIgnoreCase(file.getName())) {
       return resolveVpRegGames(emulators, file);
     }
     return resolveVpxHighscoreTextGames(emulators, file);
@@ -406,7 +412,7 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
 
   private static boolean isVpxUserHighscoreFile(@NonNull File file) {
     String name = file.getName();
-    return VPREG_FILE_NAME.equalsIgnoreCase(name) || "txt".equalsIgnoreCase(FilenameUtils.getExtension(name));
+    return VPREG_FILE_NAME.equalsIgnoreCase(name) || VPREG_INI_FILE_NAME.equalsIgnoreCase(name) || "txt".equalsIgnoreCase(FilenameUtils.getExtension(name));
   }
 
   private static boolean isFpRamFile(@NonNull File file) {

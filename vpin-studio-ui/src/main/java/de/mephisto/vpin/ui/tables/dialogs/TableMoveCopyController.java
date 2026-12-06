@@ -4,6 +4,9 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
@@ -43,6 +46,13 @@ public class TableMoveCopyController implements Initializable, DialogController 
    * The last state of the "skip VPinMAME files" checkbox (VPX 10.8.1 targets only).
    */
   private static final String SKIP_VPINMAME_FILES = "tableMoveCopySkipVPinMAMEFiles";
+  /**
+   * The last state of the "copy media into the medias folder" checkbox (VPX 10.8.1 targets only).
+   */
+  private static final String EXPORT_MEDIAS = "tableMoveCopyExportMedias";
+
+  public static final double MIN_DIALOG_WIDTH = 520;
+  public static final double MIN_DIALOG_HEIGHT = 300;
 
   @FXML
   private RadioButton moveRadio;
@@ -76,6 +86,24 @@ public class TableMoveCopyController implements Initializable, DialogController 
   private CheckBox skipVPinMAMECheckBox;
 
   @FXML
+  private VBox exportMediasBox;
+
+  @FXML
+  private CheckBox exportMediasCheckBox;
+
+  @FXML
+  private VBox coinDoorBox;
+
+  @FXML
+  private CheckBox coinDoorCheckBox;
+
+  @FXML
+  private VBox hintsBox;
+
+  @FXML
+  private VBox hintsList;
+
+  @FXML
   private RadioButton tableNameRadio;
   @FXML
   private RadioButton tableDisplayNameRadio;
@@ -86,6 +114,17 @@ public class TableMoveCopyController implements Initializable, DialogController 
 
   @FXML
   private Button okBtn;
+
+  private Stage stage;
+  /**
+   * Set once the dialog has a size of its own (restored from the last session or resized by the user): from then on
+   * the height no longer follows the content (options and hints shown for the selected emulator), the content scrolls.
+   */
+  private boolean userSized = false;
+  /**
+   * True while the dialog sizes itself, so these height changes are not taken as a user resize.
+   */
+  private boolean autoSizing = false;
 
   private TableOverviewController tableOverviewController;
   private List<GameRepresentation> games;
@@ -110,6 +149,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
       emulatorVersionLabel.setText("");
       layoutHintLabel.setText("");
       setSkipVPinMAMEVisible(false);
+      setCheckResult(null);
       return;
     }
 
@@ -126,14 +166,69 @@ public class TableMoveCopyController implements Initializable, DialogController 
 
     //only the VPX 10.8.1 layout keeps the VPinMAME files next to the table, so skipping them is optional there only
     setSkipVPinMAMEVisible(perTable);
+    setVisible(exportMediasBox, perTable);
+
+    //plugins, PUP packs, coin door settings, ... that need attention at the target
+    setCheckResult(null);
+    List<Integer> gameIds = games.stream().map(GameRepresentation::getId).toList();
+    int targetId = target.getId();
+    JFXFuture.supplyAsync(() -> client.getGameService().checkMoveOrCopy(gameIds, targetId))
+        .thenAcceptLater(check -> {
+          GameEmulatorRepresentation selected = targetEmulatorCombo.getValue();
+          if (selected != null && selected.getId() == targetId) {
+            setCheckResult(check);
+          }
+        });
+  }
+
+  private void setCheckResult(MoveCopyCheck check) {
+    boolean coinDoor = check != null && check.isCoinDoorSettingsDiffer();
+    setVisible(coinDoorBox, coinDoor);
+    if (!coinDoor) {
+      coinDoorCheckBox.setSelected(false);
+    }
+
+    hintsList.getChildren().clear();
+    if (check != null) {
+      for (MoveCopyHint hint : check.getHints()) {
+        Label label = new Label("• " + Messages.get("tables.table_move_copy.hint." + hint.getCode(), hint.getArgs().toArray()));
+        label.getStyleClass().add("sm-small");
+        label.setWrapText(true);
+        label.setMaxWidth(Double.MAX_VALUE);
+        hintsList.getChildren().add(label);
+      }
+    }
+    setVisible(hintsBox, !hintsList.getChildren().isEmpty());
   }
 
   private void setSkipVPinMAMEVisible(boolean visible) {
-    skipVPinMAMEBox.setVisible(visible);
-    skipVPinMAMEBox.setManaged(visible);
-    if (skipVPinMAMEBox.getScene() != null && skipVPinMAMEBox.getScene().getWindow() != null) {
-      skipVPinMAMEBox.getScene().getWindow().sizeToScene();
+    setVisible(skipVPinMAMEBox, visible);
+  }
+
+  private void setVisible(VBox box, boolean visible) {
+    box.setVisible(visible);
+    box.setManaged(visible);
+    sizeToContent();
+  }
+
+  /**
+   * Fits the dialog to its content, unless the user has given it a size of its own.
+   */
+  private void sizeToContent() {
+    if (stage == null || userSized) {
+      return;
     }
+    Platform.runLater(() -> {
+      if (!userSized) {
+        autoSizing = true;
+        try {
+          stage.sizeToScene();
+        }
+        finally {
+          autoSizing = false;
+        }
+      }
+    });
   }
 
   @FXML
@@ -147,12 +242,15 @@ public class TableMoveCopyController implements Initializable, DialogController 
     boolean createSubfolder = subfolderCheckBox.isSelected();
     SubfolderNaming subfolderNaming = getSelectedSubfolderNaming();
     boolean skipVPinMAMEFiles = targetEmulator.isPerTableFileStructureSupported() && skipVPinMAMECheckBox.isSelected();
+    boolean exportMedias = targetEmulator.isPerTableFileStructureSupported() && exportMediasCheckBox.isSelected();
+    boolean copyCoinDoorSettings = coinDoorBox.isVisible() && coinDoorCheckBox.isSelected();
 
     Platform.runLater(()-> {
       stage.close();
     });
 
-    ProgressDialog.createProgressDialog(new TableMoveCopyProgressModel(games, targetEmulator, isMove(), createSubfolder, subfolderNaming, skipVPinMAMEFiles));
+    ProgressDialog.createProgressDialog(new TableMoveCopyProgressModel(games, targetEmulator, isMove(), createSubfolder, subfolderNaming, skipVPinMAMEFiles,
+        exportMedias, copyCoinDoorSettings));
     if (tableOverviewController != null) {
       tableOverviewController.doReload();
     }
@@ -227,7 +325,11 @@ public class TableMoveCopyController implements Initializable, DialogController 
     //populated in setData(), the emulator list depends on the game(s) being moved/copied
     subfolderNamingBox.setDisable(true);
     setSkipVPinMAMEVisible(false);
+    setVisible(exportMediasBox, false);
+    setCheckResult(null);
     selectSubfolderNaming(loadSubfolderNaming());
+    exportMediasCheckBox.setSelected(Boolean.parseBoolean(LocalUISettings.getString(EXPORT_MEDIAS)));
+    exportMediasCheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> LocalUISettings.saveProperty(EXPORT_MEDIAS, String.valueOf(newValue)));
     skipVPinMAMECheckBox.setSelected(Boolean.parseBoolean(LocalUISettings.getString(SKIP_VPINMAME_FILES)));
     skipVPinMAMECheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> LocalUISettings.saveProperty(SKIP_VPINMAME_FILES, String.valueOf(newValue)));
     subfolderNamingGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> {
@@ -248,6 +350,18 @@ public class TableMoveCopyController implements Initializable, DialogController 
 
   public void setData(TableOverviewController tableOverviewController, GameRepresentation game) {
     setData(tableOverviewController, Collections.singletonList(game));
+  }
+
+  public void setStage(Stage stage) {
+    this.stage = stage;
+    // a size restored from the last session is kept, otherwise the height follows the content until the user resizes
+    userSized = stage.getWidth() > 0 && stage.getHeight() > 0;
+    stage.heightProperty().addListener((obs, o, n) -> {
+      if (stage.isShowing() && !autoSizing && o.doubleValue() > 0 && stage.getScene() != null
+          && Math.abs(n.doubleValue() - stage.getScene().getRoot().prefHeight(stage.getScene().getWidth())) > 2) {
+        userSized = true;
+      }
+    });
   }
 
   public void setData(TableOverviewController tableOverviewController, List<GameRepresentation> games) {
@@ -287,6 +401,8 @@ public class TableMoveCopyController implements Initializable, DialogController 
     subfolderCheckBox.setDisable(true);
     subfolderNamingBox.setDisable(true);
     setSkipVPinMAMEVisible(false);
+    setVisible(exportMediasBox, false);
+    setCheckResult(null);
     okBtn.setDisable(true);
     layoutHintLabel.setText(reason);
   }

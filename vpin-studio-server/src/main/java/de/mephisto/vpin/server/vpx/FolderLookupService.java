@@ -5,7 +5,9 @@ import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegFile;
+import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegIni;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import org.apache.commons.io.FilenameUtils;
@@ -77,7 +79,13 @@ public class FolderLookupService {
       return new File(folder, subfolder);
     }
 
-    return new File(game.getGameFolder(), "altsound/" + subfolder);
+    File folder = new File(game.getGameFolder(), "altsound/" + subfolder);
+    // the ALT sound plugin prefers altsound next to the table, pinmame/altsound is a (deprecated) fallback
+    File pinmameFolder = new File(game.getGameFolder(), PINMAME_FOLDER + "/altsound/" + subfolder);
+    if (!folder.exists() && pinmameFolder.isDirectory()) {
+      return pinmameFolder;
+    }
+    return folder;
   }
 
   /**
@@ -302,9 +310,40 @@ public class FolderLookupService {
         }
       }
 
+      // VPX 10.9 writes into the user folder of the table's folder, the 10.9 transition guide also tells users to
+      // copy their whole user folder into the tables folder
+      for (File folder : getVpx109UserFolders(game)) {
+        f = findHighscoreTextFile(game, folder);
+        if (f != null) {
+          return f;
+        }
+      }
+
       return new File(userFolder, game.getHsFileName());
     }
     return null;
+  }
+
+  /**
+   * The user folders VPX 10.9 may use for a table that is not in the per table layout: the one in the folder of the
+   * table and the one in the tables folder.
+   */
+  @NonNull
+  private List<File> getVpx109UserFolders(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      return List.of();
+    }
+    Set<File> folders = new LinkedHashSet<>();
+    File gameFolder = game.getGameFile().getParentFile();
+    if (gameFolder != null) {
+      folders.add(new File(gameFolder, "user").getAbsoluteFile());
+    }
+    if (emulator.getGamesFolder() != null) {
+      folders.add(new File(emulator.getGamesFolder(), "user").getAbsoluteFile());
+    }
+    folders.remove(getUserFolder(game).getAbsoluteFile());
+    return List.copyOf(folders);
   }
 
   @Nullable
@@ -341,6 +380,12 @@ public class FolderLookupService {
 
     if (StringUtils.isEmpty(tableName) && highscoreMapping != null) {
       tableName = highscoreMapping.getTableName();
+    }
+
+    // VPX 10.9 writes user/VPReg.ini next to the table and only reads a legacy VPReg.stg if a value is missing there
+    VPRegFile iniReg = findVPRegIni(game, tableName);
+    if (iniReg != null) {
+      return iniReg;
     }
 
     // with the per table layout, VPX writes it next to the table, so the shared one is only a fallback
@@ -394,11 +439,54 @@ public class FolderLookupService {
     }
 
     // nothing found: return the file where VPX writes it, the table's user folder in the per table layout
+    if (isVPRegIniEmulator(emulator) && gameFileParent != null) {
+      return new VPRegFile(new File(gameFileParent, "user/" + VPRegIni.FILE_NAME), game.getRom(), tableName);
+    }
     if (!stgFile.exists()) {
       File expectedStgFile = isPerTableFileStructure(game) ? tableStgFile : new File(getUserFolder(emulator), "VPReg.stg");
       return new VPRegFile(expectedStgFile, game.getRom(), tableName);
     }
     return reg;
+  }
+
+  /**
+   * VPX 10.9 stores the script values in user/VPReg.ini of the table's folder (or of the application folder when it
+   * runs in its "app only" mode).
+   *
+   * @return the ini that holds an entry of the given game, or null if there is none
+   */
+  @Nullable
+  private VPRegFile findVPRegIni(@NonNull Game game, @Nullable String tableName) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      return null;
+    }
+    Set<File> candidates = new LinkedHashSet<>();
+    File gameFolder = game.getGameFile().getParentFile();
+    if (gameFolder != null) {
+      candidates.add(new File(gameFolder, "user/" + VPRegIni.FILE_NAME).getAbsoluteFile());
+    }
+    candidates.add(new File(getUserFolder(emulator), VPRegIni.FILE_NAME).getAbsoluteFile());
+    for (File candidate : candidates) {
+      if (!candidate.isFile()) {
+        continue;
+      }
+      VPRegFile reg = new VPRegFile(candidate, game.getRom(), tableName);
+      if (reg.isValid()) {
+        return reg;
+      }
+      if (!StringUtils.isEmpty(game.getScannedRom())) {
+        reg = new VPRegFile(candidate, game.getScannedRom(), tableName);
+        if (reg.isValid()) {
+          return reg;
+        }
+      }
+    }
+    return null;
+  }
+
+  private static boolean isVPRegIniEmulator(@Nullable GameEmulator emulator) {
+    return emulator != null && emulator.isVpxEmulator() && EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion());
   }
 
   @Nullable

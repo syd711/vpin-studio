@@ -767,7 +767,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
 
     //check alias
     if (game.getEmulator() != null && !game.isZenGame()) {
-      String originalRom = VPinMameRomAliasService.getRomForAlias(game.getEmulator(), game.getRom());
+      String originalRom = VPinMameRomAliasService.getRomForAlias(game.getEmulator(), game.getGameFile() != null ? game.getGameFile().getParentFile() : null, game.getRom());
       if (!StringUtils.isEmpty(originalRom)) {
         String aliasName = game.getRom();
         game.setRom(originalRom);

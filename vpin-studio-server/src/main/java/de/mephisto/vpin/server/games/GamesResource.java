@@ -6,6 +6,8 @@ import de.mephisto.vpin.restclient.games.GameFileType;
 import de.mephisto.vpin.restclient.games.GameFilterRequest;
 import de.mephisto.vpin.restclient.games.GameScoreValidation;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
 import de.mephisto.vpin.restclient.highscores.HighscoreFiles;
 import de.mephisto.vpin.restclient.highscores.logging.HighscoreEventLog;
@@ -360,7 +362,11 @@ public class GamesResource {
 
   @PostMapping("/moveOrCopy")
   public Game moveOrCopy(@RequestBody MoveCopyDescriptor descriptor) throws Exception {
-    return gameMoveCopyService.moveOrCopyGame(descriptor.getGameId(), descriptor.getTargetEmulatorId(), descriptor.isMove(),
-        descriptor.isCreateSubfolder(), descriptor.getSubfolderNaming(), descriptor.isSkipVPinMAMEFiles());
+    return gameMoveCopyService.moveOrCopyGame(descriptor);
+  }
+
+  @PostMapping("/moveOrCopy/check")
+  public MoveCopyCheck checkMoveOrCopy(@RequestBody MoveCopyCheckDescriptor descriptor) {
+    return gameMoveCopyService.check(descriptor.getGameIds(), descriptor.getTargetEmulatorId());
   }
 }

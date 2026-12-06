@@ -65,6 +65,8 @@ public class TableUploadController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   private static final double MAX_DIALOG_HEIGHT = 720;
+  public static final double MIN_DIALOG_WIDTH = 1000;
+  public static final double MIN_DIALOG_HEIGHT = 400;
   public static final int MATCHING_PERCENTAGE = 90;
 
   @FXML
@@ -206,6 +208,15 @@ public class TableUploadController implements Initializable, DialogController {
   private UploadType uploadType = UploadType.uploadAndImport;
   private UploaderAnalysis uploaderAnalysis;
   private Stage stage;
+  /**
+   * Set once the dialog has a size of its own (restored from the last session or resized by the user): from then on
+   * the height no longer follows the content.
+   */
+  private boolean userSized = false;
+  /**
+   * True while the dialog sizes itself, so these height changes are not taken as a user resize.
+   */
+  private boolean autoSizing = false;
   private UISettings uiSettings;
   private Runnable finalizer;
 
@@ -626,8 +637,18 @@ public class TableUploadController implements Initializable, DialogController {
     double viewport = Math.min(contentBox.getHeight(), Math.floor(MAX_DIALOG_HEIGHT - Math.ceil(chrome)) - 1);
     if (viewport > 0 && Math.abs(contentScroll.getPrefViewportHeight() - viewport) > 0.5) {
       contentScroll.setPrefViewportHeight(viewport);
-      if (stage != null && stage.isShowing()) {
-        Platform.runLater(() -> stage.sizeToScene());
+      if (stage != null && stage.isShowing() && !userSized) {
+        Platform.runLater(() -> {
+          if (!userSized) {
+            autoSizing = true;
+            try {
+              stage.sizeToScene();
+            }
+            finally {
+              autoSizing = false;
+            }
+          }
+        });
       }
     }
   }
@@ -827,6 +848,15 @@ public class TableUploadController implements Initializable, DialogController {
   public void setGame(@NonNull Stage stage, @Nullable GameRepresentation game, @Nullable UploadType uploadType, UploaderAnalysis analysis, @Nullable Runnable finalizer) {
     this.stage = stage;
     this.finalizer = finalizer;
+    // a size restored from the last session is kept, otherwise the height follows the content until the user resizes
+    userSized = stage.getWidth() > 0 && stage.getHeight() > 0;
+    stage.heightProperty().addListener((obs, o, n) -> {
+      // sizeToScene may report the new height later, so a height matching the content is not a user resize either
+      if (stage.isShowing() && !autoSizing && o.doubleValue() > 0 && root instanceof Region rootRegion
+          && Math.abs(n.doubleValue() - rootRegion.prefHeight(rootRegion.getWidth())) > 2) {
+        userSized = true;
+      }
+    });
     this.uploaderAnalysis = analysis;
 
     if (!StringUtils.isEmpty(uiSettings.getDefaultUploadMode()) && uploadType == null) {

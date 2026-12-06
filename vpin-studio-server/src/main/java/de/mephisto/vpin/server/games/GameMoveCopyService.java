@@ -3,7 +3,19 @@ package de.mephisto.vpin.server.games;
 import de.mephisto.vpin.restclient.dmd.DMDBackupData;
 import de.mephisto.vpin.restclient.dmd.DMDPackage;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
+import de.mephisto.vpin.restclient.frontend.FrontendMedia;
+import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint;
+import de.mephisto.vpin.restclient.util.UploaderAnalysis;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.pinemhi.PINemHiService;
+import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
+import de.mephisto.vpin.server.vpx.VPXService;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -31,9 +43,13 @@ import de.mephisto.vpin.server.vr.VRService;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Moves or copies a VPX table between VPX emulators, see {@link #moveOrCopyGame(int, int, boolean, boolean, SubfolderNaming, boolean)}.
@@ -41,6 +57,40 @@ import java.util.List;
 @Service
 public class GameMoveCopyService {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  /**
+   * Files next to the table that are named after it: Nixie (.nix) and ScoreView (.scv) plugin layouts of VPX 10.8.1+.
+   */
+  private static final List<String> TABLE_SIDECAR_SUFFIXES = List.of("nix", "scv");
+
+  static final String MEDIAS_FOLDER = "medias";
+  static final String VPMKEYS_FILE = "VPMKeys.vbs";
+
+  //plugin ids of the VPinballX.ini sections [Plugin.<id>], compared case-insensitively
+  static final String PLUGIN_PINMAME = "PinMAME";
+  static final String PLUGIN_B2S = "B2S";
+  static final String PLUGIN_PUP = "PUP";
+  static final String PLUGIN_SERUM = "Serum";
+  static final String PLUGIN_VNI = "VNI";
+  static final String PLUGIN_ALTSOUND = "AltSound";
+
+  /**
+   * The media types of the medias folder ("(Type) name.ext") for the frontend screens, see the VPX file layout.
+   */
+  static final Map<VPinScreen, String> MEDIA_TYPES = new LinkedHashMap<>();
+
+  static {
+    MEDIA_TYPES.put(VPinScreen.PlayField, "Playfield");
+    MEDIA_TYPES.put(VPinScreen.BackGlass, "Backglass");
+    MEDIA_TYPES.put(VPinScreen.DMD, "ScoreView");
+    MEDIA_TYPES.put(VPinScreen.Topper, "Topper");
+    MEDIA_TYPES.put(VPinScreen.Wheel, "Wheel");
+    MEDIA_TYPES.put(VPinScreen.GameHelp, "GameHelp");
+    MEDIA_TYPES.put(VPinScreen.GameInfo, "GameInfo");
+    MEDIA_TYPES.put(VPinScreen.Loading, "Loading");
+    MEDIA_TYPES.put(VPinScreen.Audio, "Audio");
+    MEDIA_TYPES.put(VPinScreen.AudioLaunch, "AudioLaunch");
+  }
 
   @Autowired
   private GameService gameService;
@@ -82,6 +132,15 @@ public class GameMoveCopyService {
   @Autowired
   private VRService vrService;
 
+  @Autowired
+  private VPinMameRomAliasService romAliasService;
+
+  @Autowired
+  private VPXService vpxService;
+
+  @Autowired
+  private PINemHiService piNemHiService;
+
   /**
    * Moves or copies a VPX table to a different VPX emulator, copying the table file, its directly
    * associated files (.directb2s/.pov/.ini/.vr.ini/.res), frontend metadata and media, ROM, NVRAM, PinMAME .cfg,
@@ -119,6 +178,34 @@ public class GameMoveCopyService {
    */
   public Game moveOrCopyGame(int gameId, int targetEmulatorId, boolean move, boolean createSubfolder, SubfolderNaming subfolderNaming,
                              boolean skipVPinMAMEFiles) throws Exception {
+    MoveCopyDescriptor descriptor = new MoveCopyDescriptor();
+    descriptor.setGameId(gameId);
+    descriptor.setTargetEmulatorId(targetEmulatorId);
+    descriptor.setMove(move);
+    descriptor.setCreateSubfolder(createSubfolder);
+    descriptor.setSubfolderNaming(subfolderNaming);
+    descriptor.setSkipVPinMAMEFiles(skipVPinMAMEFiles);
+    return moveOrCopyGame(descriptor);
+  }
+
+  /**
+   * See {@link #moveOrCopyGame(int, int, boolean, boolean, SubfolderNaming, boolean)}, additionally:
+   * <ul>
+   *   <li>{@link MoveCopyDescriptor#isCopyCoinDoorSettings()}: VPMKeys.vbs of the source installation is copied into
+   *   the scripts folder of the target installation (the previous one is kept as VPMKeys.vbs.bak), VPX 10.9 still
+   *   reads the coin door switches from there only.</li>
+   *   <li>{@link MoveCopyDescriptor#isExportMediasFolder()}: for the VPX 10.8.1 layout, the frontend media is also
+   *   copied into the medias folder of the table, see {@link #exportMediasFolder(Game, File)}.</li>
+   * </ul>
+   */
+  public Game moveOrCopyGame(MoveCopyDescriptor descriptor) throws Exception {
+    int gameId = descriptor.getGameId();
+    int targetEmulatorId = descriptor.getTargetEmulatorId();
+    boolean move = descriptor.isMove();
+    boolean createSubfolder = descriptor.isCreateSubfolder();
+    SubfolderNaming subfolderNaming = descriptor.getSubfolderNaming() != null ? descriptor.getSubfolderNaming() : SubfolderNaming.TABLE_NAME;
+    boolean skipVPinMAMEFiles = descriptor.isSkipVPinMAMEFiles();
+
     Game original = gameService.getGame(gameId);
     if (original == null) {
       throw new Exception("No game found for id " + gameId);
@@ -187,6 +274,9 @@ public class GameMoveCopyService {
     org.apache.commons.io.FileUtils.copyFile(sourceFile, target);
     LOG.info("Copied \"{}\" to \"{}\"", sourceFile.getAbsolutePath(), target.getAbsolutePath());
 
+    //must exist before the table is scanned, otherwise the ROM of the copy is the alias name
+    copyRomAlias(original, targetEmulator, target.getParentFile(), perTableTarget && !skipPinMAME);
+
     int returningGameId = frontendService.importGame(target, true, -1, targetEmulator.getId());
     if (returningGameId < 0) {
       throw new Exception("Failed to register \"" + target.getName() + "\" with emulator \"" + targetEmulator.getName() + "\".");
@@ -211,6 +301,12 @@ public class GameMoveCopyService {
     FileUtils.cloneFile(original.getPOVFile(), targetParent, target.getName());
     FileUtils.cloneFile(original.getIniFile(), targetParent, target.getName());
     FileUtils.cloneFile(original.getResFile(), targetParent, target.getName());
+    //script override: the move deletes it from the source, it must be named exactly like the table file
+    FileUtils.cloneFile(original.getVBSFile(), targetParent, target.getName());
+    //Nixie and ScoreView plugin layouts of VPX 10.8.1+
+    for (String suffix : TABLE_SIDECAR_SUFFIXES) {
+      FileUtils.cloneFile(new File(sourceFile.getParentFile(), FilenameUtils.getBaseName(sourceFile.getName()) + "." + suffix), targetParent, target.getName());
+    }
     gameMediaService.cloneVRIniFile(original, target);
 
     //carry over ROM/NVRAM, ALT sound/color, DMD package and music assets, see method javadoc
@@ -225,6 +321,18 @@ public class GameMoveCopyService {
     copyMusic(original, importedGame);
     copyPupPack(original, importedGame);
 
+    //a table folder in the VPX 10.8.1 layout may hold more than the files known above (rule sheets, scripts, PinMAME
+    //memory maps, ...), which would get lost when the folder is deleted after a move
+    if (perTableSource && targetSubFolder != null) {
+      copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME);
+    }
+    if (descriptor.isExportMediasFolder() && perTableTarget && targetSubFolder != null) {
+      exportMediasFolder(original, targetSubFolder);
+    }
+    if (descriptor.isCopyCoinDoorSettings()) {
+      copyCoinDoorSettings(original.getEmulator(), targetEmulator);
+    }
+
     //must go through the GameService: the VPS mapping is stored in the GameDetails too (the only storage when the
     //frontend has no VPS mapping columns) and the cached game has to be refreshed, the frontend only is not enough
     if (StringUtils.isNotEmpty(original.getExtTableId())) {
@@ -234,35 +342,35 @@ public class GameMoveCopyService {
     if (move) {
       //clean up the original table now that the copy at the target emulator succeeded;
       //assets not covered by copying above are intentionally left in place, see method javadoc
-      DeleteDescriptor descriptor = new DeleteDescriptor();
-      descriptor.setGameIds(Collections.singletonList(original.getId()));
-      descriptor.setDeleteTable(true);
-      descriptor.setDeleteDirectB2s(true);
-      descriptor.setDeletePov(true);
-      descriptor.setDeleteIni(true);
-      descriptor.setDeleteRes(true);
-      descriptor.setDeleteVbs(true);
-      descriptor.setDeleteFromFrontend(true);
+      DeleteDescriptor deleteDescriptor = new DeleteDescriptor();
+      deleteDescriptor.setGameIds(Collections.singletonList(original.getId()));
+      deleteDescriptor.setDeleteTable(true);
+      deleteDescriptor.setDeleteDirectB2s(true);
+      deleteDescriptor.setDeletePov(true);
+      deleteDescriptor.setDeleteIni(true);
+      deleteDescriptor.setDeleteRes(true);
+      deleteDescriptor.setDeleteVbs(true);
+      deleteDescriptor.setDeleteFromFrontend(true);
       //the frontend media of the original must only be deleted when all of it exists as a separate copy for the
       //moved table, otherwise (shared media folder or a failed copy) it would get lost
-      descriptor.setKeepAssets(!mediaCopied);
+      deleteDescriptor.setKeepAssets(!mediaCopied);
       if (!mediaCopied) {
         LOG.info("Kept the frontend media of \"{}\", not all of it has been copied to separate files.", original.getGameDisplayName());
       }
-      descriptor.setDeleteBAMCfg(false);
-      descriptor.setDeleteHighscores(false);
-      descriptor.setDeleteDMDs(false);
-      descriptor.setDeletePinVol(false);
-      descriptor.setDeleteAlias(false);
-      descriptor.setDeleteB2STableSettings(false);
-      descriptor.setDeleteDMDDeviceIni(false);
-      descriptor.setDeletePupPack(false);
-      descriptor.setDeleteMusic(false);
-      descriptor.setDeleteAltSound(false);
-      descriptor.setDeleteAltColor(false);
-      descriptor.setDeleteCfg(false);
-      descriptor.setDeleteRom(false);
-      if (!gameMediaService.deleteGame(descriptor)) {
+      deleteDescriptor.setDeleteBAMCfg(false);
+      deleteDescriptor.setDeleteHighscores(false);
+      deleteDescriptor.setDeleteDMDs(false);
+      deleteDescriptor.setDeletePinVol(false);
+      deleteDescriptor.setDeleteAlias(false);
+      deleteDescriptor.setDeleteB2STableSettings(false);
+      deleteDescriptor.setDeleteDMDDeviceIni(false);
+      deleteDescriptor.setDeletePupPack(false);
+      deleteDescriptor.setDeleteMusic(false);
+      deleteDescriptor.setDeleteAltSound(false);
+      deleteDescriptor.setDeleteAltColor(false);
+      deleteDescriptor.setDeleteCfg(false);
+      deleteDescriptor.setDeleteRom(false);
+      if (!gameMediaService.deleteGame(deleteDescriptor)) {
         LOG.warn("Failed to fully clean up the original table \"{}\" after moving it.", original.getGameDisplayName());
       }
 
@@ -589,6 +697,308 @@ public class GameMoveCopyService {
     }
     catch (Exception e) {
       LOG.error("Failed to copy {} \"{}\": {}", label, source.getAbsolutePath(), e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Checks the given tables before they are moved or copied to the given emulator: which plugins of VPX 10.8.1/10.9
+   * they need, what has to be set up by hand on the target and whether the coin door settings (VPMKeys.vbs) of the
+   * installations differ.
+   */
+  public MoveCopyCheck check(List<Integer> gameIds, int targetEmulatorId) {
+    MoveCopyCheck check = new MoveCopyCheck();
+    GameEmulator targetEmulator = emulatorService.getGameEmulator(targetEmulatorId);
+    if (targetEmulator == null || !targetEmulator.isVpxEmulator() || gameIds == null) {
+      return check;
+    }
+    List<Game> games = gameIds.stream().map(id -> gameService.getGame(id)).filter(g -> g != null && g.isVpxGame()).toList();
+    if (games.isEmpty()) {
+      return check;
+    }
+
+    GameEmulator sourceEmulator = games.get(0).getEmulator();
+    check.setCoinDoorSettingsDiffer(sourceEmulator != null && isCoinDoorSettingsDiffer(sourceEmulator, targetEmulator));
+
+    if (!targetEmulator.isPerTableFileStructureSupported()) {
+      return check;
+    }
+
+    //the files placed next to the table are only used by the plugins of VPX 10.8.1+
+    Map<String, List<String>> neededPlugins = new LinkedHashMap<>();
+    List<String> pacTables = new ArrayList<>();
+    List<String> pupTables = new ArrayList<>();
+    List<String> b2sTables = new ArrayList<>();
+    List<String> dmdDeviceTables = new ArrayList<>();
+    for (Game game : games) {
+      String name = game.getGameDisplayName();
+      if (StringUtils.isNotEmpty(game.getRom())) {
+        neededPlugins.computeIfAbsent(PLUGIN_PINMAME, k -> new ArrayList<>()).add(name);
+      }
+      if (game.getDirectB2SFile().exists()) {
+        neededPlugins.computeIfAbsent(PLUGIN_B2S, k -> new ArrayList<>()).add(name);
+        b2sTables.add(name);
+      }
+      try {
+        if (pupPacksService.getPupPack(game) != null) {
+          neededPlugins.computeIfAbsent(PLUGIN_PUP, k -> new ArrayList<>()).add(name);
+          pupTables.add(name);
+        }
+        File altSoundFolder = altSoundService.getAltSoundFolder(game);
+        if (altSoundFolder != null && altSoundFolder.isDirectory()) {
+          neededPlugins.computeIfAbsent(PLUGIN_ALTSOUND, k -> new ArrayList<>()).add(name);
+        }
+        for (File folder : altColorService.getAltColorFolders(game)) {
+          File[] files = folder.listFiles(File::isFile);
+          if (files == null) {
+            continue;
+          }
+          for (File file : files) {
+            String suffix = FilenameUtils.getExtension(file.getName());
+            if (UploaderAnalysis.SERUM_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.CROMC_SUFFIX.equalsIgnoreCase(suffix)) {
+              addOnce(neededPlugins.computeIfAbsent(PLUGIN_SERUM, k -> new ArrayList<>()), name);
+            }
+            else if (UploaderAnalysis.VNI_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.PAL_SUFFIX.equalsIgnoreCase(suffix)) {
+              addOnce(neededPlugins.computeIfAbsent(PLUGIN_VNI, k -> new ArrayList<>()), name);
+            }
+            else if (UploaderAnalysis.PAC_SUFFIX.equalsIgnoreCase(suffix)) {
+              addOnce(pacTables, name);
+            }
+          }
+        }
+        if (dmdDeviceIniService.getBackupData(game) != null) {
+          dmdDeviceTables.add(name);
+        }
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to check \"{}\" for the move/copy: {}", name, e.getMessage());
+      }
+    }
+
+    File ini = vpxService.getVPXFile(targetEmulator);
+    if (ini == null || !ini.isFile()) {
+      if (!neededPlugins.isEmpty()) {
+        check.getHints().add(new MoveCopyHint(MoveCopyHint.NO_VPX_INI));
+      }
+    }
+    else {
+      for (Map.Entry<String, List<String>> entry : neededPlugins.entrySet()) {
+        try {
+          if (!VpxIni.isPluginEnabled(ini, entry.getKey())) {
+            check.getHints().add(new MoveCopyHint(MoveCopyHint.PLUGIN_DISABLED, entry.getKey(), joinNames(entry.getValue())));
+          }
+        }
+        catch (IOException e) {
+          LOG.warn("Failed to read {}: {}", ini.getAbsolutePath(), e.getMessage());
+        }
+      }
+    }
+
+    if (!pacTables.isEmpty()) {
+      check.getHints().add(new MoveCopyHint(MoveCopyHint.PAC_FILES, joinNames(pacTables)));
+    }
+    if (!pupTables.isEmpty()) {
+      check.getHints().add(new MoveCopyHint(MoveCopyHint.PUP_PACK_SETUP, joinNames(pupTables)));
+    }
+    if (!b2sTables.isEmpty()) {
+      check.getHints().add(new MoveCopyHint(MoveCopyHint.B2S_DMD_SETUP, joinNames(b2sTables)));
+    }
+    boolean vpx109 = EmulatorVersion.isVpx109CommandLine(targetEmulator.getEmulatorVersion());
+    if (vpx109 && !dmdDeviceTables.isEmpty()) {
+      check.getHints().add(new MoveCopyHint(MoveCopyHint.DMDDEVICE_INI, joinNames(dmdDeviceTables)));
+    }
+    if (vpx109 && piNemHiService.getAutoStart()) {
+      check.getHints().add(new MoveCopyHint(MoveCopyHint.PINEMHI_UNSUPPORTED));
+    }
+    return check;
+  }
+
+  private static void addOnce(List<String> names, String name) {
+    if (!names.contains(name)) {
+      names.add(name);
+    }
+  }
+
+  /**
+   * Joins table names for a hint, long lists are cut.
+   */
+  private static String joinNames(List<String> names) {
+    int max = 5;
+    if (names.size() <= max) {
+      return String.join(", ", names);
+    }
+    return String.join(", ", names.subList(0, max)) + ", … (+" + (names.size() - max) + ")";
+  }
+
+  /**
+   * The ROM alias of the table (VPMAlias.txt) is needed at the target too, otherwise the table resolves to a ROM that
+   * does not exist. VPX 10.9 ignores VPMAlias.txt (even if the PinMAME plugin points to the VPinMAME folder) and only
+   * reads pinmame/alias.txt of the table folder, so the alias line is written there for the VPX 10.8.1 layout.
+   */
+  private void copyRomAlias(Game original, GameEmulator targetEmulator, File targetFolder, boolean tableAlias) {
+    String alias = original.getRomAlias();
+    String rom = original.getRom();
+    if (StringUtils.isEmpty(alias) || StringUtils.isEmpty(rom)) {
+      return;
+    }
+    try {
+      if (tableAlias) {
+        VPinMameRomAliasService.writeTableAlias(targetFolder, rom, alias);
+      }
+      else if (StringUtils.isNotEmpty(targetEmulator.getMameDirectory()) && romAliasService.getRomForAlias(targetEmulator, alias) == null) {
+        romAliasService.writeAlias(targetEmulator, rom, alias);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy the ROM alias {},{} of \"{}\": {}", alias, rom, original.getGameDisplayName(), e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Copies all files and folders of a source table folder in the VPX 10.8.1 layout that are not at the target yet,
+   * existing files are never overwritten. Other table files, the VPX cache and (if skipped) the PinMAME folder are
+   * left out. Files named after the source folder (VPX also finds companion files by the folder name) are renamed
+   * after the target folder.
+   */
+  private void copyRemainingTableFiles(File sourceFile, File targetFolder, boolean skipPinMAME) {
+    File sourceFolder = sourceFile.getParentFile();
+    File[] entries = sourceFolder != null ? sourceFolder.listFiles() : null;
+    if (entries == null || sourceFolder.getAbsoluteFile().equals(targetFolder.getAbsoluteFile())) {
+      return;
+    }
+    int count = 0;
+    for (File entry : entries) {
+      String name = entry.getName();
+      try {
+        if (entry.isDirectory()) {
+          if (name.equalsIgnoreCase("cache") || (skipPinMAME && name.equalsIgnoreCase(FolderLookupService.PINMAME_FOLDER))) {
+            continue;
+          }
+          count += copyFolderWithoutOverwrite(entry, new File(targetFolder, name));
+          continue;
+        }
+        if (FilenameUtils.isExtension(name.toLowerCase(), "vpx")) {
+          continue;
+        }
+        String targetName = name;
+        if (FilenameUtils.getBaseName(name).equalsIgnoreCase(sourceFolder.getName()) && !sourceFolder.getName().equals(targetFolder.getName())) {
+          String suffix = FilenameUtils.getExtension(name);
+          targetName = targetFolder.getName() + (suffix.isEmpty() ? "" : "." + suffix);
+        }
+        File target = new File(targetFolder, targetName);
+        if (!target.exists()) {
+          org.apache.commons.io.FileUtils.copyFile(entry, target);
+          count++;
+        }
+      }
+      catch (Exception e) {
+        LOG.error("Failed to copy \"{}\" to \"{}\": {}", entry.getAbsolutePath(), targetFolder.getAbsolutePath(), e.getMessage(), e);
+      }
+    }
+    if (count > 0) {
+      LOG.info("Copied {} remaining file(s) of table folder \"{}\" to \"{}\"", count, sourceFolder.getAbsolutePath(), targetFolder.getAbsolutePath());
+    }
+  }
+
+  private int copyFolderWithoutOverwrite(File source, File target) throws IOException {
+    int count = 0;
+    try (java.util.stream.Stream<java.nio.file.Path> paths = java.nio.file.Files.walk(source.toPath())) {
+      for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) paths::iterator) {
+        File targetFile = target.toPath().resolve(source.toPath().relativize(path)).toFile();
+        if (java.nio.file.Files.isDirectory(path)) {
+          targetFile.mkdirs();
+        }
+        else if (!targetFile.exists()) {
+          targetFile.getParentFile().mkdirs();
+          java.nio.file.Files.copy(path, targetFile.toPath());
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
+  /**
+   * Copies the frontend media into the medias folder of the table, as proposed by the VPX file layout for frontends
+   * ("zero install" tables, also used by the built-in frontend of VPX 10.9): {@code medias/(Type) <folder name>.ext}.
+   * The frontend media itself is kept, PinUP Popper still reads it from its own folders. Only the first media item of
+   * each screen is exported, existing files are not overwritten.
+   */
+  void exportMediasFolder(Game original, File targetFolder) {
+    try {
+      FrontendMedia media = frontendService.getGameMedia(original);
+      if (media == null) {
+        return;
+      }
+      File mediasFolder = new File(targetFolder, MEDIAS_FOLDER);
+      int count = 0;
+      for (Map.Entry<VPinScreen, String> entry : MEDIA_TYPES.entrySet()) {
+        for (FrontendMediaItem item : media.getMediaItems(entry.getKey())) {
+          File file = item.getFile();
+          if (file == null || !file.isFile()) {
+            continue;
+          }
+          File target = new File(mediasFolder, "(" + entry.getValue() + ") " + targetFolder.getName() + "." + FilenameUtils.getExtension(file.getName()).toLowerCase());
+          if (!target.exists()) {
+            mediasFolder.mkdirs();
+            org.apache.commons.io.FileUtils.copyFile(file, target);
+            count++;
+          }
+          break;
+        }
+      }
+      LOG.info("Exported {} media file(s) of \"{}\" into \"{}\"", count, original.getGameDisplayName(), mediasFolder.getAbsolutePath());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to export the media of \"{}\" into the medias folder: {}", original.getGameDisplayName(), e.getMessage(), e);
+    }
+  }
+
+  /**
+   * VPMKeys.vbs in the scripts folder of a VPX installation holds the coin door switch settings, which VPX 10.9 has no
+   * ini setting or UI for yet.
+   */
+  @Nullable
+  private static File getCoinDoorSettingsFile(@Nullable GameEmulator emulator) {
+    if (emulator == null || emulator.getInstallationFolder() == null) {
+      return null;
+    }
+    File scripts = new File(emulator.getInstallationFolder(), "scripts");
+    File[] matches = scripts.listFiles((dir, name) -> name.equalsIgnoreCase(VPMKEYS_FILE));
+    return matches != null && matches.length > 0 ? matches[0] : new File(scripts, VPMKEYS_FILE);
+  }
+
+  boolean isCoinDoorSettingsDiffer(GameEmulator sourceEmulator, GameEmulator targetEmulator) {
+    File source = getCoinDoorSettingsFile(sourceEmulator);
+    File target = getCoinDoorSettingsFile(targetEmulator);
+    if (source == null || target == null || !source.isFile() || source.getAbsoluteFile().equals(target.getAbsoluteFile())) {
+      return false;
+    }
+    try {
+      return !target.isFile() || !org.apache.commons.io.FileUtils.contentEquals(source, target);
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to compare \"{}\" with \"{}\": {}", source.getAbsolutePath(), target.getAbsolutePath(), e.getMessage());
+      return false;
+    }
+  }
+
+  private void copyCoinDoorSettings(GameEmulator sourceEmulator, GameEmulator targetEmulator) {
+    if (!isCoinDoorSettingsDiffer(sourceEmulator, targetEmulator)) {
+      return;
+    }
+    File source = getCoinDoorSettingsFile(sourceEmulator);
+    File target = getCoinDoorSettingsFile(targetEmulator);
+    try {
+      if (target.isFile()) {
+        File backup = new File(target.getParentFile(), target.getName() + ".bak");
+        org.apache.commons.io.FileUtils.copyFile(target, backup);
+      }
+      target.getParentFile().mkdirs();
+      org.apache.commons.io.FileUtils.copyFile(source, target);
+      LOG.info("Copied coin door settings \"{}\" to \"{}\"", source.getAbsolutePath(), target.getAbsolutePath());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy \"{}\" to \"{}\": {}", source.getAbsolutePath(), target.getAbsolutePath(), e.getMessage(), e);
     }
   }
 }

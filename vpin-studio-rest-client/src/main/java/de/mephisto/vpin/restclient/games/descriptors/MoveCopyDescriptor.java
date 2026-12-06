@@ -7,6 +7,15 @@ public class MoveCopyDescriptor {
   private boolean createSubfolder;
   private SubfolderNaming subfolderNaming = SubfolderNaming.TABLE_NAME;
   private boolean skipVPinMAMEFiles;
+  /**
+   * Copies VPMKeys.vbs (coin door switches, VPX 10.9 has no ini setting for them) of the source installation into
+   * the scripts folder of the target installation.
+   */
+  private boolean copyCoinDoorSettings;
+  /**
+   * Copies the frontend media into the medias folder of the table (VPX 10.8.1 layout), as "(Type) name.ext".
+   */
+  private boolean exportMediasFolder;
 
   public int getGameId() {
     return gameId;
@@ -54,5 +63,21 @@ public class MoveCopyDescriptor {
 
   public void setSkipVPinMAMEFiles(boolean skipVPinMAMEFiles) {
     this.skipVPinMAMEFiles = skipVPinMAMEFiles;
+  }
+
+  public boolean isCopyCoinDoorSettings() {
+    return copyCoinDoorSettings;
+  }
+
+  public void setCopyCoinDoorSettings(boolean copyCoinDoorSettings) {
+    this.copyCoinDoorSettings = copyCoinDoorSettings;
+  }
+
+  public boolean isExportMediasFolder() {
+    return exportMediasFolder;
+  }
+
+  public void setExportMediasFolder(boolean exportMediasFolder) {
+    this.exportMediasFolder = exportMediasFolder;
   }
 }

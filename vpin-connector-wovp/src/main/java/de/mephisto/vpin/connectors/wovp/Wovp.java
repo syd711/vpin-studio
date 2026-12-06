@@ -91,6 +91,7 @@ public class Wovp {
         .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
         .disable(EnumFeature.WRITE_ENUMS_USING_TO_STRING)
         .disable(EnumFeature.READ_ENUMS_USING_TO_STRING)
+        .enable(EnumFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)
         .build();
   }
 
@@ -230,6 +231,10 @@ public class Wovp {
       Search search = new Search();
       String json = objectMapper.writeValueAsString(search);
       challenges = doPost(json, Challenges.class, CHALLENGES_URL);
+      if (challenges != null && challenges.getItems() != null) {
+        // unknown (null) or not yet supported challenge types are hidden
+        challenges.getItems().removeIf(c -> c.getChallengeTypeCode() == null || !c.getChallengeTypeCode().isSupported());
+      }
     }
     return challenges;
   }

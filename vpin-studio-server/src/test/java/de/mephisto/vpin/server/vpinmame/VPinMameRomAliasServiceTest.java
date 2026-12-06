@@ -153,4 +153,34 @@ public class VPinMameRomAliasServiceTest {
     boolean result = service.deleteAlias(emulator, "nonexistent_alias");
     assertTrue(result);
   }
+
+  // ---------------------------------------------------------------- pinmame/alias.txt of the table folder (VPX 10.9)
+
+  @Test
+  void writeTableAliasAddsAndReplacesLines(@TempDir Path tableFolder) throws IOException {
+    VPinMameRomAliasService.writeTableAlias(tableFolder.toFile(), "afm_113b", "afm_113b_me");
+    VPinMameRomAliasService.writeTableAlias(tableFolder.toFile(), "tz_94h", "tz_mod");
+    VPinMameRomAliasService.writeTableAlias(tableFolder.toFile(), "afm_113", "afm_113b_me");
+
+    String content = Files.readString(tableFolder.resolve("pinmame/alias.txt"));
+    assertEquals("afm_113b_me,afm_113\r\ntz_mod,tz_94h\r\n", content);
+    assertEquals("tz_94h", VPinMameRomAliasService.getTableAliasMapping(tableFolder.toFile()).get("tz_mod"));
+  }
+
+  @Test
+  void tableAliasWinsOverVpmAlias(@TempDir Path tableFolder) throws IOException {
+    Files.createDirectories(tableFolder.resolve("pinmame"));
+    Files.writeString(tableFolder.resolve("pinmame/alias.txt"), "# comment\nmyalias, realrom\n");
+
+    assertEquals("realrom", service.getRomForAlias(emulator, tableFolder.toFile(), "myalias"));
+    assertNull(service.getRomForAlias(emulator, tableFolder.toFile(), "other"));
+    assertNull(service.getRomForAlias(emulator, null, "myalias"));
+  }
+
+  @Test
+  void writeTableAliasIgnoresEmptyValues(@TempDir Path tableFolder) throws IOException {
+    VPinMameRomAliasService.writeTableAlias(tableFolder.toFile(), null, "alias");
+    VPinMameRomAliasService.writeTableAlias(tableFolder.toFile(), "rom", "");
+    assertFalse(Files.exists(tableFolder.resolve("pinmame/alias.txt")));
+  }
 }

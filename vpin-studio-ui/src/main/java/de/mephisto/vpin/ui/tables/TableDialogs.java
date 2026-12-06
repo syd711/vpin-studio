@@ -487,7 +487,11 @@ public class TableDialogs {
   public static void openTableMoveCopyDialog(TableOverviewController tableOverviewController, List<GameRepresentation> games) {
     Stage stage = Dialogs.createStudioDialogStage(TableMoveCopyController.class, "dialog-table-move-copy.fxml", Messages.get("dialog.move_copy_table"));
     TableMoveCopyController controller = (TableMoveCopyController) stage.getUserData();
+    controller.setStage(stage);
     controller.setData(tableOverviewController, games);
+    FXResizeHelper.install(stage, 30, 6);
+    stage.setMinWidth(TableMoveCopyController.MIN_DIALOG_WIDTH);
+    stage.setMinHeight(TableMoveCopyController.MIN_DIALOG_HEIGHT);
     stage.showAndWait();
   }
 
@@ -646,6 +650,9 @@ public class TableDialogs {
     Stage stage = Dialogs.createStudioDialogStage(TableUploadController.class, "dialog-table-upload.fxml", Messages.get("dialog.table_upload"));
     TableUploadController controller = (TableUploadController) stage.getUserData();
     controller.setGame(stage, game, uploadType, analysis, finalizer);
+    FXResizeHelper.install(stage, 30, 6);
+    stage.setMinWidth(TableUploadController.MIN_DIALOG_WIDTH);
+    stage.setMinHeight(TableUploadController.MIN_DIALOG_HEIGHT);
     stage.showAndWait();
 
     return controller.uploadFinished();

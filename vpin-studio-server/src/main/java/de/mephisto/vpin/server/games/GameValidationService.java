@@ -739,7 +739,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
       return validation;
     }
 
-        String originalRom = VPinMameRomAliasService.getRomForAlias(game.getEmulator(), rom);
+        String originalRom = VPinMameRomAliasService.getRomForAlias(game.getEmulator(), game.getGameFile() != null ? game.getGameFile().getParentFile() : null, rom);
         boolean aliasedRom = false;
         if (!StringUtils.isEmpty(originalRom)) {
             aliasedRom = true;

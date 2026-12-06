@@ -32,6 +32,7 @@ import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vps.VpsService;
 import de.mephisto.vpin.server.vr.VRTableIniSwapper;
@@ -517,6 +518,16 @@ public class UniversalUploadService {
           if (mameData != null) {
             vPinMameService.saveRegistryData(mameData);
             VPinMameRomAliasService.writeAlias(gameEmulator, mameData.getRom(), mameData.getAlias());
+            // VPX 10.9 only reads the alias file of the table folder
+            Game aliasGame = gameService.getGame(uploadDescriptor.getGameId());
+            if (aliasGame != null && FolderLookupService.isPerTableFolder(aliasGame.getGameFolder(), gameEmulator.getGamesFolder())) {
+              try {
+                de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService.writeTableAlias(aliasGame.getGameFolder(), mameData.getRom(), mameData.getAlias());
+              }
+              catch (IOException e) {
+                LOG.error("Failed to write the alias file of \"{}\": {}", aliasGame.getGameDisplayName(), e.getMessage(), e);
+              }
+            }
           }
         }
 
