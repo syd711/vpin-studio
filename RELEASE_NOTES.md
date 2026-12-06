@@ -22,6 +22,7 @@ see the [VPX 10.8.1 Migration](https://github.com/syd711/vpin-studio/wiki/VPX-10
     in the B2S plugin, PAC colorizations (not supported by the plugins), `DmdDevice.ini` positions and the PINemHi
     leaderboard (not supported by VPX 10.9).
   - **ALT sound**: ALT sound packages in `pinmame/altsound` of a table folder are found too.
+- **WOVP**: Fixed the challenge sync failing on the new "KO Battle Royale" challenges, they are shown as KO tournaments.
 
 
 --- 
