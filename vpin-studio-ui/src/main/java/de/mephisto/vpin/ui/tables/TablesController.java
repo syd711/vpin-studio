@@ -240,6 +240,15 @@ public class TablesController implements Initializable, StudioFXController, Stud
     }
   }
 
+  /**
+   * Shows the details panel if the user has hidden it, the choice is stored like a click on the toggle button.
+   */
+  public void showSidebar() {
+    if (!sidebarVisible) {
+      toggleSidebar();
+    }
+  }
+
   @FXML
   public void toggleSidebar() {
     sidebarVisible = !sidebarVisible;

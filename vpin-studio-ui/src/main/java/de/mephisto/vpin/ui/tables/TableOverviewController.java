@@ -51,6 +51,7 @@ import de.mephisto.vpin.ui.tables.panels.BaseTableController;
 import de.mephisto.vpin.ui.tables.panels.PlayButtonController;
 import de.mephisto.vpin.ui.tables.panels.UploadsButtonController;
 import de.mephisto.vpin.ui.tables.validation.GameValidationTexts;
+import de.mephisto.vpin.ui.tables.validation.TableValidationPopover;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
 import de.mephisto.vpin.ui.tables.vps.VpsTableColumn;
 import de.mephisto.vpin.ui.tables.vps.VpsTutorialColumn;
@@ -85,6 +86,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.controlsfx.control.PopOver;
 import org.jspecify.annotations.Nullable;
 
 import org.jspecify.annotations.NonNull;
@@ -286,6 +288,17 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
   @FXML
   private Label validationErrorLabel;
+
+  @FXML
+  private Node validationErrorIcon;
+
+  /**
+   * The table whose issue the footer error box shows; its icon and title open the issue popover then
+   */
+  @Nullable
+  private GameRepresentation validationPopoverGame;
+  @Nullable
+  private Tooltip validationPopoverTooltip;
 
   @FXML
   private Label validationErrorText;
@@ -740,16 +753,25 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private void onValidationSettings() {
     GameRepresentation game = getSelection();
     if (game != null) {
-      ValidationState validationState = game.getValidationState();
-      int code = validationState.getCode();
-      if (code >= GameValidationCode.CODE_NO_AUDIO && code <= GameValidationCode.CODE_NO_LOGO) {
-        PreferencesController.open("validators_screens");
-      }
-      else {
-        PreferencesController.open("validators_vpx");
-      }
-
+      TableValidationPopover.openValidatorSettings(game.getValidationState().getCode());
     }
+  }
+
+  /**
+   * Selects the table and opens the given section of the details panel, leaving the asset manager mode
+   * and showing the details panel if necessary.
+   */
+  public void showSidebarSection(GameRepresentation game, TablesSidebarController.Section section) {
+    selectGameInModel(game.getId());
+    if (assetManagerMode) {
+      onAssetView();
+    }
+    tablesController.showSidebar();
+    Platform.runLater(() -> tablesController.getTablesSideBarController().expandSection(section));
+  }
+
+  public boolean isSidebarSectionAvailable(TablesSidebarController.Section section) {
+    return tablesController.getTablesSideBarController().isSectionAvailable(section);
   }
 
   @FXML
@@ -954,6 +976,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         }
         else {
           Frontend frontend = client.getFrontendService().getFrontendCached();
+          setValidationPopoverGame(null);
           this.validationErrorLabel.setText(Messages.get("tables.table_overview.no_tables_found"));
           this.validationErrorText.setText(FrontendUtil.replaceName(Messages.get("dialog.check_emulator_setup"), frontend));
         }
@@ -1420,7 +1443,17 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       if (value.getIgnoredValidations() != null && !value.getIgnoredValidations().contains(-1)) {
         if (validationState != null && validationState.getCode() > 0) {
           statusIcon = WidgetFactory.createExclamationIcon(getIconColor(value));
-          statusLabel.setTooltip(new Tooltip(Messages.get("dialog.table_has_configuration_issues")));
+          statusLabel.setTooltip(new Tooltip(Messages.get("validation.popover.status_tooltip")));
+          statusLabel.setCursor(Cursor.HAND);
+          // the issue popover is only built on click, not per row
+          statusLabel.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY) {
+              event.consume();
+              tableView.getSelectionModel().clearSelection();
+              tableView.getSelectionModel().select(model);
+              TableValidationPopover.show(statusLabel, this, value);
+            }
+          });
         }
       }
       statusLabel.setGraphic(statusIcon);
@@ -1904,6 +1937,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     tablesController.setSidebarTitle(tablesController.getTablesSideBarController(), game != null ? game.getGameDisplayName() : null);
 
     setValidationVisible(false);
+    setValidationPopoverGame(null);
     validationErrorLabel.setText("");
     validationErrorText.setText("");
 
@@ -1922,6 +1956,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         LocalizedValidation validationMessage = GameValidationTexts.validate(game);
         validationErrorLabel.setText(validationMessage.getLabel());
         validationErrorText.setText(validationMessage.getText());
+        setValidationPopoverGame(game);
       }
       NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.tables"), game.getGameDisplayName()));
     }
@@ -1936,9 +1971,44 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         dismissBtn.setVisible(false);
 
         setValidationVisible(true);
+        setValidationPopoverGame(null);
         validationErrorLabel.setText(Messages.get("tables.table_overview.one_or_more_of_the_selected_tables_have_issues"));
         validationErrorText.setText("");
       }
+    }
+  }
+
+  /**
+   * The icon and the title of the footer error box open the issue popover above the box, for a single table only
+   * (not for the multi selection or the "no tables found" message).
+   */
+  private void installValidationPopover() {
+    EventHandler<MouseEvent> handler = event -> {
+      GameRepresentation game = validationPopoverGame;
+      if (game != null && event.getButton() == MouseButton.PRIMARY) {
+        event.consume();
+        TableValidationPopover.show(validationErrorIcon, this, game, PopOver.ArrowLocation.BOTTOM_LEFT);
+      }
+    };
+    validationErrorIcon.setOnMouseClicked(handler);
+    validationErrorLabel.setOnMouseClicked(handler);
+  }
+
+  private void setValidationPopoverGame(@Nullable GameRepresentation game) {
+    this.validationPopoverGame = game;
+    Cursor cursor = game != null ? Cursor.HAND : Cursor.DEFAULT;
+    validationErrorIcon.setCursor(cursor);
+    validationErrorLabel.setCursor(cursor);
+    if (validationPopoverTooltip == null) {
+      validationPopoverTooltip = new Tooltip(Messages.get("validation.popover.status_tooltip"));
+    }
+    if (game != null) {
+      Tooltip.install(validationErrorIcon, validationPopoverTooltip);
+      validationErrorLabel.setTooltip(validationPopoverTooltip);
+    }
+    else {
+      Tooltip.uninstall(validationErrorIcon, validationPopoverTooltip);
+      validationErrorLabel.setTooltip(null);
     }
   }
 
@@ -2117,6 +2187,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
 
 //    validationError.managedProperty().bindBidirectional(validationError.visibleProperty());
+    installValidationPopover();
     validationButtonGroup.managedProperty().bindBidirectional(validationButtonGroup.visibleProperty());
     importUploadButtonGroup.managedProperty().bindBidirectional(importUploadButtonGroup.visibleProperty());
     playlistManagerBtn.managedProperty().bindBidirectional(playlistManagerBtn.visibleProperty());

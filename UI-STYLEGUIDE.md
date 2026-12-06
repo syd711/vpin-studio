@@ -436,6 +436,23 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   Accelerators of a context menu are not registered in the scene: forward key events with `ContextMenus.fireAccelerator()`
   (sub menus included, disabled items are skipped).
 
+### Popovers (`stylesheet-popover.css`, e.g. `tables/validation/TableValidationPopover`)
+- A ControlsFX `PopOver` with an arrow to the node that opened it: same frame as the popup menus (`-c-tile` fill,
+  1px `-c-border`, `-c-shadow` drop shadow, radius 6), not detachable, auto-hide and Escape close it. Add
+  `stylesheet-popover.css` to `popOver.getRoot().getStylesheets()` after creating it: the ControlsFX `popover.css`
+  sits there too and would win over the scene stylesheets (white popover).
+- Content = VBox `sm-popover-content` (tile padding `14 16`, spacing 12): header with `sm-caption` + `sm-title`
+  (+ `sm-small` count) and optional `sm-button-small` actions right, then the content in an `sm-transparent-scroll`
+  ScrollPane with a maximum height. Widths / heights in Java go through `WidgetFactory.scaleToFontSize`.
+- Build the popover only when it is opened (never per table row) and load its data before showing it, so that it
+  is positioned with its final size; only one popover is open at a time. Pick the arrow side by where the owner
+  sits: the table status column opens it to the right (`LEFT_TOP` / `LEFT_BOTTOM`), the footer error box of the
+  table overview above the box (`BOTTOM_LEFT`, from its icon and title).
+- Validation issues inside are `sm-alert` boxes (section 5a): title, `sm-alert-text` description, a help line with a
+  14px `mdi2l-lightbulb-on-outline` icon, then the fixing actions as `sm-alert-button`s (16px icon + text) in a
+  FlowPane; validator settings cog (`sm-alert-button`) and dismiss (`sm-alert-close`) top right. Related issues
+  (missing screen assets) are grouped in one box.
+
 ### Filter panel (`tables/scene-tables-overview-filter.fxml`, `backglassmanager/scene-directb2s-admin-filter.fxml`, `vps/scene-vps-tables-filter.fxml`)
 - Slides in left of the table (`BaseFilterController`): an `sm-panel` of 286px, the table moves by `FILTER_WIDTH` 300px,
   so the 14px split view gap stays between panel and table.

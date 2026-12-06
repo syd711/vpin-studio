@@ -137,6 +137,13 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
 
   private final RecordingDataSummary selection = new RecordingDataSummary();
 
+  /**
+   * Table to select once the tables are loaded, set when another view navigates to the recorder for a table
+   */
+  private int pendingGameId = -1;
+  @Nullable
+  private List<VPinScreen> pendingScreens;
+
   // Add a public no-args constructor
   public RecorderController() {
   }
@@ -316,7 +323,52 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
           boolean hasEnabledRecording = recorderSettings.isEnabled() && !this.selection.isEmpty();
           this.recordBtn.setDisable(selection.isEmpty() || !hasEnabledRecording);
           endReload();
+          applyPendingSelection();
         });
+  }
+
+  /**
+   * Selects and checks the table another view navigated to (e.g. the validation popover of the table overview),
+   * only for the given screens if they are recordable. Switches the emulator if the table is not in the list.
+   */
+  private void applyPendingSelection() {
+    if (pendingGameId <= 0) {
+      return;
+    }
+    int gameId = pendingGameId;
+    Optional<GameRepresentationModel> model = tableView.getItems().stream().filter(m -> m.getGameId() == gameId).findFirst();
+    if (model.isEmpty()) {
+      GameEmulatorRepresentation emulator = emulatorCombo.getValue();
+      GameRepresentation game = client.getGameService().getGame(gameId);
+      if (game != null && emulator != null && emulator.getId() != ALL_VPX_ID && emulator.getId() != game.getEmulatorId()) {
+        Optional<GameEmulatorRepresentation> gameEmulator = emulatorCombo.getItems().stream().filter(e -> e.getId() == game.getEmulatorId()).findFirst();
+        if (gameEmulator.isPresent()) {
+          // the emulator listener reloads the tables and calls this method again
+          emulatorCombo.setValue(gameEmulator.get());
+          return;
+        }
+      }
+      // filtered out or not recordable, nothing to select
+      pendingGameId = -1;
+      return;
+    }
+    pendingGameId = -1;
+
+    RecordingData recordingData = createRecordingData(gameId);
+    if (pendingScreens != null) {
+      List<VPinScreen> screens = recordingData.getScreens().stream().filter(pendingScreens::contains).toList();
+      if (!screens.isEmpty()) {
+        recordingData.setScreens(new ArrayList<>(screens));
+      }
+    }
+    pendingScreens = null;
+    selection.remove(gameId);
+    selection.add(recordingData);
+
+    tableView.getSelectionModel().clearSelection();
+    tableView.getSelectionModel().select(model.get());
+    tableView.scrollTo(model.get());
+    refreshSelection();
   }
 
   public GameEmulatorRepresentation getEmulatorSelection() {
@@ -386,8 +438,20 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     NavigationController.setBreadCrumb(Arrays.asList(Messages.get("navigation.media_recorder")));
     refreshEmulators();
 
+    if (options != null && options.getGameId() > 0) {
+      pendingGameId = options.getGameId();
+      pendingScreens = null;
+      if (options.getModel() instanceof List<?> screens) {
+        pendingScreens = screens.stream().filter(VPinScreen.class::isInstance).map(VPinScreen.class::cast).toList();
+      }
+    }
+
     if (models.isEmpty()) {
       doReload(false);
+    }
+    else {
+      // after the activation below, the screen cells only show their check boxes in an active view
+      Platform.runLater(this::applyPendingSelection);
     }
 
     Platform.runLater(this::refreshScreens);

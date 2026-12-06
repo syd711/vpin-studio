@@ -15,6 +15,11 @@ public class NavigationOptions {
     this.model = model;
   }
 
+  public NavigationOptions(int gameId, Object model) {
+    this.gameId = gameId;
+    this.model = model;
+  }
+
   public static NavigationOptions empty() {
     return new NavigationOptions(null);
   }

@@ -815,6 +815,45 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
     return tableAccordion.getPanes().isEmpty();
   }
 
+  /**
+   * The sections of the sidebar other views can jump to, e.g. the actions of the table validation popover.
+   */
+  public enum Section {
+    TableData, Backglass, DMD, AltSound, AltColor, Pov, Mame, Vps, ScriptDetails, PupPack
+  }
+
+  private TitledPane getTitledPane(Section section) {
+    return switch (section) {
+      case TableData -> titledPaneTableData;
+      case Backglass -> titledPaneDirectB2s;
+      case DMD -> titledPaneDMD;
+      case AltSound -> titledPaneAltSound;
+      case AltColor -> titledPaneAltColor;
+      case Pov -> titledPanePov;
+      case Mame -> titledPaneMame;
+      case Vps -> titledPaneVps;
+      case ScriptDetails -> titledPaneScriptDetails;
+      case PupPack -> titledPanePUPPack;
+    };
+  }
+
+  /**
+   * @return true if the section is shown for the selected emulator and enabled in the sidebar settings
+   */
+  public boolean isSectionAvailable(Section section) {
+    return tableAccordion.getPanes().contains(getTitledPane(section));
+  }
+
+  /**
+   * Expands the given section, the expansion listener of the section refreshes its content.
+   */
+  public void expandSection(Section section) {
+    TitledPane pane = getTitledPane(section);
+    if (tableAccordion.getPanes().contains(pane)) {
+      tableAccordion.setExpandedPane(pane);
+    }
+  }
+
   @Override
   public void preferencesChanged(String key, Object value) {
     if (key.equals(PreferenceNames.UI_SETTINGS)) {

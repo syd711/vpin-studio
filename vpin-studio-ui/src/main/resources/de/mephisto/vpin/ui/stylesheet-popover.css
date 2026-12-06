@@ -1,0 +1,21 @@
+/*
+ * ControlsFX PopOver (UI-STYLEGUIDE.md, "Popovers"): the frame of the popup menus (-c-tile, 1px -c-border, drop shadow)
+ * with an arrow to the node that opened it. Also added to the PopOver root after the ControlsFX popover.css,
+ * which would win over the scene stylesheets otherwise (tables/validation/TableValidationPopover).
+ */
+.popover > .border {
+    -fx-fill: -c-tile;
+    -fx-stroke: -c-border;
+    -fx-stroke-width: 1;
+    -fx-effect: dropshadow(gaussian, -c-shadow, 16, 0.2, 0, 4);
+}
+
+.popover > .content {
+    -fx-background-color: transparent;
+}
+
+/* content of a popover: tile padding, header (sm-caption + sm-title) above a scrolling list */
+.sm-popover-content {
+    -fx-padding: 14 16 14 16;
+    -fx-spacing: 12;
+}

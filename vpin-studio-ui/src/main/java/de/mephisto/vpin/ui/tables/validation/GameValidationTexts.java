@@ -94,68 +94,10 @@ public class GameValidationTexts {
         text = Messages.get("validation.game.no_dmdfolder.text", state.getOption());
         break;
       }
-      case CODE_NO_AUDIO: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_audio"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_AUDIO_LAUNCH: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_audio_launch"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_APRON: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_full_dmd"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_INFO: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_info"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_HELP: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_help"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_TOPPER: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_topper"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_BACKGLASS: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_backglass"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_DMD: {
-        label = invalidAssetMessage("DMD");
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_LOADING: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_loading"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_PLAYFIELD: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_playfield"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_OTHER2: {
-        label = invalidAssetMessage("Other2");
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_LOGO: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_logo"));
-        text = Messages.get("validation.game.no_media_text");
-        break;
-      }
-      case CODE_NO_WHEEL_IMAGE: {
-        label = invalidAssetMessage(Messages.get("dialog.screen_wheel"));
+      case CODE_NO_AUDIO, CODE_NO_AUDIO_LAUNCH, CODE_NO_APRON, CODE_NO_INFO, CODE_NO_HELP, CODE_NO_TOPPER,
+           CODE_NO_BACKGLASS, CODE_NO_DMD, CODE_NO_LOADING, CODE_NO_PLAYFIELD, CODE_NO_OTHER2, CODE_NO_LOGO,
+           CODE_NO_WHEEL_IMAGE: {
+        label = invalidAssetMessage(getScreenName(code));
         text = Messages.get("validation.game.no_media_text");
         break;
       }
@@ -260,6 +202,35 @@ public class GameValidationTexts {
     }
 
     return new LocalizedValidation(label, text);
+  }
+
+  /**
+   * @return true for the screen asset validations (CODE_NO_AUDIO … CODE_NO_LOGO)
+   */
+  public static boolean isScreenAssetCode(int code) {
+    return code >= CODE_NO_AUDIO && code <= CODE_NO_LOGO;
+  }
+
+  /**
+   * @return the localized name of the screen of a screen asset validation code
+   */
+  public static String getScreenName(int code) {
+    return switch (code) {
+      case CODE_NO_AUDIO -> Messages.get("dialog.screen_audio");
+      case CODE_NO_AUDIO_LAUNCH -> Messages.get("dialog.screen_audio_launch");
+      case CODE_NO_APRON -> Messages.get("dialog.screen_full_dmd");
+      case CODE_NO_INFO -> Messages.get("dialog.screen_info");
+      case CODE_NO_HELP -> Messages.get("dialog.screen_help");
+      case CODE_NO_TOPPER -> Messages.get("dialog.screen_topper");
+      case CODE_NO_BACKGLASS -> Messages.get("dialog.screen_backglass");
+      case CODE_NO_DMD -> "DMD";
+      case CODE_NO_LOADING -> Messages.get("dialog.screen_loading");
+      case CODE_NO_PLAYFIELD -> Messages.get("dialog.screen_playfield");
+      case CODE_NO_OTHER2 -> "Other2";
+      case CODE_NO_LOGO -> Messages.get("dialog.screen_logo");
+      case CODE_NO_WHEEL_IMAGE -> Messages.get("dialog.screen_wheel");
+      default -> String.valueOf(code);
+    };
   }
 
   private static String invalidAssetMessage(String name) {

@@ -17,25 +17,36 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class DismissalUtil {
   public static void dismissValidation(GameRepresentation game, ValidationState validationState) {
-    UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
-    if (uiSettings.isHideDismissConfirmations()) {
-      dismiss(game, validationState);
-    }
-    else {
-      ConfirmationResult confirmationResult = WidgetFactory.showConfirmationWithCheckbox(Studio.stage, Messages.get("msg.ignore_this_warning_for_future_validations_of", game.getGameDisplayName()), Messages.get("dialog.dismiss"),
-        Messages.get("dialog.warning_reenable_hint"), null, Messages.get("dialog.do_not_show_again"), false);
-      if (!confirmationResult.isApplyClicked()) {
-        dismiss(game, validationState);
-      }
-
-      if (!confirmationResult.isApplyClicked() && confirmationResult.isChecked()) {
-        uiSettings.setHideDismissConfirmations(true);
-        client.getPreferenceService().setJsonPreference(uiSettings);
-      }
-    }
+    dismissValidations(game, List.of(validationState.getCode()));
   }
 
-  private static void dismiss(GameRepresentation game, ValidationState validationState) {
+  /**
+   * Dismisses the given validation codes for the game after the (optional) confirmation.
+   *
+   * @return true if the codes have been dismissed
+   */
+  public static boolean dismissValidations(GameRepresentation game, List<Integer> codes) {
+    UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
+    if (uiSettings.isHideDismissConfirmations()) {
+      dismiss(game, codes);
+      return true;
+    }
+
+    ConfirmationResult confirmationResult = WidgetFactory.showConfirmationWithCheckbox(Studio.stage, Messages.get("msg.ignore_this_warning_for_future_validations_of", game.getGameDisplayName()), Messages.get("dialog.dismiss"),
+      Messages.get("dialog.warning_reenable_hint"), null, Messages.get("dialog.do_not_show_again"), false);
+    if (confirmationResult.isApplyClicked()) {
+      return false;
+    }
+
+    dismiss(game, codes);
+    if (confirmationResult.isChecked()) {
+      uiSettings.setHideDismissConfirmations(true);
+      client.getPreferenceService().setJsonPreference(uiSettings);
+    }
+    return true;
+  }
+
+  private static void dismiss(GameRepresentation game, List<Integer> codes) {
     List<Integer> ignoredValidations = game.getIgnoredValidations();
     if (ignoredValidations == null) {
       ignoredValidations = new ArrayList<>();
@@ -44,8 +55,10 @@ public class DismissalUtil {
       ignoredValidations = new ArrayList<>(ignoredValidations);
     }
 
-    if (!ignoredValidations.contains(validationState.getCode())) {
-      ignoredValidations.add(validationState.getCode());
+    for (Integer code : codes) {
+      if (!ignoredValidations.contains(code)) {
+        ignoredValidations.add(code);
+      }
     }
 
     game.setIgnoredValidations(ignoredValidations);
