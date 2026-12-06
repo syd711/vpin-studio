@@ -1,6 +1,7 @@
 ## Release Notes 6.0.1
 
 - **Table Upload**: The upload dialog can now be resized (minimum width 1000 px) and remembers its size.
+- **WOVP**: Fixed the challenge sync failing on the new "KO Battle Royale" challenges, they are shown as KO tournaments.
 - **Move/Copy Table**: The dialog can now be resized and remembers its size, its content scrolls when it does not fit.
 - **VPX 10.9 Support** The **Move/Copy Table** dialog has been extended based on the [Transitioning to 10.9 guide](https://github.com/dekay/vpinball-wiki/wiki/Transitioning-to-10.9-from-a-10.8-Install),
 see the [VPX 10.8.1 Migration](https://github.com/syd711/vpin-studio/wiki/VPX-10.8.1-Migration) wiki page.
@@ -22,7 +23,6 @@ see the [VPX 10.8.1 Migration](https://github.com/syd711/vpin-studio/wiki/VPX-10
     in the B2S plugin, PAC colorizations (not supported by the plugins), `DmdDevice.ini` positions and the PINemHi
     leaderboard (not supported by VPX 10.9).
   - **ALT sound**: ALT sound packages in `pinmame/altsound` of a table folder are found too.
-- **WOVP**: Fixed the challenge sync failing on the new "KO Battle Royale" challenges, they are shown as KO tournaments.
 
 
 --- 
