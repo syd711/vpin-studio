@@ -232,8 +232,8 @@ public class Wovp {
       String json = objectMapper.writeValueAsString(search);
       challenges = doPost(json, Challenges.class, CHALLENGES_URL);
       if (challenges != null && challenges.getItems() != null) {
-        // unknown (null) or not yet supported challenge types are hidden
-        challenges.getItems().removeIf(c -> c.getChallengeTypeCode() == null || !c.getChallengeTypeCode().isSupported());
+        // unknown challenge types (null) are not supported
+        challenges.getItems().removeIf(c -> c.getChallengeTypeCode() == null);
       }
     }
     return challenges;

@@ -1,13 +1,13 @@
 package de.mephisto.vpin.connectors.wovp.models;
 
-public enum ChallengeTypeCode {
-  season, extra, tournament, monthly_contracts,
-  /**
-   * Not supported yet, challenges of this type are filtered out by {@link de.mephisto.vpin.connectors.wovp.Wovp#getChallenges(boolean)}.
-   */
-  ko_battle_royale;
+import com.fasterxml.jackson.annotation.JsonAlias;
 
-  public boolean isSupported() {
-    return this != ko_battle_royale;
-  }
+public enum ChallengeTypeCode {
+  season, extra,
+  /**
+   * "ko_battle_royale" is the newer code for the same KO tournament mode.
+   */
+  @JsonAlias("ko_battle_royale")
+  tournament,
+  monthly_contracts
 }
