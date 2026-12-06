@@ -925,7 +925,7 @@ public class GameMediaService extends MediaService {
         String suffix = FilenameUtils.getExtension(mediaFile);
         File out = uniqueMediaAsset(game, screen, suffix);
         if (uploadDescriptor.getUploadType() != null && uploadDescriptor.getUploadType().equals(UploadType.uploadAndReplace)) {
-          out = new File(frontendService.getMediaFolder(game, screen, suffix, true), game.getGameName() + "." + suffix);
+          out = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, suffix, false);
           if (out.exists() && !out.delete()) {
             out = uniqueMediaAsset(game, screen, suffix);
           }

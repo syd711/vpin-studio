@@ -1,0 +1,133 @@
+package de.mephisto.vpin.server.frontend.standalone;
+
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameEmulator;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+public class StandaloneMediaAccessStrategyTest {
+
+  private static final String TABLE = "Medieval Madness (Williams 1997)";
+
+  @TempDir
+  File tablesFolder;
+
+  private File tableFolder;
+  private File mediasFolder;
+  private Game game;
+  private final StandaloneMediaAccessStrategy strategy = new StandaloneMediaAccessStrategy();
+
+  @BeforeEach
+  void setUp() {
+    tableFolder = new File(tablesFolder, TABLE);
+    mediasFolder = new File(tableFolder, "medias");
+    game = game(new File(tableFolder, TABLE + ".vpx"), "Medieval Madness");
+  }
+
+  private Game game(File gameFile, String gameName) {
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.getGamesFolder()).thenReturn(tablesFolder);
+    Game game = mock(Game.class);
+    when(game.getGameFile()).thenReturn(gameFile);
+    when(game.getGameFolder()).thenReturn(gameFile.getParentFile());
+    when(game.getGameName()).thenReturn(gameName);
+    when(game.getEmulator()).thenReturn(emulator);
+    return game;
+  }
+
+  private File media(String name) throws IOException {
+    File file = new File(mediasFolder, name);
+    file.getParentFile().mkdirs();
+    file.createNewFile();
+    return file;
+  }
+
+  @Test
+  void getScreenMediaFiles_findsTheFilesOfTheScreen() throws IOException {
+    File playfield = media("(Playfield) " + TABLE + ".mp4");
+    File playfield2 = media("(Playfield) " + TABLE + "01.mp4");
+    media("(Backglass) " + TABLE + ".mp4");
+    media("(Playfield) Another Table.mp4");
+
+    assertThat(strategy.getScreenMediaFiles(game, VPinScreen.PlayField, null))
+        .containsExactlyInAnyOrder(playfield, playfield2);
+  }
+
+  @Test
+  void getScreenMediaFiles_readsBothDmdTypes() throws IOException {
+    File scoreView = media("(ScoreView) " + TABLE + ".mp4");
+    File dmd = media("(DMD) " + TABLE + ".png");
+
+    assertThat(strategy.getScreenMediaFiles(game, VPinScreen.DMD, null)).containsExactlyInAnyOrder(scoreView, dmd);
+  }
+
+  @Test
+  void getScreenMediaFiles_isCaseInsensitive() throws IOException {
+    File wheel = media("(wheel) " + TABLE.toLowerCase() + ".PNG");
+
+    assertThat(strategy.getScreenMediaFiles(game, VPinScreen.Wheel, null)).containsExactly(wheel);
+  }
+
+  @Test
+  void getScreenMediaFiles_withoutMediasFolder_isEmpty() {
+    assertThat(strategy.getScreenMediaFiles(game, VPinScreen.PlayField, null)).isEmpty();
+    assertThat(mediasFolder).doesNotExist();
+  }
+
+  @Test
+  void createMedia_usesTheTypeAndFolderName() {
+    File out = strategy.createMedia(game, VPinScreen.BackGlass, "mp4", false);
+
+    assertThat(out).isEqualTo(new File(mediasFolder, "(Backglass) " + TABLE + ".mp4"));
+    assertThat(mediasFolder).isDirectory();
+  }
+
+  @Test
+  void createMedia_append_numbersTheFile() throws IOException {
+    media("(Playfield) " + TABLE + ".mp4");
+
+    File out = strategy.createMedia(game, VPinScreen.PlayField, "mp4", true);
+
+    assertThat(out).isEqualTo(new File(mediasFolder, "(Playfield) " + TABLE + "01.mp4"));
+    // a numbered file is still found as media of the screen
+    assertThat(StandaloneMediaAccessStrategy.mediaPattern(new String[]{"Playfield"}, TABLE).matcher(out.getName()).matches()).isTrue();
+  }
+
+  @Test
+  void deleteMedia_onlyDeletesTheFilesOfTheScreen() throws IOException {
+    File playfield = media("(Playfield) " + TABLE + ".mp4");
+    File backglass = media("(Backglass) " + TABLE + ".mp4");
+
+    assertThat(strategy.deleteMedia(game, VPinScreen.PlayField)).isTrue();
+
+    assertThat(playfield).doesNotExist();
+    assertThat(backglass).exists();
+  }
+
+  @Test
+  void getMediaName_tableInTablesFolder_usesTheTableName() {
+    Game rootGame = game(new File(tablesFolder, "Medieval Madness.vpx"), "Medieval Madness");
+
+    assertThat(StandaloneMediaAccessStrategy.getMediaName(rootGame)).isEqualTo("Medieval Madness");
+    assertThat(strategy.getGameMediaFolder(rootGame, VPinScreen.PlayField, null, false))
+        .isEqualTo(new File(tablesFolder, "medias"));
+  }
+
+  @Test
+  void supportedScreens_haveAMediaType() {
+    List<VPinScreen> screens = StandaloneMediaAccessStrategy.getSupportedScreens();
+
+    assertThat(screens).contains(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Wheel);
+    assertThat(screens).doesNotContain(VPinScreen.Logo);
+  }
+}

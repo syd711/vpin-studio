@@ -80,6 +80,7 @@ public class StandaloneConnector extends BaseConnector {
 
   @Override
   public void initializeConnector() {
+    super.setMediaAccessStrategy(new StandaloneMediaAccessStrategy());
     File installFolder = getInstallationFolder();
     vpxExe = resolveExe(installFolder, systemService.getStandaloneExecutable(), OSUtil.isWindows());
     if (!vpxExe.exists()) {
@@ -146,6 +147,8 @@ public class StandaloneConnector extends BaseConnector {
     //frontend.setInstallationDirectory(getInstallationFolder().getAbsolutePath());
     frontend.setFrontendType(FrontendType.Standalone);
     frontend.setName(VPX_EMUNAME);
+    // media is read from and written to the medias folder of each table, see StandaloneMediaAccessStrategy
+    frontend.setSupportedScreens(StandaloneMediaAccessStrategy.getSupportedScreens());
 
     frontend.setIgnoredValidations(Arrays.asList(
         GameValidationCode.CODE_NO_AUDIO,
