@@ -23,6 +23,7 @@ import javafx.scene.Cursor;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -60,7 +61,16 @@ public class TableValidationPopover {
   private final static Logger LOG = LoggerFactory.getLogger(TableValidationPopover.class);
 
   private static final double WIDTH = 500;
-  private static final double MAX_LIST_HEIGHT = 520;
+  /**
+   * Smallest height of the issue list, even if there is less space on the screen (at the default font size)
+   */
+  private static final double MIN_LIST_HEIGHT = 200;
+  /**
+   * Height of everything around the list: header, paddings, spacing (at the default font size), and the
+   * distance kept to the screen edge
+   */
+  private static final double CHROME_HEIGHT = 130;
+  private static final double SCREEN_MARGIN = 24;
 
   /**
    * Only one popover is open at a time
@@ -72,6 +82,7 @@ public class TableValidationPopover {
   private final GameRepresentation game;
   private final PopOver popOver;
   private final VBox entries;
+  private final ScrollPane scrollPane;
   /**
    * The screens the media recorder can record, loaded with the validations
    */
@@ -108,11 +119,22 @@ public class TableValidationPopover {
 
     entries = new VBox(8);
 
-    ScrollPane scrollPane = new ScrollPane(entries);
+    // the horizontal padding of sm-popover-content (16 + 16)
+    double listWidth = width - 32;
+    scrollPane = new ScrollPane(entries) {
+      /**
+       * The default asks the content for its height without a width: the wrapped texts of the alerts are measured
+       * as single lines then and the list gets far too short. Measure them at the width the list has.
+       */
+      @Override
+      protected double computePrefHeight(double w) {
+        double contentWidth = getWidth() > 0 ? getWidth() - snappedLeftInset() - snappedRightInset() : listWidth;
+        return snappedTopInset() + entries.prefHeight(contentWidth) + snappedBottomInset();
+      }
+    };
     scrollPane.getStyleClass().add("sm-transparent-scroll");
     scrollPane.setFitToWidth(true);
     scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-    scrollPane.setMaxHeight(WidgetFactory.scaleToFontSize(MAX_LIST_HEIGHT));
 
     VBox root = new VBox(header, scrollPane);
     root.getStyleClass().add("sm-popover-content");
@@ -180,22 +202,45 @@ public class TableValidationPopover {
   private void show(Node owner, PopOver.@Nullable ArrowLocation arrowLocation) {
     hideOpenPopover();
     openPopOver = popOver;
-    if (arrowLocation != null) {
-      popOver.setArrowLocation(arrowLocation);
-      popOver.show(owner);
-      return;
+    Bounds bounds = owner.localToScreen(owner.getBoundsInLocal());
+    Rectangle2D screen = null;
+    if (bounds != null) {
+      screen = Screen.getScreensForRectangle(bounds.getMinX(), bounds.getMinY(), 1, 1).stream().findFirst()
+          .orElse(Screen.getPrimary()).getVisualBounds();
     }
 
-    // the status column is the first column: open to the right, upwards in the lower half of the screen
-    Bounds bounds = owner.localToScreen(owner.getBoundsInLocal());
-    boolean lowerHalf = false;
-    if (bounds != null) {
-      Optional<Screen> screen = Screen.getScreensForRectangle(bounds.getMinX(), bounds.getMinY(), 1, 1).stream().findFirst();
-      double screenCenter = screen.map(s -> s.getVisualBounds().getMinY() + s.getVisualBounds().getHeight() / 2).orElse(Double.MAX_VALUE);
-      lowerHalf = bounds.getMinY() > screenCenter;
+    PopOver.ArrowLocation location = arrowLocation;
+    if (location == null) {
+      // the status column is the first column: open to the right, downwards or upwards, where there is more space
+      location = PopOver.ArrowLocation.LEFT_TOP;
+      if (bounds != null && bounds.getMaxY() - screen.getMinY() > screen.getMaxY() - bounds.getMinY()) {
+        location = PopOver.ArrowLocation.LEFT_BOTTOM;
+      }
     }
-    popOver.setArrowLocation(lowerHalf ? PopOver.ArrowLocation.LEFT_BOTTOM : PopOver.ArrowLocation.LEFT_TOP);
+    if (bounds != null) {
+      fitToAvailableHeight(bounds, screen, location);
+    }
+    popOver.setArrowLocation(location);
     popOver.show(owner);
+  }
+
+  /**
+   * Lets the issue list use the screen height available in the opening direction; it only scrolls if the issues
+   * do not fit. Set before showing: the popover is positioned with its size when it is shown.
+   */
+  private void fitToAvailableHeight(Bounds owner, Rectangle2D screen, PopOver.ArrowLocation location) {
+    double available = switch (location) {
+      // the popover starts at the owner and grows downwards
+      case LEFT_TOP, RIGHT_TOP -> screen.getMaxY() - owner.getMinY();
+      // the popover ends at the owner and grows upwards
+      case LEFT_BOTTOM, RIGHT_BOTTOM -> owner.getMaxY() - screen.getMinY();
+      // above / below the owner
+      case BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT -> owner.getMinY() - screen.getMinY();
+      case TOP_LEFT, TOP_CENTER, TOP_RIGHT -> screen.getMaxY() - owner.getMaxY();
+      default -> screen.getHeight() / 2;
+    };
+    double listHeight = available - popOver.getArrowSize() - WidgetFactory.scaleToFontSize(CHROME_HEIGHT) - SCREEN_MARGIN;
+    scrollPane.setMaxHeight(Math.max(WidgetFactory.scaleToFontSize(MIN_LIST_HEIGHT), listHeight));
   }
 
   public static void hideOpenPopover() {

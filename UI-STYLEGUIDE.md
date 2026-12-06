@@ -447,7 +447,12 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - Build the popover only when it is opened (never per table row) and load its data before showing it, so that it
   is positioned with its final size; only one popover is open at a time. Pick the arrow side by where the owner
   sits: the table status column opens it to the right (`LEFT_TOP` / `LEFT_BOTTOM`), the footer error box of the
-  table overview above the box (`BOTTOM_LEFT`, from its icon and title).
+  table overview above the box (`BOTTOM_LEFT`, pointing to its icon; opened by the icon, title and "Show Issues").
+  The list uses the free screen height in the opening direction (`TableValidationPopover#fitToAvailableHeight`),
+  scrolling only when the issues do not fit.
+- A summary box whose issues have a popover offers only that one entry point (no dismiss / settings buttons of its
+  own: they are per issue in the popover). The table overview footer shows "Show Issues" for a single table and
+  only "Dismiss All …" (bulk dismissal) for a multi selection.
 - Validation issues inside are `sm-alert` boxes (section 5a): title, `sm-alert-text` description, a help line with a
   14px `mdi2l-lightbulb-on-outline` icon, then the fixing actions as `sm-alert-button`s (16px icon + text) in a
   FlowPane; validator settings cog (`sm-alert-button`) and dismiss (`sm-alert-close`) top right. Related issues

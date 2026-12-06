@@ -383,7 +383,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private Separator assetManagerSeparator;
 
   @FXML
-  private Button dismissBtn;
+  private Button validationIssuesBtn;
+
+  @FXML
+  private Button validationDismissAllBtn;
 
   @FXML
   private ToolBar toolbar;
@@ -740,20 +743,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     }
   }
 
+  /**
+   * Opens the issue popover above the footer error box, pointing to its icon
+   */
   @FXML
-  private void onDismiss() {
-    GameRepresentation game = getSelection();
+  private void onShowValidationIssues() {
+    GameRepresentation game = validationPopoverGame;
     if (game != null) {
-      ValidationState validationState = game.getValidationState();
-      DismissalUtil.dismissValidation(game, validationState);
-    }
-  }
-
-  @FXML
-  private void onValidationSettings() {
-    GameRepresentation game = getSelection();
-    if (game != null) {
-      TableValidationPopover.openValidatorSettings(game.getValidationState().getCode());
+      TableValidationPopover.show(validationErrorIcon, this, game, PopOver.ArrowLocation.BOTTOM_LEFT);
     }
   }
 
@@ -977,6 +974,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         else {
           Frontend frontend = client.getFrontendService().getFrontendCached();
           setValidationPopoverGame(null);
+          setValidationDismissAllVisible(false);
           this.validationErrorLabel.setText(Messages.get("tables.table_overview.no_tables_found"));
           this.validationErrorText.setText(FrontendUtil.replaceName(Messages.get("dialog.check_emulator_setup"), frontend));
         }
@@ -1933,7 +1931,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   public void refreshView(GameRepresentationModel model) {
     GameRepresentation game = model != null ? model.getGame() : null;
 
-    dismissBtn.setVisible(true);
+    setValidationDismissAllVisible(false);
     tablesController.setSidebarTitle(tablesController.getTablesSideBarController(), game != null ? game.getGameDisplayName() : null);
 
     setValidationVisible(false);
@@ -1968,10 +1966,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     if (getSelections().size() > 1) {
       Optional<GameRepresentation> first = getSelections().stream().filter(g -> g.getValidationState() != null && g.getValidationState().getCode() > 0).findFirst();
       if (first.isPresent()) {
-        dismissBtn.setVisible(false);
-
         setValidationVisible(true);
         setValidationPopoverGame(null);
+        setValidationDismissAllVisible(true);
         validationErrorLabel.setText(Messages.get("tables.table_overview.one_or_more_of_the_selected_tables_have_issues"));
         validationErrorText.setText("");
       }
@@ -1984,18 +1981,24 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
    */
   private void installValidationPopover() {
     EventHandler<MouseEvent> handler = event -> {
-      GameRepresentation game = validationPopoverGame;
-      if (game != null && event.getButton() == MouseButton.PRIMARY) {
+      if (validationPopoverGame != null && event.getButton() == MouseButton.PRIMARY) {
         event.consume();
-        TableValidationPopover.show(validationErrorIcon, this, game, PopOver.ArrowLocation.BOTTOM_LEFT);
+        onShowValidationIssues();
       }
     };
     validationErrorIcon.setOnMouseClicked(handler);
     validationErrorLabel.setOnMouseClicked(handler);
   }
 
+  private void setValidationDismissAllVisible(boolean visible) {
+    validationDismissAllBtn.setVisible(visible);
+    validationDismissAllBtn.setManaged(visible);
+  }
+
   private void setValidationPopoverGame(@Nullable GameRepresentation game) {
     this.validationPopoverGame = game;
+    validationIssuesBtn.setVisible(game != null);
+    validationIssuesBtn.setManaged(game != null);
     Cursor cursor = game != null ? Cursor.HAND : Cursor.DEFAULT;
     validationErrorIcon.setCursor(cursor);
     validationErrorLabel.setCursor(cursor);

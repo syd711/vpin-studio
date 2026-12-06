@@ -169,17 +169,19 @@
                         </VBox>
                         <HBox alignment="TOP_RIGHT" minWidth="-Infinity" spacing="6.0">
                            <children>
-                              <Button fx:id="dismissBtn" mnemonicParsing="false" onAction="#onDismiss" minWidth="-Infinity" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dismiss">
-                              </Button>
-                              <Button mnemonicParsing="false" onAction="#onDismissAll" minWidth="-Infinity" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dismiss_all">
-                              </Button>
-                              <Button mnemonicParsing="false" onAction="#onValidationSettings" minWidth="-Infinity" styleClass="sm-alert-button">
+                              <!-- one entry point: the issue popover (single table) or the bulk dismissal (multi selection) -->
+                              <Button fx:id="validationIssuesBtn" managed="false" mnemonicParsing="false" onAction="#onShowValidationIssues" minWidth="-Infinity" styleClass="sm-alert-button" text="%validation.popover.show_issues" visible="false">
                                  <graphic>
-                                    <FontIcon styleClass="c-icon-error-text-light" iconLiteral="mdi2c-cog" iconSize="16" />
+                                    <FontIcon styleClass="c-icon-error-text-light" iconLiteral="mdi2l-lightbulb-on-outline" iconSize="16" />
                                  </graphic>
                                  <tooltip>
-                                    <Tooltip text="%backglass.directb2s_admin.open_validators_settings" />
+                                    <Tooltip text="%validation.popover.show_issues_tooltip" />
                                  </tooltip>
+                              </Button>
+                              <Button fx:id="validationDismissAllBtn" managed="false" mnemonicParsing="false" onAction="#onDismissAll" minWidth="-Infinity" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dismiss_all" visible="false">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-error-text-light" iconLiteral="mdi2c-close" iconSize="16" />
+                                 </graphic>
                               </Button>
                            </children>
                         </HBox>
