@@ -33,4 +33,12 @@ public interface MediaAccessStrategy {
   File createMedia(@NonNull Game game, @NonNull VPinScreen screen, String suffix, boolean append);
 
   File createMedia(@NonNull Playlist playlist, @NonNull VPinScreen screen, String suffix, boolean append);
+
+  /**
+   * @return true if the two games use the same media files, so that deleting the media of one would delete the media
+   * of the other one too. By default the media is resolved through the game name.
+   */
+  default boolean isSharingMedia(@NonNull Game game, @NonNull Game other) {
+    return other.getGameName() != null && other.getGameName().equalsIgnoreCase(game.getGameName());
+  }
 }

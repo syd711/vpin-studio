@@ -130,4 +130,28 @@ public class StandaloneMediaAccessStrategyTest {
     assertThat(screens).contains(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Wheel);
     assertThat(screens).doesNotContain(VPinScreen.Logo);
   }
+
+  @Test
+  void isSharingMedia_tableVersionsInTheSameFolder() {
+    // e.g. "v1.0.vpx" and "v1.1.vpx" of the same table folder: deleting one must keep the media of the other
+    Game other = game(new File(tableFolder, TABLE + " v1.1.vpx"), "Medieval Madness v1.1");
+    Game elsewhere = game(new File(new File(tablesFolder, "Attack from Mars (Bally 1995)"), "Attack from Mars.vpx"), "Medieval Madness");
+
+    assertThat(strategy.isSharingMedia(game, other)).isTrue();
+    assertThat(strategy.isSharingMedia(game, elsewhere)).isFalse();
+  }
+
+  @Test
+  void getScreenMediaFiles_tablesInTablesFolder_doNotMatchLongerNames() throws IOException {
+    Game foo = game(new File(tablesFolder, "Foo.vpx"), "Foo");
+    File fooMedia = new File(tablesFolder, "medias/(Playfield) Foo.mp4");
+    File foo01 = new File(tablesFolder, "medias/(Playfield) Foo01.mp4");
+    File foo2Media = new File(tablesFolder, "medias/(Playfield) Foo2.mp4");
+    for (File f : List.of(fooMedia, foo01, foo2Media)) {
+      f.getParentFile().mkdirs();
+      f.createNewFile();
+    }
+
+    assertThat(strategy.getScreenMediaFiles(foo, VPinScreen.PlayField, null)).containsExactlyInAnyOrder(fooMedia, foo01);
+  }
 }

@@ -25,6 +25,8 @@ import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.restclient.validation.ValidationState;
+import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
+import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.assets.Asset;
@@ -874,6 +876,11 @@ public class GameMediaService extends MediaService {
   }
 
   public void renameGameMedia(Game game, String oldBaseName, String newBaseName) {
+    if (frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
+      // the media of the medias folder is named after the table folder, not after the game name
+      LOG.info("Skipped renaming the media of \"{}\", Standalone media is not named after the game name.", game.getGameDisplayName());
+      return;
+    }
     VPinScreen[] values = VPinScreen.values();
     int assetRenameCounter = 0;
     for (VPinScreen screen : values) {
@@ -1416,13 +1423,14 @@ public class GameMediaService extends MediaService {
   }
 
   private boolean deleteScreenAssets(@NonNull Game game) {
-    //only delete the assets, if there is no other game with the same "Game Name".
+    //only delete the assets, if there is no other game using the same media, e.g. with the same "Game Name".
+    MediaAccessStrategy mediaStrategy = frontendService.getFrontendConnector().getMediaAccessStrategy();
     List<Game> duplicateGameNameTables = this.frontendService.getGamesByEmulator(game.getEmulatorId())
         .stream().filter(g -> g.getId() != game.getId())
-        .filter(t -> t.getGameName().equalsIgnoreCase(game.getGameName()))
+        .filter(t -> mediaStrategy.isSharingMedia(game, t))
         .toList();
     if (!duplicateGameNameTables.isEmpty()) {
-      LOG.info("Deletion of assets has been skipped, because there are {} tables with the same GameName \"{}\"", duplicateGameNameTables.size(), game.getGameName());
+      LOG.info("Deletion of assets has been skipped, because {} tables share the media of \"{}\"", duplicateGameNameTables.size(), game.getGameDisplayName());
       return true;
     }
 

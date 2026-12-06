@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,8 +92,22 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
       return Collections.emptyList();
     }
     Pattern pattern = mediaPattern(types, getMediaName(game));
-    List<File> files = getMediaFiles(getGameMediaFolder(game, screen, null, false));
-    return files.stream().filter(f -> pattern.matcher(f.getName()).matches()).toList();
+    // listed directly: the inherited getMediaFiles() would start a folder monitor (a WatchService and a thread) for
+    // every table, as there is one medias folder per table
+    File[] files = getGameMediaFolder(game, screen, null, false)
+        .listFiles(f -> f.isFile() && pattern.matcher(f.getName()).matches());
+    return files != null ? Arrays.asList(files) : Collections.emptyList();
+  }
+
+  /**
+   * Games share their media when they resolve to the same files: same medias folder and same media name, e.g. two
+   * versions of a table in the same table folder.
+   */
+  @Override
+  public boolean isSharingMedia(@NonNull Game game, @NonNull Game other) {
+    return getGameMediaFolder(game, VPinScreen.PlayField, null, false).getAbsoluteFile()
+        .equals(getGameMediaFolder(other, VPinScreen.PlayField, null, false).getAbsoluteFile())
+        && getMediaName(game).equalsIgnoreCase(getMediaName(other));
   }
 
   @Override
@@ -155,7 +170,8 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
 
   /**
    * Matches {@code (Type) <name>.ext} and the numbered variants {@code (Type) <name>01.ext} written in append mode,
-   * case-insensitive.
+   * case-insensitive. The index has at least two digits, as written by createMedia, so that the media of "Table" does
+   * not match "(Playfield) Table2.mp4".
    */
   static Pattern mediaPattern(String[] types, String name) {
     StringBuilder alternatives = new StringBuilder();
@@ -165,7 +181,7 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
       }
       alternatives.append(Pattern.quote(type));
     }
-    return Pattern.compile("\\((?:" + alternatives + ")\\) " + Pattern.quote(name) + "\\d{0,2}\\.[a-zA-Z0-9]+",
+    return Pattern.compile("\\((?:" + alternatives + ")\\) " + Pattern.quote(name) + "(?:\\d{2,})?\\.[a-zA-Z0-9]+",
         Pattern.CASE_INSENSITIVE);
   }
 }
