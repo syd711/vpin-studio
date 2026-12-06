@@ -27,7 +27,7 @@ import de.mephisto.vpin.ui.events.JobFinishedEvent;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.jobs.JobPoller;
 import de.mephisto.vpin.ui.playlistmanager.PlaylistDialogs;
-import de.mephisto.vpin.ui.preferences.dialogs.PreferencesDialogs;
+import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.ui.tables.dialogs.TableAssetManagerPane.MediaPane;
@@ -318,9 +318,13 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
 
   @FXML
   private void onAssetSourceEdit(ActionEvent e) {
-    TableAssetSource editableSource = getEditableAssetSource();
-    if (editableSource != null) {
-      PreferencesDialogs.openMediaSource(editableSource);
+    if (isEmbeddedMode()) {
+      PreferencesController.open("asset-sources");
+    }
+    else {
+      // the preferences are shown in the main window, behind this modal dialog
+      this.onCancel(e);
+      Platform.runLater(() -> PreferencesController.open("asset-sources"));
     }
   }
 
@@ -1021,19 +1025,6 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
     return assetSourceModels.stream().filter(AssetSourceModel::isSelected).map(AssetSourceModel::getSource).collect(Collectors.toList());
   }
 
-  /**
-   * @return the selected asset source if it is the only selected one and can be configured, null otherwise
-   */
-  @Nullable
-  private TableAssetSource getEditableAssetSource() {
-    List<TableAssetSource> selectedSources = getSelectedAssetSources();
-    if (selectedSources.size() != 1) {
-      return null;
-    }
-    TableAssetSource source = selectedSources.getFirst();
-    return source.isSystemSource() || isDropInSource(source) ? null : source;
-  }
-
   private void initAssetSourceMenu(List<TableAssetSource> assetSources) {
     Set<String> deselectedIds = new HashSet<>(Arrays.asList(StringUtils.split(StringUtils.defaultString(LocalUISettings.getString(LocalUISettings.ASSET_MANAGER_DESELECTED_SOURCES)), ",")));
 
@@ -1112,7 +1103,6 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
 
     boolean noSourceSelected = assetSourceMenuButton.isVisible() && selectedSources.isEmpty();
     searchBtn.setDisable(noSourceSelected);
-    assetSourceBtn.setDisable(getEditableAssetSource() == null);
   }
 
   @FXML

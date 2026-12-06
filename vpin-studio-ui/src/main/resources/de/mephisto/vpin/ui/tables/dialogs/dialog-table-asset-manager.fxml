@@ -179,9 +179,9 @@
                                           <ListView fx:id="serverAssetsList" prefWidth="400.0" styleClass="am-list" VBox.vgrow="ALWAYS" />
                                        </children>
                                     </VBox>
-                                    <VBox minWidth="220.0" prefWidth="360.0" spacing="10.0" styleClass="am-preview-column" HBox.hgrow="SOMETIMES">
+                                    <VBox maxWidth="360.0" minWidth="360.0" prefWidth="360.0" spacing="10.0" styleClass="am-preview-column">
                                        <children>
-                                          <BorderPane fx:id="serverAssetMediaPane" styleClass="am-preview" VBox.vgrow="ALWAYS" />
+                                          <BorderPane fx:id="serverAssetMediaPane" minHeight="0.0" minWidth="0.0" prefHeight="0.0" prefWidth="0.0" styleClass="am-preview" VBox.vgrow="ALWAYS" />
                                           <HBox alignment="CENTER_LEFT" spacing="8.0">
                                              <children>
                                                 <Button fx:id="downloadBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDownload" styleClass="sm-accent-button" text="%backups.backup_download.download" HBox.hgrow="ALWAYS">
@@ -344,9 +344,9 @@
                               <HBox VBox.vgrow="ALWAYS">
                                  <children>
                                     <ListView fx:id="assetList" prefWidth="400.0" styleClass="am-list" HBox.hgrow="ALWAYS" />
-                                    <VBox minWidth="220.0" prefWidth="360.0" spacing="8.0" styleClass="am-preview-column" HBox.hgrow="SOMETIMES">
+                                    <VBox maxWidth="360.0" minWidth="360.0" prefWidth="360.0" spacing="8.0" styleClass="am-preview-column">
                                        <children>
-                                          <BorderPane fx:id="mediaPane" styleClass="am-preview" VBox.vgrow="ALWAYS" />
+                                          <BorderPane fx:id="mediaPane" minHeight="0.0" minWidth="0.0" prefHeight="0.0" prefWidth="0.0" styleClass="am-preview" VBox.vgrow="ALWAYS" />
                                           <Label fx:id="mediaInfoLabel" styleClass="sm-small" />
                                        </children>
                                        <padding>

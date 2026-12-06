@@ -103,6 +103,9 @@ please report any issues.
 - **System Manager**: VPX updates per emulator (new emulator selection), the overview shows the version of every VPX
   emulator, downloaded component archives are cached.
 - **Table Cache**: Fixed stale highscores and race conditions, fewer full reloads.
+- **Table Issues**: Clicking the status icon in the table overview opens a popover that lists the table's issues
+  with a short explanation each and actions to fix them, e.g. open the asset manager, the media recorder, the script
+  editor or the matching sidebar section or preferences page. Missing screen assets are grouped.
 - **Table Deletion**: The dialog only offers the options that apply to the emulators of the selected tables.
 - **Text Editor**: Fixed encoding and line ending losses, added conflict detection, search/replace and an
   unsaved-changes check.
