@@ -28,23 +28,3 @@ MCP server or documentation.
   versioned column set?
 - [ ] Breaking changes for possible external users: `filepath` removed, CSV now RFC 4180 (no `\` escaping), column
   names `…Exists` / `frontend.…`, downloads are `.csv` instead of `.xls` → mention in the release notes
-
-## Active player
-
-Implemented 2026-12-05 (uncommitted), details in CLAUDE.md "Active player". Decisions: "Remember the active player"
-default off (reset on server and frontend start), a switch during a game applies to that game, players without
-achievement tracking can be active (scores only), the pause menu entry depends only on its pause menu setting.
-
-Done: `ActivePlayerService` + REST + MCP (`get_active_player`, `set_active_player`), cabinet notification with avatar,
-"Switch Player" key, window header switcher, pause menu entry after "Continue", Players view marker + "Make Active
-Player", "Preferences → Players" (renamed from "Player Ranking") with the remember option, `???` scores credited per game
-(`Highscore.anonymousPlayers`), achievements only for the active player (live unlocks moved on a mid-game switch),
-Achievements view without its own player selection (shows the active player), i18n (6 languages), wiki (Players, Achievements, Preferences), unit + integration tests.
-
-- [ ] Test on the cabinet: key switch + notification (avatar and initials badge), pause menu entry (Start switches,
-  image/label update in place), header switcher follows a cabinet switch (10 s poll / window focus), frontend restart
-  resets the player when not remembered
-- [ ] Mid-game switch with live tracking (score-server plugin): live unlocks are moved to the new player — no
-  automated test (needs a running `LiveTable`)
-- [ ] Studio clients connected to the same cabinet only see a switch after the poll (no push channel)
-- [ ] Header switcher avatars don't follow the Ctrl +/- font size (fixed 18px, the round clip doesn't scale)
