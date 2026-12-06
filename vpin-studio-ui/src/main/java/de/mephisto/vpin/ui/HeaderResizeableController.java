@@ -338,6 +338,7 @@ public class HeaderResizeableController implements Initializable, StudioEventLis
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     header.setUserData(this);
+    FXResizeHelper.markMaximizeButton(maximizeBtn);
 
     FRIENDS_BTN = maniaBtn;
 
@@ -389,7 +390,8 @@ public class HeaderResizeableController implements Initializable, StudioEventLis
           refreshWindowMaximizedState(FXResizeHelper.isMaximized(stage));
           onDragDone();
         });
-
+        // maximized by Windows (double click on the title bar, drag to the top edge, Win + Up)
+        stage.maximizedProperty().addListener((obs, o, maximized) -> refreshWindowMaximizedState(FXResizeHelper.isMaximized(stage)));
 
         // a switch on the cabinet is shown as soon as the Studio window is used again
         stage.focusedProperty().addListener((obs, o, focused) -> {

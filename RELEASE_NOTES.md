@@ -1,5 +1,8 @@
 ## Release Notes 6.0.1
 
+- **Windows Snap**: The VPin Studio window now works with the native Windows window management: dragging the title bar
+  to a screen edge or corner snaps it (maximized at the top edge), Win + Arrow keys, Snap Layouts on the maximize button
+  (Windows 11), a double click on the title bar and tools like FancyZones.
 - **Table Upload**: The upload dialog can now be resized (minimum width 1000 px) and remembers its size.
 - **WOVP**: Fixed the challenge sync failing on the new "KO Battle Royale" challenges, they are shown as KO tournaments.
 - **Move/Copy Table**: The dialog can now be resized and remembers its size, its content scrolls when it does not fit.

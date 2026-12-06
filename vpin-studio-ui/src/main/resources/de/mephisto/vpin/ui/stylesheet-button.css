@@ -615,7 +615,7 @@
     -fx-opacity: 0.4;
 }
 
-.button.header-button:hover {
+.button.header-button:hover, .button.header-button:nc-hover {
     -fx-background-color: -c-primary;
     -fx-text-fill: -c-warm-white;
     -fx-cursor: hand;

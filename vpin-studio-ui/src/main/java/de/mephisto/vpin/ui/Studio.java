@@ -511,6 +511,8 @@ public class Studio extends Application {
 
             client.setErrorHandler(errorHandler);
             stage.show();
+            // Windows Snap, Win + Arrow keys and Snap Layouts for the custom title bar
+            FXResizeHelper.enableNativeWindowManagement(stage);
             if (splash != null) {
               splash.hide();
             }

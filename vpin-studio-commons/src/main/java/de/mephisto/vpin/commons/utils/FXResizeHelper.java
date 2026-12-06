@@ -4,6 +4,7 @@ import javafx.collections.ObservableList;
 import javafx.event.EventHandler;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.Screen;
@@ -43,6 +44,13 @@ public class FXResizeHelper {
   private boolean dragging = false;
 
   private Object userData;
+
+  // native Windows window management (Snap, Win + Arrow keys), null if not installed
+  private WindowsSnapSupport snapSupport;
+
+  /** node property marking the title bar maximize button (Snap Layouts on Windows 11) */
+  private static final String MAXIMIZE_BUTTON_KEY = "fxResizeHelper.maximizeButton";
+  private Node maximizeButton;
 
   // tracks how the stage's geometry was last set, so keyboard/mouse maximize, snap, and
   // restore actions agree on where "restore" should return the stage to
@@ -98,6 +106,62 @@ public class FXResizeHelper {
   }
 
   /**
+   * Lets Windows move, resize and maximize the (already shown) stage, so that Windows Snap, Win + Arrow keys,
+   * Snap Layouts and tools like FancyZones work with the custom title bar. No-op on other systems.
+   *
+   * @return true if the native window management is active
+   */
+  public static boolean enableNativeWindowManagement(Stage stage) {
+    if (stage.getUserData() instanceof FXResizeHelper helper && helper.snapSupport == null) {
+      helper.snapSupport = WindowsSnapSupport.install(stage, helper.new NativeZoneResolver());
+      return helper.snapSupport != null;
+    }
+    return false;
+  }
+
+  /**
+   * Marks the title bar button that toggles the maximized state: with the native window management, Windows shows
+   * the Snap Layouts on hover. The button should style the pseudo class {@link WindowsSnapSupport#NC_HOVER} like
+   * its hover state, the mouse is owned by Windows there.
+   */
+  public static void markMaximizeButton(Node button) {
+    button.getProperties().put(MAXIMIZE_BUTTON_KEY, Boolean.TRUE);
+  }
+
+  private class NativeZoneResolver implements WindowsSnapSupport.ZoneResolver {
+    @Override
+    public WindowsSnapSupport.Zone zoneAt(double sceneX, double sceneY) {
+      Cursor cursor = cursorAt(sceneX, sceneY);
+      if (cursor == Cursor.OPEN_HAND) {
+        Node node = WindowsSnapSupport.pick(SCENE.getRoot(), sceneX, sceneY);
+        Node button = findButton(node);
+        if (button == null) {
+          return WindowsSnapSupport.Zone.CAPTION;
+        }
+        if (Boolean.TRUE.equals(button.getProperties().get(MAXIMIZE_BUTTON_KEY))) {
+          maximizeButton = button;
+          return WindowsSnapSupport.Zone.MAXIMIZE_BUTTON;
+        }
+        return WindowsSnapSupport.Zone.CLIENT;
+      }
+      if (cursor == Cursor.NW_RESIZE) return WindowsSnapSupport.Zone.TOP_LEFT;
+      if (cursor == Cursor.NE_RESIZE) return WindowsSnapSupport.Zone.TOP_RIGHT;
+      if (cursor == Cursor.SW_RESIZE) return WindowsSnapSupport.Zone.BOTTOM_LEFT;
+      if (cursor == Cursor.SE_RESIZE) return WindowsSnapSupport.Zone.BOTTOM_RIGHT;
+      if (cursor == Cursor.W_RESIZE) return WindowsSnapSupport.Zone.LEFT;
+      if (cursor == Cursor.E_RESIZE) return WindowsSnapSupport.Zone.RIGHT;
+      if (cursor == Cursor.N_RESIZE) return WindowsSnapSupport.Zone.TOP;
+      if (cursor == Cursor.S_RESIZE) return WindowsSnapSupport.Zone.BOTTOM;
+      return WindowsSnapSupport.Zone.CLIENT;
+    }
+
+    @Override
+    public Node getMaximizeButton() {
+      return maximizeButton;
+    }
+  }
+
+  /**
    * Minimize the stage.
    */
   public void minimize() {
@@ -124,7 +188,7 @@ public class FXResizeHelper {
   }
 
   public static boolean isMaximized(Stage stage) {
-    return isMaximized(stage, getScreen(stage));
+    return stage.isMaximized() || isMaximized(stage, getScreen(stage));
   }
 
   /**
@@ -132,6 +196,18 @@ public class FXResizeHelper {
    * with heigth and width. Otherwise it will be maximized to fullscreen.
    */
   public boolean switchWindowedMode(MouseEvent e) {
+    if (snapSupport != null) {
+      // native maximize: Windows knows the state, restores the normal bounds and Win + Arrow keys keep working
+      if (STAGE.isMaximized()) {
+        STAGE.setMaximized(false);
+        return false;
+      }
+      if (!isMaximized(STAGE, getScreen(STAGE))) {
+        STAGE.setMaximized(true);
+        return true;
+      }
+      // sized like maximized (e.g. the stored window position), but not maximized by Windows: restore below
+    }
     Screen screen = getScreen(STAGE);
 
     boolean mIsMaximized = isMaximized(STAGE, screen);
@@ -420,13 +496,17 @@ public class FXResizeHelper {
    * @return true if the node is (inside) a button, menu button or split menu button
    */
   public static boolean isOnButton(javafx.scene.Node node) {
+    return findButton(node) != null;
+  }
+
+  private static Node findButton(Node node) {
     while (node != null) {
       if (node instanceof javafx.scene.control.ButtonBase) {
-        return true;
+        return node;
       }
       node = node.getParent();
     }
-    return false;
+    return null;
   }
 
   private Cursor cursorAt(double sx, double sy) {
