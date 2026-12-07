@@ -14,6 +14,12 @@
   - **Move/Copy Table**: When the target table folder has a different name, the media is renamed for it.
   - **Deleting** a table or all of its media keeps the media that another table in the same folder still uses.
   - **Recorder**: Uses the screens from `screenres.txt` and always records in emulator mode.
+- **Disabled Emulators**: Emulators that are disabled in the frontend are now listed in the emulator selection of the
+  table overview (marked as "disabled") and their tables are shown as disabled, also in "All VPX Tables". This way a
+  VPX 10.9 installation can be set up as a disabled emulator in PinUP Popper, so that it is only started by hand,
+  and its tables can still be managed and moved/copied with VPin Studio. Highscores of these tables are tracked too.
+- **Move/Copy Table**: When the target emulator has no media folder set in the frontend, the frontend media is no
+  longer copied to a wrong location and a move keeps the media of the original table. The dialog shows a hint for it.
 
 
 ---
