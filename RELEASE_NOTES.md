@@ -20,6 +20,8 @@
   and its tables can still be managed and moved/copied with VPin Studio. Highscores of these tables are tracked too.
 - **Move/Copy Table**: When the target emulator has no media folder set in the frontend, the frontend media is no
   longer copied to a wrong location and a move keeps the media of the original table. The dialog shows a hint for it.
+- **ALT Color Validation**: Fixed "ALT Color files missing" being reported for Serum `.cROMc` files of tables with a
+  ROM alias: the file is now found when it is named after the ROM alias or the ROM.
 
 
 ---
