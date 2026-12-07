@@ -498,8 +498,8 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
   @NonNull
   public File getCardFile(@NonNull Game game, @NonNull String screenName) {
     VPinScreen screen = VPinScreen.valueOf(screenName);
-    File mediaFolder = frontendService.getMediaFolder(game, screen, "png", true);
-    return new File(mediaFolder, game.getGameName() + ".png");
+    // the media strategy names the file, e.g. "(Backglass) <table>.png" in the medias folder of Standalone mode
+    return frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, "png", false);
   }
 
   @Override

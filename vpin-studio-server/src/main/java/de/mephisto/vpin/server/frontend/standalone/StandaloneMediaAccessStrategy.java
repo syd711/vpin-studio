@@ -1,0 +1,187 @@
+package de.mephisto.vpin.server.frontend.standalone;
+
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.server.frontend.DefaultMediaAccessStrategy;
+import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.playlists.Playlist;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * Media access for Standalone mode, following the "zero install" table layout of VPX 10.8.1 (also used by VPX 10.9),
+ * see VPX-10.8.1-FileLayout.md: all media of a table lives in the {@code medias} folder next to the table file,
+ * named {@code (Type) <name>.ext}, e.g. {@code medias/(Playfield) Medieval Madness (Williams 1997).mp4}.
+ * <p>
+ * {@code <name>} is the name of the table folder, the same name
+ * {@link de.mephisto.vpin.server.games.GameMoveCopyService#exportMediasFolder} writes. For a table that sits directly
+ * in the tables folder, the table file name without extension is used instead.
+ * <p>
+ * Standalone mode has no emulator or playlist media.
+ */
+public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
+  private final static Logger LOG = LoggerFactory.getLogger(StandaloneMediaAccessStrategy.class);
+
+  public static final String MEDIAS_FOLDER = "medias";
+
+  /**
+   * The media types per screen. The first one is written, all of them are read. "ScoreView" is the type
+   * GameMoveCopyService writes for the DMD, "DMD" the one the VPX file layout proposes.
+   */
+  static final Map<VPinScreen, String[]> MEDIA_TYPES = new LinkedHashMap<>();
+
+  static {
+    MEDIA_TYPES.put(VPinScreen.PlayField, new String[]{"Playfield"});
+    MEDIA_TYPES.put(VPinScreen.BackGlass, new String[]{"Backglass"});
+    MEDIA_TYPES.put(VPinScreen.DMD, new String[]{"ScoreView", "DMD"});
+    MEDIA_TYPES.put(VPinScreen.Menu, new String[]{"FullDMD"});
+    MEDIA_TYPES.put(VPinScreen.Topper, new String[]{"Topper"});
+    MEDIA_TYPES.put(VPinScreen.Other2, new String[]{"Other"});
+    MEDIA_TYPES.put(VPinScreen.Wheel, new String[]{"Wheel"});
+    MEDIA_TYPES.put(VPinScreen.GameHelp, new String[]{"GameHelp"});
+    MEDIA_TYPES.put(VPinScreen.GameInfo, new String[]{"GameInfo"});
+    MEDIA_TYPES.put(VPinScreen.Loading, new String[]{"Loading"});
+    MEDIA_TYPES.put(VPinScreen.Audio, new String[]{"Audio"});
+    MEDIA_TYPES.put(VPinScreen.AudioLaunch, new String[]{"AudioLaunch"});
+  }
+
+  public static List<VPinScreen> getSupportedScreens() {
+    return new ArrayList<>(MEDIA_TYPES.keySet());
+  }
+
+  @Override
+  public File getEmulatorMediaFolder(@NonNull EmulatorType emulatorType) {
+    return null;
+  }
+
+  @Override
+  public File getEmulatorMediaFolder(@NonNull GameEmulator emulator, @NonNull VPinScreen screen) {
+    return null;
+  }
+
+  @Override
+  public File getPlaylistMediaFolder(@NonNull Playlist playlist, @NonNull VPinScreen screen, boolean create) {
+    // playlists are disabled in Standalone mode, see FrontendType.Standalone
+    return null;
+  }
+
+  /**
+   * All screens share the medias folder of the table.
+   */
+  @Override
+  public File getGameMediaFolder(@NonNull Game game, @NonNull VPinScreen screen, @Nullable String extension, boolean create) {
+    return ensureDirExist(new File(game.getGameFolder(), MEDIAS_FOLDER), create);
+  }
+
+  @Override
+  public List<File> getScreenMediaFiles(@NonNull Game game, @NonNull VPinScreen screen, @Nullable String mediaSearchTerm) {
+    String[] types = MEDIA_TYPES.get(screen);
+    if (types == null) {
+      return Collections.emptyList();
+    }
+    Pattern pattern = mediaPattern(types, getMediaName(game));
+    // listed directly: the inherited getMediaFiles() would start a folder monitor (a WatchService and a thread) for
+    // every table, as there is one medias folder per table
+    File[] files = getGameMediaFolder(game, screen, null, false)
+        .listFiles(f -> f.isFile() && pattern.matcher(f.getName()).matches());
+    return files != null ? Arrays.asList(files) : Collections.emptyList();
+  }
+
+  /**
+   * Games share their media when they resolve to the same files: same medias folder and same media name, e.g. two
+   * versions of a table in the same table folder.
+   */
+  @Override
+  public boolean isSharingMedia(@NonNull Game game, @NonNull Game other) {
+    return getGameMediaFolder(game, VPinScreen.PlayField, null, false).getAbsoluteFile()
+        .equals(getGameMediaFolder(other, VPinScreen.PlayField, null, false).getAbsoluteFile())
+        && getMediaName(game).equalsIgnoreCase(getMediaName(other));
+  }
+
+  @Override
+  public boolean deleteMedia(@NonNull Game game, @NonNull VPinScreen screen) {
+    // the medias folder is shared by all screens, so only the files of this screen are deleted
+    boolean result = true;
+    for (File file : getScreenMediaFiles(game, screen, null)) {
+      if (!file.delete()) {
+        LOG.warn("Failed to delete media file {}", file.getAbsolutePath());
+        result = false;
+      }
+    }
+    return result;
+  }
+
+  @Override
+  public boolean deleteMedia(@NonNull Playlist playlist, @NonNull VPinScreen screen) {
+    return false;
+  }
+
+  @Override
+  public File createMedia(@NonNull Game game, @NonNull VPinScreen screen, String suffix, boolean append) {
+    String[] types = MEDIA_TYPES.get(screen);
+    if (types == null) {
+      throw new UnsupportedOperationException("Screen " + screen + " has no media type in Standalone mode");
+    }
+    File mediasFolder = getGameMediaFolder(game, screen, suffix, true);
+    String baseName = "(" + types[0] + ") " + getMediaName(game);
+    File out = new File(mediasFolder, baseName + "." + suffix);
+    if (append) {
+      int index = 1;
+      while (out.exists()) {
+        String nameIndex = index <= 9 ? "0" + index : String.valueOf(index);
+        out = new File(mediasFolder, baseName + nameIndex + "." + suffix);
+        index++;
+      }
+    }
+    return out;
+  }
+
+  @Override
+  public File createMedia(@NonNull Playlist playlist, @NonNull VPinScreen screen, String suffix, boolean append) {
+    throw new UnsupportedOperationException("Playlists have no media in Standalone mode");
+  }
+
+  /**
+   * @return the name used in the media file names: the table folder name, or the table file name without extension
+   * for a table directly in the tables folder
+   */
+  @NonNull
+  static String getMediaName(@NonNull Game game) {
+    File gameFolder = game.getGameFolder();
+    GameEmulator emulator = game.getEmulator();
+    File tablesFolder = emulator != null ? emulator.getGamesFolder() : null;
+    if (gameFolder == null || (tablesFolder != null && gameFolder.getAbsoluteFile().equals(tablesFolder.getAbsoluteFile()))) {
+      return game.getGameName();
+    }
+    return gameFolder.getName();
+  }
+
+  /**
+   * Matches {@code (Type) <name>.ext} and the numbered variants {@code (Type) <name>01.ext} written in append mode,
+   * case-insensitive. The index has at least two digits, as written by createMedia, so that the media of "Table" does
+   * not match "(Playfield) Table2.mp4".
+   */
+  static Pattern mediaPattern(String[] types, String name) {
+    StringBuilder alternatives = new StringBuilder();
+    for (String type : types) {
+      if (!alternatives.isEmpty()) {
+        alternatives.append('|');
+      }
+      alternatives.append(Pattern.quote(type));
+    }
+    return Pattern.compile("\\((?:" + alternatives + ")\\) " + Pattern.quote(name) + "(?:\\d{2,})?\\.[a-zA-Z0-9]+",
+        Pattern.CASE_INSENSITIVE);
+  }
+}

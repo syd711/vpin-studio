@@ -18,7 +18,7 @@ public enum FrontendType {
       features.PLAYLIST_CRUD &= false;
       features.STATUSES &= false;
       features.STATUS_EXTENDED &= false;
-      features.MEDIA_ENABLED &= false;
+      features.MEDIA_ENABLED &= true; // the medias folder of each table, see StandaloneMediaAccessStrategy
       features.MEDIA_CACHE &= false;
       features.PUPPACKS_ENABLED &= false;
       features.STATISTICS_ENABLED &= false;
