@@ -954,8 +954,8 @@ public class TableUploadController implements Initializable, DialogController {
     vpsMatchLabel.getStyleClass().add("sm-hint");
 
     boolean existingTable = game != null && (uploadType == UploadType.uploadAndReplace || uploadType == UploadType.uploadAndClone);
+    // only toggle the visibility: the pill is taller than the caption, unmanaging it would make the facts row jump
     vpsGuessedBadge.setVisible(!existingTable);
-    vpsGuessedBadge.setManaged(!existingTable);
 
     String tableName = getUploadTableName();
     if (tableName == null) {
