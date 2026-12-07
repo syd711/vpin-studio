@@ -1,28 +1,15 @@
 ## Release Notes 6.0.2
 
-- **Table Upload**: The VPS match of a new table is marked as guessed (it can be adjusted after the upload); when
-  replacing or cloning a table, the dialog shows the VPS mapping of the existing table instead.
-- **Backglass Frames**: The frame of a table's `.res` file (`_Frames` folder) is now moved, copied, cloned, renamed,
-  deleted, backed up and restored together with the table.
-- **Standalone Mode Media**: Table media is now supported in Standalone mode (thanks to @bca3244, #1134). It follows
-  the "zero install" layout of VPX 10.8.1/10.9: all media of a table lives in the `medias` folder next to the table file,
-  named `(Type) <table folder name>.ext`, e.g. `medias/(Playfield) Medieval Madness (Williams 1997).mp4`.
-  - **Screens**: Playfield, Backglass, DMD (`ScoreView`, `DMD` is read too), FullDMD, Topper, Other, Wheel, GameHelp,
-    GameInfo, Loading, Audio and AudioLaunch. There is no emulator or playlist media.
-  - **Media Uploads and Highscore Cards** are written into the `medias` folder with the matching type name.
-  - **Clone Table**: The media is copied and renamed for the folder of the clone.
-  - **Move/Copy Table**: When the target table folder has a different name, the media is renamed for it.
-  - **Deleting** a table or all of its media keeps the media that another table in the same folder still uses.
-  - **Recorder**: Uses the screens from `screenres.txt` and always records in emulator mode.
-- **Disabled Emulators**: Emulators that are disabled in the frontend are now listed in the emulator selection of the
-  table overview (marked as "disabled") and their tables are shown as disabled, also in "All VPX Tables". This way a
-  VPX 10.9 installation can be set up as a disabled emulator in PinUP Popper, so that it is only started by hand,
-  and its tables can still be managed and moved/copied with VPin Studio. Highscores of these tables are tracked too.
-- **Move/Copy Table**: When the target emulator has no media folder set in the frontend, the frontend media is no
-  longer copied to a wrong location and a move keeps the media of the original table. The dialog shows a hint for it.
-- **ALT Color Validation**: Fixed "ALT Color files missing" being reported for Serum `.cROMc` files of tables with a
-  ROM alias: the file is now found when it is named after the ROM alias or the ROM.
-
+- **Table Upload**: The VPS match of a new table is marked as guessed; replace/clone shows the mapping of the existing table.
+- **Backglass Frames**: The `.res` frame (`_Frames` folder) is moved, copied, cloned, renamed, deleted, backed up and
+  restored together with the table.
+- **Standalone Mode Media**: Table media support for Standalone mode (thanks to @bca3244, #1134), following the VPX
+  10.8.1/10.9 "zero install" layout: `medias/(Playfield) <table folder name>.mp4` next to the table file. Uploads,
+  highscore cards, clone, move/copy, delete and the recorder support it.
+- **Disabled Emulators**: Emulators disabled in the frontend and their tables are now listed (marked as disabled), e.g.
+  to manage a VPX 10.9 installation that is only started by hand. Their highscores are tracked too.
+- **Move/Copy Table**: Fixed media handling when the target emulator has no media folder set in the frontend.
+- **ALT Color Validation**: Fixed missing Serum `.cROMc` files reported for tables with a ROM alias.
 
 ---
 
