@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.games.FilterSettings;
 import de.mephisto.vpin.restclient.games.GameFilterRequest;
 import de.mephisto.vpin.restclient.vps.VpsSettings;
 import de.mephisto.vpin.server.backups.BackupService;
+import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.playlists.Playlist;
 import de.mephisto.vpin.server.playlists.PlaylistService;
@@ -13,6 +14,7 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +41,9 @@ public class GameFilterService {
   @Autowired
   private FrontendService frontendService;
 
+  @Autowired
+  private EmulatorService emulatorService;
+
   private final GameFilterPredicateFactory predicateFactory = new GameFilterPredicateFactory();
 
   public List<Integer> filterGameIds(GameFilterRequest request) {
@@ -47,7 +52,7 @@ public class GameFilterService {
       filterSettings = new FilterSettings();
     }
 
-    List<Game> candidates = gameService.getKnownGames(translateEmulatorId(request.getEmulatorId()));
+    List<Game> candidates = getCandidates(request.getEmulatorId());
 
     Playlist playlist = null;
     if (request.getPlaylistId() != null) {
@@ -70,13 +75,18 @@ public class GameFilterService {
   }
 
   /**
-   * Translates the client-facing "all vpx emulators" sentinel (GameFilterRequest.ALL_VPX_ID, -10)
-   * to the server-internal convention used by GameCachingService.getKnownGames (-1).
+   * The games of the given emulator, for the client-facing "all vpx emulators" sentinel (GameFilterRequest.ALL_VPX_ID)
+   * the games of every VPX emulator. Unlike GameService.getKnownGames(-1), this includes the emulators that are
+   * disabled in the frontend: the table overview shows their tables as disabled.
    */
-  private int translateEmulatorId(int emulatorId) {
+  private List<Game> getCandidates(int emulatorId) {
     if (emulatorId == GameFilterRequest.ALL_VPX_ID) {
-      return -1;
+      List<Game> games = new ArrayList<>();
+      for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+        games.addAll(gameService.getKnownGames(emulator.getId()));
+      }
+      return games;
     }
-    return emulatorId;
+    return gameService.getKnownGames(emulatorId);
   }
 }

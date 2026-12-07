@@ -79,9 +79,17 @@ public class EmulatorServiceClient extends VPinStudioClientService {
   }
 
   public List<GameEmulatorRepresentation> getFilteredEmulatorsWithAllVpx(UISettings uiSettings) {
+    return getFilteredEmulatorsWithAllVpx(uiSettings, false);
+  }
+
+  /**
+   * @param includeDisabled also the emulators that are disabled in the frontend, e.g. for the table overview that
+   *                        shows their tables as disabled
+   */
+  public List<GameEmulatorRepresentation> getFilteredEmulatorsWithAllVpx(UISettings uiSettings, boolean includeDisabled) {
     List<GameEmulatorRepresentation> emulators = getGameEmulatorsUncached();
     List<GameEmulatorRepresentation> filtered = emulators.stream()
-        .filter(e -> e.isEnabled())
+        .filter(e -> includeDisabled || e.isEnabled())
         .filter(e -> !uiSettings.getIgnoredEmulatorIds().contains(Integer.valueOf(e.getId())))
         .collect(Collectors.toList());
     List<GameEmulatorRepresentation> vpxEmulators = filtered.stream().filter(e -> e.isVpxEmulator()).toList();

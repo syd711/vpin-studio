@@ -36,6 +36,10 @@ public class MoveCopyHint {
    * The VPinballX.ini of the target could not be found, so the plugins have not been checked, no args.
    */
   public static final String NO_VPX_INI = "no_vpx_ini";
+  /**
+   * The target emulator has no media folder in the frontend, the frontend media is not copied, no args.
+   */
+  public static final String NO_MEDIA_FOLDER = "no_media_folder";
 
   private String code;
   private List<String> args = new ArrayList<>();

@@ -590,25 +590,11 @@ public class GameValidationService implements InitializingBean, PreferenceChange
                 break;
             }
             case serum: {
-                String name = (!StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom()) + "." + UploaderAnalysis.SERUM_SUFFIX;
-                if (game.isZenGame()) {
-                    String gameNameForAltSound = dofLinxService.getGameNameForAltColor(game);
-                    name = gameNameForAltSound + "." + UploaderAnalysis.SERUM_SUFFIX;
-                }
-                if (isValidationEnabled(game, CODE_ALT_COLOR_FILES_MISSING) && !altColor.contains(name)) {
-                    result.add(ValidationStateFactory.create(CODE_ALT_COLOR_FILES_MISSING, name));
-                }
+                validateSerumFile(game, altColor, UploaderAnalysis.SERUM_SUFFIX, result);
                 break;
             }
             case cROMc: {
-                String name = game.getRom() + "." + UploaderAnalysis.CROMC_SUFFIX;
-                if (game.isZenGame()) {
-                    String gameNameForAltSound = dofLinxService.getGameNameForAltColor(game);
-                    name = gameNameForAltSound + "." + UploaderAnalysis.CROMC_SUFFIX;
-                }
-                if (isValidationEnabled(game, CODE_ALT_COLOR_FILES_MISSING) && !altColor.contains(name)) {
-                    result.add(ValidationStateFactory.create(CODE_ALT_COLOR_FILES_MISSING, name));
-                }
+                validateSerumFile(game, altColor, UploaderAnalysis.CROMC_SUFFIX, result);
                 break;
             }
             default: {
@@ -640,6 +626,33 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             }
         }
         return result;
+    }
+
+    /**
+     * A Serum file (.cRZ, .cROMc) is named after the ROM alias or the ROM, matching the folder lookup and
+     * the installation in {@link AltColorService}; Zen games use their DMDext game name.
+     */
+    private void validateSerumFile(Game game, AltColor altColor, String suffix, List<ValidationState> result) {
+        if (!isValidationEnabled(game, CODE_ALT_COLOR_FILES_MISSING)) {
+            return;
+        }
+
+        List<String> names = new ArrayList<>();
+        if (game.isZenGame()) {
+            names.add(dofLinxService.getGameNameForAltColor(game) + "." + suffix);
+        }
+        else {
+            if (!StringUtils.isEmpty(game.getRomAlias())) {
+                names.add(game.getRomAlias() + "." + suffix);
+            }
+            if (!StringUtils.isEmpty(game.getRom())) {
+                names.add(game.getRom() + "." + suffix);
+            }
+        }
+
+        if (!names.isEmpty() && names.stream().noneMatch(altColor::contains)) {
+            result.add(ValidationStateFactory.create(CODE_ALT_COLOR_FILES_MISSING, names.get(0)));
+        }
     }
 
     public List<ValidationState> validateAltSound(Game game) {

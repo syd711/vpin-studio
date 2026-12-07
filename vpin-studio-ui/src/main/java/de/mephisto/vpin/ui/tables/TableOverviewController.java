@@ -1027,7 +1027,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     final GameEmulatorRepresentation selectedEmu = this.emulatorCombo.getSelectionModel().getSelectedItem();
 
     this.emulatorCombo.setDisable(true);
-    return JFXFuture.supplyAsync(() -> client.getEmulatorService().getFilteredEmulatorsWithAllVpx(uiSettings)).thenAcceptLater(filtered -> {
+    return JFXFuture.supplyAsync(() -> client.getEmulatorService().getFilteredEmulatorsWithAllVpx(uiSettings, true)).thenAcceptLater(filtered -> {
       this.emulatorCombo.valueProperty().removeListener(gameEmulatorChangeListener);
       this.emulatorCombo.setItems(FXCollections.observableList(filtered));
       this.emulatorCombo.setDisable(false);
@@ -2199,6 +2199,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
     status = client.getGameStatusService().getStatus();
     gameEmulatorChangeListener = new GameEmulatorChangeListener();
+    // emulators disabled in the frontend are listed too, their tables are shown as disabled
+    emulatorCombo.setCellFactory(list -> new EmulatorCell());
+    emulatorCombo.setButtonCell(new EmulatorCell());
 
     contextMenuController = new TableOverviewContextMenu(this);
 
@@ -2768,5 +2771,25 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
    */
   public ObservableList<Node> getToolbarItems() {
     return toolbar.getItems();
+  }
+
+  /**
+   * Emulator of the selection combo: emulators that are disabled in the frontend are muted and marked as disabled.
+   */
+  static class EmulatorCell extends ListCell<GameEmulatorRepresentation> {
+    @Override
+    protected void updateItem(GameEmulatorRepresentation item, boolean empty) {
+      super.updateItem(item, empty);
+      getStyleClass().remove("c-text-muted");
+      if (empty || item == null) {
+        setText(null);
+        return;
+      }
+      boolean disabled = !item.isEnabled() && item.getId() != ALL_VPX_ID;
+      setText(disabled ? Messages.get("tables.table_overview.emulator_disabled", item.getName()) : item.getName());
+      if (disabled) {
+        getStyleClass().add("c-text-muted");
+      }
+    }
   }
 }

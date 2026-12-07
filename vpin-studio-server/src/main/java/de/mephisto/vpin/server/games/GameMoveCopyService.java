@@ -297,8 +297,15 @@ public class GameMoveCopyService {
     gameMediaService.saveTableDetails(targetTableDetails, returningGameId, false);
     frontendService.updateTableFileUpdated(returningGameId);
 
-    //copy media and directly associated files
-    boolean mediaCopied = gameMediaService.cloneGameMedia(original, importedGame);
+    //copy media and directly associated files; without a media folder of the target the copies would end up in a
+    //folder the frontend never reads (relative to the working directory) and a move would delete the originals
+    boolean mediaCopied = false;
+    if (hasMediaFolder(targetEmulator)) {
+      mediaCopied = gameMediaService.cloneGameMedia(original, importedGame);
+    }
+    else {
+      LOG.warn("Emulator \"{}\" has no media folder, the frontend media of \"{}\" has not been copied.", targetEmulator.getName(), original.getGameDisplayName());
+    }
     File targetParent = target.getParentFile();
     FileUtils.cloneFile(original.getDirectB2SFile(), targetParent, target.getName());
     FileUtils.cloneFile(original.getPOVFile(), targetParent, target.getName());
@@ -728,6 +735,9 @@ public class GameMoveCopyService {
 
     GameEmulator sourceEmulator = games.get(0).getEmulator();
     check.setCoinDoorSettingsDiffer(sourceEmulator != null && isCoinDoorSettingsDiffer(sourceEmulator, targetEmulator));
+    if (!hasMediaFolder(targetEmulator)) {
+      check.getHints().add(new MoveCopyHint(MoveCopyHint.NO_MEDIA_FOLDER));
+    }
 
     if (!targetEmulator.isPerTableFileStructureSupported()) {
       return check;
@@ -820,6 +830,17 @@ public class GameMoveCopyService {
       check.getHints().add(new MoveCopyHint(MoveCopyHint.PINEMHI_UNSUPPORTED));
     }
     return check;
+  }
+
+  /**
+   * True if the frontend media of a table of this emulator has a place: the media folder of the emulator (PinUP
+   * Popper, PinballX, PinballY) or, in Standalone mode, the medias folder next to the table.
+   */
+  private boolean hasMediaFolder(GameEmulator emulator) {
+    if (frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
+      return true;
+    }
+    return StringUtils.isNotBlank(emulator.getMediaDirectory());
   }
 
   private static void addOnce(List<String> names, String name) {

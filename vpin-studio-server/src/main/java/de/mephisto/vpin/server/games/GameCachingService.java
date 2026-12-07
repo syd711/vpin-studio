@@ -372,9 +372,14 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     return games;
   }
 
+  /**
+   * The games of an explicitly requested emulator, also when it is disabled in the frontend: Studio lists them as
+   * disabled tables (e.g. a VPX 10.9 installation that is only started by hand). The "all emulators" lists of
+   * {@link #getGamesOfEmulators(List)} skip disabled emulators.
+   */
   private List<Game> getGamesOfEmulator(int emulatorId) {
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    if (emulator != null && emulator.isEnabled()) {
+    if (emulator != null) {
       return getOrFetchEmulatorCache(emulator, Collections.emptyMap()).getGames();
     }
     return Collections.emptyList();
