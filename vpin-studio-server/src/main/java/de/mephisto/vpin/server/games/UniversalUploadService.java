@@ -20,6 +20,7 @@ import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.backups.adapters.vpa.VpaService;
+import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.discord.DiscordService;
 import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
@@ -213,10 +214,16 @@ public class UniversalUploadService {
           File temporaryAssetArchiveFile = writeTableFilenameBasedEntry(uploadDescriptor, fileNameForAssetType);
           uploadDescriptor.getTempFiles().add(temporaryAssetArchiveFile);
           copyGameFileAsset(temporaryAssetArchiveFile, game, assetType, uploadDescriptor.getUploadType(), fileNameForAssetType);
+          if (AssetType.RES.equals(assetType)) {
+            installResFrame(uploadDescriptor, analysis, game, fileNameForAssetType);
+          }
         }
       }
       else if (uploadDescriptor.isFileAsset(assetType)) {
         copyGameFileAsset(temporaryUploadDescriptorBundleFile, game, assetType, uploadDescriptor.getUploadType(), uploadDescriptor.getOriginalUploadFileName());
+        if (AssetType.RES.equals(assetType)) {
+          installResFrame(uploadDescriptor, null, game, uploadDescriptor.getOriginalUploadFileName());
+        }
       }
     }
     catch (Exception e) {
@@ -226,6 +233,39 @@ public class UniversalUploadService {
     finally {
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), assetType, null);
     }
+  }
+
+  /**
+   * The frame of an uploaded .res file is referenced by an absolute path of the installation it comes from. If it does
+   * not exist here, it is taken from the archive (the _Frames folder of a backup) or from the frames folder of the
+   * table, and the path in the .res file is updated.
+   */
+  private void installResFrame(UploadDescriptor uploadDescriptor, @Nullable UploaderAnalysis analysis, Game game, @Nullable String resEntryName) {
+    File resFile = game.getResFile();
+    String framePath = ScreenResFrame.readFramePath(resFile);
+    if (framePath == null || new File(framePath).isFile()) {
+      return;
+    }
+    File b2sFile = game.getDirectB2SFile();
+    String sourceBaseName = StringUtils.isNotEmpty(resEntryName) ? FilenameUtils.getBaseName(resEntryName) : null;
+    if (analysis != null) {
+      String frameName = FilenameUtils.getName(framePath);
+      Optional<String> frameEntry = analysis.getFileNamesWithPath().stream()
+          .filter(entry -> FilenameUtils.getName(entry).equalsIgnoreCase(frameName))
+          .findFirst();
+      if (frameEntry.isPresent()) {
+        try {
+          File frameFile = writeTableFilenameBasedEntry(uploadDescriptor, frameEntry.get());
+          ScreenResFrame.installFrame(resFile, frameFile, frameName, sourceBaseName, b2sFile);
+          return;
+        }
+        catch (IOException e) {
+          LOG.error("Failed to install frame \"{}\" of {}: {}", frameEntry.get(), resFile.getAbsolutePath(), e.getMessage(), e);
+        }
+      }
+    }
+    File sourceB2sFile = sourceBaseName != null ? new File(b2sFile.getParentFile(), sourceBaseName + BackglassFileType.DIRECTB2S.getSuffix()) : null;
+    ScreenResFrame.relocateFrame(resFile, sourceB2sFile, b2sFile, false);
   }
 
   private boolean isImportEnabled(UploadDescriptor uploadDescriptor, @NonNull AssetType assetType) {

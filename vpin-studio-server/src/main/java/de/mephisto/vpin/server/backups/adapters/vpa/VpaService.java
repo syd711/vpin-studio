@@ -20,6 +20,7 @@ import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.directb2s.BackglassService;
+import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -40,6 +41,7 @@ import net.lingala.zip4j.ZipFile;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -162,6 +164,11 @@ public class VpaService implements InitializingBean {
     if (backupSettings.isRes() && resFile.exists()) {
       packageInfo.setRes(BackupFileInfoFactory.create(resFile));
       if (!zipFile(jobDescriptor, resFile, resFile.getName(), zipOut)) {
+        return;
+      }
+      //the frame is referenced by an absolute path, the restore puts it into the frames folder and updates the path
+      File frameFile = getResFrame(resFile);
+      if (frameFile != null && !zipFile(jobDescriptor, frameFile, ScreenResFrame.FRAMES_FOLDER + "/" + frameFile.getName(), zipOut)) {
         return;
       }
     }
@@ -401,7 +408,7 @@ public class VpaService implements InitializingBean {
       totalSizeExpected += dmdPackage.getSize();
     }
 
-    for (File file : new File[]{folderLookupService.getRomFile(game), game.getPOVFile(), game.getResFile(), game.getVBSFile(), game.getIniFile()}) {
+    for (File file : new File[]{folderLookupService.getRomFile(game), game.getPOVFile(), game.getResFile(), getResFrame(game.getResFile()), game.getVBSFile(), game.getIniFile()}) {
       if (file != null && file.isFile()) {
         totalSizeExpected += file.length();
       }
@@ -580,6 +587,16 @@ public class VpaService implements InitializingBean {
     if (!tableDetailsTmpFile.delete()) {
       LOG.warn("Failed to delete temporary B2STableSettings file {}", tableDetailsTmpFile.getName());
     }
+  }
+
+  @Nullable
+  private static File getResFrame(@NonNull File resFile) {
+    String framePath = ScreenResFrame.readFramePath(resFile);
+    if (framePath == null) {
+      return null;
+    }
+    File frameFile = new File(framePath);
+    return frameFile.isFile() ? frameFile : null;
   }
 
   private boolean zipFile(@NonNull JobDescriptor jobDescriptor, File fileToZip, String fileName, BiConsumer<File, String> zipOut) {

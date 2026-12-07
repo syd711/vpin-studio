@@ -185,6 +185,9 @@ public class TableUploadController implements Initializable, DialogController {
   private FontIcon vpsMatchIcon;
 
   @FXML
+  private Label vpsGuessedBadge;
+
+  @FXML
   private Label replaceTargetLabel;
 
   @FXML
@@ -777,6 +780,7 @@ public class TableUploadController implements Initializable, DialogController {
           uploadType = UploadType.uploadAndClone;
           uiSettings.setDefaultUploadMode(UploadType.uploadAndClone.name());
           updateSummary();
+          updateVpsMatch();
         }
         else {
           uploadCloneBox.getStyleClass().remove("sm-option-card-selected");
@@ -792,6 +796,7 @@ public class TableUploadController implements Initializable, DialogController {
           uploadType = UploadType.uploadAndReplace;
           uiSettings.setDefaultUploadMode(UploadType.uploadAndReplace.name());
           updateSummary();
+          updateVpsMatch();
         }
         else {
           uploadReplaceBox.getStyleClass().remove("sm-option-card-selected");
@@ -807,6 +812,7 @@ public class TableUploadController implements Initializable, DialogController {
           uploadType = UploadType.uploadAndImport;
           uiSettings.setDefaultUploadMode(UploadType.uploadAndImport.name());
           updateSummary();
+          updateVpsMatch();
         }
         else {
           uploadImportBox.getStyleClass().remove("sm-option-card-selected");
@@ -937,7 +943,9 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   /**
-   * Shows the VPS entry the uploaded table will most likely be matched with by the auto-fill.
+   * Shows the VPS entry the uploaded table will most likely be matched with by the auto-fill. A replaced or cloned
+   * table keeps the VPS mapping of the existing table (the server confirms it if it still fits), so that one is shown
+   * instead of a guess.
    */
   private void updateVpsMatch() {
     int lookupId = ++vpsLookupId;
@@ -945,9 +953,17 @@ public class TableUploadController implements Initializable, DialogController {
     vpsMatchLabel.getStyleClass().removeAll("sm-hint", "sm-text", "sm-version-ok");
     vpsMatchLabel.getStyleClass().add("sm-hint");
 
+    boolean existingTable = game != null && (uploadType == UploadType.uploadAndReplace || uploadType == UploadType.uploadAndClone);
+    vpsGuessedBadge.setVisible(!existingTable);
+    vpsGuessedBadge.setManaged(!existingTable);
+
     String tableName = getUploadTableName();
     if (tableName == null) {
       vpsMatchLabel.setText("–");
+      return;
+    }
+    if (existingTable) {
+      showOriginalVpsMapping(lookupId);
       return;
     }
     if (!autofillCheckbox.isSelected()) {
@@ -978,6 +994,35 @@ public class TableUploadController implements Initializable, DialogController {
           LOG.warn("VPS lookup for upload failed: {}", e.getMessage(), e);
           if (lookupId == vpsLookupId) {
             vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_none"));
+          }
+        });
+  }
+
+  private void showOriginalVpsMapping(int lookupId) {
+    String extTableId = game.getExtTableId();
+    if (StringUtils.isEmpty(extTableId)) {
+      vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_unmapped"));
+      return;
+    }
+    vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_searching"));
+    JFXFuture.supplyAsync(() -> client.getVpsService().getTableById(extTableId))
+        .thenAcceptLater(vpsTable -> {
+          if (lookupId != vpsLookupId) {
+            return;
+          }
+          if (vpsTable == null) {
+            vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_unmapped"));
+            return;
+          }
+          vpsMatchLabel.setText(vpsTable.getDisplayName());
+          vpsMatchLabel.getStyleClass().remove("sm-hint");
+          vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
+          vpsMatchLabel.setGraphic(vpsMatchIcon);
+        })
+        .onErrorLater(e -> {
+          LOG.warn("VPS lookup of the existing table failed: {}", e.getMessage(), e);
+          if (lookupId == vpsLookupId) {
+            vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_unmapped"));
           }
         });
   }

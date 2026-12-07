@@ -37,7 +37,7 @@
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
                   </graphic>
                   <tooltip>
-                     <Tooltip prefWidth="300.0" text="%components.component_summary_panel.this_will_set_the_latest_available_version_as" wrapText="true" />
+                     <Tooltip text="%components.mame.open_vpin_mame_preferences" />
                   </tooltip>
                </Button>
                 </items>

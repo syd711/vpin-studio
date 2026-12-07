@@ -22,7 +22,7 @@
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                   </graphic>
                   <tooltip>
-                     <Tooltip text="%components.dof.open_serum_installation_folder" />
+                     <Tooltip text="%components.doflinx.open_doflinx_installation_folder" />
                   </tooltip>
                </Button>
                <Button fx:id="configBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onConfigTool" styleClass="sm-button, external-component, c-text-white" text="%components.doflinx.doflinxconfig">
@@ -30,7 +30,7 @@
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
                   </graphic>
                   <tooltip>
-                     <Tooltip text="%components.dof.open_serum_installation_folder" />
+                     <Tooltip text="%components.doflinx.open_doflinxconfig" />
                   </tooltip>
                </Button>
                <Separator fx:id="folderSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
@@ -55,7 +55,7 @@
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-card-text-outline" iconSize="18" />
                   </graphic>
                   <tooltip>
-                     <Tooltip text="%components.doflinx.open_vpmalias_txt_file" />
+                     <Tooltip text="%components.doflinx.edit_doflinx_ini" />
                   </tooltip>
                </Button>
             </items>

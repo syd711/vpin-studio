@@ -22,7 +22,7 @@
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                   </graphic>
                   <tooltip>
-                     <Tooltip text="%components.dof.open_serum_installation_folder" />
+                     <Tooltip text="%components.dof.open_dof_installation_folder" />
                   </tooltip>
                </Button>
                <Separator fx:id="folderSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
@@ -37,7 +37,7 @@
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />
                   </graphic>
                   <tooltip>
-                     <Tooltip prefWidth="300.0" text="%components.component_summary_panel.this_will_set_the_latest_available_version_as" wrapText="true" />
+                     <Tooltip text="%components.dof.open_dof_preferences" />
                   </tooltip>
                </Button>
             </items>

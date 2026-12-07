@@ -33,6 +33,8 @@ import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.util.SystemUtil;
+import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
+import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -326,6 +328,13 @@ public class GameMoveCopyService {
     //memory maps, ...), which would get lost when the folder is deleted after a move
     if (perTableSource && targetSubFolder != null) {
       copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME);
+    }
+    //the .res file references its frame by an absolute path, the copy must use its own one, a move deletes the
+    //source frame together with the source .res file below
+    File targetRes = new File(targetParent, FilenameUtils.getBaseName(target.getName()) + ".res");
+    if (targetRes.exists()) {
+      ScreenResFrame.relocateFrame(targetRes, original.getDirectB2SFile(),
+          new File(targetParent, FilenameUtils.getBaseName(target.getName()) + BackglassFileType.DIRECTB2S.getSuffix()), false);
     }
     if (descriptor.isExportMediasFolder() && perTableTarget && targetSubFolder != null) {
       exportMediasFolder(original, targetSubFolder);

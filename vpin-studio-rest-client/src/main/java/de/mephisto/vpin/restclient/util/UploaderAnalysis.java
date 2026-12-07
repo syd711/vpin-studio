@@ -1223,6 +1223,11 @@ public class UploaderAnalysis {
       return false;
     }
 
+    // the backglass frames of the .res file (backups), not frontend media
+    if (fileNameWithPath.toLowerCase().startsWith("_frames/") || fileNameWithPath.toLowerCase().contains("/_frames/")) {
+      return false;
+    }
+
     if (!screen.equals(VPinScreen.Menu) && !screen.equals(VPinScreen.DMD) && fileNameWithPath.contains("DMD/")) {
       return false;
     }

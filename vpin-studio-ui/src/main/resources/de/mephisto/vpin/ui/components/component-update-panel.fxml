@@ -47,7 +47,7 @@
                                                 <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
                                              </graphic>
                                              <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%components.component_update_panel.checks_the_installation_against_the_selected_version" wrapText="true" />
+                                                <Tooltip prefWidth="300.0" text="%components.component_update_panel.checks_the_installation_against_the_latest_release" wrapText="true" />
                                              </tooltip>
                                           </Button>
                                        </children>

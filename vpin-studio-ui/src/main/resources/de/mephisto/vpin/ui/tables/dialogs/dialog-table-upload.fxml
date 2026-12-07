@@ -82,7 +82,20 @@
                         </VBox>
                         <VBox spacing="4.0" styleClass="vps-fact, vps-fact-left, vps-fact-last" GridPane.columnIndex="1">
                            <children>
-                              <Label styleClass="sm-caption" text="%tables.table_upload.fact_vps_match" />
+                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                 <children>
+                                    <Label styleClass="sm-caption" text="%tables.table_upload.fact_vps_match" />
+                                    <!-- the match of a new table is only guessed, replace/clone show the mapping of the existing table -->
+                                    <Label fx:id="vpsGuessedBadge" graphicTextGap="4.0" styleClass="sm-pill, sm-pill-info" text="%tables.table_upload.vps_match_guessed">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2i-information-outline" iconSize="12" styleClass="c-icon-info" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%tables.table_upload.vps_match_guessed_tooltip" wrapText="true" maxWidth="360.0" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </HBox>
                               <Label fx:id="vpsMatchLabel" graphicTextGap="6.0" styleClass="sm-hint" text="–">
                                  <graphic>
                                     <FontIcon fx:id="vpsMatchIcon" iconLiteral="mdi2c-check" iconSize="16" styleClass="c-icon-ok" />

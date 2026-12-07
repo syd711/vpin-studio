@@ -985,6 +985,9 @@ public class BackglassService implements InitializingBean {
     if (resFile.exists() && !tableExists && (caseOnly || !newResFile.exists())) {
       if (resFile.renameTo(newResFile)) {
         LOG.info("Renamed \"{}\" to \"{}\"", resFile, newResFile);
+        // the frame is named after the backglass and referenced by its absolute path
+        String extension = BackglassFileType.DIRECTB2S.getSuffix();
+        ScreenResFrame.relocateFrame(newResFile, new File(folder, baseName + extension), new File(folder, newBaseName + extension), true);
       }
       else {
         LOG.error("Cannot rename \"{}\" to \"{}\"", resFile, newResFile);
@@ -1372,7 +1375,7 @@ public class BackglassService implements InitializingBean {
       byte[] frame = generateFrame(screenres.getEmulatorId(), screenres.getB2SFileName(), game, screenres.getFrameType());
       File b2sFile = getB2sFile(screenres.getEmulatorId(), screenres.getB2SFileName());
       if (frame != null && b2sFile != null && b2sFile.exists()) {
-        File frameFolder = new File(b2sFile.getParent(), "_Frames");
+        File frameFolder = ScreenResFrame.getFramesFolder(b2sFile);
         if (frameFolder.exists() || frameFolder.mkdir()) {
           String name = FilenameUtils.getBaseName(screenres.getB2SFileName());
           File frameFile = new File(frameFolder, name + " " + screenres.getFrameType() + ".png");
@@ -1686,7 +1689,7 @@ public class BackglassService implements InitializingBean {
       return null;
     }
     // same folder as the generated frames, next to the backglass
-    File frameFolder = new File(b2sFile.getParentFile(), "_Frames");
+    File frameFolder = ScreenResFrame.getFramesFolder(b2sFile);
     if (frameFolder.exists() || is != null && frameFolder.mkdirs()) {
       // The _Frames folder is shared by all tables of the emulator, so the stored name must be table specific.
       // Otherwise uploading a frame with the same original filename for another table overwrites this one.

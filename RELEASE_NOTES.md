@@ -1,3 +1,23 @@
+## Release Notes 6.0.2
+
+- **Table Upload**: The VPS match of a new table is marked as guessed (it can be adjusted after the upload); when
+  replacing or cloning a table, the dialog shows the VPS mapping of the existing table instead.
+- **Backglass Frames**: The frame of a table's `.res` file (`_Frames` folder) is now moved, copied, cloned, renamed,
+  deleted, backed up and restored together with the table.
+- **Standalone Mode Media**: Table media is now supported in Standalone mode (thanks to @bca3244, #1134). It follows
+  the "zero install" layout of VPX 10.8.1/10.9: all media of a table lives in the `medias` folder next to the table file,
+  named `(Type) <table folder name>.ext`, e.g. `medias/(Playfield) Medieval Madness (Williams 1997).mp4`.
+  - **Screens**: Playfield, Backglass, DMD (`ScoreView`, `DMD` is read too), FullDMD, Topper, Other, Wheel, GameHelp,
+    GameInfo, Loading, Audio and AudioLaunch. There is no emulator or playlist media.
+  - **Media Uploads and Highscore Cards** are written into the `medias` folder with the matching type name.
+  - **Clone Table**: The media is copied and renamed for the folder of the clone.
+  - **Move/Copy Table**: When the target table folder has a different name, the media is renamed for it.
+  - **Deleting** a table or all of its media keeps the media that another table in the same folder still uses.
+  - **Recorder**: Uses the screens from `screenres.txt` and always records in emulator mode.
+
+
+---
+
 ## Release Notes 6.0.1
 
 - **Windows Snap**: The VPin Studio window now works with the native Windows window management: dragging the title bar

@@ -33,6 +33,7 @@ import de.mephisto.vpin.server.assets.Asset;
 import de.mephisto.vpin.server.assets.AssetRepository;
 import de.mephisto.vpin.server.assets.AssetService;
 import de.mephisto.vpin.server.directb2s.BackglassService;
+import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -331,8 +332,12 @@ public class GameMediaService extends MediaService {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getPOVFile(), name);
           }
 
-          if (game.getResFile().exists()) {
-            de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getResFile(), name);
+          if (game.getResFile().exists() && de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getResFile(), name)
+              && backglassFiles != null && backglassFiles.length > 0) {
+            // the frame is named after the renamed backglass and referenced by its absolute path
+            String b2sSuffix = de.mephisto.vpin.restclient.directb2s.BackglassFileType.DIRECTB2S.getSuffix();
+            ScreenResFrame.relocateFrame(new File(tableFolder, name + ".res"),
+                new File(tableFolder, existingName + b2sSuffix), new File(tableFolder, name + b2sSuffix), true);
           }
 
           if (game.getIniFile().exists()) {
@@ -773,6 +778,13 @@ public class GameMediaService extends MediaService {
       FileUtils.cloneFile(original.getPOVFile(), targetSubFolder, target.getName());
       FileUtils.cloneFile(original.getIniFile(), targetSubFolder, target.getName());
       FileUtils.cloneFile(original.getResFile(), targetSubFolder, target.getName());
+      // the clone gets its own frame, named after its backglass
+      File cloneFolder = targetSubFolder != null ? targetSubFolder : original.getResFile().getParentFile();
+      File cloneRes = new File(cloneFolder, FilenameUtils.getBaseName(target.getName()) + ".res");
+      if (original.getResFile().exists() && cloneRes.exists()) {
+        ScreenResFrame.relocateFrame(cloneRes, original.getDirectB2SFile(), new File(cloneFolder, FilenameUtils.getBaseName(target.getName())
+            + de.mephisto.vpin.restclient.directb2s.BackglassFileType.DIRECTB2S.getSuffix()), false);
+      }
       cloneVRIniFile(original, target);
 
       if (uploadDescriptor.isAutoFill()) {
@@ -1193,7 +1205,16 @@ public class GameMediaService extends MediaService {
     }
 
     if (descriptor.isDeleteRes()) {
-      success &= step(game, "res file", () -> deleteFileUnlessShared(game, otherGames, "res file", Game::getResFile));
+      success &= step(game, "res file", () -> {
+        // the frame of the .res file goes with it, unless another .res file uses it too
+        File frame = game.getResFile().exists() && !isShared(game, otherGames, "res file", Game::getResFile) ?
+            ScreenResFrame.getFrameToDelete(game.getResFile()) : null;
+        boolean deleted = deleteFileUnlessShared(game, otherGames, "res file", Game::getResFile);
+        if (deleted && !game.getResFile().exists()) {
+          ScreenResFrame.deleteFrame(frame);
+        }
+        return deleted;
+      });
     }
 
     if (descriptor.isDeleteVbs()) {
