@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -158,7 +159,7 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
    * for a table directly in the tables folder
    */
   @NonNull
-  static String getMediaName(@NonNull Game game) {
+  public static String getMediaName(@NonNull Game game) {
     File gameFolder = game.getGameFolder();
     GameEmulator emulator = game.getEmulator();
     File tablesFolder = emulator != null ? emulator.getGamesFolder() : null;
@@ -166,6 +167,22 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
       return game.getGameName();
     }
     return gameFolder.getName();
+  }
+
+  /**
+   * Renames a file of the medias folder for another table name: {@code (Type) <oldName>[index].ext} becomes
+   * {@code (Type) <newName>[index].ext}, type, index and extension are kept.
+   *
+   * @return the new file name or null if the file is no media of {@code oldName}
+   */
+  @Nullable
+  public static String renameMediaFileName(@NonNull String fileName, @NonNull String oldName, @NonNull String newName) {
+    Matcher matcher = Pattern.compile("(\\([^)]+\\) )" + Pattern.quote(oldName) + "(\\d{2,})?(\\.[a-zA-Z0-9]+)",
+        Pattern.CASE_INSENSITIVE).matcher(fileName);
+    if (!matcher.matches()) {
+      return null;
+    }
+    return matcher.group(1) + newName + (matcher.group(2) != null ? matcher.group(2) : "") + matcher.group(3);
   }
 
   /**

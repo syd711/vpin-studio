@@ -818,6 +818,8 @@ public class GameMediaService extends MediaService {
    */
   public boolean cloneGameMedia(Game original, Game clone) {
     boolean separateCopies = true;
+    // the media of the medias folder is named after the table folder, which differs for the clone
+    boolean standalone = frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy;
     FrontendMedia originalMedia = frontendService.getGameMedia(original);
     for (VPinScreen screen : VPinScreen.values()) {
       Set<File> usedTargets = new HashSet<>();
@@ -829,7 +831,9 @@ public class GameMediaService extends MediaService {
         try {
           String suffix = FilenameUtils.getExtension(mediaFile.getName());
           File cloneMediaFolder = frontendService.getMediaFolder(clone, screen, suffix, true);
-          File cloneTarget = resolveCloneMediaFile(cloneMediaFolder, mediaFile, original.getGameName(), clone.getGameName(), usedTargets);
+          File cloneTarget = standalone
+              ? resolveStandaloneCloneMediaFile(cloneMediaFolder, mediaFile, original, clone)
+              : resolveCloneMediaFile(cloneMediaFolder, mediaFile, original.getGameName(), clone.getGameName(), usedTargets);
           usedTargets.add(cloneTarget.getAbsoluteFile());
 
           if (mediaFile.getAbsoluteFile().equals(cloneTarget.getAbsoluteFile())) {
@@ -873,6 +877,16 @@ public class GameMediaService extends MediaService {
       index++;
     }
     return target;
+  }
+
+  /**
+   * Standalone mode: {@code (Type) <original folder>[index].ext} becomes {@code (Type) <clone folder>[index].ext} in
+   * the medias folder of the clone, so that the clone finds its media. Other files keep their name.
+   */
+  private File resolveStandaloneCloneMediaFile(File cloneMediaFolder, File mediaFile, Game original, Game clone) {
+    String renamed = StandaloneMediaAccessStrategy.renameMediaFileName(mediaFile.getName(),
+        StandaloneMediaAccessStrategy.getMediaName(original), StandaloneMediaAccessStrategy.getMediaName(clone));
+    return new File(cloneMediaFolder, renamed != null ? renamed : mediaFile.getName());
   }
 
   public void renameGameMedia(Game game, String oldBaseName, String newBaseName) {
@@ -1422,15 +1436,44 @@ public class GameMediaService extends MediaService {
     return success;
   }
 
-  private boolean deleteScreenAssets(@NonNull Game game) {
-    //only delete the assets, if there is no other game using the same media, e.g. with the same "Game Name".
+  /**
+   * Deletes all media of the game, unless another game uses the same media files, see
+   * {@link MediaAccessStrategy#isSharingMedia(Game, Game)}. Single files can still be deleted.
+   */
+  @Override
+  public boolean deleteMedia(int gameId) {
+    Game game = frontendService.getOriginalGame(gameId);
+    if (game == null) {
+      return false;
+    }
+    if (isSharingMedia(game)) {
+      return false;
+    }
+    return super.deleteMedia(gameId);
+  }
+
+  /**
+   * @return true if another game uses the same media, e.g. with the same "Game Name" or the same medias folder
+   */
+  private boolean isSharingMedia(@NonNull Game game) {
     MediaAccessStrategy mediaStrategy = frontendService.getFrontendConnector().getMediaAccessStrategy();
-    List<Game> duplicateGameNameTables = this.frontendService.getGamesByEmulator(game.getEmulatorId())
+    if (mediaStrategy == null) {
+      return false;
+    }
+    long sharingTables = this.frontendService.getGamesByEmulator(game.getEmulatorId())
         .stream().filter(g -> g.getId() != game.getId())
         .filter(t -> mediaStrategy.isSharingMedia(game, t))
-        .toList();
-    if (!duplicateGameNameTables.isEmpty()) {
-      LOG.info("Deletion of assets has been skipped, because {} tables share the media of \"{}\"", duplicateGameNameTables.size(), game.getGameDisplayName());
+        .count();
+    if (sharingTables > 0) {
+      LOG.info("Deletion of assets has been skipped, because {} tables share the media of \"{}\"", sharingTables, game.getGameDisplayName());
+      return true;
+    }
+    return false;
+  }
+
+  private boolean deleteScreenAssets(@NonNull Game game) {
+    //only delete the assets, if there is no other game using the same media
+    if (isSharingMedia(game)) {
       return true;
     }
 

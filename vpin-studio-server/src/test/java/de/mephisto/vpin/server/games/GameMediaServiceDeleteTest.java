@@ -18,7 +18,9 @@ import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.DefaultPictureService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.frontend.FrontendConnector;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.junit.jupiter.api.BeforeEach;
@@ -139,6 +141,12 @@ public class GameMediaServiceDeleteTest {
     when(backglassService.deleteB2STableSettings(any())).thenReturn(true);
     when(vPinMameRomAliasService.deleteAlias(any(), any())).thenReturn(true);
     when(frontendService.deleteGame(anyInt())).thenReturn(true);
+    // media is shared by the game name, as for the frontends
+    MediaAccessStrategy mediaAccessStrategy = mock(MediaAccessStrategy.class);
+    when(mediaAccessStrategy.isSharingMedia(any(), any())).thenCallRealMethod();
+    FrontendConnector frontendConnector = mock(FrontendConnector.class);
+    when(frontendConnector.getMediaAccessStrategy()).thenReturn(mediaAccessStrategy);
+    when(frontendService.getFrontendConnector()).thenReturn(frontendConnector);
 
     emulator = new GameEmulator();
     emulator.setId(1);

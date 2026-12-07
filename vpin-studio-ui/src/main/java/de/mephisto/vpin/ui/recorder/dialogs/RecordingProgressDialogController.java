@@ -42,6 +42,7 @@ import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.client;
+import static de.mephisto.vpin.ui.Studio.Features;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class RecordingProgressDialogController implements Initializable, DialogController, JobUpdatesListener {
@@ -423,6 +424,13 @@ public class RecordingProgressDialogController implements Initializable, DialogC
         saveSettings();
       }
     });
+
+    if (Features.IS_STANDALONE) {
+      // there is no frontend to launch the tables with, the server always records in emulator mode
+      frontendRecordingPanel.setVisible(false);
+      frontendRecordingPanel.setManaged(false);
+      emulatorRecordingRadio.setSelected(true);
+    }
 
     disableNvidiaDetectionCheckbox.setSelected(!settings.isNvencEnabled());
     disableNvidiaDetectionCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {

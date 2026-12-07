@@ -86,8 +86,12 @@ public class GameMediaServiceClient extends VPinStudioClientService {
     return getRestClient().delete(API + getSegment(playlistMode) + "/media/" + objectId + "/" + screen + "/" + name);
   }
 
+  /**
+   * @return false if nothing was deleted, e.g. because another table uses the same media
+   */
   public boolean deleteMedia(int objectId, boolean playlistMode) {
-    return getRestClient().delete(API + getSegment(playlistMode) + "/media/" + objectId);
+    Boolean result = getRestClient().exchange(API + getSegment(playlistMode) + "/media/" + objectId, HttpMethod.DELETE, null, Boolean.class);
+    return result != null && result;
   }
 
   public boolean setDefaultMedia(int objectId, boolean playlistMode, VPinScreen screen, String name) {

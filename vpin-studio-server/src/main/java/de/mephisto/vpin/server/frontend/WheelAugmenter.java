@@ -37,14 +37,8 @@ public class WheelAugmenter {
 
     thumbsFolder = new File(wheelIcon.getParentFile(), "pthumbs");
     vsThumbsFolder = new File(wheelIcon.getParentFile(), "vsthumbs");
-
-    if (!thumbsFolder.exists()) {
-      thumbsFolder.mkdirs();
-    }
-
-    if (!vsThumbsFolder.exists()) {
-      vsThumbsFolder.mkdirs();
-    }
+    // the folders are only created when a wheel icon is augmented: in Standalone mode the wheel icon lives in the
+    // medias folder of the table, which should not get empty folders for every lookup or deletion
 
     this.wheelIconThumbnail = new File(thumbsFolder, FilenameUtils.getBaseName(wheelIcon.getName()) + "_thumb.png");
     this.wheelIconThumbnailSm = new File(thumbsFolder, FilenameUtils.getBaseName(wheelIcon.getName()) + "_thumb_sm.png");
@@ -146,6 +140,11 @@ public class WheelAugmenter {
     boolean b3 = deAugment(backupWheelIconThumbnailSm, wheelIconThumbnailSm);
     if (b1 || b2 || b3) {
       resetThumbs();
+      // no empty backup folder left behind, e.g. in the medias folder of a Standalone table
+      String[] remaining = vsThumbsFolder.list();
+      if (remaining != null && remaining.length == 0 && vsThumbsFolder.delete()) {
+        LOG.info("Deleted empty wheel backup folder {}", vsThumbsFolder.getAbsolutePath());
+      }
     }
   }
 

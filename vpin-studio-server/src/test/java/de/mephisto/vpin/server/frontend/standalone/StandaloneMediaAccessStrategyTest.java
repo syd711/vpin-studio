@@ -142,6 +142,21 @@ public class StandaloneMediaAccessStrategyTest {
   }
 
   @Test
+  void renameMediaFileName_keepsTypeIndexAndExtension() {
+    assertThat(StandaloneMediaAccessStrategy.renameMediaFileName("(Playfield) " + TABLE + ".mp4", TABLE, "MM Clone"))
+        .isEqualTo("(Playfield) MM Clone.mp4");
+    assertThat(StandaloneMediaAccessStrategy.renameMediaFileName("(wheel) " + TABLE.toLowerCase() + "01.PNG", TABLE, "MM Clone"))
+        .isEqualTo("(wheel) MM Clone01.PNG");
+  }
+
+  @Test
+  void renameMediaFileName_otherFiles_areNotRenamed() {
+    assertThat(StandaloneMediaAccessStrategy.renameMediaFileName("(Playfield) Another Table.mp4", TABLE, "MM Clone")).isNull();
+    assertThat(StandaloneMediaAccessStrategy.renameMediaFileName("(Playfield) " + TABLE + "2.mp4", TABLE, "MM Clone")).isNull();
+    assertThat(StandaloneMediaAccessStrategy.renameMediaFileName("readme.txt", TABLE, "MM Clone")).isNull();
+  }
+
+  @Test
   void getScreenMediaFiles_tablesInTablesFolder_doNotMatchLongerNames() throws IOException {
     Game foo = game(new File(tablesFolder, "Foo.vpx"), "Foo");
     File fooMedia = new File(tablesFolder, "medias/(Playfield) Foo.mp4");

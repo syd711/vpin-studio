@@ -83,6 +83,10 @@ public class VPinScreenService implements InitializingBean {
   }
 
   public FrontendPlayerDisplay getRecordingScreenDisplay(VPinScreen screen) {
+    if (FrontendType.Standalone.equals(systemService.getFrontendType())) {
+      // no frontend displays in Standalone mode: playfield, backglass and full DMD from the screenres.txt of B2S
+      return firstDefined(screen, getScreenResDisplays());
+    }
     return firstDefined(screen, Collections.emptyList(), getFrontendDisplays(false));
   }
 

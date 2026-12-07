@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameStatus;
@@ -114,7 +115,9 @@ public class RecorderService {
     RecorderSettings settings = preferencesService.getJsonPreference(PreferenceNames.RECORDER_SETTINGS, RecorderSettings.class);
 
     Job job = null;
-    if (settings.getRecordingMode() == null || settings.getRecordingMode().equals(RecordingMode.emulator)) {
+    // Standalone mode has no frontend to launch the tables with
+    boolean standalone = FrontendType.Standalone.equals(systemService.getFrontendType());
+    if (standalone || settings.getRecordingMode() == null || settings.getRecordingMode().equals(RecordingMode.emulator)) {
       job = new EmulatorRecorderJob(this, settings, recordingData, getRecordingScreens());
     }
     else {

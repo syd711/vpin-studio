@@ -25,6 +25,7 @@ import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.puppack.PupPack;
 import de.mephisto.vpin.server.puppack.PupPacksService;
@@ -873,6 +874,10 @@ public class GameMoveCopyService {
           if (name.equalsIgnoreCase("cache") || (skipPinMAME && name.equalsIgnoreCase(FolderLookupService.PINMAME_FOLDER))) {
             continue;
           }
+          if (name.equalsIgnoreCase(MEDIAS_FOLDER) && !sourceFolder.getName().equals(targetFolder.getName())) {
+            count += copyMediasFolder(entry, new File(targetFolder, name), sourceFolder.getName(), targetFolder.getName());
+            continue;
+          }
           count += copyFolderWithoutOverwrite(entry, new File(targetFolder, name));
           continue;
         }
@@ -897,6 +902,34 @@ public class GameMoveCopyService {
     if (count > 0) {
       LOG.info("Copied {} remaining file(s) of table folder \"{}\" to \"{}\"", count, sourceFolder.getAbsolutePath(), targetFolder.getAbsolutePath());
     }
+  }
+
+  /**
+   * Copies the medias folder of a table into a table folder with another name: the media is named after the table
+   * folder ({@code (Type) <folder name>.ext}), so these files are renamed for the new folder, otherwise neither VPX
+   * nor Standalone mode would find them. Other files keep their name, existing files are not overwritten (the media
+   * may already have been cloned, see {@link GameMediaService#cloneGameMedia(Game, Game)}).
+   */
+  static int copyMediasFolder(File source, File target, String oldName, String newName) throws IOException {
+    int count = 0;
+    File[] files = source.listFiles();
+    if (files == null) {
+      return 0;
+    }
+    for (File file : files) {
+      if (file.isDirectory()) {
+        // e.g. thumbnails of the wheel icons, they are re-created
+        continue;
+      }
+      String renamed = StandaloneMediaAccessStrategy.renameMediaFileName(file.getName(), oldName, newName);
+      File targetFile = new File(target, renamed != null ? renamed : file.getName());
+      if (!targetFile.exists()) {
+        target.mkdirs();
+        java.nio.file.Files.copy(file.toPath(), targetFile.toPath());
+        count++;
+      }
+    }
+    return count;
   }
 
   private int copyFolderWithoutOverwrite(File source, File target) throws IOException {

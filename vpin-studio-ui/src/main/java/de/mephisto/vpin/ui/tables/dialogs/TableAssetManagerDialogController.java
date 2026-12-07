@@ -354,12 +354,16 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
     String msg = Messages.get("dialog.delete_all_media_of", getGameOrPlaylistName());
     Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.delete_all_assets"), msg);
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      JFXFuture.runAsync(() -> {
+      JFXFuture.supplyAsync(() -> {
         int objectId = isPlaylistMode() ? playlist.getId() : game.getId();
-        client.getGameMediaService().deleteMedia(objectId, isPlaylistMode());
-      }).thenLater(() -> {
+        return client.getGameMediaService().deleteMedia(objectId, isPlaylistMode());
+      }).thenAcceptLater(deleted -> {
         if (isGameMode()) {
           EventManager.getInstance().notifyTableChange(game.getId(), null);
+          if (!deleted) {
+            // the server keeps media that another table uses too
+            WidgetFactory.showInformation(stage, Messages.get("dialog.delete_all_assets"), Messages.get("dialog.delete_all_media_shared"));
+          }
         }
         refreshTableMediaView();
       });
