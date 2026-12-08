@@ -1,31 +1,19 @@
 ## Release Notes 6.0.2
 
 - **Table Upload**: The VPS match of a new table is marked as guessed; replace/clone shows the mapping of the existing table.
-- **Backglass Frames**: The `.res` frame (`_Frames` folder) is moved, copied, cloned, renamed, deleted, backed up and
-  restored together with the table.
-- **Standalone Mode Media**: Table media support for Standalone mode (thanks to @bca3244, #1134), following the VPX
-  10.8.1/10.9 "zero install" layout: `medias/(Playfield) <table folder name>.mp4` next to the table file. Uploads,
-  highscore cards, clone, move/copy, delete and the recorder support it.
-- **Disabled Emulators**: Emulators disabled in the frontend and their tables are now listed (marked as disabled), e.g.
-  to manage a VPX 10.9 installation that is only started by hand. Their highscores are tracked too.
-- **Move/Copy Table**: Fixed media handling when the target emulator has no media folder set in the frontend.
-- **ALT Color Validation**: Fixed missing Serum `.cROMc` files reported for tables with a ROM alias.
-- **AI Assistants (MCP)**: Fixed Future Pinball tables (and tables of other non-VPX emulators) missing from the table
-  tools: `list_emulators` reported 0 tables and `search_tables` did not find them.
-- **Media Recorder**: The screen previews are paused while a recording is running and show a "Preview paused while
-  recording" hint instead of the last (outdated) frame. Fixed several preview refresh threads running at the same time.
-- **Frontend Restart**: Restarting the frontend from the toolbar no longer freezes VPin Studio for several seconds.
-- **Challenges**: VPin Mania challenges and WOVP challenges are synchronized every 60 minutes (before every 5 and 15
-  minutes), and unchanged challenges are no longer saved again by every sync. Use the **Reload** button of the
-  challenge views for an immediate sync.
-- **Logging**: VPin Mania account and cabinet ids and the challenge sync traffic are no longer written to the logs. The
-  ffmpeg output of the recorder is only logged for failed recordings.
-- **Highscore Cards in Standalone Mode**: The "Highscore Cards" preferences are available in Standalone mode, so the
-  target screen of the cards can be selected (the cards could not be saved without it).
-- **VPX 10.8.1/10.9 Uploads**: A table uploaded into its own folder of a VPX 10.8.1+ emulator gets the per table
-  `pinmame` folder, so its ROM, NVRAM and later uploads are placed next to the table instead of the shared VPinMAME folders.
-- **DOF Tester**: The test duration is set per toy and remembered for every toy type. The default is 200 ms, shakers
-  and beacons start with 2000 ms because they need longer to spin up.
+- **Backglass Frames**: The `.res` frame (`_Frames` folder) is handled together with the table (move, copy, clone, rename, delete, backup).
+- **Standalone Mode Media**: Table media support for the VPX "zero install" layout (`medias/` next to the table, thanks to @bca3244, #1134).
+- **Highscore Cards in Standalone Mode**: The "Highscore Cards" preferences are now available, so the cards can be saved.
+- **Disabled Emulators**: Emulators disabled in the frontend and their tables are listed (marked as disabled), highscores are tracked too.
+- **VPX 10.8.1/10.9 Uploads**: Tables uploaded into their own folder get a per table `pinmame` folder for ROM and NVRAM.
+- **VPX Crash Report**: If VPX crashes after a launch from Studio, an alert shows the reason, the crashed module and the `crash.txt` location.
+- **Achievements Live Tracking**: A score-server plugin that does not match the installed VPX version (e.g. after a 10.9 update) is uninstalled automatically, it crashed VPX on every table start.
+- **Media Recorder**: Screen previews are paused while recording.
+- **DOF Tester**: The test duration is set per toy and remembered per toy type (shakers and beacons default to 2000 ms).
+- **Challenges**: VPin Mania and WOVP challenges sync hourly; use **Reload** for an immediate sync.
+- **Logging**: VPin Mania ids and challenge sync traffic are no longer logged, recorder output only for failed recordings.
+- **Fixes**: Move/copy media when the target emulator has no media folder, Serum `.cROMc` validation for ROM aliases,
+  Future Pinball and other non-VPX tables missing in the MCP table tools, VPin Studio freezing on frontend restart.
 
 ---
 

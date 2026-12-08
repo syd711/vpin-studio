@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.games.EmulatorCrash;
 import de.mephisto.vpin.restclient.games.GameStatus;
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
 import de.mephisto.vpin.server.alx.AlxService;
@@ -36,6 +37,13 @@ public class GameStatusService implements TableStatusChangeListener, FrontendSta
 
   public GameStatus getStatus() {
     return status;
+  }
+
+  /**
+   * Stores the crash of the emulator launched from the Studio, null clears it on a new launch.
+   */
+  public void setCrash(EmulatorCrash crash) {
+    status.setCrash(crash);
   }
 
   public GameStatus startPause() {

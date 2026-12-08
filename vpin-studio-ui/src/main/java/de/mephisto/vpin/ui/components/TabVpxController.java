@@ -24,7 +24,6 @@ import org.slf4j.LoggerFactory;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.ui.Studio.client;
@@ -44,6 +43,9 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
 
   @FXML
   private ComboBox<VpxTarget> emulatorCombo;
+
+  /** true while the targets are replaced: the skinned ComboBox sets its value to null and back then */
+  private boolean updatingTargets;
 
   /**
    * An installation target of the VPX updates: a VPX emulator or the component folder if no emulator uses it.
@@ -100,7 +102,11 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     emulatorSeparator.visibleProperty().bind(emulatorCombo.visibleProperty());
     emulatorCombo.setVisible(false);
 
-    emulatorCombo.valueProperty().addListener((obs, oldValue, newValue) -> applyTarget(newValue));
+    emulatorCombo.valueProperty().addListener((obs, oldValue, newValue) -> {
+      if (!updatingTargets) {
+        applyTarget(newValue);
+      }
+    });
   }
 
   @Override
@@ -139,14 +145,18 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
           .orElse(targets.isEmpty() ? null : targets.getFirst());
     }
 
-    emulatorCombo.setItems(FXCollections.observableList(targets));
-    emulatorCombo.setVisible(targets.size() > 1);
-    if (Objects.equals(emulatorCombo.getValue(), newSelection)) {
-      applyTarget(newSelection);
-    }
-    else {
+    // a temporary null value would reset the target folder and clear the log of the installation that
+    // triggered this refresh, so the target is applied once the items and the selection are set
+    updatingTargets = true;
+    try {
+      emulatorCombo.setItems(FXCollections.observableList(targets));
       emulatorCombo.setValue(newSelection);
     }
+    finally {
+      updatingTargets = false;
+    }
+    emulatorCombo.setVisible(targets.size() > 1);
+    applyTarget(newSelection);
   }
 
   private void applyTarget(@Nullable VpxTarget target) {

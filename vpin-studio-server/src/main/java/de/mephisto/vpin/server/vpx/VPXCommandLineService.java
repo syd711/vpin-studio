@@ -1,6 +1,8 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.frontend.TableDetails;
+import de.mephisto.vpin.restclient.games.EmulatorCrash;
+import de.mephisto.vpin.server.games.GameStatusService;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
@@ -86,7 +88,22 @@ public class VPXCommandLineService implements ApplicationContextAware {
       // The exe must be an absolute path because ProcessBuilder does not search the working directory.
       SystemCommandExecutor executor = new SystemCommandExecutor(strings, false);
       executor.setDir(vpxExe.getParentFile());
-      executor.executeCommandAsync();
+
+      GameStatusService gameStatusService = applicationContext.getBean(GameStatusService.class);
+      gameStatusService.setCrash(null);
+      long launchedAt = System.currentTimeMillis();
+      Thread launchThread = new Thread(() -> {
+        try {
+          int exitCode = executor.executeCommand();
+          checkForCrash(game, vpxExe, launchedAt, exitCode, gameStatusService);
+        }
+        catch (Exception e) {
+          LOG.error("Failed to execute VPX command {}: {}", String.join(" ", strings), e.getMessage(), e);
+        }
+      });
+      launchThread.setName("VPX Process [" + game.getGameDisplayName() + "]");
+      launchThread.setDaemon(true);
+      launchThread.start();
 
       StringBuilder standardErrorFromCommand = executor.getStandardErrorFromCommand();
       if (standardErrorFromCommand != null && !StringUtils.isEmpty(standardErrorFromCommand.toString())) {
@@ -99,6 +116,26 @@ public class VPXCommandLineService implements ApplicationContextAware {
       LOG.error("Error executing VPX command: {}", e.getMessage(), e);
     }
     return false;
+  }
+
+  /**
+   * Called when the launched VPX process is gone: a crash report written since the launch or an NTSTATUS exit
+   * code is stored in the game status, where the Studio picks it up.
+   */
+  private void checkForCrash(@NonNull Game game, @NonNull File vpxExe, long launchedAt, int exitCode, @NonNull GameStatusService gameStatusService) {
+    EmulatorCrash crash = VPXCrashReport.read(vpxExe, launchedAt);
+    if (crash == null && !VPXCrashReport.isCrashExitCode(exitCode)) {
+      LOG.info("VPX exited for \"{}\" (exit code {}).", game.getGameDisplayName(), exitCode);
+      return;
+    }
+    if (crash == null) {
+      crash = new EmulatorCrash();
+    }
+    crash.setGameId(game.getId());
+    crash.setGameName(game.getGameDisplayName());
+    crash.setExitCode(exitCode);
+    LOG.error("VPX crashed for \"{}\": exit code 0x{}, {}", game.getGameDisplayName(), Integer.toHexString(exitCode).toUpperCase(), crash);
+    gameStatusService.setCrash(crash);
   }
 
   public File export(@NonNull Game game, @NonNull String commandParam, @NonNull String fileSuffix) {

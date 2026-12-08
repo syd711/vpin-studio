@@ -1,0 +1,42 @@
+Crash report VPX - v10.9.0 Beta (Rev. 7267 (6a54969e2), windows BGFX 64bits)
+============
+Process: VPinballX_BGFX64.exe
+Reason: 0xC0000005 - EXCEPTION_ACCESS_VIOLATION at 0033:0000000140132666
+Attempt to read from 0x1001F230
+Thread ID: 0x88C4 [35012]
+
+Call stack
+==========
+0000000140132666 VPinballX_BGFX64.exe MsgPI::MsgPluginManager::SendMsg + 0x16 MsgPluginManager.cpp(209+0012 byte(s)) (0x0CA46950 0x0015F590 0x0000001F 0x7ffb649ee9e6)
+00007FFB5C6F2B2A plugin-score-server64.dll ScoreServerPluginLoad + 0x5A (0x00000000 0x00530000 0x0000001F 0x0c7523d0)
+0000000140134F68 VPinballX_BGFX64.exe MsgPI::MsgPlugin::Load + 0x458 MsgPluginManager.cpp(552) (0x023D0001 0x02A4ACF8 0x023D0001 0x78787878)
+0000000140236799 VPinballX_BGFX64.exe Player::Player + 0xE89 player.cpp(235) (0x02A4A840 0x00000029 0x00000000 0x00000001)
+00000001401D4A94 VPinballX_BGFX64.exe RunPlayerSessions + 0x154 AppCommands.cpp(111+0049 byte(s)) (0x023A2F00 0x00000000 0x0015FC60 0x02a4a840)
+00000001401D5BF3 VPinballX_BGFX64.exe PlayTableCommand::Execute + 0x33 AppCommands.cpp(217+0047 byte(s)) (0x00000000 0x00220002 0x00000000 0x0015fcc0)
+0000000140234A45 VPinballX_BGFX64.exe WinMain + 0x265 main.cpp(255+0544 byte(s)) (0x0000000A 0x140B6A0F9 0x00000000 0x00000000)
+0000000140B6A079 VPinballX_BGFX64.exe __scrt_common_main_seh + 0x109 exe_common.inl(288+0033 byte(s)) (0x00000000 0x00000000 0x00000000 0x00000000)
+00007FFB9534DDA7 KERNEL32.DLL BaseThreadInitThunk + 0x17 (0x00000000 0x00000000 0x4F0FFFFFB30 0x4d0fffffb30)
+00007FFB96359C5C ntdll.dll RtlUserThreadStart + 0x2C (0x00000000 0x00000000 0x00000000 0x00000000)
+
+Environment
+===========
+Date/time: 8/12/2026, 17:10:08:239
+Number of CPUs: 16
+Processor type: 8664
+System: Windows 11 (10.0 26300)
+
+Memory status
+=============
+Total Reserved: 103888K (101M) bytes
+Total Commited: 399824K (390M) bytes
+Total Free: 3690528K (3604M) bytes
+Largest Free: 3080608K (3008M) bytes
+
+Registers
+=========
+RAX=02A4ABE0 RBX=00000000 RCX=08D393E0 RDX=40132650
+RSI=00000000 RDI=00000000 RBP=00000000 RSP=0015FF90 RIP=96359C5C
+FLG=00010216 CS=0033 DS=002B SS=002B ES=002B FS=0053 GS=002B
+
+
+Mini dump saved successfully.

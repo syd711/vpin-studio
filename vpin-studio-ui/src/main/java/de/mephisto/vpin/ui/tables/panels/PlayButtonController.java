@@ -9,9 +9,12 @@ import de.mephisto.vpin.restclient.emulators.LaunchConfiguration;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
+import de.mephisto.vpin.restclient.games.EmulatorCrash;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.GameStatus;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.util.FrontendUtil;
+import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
@@ -38,6 +41,13 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class PlayButtonController implements Initializable, ChangeListener<LaunchConfiguration> {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  private static final long CRASH_WATCH_INTERVAL_MS = 3000;
+  private static final long CRASH_WATCH_MAX_MS = 12 * 60 * 60 * 1000L;
+  /**
+   * Only the watcher of the last launch keeps running.
+   */
+  private static volatile long launchCounter = 0;
 
   @FXML
   private ComboBox<LaunchConfiguration> launchCombo;
@@ -201,7 +211,60 @@ public class PlayButtonController implements Initializable, ChangeListener<Launc
     String error = client.getGameService().playGame(game.getId(), altExe, option);
     if (error != null) {
       WidgetFactory.showAlert(stage, Messages.get("msg.failed_to_launch_table", game.getGameDisplayName()), error);
+      return;
     }
+    watchForCrash(game);
+  }
+
+  /**
+   * Polls the game status while the launched game is running and shows the emulator crash the server detected.
+   * There is no push channel from the server, the status is cheap to read.
+   */
+  private static void watchForCrash(GameRepresentation game) {
+    long launch = ++launchCounter;
+    Thread watcher = new Thread(() -> {
+      long end = System.currentTimeMillis() + CRASH_WATCH_MAX_MS;
+      while (launch == launchCounter && System.currentTimeMillis() < end) {
+        try {
+          Thread.sleep(CRASH_WATCH_INTERVAL_MS);
+          GameStatus status = client.getGameStatusService().getStatus();
+          EmulatorCrash crash = status != null ? status.getCrash() : null;
+          if (crash != null && crash.getGameId() == game.getId()) {
+            Platform.runLater(() -> showCrash(game, crash));
+            return;
+          }
+          //the crash is stored before the game exit resets the status, so an exit without crash ends the watch
+          if (status == null || status.getGameId() != game.getId()) {
+            return;
+          }
+        }
+        catch (InterruptedException e) {
+          return;
+        }
+        catch (Exception e) {
+          LOG.warn("Failed to read the game status of \"{}\": {}", game.getGameDisplayName(), e.getMessage());
+        }
+      }
+    }, "Emulator Crash Watcher [" + game.getGameDisplayName() + "]");
+    watcher.setDaemon(true);
+    watcher.start();
+  }
+
+  private static void showCrash(GameRepresentation game, EmulatorCrash crash) {
+    List<String> details = new ArrayList<>();
+    if (!StringUtils.isEmpty(crash.getReason())) {
+      details.add(crash.getReason());
+    }
+    else if (crash.getExitCode() != null) {
+      details.add(Messages.get("msg.emulator_crash_exit_code", "0x" + Integer.toHexString(crash.getExitCode()).toUpperCase()));
+    }
+    if (!StringUtils.isEmpty(crash.getModule())) {
+      String location = StringUtils.isEmpty(crash.getFunction()) ? crash.getModule() : crash.getModule() + " (" + crash.getFunction() + ")";
+      details.add(Messages.get("msg.emulator_crash_module", location));
+    }
+    String help1 = String.join("\n", details);
+    String help2 = !StringUtils.isEmpty(crash.getCrashReport()) ? Messages.get("msg.emulator_crash_report", crash.getCrashReport()) : null;
+    WidgetFactory.showAlert(stage, Messages.get("msg.emulator_crashed", game.getGameDisplayName()), help1, help2);
   }
 
   @Override

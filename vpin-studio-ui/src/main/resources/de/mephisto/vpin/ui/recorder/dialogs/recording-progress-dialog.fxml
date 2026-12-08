@@ -47,7 +47,7 @@
                   <Insets top="12.0" />
                </VBox.margin>
                <children>
-                  <VBox fx:id="emulatorRecordingPanel" prefWidth="400.0">
+                  <VBox fx:id="emulatorRecordingPanel" prefWidth="400.0" HBox.hgrow="ALWAYS">
                      <children>
                         <VBox>
                            <children>
@@ -94,7 +94,7 @@
                         <String fx:value="sm-option-card" />
                      </styleClass>
                   </VBox>
-                  <VBox fx:id="frontendRecordingPanel" layoutX="10.0" layoutY="10.0" prefWidth="390.0">
+                  <VBox fx:id="frontendRecordingPanel" layoutX="10.0" layoutY="10.0" prefWidth="390.0" HBox.hgrow="ALWAYS">
                      <children>
                         <VBox>
                            <children>
@@ -156,7 +156,7 @@
                      <VBox.margin>
                         <Insets />
                      </VBox.margin></Label>
-                  <ProgressBar fx:id="progressBar" disable="true" prefWidth="800.0" progress="0.0" />
+                  <ProgressBar fx:id="progressBar" disable="true" maxWidth="1.7976931348623157E308" prefWidth="800.0" progress="0.0" />
                   <GridPane hgap="6.0" vgap="3.0">
                      <columnConstraints>
                         <ColumnConstraints hgrow="SOMETIMES" />

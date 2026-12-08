@@ -33,6 +33,8 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -198,10 +200,7 @@ public class VpxPluginInstaller {
         Files.copy(backup.toPath(), pmDll.toPath(), StandardCopyOption.REPLACE_EXISTING);
         LOG.info("Restored the official PinMAME plugin {}", pmDll.getAbsolutePath());
       }
-      File ini = VpxIni.find(appData(), vpxFolder, state.path("vpxVersion").asString(null));
-      if (ini != null) {
-        VpxIni.setPluginEnabled(ini, SCORE_SERVER_ID, false);
-      }
+      disableScoreServer(vpxFolder, state);
       if (removeFiles) {
         File ssDir = new File(vpxFolder, "plugins/" + SCORE_SERVER_FOLDER);
         if (ssDir.exists()) {
@@ -229,6 +228,108 @@ public class VpxPluginInstaller {
     finally {
       lock.unlock();
     }
+  }
+
+  /**
+   * Disables the score-server in the ini of the VPX version the plugins were installed for and in the ini of the
+   * version installed now: a VPX update (10.8 to 10.9) copies the settings into a new ini that VPX reads instead.
+   */
+  private void disableScoreServer(File vpxFolder, ObjectNode state) throws IOException {
+    Set<File> inis = new LinkedHashSet<>();
+    inis.add(VpxIni.find(appData(), vpxFolder, state.path("vpxVersion").asString(null)));
+    GameEmulator emulator = findEmulator(vpxFolder);
+    if (emulator != null) {
+      inis.add(VpxIni.find(appData(), vpxFolder, emulator.getEmulatorVersion()));
+    }
+    for (File ini : inis) {
+      if (ini != null && VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID)) {
+        VpxIni.setPluginEnabled(ini, SCORE_SERVER_ID, false);
+        LOG.info("Disabled the score-server plugin in {}", ini.getAbsolutePath());
+      }
+    }
+  }
+
+  /**
+   * Startup check: a VPX update into the same folder leaves the score-server plugin of the old VPX version in place,
+   * which crashes the new VPX while it loads its plugins. Runs whether the live tracking is on or not, a plugin
+   * build that is not known (e.g. built by hand) is left alone.
+   *
+   * @return true if an incompatible plugin was uninstalled
+   */
+  public boolean removeIncompatible() {
+    if (!OSUtil.isWindows()) {
+      return false;
+    }
+    try {
+      ObjectNode state = loadState();
+      File vpxFolder = resolveVpxFolder(state);
+      if (vpxFolder == null) {
+        return false;
+      }
+      File ssDll = new File(vpxFolder, "plugins/" + SCORE_SERVER_FOLDER + "/" + SCORE_SERVER_DLL);
+      GameEmulator emulator = findEmulator(vpxFolder);
+      if (!ssDll.isFile() || emulator == null || emulator.getEmulatorVersion() == null) {
+        return false;
+      }
+      String vpxVersion = emulator.getEmulatorVersion();
+      String buildVersion = knownBuildVersion(sha256(ssDll));
+      if (buildVersion == null) {
+        LOG.info("The score-server plugin {} is no VPin Studio build, its compatibility with VPX {} is not checked.", ssDll.getAbsolutePath(), vpxVersion);
+        return false;
+      }
+      if (VpxIni.isPluginCompatible(vpxVersion, buildVersion)) {
+        return false;
+      }
+      LOG.warn("The score-server plugin in {} was built for VPX {} and crashes VPX {}, uninstalling it.", vpxFolder.getAbsolutePath(), buildVersion, vpxVersion);
+      VpxPluginStatus result = uninstall(true);
+      return !VpxPluginStatus.BUSY.equals(result.state) && !VpxPluginStatus.FAILED.equals(result.state);
+    }
+    catch (Exception e) {
+      LOG.error("VPX plugin compatibility check failed: {}", e.getMessage(), e);
+      return false;
+    }
+  }
+
+  /**
+   * @return the VPX version the downloaded plugin build with the given score-server hash was built for, null if the
+   * hash belongs to none of them
+   */
+  @Nullable
+  private String knownBuildVersion(String serverSha) {
+    File[] builds = getFolder().listFiles(f -> f.isDirectory() && f.getName().startsWith(TAG_PREFIX));
+    if (builds == null) {
+      return null;
+    }
+    for (File build : builds) {
+      try {
+        File manifestFile = new File(build, "manifest.json");
+        if (!manifestFile.isFile()) {
+          continue;
+        }
+        JsonNode manifest = mapper.readTree(manifestFile);
+        if (serverSha.equalsIgnoreCase(manifestSha(manifest, SCORE_SERVER_FOLDER, SCORE_SERVER_DLL))) {
+          return pluginVpxVersion(manifest);
+        }
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to read the plugin manifest of {}: {}", build.getAbsolutePath(), e.getMessage());
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The VPX emulator installed in the given folder (the plugins belong to it), the newest one if none matches.
+   */
+  @Nullable
+  private GameEmulator findEmulator(File vpxFolder) {
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      File folder = emulator.getInstallationFolder();
+      if (folder != null && folder.getAbsolutePath().equalsIgnoreCase(vpxFolder.getAbsolutePath())) {
+        return emulator;
+      }
+    }
+    return findVpxEmulator();
   }
 
   /**
@@ -804,7 +905,8 @@ public class VpxPluginInstaller {
     }
   }
 
-  private static File appData() {
+  /** package visible for tests */
+  File appData() {
     String appData = System.getenv("APPDATA");
     return appData != null ? new File(appData) : new File(System.getProperty("user.home"), "AppData/Roaming");
   }

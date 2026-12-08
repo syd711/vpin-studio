@@ -18,11 +18,15 @@ public class RecorderDialogs {
     RecordingProgressDialogController controller = (RecordingProgressDialogController) stage.getUserData();
     controller.setData(stage, emulator, recorderController, recordingDataSummary);
 
+    FXResizeHelper.install(stage, 30, 6);
+    stage.setMinWidth(800);
+    stage.setMinHeight(620);
+
     stage.showAndWait();
   }
 
   public static void openRecordingSettings(@NonNull VPinScreen vPinScreen) {
-    Stage stage = Dialogs.createStudioDialogStage(FFMpegOptionsDialogController.class, "dialog-ffmpeg-options.fxml", Messages.get("recorder.ffmpeg_options.title"), "recorderSettings");
+    Stage stage = Dialogs.createStudioDialogStage(FFMpegOptionsDialogController.class, "dialog-ffmpeg-options.fxml", Messages.get("recorder.ffmpeg_options.title"), "recorderSetting");
     FFMpegOptionsDialogController controller = (FFMpegOptionsDialogController) stage.getUserData();
     controller.setData(vPinScreen);
 

@@ -9,6 +9,18 @@ public class GameStatus {
   private OffsetDateTime started = null;
   private OffsetDateTime pauseTime;
   private long pauseDuration = 0;
+  /**
+   * The crash of the last emulator launched from the Studio, null if it did not crash (yet).
+   */
+  private EmulatorCrash crash;
+
+  public EmulatorCrash getCrash() {
+    return crash;
+  }
+
+  public void setCrash(EmulatorCrash crash) {
+    this.crash = crash;
+  }
 
   public void startPause() {
     this.pauseTime = OffsetDateTime.now();

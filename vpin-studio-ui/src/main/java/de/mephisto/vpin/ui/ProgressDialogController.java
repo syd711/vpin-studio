@@ -12,6 +12,7 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Tooltip;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -23,6 +24,16 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class ProgressDialogController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(ProgressDialogController.class);
+
+  /**
+   * Maximum title length that fits into the dialog header and the title label (width 450px at 1.286em),
+   * the step counter " (x/y)" is appended after the abbreviation.
+   */
+  public static final int MAX_TITLE_LENGTH = 42;
+
+  public static String abbreviateTitle(String title) {
+    return StringUtils.abbreviate(title, "…", MAX_TITLE_LENGTH);
+  }
 
   @FXML
   private Label titleLabel;
@@ -64,7 +75,10 @@ public class ProgressDialogController implements Initializable, DialogController
 
   public void setProgressModel(Stage stage, ProgressModel model) {
     this.model = model;
-    titleLabel.setText(model.getTitle());
+    titleLabel.setText(abbreviateTitle(model.getTitle()));
+    if (model.getTitle() != null && model.getTitle().length() > MAX_TITLE_LENGTH) {
+      titleLabel.setTooltip(new Tooltip(model.getTitle()));
+    }
     cancelButton.setVisible(model.isCancelable());
 
     if (model.isIndeterminate()) {
@@ -98,7 +112,7 @@ public class ProgressDialogController implements Initializable, DialogController
                         progressBarLabel.setText("");
                       }
                     }
-                    String title = model.getTitle();
+                    String title = abbreviateTitle(model.getTitle());
                     if (model.getMax() > 1 && model.isShowSteps()) {
                       title = title + " (" + uiIndex + "/" + model.getMax() + ")";
                     }

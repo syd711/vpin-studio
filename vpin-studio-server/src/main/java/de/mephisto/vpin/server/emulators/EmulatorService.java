@@ -63,6 +63,7 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
   private AlxService alxService;
 
   private final List<EmulatorChangeListener> listeners = new ArrayList<>();
+  private final List<VpxVersionChangeListener> vpxVersionListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
   private final Map<Integer, GameEmulator> emulators = new LinkedHashMap<>();
 
@@ -176,10 +177,26 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
   public void refreshVpxVersions() {
     for (GameEmulator emulator : getGameEmulators()) {
       if (emulator.isVpxEmulator()) {
+        String oldVersion = emulator.getEmulatorVersion();
         emulator.setEmulatorVersion(EmulatorVersion.resolve(emulator));
         emulator.setPerTableFileStructureSupported(emulator.isPerTableFileStructure() || EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion()));
+        if (!Objects.equals(oldVersion, emulator.getEmulatorVersion())) {
+          LOG.info("VPX emulator \"{}\": version changed from {} to {}", emulator.getName(), oldVersion, emulator.getEmulatorVersion());
+          for (VpxVersionChangeListener listener : vpxVersionListeners) {
+            try {
+              listener.vpxVersionChanged(emulator, oldVersion);
+            }
+            catch (Exception e) {
+              LOG.error("VPX version change listener failed: {}", e.getMessage(), e);
+            }
+          }
+        }
       }
     }
+  }
+
+  public void addVpxVersionChangeListener(VpxVersionChangeListener listener) {
+    this.vpxVersionListeners.add(listener);
   }
 
   private void loadEmulator(GameEmulator emulator) {

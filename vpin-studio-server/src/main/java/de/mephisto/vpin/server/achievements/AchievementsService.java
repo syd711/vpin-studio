@@ -1,5 +1,8 @@
 package de.mephisto.vpin.server.achievements;
 
+import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.VpxVersionChangeListener;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.commons.fx.achievements.BadgeMedal;
 import de.mephisto.vpin.commons.fx.notifications.Notification;
 import de.mephisto.vpin.commons.fx.notifications.NotificationFactory;
@@ -85,7 +88,7 @@ import java.util.concurrent.TimeUnit;
  */
 @Service
 public class AchievementsService implements TableStatusChangeListener, PreferenceChangedListener, PlayerLifecycleListener,
-    ActivePlayerChangeListener, InitializingBean {
+    ActivePlayerChangeListener, VpxVersionChangeListener, InitializingBean {
   private static final Logger LOG = LoggerFactory.getLogger(AchievementsService.class);
 
   private static final long NV_FLUSH_TIMEOUT_MS = 10_000;
@@ -95,6 +98,8 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
 
   @Autowired
   private PreferencesService preferencesService;
+  @Autowired
+  private EmulatorService emulatorService;
   @Autowired
   private FrontendStatusService frontendStatusService;
   @Autowired
@@ -627,14 +632,27 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   }
 
   /**
+   * A VPX update (component updater) can make the installed score-server plugin incompatible: checked right away,
+   * a table started after the update would crash VPX otherwise.
+   */
+  @Override
+  public void vpxVersionChanged(@NonNull GameEmulator emulator, @Nullable String oldVersion) {
+    checkPlugins();
+  }
+
+  /**
    * Periodic and after-table-exit check of the VPX plugins: installs a new plugin build, notices a VPX update that
    * replaced the PinMAME plugin, retries an installation postponed because VPX was running. Skipped while a table
    * is played, nothing could be copied anyway.
    */
   private void checkPlugins() {
     try {
-      if (isLiveTrackingActive() && activeSessions.isEmpty() && !VpxPluginInstaller.isVpxRunning()) {
-        executor.submit(() -> pluginInstaller.ensure());
+      if (activeSessions.isEmpty() && !VpxPluginInstaller.isVpxRunning()) {
+        // also with the live tracking off: the plugin files may still be installed
+        executor.submit(() -> pluginInstaller.removeIncompatible());
+        if (isLiveTrackingActive()) {
+          executor.submit(() -> pluginInstaller.ensure());
+        }
       }
     }
     catch (Exception e) {
@@ -1218,6 +1236,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     frontendStatusService.addTableStatusChangeListener(this);
     playerService.addPlayerLifecycleListener(this);
     activePlayerService.addActivePlayerChangeListener(this);
+    emulatorService.addVpxVersionChangeListener(this);
+    // before the live tracking installs anything: a plugin of an older VPX version crashes an updated VPX
+    executor.submit(() -> pluginInstaller.removeIncompatible());
     applyLiveTracking(false);
     pluginCheckScheduler.scheduleWithFixedDelay(this::checkPlugins, PLUGIN_CHECK_MINUTES, PLUGIN_CHECK_MINUTES, TimeUnit.MINUTES);
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
