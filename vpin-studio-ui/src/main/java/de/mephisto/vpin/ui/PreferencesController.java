@@ -280,7 +280,7 @@ public class PreferencesController extends SettingsSceneController implements In
     validators.item("preference-validators_backglass.fxml", Messages.get("preferences.nav.validators_backglasses"), "mdi2i-image-frame").setEnabled(!Features.IS_STANDALONE);
 
     PreferencesNavigation.Section highscores = navigation.section(Messages.get("preferences.nav.section.highscores"));
-    highscores.item("preference-highscore_cards.fxml", Messages.get("preferences.nav.highscore_cards"), "mdi2c-card-text-outline").setEnabled(!Features.IS_STANDALONE);
+    highscores.item("preference-highscore_cards.fxml", Messages.get("preferences.nav.highscore_cards"), "mdi2c-card-text-outline").setEnabled(Features.MEDIA_ENABLED);
     highscores.item("preference-highscores.fxml", Messages.get("preferences.nav.highscores"), "mdi2t-trophy-outline");
     highscores.item("preference-player_rankings.fxml", Messages.get("preferences.nav.rankings"), "mdi2p-podium");
 

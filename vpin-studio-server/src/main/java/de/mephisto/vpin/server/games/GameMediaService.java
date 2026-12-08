@@ -76,6 +76,7 @@ import java.time.format.DateTimeFormatter;
 import java.nio.file.Path;
 import java.util.stream.Stream;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -582,9 +583,15 @@ public class GameMediaService extends MediaService {
     org.apache.commons.io.FileUtils.copyFile(temporaryVPXFile, targetVPXFile);
     LOG.info("Copied for import '{}' to '{}'", temporaryVPXFile.getAbsolutePath(), targetVPXFile.getAbsolutePath());
 
+    // a table in its own folder of a VPX 10.8.1+ emulator uses the per table layout, like a moved table: otherwise
+    // its ROM, NVRAM, ... would go into the shared VPinMAME folders, which VPX 10.9 does not read by default.
+    // Must exist before the table is scanned, so that the ROM, NVRAM, ALT sound, ... of the upload go next to it.
+    File tableFolder = targetVPXFile.getParentFile();
+    if (perTableArchive || (!uploadDescriptor.isBackupRestoreMode() && gameEmulator.isVpxEmulator() && gameEmulator.isPerTableFileStructureSupported()
+        && FolderLookupService.isOwnTableFolder(tableFolder, gameEmulator.getGamesFolder()))) {
+      folderLookupService.createPerTableFileStructure(tableFolder);
+    }
     if (perTableArchive) {
-      // must exist before the table is scanned, so that the ROM, NVRAM, ALT sound, ... of the archive go next to it
-      folderLookupService.createPerTableFileStructure(targetVPXFile.getParentFile());
       extractTableInfoFile(uploadDescriptor, analysis, targetVPXFile);
     }
 
@@ -848,18 +855,17 @@ public class GameMediaService extends MediaService {
               : resolveCloneMediaFile(cloneMediaFolder, mediaFile, original.getGameName(), clone.getGameName(), usedTargets);
           usedTargets.add(cloneTarget.getAbsoluteFile());
 
-          if (mediaFile.getAbsoluteFile().equals(cloneTarget.getAbsoluteFile())) {
-            LOG.info("Media asset {} is shared by the original and the clone, skipping cloning.", mediaFile.getAbsolutePath());
+          // the path alone is not enough: two emulators may reach the same media folder through different paths
+          // (junction, symbolic link, "..", 8.3 or UNC names), deleting the target would delete the original then
+          if (isSameFile(mediaFile, cloneTarget)) {
+            LOG.info("Media asset {} is shared by the original and the clone ({}), skipping cloning.", mediaFile.getAbsolutePath(), cloneTarget.getAbsolutePath());
             separateCopies = false;
             continue;
           }
 
-          if (cloneTarget.exists() && !cloneTarget.delete()) {
-            LOG.error("Failed to clone media asset {}: deletion of existing asset {} failed.", mediaFile.getAbsolutePath(), cloneTarget.getAbsolutePath());
-            separateCopies = false;
-            continue;
-          }
-          org.apache.commons.io.FileUtils.copyFile(mediaFile, cloneTarget);
+          // never delete the target up front: Files.copy() replaces it and does nothing if it is the source itself
+          cloneTarget.getParentFile().mkdirs();
+          Files.copy(mediaFile.toPath(), cloneTarget.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
           LOG.info("Cloned media asset: {} to {}", mediaFile.getAbsolutePath(), cloneTarget.getAbsolutePath());
         }
         catch (Exception e) {
@@ -869,6 +875,26 @@ public class GameMediaService extends MediaService {
       }
     }
     return separateCopies;
+  }
+
+  /**
+   * True if both files are the same file on disk, also when they are reached through different paths.
+   */
+  static boolean isSameFile(File a, File b) {
+    if (a.getAbsoluteFile().equals(b.getAbsoluteFile())) {
+      return true;
+    }
+    if (!a.exists() || !b.exists()) {
+      return false;
+    }
+    try {
+      return Files.isSameFile(a.toPath(), b.toPath());
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to compare {} and {}: {}", a.getAbsolutePath(), b.getAbsolutePath(), e.getMessage());
+      // unknown: treat it as shared, so that nothing is overwritten or deleted
+      return true;
+    }
   }
 
   /**

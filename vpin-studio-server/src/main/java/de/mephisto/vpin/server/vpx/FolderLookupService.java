@@ -852,10 +852,14 @@ public class FolderLookupService {
   }
 
   public static boolean isPerTableFolder(@Nullable File tableFolder, @Nullable File gamesFolder) {
-    if (tableFolder == null || (gamesFolder != null && tableFolder.getAbsoluteFile().equals(gamesFolder.getAbsoluteFile()))) {
-      return false;
-    }
-    return new File(tableFolder, PINMAME_FOLDER).isDirectory();
+    return isOwnTableFolder(tableFolder, gamesFolder) && new File(tableFolder, PINMAME_FOLDER).isDirectory();
+  }
+
+  /**
+   * Whether the table folder is a subfolder of the tables folder, not the tables folder itself.
+   */
+  public static boolean isOwnTableFolder(@Nullable File tableFolder, @Nullable File gamesFolder) {
+    return tableFolder != null && (gamesFolder == null || !tableFolder.getAbsoluteFile().equals(gamesFolder.getAbsoluteFile()));
   }
 
   /**

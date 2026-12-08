@@ -1,6 +1,5 @@
 package de.mephisto.vpin.ui.components.doftester;
 
-import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -16,8 +15,6 @@ import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
-import javafx.scene.control.Spinner;
-import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -35,8 +32,6 @@ import java.util.ResourceBundle;
 import static de.mephisto.vpin.ui.Studio.client;
 
 public class DOFToysController implements Initializable {
-
-  public static Debouncer debouncer = new Debouncer();
 
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
@@ -81,9 +76,6 @@ public class DOFToysController implements Initializable {
 
   @FXML
   private FlowPane eventList;
-
-  @FXML
-  private Spinner<Integer> durationSpinner;
 
   @FXML
   private void onDOFSettings() {
@@ -133,7 +125,9 @@ public class DOFToysController implements Initializable {
     eventList.getChildren().clear();
     if (mapped) {
       toyCountLabel.setText(String.valueOf(toys.getToys().size()));
-      toys.getToys().forEach(toy -> addToy(game, toy));
+      // one shared instance, so that the rows do not overwrite each other's durations
+      DOFTesterSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.DOF_TESTER_SETTINGS, DOFTesterSettings.class);
+      toys.getToys().forEach(toy -> addToy(game, toy, settings));
     }
     else {
       emptyText.setText(Messages.get(hasEvents
@@ -143,13 +137,13 @@ public class DOFToysController implements Initializable {
     }
   }
 
-  private void addToy(@NonNull GameRepresentation game, @NonNull DOFToy toy) {
+  private void addToy(@NonNull GameRepresentation game, @NonNull DOFToy toy, @NonNull DOFTesterSettings settings) {
     try {
       FXMLLoader loader = new FXMLLoader(ToyContainerController.class.getResource("toy-container.fxml"));
       loader.setResources(Messages.getBundle());
       Node row = loader.load();
       ToyContainerController controller = loader.getController();
-      controller.setData(game, toy);
+      controller.setData(game, toy, settings);
       toyList.getChildren().add(row);
     }
     catch (IOException e) {
@@ -167,17 +161,5 @@ public class DOFToysController implements Initializable {
   public void initialize(URL location, ResourceBundle resources) {
     Captions.upperCase(root);
     selectTable(null);
-
-    DOFTesterSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.DOF_TESTER_SETTINGS, DOFTesterSettings.class);
-
-    SpinnerValueFactory.IntegerSpinnerValueFactory factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(DOFTesterSettings.MIN_DURATION, DOFTesterSettings.MAX_DURATION, 200, 10);
-    durationSpinner.setValueFactory(factory);
-    factory.valueProperty().set(settings.getTestDuration());
-    factory.valueProperty().addListener((observableValue, integer, t1) -> {
-      debouncer.debounce("testDuration", () -> {
-        settings.setTestDuration(t1);
-        client.getPreferenceService().setJsonPreference(settings);
-      }, 100);
-    });
   }
 }

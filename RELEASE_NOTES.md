@@ -10,6 +10,12 @@
   to manage a VPX 10.9 installation that is only started by hand. Their highscores are tracked too.
 - **Move/Copy Table**: Fixed media handling when the target emulator has no media folder set in the frontend.
 - **ALT Color Validation**: Fixed missing Serum `.cROMc` files reported for tables with a ROM alias.
+- **Highscore Cards in Standalone Mode**: The "Highscore Cards" preferences are available in Standalone mode, so the
+  target screen of the cards can be selected (the cards could not be saved without it).
+- **VPX 10.8.1/10.9 Uploads**: A table uploaded into its own folder of a VPX 10.8.1+ emulator gets the per table
+  `pinmame` folder, so its ROM, NVRAM and later uploads are placed next to the table instead of the shared VPinMAME folders.
+- **DOF Tester**: The test duration is set per toy and remembered for every toy type. The default is 200 ms, shakers
+  and beacons start with 2000 ms because they need longer to spin up.
 
 ---
 

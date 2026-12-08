@@ -14,7 +14,8 @@ from pathlib import Path
 PLUGIN = Path("plugins/pinmame/PinMAMEPlugin.cpp")
 
 CONTROLLER = "static Controller* controller = nullptr;\n"
-SUBSCRIBE = "   msgApi->SubscribeMsg(endpointId, getAudioSrcId, OnGetAudioSrc, nullptr);\n"
+# in PinMAMEPluginLoad, present in 10.8.1 and 10.9 (10.9 dropped the OnGetAudioSrc subscription anchored before)
+SUBSCRIBE = "   scriptApi->SetCOMObjectOverride(\"VPinMAME.Controller\", PinMAME_Controller_SCD);\n"
 UNLOAD = "   scriptApi->SetCOMObjectOverride(\"VPinMAME.Controller\", nullptr);\n"
 
 

@@ -4,7 +4,6 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.Spinner?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
@@ -26,9 +25,6 @@
             </VBox>
             <HBox alignment="CENTER_LEFT" maxHeight="-Infinity" minWidth="-Infinity" spacing="8.0">
                <children>
-                  <Label styleClass="sm-small" text="%components.doftester.dof_toys.test_duration" />
-                  <Spinner fx:id="durationSpinner" prefWidth="90.0" />
-                  <Label styleClass="sm-small" text="%components.doftester.dof_toys.ms" />
                   <Button mnemonicParsing="false" onAction="#onDOFSettings" styleClass="sm-button, sm-button-icon">
                      <graphic>
                         <FontIcon iconLiteral="mdi2c-cog" iconSize="18" styleClass="c-icon-white" />
