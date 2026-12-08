@@ -10,6 +10,8 @@
   to manage a VPX 10.9 installation that is only started by hand. Their highscores are tracked too.
 - **Move/Copy Table**: Fixed media handling when the target emulator has no media folder set in the frontend.
 - **ALT Color Validation**: Fixed missing Serum `.cROMc` files reported for tables with a ROM alias.
+- **AI Assistants (MCP)**: Fixed Future Pinball tables (and tables of other non-VPX emulators) missing from the table
+  tools: `list_emulators` reported 0 tables and `search_tables` did not find them.
 
 ---
 
