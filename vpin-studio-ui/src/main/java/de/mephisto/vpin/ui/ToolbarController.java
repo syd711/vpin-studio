@@ -228,7 +228,9 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
 
   @FXML
   private void onFrontend() {
-    client.getFrontendService().restartFrontend();
+    // the restart blocks until the frontend is up again (several seconds), keep the FX thread responsive
+    JFXFuture.runAsync(() -> client.getFrontendService().restartFrontend())
+        .onErrorLater(e -> LOG.error("Failed to restart frontend: {}", e.getMessage(), e));
   }
 
   @FXML
