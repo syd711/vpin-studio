@@ -11,6 +11,8 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -323,6 +325,16 @@ public class Competition {
 
     Instant now = Instant.now();
     return (startDate != null && !now.isBefore(startDate)) && (endDate != null && !now.isAfter(endDate));
+  }
+
+  /**
+   * The persisted values of the competition, without the audit timestamps.
+   * Used by the periodic challenge syncs to save (and notify) only competitions that have really changed.
+   */
+  public List<Object> persistedState() {
+    return Arrays.asList(id, highscoreReset, highscoreResetDone, uuid, winnerInitials, gameId, scoreLimit, type, owner, badge,
+        discordChannelId, discordServerId, url, vpsTableId, vpsTableVersionId, startDate, endDate, started, name, mode, score,
+        joinMode, rom, issues);
   }
 
   @Override

@@ -334,20 +334,26 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
     for (Competition competition : challengeCompetitions) {
       if (challengeId.equals(competition.getUuid())) {
         Game game = gameService.getGame(competition.getGameId());
-        if (game == null || forceReload) {
+        //a challenge without a matched game has nothing to clean up, it is only matched again
+        boolean rematch = forceReload || (game == null && competition.getGameId() > 0);
+        if (rematch) {
           //run de-augmentation and id cleanup, the game is matched again
           competitionLifecycleService.notifyCompetitionDeleted(competition);
         }
-        updateCompetition(competition, challenge, maniaSettings);
+        updateCompetition(competition, challenge, maniaSettings, rematch);
         return;
       }
     }
 
     Competition competition = new Competition();
-    updateCompetition(competition, challenge, maniaSettings);
+    updateCompetition(competition, challenge, maniaSettings, true);
   }
 
-  private void updateCompetition(@NonNull Competition competition, @NonNull DiscordChallenge challenge, @NonNull ManiaSettings maniaSettings) {
+  /**
+   * @param forceSave the competition is saved (and its change notified) even if nothing has changed
+   */
+  private void updateCompetition(@NonNull Competition competition, @NonNull DiscordChallenge challenge, @NonNull ManiaSettings maniaSettings, boolean forceSave) {
+    List<Object> previousState = competition.persistedState();
     int previousGameId = competition.getId() != null ? competition.getGameId() : -1;
     // the sync runs every few minutes, only changes are logged on info level
     boolean isNew = competition.getId() == null;
@@ -392,6 +398,10 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
       }
     }
 
+    if (!forceSave && competition.getId() != null && previousState.equals(competition.persistedState())) {
+      LOG.debug("VPin Mania challenge \"{}\" is unchanged.", challenge.getTableName());
+      return;
+    }
     competitionService.save(competition);
   }
 

@@ -286,7 +286,7 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
     }
 
     if (competition == null) {
-      updateCompetition(new Competition(), challenge, wovpSettings);
+      updateCompetition(new Competition(), challenge, wovpSettings, true);
       return;
     }
 
@@ -294,16 +294,26 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
     Game game = gameService.getGame(competition.getGameId());
     //winner initials are not used for weekly competitions, they are set by older versions which finished them locally
     boolean legacyFinished = !StringUtils.isEmpty(competition.getWinnerInitials());
-    if (outdated || game == null || forceReload || legacyFinished) {
+    //a challenge without a matched game has nothing to clean up, it is only matched again (the table may have been
+    //installed in the meantime) and only saved if that changes anything
+    boolean rematch = outdated || forceReload || legacyFinished || (game == null && competition.getGameId() > 0);
+    if (rematch) {
       //run de-augmentation and id cleanup, they are applied again when the competition is saved
       competitionLifecycleService.notifyCompetitionDeleted(competition);
       refreshTags(game, wovpSettings, false);
-      updateCompetition(competition, challenge, wovpSettings);
+      updateCompetition(competition, challenge, wovpSettings, true);
+    }
+    else if (game == null) {
+      updateCompetition(competition, challenge, wovpSettings, false);
       //the telemetry of the previous table is removed by runTelemetryCleanupCheck, unless it has been selected again
     }
   }
 
-  private void updateCompetition(@NonNull Competition competition, @NonNull Challenge challenge, @NonNull WOVPSettings wovpSettings) {
+  /**
+   * @param forceSave the competition is saved (and its change notified) even if nothing has changed
+   */
+  private void updateCompetition(@NonNull Competition competition, @NonNull Challenge challenge, @NonNull WOVPSettings wovpSettings, boolean forceSave) {
+    List<Object> previousState = competition.persistedState();
     boolean newChallenge = competition.getId() == null || !challenge.getId().equals(competition.getUuid());
     int previousGameId = newChallenge ? -1 : competition.getGameId();
     if (newChallenge) {
@@ -369,6 +379,10 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
       }
     }
 
+    if (!forceSave && competition.getId() != null && previousState.equals(competition.persistedState())) {
+      LOG.debug("WOVP challenge \"{}\" is unchanged.", challenge.getName());
+      return;
+    }
     competitionService.save(competition);
   }
 

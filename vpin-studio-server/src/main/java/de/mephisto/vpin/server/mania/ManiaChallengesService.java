@@ -32,7 +32,7 @@ public class ManiaChallengesService implements InitializingBean, PreferenceChang
   @Autowired
   private PreferencesService preferencesService;
 
-  private static final Duration SYNC_INTERVAL = Duration.ofMinutes(5);
+  private static final Duration SYNC_INTERVAL = Duration.ofMinutes(60);
 
   @Autowired
   private ManiaChallengeCompetitionSynchronizer maniaChallengeCompetitionSynchronizer;

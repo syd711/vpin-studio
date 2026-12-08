@@ -67,7 +67,7 @@ import java.util.stream.Collectors;
 public class WovpService implements InitializingBean, PreferenceChangedListener, PlayerLifecycleListener {
   private final static Logger LOG = LoggerFactory.getLogger(WovpService.class);
 
-  private static final Duration SYNC_INTERVAL = Duration.ofMinutes(15);
+  private static final Duration SYNC_INTERVAL = Duration.ofMinutes(60);
 
   @Autowired
   private ThreadPoolTaskScheduler scheduler;
