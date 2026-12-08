@@ -137,7 +137,14 @@ public class GameRecorder {
           RecordingResult recordingResult = future.get(remaining, TimeUnit.MILLISECONDS);
           recordingResults.add(recordingResult);
           LOG.info("Recording finished: {}", recordingResult);
-          LOG.info("Recording error log: {}", recordingResult.getErrorLog());
+          // ffmpeg writes its whole progress output to stderr, it is only of interest if the recording failed
+          boolean failed = recordingResult.getExitCode() != 0 || recordingResult.getRecordingTempFile() == null || recordingResult.getRecordingTempFile().length() == 0;
+          if (failed) {
+            LOG.warn("Recording error log: {}", recordingResult.getErrorLog());
+          }
+          else {
+            LOG.debug("Recording error log: {}", recordingResult.getErrorLog());
+          }
         }
         catch (TimeoutException e) {
           LOG.error("{} did not finish within {} seconds, stopping it.", screenRecorder, timeoutSeconds);
