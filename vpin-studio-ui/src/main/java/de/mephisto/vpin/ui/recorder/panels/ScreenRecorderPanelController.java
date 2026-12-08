@@ -58,6 +58,9 @@ public class ScreenRecorderPanelController implements Initializable {
   private ImageView imageView;
 
   @FXML
+  private Label pausedLabel;
+
+  @FXML
   private Label screenName;
 
   @FXML
@@ -232,6 +235,7 @@ public class ScreenRecorderPanelController implements Initializable {
 
       Image image = MonitoringManager.getInstance().getRecordableScreenImage(recordingScreen);
       imageView.setImage(image);
+      pausedLabel.setVisible(MonitoringManager.getInstance().isPreviewPaused());
     }
   }
 

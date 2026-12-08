@@ -172,7 +172,7 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
   @Nullable
   private SyncData doSynchronize(boolean forceReload) {
     try {
-      LOG.info("------------------------------- MANIA CHALLENGES SYNC -----------------------------------------------");
+      LOG.debug("------------------------------- MANIA CHALLENGES SYNC -----------------------------------------------");
       ManiaSettings maniaSettings = preferencesService.getJsonPreference(PreferenceNames.MANIA_SETTINGS, ManiaSettings.class);
       VPinManiaClient maniaClient = maniaService.getClient();
       if (Features.MANIA_ENABLED && maniaClient != null && !StringUtils.isEmpty(maniaSettings.getApiKey()) && !StringUtils.isEmpty(maniaSettings.getCabinetUuid())) {
@@ -183,7 +183,7 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
           List<DiscordChallenge> challenges = getActiveChallenges(response, participating);
           List<Competition> challengeCompetitions = competitionService.getManiaChallengeCompetitions();
           for (DiscordChallenge challenge : challenges) {
-            LOG.info("------------------------------> Sync of {}", challenge.getTableName());
+            LOG.debug("------------------------------> Sync of {}", challenge.getTableName());
             synchronizeChallenge(challenge, challengeCompetitions, maniaSettings, forceReload);
           }
 
@@ -197,7 +197,7 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
       LOG.error("Failed to synchronize VPin Mania challenges: {}", e.getMessage(), e);
     }
     finally {
-      LOG.info("------------------------------- /MANIA CHALLENGES SYNC ----------------------------------------------");
+      LOG.debug("------------------------------- /MANIA CHALLENGES SYNC ----------------------------------------------");
     }
     return null;
   }
@@ -318,7 +318,7 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
     if (tableDetails == null) {
       return;
     }
-    LOG.info("Running VPin Mania challenge id cleanup check for {}", tableDetails.getGameDisplayName());
+    LOG.debug("Running VPin Mania challenge id cleanup check for {}", tableDetails.getGameDisplayName());
     if (!competitionIdUpdater.isCompeted(tableDetails, challengeCompetitions, false)) {
       competitionIdUpdater.unsetTourneyId(tableDetails, CompetitionType.MANIA_CHALLENGE, gameId);
       LOG.info("Cleared {} competition id from {}", CompetitionType.MANIA_CHALLENGE, tableDetails.getGameDisplayName());
@@ -334,21 +334,29 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
     for (Competition competition : challengeCompetitions) {
       if (challengeId.equals(competition.getUuid())) {
         Game game = gameService.getGame(competition.getGameId());
-        if (game == null || forceReload) {
+        //a challenge without a matched game has nothing to clean up, it is only matched again
+        boolean rematch = forceReload || (game == null && competition.getGameId() > 0);
+        if (rematch) {
           //run de-augmentation and id cleanup, the game is matched again
           competitionLifecycleService.notifyCompetitionDeleted(competition);
         }
-        updateCompetition(competition, challenge, maniaSettings);
+        updateCompetition(competition, challenge, maniaSettings, rematch);
         return;
       }
     }
 
     Competition competition = new Competition();
-    updateCompetition(competition, challenge, maniaSettings);
+    updateCompetition(competition, challenge, maniaSettings, true);
   }
 
-  private void updateCompetition(@NonNull Competition competition, @NonNull DiscordChallenge challenge, @NonNull ManiaSettings maniaSettings) {
+  /**
+   * @param forceSave the competition is saved (and its change notified) even if nothing has changed
+   */
+  private void updateCompetition(@NonNull Competition competition, @NonNull DiscordChallenge challenge, @NonNull ManiaSettings maniaSettings, boolean forceSave) {
+    List<Object> previousState = competition.persistedState();
     int previousGameId = competition.getId() != null ? competition.getGameId() : -1;
+    // the sync runs every few minutes, only changes are logged on info level
+    boolean isNew = competition.getId() == null;
     //challenge competitions are not finished locally, older versions did and left winner initials behind
     competition.setWinnerInitials(null);
     competition.setScore(null);
@@ -366,14 +374,14 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
     competition.setHighscoreReset(maniaSettings.isChallengeResetHighscores());
 
     if (StringUtils.isEmpty(challenge.getVpsTableId())) {
-      LOG.info("VPin Mania challenge \"{}\" has no VPS table id", challenge.getTableName());
+      logChange(isNew, "VPin Mania challenge \"{}\" has no VPS table id", challenge.getTableName());
       addIssue(competition, ServerMessages.msg("competition.issue.no_vps_table"));
       competition.setGameId(-1);
     }
     else {
       List<Game> gameMatches = findMatchingGames(challenge.getVpsTableId(), challenge.getVpsVersionId());
       if (gameMatches.isEmpty()) {
-        LOG.info("No matching game found for VPin Mania challenge \"{}\"", challenge.getTableName());
+        logChange(isNew || previousGameId != -1, "No matching game found for VPin Mania challenge \"{}\"", challenge.getTableName());
         addIssue(competition, ServerMessages.msg("competition.issue.no_matching_game", challenge.getTableName()));
         addIssue(competition, ServerMessages.msg("competition.issue.check_vps_matching"));
         competition.setGameId(-1);
@@ -386,12 +394,24 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
           return;
         }
         competition.setGameId(game.getId());
-        LOG.info("Applying game \"{}\" for VPin Mania challenge \"{}\"", game.getGameDisplayName(), challenge.getTableName());
+        logChange(previousGameId != game.getId(), "Applying game \"{}\" for VPin Mania challenge \"{}\"", game.getGameDisplayName(), challenge.getTableName());
       }
     }
 
+    if (!forceSave && competition.getId() != null && previousState.equals(competition.persistedState())) {
+      LOG.debug("VPin Mania challenge \"{}\" is unchanged.", challenge.getTableName());
+      return;
+    }
     competitionService.save(competition);
-    LOG.info("Saved {}", competition);
+  }
+
+  private static void logChange(boolean changed, String msg, Object... args) {
+    if (changed) {
+      LOG.info(msg, args);
+    }
+    else {
+      LOG.debug(msg, args);
+    }
   }
 
   private List<Game> findMatchingGames(@NonNull String vpsTableId, String vpsVersionId) {

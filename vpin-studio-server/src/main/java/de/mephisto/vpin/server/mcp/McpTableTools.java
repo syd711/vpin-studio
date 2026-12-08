@@ -114,7 +114,7 @@ public class McpTableTools implements McpToolProvider {
   //-------------------------------- tools ------------------------------------------------------------
 
   private Object listEmulators() {
-    Map<Integer, Long> counts = gameService.getGames().stream().collect(Collectors.groupingBy(Game::getEmulatorId, Collectors.counting()));
+    Map<Integer, Long> counts = gameService.getAllKnownGames().stream().collect(Collectors.groupingBy(Game::getEmulatorId, Collectors.counting()));
     List<Map<String, Object>> result = new ArrayList<>();
     for (GameEmulator emulator : emulatorService.getValidGameEmulators()) {
       Map<String, Object> e = new LinkedHashMap<>();
@@ -170,7 +170,7 @@ public class McpTableTools implements McpToolProvider {
     filters.add(g -> missingMedia == null || frontendService.getMediaFiles(g, missingMedia).isEmpty());
 
     Predicate<Game> filter = filters.stream().reduce(g -> true, Predicate::and);
-    return gameService.getGames().stream()
+    return gameService.getAllKnownGames().stream()
         .filter(filter)
         .sorted(Comparator.comparing(g -> StringUtils.defaultString(g.getGameDisplayName()), String.CASE_INSENSITIVE_ORDER))
         .toList();

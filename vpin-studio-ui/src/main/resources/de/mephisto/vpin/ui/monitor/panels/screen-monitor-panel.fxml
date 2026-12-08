@@ -7,6 +7,7 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.Group?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.monitor.panels.ScreenPanelController">
    <center>
@@ -40,6 +41,11 @@
                         </Label>
                      </top>
                   </BorderPane>
+                  <Label fx:id="pausedLabel" visible="false" styleClass="sm-pill, sm-pill-info" text="%recorder.screen.preview_paused" StackPane.alignment="CENTER">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2p-pause-circle-outline" iconSize="16" styleClass="c-icon-link" />
+                     </graphic>
+                  </Label>
                </children>
             </StackPane>
          </children>

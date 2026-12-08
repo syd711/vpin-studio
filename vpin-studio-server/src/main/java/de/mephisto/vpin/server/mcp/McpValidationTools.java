@@ -86,7 +86,7 @@ public class McpValidationTools implements McpToolProvider {
     Map<String, Integer> counts = new TreeMap<>();
     int tablesWithIssues = 0;
     int total = 0;
-    for (Game game : gameService.getGames()) {
+    for (Game game : gameService.getAllKnownGames()) {
       if (emulatorId != null && game.getEmulatorId() != emulatorId) {
         continue;
       }

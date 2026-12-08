@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.JobFinishedEvent;
 import de.mephisto.vpin.ui.events.StudioEventListener;
+import javafx.application.Platform;
 import javafx.concurrent.Service;
 import javafx.concurrent.Task;
 import javafx.fxml.FXMLLoader;
@@ -109,7 +110,8 @@ public class JobPoller implements StudioEventListener {
               List<JobDescriptor> allJobs = getAllJobs();
               List<JobDescriptor> activeJobs = allJobs.stream().filter(j -> (!j.isFinished() && !j.isCancelled())).collect(Collectors.toList());
               LOG.info("JobPoller is waiting for " + activeJobs.size() + " running jobs.");
-              refreshJobsUI();
+              // reuse the jobs fetched above instead of requesting them a second time
+              Platform.runLater(() -> applyJobsUI(allJobs));
               poll = !activeJobs.isEmpty();
               notifyListeners(activeJobs, allJobs);
             }
@@ -177,81 +179,80 @@ public class JobPoller implements StudioEventListener {
   }
 
   public void refreshJobsUI() {
-    JFXFuture.supplyAsync(() -> {
-      List<JobDescriptor> allJobs = getAllJobs();
-      return allJobs;
-    }).thenAcceptLater(allJobs -> {
-      List<JobDescriptor> activeJobList = allJobs.stream().filter(j -> (!j.isFinished() && !j.isCancelled())).collect(Collectors.toList());
-      polling.set(!activeJobList.isEmpty());
-      jobMenu.setDisable(allJobs.isEmpty());
-      headerController.setVisible(!allJobs.isEmpty());
+    JFXFuture.supplyAsync(this::getAllJobs).thenAcceptLater(this::applyJobsUI);
+  }
 
-      jobProgress.setProgress(activeJobList.isEmpty() ? 0 : -1);
-      jobProgress.setVisible(!activeJobList.isEmpty());
-      jobProgress.setDisable(activeJobList.isEmpty());
-      if (activeJobList.isEmpty()) {
-        jobMenu.setStyle(null);
+  private void applyJobsUI(List<JobDescriptor> allJobs) {
+    List<JobDescriptor> activeJobList = allJobs.stream().filter(j -> (!j.isFinished() && !j.isCancelled())).collect(Collectors.toList());
+    polling.set(!activeJobList.isEmpty());
+    jobMenu.setDisable(allJobs.isEmpty());
+    headerController.setVisible(!allJobs.isEmpty());
+
+    jobProgress.setProgress(activeJobList.isEmpty() ? 0 : -1);
+    jobProgress.setVisible(!activeJobList.isEmpty());
+    jobProgress.setDisable(activeJobList.isEmpty());
+    if (activeJobList.isEmpty()) {
+      jobMenu.setStyle(null);
+    }
+
+
+    if (activeJobList.size() == 1) {
+      jobMenu.setText(Messages.get("toolbar.active_job", activeJobList.size()));
+    }
+    else if (activeJobList.isEmpty()) {
+      jobMenu.setText(Messages.get("toolbar.no_active_jobs"));
+    }
+    else {
+      jobMenu.setText(Messages.get("toolbar.active_jobs", activeJobList.size()));
+    }
+
+    //remove dismissed jobs
+    List<MenuItem> items = new ArrayList<>(jobMenu.getItems());
+    List<MenuItem> toRemove = new ArrayList<>();
+    for (MenuItem item : items) {
+      if (item.getUserData() == null) {
+        continue;
       }
 
-
-      if (activeJobList.size() == 1) {
-        jobMenu.setText(Messages.get("toolbar.active_job", activeJobList.size()));
+      JobDescriptor descriptor = ((JobsContainerController) item.getUserData()).getDescriptor();
+      if (!allJobs.contains(descriptor)) {
+        toRemove.add(item);
       }
-      else if (activeJobList.isEmpty()) {
-        jobMenu.setText(Messages.get("toolbar.no_active_jobs"));
-      }
-      else {
-        jobMenu.setText(Messages.get("toolbar.active_jobs", activeJobList.size()));
-      }
+    }
 
-      //remove dismissed jobs
-      List<MenuItem> items = new ArrayList<>(jobMenu.getItems());
-      List<MenuItem> toRemove = new ArrayList<>();
-      for (MenuItem item : items) {
-        if (item.getUserData() == null) {
-          continue;
-        }
+    jobMenu.getItems().removeAll(toRemove);
+    if (jobMenu.isShowing() && !toRemove.isEmpty()) {
+      jobMenu.requestLayout();
+    }
 
-        JobDescriptor descriptor = ((JobsContainerController) item.getUserData()).getDescriptor();
-        if (!allJobs.contains(descriptor)) {
-          toRemove.add(item);
-        }
+    //update or add jobs
+    List<CustomMenuItem> itemsToAdd = new ArrayList<>();
+    for (JobDescriptor descriptor : allJobs) {
+      Optional<MenuItem> menuItem = items.stream().filter(c -> c.getUserData() != null && ((JobsContainerController) c.getUserData()).getDescriptor().equals(descriptor)).findFirst();
+      if (menuItem.isPresent()) {
+        JobsContainerController controller = (JobsContainerController) menuItem.get().getUserData();
+        controller.setData(this, descriptor);
+        continue;
       }
 
-      jobMenu.getItems().removeAll(toRemove);
-      if (jobMenu.isShowing() && !toRemove.isEmpty()) {
-        jobMenu.requestLayout();
+      try {
+        FXMLLoader loader = new FXMLLoader(JobsContainerController.class.getResource("jobs-container.fxml"));
+        loader.setResources(Messages.getBundle());
+        BorderPane root = loader.load();
+        root.getStyleClass().add("dropin-menu-item");
+        JobsContainerController containerController = loader.getController();
+        containerController.setData(this, descriptor);
+        CustomMenuItem item = new CustomMenuItem();
+        item.setUserData(containerController);
+        item.setContent(root);
+        itemsToAdd.add(item);
       }
-
-      //update or add jobs
-      List<CustomMenuItem> itemsToAdd = new ArrayList<>();
-      for (JobDescriptor descriptor : allJobs) {
-        Optional<MenuItem> menuItem = items.stream().filter(c -> c.getUserData() != null && ((JobsContainerController) c.getUserData()).getDescriptor().equals(descriptor)).findFirst();
-        if (menuItem.isPresent()) {
-          JobsContainerController controller = (JobsContainerController) menuItem.get().getUserData();
-          controller.setData(this, descriptor);
-          continue;
-        }
-
-        try {
-          FXMLLoader loader = new FXMLLoader(JobsContainerController.class.getResource("jobs-container.fxml"));
-          loader.setResources(Messages.getBundle());
-          BorderPane root = loader.load();
-          root.getStyleClass().add("dropin-menu-item");
-          JobsContainerController containerController = loader.getController();
-          containerController.setData(this, descriptor);
-          CustomMenuItem item = new CustomMenuItem();
-          item.setUserData(containerController);
-          item.setContent(root);
-          itemsToAdd.add(item);
-        }
-        catch (IOException e) {
-          LOG.error("Failed to load job container: " + e.getMessage(), e);
-        }
+      catch (IOException e) {
+        LOG.error("Failed to load job container: " + e.getMessage(), e);
       }
+    }
 
-      jobMenu.getItems().addAll(itemsToAdd);
-    });
+    jobMenu.getItems().addAll(itemsToAdd);
   }
 
   private List<JobDescriptor> getAllJobs() {

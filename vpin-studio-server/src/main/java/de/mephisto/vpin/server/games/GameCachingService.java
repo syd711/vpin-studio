@@ -357,6 +357,15 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
   }
 
   /**
+   * Returns the games of all enabled and valid emulators, regardless of their type (VPX, Future Pinball, ...).
+   */
+  public List<Game> getAllKnownGames() {
+    List<Game> games = new ArrayList<>(getGamesOfEmulators(emulatorService.getValidGameEmulators()));
+    games.sort(Comparator.comparing(o -> o.getGameDisplayName().toLowerCase()));
+    return games;
+  }
+
+  /**
    * Returns the games of the given emulator, or with -1 the games of all enabled Future Pinball emulators.
    */
   @SuppressWarnings("unused")

@@ -133,7 +133,8 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
 
   private PlayButtonController playButtonController;
 
-  private boolean active = false;
+  private volatile boolean active = false;
+  private Thread screenRefresher;
 
   private final RecordingDataSummary selection = new RecordingDataSummary();
 
@@ -457,7 +458,11 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     Platform.runLater(this::refreshScreens);
 
     this.active = true;
-    Thread screenRefresher = new Thread(() -> {
+    // the view can be activated several times in a row, keep a single refresh thread
+    if (screenRefresher != null && screenRefresher.isAlive()) {
+      return;
+    }
+    screenRefresher = new Thread(() -> {
       try {
         LOG.info("Launched preview refresh thread.");
         while (active) {
@@ -477,7 +482,8 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       finally {
         LOG.info("Exited preview refresh thread.");
       }
-    });
+    }, "Recorder Preview Refresher");
+    screenRefresher.setDaemon(true);
     screenRefresher.start();
   }
 

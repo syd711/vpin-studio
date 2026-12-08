@@ -10,6 +10,16 @@
   to manage a VPX 10.9 installation that is only started by hand. Their highscores are tracked too.
 - **Move/Copy Table**: Fixed media handling when the target emulator has no media folder set in the frontend.
 - **ALT Color Validation**: Fixed missing Serum `.cROMc` files reported for tables with a ROM alias.
+- **AI Assistants (MCP)**: Fixed Future Pinball tables (and tables of other non-VPX emulators) missing from the table
+  tools: `list_emulators` reported 0 tables and `search_tables` did not find them.
+- **Media Recorder**: The screen previews are paused while a recording is running and show a "Preview paused while
+  recording" hint instead of the last (outdated) frame. Fixed several preview refresh threads running at the same time.
+- **Frontend Restart**: Restarting the frontend from the toolbar no longer freezes VPin Studio for several seconds.
+- **Challenges**: VPin Mania challenges and WOVP challenges are synchronized every 60 minutes (before every 5 and 15
+  minutes), and unchanged challenges are no longer saved again by every sync. Use the **Reload** button of the
+  challenge views for an immediate sync.
+- **Logging**: VPin Mania account and cabinet ids and the challenge sync traffic are no longer written to the logs. The
+  ffmpeg output of the recorder is only logged for failed recordings.
 - **Highscore Cards in Standalone Mode**: The "Highscore Cards" preferences are available in Standalone mode, so the
   target screen of the cards can be selected (the cards could not be saved without it).
 - **VPX 10.8.1/10.9 Uploads**: A table uploaded into its own folder of a VPX 10.8.1+ emulator gets the per table

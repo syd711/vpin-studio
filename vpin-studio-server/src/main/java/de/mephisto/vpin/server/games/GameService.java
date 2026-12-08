@@ -219,6 +219,13 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     return gameCachingService.getLoadingProgress();
   }
 
+  /**
+   * The games of all emulators, unlike {@link #getGames()} which only returns VPX tables.
+   */
+  public List<Game> getAllKnownGames() {
+    return gameCachingService.getAllKnownGames();
+  }
+
   @SuppressWarnings("unused")
   public List<Game> getKnownFpGames(int emulatorId) {
     return gameCachingService.getKnownFpGames(emulatorId);

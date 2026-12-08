@@ -131,15 +131,22 @@ public class AchievementsCloudService implements AchievementsService.Achievement
       boolean exists = account != null;
       maniaAccountNames.put(accountUuid, exists ? account.getDisplayName() : null);
       if (!exists) {
-        LOG.info("Achievements: VPin Mania account {} does not exist (anymore), the player is handled as local only.", accountUuid);
+        LOG.info("Achievements: VPin Mania account {} does not exist (anymore), the player is handled as local only.", maskId(accountUuid));
       }
       accountChecks.put(accountUuid, new AccountCheck(exists, System.currentTimeMillis()));
       return exists;
     }
     catch (Exception e) {
-      LOG.warn("Achievements: failed to check VPin Mania account {}: {}", accountUuid, e.getMessage());
+      LOG.warn("Achievements: failed to check VPin Mania account {}: {}", maskId(accountUuid), e.getMessage());
       return true;
     }
+  }
+
+  /**
+   * account ids identify a VPin Mania user, logs only show the last characters
+   */
+  private static String maskId(@NonNull String id) {
+    return id.length() <= 4 ? "****" : "****" + id.substring(id.length() - 4);
   }
 
   private record AccountCheck(boolean exists, long checkedAt) {
