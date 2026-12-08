@@ -33,6 +33,9 @@ public class ScreenPanelController implements Initializable {
   @FXML
   Label screenName;
 
+  @FXML
+  Label pausedLabel;
+
   private FrontendPlayerDisplay recordingScreen;
 
   private Stage stage;
@@ -92,6 +95,7 @@ public class ScreenPanelController implements Initializable {
           Image image = MonitoringManager.getInstance().getMonitorImage(monitorInfo);
           imageView.setImage(image);
         }
+        pausedLabel.setVisible(MonitoringManager.getInstance().isPreviewPaused());
       }
     }
   }
@@ -167,6 +171,7 @@ public class ScreenPanelController implements Initializable {
       Image image = MonitoringManager.getInstance().getMonitorImage(monitorInfo);
       imageView.setImage(image);
     }
+    pausedLabel.setVisible(MonitoringManager.getInstance().isPreviewPaused());
   }
 
   @Override

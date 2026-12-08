@@ -132,6 +132,11 @@
                   <StackPane fx:id="previewBox" minHeight="140.0" minWidth="0.0" styleClass="sm-inset">
                      <children>
                         <ImageView fx:id="imageView" pickOnBounds="true" preserveRatio="true" />
+                        <Label fx:id="pausedLabel" visible="false" styleClass="sm-pill, sm-pill-info" text="%recorder.screen.preview_paused" StackPane.alignment="CENTER">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2p-pause-circle-outline" iconSize="16" styleClass="c-icon-link" />
+                           </graphic>
+                        </Label>
                      </children>
                      <padding>
                         <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />

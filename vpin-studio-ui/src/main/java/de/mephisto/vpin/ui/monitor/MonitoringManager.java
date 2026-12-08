@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static de.mephisto.vpin.restclient.client.VPinStudioClient.API;
 import static de.mephisto.vpin.ui.Studio.client;
@@ -17,6 +18,10 @@ import static de.mephisto.vpin.ui.Studio.client;
  * Caches the screen preview images of the cabinet.
  * Images are loaded in the background, so the JavaFX thread is never blocked by the HTTP download:
  * the last successfully loaded image is returned until its successor has been loaded completely.
+ * <p>
+ * While the server records, it answers preview requests with an empty 204 response (screen captures would compete with
+ * ffmpeg). Previews are paused then: no images are requested, the last image is kept and {@link #isPreviewPaused()}
+ * lets the panels show a hint. Only the cheap recording status is polled until the recording has finished.
  */
 public class MonitoringManager {
   private final static Logger LOG = LoggerFactory.getLogger(MonitoringManager.class);
@@ -32,6 +37,13 @@ public class MonitoringManager {
   private volatile int cacheTimeSeconds = 2;
   private int recordingRefresh = 2;
   private int monitoringRefresh = 2;
+
+  /**
+   * true while the server is recording, previews are not requested then
+   */
+  private volatile boolean previewPaused;
+  private volatile long recordingCheckedTime = System.nanoTime() - TimeUnit.MINUTES.toNanos(1);
+  private final AtomicBoolean recordingCheckRunning = new AtomicBoolean(false);
 
   private MonitoringManager() {
     //ignore
@@ -54,6 +66,54 @@ public class MonitoringManager {
   private void refreshCachingTime() {
     cacheTimeSeconds = Math.min(recordingRefresh, monitoringRefresh);
     LOG.info("Monitoring refresh time set to {} seconds", cacheTimeSeconds);
+  }
+
+  /**
+   * @return true while a recording is running on the server, the preview images are not refreshed then
+   */
+  public boolean isPreviewPaused() {
+    return previewPaused;
+  }
+
+  /**
+   * Pauses the previews right away when a recording has been started from this client,
+   * so that no preview request competes with the start of the recording.
+   */
+  public void pauseForRecording() {
+    if (!previewPaused) {
+      LOG.info("Screen previews paused while recording.");
+    }
+    previewPaused = true;
+    recordingCheckedTime = System.nanoTime();
+  }
+
+  /**
+   * Asks the server in the background whether a recording is running and pauses or resumes the previews.
+   */
+  private void checkRecording(long now) {
+    if (now - recordingCheckedTime < TimeUnit.SECONDS.toNanos(Math.max(2, Math.min(cacheTimeSeconds, 10)))) {
+      return;
+    }
+    if (!recordingCheckRunning.compareAndSet(false, true)) {
+      return;
+    }
+    recordingCheckedTime = now;
+    Thread.ofVirtual().name("Preview Recording Check").start(() -> {
+      try {
+        boolean recording = client.getRecorderService().isRecording() != null;
+        if (recording != previewPaused) {
+          LOG.info(recording ? "Screen previews paused while recording." : "Recording finished, screen previews resumed.");
+        }
+        previewPaused = recording;
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to read the recording status: {}", e.getMessage());
+      }
+      finally {
+        recordingCheckedTime = System.nanoTime();
+        recordingCheckRunning.set(false);
+      }
+    });
   }
 
   public Image getRecordableScreenImage(FrontendPlayerDisplay recordingScreen) {
@@ -84,7 +144,12 @@ public class MonitoringManager {
       long now = System.nanoTime();
       if (pending != null) {
         if (pending.isError()) {
-          LOG.warn("Failed to load preview {}: {}", url, pending.getException() != null ? pending.getException().getMessage() : "unknown error");
+          // a recording answers with an empty response that can't be decoded, only log real failures
+          if (!previewPaused) {
+            LOG.warn("Failed to load preview {}: {}", url, pending.getException() != null ? pending.getException().getMessage() : "unknown error");
+          }
+          // the error may come from a recording that was started elsewhere (MCP, pause menu)
+          checkRecording(now);
           pending = null;
           fetched = true;
           fetchedTime = now;
@@ -102,10 +167,16 @@ public class MonitoringManager {
         }
       }
 
-      boolean expired = !fetched || now - fetchedTime >= TimeUnit.SECONDS.toNanos(cacheTimeSeconds);
-      if (pending == null && expired) {
-        pending = new Image(url, true);
-        pendingStart = now;
+      if (previewPaused) {
+        // keep the last image and only check whether the recording has finished
+        checkRecording(now);
+      }
+      else {
+        boolean expired = !fetched || now - fetchedTime >= TimeUnit.SECONDS.toNanos(cacheTimeSeconds);
+        if (pending == null && expired) {
+          pending = new Image(url, true);
+          pendingStart = now;
+        }
       }
 
       // on the very first load, hand out the pending image so it shows up once it is loaded
