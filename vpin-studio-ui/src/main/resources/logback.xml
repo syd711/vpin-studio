@@ -20,6 +20,8 @@
         </encoder>
     </appender>
 
+    <!-- VPin Mania client: request logging exposes account/cabinet ids and polling traffic -->
+    <logger name="de.mephisto.vpin.connectors.mania" level="WARN"/>
     <logger name="javafx.fxml" level="ERROR"/>
     <logger name="javafx" level="ERROR"/>
     <logger name="org.jnativehook" level="ERROR"/>

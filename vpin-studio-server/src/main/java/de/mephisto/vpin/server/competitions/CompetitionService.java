@@ -160,7 +160,14 @@ public class CompetitionService implements InitializingBean {
       c.setType(CompetitionType.OFFLINE.name());
     }
     Competition updated = competitionsRepository.saveAndFlush(c);
-    LOG.info("Saved {}", updated);
+    // VPin Mania and WOVP challenges are saved by every periodic sync, only new ones are logged on info level
+    boolean synced = CompetitionType.MANIA_CHALLENGE.name().equals(updated.getType()) || CompetitionType.WEEKLY.name().equals(updated.getType());
+    if (isNew || !synced) {
+      LOG.info("Saved {}", updated);
+    }
+    else {
+      LOG.debug("Saved {}", updated);
+    }
     if (isNew) {
       competitionLifecycleService.notifyCompetitionCreation(updated);
     }

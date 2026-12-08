@@ -421,7 +421,7 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
         Account register = maniaClient.getAccountClient().create(cabinet.getId(), account, playerAvatar, null);
         buildInPlayer.setManiaAccountUuid(register.getUuid());
         Player save = playerService.save(buildInPlayer);
-        LOG.info("Registered VPin Mania player for account {}: {}", account.getUuid(), save.toString());
+        LOG.info("Registered VPin Mania account for {}", save);
       }
 
       maniaServiceCache.clear();
