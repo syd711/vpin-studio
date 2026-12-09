@@ -20,6 +20,9 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -79,9 +82,41 @@ public class SystemServiceClient extends VPinStudioClientService {
     return restTemplate.getForObject(getRestClient().getBaseUrl() + API + "system/logs", String.class);
   }
 
+  /**
+   * the base url the local check below was made for and its result, the check may need a name lookup
+   */
+  private volatile String localCheckedUrl;
+  private volatile boolean local;
+
+  /**
+   * @return true if the server runs on this machine. This includes connections through one of the machine's own
+   * network addresses (e.g. a client on the cabinet connected via 192.168.x.y), not only localhost.
+   */
   public boolean isLocal() {
     String url = getRestClient().getBaseUrl();
-    return url.contains("localhost") || url.contains("127.0.0.1");
+    if (!url.equals(localCheckedUrl)) {
+      local = isLocalUrl(url);
+      localCheckedUrl = url;
+    }
+    return local;
+  }
+
+  static boolean isLocalUrl(String url) {
+    if (url.contains("localhost") || url.contains("127.0.0.1")) {
+      return true;
+    }
+    try {
+      String host = URI.create(url).getHost();
+      if (host == null) {
+        return false;
+      }
+      InetAddress address = InetAddress.getByName(host);
+      return address.isLoopbackAddress() || address.isAnyLocalAddress() || NetworkInterface.getByInetAddress(address) != null;
+    }
+    catch (Exception e) {
+      LOG.info("Could not check whether {} is a local address: {}", url, e.getMessage());
+      return false;
+    }
   }
 
   public void shutdown() {
