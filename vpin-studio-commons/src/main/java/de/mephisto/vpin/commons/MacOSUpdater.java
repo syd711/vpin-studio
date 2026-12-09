@@ -13,6 +13,7 @@ import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 
 public class MacOSUpdater {
@@ -20,14 +21,23 @@ public class MacOSUpdater {
 
   private static final String UPDATE_CLIENT_SCRIPT_NAME = "update-client.sh";
 
-  public static void createUpdateScript() {
+  private static final Pattern SAFE_VERSION = Pattern.compile("[0-9A-Za-z.+-]+");
+
+  public static void createUpdateScript(String appVersion, String newVersion) {
     try {
+
+      if (!SAFE_VERSION.matcher(appVersion).matches() || !SAFE_VERSION.matcher(newVersion).matches()) {
+        throw new IllegalArgumentException("Unexpected version format: " + appVersion + " -> " + newVersion);
+      }
+
       LOG.info("Creating update script: " + UPDATE_CLIENT_SCRIPT_NAME);
       String macWritePath = System.getProperty("MAC_WRITE_PATH");
       String script = Updater.loadTemplate("update-client-macos.sh")
           .replace("{{MAC_WRITE_PATH}}", macWritePath)
           .replace("{{MAC_JAR_PATH}}", System.getProperty("MAC_JAR_PATH"))
-          .replace("{{MAC_APP_PATH}}", System.getProperty("MAC_APP_PATH"));
+          .replace("{{MAC_APP_PATH}}", System.getProperty("MAC_APP_PATH"))
+          .replace("{{OLD_VERSION_RE}}", escapeSedPattern(appVersion))
+          .replace("{{NEW_VERSION}}", escapeSedReplacement(newVersion));
       createScript(UPDATE_CLIENT_SCRIPT_NAME, script);
     }
     catch (Exception e) {
@@ -89,8 +99,9 @@ public class MacOSUpdater {
     String cfgfilePath = System.getProperty("MAC_JAR_PATH") + "/VPin-Studio.cfg";
     String pListfilePath = System.getProperty("MAC_JAR_PATH") + "/../Info.plist";
     try {
-      ReplaceTextinFile(cfgfilePath, "3.12.8", newVersion);
-      ReplaceTextinFile(pListfilePath, "3.12.8", newVersion);
+     // Not necessary anymore as a full install was needed for Java update. This was implemented as a fix...way back when.
+      // ReplaceTextinFile(cfgfilePath, "3.12.8", newVersion);
+      //ReplaceTextinFile(pListfilePath, "3.12.8", newVersion);
       ReplaceTextinFile(cfgfilePath, appVersion, newVersion);
       LOG.info("Mac Updater: Incremented app version from " + appVersion + " to " + newVersion + " in " + cfgfilePath);
       ReplaceTextinFile(pListfilePath, appVersion, newVersion);
@@ -112,4 +123,16 @@ public class MacOSUpdater {
       LOG.error("Error replacing Text in File: {}", e.getMessage(), e);
     }
   }
+
+  // sed basic regex: escape \ . [ ] * ^ $ and the / delimiter
+  private static String escapeSedPattern(String s) {
+    return s.replaceAll("[\\\\.\\[\\]*^$/]", "\\\\$0");
+  }
+
+  // sed replacement: escape \ & and the / delimiter
+  private static String escapeSedReplacement(String s) {
+    return s.replaceAll("[\\\\&/]", "\\\\$0");
+  }
+
 }
+

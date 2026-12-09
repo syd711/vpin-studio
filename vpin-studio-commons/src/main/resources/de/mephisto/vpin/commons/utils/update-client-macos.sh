@@ -6,7 +6,7 @@ if [ -f '{{MAC_WRITE_PATH}}/vpin-studio-ui-jar.zip' ]; then
   echo "Unzipping jar..." >> "$LOG" 2>&1
   unzip -o '{{MAC_WRITE_PATH}}/vpin-studio-ui-jar.zip' -d '{{MAC_WRITE_PATH}}_updatefolder' >> "$LOG" 2>&1
   echo "Removing Zip..." >> "$LOG" 2>&1
-  rm vpin-studio-ui-jar.zip >> "$LOG" 2>&1
+  rm -f '{{MAC_WRITE_PATH}}vpin-studio-ui-jar.zip' >> "$LOG" 2>&1
 fi
 echo "Closing App..." >> "$LOG" 2>&1
 killall VPin-Studio >> "$LOG" 2>&1
@@ -35,16 +35,20 @@ fi
 if [ -f '{{MAC_WRITE_PATH}}_updatefolder/vpin-studio-ui.jar' ]; then
   echo "Moving Jar..." >> "$LOG" 2>&1
   cp -vf '{{MAC_WRITE_PATH}}_updatefolder/vpin-studio-ui.jar' '{{MAC_JAR_PATH}}' >> "$LOG" 2>&1
+
+  # only after the jar is in place
+  echo "Updating Version..." >> "$LOG" 2>&1
+  sed -i '' 's/{{OLD_VERSION_RE}}/{{NEW_VERSION}}/g' "$APP/Contents/Info.plist" "$APP/Contents/app/VPin-Studio.cfg" >> "$LOG" 2>&1
+
   echo "Removing _updatefolder..." >> "$LOG" 2>&1
   rm -rf '{{MAC_WRITE_PATH}}_updatefolder' >> "$LOG" 2>&1
 fi
 
+
 # the bundle content changed: ad-hoc re-sign like the CI build does
-if [ -d "$OLD" ]; then
-  echo "Re-signing app..." >> "$LOG" 2>&1
-  codesign --force --deep --sign - "$APP" >> "$LOG" 2>&1
-  xattr -cr "$APP" >> "$LOG" 2>&1
-fi
+echo "Re-signing app..." >> "$LOG" 2>&1
+codesign --force --deep --sign - "$APP" >> "$LOG" 2>&1
+xattr -cr "$APP" >> "$LOG" 2>&1
 
 echo "Restarting client..." >> "$LOG" 2>&1
 open -n "$APP" >> "$LOG" 2>&1
