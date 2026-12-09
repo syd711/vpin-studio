@@ -236,12 +236,13 @@ public class Updater {
       // For the macOS we'll use our startup bash to perform our upgrade.
       try {
         // Create update-client script.
-        MacOSUpdater.createUpdateScript();
+        MacOSUpdater.createUpdateScript(oldVersion, newVersion);
 
+        //Moved to script above to prevent app not updating due to changes breaking signing seal
         // null versions: runtime-only update, the app stays as it is
-        if (oldVersion != null && newVersion != null) {
-          MacOSUpdater.UpdateAppVersion(oldVersion, newVersion);
-        }
+       // if (oldVersion != null && newVersion != null) {
+          //MacOSUpdater.UpdateAppVersion(oldVersion, newVersion);
+        //}
 
         // Log the exit message
         LOG.info("Exiting VPin-Studio to perform update...");
