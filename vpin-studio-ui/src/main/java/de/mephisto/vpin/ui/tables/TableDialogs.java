@@ -773,11 +773,45 @@ public class TableDialogs {
     openTableDataDialog(overviewController, game, -1);
   }
 
+  /**
+   * Opens the table data manager read-only if the frontend is running, as its database must not be written then.
+   */
   public static void openTableDataDialog(@Nullable TableOverviewController overviewController, GameRepresentation game, int tab) {
+    boolean readOnly = false;
+    try {
+      readOnly = Studio.client.getFrontendService().isFrontendRunning();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to check if the frontend is running: {}", e.getMessage(), e);
+    }
+    openTableDataDialog(overviewController, game, tab, readOnly);
+  }
+
+  /**
+   * Opens the table data manager, asking to stop the frontend first if it is running: the data can only be saved
+   * then, otherwise the dialog opens read-only.
+   *
+   * @return false if the user cancelled
+   */
+  public static boolean openTableDataDialogCheckFrontend(@Nullable TableOverviewController overviewController, GameRepresentation game) {
+    boolean readOnly = false;
+    if (Studio.client.getFrontendService().isFrontendRunning()) {
+      Dialogs.FrontendRunningChoice choice = Dialogs.openFrontendRunningWarningWithReadOnly(Studio.stage);
+      if (choice == Dialogs.FrontendRunningChoice.CANCELLED) {
+        return false;
+      }
+      readOnly = choice == Dialogs.FrontendRunningChoice.READ_ONLY;
+    }
+    openTableDataDialog(overviewController, game, -1, readOnly);
+    return true;
+  }
+
+  public static void openTableDataDialog(@Nullable TableOverviewController overviewController, GameRepresentation game, int tab, boolean readOnly) {
     try {
       Stage stage = Dialogs.createStudioDialogStage(TableDataController.class, "dialog-table-data.fxml", Messages.get("dialog.table_data_manager"), "tableDataManager3");
       TableDataController controller = (TableDataController) stage.getUserData();
       controller.setGame(stage, overviewController, game, tab);
+      controller.setReadOnly(readOnly);
 
       FXResizeHelper.install(stage, 30, 6);
       stage.setMinWidth(1045);

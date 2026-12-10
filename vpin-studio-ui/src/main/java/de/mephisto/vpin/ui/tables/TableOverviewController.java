@@ -562,8 +562,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         return Studio.client.getFrontendService().isFrontendRunning();
       }).thenAcceptLater((running) -> {
         if (running) {
-          if (Dialogs.openFrontendRunningWarning(Studio.stage)) {
-            TableDialogs.openTableDataDialog(this, selectedItems);
+          Dialogs.FrontendRunningChoice choice = Dialogs.openFrontendRunningWarningWithReadOnly(Studio.stage);
+          if (choice != Dialogs.FrontendRunningChoice.CANCELLED) {
+            TableDialogs.openTableDataDialog(this, selectedItems, -1, choice == Dialogs.FrontendRunningChoice.READ_ONLY);
           }
           return;
         }

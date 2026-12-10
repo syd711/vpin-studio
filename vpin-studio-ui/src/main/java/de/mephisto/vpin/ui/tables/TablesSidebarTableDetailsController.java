@@ -17,7 +17,6 @@ import de.mephisto.vpin.ui.tables.models.TableStatus;
 import de.mephisto.vpin.ui.tables.panels.BaseFilterController;
 import de.mephisto.vpin.ui.tables.panels.UploadsButtonController;
 import de.mephisto.vpin.ui.util.FlowToolbar;
-import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.tags.TagButton;
 import javafx.event.EventHandler;
@@ -439,16 +438,9 @@ public class TablesSidebarTableDetailsController implements Initializable {
 
   @FXML
   private void onTableEdit() {
-    if (Studio.client.getFrontendService().isFrontendRunning()) {
-      if (Dialogs.openFrontendRunningWarning(Studio.stage)) {
-        TableDialogs.openTableDataDialog(this.tablesSidebarController.getTableOverviewController(), this.game.get());
-        this.refreshView(this.game);
-      }
-      return;
+    if (TableDialogs.openTableDataDialogCheckFrontend(this.tablesSidebarController.getTableOverviewController(), this.game.get())) {
+      this.refreshView(this.game);
     }
-
-    TableDialogs.openTableDataDialog(this.tablesSidebarController.getTableOverviewController(), this.game.get());
-    this.refreshView(this.game);
   }
 
   @FXML

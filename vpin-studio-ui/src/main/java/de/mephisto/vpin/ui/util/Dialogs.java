@@ -228,6 +228,51 @@ public class Dialogs {
     return Dialogs.killFrontend();
   }
 
+  public enum FrontendRunningChoice {STOPPED, READ_ONLY, CANCELLED}
+
+  /**
+   * Like {@link #openFrontendRunningWarning(Stage)}, with the additional option to continue read-only,
+   * for dialogs that can show their data while the frontend is running.
+   */
+  public static FrontendRunningChoice openFrontendRunningWarningWithReadOnly(Stage stage) {
+    boolean local = client.getSystemService().isLocal();
+    Frontend frontend = Studio.client.getFrontendService().getFrontendCached();
+
+    if (!local) {
+      ConfirmationResult confirmationResult = WidgetFactory.showConfirmationWithCheckboxAndCancel(stage,
+          FrontendUtil.replaceName(Messages.get("dialog.frontend_is_running"), frontend),
+          Messages.get("dialog.open_read_only"), Messages.get("dialog.kill_processes"),
+          FrontendUtil.replaceName(Messages.get("dialog.frontend_is_running_to_perform_this_operation"), frontend),
+          FrontendUtil.replaceName(Messages.get("dialog.frontend_is_running_open_read_only"), frontend),
+          Messages.get("dialog.switch_cabinet_to_maintenance_mode_2"), true);
+      if (confirmationResult.isApplyClicked()) {
+        client.getFrontendService().terminateFrontend();
+        if (confirmationResult.isChecked()) {
+          EventManager.getInstance().notifyMaintenanceMode(true);
+        }
+        return FrontendRunningChoice.STOPPED;
+      }
+      return confirmationResult.isOkClicked() ? FrontendRunningChoice.READ_ONLY : FrontendRunningChoice.CANCELLED;
+    }
+
+    Optional<ButtonType> result = WidgetFactory.showConfirmationWithOption(stage,
+        FrontendUtil.replaceNames(Messages.get("dialog.stop_all_emulators_and_frontend_processes"), frontend, null),
+        FrontendUtil.replaceName(Messages.get("dialog.frontend_is_running_open_read_only"), frontend), null,
+        Messages.get("dialog.kill_processes"), Messages.get("dialog.open_read_only"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      JFXFuture.supplyAsync(() -> {
+        return client.getFrontendService().terminateFrontend();
+      }).thenAcceptLater((requestResult) -> {
+        LOG.info("Kill frontend request finished.");
+      });
+      return FrontendRunningChoice.STOPPED;
+    }
+    if (result.isPresent() && result.get().equals(ButtonType.APPLY)) {
+      return FrontendRunningChoice.READ_ONLY;
+    }
+    return FrontendRunningChoice.CANCELLED;
+  }
+
   public static boolean killFrontend() {
     Frontend frontend = client.getFrontendService().getFrontendCached();
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage,

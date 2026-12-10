@@ -4,6 +4,9 @@
   [PinUP Popper VPX 10.9 setup](https://www.nailbuster.com/wikipinup/doku.php?id=vpinball109): `VisualPinball109` folder
   next to the existing VPX installation, `VPinballX_BGFX64.exe` launched with just `-play`, the same media folder as the
   existing VPX emulator, no "Keep Displays" and no ROM folder (10.9 reads ROMs from the table folder).
+- **Table Data Manager Read-Only Mode**: While PinUP Popper is running, the **Table Data Manager** opens read-only
+  everywhere (e.g. **Statistics**, competitions). From **Library → Tables** the "frontend is running" warning offers
+  **Open Read-Only** besides stopping the frontend, so the data of a table can be checked without interrupting Popper.
 
 ---
 

@@ -71,6 +71,7 @@ public class TableDataTabScriptOptionsController implements Initializable {
    * Game currently shown in this tab (−1 = none).
    */
   private int currentGameId = -1;
+  private boolean readOnly;
 
   /**
    * Live option list.  Each item keeps its currentValue in sync with the
@@ -112,9 +113,18 @@ public class TableDataTabScriptOptionsController implements Initializable {
     loadOptionsAsync(gameId);
   }
 
+  /**
+   * Read-only mode of the table data manager: the reset writes immediately, so it is not offered.
+   */
+  public void setReadOnly(boolean readOnly) {
+    this.readOnly = readOnly;
+    resetButton.setVisible(!readOnly);
+    resetButton.setManaged(!readOnly);
+  }
+
   @FXML
   private void onResetClicked() {
-    if (currentGameId < 0 || currentOptions.isEmpty()) return;
+    if (readOnly || currentGameId < 0 || currentOptions.isEmpty()) return;
 
     Optional<ButtonType> confirm = WidgetFactory.showConfirmation(stage, Messages.get("dialog.reset_script_options"),
         Messages.get("dialog.reset_all_options_for_this_table_to")

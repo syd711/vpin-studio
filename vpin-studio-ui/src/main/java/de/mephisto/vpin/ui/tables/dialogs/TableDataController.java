@@ -31,6 +31,7 @@ import de.mephisto.vpin.ui.tables.panels.PinVolSettingsController;
 import de.mephisto.vpin.ui.tables.panels.PropperRenamingController;
 import de.mephisto.vpin.ui.tables.vps.VpsTableVersionCell;
 import de.mephisto.vpin.ui.util.AutoCompleteTextField;
+import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.AutoCompleteTextFieldChangeListener;
 import de.mephisto.vpin.ui.util.VpsTableAutoCompleteMatcher;
 import de.mephisto.vpin.ui.util.binding.BeanBinder;
@@ -238,6 +239,17 @@ public class TableDataController extends BasePrevNextController implements AutoC
   private HBox buttonsBar;
 
   @FXML
+  private Button applyBtn;
+
+  @FXML
+  private Button saveBtn1;
+
+  /**
+   * Opened while the frontend is running: the data is shown, but nothing is written into the frontend database.
+   */
+  private boolean readOnly;
+
+  @FXML
   private Button openAssetMgrBtn;
 
   @FXML
@@ -409,7 +421,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
   @FXML
   private void onAutoMatchAll() {
-    if (tableOverviewController != null) {
+    if (tableOverviewController != null && !readOnly) {
       List<GameRepresentation> games = tableOverviewController.getTableView().getItems().stream().map(g -> g.getGame()).collect(Collectors.toList());
       TableDialogs.openAutoMatchAll(games);
     }
@@ -440,6 +452,9 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
   @FXML
   private void onAutoFillAll() {
+    if (readOnly) {
+      return;
+    }
     List<GameRepresentation> vpxGamesCached = client.getGameService().getVpxGamesCached();
     TableDialogs.openAutoFillSettingsDialog(Studio.stage, vpxGamesCached, null);
   }
@@ -508,6 +523,10 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
   @Override
   protected void autosave(@NonNull Runnable onSuccess) {
+    if (readOnly) {
+      if (onSuccess != null) onSuccess.run();
+      return;
+    }
     if (doSave(false)) {
       if (onSuccess != null) onSuccess.run();
     }
@@ -569,6 +588,9 @@ public class TableDataController extends BasePrevNextController implements AutoC
   }
 
   private synchronized boolean doSave(boolean closeDialog) {
+    if (readOnly) {
+      return false;
+    }
     TableDetails tableDetails = tableDetailsBinder.getBean();
     if (tableDetails != null) {
       String updatedGameFileName = tableDetails.getGameFileName();
@@ -633,6 +655,9 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
   public void reloadGame() {
     TableDataController.lastTab = tabPane.getSelectionModel().getSelectedIndex();
+    if (readOnly) {
+      return;
+    }
     doSave(false);
     int gameId = this.game.getId();
     stage.close();
@@ -1052,6 +1077,41 @@ public class TableDataController extends BasePrevNextController implements AutoC
     }
     tabPane.getSelectionModel().select(TableDataController.lastTab);
     switchGame(game);
+  }
+
+  /**
+   * Read-only mode for a running frontend: no save, no autosave and none of the actions that write immediately
+   * (playlists, script option reset, auto match/fill all).
+   */
+  public void setReadOnly(boolean readOnly) {
+    this.readOnly = readOnly;
+    if (!readOnly) {
+      return;
+    }
+    applyBtn.setVisible(false);
+    applyBtn.setManaged(false);
+    saveBtn1.setVisible(false);
+    saveBtn1.setManaged(false);
+    openAssetMgrBtn.setVisible(false);
+    openAssetMgrBtn.setManaged(false);
+    autosaveCheckbox.setDisable(true);
+    if (playlistsTab.getContent() != null) {
+      playlistsTab.getContent().setDisable(true);
+    }
+    tableDataTabScriptOptionsController.setReadOnly(true);
+
+    Frontend frontend = client.getFrontendService().getFrontendCached();
+    Label hint = new Label(FrontendUtil.replaceName(Messages.get("tables.table_data.read_only_hint"), frontend));
+    hint.getStyleClass().addAll("sm-text", "sm-version-warn");
+    hint.setMaxWidth(Double.MAX_VALUE);
+    HBox.setHgrow(hint, Priority.ALWAYS);
+    buttonsBar.getChildren().add(0, hint);
+  }
+
+  @Override
+  protected void setDialogDirty(boolean b) {
+    // nothing can be saved in read-only mode, so there are no unsaved changes to ask for
+    super.setDialogDirty(b && !readOnly);
   }
 
   protected void switchGame(GameRepresentation game) {
