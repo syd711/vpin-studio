@@ -162,3 +162,9 @@
     -fx-background-color: -c-info-border;
     -fx-text-fill: -c-link;
 }
+
+/* filled accent pill: "New" marker on a list row, also readable on a selected (-c-warn-bg) row */
+.sm-pill-accent {
+    -fx-background-color: -c-warn;
+    -fx-text-fill: -c-on-warn;
+}

@@ -7,6 +7,8 @@
 - **Table Data Manager Read-Only Mode**: While PinUP Popper is running, the **Table Data Manager** opens read-only
   everywhere (e.g. **Statistics**, competitions). From **Library → Tables** the "frontend is running" warning offers
   **Open Read-Only** besides stopping the frontend, so the data of a table can be checked without interrupting Popper.
+- **Release Notes**: New release notes dialog with a version list, the changes as cards and the fixes as check list.
+  Older release notes, including their screenshots, are still shown.
 - **Alternate Backglasses**: **Move/Copy Table** copies all backglass versions of a table (`.directb2s` and `.B2SPro`,
   incl. alternates like `Table (1).directb2s`), named after the target table. Before, only the active backglass was
   copied, while a move deleted all versions at the source. Backups already contained all versions; a restore now
@@ -28,8 +30,11 @@
 - **DOF Tester**: The test duration is set per toy and remembered per toy type (shakers and beacons default to 2000 ms).
 - **Challenges**: VPin Mania and WOVP challenges sync hourly; use **Reload** for an immediate sync.
 - **Logging**: VPin Mania ids and challenge sync traffic are no longer logged, recorder output only for failed recordings.
-- **Fixes**: Move/copy media when the target emulator has no media folder, Serum `.cROMc` validation for ROM aliases,
-  Future Pinball and other non-VPX tables missing in the MCP table tools, VPin Studio freezing on frontend restart.
+- **Fixes**:
+  - Move/copy media when the target emulator has no media folder.
+  - Serum `.cROMc` validation for ROM aliases.
+  - Future Pinball and other non-VPX tables were missing in the MCP table tools.
+  - VPin Studio froze on frontend restart.
 
 ---
 

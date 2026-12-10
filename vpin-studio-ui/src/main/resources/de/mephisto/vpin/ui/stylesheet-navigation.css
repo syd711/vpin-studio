@@ -262,3 +262,28 @@
     -fx-border-width: 1 0 0 0;
 }
 
+
+/* release notes dialog (dialog-update-info.fxml): version list on the left, WebView with the notes on the right */
+.release-notes-nav {
+    -fx-background-color: -c-panel;
+    -fx-border-color: transparent -c-selected transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+
+.release-notes-content {
+    -fx-background-color: -c-panel;
+}
+
+.release-notes-version {
+    -fx-background-radius: 6;
+    -fx-padding: 9 12 9 14;
+    -fx-cursor: hand;
+}
+
+.release-notes-version:hover {
+    -fx-background-color: -c-control;
+}
+
+.release-notes-version-selected, .release-notes-version-selected:hover {
+    -fx-background-color: -c-warn-bg;
+}

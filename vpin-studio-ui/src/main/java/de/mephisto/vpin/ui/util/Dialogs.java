@@ -60,7 +60,9 @@ public class Dialogs {
     if (force || !uiSettings.isHideUpdateInfo()) {
       FXMLLoader fxmlLoader = new FXMLLoader(UpdateInfoDialogController.class.getResource("dialog-update-info.fxml"));
       fxmlLoader.setResources(Messages.getBundle());
-      Stage stage = WidgetFactory.createDialogStage("update-info", fxmlLoader, Studio.stage, Messages.get("dialog.release_notes_for", version));
+      Stage stage = WidgetFactory.createDialogStage("update-info", fxmlLoader, Studio.stage, Messages.get("release_notes.title"));
+      UpdateInfoDialogController controller = (UpdateInfoDialogController) stage.getUserData();
+      controller.showInstalled(version);
       stage.showAndWait();
 
       uiSettings.setHideUpdateInfo(true);
@@ -75,7 +77,7 @@ public class Dialogs {
   public static void openNextUpdateDialog(String version) {
     FXMLLoader fxmlLoader = new FXMLLoader(UpdateInfoDialogController.class.getResource("dialog-update-info.fxml"));
     fxmlLoader.setResources(Messages.getBundle());
-    Stage stage = WidgetFactory.createDialogStage("update-info", fxmlLoader, Studio.stage, Messages.get("dialog.release_notes_for", version));
+    Stage stage = WidgetFactory.createDialogStage("update-info", fxmlLoader, Studio.stage, Messages.get("release_notes.title"));
     UpdateInfoDialogController controller = (UpdateInfoDialogController) stage.getUserData();
     controller.setData(stage, version);
     stage.showAndWait();

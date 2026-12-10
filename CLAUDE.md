@@ -417,6 +417,30 @@ kept on purpose — changing them needs a deliberate rule migration.
 Spring tests (e.g. `AchievementsServiceIntegrationTest`) modify `testsystem/vpin-studio.db` and
 `testsystem/vPinball/PinUPSystem/PUPDatabase.db` — restore with `git checkout -- testsystem/`.
 
+## Release Notes
+
+`RELEASE_NOTES.md` is downloaded by the release notes dialog from the GitHub tag of a version and rendered by
+`ui/releasenotes` (`ReleaseNotesParser` → `ReleaseNotesHtml`, see UI-STYLEGUIDE.md "Release notes"). New entries
+must follow this format so they end up in the right section:
+
+- New version on top: `## Release Notes x.y.z`, versions separated by a `---` line with blank lines around it
+  (text directly above `---` without a blank line becomes a heading).
+- Improvements: `- **Area or Feature**: text.` (two columns in the dialog). Small releases have no section heading
+  (shown as "Improvements"); big releases use `### Feature Name` sections with an optional prose paragraph, then
+  entries. The first non-generic `###` heading is the subtitle in the version list (Changes, Other Changes,
+  Improvements, Miscellaneous are generic).
+- Fixes: always last, either one `- **Fixes**:` entry with **one sub-bullet per fix** or a `### Bugfixes` / `### Fixes`
+  section. Never a comma-separated list on one line (renders as a single check row), never "Fixed …" as a titled
+  improvement entry (counted as improvement).
+- Continuation lines and sub-bullets are indented by 2 spaces. Images: `<img src="https://…" width="N" />` indented
+  under the entry; only `<img>` / `<br>` raw HTML is kept, other tags are shown as text. Backticks for files and code,
+  `[text](url)` for links, "…" for ellipses.
+- A format change needs a fixture in `ReleaseNotesParserTest` (the fixtures are excerpts of the old formats since 2.x).
+
+Dialog notes: the WebView sits in a `PixelAlignedPane` and the generated CSS uses whole pixels, because the WebView
+drops 1px glyphs like hyphens at fractional positions. `Scene.snapshot()` at scale 1 on a 125% display shows the same
+artifact; check WebView renders with `SnapshotParameters` scaled by `window.getRenderScaleY()`.
+
 ## Additional Resources
 
 - `README.md` - Project overview

@@ -234,6 +234,7 @@ controls are dimmed to 60 % opacity.
 | Element | Class / helper | Rule |
 |---------|----------------|------|
 | Status pill | `sm-pill` + `sm-pill-ok` / `-warn` / `-error` / `-unknown` / `-info` (link blue on `-c-info-border`, e.g. "Custom" in the designer list) | 12px bold, round, colored text on the tinted background of section 1 |
+| Accent pill | `sm-pill, sm-pill-accent` | Filled `-c-warn` with `-c-on-warn` text: a "New" marker that must stay readable on a selected (`-c-warn-bg`) row, e.g. the release notes version list |
 | Large status pill | add `sm-pill-large` | 14px, page-level status (Overview status row) with a 16px icon |
 | Version text | `sm-version-ok` / `sm-version-warn` | Colors a version label green / orange, nothing else |
 | Banner | `sm-banner` + `sm-banner-ok` / `-warn` / `-error` / `-info` | Full-width result line on top of a log / list (icon + text) |
@@ -691,6 +692,19 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   (`sm-text` check boxes with an `sm-small, sm-checkbox-hint` description below instead of tooltip icons).
 - The avatar `StackPane` is snapshotted on save to create the initials avatar: keep it a bare 200×200 stack.
 - Footer = `sm-footer` with `default-button` Cancel and the `submit-button` Save.
+
+### Release notes (`dialog-update-info.fxml`, `UpdateInfoDialogController`, `ui/releasenotes`)
+- Left: `release-notes-nav` column (`-c-panel`, `-c-selected` divider) with an upper-cased `sm-caption` and the
+  versions of the loaded RELEASE_NOTES.md as `release-notes-version` rows (`sm-title` version + `sm-small` state:
+  available update / included / installed / first feature heading / counts; `sm-pill-accent` "New" for versions newer
+  than the installed one; selected = `-c-warn-bg`). Footer = `sm-footer` with the Ko-fi image link, `default-button`
+  Close / Later and the `submit-button` "Update to x.y.z".
+- Right: a WebView with HTML from `ReleaseNotesHtml`, its CSS is generated from `ThemeColors` and the client font
+  size in whole pixels (no `web-style.css`). Hero card (accent tint for an available update) with a summary pill,
+  then per section an uppercase caption and cards: `**Title**: text` entries as two columns, entries without title
+  with a dot, fixes ("Bugfixes" / "Fixes" sections and `**Fixes**:` entries, whose sub-bullets are the single fixes)
+  with a green check. Raw HTML is only kept for `<img>` / `<br>`; links and images open in the browser.
+- The WebView sits in a `PixelAlignedPane`: at a fractional device pixel position it loses thin glyphs (hyphens).
 
 ### Launcher (`launcher/scene-launcher.fxml`)
 - Page padding `12 16 14 16`, two `sm-tile, sm-tile-bordered` tiles (gap 14): a 250px branding tile (padding 18: 96px

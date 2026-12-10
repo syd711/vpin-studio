@@ -144,6 +144,8 @@ public final class ThemeColors {
   public static final String ROW_HOVER_FAINT = hex("-c-row-hover-faint");
   public static final String ROW_ODD_TINT = hex("-c-row-odd-tint");
   public static final String ROW_EVEN_TINT = hex("-c-row-even-tint");
+  /** 1px line between table rows */
+  public static final String TABLE_DIVIDER = hex("-c-table-divider");
 
   // VPS link and format badges
   public static final String VPS_BLUE = hex("-c-vps-blue");

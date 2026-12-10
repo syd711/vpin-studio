@@ -3,43 +3,47 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
 
-<BorderPane styleClass="base-component" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.UpdateInfoDialogController">
+<BorderPane prefHeight="760.0" prefWidth="1180.0" styleClass="base-component, release-notes" stylesheets="@stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.UpdateInfoDialogController">
    <top>
-      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
+   <left>
+      <VBox minWidth="200.0" prefWidth="245.0" spacing="10.0" styleClass="release-notes-nav">
+         <children>
+            <Label fx:id="versionsCaption" styleClass="sm-caption" />
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
+               <content>
+                  <VBox fx:id="versionList" spacing="4.0" />
+               </content>
+            </ScrollPane>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="14.0" right="14.0" top="22.0" />
+         </padding>
+      </VBox>
+   </left>
    <center>
-      <BorderPane>
-         <center>
-            <BorderPane fx:id="center" BorderPane.alignment="CENTER">
-               <BorderPane.margin>
-                  <Insets />
-               </BorderPane.margin>
-               <padding>
-                  <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
-               </padding>
-            </BorderPane>
-         </center>
-         <bottom>
-            <BorderPane BorderPane.alignment="CENTER">
-               <right>
-                  <HBox alignment="CENTER_RIGHT" spacing="6.0" BorderPane.alignment="CENTER">
-                     <children>
-                        <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%update_info.close" />
-                        <Button fx:id="updateBtn" layoutX="10.0" layoutY="10.0" mnemonicParsing="false" onAction="#onUpdate" styleClass="submit-button" text="%update_info.update" />
-                     </children>
-                  </HBox>
-               </right>
-               <padding>
-                  <Insets bottom="6.0" left="6.0" right="6.0" top="6.0" />
-               </padding>
-               <left>
-                  <Hyperlink fx:id="kofiLink" onAction="#onKofiLink" BorderPane.alignment="CENTER_LEFT" />
-               </left>
-            </BorderPane>
-         </bottom>
-      </BorderPane>
+      <StackPane fx:id="contentStack" styleClass="release-notes-content" />
    </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer">
+         <children>
+            <Hyperlink fx:id="kofiLink" onAction="#onKofiLink" />
+            <Pane HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%update_info.close" />
+            <Button fx:id="updateBtn" mnemonicParsing="false" onAction="#onUpdate" styleClass="submit-button" text="%update_info.update" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="18.0" right="18.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
 </BorderPane>
