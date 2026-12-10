@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.emulators;
 
 import de.mephisto.vpin.server.util.ServerMessages;
+import de.mephisto.vpin.restclient.emulators.EmulatorTemplate;
 import de.mephisto.vpin.restclient.emulators.EmulatorValidation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
@@ -85,6 +86,18 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
         return validation;
     }
 
+    @NonNull
+    public EmulatorValidation create(@NonNull EmulatorTemplate template) {
+        EmulatorValidation validation = new EmulatorValidation();
+        switch (template) {
+            case VPX_109: {
+                validateVPX109(template.getEmulatorType(), validation);
+                break;
+            }
+        }
+        return validation;
+    }
+
     private void validateDefault(EmulatorType emulatorType, EmulatorValidation validation) {
         GameEmulatorRepresentation emu = new GameEmulatorRepresentation();
         emu.setType(emulatorType);
@@ -130,6 +143,56 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
             emu.setRomDirectory(romsFolder.getAbsolutePath());
         }
 
+        setMediaDir(emulatorType, emu);
+        validation.setGameEmulator(emu);
+    }
+
+    /**
+     * VPX 10.9 installed next to 10.8 as described in https://www.nailbuster.com/wikipinup/doku.php?id=vpinball109:
+     * own folder "VisualPinball109", BGFX 64-bit build, media folder shared with the existing VPX emulator,
+     * no "Keep Displays" (10.9 draws the FULLDMD underlays itself) and none of the command line options
+     * 10.9 rejects (-Primary, -Minimized, -(Disable|Enable)TrueFullScreen).
+     * No ROM folder: 10.9 reads ROMs from the PinMAME plugin folder of each table, not from VPinMAME.
+     */
+    static final String VPX_109_LAUNCH_SCRIPT = "START \"\" \"[STARTDIR]Launch\\VPXSTARTER.exe\" 30 10 60 \"Visual Pinball Player\" 2\n" +
+            "cd /d \"[DIREMU]\"\n" +
+            "\n" +
+            "SET VPXEXE=VPinballX_BGFX64.exe\n" +
+            "\n" +
+            "if \"[RECMODE]\"==\"1\" (SET FSMODE=DisableTrueFullScreen )\n" +
+            "if /I \"[CUSTOM1]\"==\"NOFSX\" (SET FSMODE=DisableTrueFullScreen )\n" +
+            "if NOT \"[ALTEXE]\"==\"\" (SET VPXEXE=[ALTEXE] )\n" +
+            "\n" +
+            "START /min \"\" %VPXEXE% -play \"[GAMEFULLNAME]\"\n" +
+            "\n" +
+            "rem Uncomment if Popper loses the focus:\n" +
+            "rem START \"\" \"[STARTDIR]Launch\\PopperKeepFocus.exe\" \"Visual Pinball Player\" 10\n";
+
+    static final String VPX_109_EXIT_SCRIPT = "\"[STARTDIR]LAUNCH\\PUPCLOSER.EXE\" WINTIT \"Visual Pinball\" 4 1\n";
+
+    static final String VPX_109_FOLDER = "VisualPinball109";
+
+    private void validateVPX109(EmulatorType emulatorType, EmulatorValidation validation) {
+        GameEmulatorRepresentation emu = new GameEmulatorRepresentation();
+        emu.setType(emulatorType);
+        emu.setEnabled(true);
+        emu.setGameExt("vpx");
+        emu.setDescription("Visual Pinball X 10.9");
+
+        File installFolder = new File("C:\\vPinball", VPX_109_FOLDER);
+        File vpxExe = getSystemService().resolveVpx64Exe();
+        if (vpxExe != null && vpxExe.exists() && vpxExe.getParentFile().getParentFile() != null) {
+            // next to the existing installation, e.g. C:\vPinball\VisualPinball -> C:\vPinball\VisualPinball109
+            installFolder = new File(vpxExe.getParentFile().getParentFile(), VPX_109_FOLDER);
+        }
+        emu.setInstallationDirectory(installFolder.getAbsolutePath());
+        emu.setGamesDirectory(new File(installFolder, "Tables").getAbsolutePath());
+        emu.setKeepDisplays("");
+
+        emu.setLaunchScript(createScript(true, VPX_109_LAUNCH_SCRIPT));
+        emu.setExitScript(createScript(false, VPX_109_EXIT_SCRIPT));
+
+        // the same media folder as the existing VPX emulator
         setMediaDir(emulatorType, emu);
         validation.setGameEmulator(emu);
     }

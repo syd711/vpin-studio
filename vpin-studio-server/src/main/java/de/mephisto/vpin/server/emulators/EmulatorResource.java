@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.emulators;
 
+import de.mephisto.vpin.restclient.emulators.EmulatorTemplate;
 import de.mephisto.vpin.restclient.emulators.EmulatorValidation;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
@@ -34,6 +35,11 @@ public class EmulatorResource {
   @GetMapping("/validate/{emulatorType}")
   public EmulatorValidation validate(@PathVariable("emulatorType") EmulatorType emulatorType) {
     return emulatorService.validate(emulatorType);
+  }
+
+  @GetMapping("/validate/template/{template}")
+  public EmulatorValidation validate(@PathVariable("template") EmulatorTemplate template) {
+    return emulatorService.validate(template);
   }
 
   @GetMapping("/backglassemulators")

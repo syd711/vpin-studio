@@ -1,3 +1,12 @@
+## Release Notes 6.0.3
+
+- **VPX 10.9 Emulator Template**: New **Visual Pinball X 10.9** option in the **New Emulator** dialog, following the
+  [PinUP Popper VPX 10.9 setup](https://www.nailbuster.com/wikipinup/doku.php?id=vpinball109): `VisualPinball109` folder
+  next to the existing VPX installation, `VPinballX_BGFX64.exe` launched with just `-play`, the same media folder as the
+  existing VPX emulator, no "Keep Displays" and no ROM folder (10.9 reads ROMs from the table folder).
+
+---
+
 ## Release Notes 6.0.2
 
 - **Table Upload**: The VPS match of a new table is marked as guessed; replace/clone shows the mapping of the existing table.

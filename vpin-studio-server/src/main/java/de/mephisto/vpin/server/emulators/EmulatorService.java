@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.emulators;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.alx.TableAlxEntry;
+import de.mephisto.vpin.restclient.emulators.EmulatorTemplate;
 import de.mephisto.vpin.restclient.emulators.EmulatorValidation;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
@@ -244,6 +245,10 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
 
   public EmulatorValidation validate(EmulatorType emulatorType) {
     return emulatorFactory.create(emulatorType);
+  }
+
+  public EmulatorValidation validate(EmulatorTemplate template) {
+    return emulatorFactory.create(template);
   }
 
 

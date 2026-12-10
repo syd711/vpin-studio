@@ -3,6 +3,7 @@ package de.mephisto.vpin.ui.components.emulators.dialogs;
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.restclient.emulators.EmulatorTemplate;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import javafx.beans.value.ChangeListener;
@@ -91,6 +92,8 @@ public class DialogNewEmulatorController implements Initializable, DialogControl
     emulatorTypes.remove(EmulatorType.OTHER);
     emulatorTypes.remove(EmulatorType.ZenFX2);
     List<EmulatorTypeModel> collect = emulatorTypes.stream().map(EmulatorTypeModel::new).collect(Collectors.toList());
+    int vpxIndex = emulatorTypes.indexOf(EmulatorType.VisualPinball);
+    collect.add(vpxIndex + 1, new EmulatorTypeModel(EmulatorTemplate.VPX_109));
     emulatorTypeComboBox.setItems(FXCollections.observableList(collect));
 
     emulatorTypeComboBox.valueProperty().addListener(new ChangeListener<EmulatorTypeModel>() {
@@ -106,7 +109,9 @@ public class DialogNewEmulatorController implements Initializable, DialogControl
 
         JFXFuture.supplyAsync(() -> {
           validatedEmulator = null;
-          return client.getEmulatorService().validate(emulatorType);
+          return emulatorTypeModel.template != null
+              ? client.getEmulatorService().validate(emulatorTypeModel.template)
+              : client.getEmulatorService().validate(emulatorType);
         }).thenAcceptLater((validation) -> {
           try {
             installBtn.setDisable(validation.getErrorTitle() != null);
@@ -155,14 +160,21 @@ public class DialogNewEmulatorController implements Initializable, DialogControl
 
   static class EmulatorTypeModel {
     private final EmulatorType emulatorType;
+    private final EmulatorTemplate template;
 
     EmulatorTypeModel(EmulatorType emulatorType) {
       this.emulatorType = emulatorType;
+      this.template = null;
+    }
+
+    EmulatorTypeModel(EmulatorTemplate template) {
+      this.emulatorType = template.getEmulatorType();
+      this.template = template;
     }
 
     @Override
     public String toString() {
-      return emulatorType.folderName();
+      return template != null ? template.getLabel() : emulatorType.folderName();
     }
   }
 }

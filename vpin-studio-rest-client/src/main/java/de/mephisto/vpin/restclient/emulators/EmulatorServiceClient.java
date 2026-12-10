@@ -74,6 +74,10 @@ public class EmulatorServiceClient extends VPinStudioClientService {
     return getRestClient().get(API + API_SEGMENT_EMULATORS + "/validate/" + emulatorType.name(), EmulatorValidation.class);
   }
 
+  public EmulatorValidation validate(EmulatorTemplate template) {
+    return getRestClient().get(API + API_SEGMENT_EMULATORS + "/validate/template/" + template.name(), EmulatorValidation.class);
+  }
+
   public List<GameEmulatorRepresentation> getBackglassGameEmulators() {
     return Arrays.asList(getRestClient().getCached(API + API_SEGMENT_EMULATORS + "/backglassemulators", GameEmulatorRepresentation[].class));
   }
