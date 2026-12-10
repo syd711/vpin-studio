@@ -34,6 +34,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -185,6 +186,58 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   @FXML
   private void onSelectFolderLaunch() {
     onFolderSelect(launchFolderField);
+    updateTablesFolderFromLaunchFolder();
+  }
+
+  /**
+   * VPX emulators: when the launch folder changes and the tables folder does not exist (anymore),
+   * the "Tables" subfolder of the new launch folder is used. Folders are checked on the server.
+   */
+  private void updateTablesFolderFromLaunchFolder() {
+    if (emulator.isEmpty() || !emulator.get().isVpxEmulator()) {
+      return;
+    }
+    String launchFolder = launchFolderField.getText();
+    if (StringUtils.isBlank(launchFolder) || folderExists(gamesFolderField.getText())) {
+      return;
+    }
+    try {
+      FolderRepresentation folder = client.getFolderChooserService().getFolder(launchFolder);
+      if (folder == null) {
+        return;
+      }
+      folder.getChildren().stream()
+          .filter(child -> "Tables".equalsIgnoreCase(child.getName()))
+          .findFirst()
+          .ifPresent(tables -> gamesFolderField.setText(tables.getPath()));
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to look up tables folder in {}: {}", launchFolder, e.getMessage());
+    }
+  }
+
+  /**
+   * Checks on the server whether the given folder exists, by listing its parent folder.
+   * FilenameUtils handles both separators, the server may run on another OS than the client.
+   */
+  private boolean folderExists(@Nullable String path) {
+    if (StringUtils.isBlank(path)) {
+      return false;
+    }
+    String trimmed = StringUtils.stripEnd(path.trim(), "/\\");
+    String parent = FilenameUtils.getFullPathNoEndSeparator(trimmed);
+    String name = FilenameUtils.getName(trimmed);
+    if (StringUtils.isEmpty(parent) || StringUtils.isEmpty(name)) {
+      return true; // root folder, nothing to fix
+    }
+    try {
+      FolderRepresentation parentFolder = client.getFolderChooserService().getFolder(parent);
+      return parentFolder != null && parentFolder.getChildren().stream().anyMatch(child -> name.equalsIgnoreCase(child.getName()));
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to check folder {}: {}", path, e.getMessage());
+      return true; // unknown, leave the field untouched
+    }
   }
 
   @FXML
@@ -696,6 +749,13 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     else {
       scriptsPanel.setVisible(false);
     }
+
+    launchFolderField.focusedProperty().addListener((obs, wasFocused, focused) -> {
+      if (!focused) {
+        updateTablesFolderFromLaunchFolder();
+      }
+    });
+    launchFolderField.setOnAction(e -> updateTablesFolderFromLaunchFolder());
 
     createBtn.setVisible(Features.EMULATORS_CRUD);
     deleteBtn.setVisible(Features.EMULATORS_CRUD);
