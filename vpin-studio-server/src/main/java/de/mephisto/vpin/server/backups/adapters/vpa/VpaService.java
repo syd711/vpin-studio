@@ -399,7 +399,18 @@ public class VpaService implements InitializingBean {
       totalSizeExpected += game.getGameFile().length();
     }
 
-    if (game.getDirectB2SFile().exists()) {
+    //all versions of the backglass are backed up, see above
+    DirectB2S backglassVersions = backglassService.getDirectB2SAndVersions(game);
+    if (backglassVersions != null) {
+      File backglassFolder = game.getDirectB2SFile().getParentFile();
+      for (String version : backglassVersions.getVersions()) {
+        File versionFile = new File(backglassFolder, FilenameUtils.getName(version));
+        if (versionFile.exists()) {
+          totalSizeExpected += versionFile.length();
+        }
+      }
+    }
+    else if (game.getDirectB2SFile().exists()) {
       totalSizeExpected += game.getDirectB2SFile().length();
     }
 

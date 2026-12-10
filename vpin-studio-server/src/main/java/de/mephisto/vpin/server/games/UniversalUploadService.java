@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.backups.BackupMameData;
 import de.mephisto.vpin.restclient.backups.VpaArchiveUtil;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
+import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
@@ -20,6 +21,7 @@ import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.backups.adapters.vpa.VpaService;
+import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.discord.DiscordService;
 import de.mephisto.vpin.server.dmd.DMDService;
@@ -89,6 +91,9 @@ public class UniversalUploadService {
 
   @Autowired
   private GameMediaService gameMediaService;
+
+  @Autowired
+  private BackglassService backglassService;
 
   @Autowired
   private PupPacksService pupPacksService;
@@ -210,6 +215,11 @@ public class UniversalUploadService {
         }
 
         List<String> fileNameForAssetTypes = analysis.getFileNamesForAssetType(assetType);
+        if (AssetType.DIRECTB2S.equals(assetType) && fileNameForAssetTypes.size() > 1
+            && !game.getEmulator().isZenEmulator() && !UploadType.uploadAndAppend.equals(uploadDescriptor.getUploadType())) {
+          importBackglassVersions(uploadDescriptor, game, fileNameForAssetTypes);
+          return;
+        }
         for (String fileNameForAssetType : fileNameForAssetTypes) {
           File temporaryAssetArchiveFile = writeTableFilenameBasedEntry(uploadDescriptor, fileNameForAssetType);
           uploadDescriptor.getTempFiles().add(temporaryAssetArchiveFile);
@@ -447,6 +457,36 @@ public class UniversalUploadService {
         throw new UnsupportedOperationException("No matching archive handler found for " + assetType);
       }
     }
+  }
+
+  /**
+   * Installs several backglasses of an archive, e.g. a backup with "Table.directb2s", "Table.B2SPro" and
+   * "Table (1).directb2s": each one keeps its type and version marker instead of replacing the previous one.
+   * The archive replaces all existing versions of the table's backglass.
+   */
+  private void importBackglassVersions(UploadDescriptor uploadDescriptor, Game game, List<String> fileNames) throws IOException {
+    File active = BackglassNamingHelper.getBackglassFile(game);
+    File folder = active.getParentFile();
+    String baseName = FilenameUtils.getBaseName(active.getName());
+
+    DirectB2S existing = backglassService.getDirectB2SAndVersions(game);
+    if (existing != null) {
+      for (String version : existing.getVersions()) {
+        File versionFile = new File(folder, FilenameUtils.getName(version));
+        if (versionFile.exists() && !versionFile.delete()) {
+          LOG.error("Failed to delete replaced backglass {}", versionFile.getAbsolutePath());
+        }
+      }
+    }
+
+    for (String fileName : fileNames) {
+      File temporaryAssetArchiveFile = writeTableFilenameBasedEntry(uploadDescriptor, fileName);
+      uploadDescriptor.getTempFiles().add(temporaryAssetArchiveFile);
+      File target = new File(folder, BackglassNamingHelper.toVersionFileName(fileName, baseName));
+      org.apache.commons.io.FileUtils.copyFile(temporaryAssetArchiveFile, target);
+      LOG.info("Installed backglass \"{}\" as \"{}\"", fileName, target.getAbsolutePath());
+    }
+    backglassService.getDirectB2SAndVersions(game);
   }
 
   private void copyGameFileAsset(File temporaryUploadDescriptorBundleFile, Game game, AssetType assetType, @Nullable UploadType uploadType, @Nullable String sourceFileName) throws IOException {

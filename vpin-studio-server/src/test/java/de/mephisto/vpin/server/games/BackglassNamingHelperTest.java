@@ -100,4 +100,13 @@ public class BackglassNamingHelperTest {
   private void create(File folder, String name) throws Exception {
     new File(folder, name).createNewFile();
   }
+
+  @Test
+  void versionFileNameKeepsVersionMarkerAndType() {
+    assertThat(BackglassNamingHelper.toVersionFileName("Twister.directb2s", "Twister VPW")).isEqualTo("Twister VPW.directb2s");
+    assertThat(BackglassNamingHelper.toVersionFileName("Twister.B2SPro", "Twister VPW")).isEqualTo("Twister VPW.B2SPro");
+    assertThat(BackglassNamingHelper.toVersionFileName("Twister (1).B2SPro", "Twister VPW")).isEqualTo("Twister VPW (1).B2SPro");
+    assertThat(BackglassNamingHelper.toVersionFileName("Twister (1996) (12).directb2s", "Twister")).isEqualTo("Twister (12).directb2s");
+    assertThat(BackglassNamingHelper.toVersionFileName("Twister (1996).directb2s", "Twister")).isEqualTo("Twister.directb2s");
+  }
 }

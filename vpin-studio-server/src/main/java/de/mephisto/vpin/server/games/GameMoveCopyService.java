@@ -34,6 +34,7 @@ import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
+import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -106,6 +107,9 @@ public class GameMoveCopyService {
 
   @Autowired
   private GameMediaService gameMediaService;
+
+  @Autowired
+  private BackglassService backglassService;
 
   @Autowired
   private AltSoundService altSoundService;
@@ -307,7 +311,8 @@ public class GameMoveCopyService {
       LOG.warn("Emulator \"{}\" has no media folder, the frontend media of \"{}\" has not been copied.", targetEmulator.getName(), original.getGameDisplayName());
     }
     File targetParent = target.getParentFile();
-    FileUtils.cloneFile(original.getDirectB2SFile(), targetParent, target.getName());
+    //all versions of the backglass, the move deletes all of them at the source
+    List<File> copiedBackglasses = copyBackglassVersions(original, targetParent, target.getName());
     FileUtils.cloneFile(original.getPOVFile(), targetParent, target.getName());
     FileUtils.cloneFile(original.getIniFile(), targetParent, target.getName());
     FileUtils.cloneFile(original.getResFile(), targetParent, target.getName());
@@ -334,7 +339,7 @@ public class GameMoveCopyService {
     //a table folder in the VPX 10.8.1 layout may hold more than the files known above (rule sheets, scripts, PinMAME
     //memory maps, ...), which would get lost when the folder is deleted after a move
     if (perTableSource && targetSubFolder != null) {
-      copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME);
+      copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME, copiedBackglasses);
     }
     //the .res file references its frame by an absolute path, the copy must use its own one, a move deletes the
     //source frame together with the source .res file below
@@ -890,7 +895,44 @@ public class GameMoveCopyService {
    * left out. Files named after the source folder (VPX also finds companion files by the folder name) are renamed
    * after the target folder.
    */
-  private void copyRemainingTableFiles(File sourceFile, File targetFolder, boolean skipPinMAME) {
+  /**
+   * Copies all versions of the backglass of a table, of all types ("Table.directb2s", "Table.B2SPro",
+   * "Table (1).directb2s", ...), named after the target table and keeping their version marker.
+   *
+   * @return the copied source files
+   */
+  List<File> copyBackglassVersions(Game original, File targetFolder, String targetFileName) throws IOException {
+    File active = original.getDirectB2SFile();
+    File backglassFolder = active.getParentFile();
+    List<File> sources = new ArrayList<>();
+    de.mephisto.vpin.restclient.directb2s.DirectB2S b2s = backglassService.getDirectB2SAndVersions(original);
+    if (b2s != null) {
+      for (String version : b2s.getVersions()) {
+        sources.add(new File(backglassFolder, FilenameUtils.getName(version)));
+      }
+    }
+    if (!sources.contains(active)) {
+      sources.add(active);
+      sources.addAll(BackglassNamingHelper.getSiblingBackglassFiles(active));
+    }
+
+    String targetBaseName = FilenameUtils.getBaseName(targetFileName);
+    List<File> copied = new ArrayList<>();
+    for (File source : sources) {
+      if (!source.isFile() || copied.contains(source)) {
+        continue;
+      }
+      File target = new File(targetFolder, BackglassNamingHelper.toVersionFileName(source.getName(), targetBaseName));
+      if (!source.getAbsoluteFile().equals(target.getAbsoluteFile())) {
+        org.apache.commons.io.FileUtils.copyFile(source, target);
+        LOG.info("Copied backglass \"{}\" to \"{}\"", source.getAbsolutePath(), target.getAbsolutePath());
+      }
+      copied.add(source);
+    }
+    return copied;
+  }
+
+  private void copyRemainingTableFiles(File sourceFile, File targetFolder, boolean skipPinMAME, List<File> alreadyCopied) {
     File sourceFolder = sourceFile.getParentFile();
     File[] entries = sourceFolder != null ? sourceFolder.listFiles() : null;
     if (entries == null || sourceFolder.getAbsoluteFile().equals(targetFolder.getAbsoluteFile())) {
@@ -911,7 +953,7 @@ public class GameMoveCopyService {
           count += copyFolderWithoutOverwrite(entry, new File(targetFolder, name));
           continue;
         }
-        if (FilenameUtils.isExtension(name.toLowerCase(), "vpx")) {
+        if (FilenameUtils.isExtension(name.toLowerCase(), "vpx") || alreadyCopied.stream().anyMatch(f -> f.getAbsoluteFile().equals(entry.getAbsoluteFile()))) {
           continue;
         }
         String targetName = name;

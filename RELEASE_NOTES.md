@@ -7,6 +7,10 @@
 - **Table Data Manager Read-Only Mode**: While PinUP Popper is running, the **Table Data Manager** opens read-only
   everywhere (e.g. **Statistics**, competitions). From **Library → Tables** the "frontend is running" warning offers
   **Open Read-Only** besides stopping the frontend, so the data of a table can be checked without interrupting Popper.
+- **Alternate Backglasses**: **Move/Copy Table** copies all backglass versions of a table (`.directb2s` and `.B2SPro`,
+  incl. alternates like `Table (1).directb2s`), named after the target table. Before, only the active backglass was
+  copied, while a move deleted all versions at the source. Backups already contained all versions; a restore now
+  installs all of them instead of keeping only one.
 
 ---
 

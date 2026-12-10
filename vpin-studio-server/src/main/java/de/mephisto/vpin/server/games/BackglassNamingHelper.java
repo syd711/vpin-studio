@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
+import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.server.doflinx.B2SMapping;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -136,6 +137,18 @@ public class BackglassNamingHelper {
       index++;
     }
     return new File(folder, candidate + suffix);
+  }
+
+  /**
+   * The name of a backglass version for another table, keeping its version marker and type:
+   * "Twister (1).B2SPro" for "Twister VPW" becomes "Twister VPW (1).B2SPro", "Twister.directb2s" becomes
+   * "Twister VPW.directb2s".
+   */
+  public static String toVersionFileName(@NonNull String versionFileName, @NonNull String targetBaseName) {
+    String name = FilenameUtils.getName(versionFileName);
+    String baseName = FilenameUtils.getBaseName(name).trim();
+    String versionMarker = baseName.substring(FileUtils.baseUniqueFile(name).length());
+    return targetBaseName + versionMarker + "." + FilenameUtils.getExtension(name);
   }
 
   /**
