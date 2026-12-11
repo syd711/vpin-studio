@@ -188,8 +188,9 @@ public class LauncherController implements Initializable {
           //Fall back if MacAddress empty for some reason, let's try to update it again.
           String macAddress = maybeAsleepConnection.getMacAddress();
             if (macAddress == null || macAddress.isEmpty()) {
-              connectionProperties.updateMacAddress(maybeAsleepConnection.getHost(), MacAddressDetector.detect(maybeAsleepConnection.getHost()));
-              maybeAsleepConnection.setMacAddress(MacAddressDetector.detect(maybeAsleepConnection.getHost()));
+              String newMacAddress = MacAddressDetector.detect(maybeAsleepConnection.getHost());
+              connectionProperties.updateMacAddress(maybeAsleepConnection.getHost(), newMacAddress);
+              maybeAsleepConnection.setMacAddress(newMacAddress);
             };
 
 
