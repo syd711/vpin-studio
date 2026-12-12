@@ -153,7 +153,9 @@ public class ConnectionProperties {
       LOG.warn("Updating connection: {} -> {}.", id, ipAddress);
 
       String keyPrefix = ID_PREFIX + id;
-      store.set(keyPrefix + ".mac_address", macAddress);
+      if (macAddress != null && !macAddress.isEmpty() && !macAddress.equals(connectionEntry.getMacAddress())) {
+        store.set(keyPrefix + ".mac_address", macAddress);
+      }
       store.set(keyPrefix + ".name", name);
       store.set(keyPrefix + ".type", type.name().toLowerCase());
 
