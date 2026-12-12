@@ -9,6 +9,7 @@
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import de.mephisto.vpin.ui.util.tiles.InfoTile?>
@@ -17,6 +18,51 @@
 
 <VBox fx:id="root" spacing="14.0" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.DOFCustomEventsController">
    <children>
+      <!-- experimental feature, same alert as in the DOF tester tab -->
+      <HBox fx:id="hint" minHeight="-Infinity" spacing="14.0" styleClass="sm-alert">
+         <children>
+            <StackPane maxHeight="30.0" maxWidth="30.0" minHeight="30.0" minWidth="30.0" styleClass="sm-alert-icon">
+               <children>
+                  <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="18" styleClass="c-icon-white" />
+               </children>
+            </StackPane>
+            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="sm-alert-title" text="%components.doftester.dof_tester.warning_title" />
+                  <Label styleClass="sm-alert-text" text="%components.doftester.custom_events.warning_text" wrapText="true">
+                     <graphic>
+                        <Label styleClass="sm-alert-text" text="•" />
+                     </graphic>
+                  </Label>
+                  <Label styleClass="sm-alert-text" text="%components.doftester.dof_tester.warning_feedback" wrapText="true">
+                     <graphic>
+                        <Label styleClass="sm-alert-text" text="•" />
+                     </graphic>
+                  </Label>
+               </children>
+            </VBox>
+            <VBox alignment="TOP_RIGHT" minWidth="-Infinity" spacing="10.0">
+               <children>
+                  <Button mnemonicParsing="false" onAction="#onDismiss" styleClass="sm-alert-close">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2c-close" iconSize="18" styleClass="c-icon-error-text" />
+                     </graphic>
+                  </Button>
+                  <Region VBox.vgrow="ALWAYS" />
+                  <HBox spacing="6.0">
+                     <children>
+                        <Button mnemonicParsing="false" onAction="#onDiscord" styleClass="sm-alert-button" text="%components.overview.discord" />
+                        <Button mnemonicParsing="false" onAction="#onGitHub" styleClass="sm-alert-button" text="%components.overview.github_issues" />
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="12.0" top="14.0" />
+         </padding>
+      </HBox>
+
       <!-- DOF is not installed or has no config files -->
       <HBox fx:id="settingsError" spacing="12.0" styleClass="sm-alert">
          <children>

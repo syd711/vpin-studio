@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.components.doftester;
 
+import de.mephisto.vpin.commons.fx.ConfirmationResult;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -7,6 +8,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.doftester.DOFCustomEvent;
 import de.mephisto.vpin.restclient.doftester.DOFCustomEventSettings;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.achievements.AchievementsUI;
 import de.mephisto.vpin.ui.PreferencesController;
@@ -40,6 +42,9 @@ public class DOFCustomEventsController implements Initializable {
 
   @FXML
   private VBox root;
+
+  @FXML
+  private HBox hint;
 
   @FXML
   private HBox settingsError;
@@ -267,8 +272,43 @@ public class DOFCustomEventsController implements Initializable {
     return label;
   }
 
+  @FXML
+  private void onDiscord() {
+    Studio.browse(Messages.get("components.components.https_discord_gg_ampwvazhvy"));
+  }
+
+  @FXML
+  private void onGitHub() {
+    Studio.browse(Messages.get("components.components.https_github_com_syd711_vpin_studio_issues"));
+  }
+
+  @FXML
+  private void onDismiss() {
+    ConfirmationResult result = WidgetFactory.showConfirmationWithCheckbox(Studio.stage, Messages.get("dialog.hide_this_warning"), Messages.get("dialog.hide_warning"), Messages.get("dialog.select_the_checkbox_below_if_you_do_2"), null, Messages.get("dialog.do_not_show_again"), false);
+    if (!result.isApplyClicked()) {
+      AchievementsUI.show(hint, false);
+      if (result.isChecked()) {
+        UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
+        uiSettings.setHideDofCustomEventsWarning(true);
+        client.getPreferenceService().setJsonPreference(uiSettings);
+      }
+    }
+  }
+
+  private void refreshHint() {
+    JFXFuture.supplyAsync(() -> client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class))
+        .thenAcceptLater(uiSettings -> AchievementsUI.show(hint, !uiSettings.isHideDofCustomEventsWarning()));
+  }
+
   @Override
   public void initialize(URL location, ResourceBundle resources) {
+    AchievementsUI.show(hint, false);
+    refreshHint();
+    client.getPreferenceService().addListener((key, value) -> {
+      if (PreferenceNames.UI_SETTINGS.equals(key)) {
+        refreshHint();
+      }
+    });
     AchievementsUI.show(settingsError, false);
     tableView.setItems(events);
     tableView.setPlaceholder(new Label(Messages.get("components.doftester.custom_events.empty")));

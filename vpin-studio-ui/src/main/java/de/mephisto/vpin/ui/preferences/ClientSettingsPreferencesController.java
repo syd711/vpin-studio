@@ -225,6 +225,7 @@ public class ClientSettingsPreferencesController implements Initializable {
 
       uiSettings.setHideComponentWarning(false);
       uiSettings.setHideDofTesterWarning(false);
+      uiSettings.setHideDofCustomEventsWarning(false);
       uiSettings.setHideDismissConfirmations(false);
       uiSettings.setHideVPXStartInfo(false);
       uiSettings.setHideAudioExtractionInfo(false);

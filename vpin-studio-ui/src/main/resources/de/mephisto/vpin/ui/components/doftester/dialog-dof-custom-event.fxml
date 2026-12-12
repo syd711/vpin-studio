@@ -28,7 +28,8 @@
             <!-- children in document order for the tab traversal -->
             <GridPane hgap="8.0" styleClass="sm-tile, sm-tile-bordered" vgap="8.0">
                <columnConstraints>
-                  <ColumnConstraints minWidth="140.0" prefWidth="140.0" />
+                  <!-- sized to the longest (translated) label, never shrunk below it -->
+                  <ColumnConstraints hgrow="NEVER" minWidth="-Infinity" />
                   <ColumnConstraints hgrow="ALWAYS" />
                </columnConstraints>
                <rowConstraints>
