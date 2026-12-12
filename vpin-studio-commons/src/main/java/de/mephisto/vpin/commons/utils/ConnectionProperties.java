@@ -81,7 +81,7 @@ public class ConnectionProperties {
   }
 
   // Retrieve all connections as a list of IP addresses (for now)
-  public List<ConnectionEntry> getConnections() {
+  public synchronized List<ConnectionEntry> getConnections() {
     List<ConnectionEntry> connections = new ArrayList<>();
 
     try {
@@ -101,7 +101,7 @@ public class ConnectionProperties {
     return connections;
   }
 
-  public ConnectionEntry getConnection(int id) {
+  public synchronized ConnectionEntry getConnection(int id) {
     String idPrefix = ID_PREFIX + id;
 
     if (store.getProperties().containsKey(idPrefix + ".ip")) {
@@ -130,8 +130,12 @@ public class ConnectionProperties {
     return entry;
   }
 
-  // Add a new connection
-  public void upsertConnection(String ipAddress, String name, String macAddress, ConnectionEntry.ConnectionType type) {
+  /**
+   * Adds a new connection or updates the existing one with the given IP address.
+   *
+   * @return the id of the connection
+   */
+  public synchronized int upsertConnection(String ipAddress, String name, String macAddress, ConnectionEntry.ConnectionType type) {
     ConnectionEntry connectionEntry = findConnectionIdByIp(ipAddress);
 
     // Create Connection
@@ -144,39 +148,30 @@ public class ConnectionProperties {
       store.set(keyPrefix + ".mac_address", macAddress);
       store.set(keyPrefix + ".name", name);
       store.set(keyPrefix + ".type", type.name().toLowerCase());
-
+      return nextId;
     }
 
     // Update connection to match type
-    if (connectionEntry != null) {
-      int id = connectionEntry.getId();
-      LOG.warn("Updating connection: {} -> {}.", id, ipAddress);
+    int id = connectionEntry.getId();
+    LOG.info("Updating connection: {} -> {}.", id, ipAddress);
 
-      String keyPrefix = ID_PREFIX + id;
-      if (macAddress != null && !macAddress.isEmpty() && !macAddress.equals(connectionEntry.getMacAddress())) {
-        store.set(keyPrefix + ".mac_address", macAddress);
-      }
-      store.set(keyPrefix + ".name", name);
-      store.set(keyPrefix + ".type", type.name().toLowerCase());
-
-      // Only write magic packet port on update.
-      store.set(keyPrefix + ".magic_packet_port", connectionEntry.getMagicPacketPort());
-
-      return;
+    String keyPrefix = ID_PREFIX + id;
+    if (macAddress != null && !macAddress.isEmpty() && !macAddress.equals(connectionEntry.getMacAddress())) {
+      store.set(keyPrefix + ".mac_address", macAddress);
     }
+    store.set(keyPrefix + ".name", name);
+    store.set(keyPrefix + ".type", type.name().toLowerCase());
 
-    // Do not add duplicate
-    if (findConnectionIdByIp(ipAddress) != null) {
-      LOG.warn("Connection with IP {} already exists, skipping addition.", ipAddress);
-      return;
-    }
+    // Only write magic packet port on update.
+    store.set(keyPrefix + ".magic_packet_port", connectionEntry.getMagicPacketPort());
+    return id;
   }
 
   /**
    * Stores the given MAC address for an existing connection if it is missing or has changed.
    * Unknown hosts and empty MAC addresses are ignored.
    */
-  public boolean updateMacAddress(String ipAddress, String macAddress) {
+  public synchronized boolean updateMacAddress(String ipAddress, String macAddress) {
     if (macAddress == null || macAddress.isEmpty()) {
       return false;
     }
@@ -186,6 +181,24 @@ public class ConnectionProperties {
     }
     LOG.info("Updating MAC address of connection {} ({}) to {}", connectionEntry.getId(), ipAddress, macAddress);
     store.set(ID_PREFIX + connectionEntry.getId() + ".mac_address", macAddress);
+    return true;
+  }
+
+  /**
+   * Stores the given system name for an existing connection if it has changed, so that the
+   * launcher shows the current name while the connection is offline.
+   * Unknown hosts and empty names are ignored.
+   */
+  public synchronized boolean updateName(String ipAddress, String name) {
+    if (name == null || name.isEmpty()) {
+      return false;
+    }
+    ConnectionEntry connectionEntry = findConnectionIdByIp(ipAddress);
+    if (connectionEntry == null || name.equals(connectionEntry.getName())) {
+      return false;
+    }
+    LOG.info("Updating name of connection {} ({}) to {}", connectionEntry.getId(), ipAddress, name);
+    store.set(ID_PREFIX + connectionEntry.getId() + ".name", name);
     return true;
   }
 
@@ -208,7 +221,7 @@ public class ConnectionProperties {
   }
 
   // Remove a connection by IP address
-  public void removeConnection(String ipAddress) {
+  public synchronized void removeConnection(String ipAddress) {
     LOG.info("Removing connection by IP address: {}", ipAddress);
 
     // Find the connection ID associated with the IP address

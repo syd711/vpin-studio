@@ -10,6 +10,7 @@ public class VPinConnection {
   private String macAddress;
   private boolean maybeAsleep = false;
   private Integer connectionId; // Nullable reference to saved configuration
+  private String identity; // Resolved address, the same for every name of a machine (see HostIdentity)
 
   public String getHost() {
     return host;
@@ -65,6 +66,14 @@ public class VPinConnection {
 
   public void setConnectionId(Integer connectionId) {
     this.connectionId = connectionId;
+  }
+
+  public String getIdentity() {
+    return identity;
+  }
+
+  public void setIdentity(String identity) {
+    this.identity = identity;
   }
 
   @Override

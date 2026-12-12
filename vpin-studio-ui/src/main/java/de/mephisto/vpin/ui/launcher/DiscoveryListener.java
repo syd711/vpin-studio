@@ -17,6 +17,11 @@ import de.mephisto.vpin.commons.fx.UIDefaults;
 public class DiscoveryListener {
   private final static Logger LOG = LoggerFactory.getLogger(DiscoveryListener.class);
 
+  /**
+   * Servers broadcast every 5 seconds (DiscoveryBroadcaster), so a few lost UDP packets do not drop an entry.
+   */
+  private static final long STALE_TIMEOUT_MS = 20000;
+
   private BroadcastDataChangeListener listener;
 
   private Thread broadcastListenerThread;
@@ -150,7 +155,7 @@ public class DiscoveryListener {
         // Iterate over the broadcastData and remove stale entries
         for (InetAddress ip : new ArrayList<>(broadcastData.keySet())) {
           BroadcastInfo info = broadcastData.get(ip);
-          if (currentTime - info.getLastBroadcastTime() > 10000) { // More than 10 seconds have passed
+          if (currentTime - info.getLastBroadcastTime() > STALE_TIMEOUT_MS) {
             LOG.info("Removing stale broadcast data for IP: {}", ip.getHostAddress());
             broadcastData.remove(ip);
             dataChanged = true;

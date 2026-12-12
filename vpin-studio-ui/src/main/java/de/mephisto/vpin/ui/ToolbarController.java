@@ -17,6 +17,7 @@ import de.mephisto.vpin.ui.dropins.DropInManager;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.jobs.JobPoller;
+import de.mephisto.vpin.ui.launcher.HostIdentity;
 import de.mephisto.vpin.ui.monitor.CabMonitorController;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
 import de.mephisto.vpin.ui.tables.ClearCacheProgressModel;
@@ -46,7 +47,6 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.net.URL;
 import java.util.*;
-import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
@@ -461,23 +461,7 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
       }
     });
 
-    ConnectionProperties connectionProperties = new ConnectionProperties();
-    List<ConnectionEntry> otherConnections = connectionProperties.getConnections().stream()
-        .filter(c -> !c.getIp().equals(client.getHost()))
-        .collect(Collectors.toList());
-    if (!otherConnections.isEmpty()) {
-      int disconnectIndex = preferencesBtn.getItems().indexOf(disconnectMenuItem);
-      List<MenuItem> newItems = new ArrayList<>();
-      for (ConnectionEntry connection : otherConnections) {
-        MenuItem item = new MenuItem(connection.getName() + " (" + connection.getIp() + ")");
-        item.setUserData(connection);
-        item.setGraphic(WidgetFactory.createIcon("mdi2l-logout"));
-        item.setOnAction(event -> onCabSwitch(connection));
-        newItems.add(item);
-      }
-      newItems.add(new SeparatorMenuItem());
-      preferencesBtn.getItems().addAll(disconnectIndex, newItems);
-    }
+    initCabSwitchMenu();
 
     jobBtn.setOnShowing(new EventHandler<Event>() {
       @Override
@@ -507,15 +491,64 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
     LOG.info("Finished Initializing ToolbarController."); // ADDED LOG
   }
 
-  private void onCabSwitch(ConnectionEntry connection) {
-    VPinStudioClient client = new VPinStudioClient(connection.getIp());
+  /**
+   * Adds the cabinets to switch to above "Disconnect": "This PC" if the Studio is connected to a remote cabinet
+   * and a server runs on this PC, then the stored connections. Entries that point to the current cabinet,
+   * or to this PC when "This PC" is shown, are skipped. Hosts are resolved in the background.
+   */
+  private void initCabSwitchMenu() {
+    String currentHost = client.getHost();
+    boolean connectedLocally = client.getSystemService().isLocal();
+    JFXFuture.supplyAsync(() -> {
+      boolean localServerRunning = !connectedLocally
+          && new VPinStudioClient("localhost").getSystemService().getVersion() != null;
+      String currentIdentity = HostIdentity.resolve(currentHost);
+
+      List<ConnectionEntry> otherConnections = new ArrayList<>();
+      for (ConnectionEntry connection : new ConnectionProperties().getConnections()) {
+        String identity = HostIdentity.resolve(connection.getIp());
+        if (identity.equals(currentIdentity) || (localServerRunning && HostIdentity.LOCAL.equals(identity))) {
+          continue;
+        }
+        otherConnections.add(connection);
+      }
+      return new CabSwitchTargets(localServerRunning, otherConnections);
+    }).thenAcceptLater(targets -> {
+      List<MenuItem> newItems = new ArrayList<>();
+      if (targets.localServerRunning()) {
+        String name = Messages.get("launcher.launcher.this_pc");
+        MenuItem item = new MenuItem(name);
+        item.setGraphic(WidgetFactory.createIcon("mdi2m-monitor"));
+        item.setOnAction(event -> onCabSwitch(name, "localhost"));
+        newItems.add(item);
+      }
+      for (ConnectionEntry connection : targets.connections()) {
+        MenuItem item = new MenuItem(connection.getName() + " (" + connection.getIp() + ")");
+        item.setUserData(connection);
+        item.setGraphic(WidgetFactory.createIcon("mdi2l-logout"));
+        item.setOnAction(event -> onCabSwitch(connection.getName(), connection.getIp()));
+        newItems.add(item);
+      }
+      if (!newItems.isEmpty()) {
+        newItems.add(new SeparatorMenuItem());
+        int disconnectIndex = preferencesBtn.getItems().indexOf(disconnectMenuItem);
+        preferencesBtn.getItems().addAll(Math.max(0, disconnectIndex), newItems);
+      }
+    });
+  }
+
+  private record CabSwitchTargets(boolean localServerRunning, List<ConnectionEntry> connections) {
+  }
+
+  private void onCabSwitch(String name, String host) {
+    VPinStudioClient client = new VPinStudioClient(host);
     String version = client.getSystemService().getVersion();
     if (version != null) {
       doDisconnect();
       Studio.loadStudio(new Stage(), client);
     }
     else {
-      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.connection_failed_to", connection.getName(), String.valueOf(connection.getIp())));
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.connection_failed_to", name, String.valueOf(host)));
     }
   }
 

@@ -1,6 +1,9 @@
 ## Release Notes 6.0.4
 
-
+- **VPX 10.8.1/10.9 Table Files**: The `.info` file and the Nixie/ScoreView layouts (`.nix`, `.scv`) of a table are
+  deleted together with the table and removed from the source after **Move/Copy Table**; a `.info` file named after the
+  table folder is kept while other tables of the folder still use it. Renaming the table file renames its `.nix` and
+  `.scv` files too.
 
 ---
 
