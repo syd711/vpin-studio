@@ -65,7 +65,7 @@ public class GameMoveCopyService {
   /**
    * Files next to the table that are named after it: Nixie (.nix) and ScoreView (.scv) plugin layouts of VPX 10.8.1+.
    */
-  private static final List<String> TABLE_SIDECAR_SUFFIXES = List.of("nix", "scv");
+  static final List<String> TABLE_SIDECAR_SUFFIXES = List.of("nix", "scv");
 
   static final String MEDIAS_FOLDER = "medias";
   static final String VPMKEYS_FILE = "VPMKeys.vbs";

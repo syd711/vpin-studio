@@ -1201,6 +1201,11 @@ public class GameMediaService extends MediaService {
       if (game.isVpxGame()) {
         success &= step(game, "table information file", () -> deleteFileUnlessShared(game, otherGames, "table information file",
             g -> g.isVpxGame() && g.getGameFile() != null ? VpxTableInfoFile.find(g.getGameFile()) : null));
+        //Nixie and ScoreView plugin layouts of VPX 10.8.1+, named after the table file
+        for (String suffix : GameMoveCopyService.TABLE_SIDECAR_SUFFIXES) {
+          success &= step(game, "." + suffix + " file", () -> deleteFileUnlessShared(game, otherGames, "." + suffix + " file",
+              g -> g.getGameFile() != null ? new File(g.getGameFile().getParentFile(), FilenameUtils.getBaseName(g.getGameFile().getName()) + "." + suffix) : null));
+        }
       }
     }
 
