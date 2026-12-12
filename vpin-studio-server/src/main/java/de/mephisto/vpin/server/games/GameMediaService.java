@@ -1197,6 +1197,11 @@ public class GameMediaService extends MediaService {
 
     if (descriptor.isDeleteTable()) {
       success &= step(game, "table file", () -> isShared(game, otherGames, "table file", Game::getGameFile) || deleteTableFile(game));
+      //the information file of the VPX 10.8.1 layout, one named after the table folder may belong to other tables too
+      if (game.isVpxGame()) {
+        success &= step(game, "table information file", () -> deleteFileUnlessShared(game, otherGames, "table information file",
+            g -> g.isVpxGame() && g.getGameFile() != null ? VpxTableInfoFile.find(g.getGameFile()) : null));
+      }
     }
 
     if (descriptor.isDeleteDirectB2s()) {
