@@ -4,6 +4,21 @@
   deleted together with the table and removed from the source after **Move/Copy Table**; a `.info` file named after the
   table folder is kept while other tables of the folder still use it. Renaming the table file renames its `.nix` and
   `.scv` files too.
+- **Connection Manager**: All connections are checked at the same time, so refreshing takes about 3 seconds no matter how
+  many cabinets are switched off, and the window no longer freezes while connecting. Each cabinet is listed once, whether
+  it is reached via hostname, IP address or its network broadcast, and **This PC** is always shown when the server runs
+  on this PC. Addresses of this PC that were saved automatically (one per network adapter) are removed, as this PC is
+  always reached via `localhost`.
+- **Wake-on-LAN**: After the wake-up signal, the connection manager waits for the cabinet to start (up to 2 minutes) and
+  shows it as online as soon as it answers.
+- **Cabinet Switch**: The settings menu offers **This PC** to switch back from a remote cabinet when a server runs on
+  this PC. Connections that point to the current cabinet are no longer offered.
+- **Fixes**:
+  - Connection manager: the delete button could show up on a connection that is not saved and delete another connection.
+  - Connection manager: the **Connect** button stayed disabled after adding a connection.
+  - Connection manager: connecting to an offline cabinet did nothing, now a message is shown.
+  - Server installation: the connection manager waited forever if the server did not start, now it gives up after
+    3 minutes with an error.
 
 ---
 
