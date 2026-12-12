@@ -363,6 +363,14 @@ public class GameMediaService extends MediaService {
           if (infoFile.isFile()) {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(infoFile, name);
           }
+
+          //Nixie and ScoreView plugin layouts of VPX 10.8.1+, named after the table file
+          for (String suffix : GameMoveCopyService.TABLE_SIDECAR_SUFFIXES) {
+            File sidecarFile = new File(game.getGameFile().getParentFile(), existingName + "." + suffix);
+            if (sidecarFile.isFile()) {
+              de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(sidecarFile, name);
+            }
+          }
           String oldFileName = originalTableDetails.getGameFileName();
           String pinVolKey = PinVolService.getKey(game, oldFileName);
           boolean pinVolKeyShared = gameService.getKnownGames(-1).stream()
