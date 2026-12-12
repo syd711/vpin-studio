@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.listeners;
 
+import de.mephisto.vpin.restclient.doftester.ServerEventType;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
 import de.mephisto.vpin.server.competitions.Competition;
@@ -20,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.concurrent.Executor;
@@ -33,6 +35,9 @@ import java.util.concurrent.Executors;
 @Service
 public class HighscoreChangeListenerImpl implements InitializingBean, HighscoreChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(HighscoreChangeListenerImpl.class);
+
+  @Autowired
+  private ApplicationEventPublisher eventPublisher;
 
   @Autowired
   private HighscoreService highscoreService;
@@ -117,6 +122,7 @@ public class HighscoreChangeListenerImpl implements InitializingBean, HighscoreC
     }
 
     if (published) {
+      eventPublisher.publishEvent(new ServerEvent(ServerEventType.DISCORD_SCORE_POSTED, game));
       notificationService.discordHighscorePublished(event);
     }
   }

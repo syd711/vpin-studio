@@ -46,6 +46,16 @@ public class DOFTesterIniParser {
     }
   }
 
+  /**
+   * Returns the ROM names of all table configs, sorted case-insensitive.
+   */
+  @NonNull
+  List<String> getRomNames() {
+    Set<String> result = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    configFiles.forEach(configFile -> result.addAll(configFile.rows.keySet()));
+    return new ArrayList<>(result);
+  }
+
   public boolean isMapped(@NonNull String romName) {
     return !getTriggersByToy(romName).isEmpty();
   }

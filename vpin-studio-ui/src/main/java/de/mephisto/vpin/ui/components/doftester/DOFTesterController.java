@@ -86,6 +86,15 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   @FXML
   private DOFToysController dofToysController; // fx:include
 
+  @FXML
+  private DOFCustomEventsController customEventsController; // fx:include
+
+  @FXML
+  private TabPane tabPane;
+
+  @FXML
+  private Tab customEventsTab;
+
   private final GameEmulatorChangeListener gameEmulatorChangeListener = new GameEmulatorChangeListener();
 
   private ToggleButton allPill;
@@ -166,6 +175,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   private void reloadTables(boolean force) {
     Platform.runLater(() -> {
       dofToysController.setSetupError(gamesDofStatus.getError());
+      customEventsController.setSetupError(gamesDofStatus.getError());
 
       startReload(Messages.get("components.doftester.dof_tester.loading_tables"));
       refreshPlaylists();
@@ -263,7 +273,9 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     if (game != null) {
       breadcrumb.add(game.getGameDisplayName());
     }
-    NavigationController.setBreadCrumb(breadcrumb);
+    if (!customEventsTab.isSelected()) {
+      NavigationController.setBreadCrumb(breadcrumb);
+    }
 
     dofToysController.selectTable(game);
     tableView.refresh();
@@ -271,7 +283,12 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
 
   @Override
   public void onViewActivated(NavigationOptions options) {
-    NavigationController.setBreadCrumb(List.of(Messages.get("components.components.dof_tester")));
+    if (customEventsTab.isSelected()) {
+      NavigationController.setBreadCrumb(List.of(Messages.get("components.components.dof_tester"), customEventsTab.getText()));
+    }
+    else {
+      NavigationController.setBreadCrumb(List.of(Messages.get("components.components.dof_tester")));
+    }
 
     if (options != null && options.getGameId() > 0) {
       GameRepresentationModel selectedItem = tableView.getItems().stream().filter(g -> g.getGameId() == options.getGameId()).findFirst().orElse(null);
@@ -314,6 +331,16 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     tableOpenBtn.setDisable(true);
     tableEditBtn.setDisable(true);
     scriptBtn.setDisable(true);
+
+    tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+      if (newTab == customEventsTab) {
+        customEventsController.onTabSelected();
+        NavigationController.setBreadCrumb(List.of(Messages.get("components.components.dof_tester"), customEventsTab.getText()));
+      }
+      else {
+        refreshView(getSelection());
+      }
+    });
 
     NavigationController.setBreadCrumb(List.of(Messages.get("components.components.dof_tester")));
 
@@ -416,6 +443,7 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
   @Override
   public void tablesChanged() {
     doReload(false);
+    customEventsController.reload();
   }
 
   @Override

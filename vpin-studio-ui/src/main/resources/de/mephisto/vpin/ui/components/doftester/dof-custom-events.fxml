@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import de.mephisto.vpin.ui.util.tiles.InfoTile?>
+<?import de.mephisto.vpin.ui.util.tiles.InfoTileRow?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox fx:id="root" spacing="14.0" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.DOFCustomEventsController">
+   <children>
+      <!-- DOF is not installed or has no config files -->
+      <HBox fx:id="settingsError" spacing="12.0" styleClass="sm-alert">
+         <children>
+            <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
+               <children>
+                  <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
+               </children>
+            </StackPane>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="sm-alert-title" text="%components.doftester.custom_events.setup_error_title" wrapText="true" />
+                  <Label fx:id="settingsErrorText" styleClass="sm-alert-text" wrapText="true" />
+               </children>
+            </VBox>
+            <HBox alignment="TOP_RIGHT" minWidth="-Infinity">
+               <children>
+                  <Button mnemonicParsing="false" onAction="#onDOFSettings" styleClass="sm-alert-button" text="%components.doftester.dof_tester.dof_settings" />
+               </children>
+            </HBox>
+         </children>
+         <padding>
+            <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+         </padding>
+      </HBox>
+
+      <!-- how custom events work -->
+      <InfoTileRow spacing="14.0">
+         <children>
+            <InfoTile icon="mdi2l-lightning-bolt-outline" title="%components.doftester.custom_events.info_events_title" text="%components.doftester.custom_events.info_events_text" />
+            <InfoTile icon="mdi2c-clock-outline" title="%components.doftester.custom_events.info_delay_title" text="%components.doftester.custom_events.info_delay_text" />
+            <InfoTile icon="mdi2c-cog-outline" title="%components.doftester.custom_events.info_config_title" text="%components.doftester.custom_events.info_config_text" />
+         </children>
+      </InfoTileRow>
+
+      <HBox alignment="CENTER_LEFT" styleClass="sm-actionbar, sm-actionbar-flush">
+         <children>
+            <Button mnemonicParsing="false" onAction="#onAdd" text="%components.doftester.custom_events.add">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2p-plus" iconSize="18" styleClass="c-icon-white" />
+               </graphic>
+            </Button>
+            <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onEdit" styleClass="sm-button-icon">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="18" styleClass="c-icon-white" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%components.doftester.custom_events.edit" />
+               </tooltip>
+            </Button>
+            <Button fx:id="duplicateBtn" mnemonicParsing="false" onAction="#onDuplicate" styleClass="sm-button-icon">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2c-content-copy" iconSize="18" styleClass="c-icon-white" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%components.doftester.custom_events.duplicate" />
+               </tooltip>
+            </Button>
+            <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#onDelete" styleClass="sm-danger-button, sm-button-icon">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" styleClass="c-icon-error" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%components.doftester.custom_events.delete" />
+               </tooltip>
+            </Button>
+            <Separator orientation="VERTICAL" />
+            <Button fx:id="testBtn" mnemonicParsing="false" onAction="#onTest" text="%components.doftester.toy_container.test">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2p-play" iconSize="18" styleClass="c-icon-white" />
+               </graphic>
+               <tooltip>
+                  <Tooltip text="%components.doftester.custom_events.test_tooltip" />
+               </tooltip>
+            </Button>
+            <Pane HBox.hgrow="ALWAYS" />
+            <Label fx:id="countLabel" styleClass="sm-hint" />
+         </children>
+      </HBox>
+
+      <TableView fx:id="tableView" VBox.vgrow="ALWAYS">
+         <columns>
+            <TableColumn fx:id="columnEnabled" minWidth="70.0" prefWidth="80.0" sortable="false" style="-fx-alignment: CENTER;" text="%components.doftester.custom_events.column_active" />
+            <TableColumn fx:id="columnName" minWidth="100.0" prefWidth="220.0" style="-fx-alignment: BASELINE_LEFT;" text="%components.doftester.custom_events.column_name" />
+            <TableColumn fx:id="columnEvent" minWidth="100.0" prefWidth="220.0" style="-fx-alignment: BASELINE_LEFT;" text="%components.doftester.custom_events.column_event" />
+            <TableColumn fx:id="columnTable" minWidth="100.0" prefWidth="240.0" style="-fx-alignment: BASELINE_LEFT;" text="%components.doftester.custom_events.column_table" />
+            <TableColumn fx:id="columnRom" minWidth="80.0" prefWidth="140.0" style="-fx-alignment: BASELINE_LEFT;" text="%components.doftester.custom_events.column_rom" />
+            <TableColumn fx:id="columnTrigger" minWidth="80.0" prefWidth="140.0" sortable="false" style="-fx-alignment: CENTER_LEFT;" text="%components.doftester.custom_events.column_trigger" />
+            <TableColumn fx:id="columnDuration" minWidth="70.0" prefWidth="100.0" style="-fx-alignment: CENTER_RIGHT;" text="%components.doftester.custom_events.column_duration" />
+         </columns>
+      </TableView>
+   </children>
+</VBox>
