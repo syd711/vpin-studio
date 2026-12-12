@@ -14,7 +14,9 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -118,17 +120,14 @@ public class Updater {
         return false;
       }
 
-      if (!FileUtils.checkedCopy(tmp, target)) {
-        LOG.error("Failed to copy download temp file {} to {}", tmp.getAbsolutePath(), target.getAbsolutePath());
+      // Move, never copy: getDownloadProgress() reports 100% as soon as the target exists and the update is
+      // installed right away. A copy of the 500 MB server zip was still running then and was cut off by the
+      // server shutdown, leaving a corrupt archive (Windows preallocates the full length, the rest is zeros).
+      if (!moveIntoPlace(tmp, target)) {
+        tmp.delete();
         return false;
       }
       LOG.info("Download of {}/({}) finished", target.getAbsolutePath(), target.length());
-      if (tmp.delete()) {
-        LOG.info("Deleted downloaded temp file {}", tmp.getAbsolutePath());
-      }
-      else {
-        LOG.info("Failed to deleted downloaded temp file {}", tmp.getAbsolutePath());
-      }
       return true;
     }
     catch (Exception e) {
@@ -137,6 +136,26 @@ public class Updater {
     }
     finally {
       ACTIVE_DOWNLOADS.remove(downloadKey);
+    }
+  }
+
+  /**
+   * Makes the downloaded file appear under its final name in one step, so nobody sees a half written target.
+   */
+  private static boolean moveIntoPlace(File tmp, File target) {
+    try {
+      try {
+        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      }
+      catch (AtomicMoveNotSupportedException e) {
+        // the temp file is created next to the target, a plain move is still a rename
+        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+      }
+      return true;
+    }
+    catch (IOException e) {
+      LOG.error("Failed to move download temp file {} to {}: {}", tmp.getAbsolutePath(), target.getAbsolutePath(), e.getMessage(), e);
+      return false;
     }
   }
 

@@ -1,3 +1,10 @@
+## Release Notes 6.0.4
+
+
+
+---
+
+
 ## Release Notes 6.0.3
 
 - **VPX 10.9 Emulator Template**: New **Visual Pinball X 10.9** option in the **New Emulator** dialog, following the
