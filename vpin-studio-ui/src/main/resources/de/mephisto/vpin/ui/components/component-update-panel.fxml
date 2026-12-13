@@ -129,70 +129,78 @@
          </children>
       </VBox>
 
-      <!-- log -->
-      <VBox styleClass="sm-panel" HBox.hgrow="ALWAYS">
+      <!-- log, a tab may add a second view (see ComponentUpdateController#addSecondaryView) -->
+      <VBox fx:id="rightPanel" styleClass="sm-panel" HBox.hgrow="ALWAYS">
          <children>
-            <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="sm-divider">
+            <HBox fx:id="rightHeader" alignment="CENTER_LEFT" spacing="10.0" styleClass="sm-divider">
                <padding>
                   <Insets bottom="10.0" left="14.0" right="12.0" top="10.0" />
                </padding>
                <children>
-                  <Label styleClass="sm-title" text="%components.component_update_panel.log" />
-                  <Label fx:id="logMetaLabel" minWidth="-Infinity" styleClass="sm-small" />
-                  <HBox fx:id="filterBox" alignment="CENTER_LEFT" spacing="6.0" />
-                  <Region HBox.hgrow="ALWAYS" />
-                  <TextField fx:id="searchField" prefWidth="170.0" promptText="%components.tab.filter_files" styleClass="sm-text-field" />
-                  <ToggleButton fx:id="groupToggle" minWidth="-Infinity" mnemonicParsing="false" selected="true" styleClass="sm-filter-pill" text="%components.tab.group">
-                     <graphic>
-                        <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2f-format-list-group" iconSize="16" />
-                     </graphic>
-                  </ToggleButton>
-                  <Button fx:id="copyBtn" mnemonicParsing="false" onAction="#onCopyLog" styleClass="sm-button, sm-button-icon">
-                     <graphic>
-                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-copy" iconSize="16" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%components.tab.copy_log" />
-                     </tooltip>
-                  </Button>
-                  <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClearLog" styleClass="sm-button, sm-button-icon">
-                     <graphic>
-                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-delete-outline" iconSize="16" />
-                     </graphic>
-                     <tooltip>
-                        <Tooltip text="%components.tab.clear_log" />
-                     </tooltip>
-                  </Button>
-               </children>
-            </HBox>
-
-            <!-- outcome of the last action -->
-            <HBox fx:id="banner" alignment="CENTER_LEFT" spacing="14.0" styleClass="sm-banner">
-               <padding>
-                  <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
-               </padding>
-               <children>
-                  <FontIcon fx:id="bannerIcon" styleClass="c-icon-warn" iconLiteral="mdi2a-alert-outline" iconSize="22" />
-                  <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                  <Label fx:id="logTitle" styleClass="sm-title" text="%components.component_update_panel.log" />
+                  <HBox fx:id="logTools" alignment="CENTER_LEFT" spacing="10.0" HBox.hgrow="ALWAYS">
                      <children>
-                        <Label fx:id="bannerTitle" styleClass="sm-alert-title" wrapText="true" />
-                        <Label fx:id="bannerText" styleClass="sm-hint" wrapText="true" />
+                        <Label fx:id="logMetaLabel" minWidth="-Infinity" styleClass="sm-small" />
+                        <HBox fx:id="filterBox" alignment="CENTER_LEFT" spacing="6.0" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <TextField fx:id="searchField" prefWidth="170.0" promptText="%components.tab.filter_files" styleClass="sm-text-field" />
+                        <ToggleButton fx:id="groupToggle" minWidth="-Infinity" mnemonicParsing="false" selected="true" styleClass="sm-filter-pill" text="%components.tab.group">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2f-format-list-group" iconSize="16" />
+                           </graphic>
+                        </ToggleButton>
+                        <Button fx:id="copyBtn" mnemonicParsing="false" onAction="#onCopyLog" styleClass="sm-button, sm-button-icon">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-copy" iconSize="16" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip text="%components.tab.copy_log" />
+                           </tooltip>
+                        </Button>
+                        <Button fx:id="clearBtn" mnemonicParsing="false" onAction="#onClearLog" styleClass="sm-button, sm-button-icon">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-delete-outline" iconSize="16" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip text="%components.tab.clear_log" />
+                           </tooltip>
+                        </Button>
                      </children>
-                  </VBox>
+                  </HBox>
                </children>
             </HBox>
 
-            <StackPane VBox.vgrow="ALWAYS">
+            <VBox fx:id="logBody" VBox.vgrow="ALWAYS">
                <children>
-                  <ListView fx:id="diffList" styleClass="sm-log" />
-                  <TextArea fx:id="textArea" editable="false" styleClass="sm-log-text" wrapText="false" />
-                  <Label fx:id="emptyLabel" styleClass="sm-hint" text="%components.tab.log_empty" textAlignment="CENTER" wrapText="true">
+                  <!-- outcome of the last action -->
+                  <HBox fx:id="banner" alignment="CENTER_LEFT" spacing="14.0" styleClass="sm-banner">
                      <padding>
-                        <Insets left="24.0" right="24.0" />
+                        <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
                      </padding>
-                  </Label>
+                     <children>
+                        <FontIcon fx:id="bannerIcon" styleClass="c-icon-warn" iconLiteral="mdi2a-alert-outline" iconSize="22" />
+                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label fx:id="bannerTitle" styleClass="sm-alert-title" wrapText="true" />
+                              <Label fx:id="bannerText" styleClass="sm-hint" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
+
+                  <StackPane VBox.vgrow="ALWAYS">
+                     <children>
+                        <ListView fx:id="diffList" styleClass="sm-log" />
+                        <TextArea fx:id="textArea" editable="false" styleClass="sm-log-text" wrapText="false" />
+                        <Label fx:id="emptyLabel" styleClass="sm-hint" text="%components.tab.log_empty" textAlignment="CENTER" wrapText="true">
+                           <padding>
+                              <Insets left="24.0" right="24.0" />
+                           </padding>
+                        </Label>
+                     </children>
+                  </StackPane>
                </children>
-            </StackPane>
+            </VBox>
          </children>
       </VBox>
    </children>

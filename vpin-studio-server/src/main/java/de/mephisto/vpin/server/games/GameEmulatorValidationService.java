@@ -5,11 +5,16 @@ import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.games.ValidationStateFactory;
 import de.mephisto.vpin.restclient.validation.GameEmulatorValidationCode;
 import de.mephisto.vpin.restclient.validation.ValidationState;
+import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.server.vpx.VpxSettingsCheckService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -31,6 +36,11 @@ public class GameEmulatorValidationService implements InitializingBean {
    * files in a table subfolder (2) and files one nested level deeper (3).
    */
   private static final int GAMES_SEARCH_DEPTH = 3;
+
+  /** lazy: the check reads VPinMAME folders, whose service depends on the emulators */
+  @Lazy
+  @Autowired
+  private VpxSettingsCheckService vpxSettingsCheckService;
 
   public List<ValidationState> validate(@NonNull FrontendType frontendType, @NonNull GameEmulator emulator, boolean findFirst) {
     List<ValidationState> result = new ArrayList<>();
@@ -81,6 +91,25 @@ public class GameEmulatorValidationService implements InitializingBean {
       result.add(ValidationStateFactory.create(GameEmulatorValidationCode.CODE_INVALID_MEDIA_FOLDER));
       if (findFirst) {
         return result;
+      }
+    }
+
+    if (emulator.isVpxEmulator() && OSUtil.isWindows() && vpxSettingsCheckService != null
+        && !StringUtils.isEmpty(emulator.getInstallationDirectory()) && emulator.getInstallationFolder().isDirectory()) {
+      for (VpxSettingsCheck.Finding finding : vpxSettingsCheckService.getEmulatorFindings(emulator)) {
+        int code = switch (finding.getCode()) {
+          case LAUNCH_OPTION_UNRESOLVED -> GameEmulatorValidationCode.CODE_VPX_LAUNCH_OPTION_UNRESOLVED;
+          case PINMAME_PATH_MISSING -> GameEmulatorValidationCode.CODE_VPX_PINMAME_PATH_MISSING;
+          case PUP_FOLDER_MISMATCH -> GameEmulatorValidationCode.CODE_VPX_PUP_FOLDER_MISMATCH;
+          case PUP_FOLDER_UNSET -> GameEmulatorValidationCode.CODE_VPX_PUP_FOLDER_UNSET;
+          default -> -1;
+        };
+        if (code > 0) {
+          result.add(ValidationStateFactory.create(code, finding.getArgs()));
+          if (findFirst) {
+            return result;
+          }
+        }
       }
     }
 

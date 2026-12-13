@@ -50,6 +50,13 @@ public class VpxServiceClient extends VPinStudioClientService {
     }
   }
 
+  /**
+   * Read-only check of the VPinballX.ini and the folders of a VPX emulator, takes a few seconds on big installations.
+   */
+  public VpxSettingsCheck getSettingsCheck(int emulatorId) {
+    return getRestClient().get(API + "vpx/settingscheck/" + emulatorId, VpxSettingsCheck.class);
+  }
+
   public POVRepresentation getPOV(int gameId) {
     Map<String, Object> povData = getRestClient().get(API + "vpx/pov/" + gameId, Map.class);
     return new POVRepresentation(povData);

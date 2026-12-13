@@ -1,0 +1,496 @@
+package de.mephisto.vpin.server.vpx;
+
+import de.mephisto.vpin.restclient.util.UploaderAnalysis;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderKind;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.SetBy;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.vpinmame.VPinMameService;
+import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+/**
+ * Read-only check of the settings of a VPX emulator (#1135): which VPinballX.ini VPX reads, where VPX 10.9 looks for
+ * each kind of file (see {@link VpxPluginFolders}) and where this differs from what the Studio or the frontend
+ * expects. Nothing is written.
+ * <p>
+ * The lookup order of the plugins (vpinball sources, plugins/pinmame, altsound, serum, vni, pup, dof): the files next
+ * to the table first, then the folder set in VPinballX.ini. Without such a folder, VPX 10.9 does not read the shared
+ * VPinMAME altsound / altcolor folders or the PinUP Popper PUPVideos folder.
+ */
+@Service
+public class VpxSettingsCheckService {
+  private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsCheckService.class);
+
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
+
+  @Autowired
+  private VPinMameService vPinMameService;
+
+  @Autowired
+  private SystemService systemService;
+
+  /**
+   * The settings file and folder sections, without the tables.
+   */
+  @NonNull
+  public VpxSettingsCheck check(@NonNull GameEmulator emulator) {
+    return check(emulator, null);
+  }
+
+  /**
+   * @param games the tables of the emulator, null to skip the table section
+   */
+  @NonNull
+  public VpxSettingsCheck check(@NonNull GameEmulator emulator, @Nullable List<Game> games) {
+    long start = System.currentTimeMillis();
+    String version = emulator.getEmulatorVersion();
+    VpxSettingsCheck check = new VpxSettingsCheck();
+    check.setEmulatorId(emulator.getId());
+    check.setVpxVersion(version);
+    check.setPluginsSupported(EmulatorVersion.isVpxPerTableFileLayoutSupported(version));
+    check.setDefaultsEnabled(EmulatorVersion.isVpx109CommandLine(version));
+
+    File ini = checkIni(emulator, check);
+    if (check.isPluginsSupported()) {
+      Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
+      Context context = new Context(emulator, values, ini);
+      checkFolders(context, check);
+      if (games != null) {
+        checkTables(context, games, check);
+      }
+    }
+
+    for (FolderCheck folder : check.getFolders()) {
+      if (folder.getCode() != null) {
+        check.getFindings().add(new VpxSettingsCheck.Finding(folder.getCode(), folder.getArgs()));
+      }
+    }
+    if (check.getTables() != null) {
+      for (VpxSettingsCheck.TableFinding finding : check.getTables().getFindings()) {
+        check.getFindings().add(new VpxSettingsCheck.Finding(finding.getCode(), List.of(String.valueOf(finding.getGameIds().size()))));
+      }
+    }
+    LOG.info("VPX settings check of \"{}\" finished in {}ms, {} finding(s)", emulator.getName(), System.currentTimeMillis() - start, check.getFindings().size());
+    return check;
+  }
+
+  /**
+   * The cheap findings that are reported as emulator validations, see {@link Code#isEmulatorValidation()}.
+   */
+  @NonNull
+  public List<VpxSettingsCheck.Finding> getEmulatorFindings(@NonNull GameEmulator emulator) {
+    if (!emulator.isVpxEmulator()) {
+      return List.of();
+    }
+    try {
+      return check(emulator).getFindings().stream().filter(f -> f.getCode().isEmulatorValidation()).toList();
+    }
+    catch (Exception e) {
+      LOG.error("VPX settings check of \"{}\" failed: {}", emulator.getName(), e.getMessage(), e);
+      return List.of();
+    }
+  }
+
+  //------------------------------------------- A. settings file ------------------------------------------------------
+
+  /**
+   * @return the ini VPX reads or creates, null if unknown
+   */
+  @Nullable
+  private File checkIni(@NonNull GameEmulator emulator, @NonNull VpxSettingsCheck check) {
+    VpxSettingsCheck.IniInfo info = check.getIni();
+    VpxLaunchOptions.LaunchLine launchLine = vpxSettingsService.getLaunchLine(emulator);
+    if (!launchLine.options().isEmpty()) {
+      info.setLaunchOption(String.join(" ", launchLine.options()));
+    }
+    for (String value : launchLine.unresolved()) {
+      check.getFindings().add(new VpxSettingsCheck.Finding(Code.LAUNCH_OPTION_UNRESOLVED, List.of(value)));
+    }
+
+    VpxIni.Location location = vpxSettingsService.locateIniFile(emulator);
+    if (location == null) {
+      location = vpxSettingsService.getExpectedIniFile(emulator);
+      if (location != null) {
+        check.getFindings().add(new VpxSettingsCheck.Finding(Code.INI_NOT_CREATED, List.of(location.file().getAbsolutePath())));
+      }
+    }
+    if (location != null) {
+      info.setPath(location.file().getAbsolutePath());
+      info.setExists(location.file().isFile());
+      info.setSource(location.source());
+    }
+
+    List<File> ignored = vpxSettingsService.getIgnoredIniFiles(emulator);
+    for (File f : ignored) {
+      info.getIgnoredInis().add(new VpxSettingsCheck.IgnoredIni(f.getAbsolutePath(), f.lastModified()));
+    }
+    if (!ignored.isEmpty()) {
+      check.getFindings().add(new VpxSettingsCheck.Finding(Code.INI_IGNORED, List.of(String.valueOf(ignored.size()))));
+    }
+    return location != null ? location.file() : null;
+  }
+
+  //------------------------------------------- B. folders ------------------------------------------------------------
+
+  private final class Context {
+    final GameEmulator emulator;
+    final Map<String, Map<String, String>> values;
+    final File installationFolder;
+    final String version;
+    @Nullable
+    final File ini;
+
+    Context(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values, @Nullable File ini) {
+      this.emulator = emulator;
+      this.values = values;
+      this.installationFolder = emulator.getInstallationFolder();
+      this.version = emulator.getEmulatorVersion();
+      this.ini = ini;
+    }
+
+    /** VPX 10.9 enables the core plugins without an Enable key */
+    boolean enabledByDefault() {
+      return EmulatorVersion.isVpx109CommandLine(version);
+    }
+
+    boolean enabled(@NonNull String pluginId) {
+      return VpxPluginFolders.isPluginEnabled(values, pluginId, version);
+    }
+
+    @Nullable
+    File folder(@NonNull String pluginId, @NonNull String key) {
+      return VpxPluginFolders.folderValue(values, "plugin." + pluginId, key, installationFolder);
+    }
+
+    /**
+     * The shared VPinMAME folder, the one of the emulator first.
+     */
+    @Nullable
+    File mameFolder() {
+      return !StringUtils.isEmpty(emulator.getMameDirectory()) ? emulator.getMameFolder() : vPinMameService.getMameFolder();
+    }
+
+    @Nullable
+    File pinupFolder() {
+      File folder = systemService.getPinupInstallationFolder();
+      return folder != null && folder.isDirectory() ? folder : null;
+    }
+  }
+
+  private void checkFolders(@NonNull Context c, @NonNull VpxSettingsCheck check) {
+    List<FolderCheck> folders = check.getFolders();
+    folders.add(checkPinMame(c));
+    folders.add(checkPluginFolder(c, FolderKind.ALTSOUND, "AltSound", "Folder"));
+    folders.add(checkPluginFolder(c, FolderKind.SERUM, "Serum", "SerumPath"));
+    folders.add(checkPluginFolder(c, FolderKind.VNI, "VNI", "VniPath"));
+    folders.add(checkPup(c));
+    folders.add(checkDof(c));
+    folders.add(checkTableFolders(c));
+  }
+
+  @NonNull
+  private FolderCheck checkPinMame(@NonNull Context c) {
+    FolderCheck row = row(FolderKind.PINMAME, c.enabled("PinMAME"));
+    File pinMamePath = c.folder("PinMAME", "PinMAMEPath");
+    if (row.isPluginEnabled() && pinMamePath != null) {
+      setFolder(row, pinMamePath, SetBy.INI);
+      if (!new File(pinMamePath, "roms").isDirectory()) {
+        warn(row, Code.PINMAME_PATH_MISSING, pinMamePath.getAbsolutePath());
+      }
+      return row;
+    }
+
+    // the plugin falls back to the VPinMAME folders, VPinMAME itself runs if the plugin is off
+    File mameFolder = c.mameFolder();
+    if (mameFolder != null) {
+      setFolder(row, mameFolder, SetBy.VPINMAME);
+    }
+    if (!row.isPluginEnabled() && c.enabledByDefault()) {
+      row.setStatus(Severity.INFO);
+      row.setCode(Code.PINMAME_PLUGIN_OFF);
+    }
+    else if (mameFolder == null || !mameFolder.isDirectory()) {
+      row.setStatus(Severity.INFO);
+    }
+    return row;
+  }
+
+  @NonNull
+  private FolderCheck checkPluginFolder(@NonNull Context c, @NonNull FolderKind kind, @NonNull String pluginId, @NonNull String key) {
+    FolderCheck row = row(kind, c.enabled(pluginId));
+    if (!row.isPluginEnabled()) {
+      row.setStatus(Severity.INFO);
+      return row;
+    }
+    File folder = c.folder(pluginId, key);
+    if (folder == null) {
+      // only the folders next to the tables
+      row.setStatus(Severity.INFO);
+      return row;
+    }
+    setFolder(row, folder, SetBy.INI);
+    if (!folder.isDirectory()) {
+      warn(row, Code.PLUGIN_FOLDER_MISSING, kind.name(), folder.getAbsolutePath());
+    }
+    return row;
+  }
+
+  @NonNull
+  private FolderCheck checkPup(@NonNull Context c) {
+    FolderCheck row = checkPluginFolder(c, FolderKind.PUP, "PUP", "PUPFolder");
+    if (!row.isPluginEnabled() || row.getCode() != null) {
+      return row;
+    }
+    File pinupFolder = c.pinupFolder();
+    if (pinupFolder == null) {
+      return row;
+    }
+    if (row.getFolder() != null) {
+      if (!isSameFolder(new File(row.getFolder()), pinupFolder)) {
+        warn(row, Code.PUP_FOLDER_MISMATCH, row.getFolder(), pinupFolder.getAbsolutePath());
+      }
+    }
+    else if (hasSubfolders(new File(pinupFolder, "PUPVideos"))) {
+      warn(row, Code.PUP_FOLDER_UNSET, pinupFolder.getAbsolutePath());
+    }
+    return row;
+  }
+
+  @NonNull
+  private FolderCheck checkDof(@NonNull Context c) {
+    FolderCheck row = row(FolderKind.DOF, c.enabled("DOF"));
+    if (!row.isPluginEnabled()) {
+      row.setStatus(Severity.INFO);
+      return row;
+    }
+    File folder = c.folder("DOF", "DOFPath");
+    if (folder != null) {
+      setFolder(row, folder, SetBy.INI);
+    }
+    else if (c.ini != null) {
+      setFolder(row, c.ini.getParentFile(), SetBy.PREF_PATH);
+    }
+    File checked = row.getFolder() != null ? new File(row.getFolder()) : null;
+    if (checked == null || !new File(checked, "directoutputconfig").isDirectory()) {
+      warn(row, Code.DOF_PATH_MISSING, checked != null ? checked.getAbsolutePath() : "");
+    }
+    return row;
+  }
+
+  @NonNull
+  private FolderCheck checkTableFolders(@NonNull Context c) {
+    FolderCheck row = row(FolderKind.TABLES, true);
+    List<File> tableFolders = VpxPluginFolders.of(c.values, c.version, c.installationFolder).tableFolders();
+    if (tableFolders.isEmpty()) {
+      return row;
+    }
+    row.setFolder(tableFolders.stream().map(File::getAbsolutePath).collect(Collectors.joining("; ")));
+    row.setExists(tableFolders.stream().allMatch(File::isDirectory));
+    row.setSetBy(SetBy.INI);
+    File gamesFolder = !StringUtils.isEmpty(c.emulator.getGamesDirectory()) ? c.emulator.getGamesFolder() : null;
+    if (gamesFolder != null && tableFolders.stream().noneMatch(f -> isSameOrParent(f, gamesFolder))) {
+      row.setStatus(Severity.INFO);
+      row.setCode(Code.TABLE_FOLDERS_MISMATCH);
+      row.setArgs(List.of(row.getFolder(), gamesFolder.getAbsolutePath()));
+    }
+    else if (!row.isExists()) {
+      row.setStatus(Severity.INFO);
+    }
+    return row;
+  }
+
+  //------------------------------------------- C. tables -------------------------------------------------------------
+
+  private enum TableIssue {
+    ALTSOUND(Code.SHARED_ALTSOUND_UNUSED), ALTCOLOR(Code.SHARED_ALTCOLOR_UNUSED), PUP(Code.SHARED_PUP_UNUSED);
+
+    final Code code;
+
+    TableIssue(Code code) {
+      this.code = code;
+    }
+  }
+
+  private record TableResult(@NonNull Game game, boolean perTable, @NonNull List<TableIssue> issues) {
+  }
+
+  private void checkTables(@NonNull Context c, @NonNull List<Game> games, @NonNull VpxSettingsCheck check) {
+    boolean pinMame = c.enabled("PinMAME");
+    boolean altSound = pinMame && c.enabled("AltSound") && c.folder("AltSound", "Folder") == null;
+    boolean serum = pinMame && c.enabled("Serum") && c.folder("Serum", "SerumPath") == null;
+    boolean vni = pinMame && c.enabled("VNI") && c.folder("VNI", "VniPath") == null;
+    File mameFolder = c.mameFolder();
+    File sharedAltSound = mameFolder != null && altSound ? existingDir(new File(mameFolder, "altsound")) : null;
+    File sharedAltColor = mameFolder != null && (serum || vni) ? existingDir(new File(mameFolder, "altcolor")) : null;
+
+    File pinupVideos = null;
+    File pupFolderVideos = null;
+    if (c.enabled("PUP")) {
+      File pinupFolder = c.pinupFolder();
+      pinupVideos = pinupFolder != null ? existingDir(new File(pinupFolder, "PUPVideos")) : null;
+      File pupFolder = c.folder("PUP", "PUPFolder");
+      pupFolderVideos = pupFolder != null ? new File(pupFolder, "pupvideos") : null;
+    }
+    File gamesFolder = c.emulator.getGamesFolder();
+    File finalPinupVideos = pinupVideos;
+    File finalPupFolderVideos = pupFolderVideos;
+
+    List<TableResult> results = games.parallelStream()
+        .filter(g -> g.getGameFolder() != null)
+        .map(g -> checkTable(g, gamesFolder, sharedAltSound, sharedAltColor, serum, vni, finalPinupVideos, finalPupFolderVideos))
+        .toList();
+
+    VpxSettingsCheck.Tables tables = new VpxSettingsCheck.Tables();
+    tables.setPerTable((int) results.stream().filter(TableResult::perTable).count());
+    tables.setShared(results.size() - tables.getPerTable());
+    Map<TableIssue, VpxSettingsCheck.TableFinding> findings = new EnumMap<>(TableIssue.class);
+    results.stream()
+        .sorted(Comparator.comparing(r -> StringUtils.defaultString(r.game().getGameDisplayName()), String.CASE_INSENSITIVE_ORDER))
+        .forEach(r -> {
+          for (TableIssue issue : r.issues()) {
+            VpxSettingsCheck.TableFinding finding = findings.computeIfAbsent(issue, i -> {
+              VpxSettingsCheck.TableFinding f = new VpxSettingsCheck.TableFinding();
+              f.setCode(i.code);
+              return f;
+            });
+            finding.getGameIds().add(r.game().getId());
+            finding.getGameNames().add(r.game().getGameDisplayName());
+          }
+        });
+    tables.getFindings().addAll(findings.values());
+    check.setTables(tables);
+  }
+
+  @NonNull
+  private TableResult checkTable(@NonNull Game game, @Nullable File gamesFolder, @Nullable File sharedAltSound, @Nullable File sharedAltColor,
+                                 boolean serum, boolean vni, @Nullable File pinupVideos, @Nullable File pupFolderVideos) {
+    File tableFolder = game.getGameFolder();
+    boolean perTable = FolderLookupService.isPerTableFolder(tableFolder, gamesFolder);
+    List<TableIssue> issues = new ArrayList<>();
+    String rom = !StringUtils.isEmpty(game.getRom()) ? game.getRom() : game.getScannedRom();
+
+    if (!StringUtils.isEmpty(rom)) {
+      if (sharedAltSound != null
+          && !new File(tableFolder, "altsound/" + rom).isDirectory()
+          && !new File(tableFolder, FolderLookupService.PINMAME_FOLDER + "/altsound/" + rom).isDirectory()
+          && containsFiles(new File(sharedAltSound, rom))) {
+        issues.add(TableIssue.ALTSOUND);
+      }
+
+      if (sharedAltColor != null && !new File(tableFolder, FolderLookupService.PINMAME_FOLDER + "/altcolor/" + rom).isDirectory()) {
+        File[] shared = new File(sharedAltColor, rom).listFiles(File::isFile);
+        if (shared != null && shared.length > 0) {
+          boolean hasSerum = Arrays.stream(shared).anyMatch(VpxSettingsCheckService::isSerumFile);
+          boolean hasVni = Arrays.stream(shared).anyMatch(f -> !isSerumFile(f));
+          boolean serumMissing = serum && hasSerum && !containsFiles(new File(tableFolder, "serum/" + rom));
+          boolean vniMissing = vni && hasVni && !containsFiles(new File(tableFolder, "vni/" + rom));
+          if (serumMissing || vniMissing) {
+            issues.add(TableIssue.ALTCOLOR);
+          }
+        }
+      }
+    }
+
+    if (pinupVideos != null) {
+      List<String> names = new ArrayList<>();
+      for (String name : new String[]{game.getPupPackName(), game.getScannedPupPackName(), game.getRomAlias(), rom}) {
+        if (!StringUtils.isEmpty(name) && !names.contains(name)) {
+          names.add(name);
+        }
+      }
+      boolean inPinup = names.stream().anyMatch(n -> new File(pinupVideos, n).isDirectory());
+      boolean found = names.stream().anyMatch(n -> new File(tableFolder, "pupvideos/" + n).isDirectory()
+          || (pupFolderVideos != null && new File(pupFolderVideos, n).isDirectory()));
+      if (inPinup && !found) {
+        issues.add(TableIssue.PUP);
+      }
+    }
+    return new TableResult(game, perTable, issues);
+  }
+
+  //------------------------------------------- helpers ---------------------------------------------------------------
+
+  @NonNull
+  private static FolderCheck row(@NonNull FolderKind kind, boolean enabled) {
+    FolderCheck row = new FolderCheck();
+    row.setKind(kind);
+    row.setPluginEnabled(enabled);
+    return row;
+  }
+
+  private static void setFolder(@NonNull FolderCheck row, @NonNull File folder, @NonNull SetBy setBy) {
+    row.setFolder(folder.getAbsolutePath());
+    row.setExists(folder.isDirectory());
+    row.setSetBy(setBy);
+  }
+
+  private static void warn(@NonNull FolderCheck row, @NonNull Code code, String... args) {
+    row.setStatus(Severity.WARN);
+    row.setCode(code);
+    row.setArgs(Arrays.stream(args).map(Objects::toString).toList());
+  }
+
+  private static boolean isSerumFile(@NonNull File file) {
+    String suffix = FilenameUtils.getExtension(file.getName());
+    return UploaderAnalysis.SERUM_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.CROMC_SUFFIX.equalsIgnoreCase(suffix);
+  }
+
+  @Nullable
+  private static File existingDir(@NonNull File folder) {
+    return folder.isDirectory() ? folder : null;
+  }
+
+  private static boolean containsFiles(@NonNull File folder) {
+    String[] names = folder.list();
+    return names != null && names.length > 0;
+  }
+
+  private static boolean hasSubfolders(@NonNull File folder) {
+    File[] dirs = folder.listFiles(File::isDirectory);
+    return dirs != null && dirs.length > 0;
+  }
+
+  static boolean isSameFolder(@NonNull File a, @NonNull File b) {
+    return normalize(a).equalsIgnoreCase(normalize(b));
+  }
+
+  /**
+   * @return true if the given folder is the parent folder itself or one of its subfolders
+   */
+  static boolean isSameOrParent(@NonNull File parent, @NonNull File folder) {
+    String p = normalize(parent);
+    String f = normalize(folder);
+    return f.equalsIgnoreCase(p) || f.toLowerCase().startsWith(p.toLowerCase() + "/");
+  }
+
+  @NonNull
+  private static String normalize(@NonNull File file) {
+    String path = FilenameUtils.normalizeNoEndSeparator(file.getAbsolutePath(), true);
+    return path != null ? path : file.getAbsolutePath().replace('\\', '/');
+  }
+}

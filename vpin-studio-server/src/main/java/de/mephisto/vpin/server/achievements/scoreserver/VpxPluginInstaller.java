@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.VpxLaunchOptions;
 import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -236,10 +237,11 @@ public class VpxPluginInstaller {
    */
   private void disableScoreServer(File vpxFolder, ObjectNode state) throws IOException {
     Set<File> inis = new LinkedHashSet<>();
-    inis.add(VpxIni.find(appData(), vpxFolder, state.path("vpxVersion").asString(null)));
     GameEmulator emulator = findEmulator(vpxFolder);
+    VpxLaunchOptions options = VpxLaunchOptions.of(emulator);
+    inis.add(VpxIni.find(appData(), vpxFolder, state.path("vpxVersion").asString(null), options));
     if (emulator != null) {
-      inis.add(VpxIni.find(appData(), vpxFolder, emulator.getEmulatorVersion()));
+      inis.add(VpxIni.find(appData(), vpxFolder, emulator.getEmulatorVersion(), options));
     }
     for (File ini : inis) {
       if (ini != null && VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID)) {
@@ -538,7 +540,8 @@ public class VpxPluginInstaller {
    * @return false if this was not possible, the reason is written into the given status
    */
   private boolean enablePlugins(VpxPluginStatus res, File vpxFolder, String version, boolean running) throws IOException {
-    File ini = VpxIni.find(appData(), vpxFolder, version);
+    // the ini of the -PrefPath / -Ini launch option, if the launch line of the emulator has one
+    File ini = VpxIni.find(appData(), vpxFolder, version, VpxLaunchOptions.of(findEmulator(vpxFolder)));
     if (ini == null) {
       res.state = VpxPluginStatus.FAILED;
       res.detail = "VPinballX.ini not found, start VPX once so that it creates its settings.";

@@ -10,12 +10,22 @@ import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
 import javafx.collections.FXCollections;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.geometry.VPos;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -46,6 +56,24 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
 
   /** true while the targets are replaced: the skinned ComboBox sets its value to null and back then */
   private boolean updatingTargets;
+
+  /** the settings check is the right panel's second view, its selection is kept for the session */
+  private static boolean showSettingsCheck;
+
+  @Nullable
+  private VpxSettingsCheckController settingsCheckController;
+
+  @Nullable
+  private ToggleButton settingsCheckPill;
+
+  /** the emulator the settings check was loaded for, -1 for none */
+  private int checkedEmulatorId = -1;
+
+  /** left column summary of the settings check */
+  private final VBox checkSummary = new VBox(10);
+  private final Label checkFileLabel = VpxSettingsCheckController.path("");
+  private final Label checkSourceLabel = new Label();
+  private final Label checkStatusPill = VpxSettingsCheckController.pill("", "sm-pill-unknown");
 
   /**
    * An installation target of the VPX updates: a VPX emulator or the component folder if no emulator uses it.
@@ -107,10 +135,106 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
         applyTarget(newValue);
       }
     });
+
+    initSettingsCheck();
+  }
+
+  //------------------------------------------- settings check -------------------------------------------------------
+
+  private void initSettingsCheck() {
+    try {
+      FXMLLoader loader = new FXMLLoader(VpxSettingsCheckController.class.getResource("vpx-settings-check.fxml"));
+      loader.setResources(Messages.getBundle());
+      loader.load();
+      settingsCheckController = loader.getController();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to load the VPX settings check: " + e.getMessage(), e);
+      return;
+    }
+    settingsCheckController.setOpenIniAction(this::onOpen);
+    settingsCheckController.setSummaryListener(this::refreshCheckSummary);
+    settingsCheckPill = componentUpdateController.addSecondaryView(Messages.get("components.vpx.check.view"),
+        settingsCheckController.getRoot(), settingsCheckController.getTools());
+    settingsCheckPill.setSelected(showSettingsCheck);
+    settingsCheckPill.selectedProperty().addListener((obs, o, n) -> showSettingsCheck = n);
+
+    // left column: compact summary
+    Label caption = new Label(Messages.get("components.vpx.check.caption").toUpperCase());
+    caption.getStyleClass().add("sm-caption");
+
+    GridPane grid = new GridPane();
+    grid.getStyleClass().add("sm-fact-grid");
+    ColumnConstraints keyColumn = new ColumnConstraints();
+    keyColumn.setMinWidth(Region.USE_PREF_SIZE);
+    ColumnConstraints valueColumn = new ColumnConstraints();
+    valueColumn.setHgrow(Priority.ALWAYS);
+    valueColumn.setMinWidth(0);
+    grid.getColumnConstraints().addAll(keyColumn, valueColumn);
+    Label fileKey = new Label(Messages.get("components.vpx.check.settings_file"));
+    fileKey.getStyleClass().add("sm-hint");
+    GridPane.setValignment(fileKey, VPos.TOP);
+    checkSourceLabel.getStyleClass().add("sm-small");
+    checkSourceLabel.setWrapText(true);
+    grid.add(fileKey, 0, 0);
+    grid.add(new VBox(2, checkFileLabel, checkSourceLabel), 1, 0);
+    Label statusKey = new Label(Messages.get("components.vpx.check.status"));
+    statusKey.getStyleClass().add("sm-hint");
+    grid.add(statusKey, 0, 1);
+    grid.add(checkStatusPill, 1, 1);
+
+    Button details = new Button(Messages.get("components.vpx.check.show_details"));
+    details.getStyleClass().add("sm-button-small");
+    details.setMnemonicParsing(false);
+    details.setOnAction(e -> settingsCheckPill.setSelected(true));
+
+    checkSummary.getChildren().addAll(caption, grid, details);
+    VBox customValues = getCustomValuesBox();
+    customValues.getChildren().add(checkSummary);
+    // the box is only shown for an emulator, not for the component folder
+    customValues.visibleProperty().bind(checkSummary.visibleProperty());
+    checkSummary.setVisible(false);
+  }
+
+  /**
+   * Checks the settings of the selected emulator, unless they have been checked already.
+   */
+  private void refreshSettingsCheck(@Nullable VpxTarget target, boolean force) {
+    if (settingsCheckController == null) {
+      return;
+    }
+    GameEmulatorRepresentation emulator = target != null ? target.emulator() : null;
+    int emulatorId = emulator != null ? emulator.getId() : -1;
+    checkSummary.setVisible(emulator != null);
+    if (force || emulatorId != checkedEmulatorId) {
+      checkedEmulatorId = emulatorId;
+      settingsCheckController.setEmulator(emulator);
+    }
+  }
+
+  private void refreshCheckSummary(@Nullable VpxSettingsCheck check) {
+    checkStatusPill.getStyleClass().removeAll("sm-pill-ok", "sm-pill-warn", "sm-pill-info", "sm-pill-unknown");
+    if (check == null) {
+      checkFileLabel.setText("…");
+      checkFileLabel.setTooltip(null);
+      checkSourceLabel.setText("");
+      checkStatusPill.setText(Messages.get("components.vpx.check.checking"));
+      checkStatusPill.getStyleClass().add("sm-pill-unknown");
+      return;
+    }
+    VpxSettingsCheck.IniInfo ini = check.getIni();
+    String path = ini.getPath() != null ? ini.getPath() : Messages.get("components.vpx.check.unknown");
+    checkFileLabel.setText(path);
+    checkFileLabel.setTooltip(new Tooltip(path));
+    checkSourceLabel.setText(ini.getSource() != null ? Messages.get("components.vpx.check.source." + ini.getSource().name()) : "");
+    checkStatusPill.setText(VpxSettingsCheckController.summaryText(check));
+    checkStatusPill.getStyleClass().add(VpxSettingsCheckController.summaryPillClass(check));
   }
 
   @Override
   protected void refreshTab(ComponentRepresentation component) {
+    // an installation may change the version and with it the settings location
+    checkedEmulatorId = -1;
     openFolderButton.setDisable(!component.isInstalled());
     openBtn.setDisable(!component.isInstalled() || client.getVpxService().getVpxFile() == null);
 
@@ -163,6 +287,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     if (component == null) {
       return;
     }
+    refreshSettingsCheck(target, false);
     boolean isComponentFolder = target == null || isSameFolder(target.folder(), component.getTargetFolder());
     componentUpdateController.setTargetFolder(isComponentFolder ? null : target.folder());
     if (isComponentFolder) {

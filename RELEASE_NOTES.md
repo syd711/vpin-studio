@@ -9,6 +9,16 @@
 - **Cabinet Switch**: The settings menu offers **This PC** to switch back from a remote cabinet.
 - **New Emulator Table Import**: When a VPX or Future Pinball emulator is created, or its games folder is changed, and
   the folder contains tables that are not imported yet, the **Table Importer** opens right away.
+- **VPX 10.9 Settings & Folders**: The **Visual Pinball** tab of the **System Manager** shows which `VPinballX.ini` VPX
+  reads, where it looks for ROMs, ALT sound, colorization, PUP packs and DOF config, and the tables whose files VPX
+  10.9 does not find (e.g. ALT sound only in `VPinMAME/altsound` without `[Plugin.AltSound] Folder`). Invalid PinMAME
+  and PUP folders are also shown in the **Emulators** tab.
+
+  <img src="https://github.com/syd711/vpin-studio/blob/main/documentation/components/vpx-settings-check.png?raw=true" width="800" />
+
+- **VPX 10.9 Settings Location**: The `-PrefPath` and `-Ini` options of the launch script are respected, as are the
+  plugin folders of `VPinballX.ini` (`PinMAMEPath`, AltSound `Folder`, `SerumPath`, `VniPath`) when looking for ROMs,
+  NVRAM, ALT sound and colorization files.
 - **Fixes**:
   - Table importer: Future Pinball emulators were missing in the emulator selection.
   - Connection manager: the delete button could show up on the wrong connection.

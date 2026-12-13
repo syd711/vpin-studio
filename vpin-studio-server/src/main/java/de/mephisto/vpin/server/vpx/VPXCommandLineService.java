@@ -22,7 +22,6 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -77,6 +76,8 @@ public class VPXCommandLineService implements ApplicationContextAware {
     try {
       List<String> strings = new ArrayList<>();
       strings.add(vpxExe.getAbsolutePath());
+      // the settings location of the frontend's launch line, so that the Studio starts VPX with the same settings
+      strings.addAll(VpxLaunchOptions.of(game.getEmulator()).toArguments());
       for (String commandParam : commandParams) {
         strings.add(commandParam);
       }
@@ -145,7 +146,11 @@ public class VPXCommandLineService implements ApplicationContextAware {
     File target = new File(gameFile.getParentFile(), FilenameUtils.getBaseName(gameFile.getName()) + "." + fileSuffix);
 
     try {
-      List<String> strings = Arrays.asList(vpxExe.getAbsolutePath(), commandParam, gameFile.getAbsolutePath());
+      List<String> strings = new ArrayList<>();
+      strings.add(vpxExe.getAbsolutePath());
+      strings.addAll(VpxLaunchOptions.of(emulator).toArguments());
+      strings.add(commandParam);
+      strings.add(gameFile.getAbsolutePath());
       LOG.info("Executing VPX {}command: {}", commandParam, String.join(" ", strings));
       // prependCmd=false: see execute() for the code page rationale
       SystemCommandExecutor executor = new SystemCommandExecutor(strings, false);

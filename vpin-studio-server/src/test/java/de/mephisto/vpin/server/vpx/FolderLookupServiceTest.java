@@ -28,6 +28,8 @@ public class FolderLookupServiceTest {
   private SystemService systemService;
   @Mock
   private VPinMameService vPinMameService;
+  @Mock
+  private VpxSettingsService vpxSettingsService;
 
   @InjectMocks
   private FolderLookupService folderLookupService;
@@ -677,6 +679,54 @@ public class FolderLookupServiceTest {
   /**
    * An emulator with a VPinMAME folder, which keeps the shared legacy layout on every platform.
    */
+  // ---- plugin folders of VPinballX.ini ([Plugin.*] settings, VPX 10.9) ----
+
+  private VpxPluginFolders pluginFolders(File pinMame, File altSound, File serum, File vni) {
+    return new VpxPluginFolders(pinMame, altSound, serum, vni, null, null, List.of());
+  }
+
+  @Test
+  void legacyLayout_pinMamePathOfIni_replacesVPinMameFolders() {
+    GameEmulator emulator = legacyEmulator();
+    File pinMame = tempDir.resolve("vPinball/VPinMAME").toFile();
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(pluginFolders(pinMame, null, null, null));
+    Game game = mockGame(emulator);
+
+    assertThat(folderLookupService.getRomFolder(game)).isEqualTo(new File(pinMame, "roms"));
+    assertThat(folderLookupService.getNvRamFolder(game)).isEqualTo(new File(pinMame, "nvram"));
+    assertThat(folderLookupService.getCfgFolder(game)).isEqualTo(new File(pinMame, "cfg"));
+    verifyNoInteractions(vPinMameService);
+  }
+
+  @Test
+  void legacyLayout_altSoundAndColorFoldersOfIni() {
+    GameEmulator emulator = legacyEmulator();
+    File altSound = tempDir.resolve("vPinball/altsound").toFile();
+    File serum = tempDir.resolve("vPinball/serum").toFile();
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(pluginFolders(null, altSound, serum, null));
+    Game game = mockGame(emulator);
+
+    assertThat(folderLookupService.getAltSoundFolder(game, "myrom")).isEqualTo(new File(altSound, "myrom"));
+    assertThat(folderLookupService.getSerumFolder(game, "myrom")).isEqualTo(new File(serum, "myrom"));
+    // no VniPath: the VNI files stay in the shared altcolor folder, listed once
+    File sharedAltColor = new File(tempDir.resolve("VPinMAME/altcolor").toFile(), "myrom");
+    assertThat(folderLookupService.getVniFolder(game, "myrom")).isEqualTo(sharedAltColor);
+    assertThat(folderLookupService.getAltColorFolders(game, "myrom")).containsExactly(new File(serum, "myrom"), sharedAltColor);
+  }
+
+  @Test
+  void perTableLayout_ignoresFoldersOfIni() {
+    GameEmulator emulator = legacyEmulator();
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    new File(tableFolder, "pinmame").mkdirs();
+    lenient().when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(pluginFolders(tempDir.resolve("VPM").toFile(), null, null, null));
+    lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    Game game = mockGame(emulator);
+    when(game.getGameFolder()).thenReturn(tableFolder);
+
+    assertThat(folderLookupService.getRomFolder(game)).isEqualTo(new File(tableFolder, "pinmame/roms/"));
+  }
+
   private GameEmulator legacyEmulator() {
     GameEmulator emulator = mock(GameEmulator.class);
     // not consulted on Windows, where the legacy layout is always used

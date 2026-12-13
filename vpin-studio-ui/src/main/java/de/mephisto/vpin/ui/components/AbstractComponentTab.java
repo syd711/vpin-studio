@@ -138,6 +138,14 @@ abstract public class AbstractComponentTab implements StudioEventListener {
         });
   }
 
+  /**
+   * The box below the installation section of the left column, shown when the tab adds content to it.
+   */
+  protected VBox getCustomValuesBox() {
+    componentCustomValues.setVisible(true);
+    return componentCustomValues;
+  }
+
   public void clearCustomValues() {
     componentCustomValues.getChildren().clear();
     componentCustomValues.setVisible(false);

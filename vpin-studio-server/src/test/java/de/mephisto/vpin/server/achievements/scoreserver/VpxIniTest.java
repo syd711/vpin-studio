@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.achievements.scoreserver;
 
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.server.vpx.VpxLaunchOptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -76,6 +78,62 @@ public class VpxIniTest {
     assertThat(VpxIni.find(appData, vpx, null)).isEqualTo(v108);
     assertThat(VpxIni.find(appData, vpx, "10.9.0")).isEqualTo(alongExe);
     assertThat(VpxIni.find(appData, null, "10.9.0")).isEqualTo(legacy);
+  }
+
+  @Test
+  public void findsIniOfLaunchOptions(@TempDir Path tmp) throws Exception {
+    File appData = tmp.resolve("appdata").toFile();
+    File vpx = tmp.resolve("vpx").toFile();
+    File pref = tmp.resolve("Settings/10.9").toFile();
+    File v109 = new File(appData, "VPinballX/10.9/VPinballX.ini");
+    File alongExe = new File(vpx, "VPinballX.ini");
+    File inPref = new File(pref, "VPinballX.ini");
+    File custom = tmp.resolve("custom.ini").toFile();
+    for (File f : new File[]{v109, alongExe}) {
+      f.getParentFile().mkdirs();
+      Files.writeString(f.toPath(), "");
+    }
+
+    // -PrefPath replaces the AppData folder, the ini next to the exe is VPX's fallback
+    assertThat(VpxIni.find(appData, vpx, "10.9.0", new VpxLaunchOptions(pref, null))).isEqualTo(alongExe);
+    inPref.getParentFile().mkdirs();
+    Files.writeString(inPref.toPath(), "");
+    assertThat(VpxIni.find(appData, vpx, "10.9.0", new VpxLaunchOptions(pref, null))).isEqualTo(inPref);
+
+    // -Ini names the file, a missing one is not replaced by another ini
+    assertThat(VpxIni.find(appData, vpx, "10.9.0", new VpxLaunchOptions(pref, custom))).isNull();
+    Files.writeString(custom.toPath(), "");
+    assertThat(VpxIni.find(appData, vpx, "10.9.0", new VpxLaunchOptions(pref, custom))).isEqualTo(custom);
+
+    assertThat(VpxIni.find(appData, vpx, "10.9.0", VpxLaunchOptions.NONE)).isEqualTo(v109);
+
+    // the source of the found ini
+    assertThat(VpxIni.locate(appData, vpx, "10.9.0", new VpxLaunchOptions(pref, custom)).source()).isEqualTo(VpxSettingsCheck.IniSource.INI_OPTION);
+    assertThat(VpxIni.locate(appData, vpx, "10.9.0", new VpxLaunchOptions(pref, null)).source()).isEqualTo(VpxSettingsCheck.IniSource.PREF_PATH);
+    assertThat(VpxIni.locate(appData, vpx, "10.9.0", VpxLaunchOptions.NONE).source()).isEqualTo(VpxSettingsCheck.IniSource.APPDATA_VERSION);
+    assertThat(VpxIni.locate(appData, vpx, "10.10.0", VpxLaunchOptions.NONE).source()).isEqualTo(VpxSettingsCheck.IniSource.EXE_FOLDER);
+    assertThat(inPref.delete()).isTrue();
+    assertThat(VpxIni.locate(appData, vpx, "10.9.0", new VpxLaunchOptions(pref, null)).source()).isEqualTo(VpxSettingsCheck.IniSource.EXE_FOLDER);
+
+    // where VPX creates a missing ini
+    assertThat(VpxIni.expected(appData, "10.9.0", new VpxLaunchOptions(pref, null)))
+        .isEqualTo(new VpxIni.Location(inPref, VpxSettingsCheck.IniSource.PREF_PATH));
+    assertThat(VpxIni.expected(appData, "10.10.1", VpxLaunchOptions.NONE))
+        .isEqualTo(new VpxIni.Location(new File(appData, "VPinballX/10.10/VPinballX.ini"), VpxSettingsCheck.IniSource.APPDATA_VERSION));
+    assertThat(VpxIni.expected(appData, "10.8.0", VpxLaunchOptions.NONE).source()).isEqualTo(VpxSettingsCheck.IniSource.APPDATA_LEGACY);
+    assertThat(VpxIni.expected(appData, null, VpxLaunchOptions.NONE)).isNull();
+
+    // all existing inis, whether VPX reads them or not
+    assertThat(VpxIni.existingInis(appData, vpx, new VpxLaunchOptions(pref, custom)))
+        .containsExactly(custom.getAbsoluteFile(), v109.getAbsoluteFile(), alongExe.getAbsoluteFile());
+  }
+
+  @Test
+  public void readsValuesCaseInsensitive() {
+    String ini = "; comment\r\n[Plugin.PinMAME]\r\nEnable = 1\r\nPinMAMEPath = \"C:\\vPinball\\VPinMAME\"\r\nCheat =\r\n[Frontend]\r\nTableFolders=C:\\Tables;D:\\Tables\r\n";
+    var values = VpxIni.readValues(ini);
+    assertThat(values.get("plugin.pinmame")).containsEntry("enable", "1").containsEntry("pinmamepath", "C:\\vPinball\\VPinMAME").doesNotContainKey("cheat");
+    assertThat(values.get("frontend")).containsEntry("tablefolders", "C:\\Tables;D:\\Tables");
   }
 
   @Test

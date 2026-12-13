@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.achievements.scoreserver;
 
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.server.vpx.VpxLaunchOptions;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -13,7 +15,10 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,31 +40,132 @@ public class VpxIni {
    */
   @Nullable
   public static File find(@NonNull File appData, @Nullable File vpxFolder, @Nullable String vpxVersion) {
-    List<File> candidates = new ArrayList<>();
+    return find(appData, vpxFolder, vpxVersion, VpxLaunchOptions.NONE);
+  }
+
+  /**
+   * Like {@link #find(File, File, String)}, with the settings options of the emulator's launch line: {@code -Ini}
+   * names the file, {@code -PrefPath} replaces the version folder in {@code %APPDATA%} (VPX's own lookup, VPApp).
+   */
+  @Nullable
+  public static File find(@NonNull File appData, @Nullable File vpxFolder, @Nullable String vpxVersion, @NonNull VpxLaunchOptions options) {
+    Location location = locate(appData, vpxFolder, vpxVersion, options);
+    return location != null ? location.file() : null;
+  }
+
+  /**
+   * An ini file and where VPX's lookup found it.
+   */
+  public record Location(@NonNull File file, VpxSettingsCheck.@NonNull IniSource source) {
+  }
+
+  /**
+   * Like {@link #find(File, File, String, VpxLaunchOptions)}, with the source of the found ini.
+   *
+   * @return null if VPX finds no ini (it creates one on its first start, see {@link #expected})
+   */
+  @Nullable
+  public static Location locate(@NonNull File appData, @Nullable File vpxFolder, @Nullable String vpxVersion, @NonNull VpxLaunchOptions options) {
+    for (Location candidate : lookupOrder(appData, vpxFolder, vpxVersion, options)) {
+      if (candidate.file().isFile()) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The ini VPX creates on its first start when it finds none: the {@code -Ini} file, the one in the {@code -PrefPath}
+   * folder, otherwise the AppData version folder (10.8.1+) or the AppData folder (older versions).
+   *
+   * @return null if the version is unknown and no launch option sets the location
+   */
+  @Nullable
+  public static Location expected(@NonNull File appData, @Nullable String vpxVersion, @NonNull VpxLaunchOptions options) {
+    if (options.iniFile() != null) {
+      return new Location(options.iniFile(), VpxSettingsCheck.IniSource.INI_OPTION);
+    }
+    if (options.prefPath() != null) {
+      return new Location(new File(options.prefPath(), INI), VpxSettingsCheck.IniSource.PREF_PATH);
+    }
     File base = new File(appData, "VPinballX");
     String[] v = vpxVersion != null ? vpxVersion.split("\\.") : new String[0];
-    if (v.length >= 2) {
-      candidates.add(new File(base, v[0] + "." + v[1] + "/" + INI));
+    if (v.length < 2) {
+      return null;
     }
-    else {
-      File[] versions = base.listFiles(f -> f.isDirectory() && f.getName().matches("\\d+\\.\\d+"));
-      if (versions != null) {
-        Arrays.sort(versions, (a, b) -> compareVersion(b.getName(), a.getName()));
-        for (File f : versions) {
-          candidates.add(new File(f, INI));
-        }
-      }
+    if (compareVersion(vpxVersion, "10.8.1") >= 0) {
+      return new Location(new File(base, v[0] + "." + v[1] + "/" + INI), VpxSettingsCheck.IniSource.APPDATA_VERSION);
+    }
+    return new Location(new File(base, INI), VpxSettingsCheck.IniSource.APPDATA_LEGACY);
+  }
+
+  /**
+   * All existing VPinballX.ini files of the known locations (every AppData version folder, next to the executable, the
+   * AppData folder and the folders of the launch options), whether this VPX reads them or not.
+   */
+  @NonNull
+  public static List<File> existingInis(@NonNull File appData, @Nullable File vpxFolder, @NonNull VpxLaunchOptions options) {
+    List<File> candidates = new ArrayList<>();
+    if (options.iniFile() != null) {
+      candidates.add(options.iniFile());
+    }
+    if (options.prefPath() != null) {
+      candidates.add(new File(options.prefPath(), INI));
+    }
+    File base = new File(appData, "VPinballX");
+    for (File f : versionFolders(base)) {
+      candidates.add(new File(f, INI));
     }
     if (vpxFolder != null) {
       candidates.add(new File(vpxFolder, INI));
     }
     candidates.add(new File(base, INI));
-    for (File f : candidates) {
-      if (f.isFile()) {
-        return f;
+    return candidates.stream().filter(File::isFile).map(File::getAbsoluteFile).distinct().toList();
+  }
+
+  @NonNull
+  private static List<Location> lookupOrder(@NonNull File appData, @Nullable File vpxFolder, @Nullable String vpxVersion, @NonNull VpxLaunchOptions options) {
+    List<Location> candidates = new ArrayList<>();
+    if (options.iniFile() != null) {
+      candidates.add(new Location(options.iniFile(), VpxSettingsCheck.IniSource.INI_OPTION));
+      return candidates;
+    }
+    if (options.prefPath() != null) {
+      candidates.add(new Location(new File(options.prefPath(), INI), VpxSettingsCheck.IniSource.PREF_PATH));
+      if (vpxFolder != null) {
+        candidates.add(new Location(new File(vpxFolder, INI), VpxSettingsCheck.IniSource.EXE_FOLDER));
+      }
+      return candidates;
+    }
+
+    File base = new File(appData, "VPinballX");
+    String[] v = vpxVersion != null ? vpxVersion.split("\\.") : new String[0];
+    if (v.length >= 2) {
+      candidates.add(new Location(new File(base, v[0] + "." + v[1] + "/" + INI), VpxSettingsCheck.IniSource.APPDATA_VERSION));
+    }
+    else {
+      for (File f : versionFolders(base)) {
+        candidates.add(new Location(new File(f, INI), VpxSettingsCheck.IniSource.APPDATA_VERSION));
       }
     }
-    return null;
+    if (vpxFolder != null) {
+      candidates.add(new Location(new File(vpxFolder, INI), VpxSettingsCheck.IniSource.EXE_FOLDER));
+    }
+    candidates.add(new Location(new File(base, INI), VpxSettingsCheck.IniSource.APPDATA_LEGACY));
+    return candidates;
+  }
+
+  /**
+   * The {@code <major>.<minor>} folders of {@code %APPDATA%/VPinballX}, newest first.
+   */
+  @NonNull
+  private static List<File> versionFolders(@NonNull File base) {
+    File[] versions = base.listFiles(f -> f.isDirectory() && f.getName().matches("\\d+\\.\\d+"));
+    if (versions == null) {
+      return List.of();
+    }
+    Arrays.sort(versions, (a, b) -> compareVersion(b.getName(), a.getName()));
+    return Arrays.asList(versions);
   }
 
   public static boolean isPluginEnabled(@NonNull File ini, @NonNull String pluginId) throws IOException {
@@ -170,6 +276,41 @@ public class VpxIni {
       }
     }
     return String.join(nl, lines) + (endsWithNl || start < 0 ? nl : "");
+  }
+
+  /**
+   * All values of the ini, by lowercase section and lowercase key. Comments ({@code ;}) and blank values are left out.
+   */
+  @NonNull
+  public static Map<String, Map<String, String>> readValues(@NonNull File ini) throws IOException {
+    return readValues(read(ini).text);
+  }
+
+  @NonNull
+  static Map<String, Map<String, String>> readValues(@NonNull String text) {
+    Map<String, Map<String, String>> values = new HashMap<>();
+    Map<String, String> section = null;
+    for (String line : text.split("\\r?\\n")) {
+      String s = line.strip();
+      if (s.isEmpty() || s.startsWith(";") || s.startsWith("#")) {
+        continue;
+      }
+      if (s.startsWith("[") && s.endsWith("]")) {
+        section = values.computeIfAbsent(s.substring(1, s.length() - 1).strip().toLowerCase(Locale.ROOT), k -> new HashMap<>());
+        continue;
+      }
+      int eq = s.indexOf('=');
+      if (section != null && eq > 0) {
+        String value = s.substring(eq + 1).strip();
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+          value = value.substring(1, value.length() - 1);
+        }
+        if (!value.isEmpty()) {
+          section.put(s.substring(0, eq).strip().toLowerCase(Locale.ROOT), value);
+        }
+      }
+    }
+    return values;
   }
 
   private record Content(String text, Charset charset, boolean bom) {

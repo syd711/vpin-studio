@@ -7,6 +7,9 @@ import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameService;
@@ -34,6 +37,7 @@ import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 import static de.mephisto.vpin.server.util.RequestUtil.CONTENT_LENGTH;
 import static de.mephisto.vpin.server.util.RequestUtil.CONTENT_TYPE;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @RestController
 @RequestMapping(API_SEGMENT + "vpx")
@@ -55,6 +59,12 @@ public class VPXResource {
   @Autowired
   private GameCachingService gameCachingService;
 
+  @Autowired
+  private VpxSettingsCheckService vpxSettingsCheckService;
+
+  @Autowired
+  private EmulatorService emulatorService;
+
   @GetMapping("/script/{id}")
   public String script(@PathVariable("id") int id) {
     return vpxService.getScript(gameService.getGame(id));
@@ -67,6 +77,18 @@ public class VPXResource {
       return vpxFile.getAbsolutePath();
     }
     return null;
+  }
+
+  /**
+   * Read-only check of the VPinballX.ini and the folders of a VPX emulator (#1135).
+   */
+  @GetMapping("/settingscheck/{emulatorId}")
+  public VpxSettingsCheck settingsCheck(@PathVariable("emulatorId") int emulatorId) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+    }
+    return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
   }
 
   @GetMapping("/checksum/{id}")

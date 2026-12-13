@@ -1,0 +1,284 @@
+package de.mephisto.vpin.server.vpx;
+
+import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderKind;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.SetBy;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
+import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.vpinmame.VPinMameService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+
+public class VpxSettingsCheckServiceTest {
+
+  @TempDir
+  Path tempDir;
+
+  private VpxSettingsCheckService service;
+  private SystemService systemService;
+  private VPinMameService vPinMameService;
+  private File vpx;
+  private File mame;
+  private File tables;
+  private File pinup;
+
+  @BeforeEach
+  void setUp() {
+    vpx = tempDir.resolve("vPinball/VisualPinball").toFile();
+    mame = new File(vpx, "VPinMAME");
+    tables = new File(vpx, "Tables");
+    pinup = tempDir.resolve("vPinball/PinUPSystem").toFile();
+    mkdirs(vpx, mame, tables);
+
+    VpxSettingsService settingsService = new VpxSettingsService() {
+      @Override
+      File appData() {
+        return tempDir.resolve("appdata").toFile();
+      }
+    };
+    systemService = mock(SystemService.class);
+    vPinMameService = mock(VPinMameService.class);
+    lenient().when(vPinMameService.getMameFolder()).thenReturn(mame);
+
+    service = new VpxSettingsCheckService();
+    ReflectionTestUtils.setField(service, "vpxSettingsService", settingsService);
+    ReflectionTestUtils.setField(service, "vPinMameService", vPinMameService);
+    ReflectionTestUtils.setField(service, "systemService", systemService);
+  }
+
+  private GameEmulator emulator(String version, String script) {
+    GameEmulator emulator = mock(GameEmulator.class);
+    GameEmulatorScript launchScript = new GameEmulatorScript();
+    launchScript.setScript(script);
+    lenient().when(emulator.isVpxEmulator()).thenReturn(true);
+    lenient().when(emulator.getId()).thenReturn(1);
+    lenient().when(emulator.getName()).thenReturn("Visual Pinball X");
+    lenient().when(emulator.getEmulatorVersion()).thenReturn(version);
+    lenient().when(emulator.getInstallationFolder()).thenReturn(vpx);
+    lenient().when(emulator.getLaunchScript()).thenReturn(launchScript);
+    lenient().when(emulator.getGamesDirectory()).thenReturn(tables.getAbsolutePath());
+    lenient().when(emulator.getGamesFolder()).thenReturn(tables);
+    return emulator;
+  }
+
+  private File writeIni(String relative, String content) throws Exception {
+    File ini = tempDir.resolve(relative).toFile();
+    ini.getParentFile().mkdirs();
+    Files.writeString(ini.toPath(), content);
+    return ini;
+  }
+
+  private static void mkdirs(File... folders) {
+    for (File f : folders) {
+      f.mkdirs();
+    }
+  }
+
+  private static void touch(File file) throws Exception {
+    file.getParentFile().mkdirs();
+    Files.writeString(file.toPath(), "x");
+  }
+
+  private static FolderCheck folder(VpxSettingsCheck check, FolderKind kind) {
+    return check.getFolders().stream().filter(f -> f.getKind() == kind).findFirst().orElseThrow();
+  }
+
+  private static List<Code> codes(VpxSettingsCheck check) {
+    return check.getFindings().stream().map(VpxSettingsCheck.Finding::getCode).toList();
+  }
+
+  private Game game(int id, String name, String folder, String rom) {
+    Game game = mock(Game.class);
+    lenient().when(game.getId()).thenReturn(id);
+    lenient().when(game.getGameDisplayName()).thenReturn(name);
+    lenient().when(game.getGameFolder()).thenReturn(new File(tables, folder));
+    lenient().when(game.getRom()).thenReturn(rom);
+    return game;
+  }
+
+  @Test
+  void iniNotCreatedYet_prefPathOfLaunchLine() {
+    File pref = new File(vpx, "Settings");
+    VpxSettingsCheck check = service.check(emulator("10.9.0.7267", "START /min \"\" VPinballX64.exe -PrefPath \"" + pref.getAbsolutePath() + "\" -play \"[GAMEFULLNAME]\""));
+
+    assertThat(check.isPluginsSupported()).isTrue();
+    assertThat(check.isDefaultsEnabled()).isTrue();
+    assertThat(check.getIni().getPath()).isEqualTo(new File(pref, "VPinballX.ini").getAbsolutePath());
+    assertThat(check.getIni().isExists()).isFalse();
+    assertThat(check.getIni().getSource()).isEqualTo(VpxSettingsCheck.IniSource.PREF_PATH);
+    assertThat(check.getIni().getLaunchOption()).isEqualTo("-PrefPath " + (pref.getAbsolutePath().contains(" ") ? "\"" + pref.getAbsolutePath() + "\"" : pref.getAbsolutePath()));
+    assertThat(codes(check)).contains(Code.INI_NOT_CREATED);
+    assertThat(check.getTables()).isNull();
+  }
+
+  @Test
+  void unresolvedLaunchOption_andIgnoredInis() throws Exception {
+    writeIni("appdata/VPinballX/10.8/VPinballX.ini", "");
+    File used = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "");
+    VpxSettingsCheck check = service.check(emulator("10.9.0", "VPinballX64.exe -PrefPath \"%NOPE%\\Settings\" -play"));
+
+    assertThat(check.getIni().getPath()).isEqualTo(used.getAbsolutePath());
+    assertThat(check.getIni().getSource()).isEqualTo(VpxSettingsCheck.IniSource.APPDATA_VERSION);
+    assertThat(check.getIni().getIgnoredInis()).extracting(VpxSettingsCheck.IgnoredIni::getPath)
+        .containsExactly(tempDir.resolve("appdata/VPinballX/10.8/VPinballX.ini").toFile().getAbsolutePath());
+    assertThat(codes(check)).contains(Code.LAUNCH_OPTION_UNRESOLVED, Code.INI_IGNORED).doesNotContain(Code.INI_NOT_CREATED);
+    assertThat(service.getEmulatorFindings(emulator("10.9.0", "VPinballX64.exe -PrefPath \"%NOPE%\\Settings\" -play")))
+        .extracting(VpxSettingsCheck.Finding::getCode).containsExactly(Code.LAUNCH_OPTION_UNRESOLVED);
+  }
+
+  @Test
+  void olderThan1081_onlySettingsFile() throws Exception {
+    writeIni("appdata/VPinballX/VPinballX.ini", "");
+    VpxSettingsCheck check = service.check(emulator("10.8.0.1234", ""), List.of());
+
+    assertThat(check.isPluginsSupported()).isFalse();
+    assertThat(check.getFolders()).isEmpty();
+    assertThat(check.getTables()).isNull();
+    assertThat(check.getIni().getSource()).isEqualTo(VpxSettingsCheck.IniSource.APPDATA_LEGACY);
+  }
+
+  @Test
+  void pluginDefaultsPerVersion() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "");
+    VpxSettingsCheck v109 = service.check(emulator("10.9.0", ""));
+    assertThat(folder(v109, FolderKind.ALTSOUND).isPluginEnabled()).isTrue();
+    assertThat(folder(v109, FolderKind.PINMAME).isPluginEnabled()).isTrue();
+    assertThat(folder(v109, FolderKind.PINMAME).getSetBy()).isEqualTo(SetBy.VPINMAME);
+    assertThat(folder(v109, FolderKind.DOF).isPluginEnabled()).isFalse();
+
+    writeIni("appdata/VPinballX/10.8/VPinballX.ini", "[Plugin.Serum]\nEnable = 1\n");
+    VpxSettingsCheck v1081 = service.check(emulator("10.8.1.3788", ""));
+    assertThat(folder(v1081, FolderKind.ALTSOUND).isPluginEnabled()).isFalse();
+    assertThat(folder(v1081, FolderKind.PINMAME).isPluginEnabled()).isFalse();
+    assertThat(folder(v1081, FolderKind.SERUM).isPluginEnabled()).isTrue();
+    // 10.8.1 runs VPinMAME without the plugin, that is no finding
+    assertThat(codes(v1081)).doesNotContain(Code.PINMAME_PLUGIN_OFF);
+  }
+
+  @Test
+  void pinMameFindings() throws Exception {
+    File pinMamePath = tempDir.resolve("PinMAME").toFile();
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.PinMAME]\nPinMAMEPath = " + pinMamePath + "\n");
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.PINMAME).getCode()).isEqualTo(Code.PINMAME_PATH_MISSING);
+    assertThat(folder(check, FolderKind.PINMAME).getSetBy()).isEqualTo(SetBy.INI);
+
+    new File(pinMamePath, "roms").mkdirs();
+    check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.PINMAME).getStatus()).isEqualTo(Severity.OK);
+    assertThat(folder(check, FolderKind.PINMAME).isExists()).isTrue();
+
+    Files.writeString(ini.toPath(), "[Plugin.PinMAME]\nEnable = 0\n");
+    check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.PINMAME).getCode()).isEqualTo(Code.PINMAME_PLUGIN_OFF);
+    assertThat(folder(check, FolderKind.PINMAME).getFolder()).isEqualTo(mame.getAbsolutePath());
+  }
+
+  @Test
+  void pluginFolderMissing_andDof() throws Exception {
+    File altSound = tempDir.resolve("altsound").toFile();
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.AltSound]\nFolder = " + altSound + "\n[Plugin.DOF]\nEnable = 1\n");
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.ALTSOUND).getCode()).isEqualTo(Code.PLUGIN_FOLDER_MISSING);
+    assertThat(folder(check, FolderKind.SERUM).getStatus()).isEqualTo(Severity.INFO);
+    assertThat(folder(check, FolderKind.SERUM).getFolder()).isNull();
+    // DOF falls back to the preference folder, which has no directoutputconfig
+    assertThat(folder(check, FolderKind.DOF).getSetBy()).isEqualTo(SetBy.PREF_PATH);
+    assertThat(folder(check, FolderKind.DOF).getCode()).isEqualTo(Code.DOF_PATH_MISSING);
+
+    altSound.mkdirs();
+    tempDir.resolve("appdata/VPinballX/10.9/directoutputconfig").toFile().mkdirs();
+    check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.ALTSOUND).getStatus()).isEqualTo(Severity.OK);
+    assertThat(folder(check, FolderKind.DOF).getStatus()).isEqualTo(Severity.OK);
+  }
+
+  @Test
+  void pupFolder() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "");
+    new File(pinup, "PUPVideos/afm").mkdirs();
+    lenient().when(systemService.getPinupInstallationFolder()).thenReturn(pinup);
+
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.PUP).getCode()).isEqualTo(Code.PUP_FOLDER_UNSET);
+
+    File other = tempDir.resolve("Other").toFile();
+    other.mkdirs();
+    Files.writeString(ini.toPath(), "[Plugin.PUP]\nPUPFolder = " + other + "\n");
+    check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.PUP).getCode()).isEqualTo(Code.PUP_FOLDER_MISMATCH);
+
+    Files.writeString(ini.toPath(), "[Plugin.PUP]\nPUPFolder = " + pinup + "\n");
+    check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.PUP).getStatus()).isEqualTo(Severity.OK);
+    assertThat(service.getEmulatorFindings(emulator("10.9.0", ""))).isEmpty();
+  }
+
+  @Test
+  void tableFolders() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Frontend]\nTableFolders = " + tempDir.resolve("Elsewhere") + "\n");
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.TABLES).getCode()).isEqualTo(Code.TABLE_FOLDERS_MISMATCH);
+
+    Files.writeString(ini.toPath(), "[Frontend]\nTableFolders = " + tempDir.resolve("Elsewhere") + ";" + vpx + "\n");
+    check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.TABLES).getCode()).isNull();
+  }
+
+  @Test
+  void tables_sharedFilesVpxDoesNotRead() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "");
+    lenient().when(systemService.getPinupInstallationFolder()).thenReturn(pinup);
+    touch(new File(mame, "altsound/afm_113b/altsound.csv"));
+    touch(new File(mame, "altsound/mm_109c/altsound.csv"));
+    touch(new File(mame, "altcolor/tz_94h/pin2dmd.pal"));
+    touch(new File(mame, "altcolor/mm_109c/mm_109c.cRZ"));
+    new File(pinup, "PUPVideos/afm_113b").mkdirs();
+
+    // legacy layout: the shared files are not read by 10.9
+    Game afm = game(1, "Attack from Mars", "Attack from Mars", "afm_113b");
+    // per table layout with its own altsound, pupvideos and serum
+    Game mm = game(2, "Medieval Madness", "Medieval Madness", "mm_109c");
+    new File(tables, "Medieval Madness/pinmame").mkdirs();
+    touch(new File(tables, "Medieval Madness/altsound/mm_109c/altsound.csv"));
+    touch(new File(tables, "Medieval Madness/serum/mm_109c/mm_109c.cRZ"));
+    Game tz = game(3, "Twilight Zone", "Twilight Zone", "tz_94h");
+
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""), List.of(afm, mm, tz));
+
+    assertThat(check.getTables().getPerTable()).isEqualTo(1);
+    assertThat(check.getTables().getShared()).isEqualTo(2);
+    assertThat(check.getTables().getFindings()).extracting(VpxSettingsCheck.TableFinding::getCode)
+        .containsExactly(Code.SHARED_ALTSOUND_UNUSED, Code.SHARED_ALTCOLOR_UNUSED, Code.SHARED_PUP_UNUSED);
+    assertThat(check.getTables().getFindings().get(0).getGameNames()).containsExactly("Attack from Mars");
+    assertThat(check.getTables().getFindings().get(1).getGameIds()).containsExactly(3);
+    assertThat(check.getTables().getFindings().get(2).getGameIds()).containsExactly(1);
+    assertThat(check.getFindings()).filteredOn(f -> f.getCode() == Code.SHARED_ALTSOUND_UNUSED)
+        .singleElement().extracting(VpxSettingsCheck.Finding::getArgs).isEqualTo(List.of("1"));
+  }
+
+  @Test
+  void tables_altSoundFolderSet_noFinding() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.AltSound]\nFolder = " + new File(mame, "altsound") + "\n[Plugin.PUP]\nEnable = 0\n");
+    touch(new File(mame, "altsound/afm_113b/altsound.csv"));
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""), List.of(game(1, "Attack from Mars", "Attack from Mars", "afm_113b")));
+    assertThat(check.getTables().getFindings()).isEmpty();
+    assertThat(folder(check, FolderKind.PUP).isPluginEnabled()).isFalse();
+  }
+}

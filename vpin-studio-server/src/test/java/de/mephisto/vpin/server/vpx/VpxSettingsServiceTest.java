@@ -1,0 +1,73 @@
+package de.mephisto.vpin.server.vpx;
+
+import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
+import de.mephisto.vpin.server.games.GameEmulator;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+
+public class VpxSettingsServiceTest {
+
+  @TempDir
+  Path tempDir;
+
+  private final VpxSettingsService service = new VpxSettingsService() {
+    @Override
+    File appData() {
+      return tempDir.resolve("appdata").toFile();
+    }
+  };
+
+  private GameEmulator emulator(String script) {
+    GameEmulator emulator = mock(GameEmulator.class);
+    GameEmulatorScript launchScript = new GameEmulatorScript();
+    launchScript.setScript(script);
+    lenient().when(emulator.isVpxEmulator()).thenReturn(true);
+    lenient().when(emulator.getId()).thenReturn(1);
+    lenient().when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7267");
+    lenient().when(emulator.getInstallationFolder()).thenReturn(tempDir.resolve("vPinball").toFile());
+    lenient().when(emulator.getLaunchScript()).thenReturn(launchScript);
+    return emulator;
+  }
+
+  @Test
+  void prefPathOfLaunchScript_pointsToIniAndItsPluginFolders() throws Exception {
+    File pref = tempDir.resolve("vPinball/Settings/10.9").toFile();
+    GameEmulator emulator = emulator("START /min \"\" VPinballX64.exe -PrefPath \"" + pref.getAbsolutePath() + "\" -play \"[GAMEFULLNAME]\"");
+
+    // VPX creates the ini on its first start
+    assertThat(service.findIniFile(emulator)).isNull();
+    assertThat(service.getLaunchLineIniFile(emulator)).isEqualTo(new File(pref, "VPinballX.ini"));
+    assertThat(service.getPluginFolders(emulator)).isEqualTo(VpxPluginFolders.NONE);
+
+    File ini = new File(pref, "VPinballX.ini");
+    pref.mkdirs();
+    Files.writeString(ini.toPath(), "[Plugin.PinMAME]\nPinMAMEPath = " + tempDir.resolve("vPinball/VPinMAME") + "\n");
+    assertThat(service.findIniFile(emulator)).isEqualTo(ini);
+    assertThat(service.getPluginFolders(emulator).pinMamePath()).isEqualTo(tempDir.resolve("vPinball/VPinMAME").toFile());
+
+    // a changed ini is read again
+    Files.writeString(ini.toPath(), "[Plugin.PinMAME]\nEnable = 0\n");
+    ini.setLastModified(ini.lastModified() + 2000);
+    assertThat(service.getPluginFolders(emulator).pinMamePath()).isNull();
+  }
+
+  @Test
+  void withoutLaunchOptions_usesAppDataIni() throws Exception {
+    GameEmulator emulator = emulator("START /min \"\" VPinballX64.exe -play \"[GAMEFULLNAME]\"");
+    File ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini").toFile();
+    ini.getParentFile().mkdirs();
+    Files.writeString(ini.toPath(), "[Frontend]\nTableFolders = " + tempDir.resolve("Tables") + "\n");
+
+    assertThat(service.getLaunchLineIniFile(emulator)).isNull();
+    assertThat(service.findIniFile(emulator)).isEqualTo(ini);
+    assertThat(service.getPluginFolders(emulator).tableFolders()).containsExactly(tempDir.resolve("Tables").toFile());
+  }
+}

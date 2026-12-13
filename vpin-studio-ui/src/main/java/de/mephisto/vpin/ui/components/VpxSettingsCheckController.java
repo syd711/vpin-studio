@@ -1,0 +1,520 @@
+package de.mephisto.vpin.ui.components;
+
+import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
+import de.mephisto.vpin.ui.util.SystemUtil;
+import javafx.fxml.FXML;
+import javafx.fxml.Initializable;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
+import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.File;
+import java.net.URL;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.function.Consumer;
+
+import static de.mephisto.vpin.ui.Studio.client;
+
+/**
+ * Read-only view of the VPX settings check (#1135): which VPinballX.ini VPX reads, where it looks for each kind of
+ * file and the tables whose files VPX will not find. Shown in the right panel of the VPX tab, see
+ * {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
+ */
+public class VpxSettingsCheckController implements Initializable {
+  private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsCheckController.class);
+
+  private static final String KEY = "components.vpx.check.";
+
+  @FXML
+  private ScrollPane root;
+
+  @FXML
+  private VBox content;
+
+  @FXML
+  private HBox tools;
+
+  @FXML
+  private Button openIniBtn;
+
+  @FXML
+  private Button refreshBtn;
+
+  @Nullable
+  private GameEmulatorRepresentation emulator;
+
+  @Nullable
+  private Runnable openIniAction;
+
+  @Nullable
+  private Consumer<VpxSettingsCheck> summaryListener;
+
+  /** increased with every load, results of outdated loads are dropped */
+  private int loadId;
+
+  public ScrollPane getRoot() {
+    return root;
+  }
+
+  public HBox getTools() {
+    return tools;
+  }
+
+  public void setOpenIniAction(@Nullable Runnable openIniAction) {
+    this.openIniAction = openIniAction;
+  }
+
+  /**
+   * Called with the result of every check, null while loading or if it failed.
+   */
+  public void setSummaryListener(@Nullable Consumer<VpxSettingsCheck> summaryListener) {
+    this.summaryListener = summaryListener;
+  }
+
+  /**
+   * Checks the given emulator, null clears the view.
+   */
+  public void setEmulator(@Nullable GameEmulatorRepresentation emulator) {
+    this.emulator = emulator;
+    refresh();
+  }
+
+  @FXML
+  private void onRefresh() {
+    refresh();
+  }
+
+  @FXML
+  private void onOpenIni() {
+    if (openIniAction != null) {
+      openIniAction.run();
+    }
+  }
+
+  public void refresh() {
+    int id = ++loadId;
+    notifySummary(null);
+    GameEmulatorRepresentation target = emulator;
+    if (target == null) {
+      content.getChildren().setAll(hint(Messages.get(KEY + "no_emulator")));
+      refreshBtn.setDisable(true);
+      return;
+    }
+
+    refreshBtn.setDisable(true);
+    ProgressIndicator spinner = new ProgressIndicator();
+    spinner.setPrefSize(18, 18);
+    HBox loading = new HBox(10, spinner, hint(Messages.get(KEY + "loading", target.getName())));
+    loading.setAlignment(Pos.CENTER_LEFT);
+    content.getChildren().setAll(loading);
+
+    JFXFuture.supplyAsync(() -> client.getVpxService().getSettingsCheck(target.getId()))
+        .thenAcceptLater(check -> {
+          if (id != loadId) {
+            return;
+          }
+          refreshBtn.setDisable(false);
+          show(check);
+          notifySummary(check);
+        })
+        .onErrorLater(e -> {
+          if (id != loadId) {
+            return;
+          }
+          LOG.error("VPX settings check failed: {}", e.getMessage(), e);
+          refreshBtn.setDisable(false);
+          content.getChildren().setAll(findingRow(Severity.WARN, Messages.get(KEY + "failed", e.getMessage())));
+        });
+  }
+
+  private void notifySummary(@Nullable VpxSettingsCheck check) {
+    if (summaryListener != null) {
+      summaryListener.accept(check);
+    }
+  }
+
+  //------------------------------------------- sections -------------------------------------------------------------
+
+  private void show(@Nullable VpxSettingsCheck check) {
+    content.getChildren().clear();
+    if (check == null) {
+      content.getChildren().add(hint(Messages.get(KEY + "failed", "-")));
+      return;
+    }
+    content.getChildren().add(iniSection(check));
+    if (!check.isPluginsSupported()) {
+      content.getChildren().add(findingRow(Severity.INFO, Messages.get(KEY + "no_plugins")));
+      return;
+    }
+    content.getChildren().add(foldersSection(check));
+    if (check.getTables() != null) {
+      content.getChildren().add(tablesSection(check.getTables()));
+    }
+  }
+
+  private Node iniSection(VpxSettingsCheck check) {
+    VpxSettingsCheck.IniInfo ini = check.getIni();
+    GridPane grid = factGrid();
+    int row = 0;
+
+    // path + state + actions
+    VBox file = new VBox(4);
+    if (ini.getPath() != null) {
+      file.getChildren().add(path(ini.getPath()));
+      HBox state = new HBox(10, small(Messages.get(KEY + (ini.isExists() ? "exists" : "created_on_first_start"))));
+      state.setAlignment(Pos.CENTER_LEFT);
+      if (SystemUtil.isFolderActionSupported()) {
+        File f = new File(ini.getPath());
+        if (ini.isExists()) {
+          state.getChildren().add(link(Messages.get(KEY + "open"), () -> onOpenIni()));
+        }
+        state.getChildren().add(link(Messages.get(KEY + "open_folder"), () -> SystemUtil.openFolder(f.getParentFile())));
+      }
+      file.getChildren().add(state);
+    }
+    else {
+      file.getChildren().add(text(Messages.get(KEY + "unknown")));
+    }
+    addFact(grid, row++, Messages.get(KEY + "ini"), file);
+
+    String source = ini.getSource() != null ? Messages.get(KEY + "source." + ini.getSource().name()) : Messages.get(KEY + "unknown");
+    addFact(grid, row++, Messages.get(KEY + "source"), text(source));
+
+    Label launchLine = StringUtils.isEmpty(ini.getLaunchOption()) ? text(Messages.get(KEY + "none")) : mono(ini.getLaunchOption());
+    addFact(grid, row++, Messages.get(KEY + "launch_line"), launchLine);
+
+    if (!ini.getIgnoredInis().isEmpty()) {
+      VBox ignored = new VBox(6);
+      DateTimeFormatter format = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(Locale.getDefault());
+      for (VpxSettingsCheck.IgnoredIni ignoredIni : ini.getIgnoredInis()) {
+        String changed = format.format(Instant.ofEpochMilli(ignoredIni.getLastModified()).atZone(ZoneId.systemDefault()));
+        HBox meta = new HBox(10, small(Messages.get(KEY + "changed", changed)));
+        meta.setAlignment(Pos.CENTER_LEFT);
+        if (SystemUtil.isFolderActionSupported()) {
+          File f = new File(ignoredIni.getPath());
+          meta.getChildren().add(link(Messages.get(KEY + "open_folder"), () -> SystemUtil.openFolder(f.getParentFile())));
+        }
+        ignored.getChildren().add(new VBox(2, path(ignoredIni.getPath()), meta));
+      }
+      addFact(grid, row++, Messages.get(KEY + "ignored_inis"), ignored);
+    }
+
+    VBox section = section(Messages.get(KEY + "section_ini"), grid);
+    for (VpxSettingsCheck.Finding finding : check.getFindings()) {
+      if (finding.getCode() == Code.INI_NOT_CREATED || finding.getCode() == Code.LAUNCH_OPTION_UNRESOLVED || finding.getCode() == Code.INI_IGNORED) {
+        section.getChildren().add(findingRow(finding.getSeverity(), findingText(finding.getCode(), finding.getArgs())));
+      }
+    }
+    return section;
+  }
+
+  private Node foldersSection(VpxSettingsCheck check) {
+    VBox rows = new VBox();
+    rows.getStyleClass().add("sm-inset");
+    for (FolderCheck folder : check.getFolders()) {
+      rows.getChildren().add(folderRow(folder));
+    }
+    return section(Messages.get(KEY + "section_folders"), rows);
+  }
+
+  private Node folderRow(FolderCheck folder) {
+    String kind = folder.getKind().name();
+    VBox row = new VBox(4);
+    row.getStyleClass().add("sm-row");
+    row.setPadding(new Insets(8, 10, 8, 10));
+
+    // kind, set by, status
+    Label name = new Label(Messages.get(KEY + "kind." + kind));
+    name.getStyleClass().add("sm-text-bold");
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    HBox header = new HBox(10, name, spacer);
+    header.setAlignment(Pos.CENTER_LEFT);
+    boolean pluginOff = !folder.isPluginEnabled() && folder.getKind() != VpxSettingsCheck.FolderKind.PINMAME;
+    if (pluginOff) {
+      header.getChildren().add(pill(Messages.get(KEY + "plugin_off"), "sm-pill-unknown"));
+    }
+    else {
+      header.getChildren().add(small(Messages.get(KEY + "setby." + folder.getSetBy().name())));
+      header.getChildren().add(statusPill(folder.getStatus()));
+    }
+    row.getChildren().add(header);
+
+    if (pluginOff) {
+      return row;
+    }
+
+    Label lookup = hint(Messages.get(KEY + "looks_in", Messages.get(KEY + "lookup." + kind)));
+    row.getChildren().add(lookup);
+
+    if (folder.getFolder() != null) {
+      HBox fallback = new HBox(10);
+      fallback.setAlignment(Pos.CENTER_LEFT);
+      Label path = path(folder.getFolder());
+      HBox.setHgrow(path, Priority.ALWAYS);
+      fallback.getChildren().add(path);
+      if (!folder.isExists()) {
+        fallback.getChildren().add(pill(Messages.get(KEY + "folder_missing"), "sm-pill-warn"));
+      }
+      else if (SystemUtil.isFolderActionSupported() && folder.getKind() != VpxSettingsCheck.FolderKind.TABLES) {
+        File f = new File(folder.getFolder());
+        fallback.getChildren().add(link(Messages.get(KEY + "open_folder"), () -> SystemUtil.openFolder(f)));
+      }
+      row.getChildren().add(fallback);
+    }
+    else if (folder.getKind() != VpxSettingsCheck.FolderKind.TABLES) {
+      row.getChildren().add(small(Messages.get(KEY + "no_fallback")));
+    }
+
+    if (folder.getCode() != null) {
+      row.getChildren().add(findingRow(folder.getCode().getSeverity(), findingText(folder.getCode(), folder.getArgs())));
+    }
+    return row;
+  }
+
+  private Node tablesSection(VpxSettingsCheck.Tables tables) {
+    VBox box = new VBox(10);
+    int total = tables.getPerTable() + tables.getShared();
+    if (total == 0) {
+      box.getChildren().add(hint(Messages.get(KEY + "tables_none")));
+    }
+    else {
+      GridPane grid = factGrid();
+      addFact(grid, 0, Messages.get(KEY + "tables_per_table"), text(String.valueOf(tables.getPerTable())));
+      addFact(grid, 1, Messages.get(KEY + "tables_shared"), text(String.valueOf(tables.getShared())));
+      box.getChildren().add(grid);
+      if (tables.getFindings().isEmpty()) {
+        box.getChildren().add(findingRow(Severity.OK, Messages.get(KEY + "tables_ok")));
+      }
+      for (VpxSettingsCheck.TableFinding finding : tables.getFindings()) {
+        box.getChildren().add(tableFinding(finding));
+      }
+    }
+    return section(Messages.get(KEY + "section_tables"), box);
+  }
+
+  /**
+   * A collapsible finding: header with chevron, title and count, the explanation and the table names below.
+   */
+  private Node tableFinding(VpxSettingsCheck.TableFinding finding) {
+    String code = finding.getCode().name().toLowerCase(Locale.ROOT);
+    VBox box = new VBox(8);
+    box.getStyleClass().add("sm-inset");
+    box.setPadding(new Insets(10, 12, 10, 12));
+
+    FontIcon chevron = new FontIcon("mdi2c-chevron-right");
+    chevron.setIconSize(18);
+    chevron.getStyleClass().add("c-icon-muted");
+    FontIcon warn = new FontIcon("mdi2a-alert-outline");
+    warn.setIconSize(16);
+    warn.getStyleClass().add("c-icon-warn");
+    Label title = text(Messages.get(KEY + "table_finding." + code));
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    HBox graphic = new HBox(8, chevron, warn, title, spacer, pill(String.valueOf(finding.getGameIds().size()), "sm-pill-warn"));
+    graphic.setAlignment(Pos.CENTER_LEFT);
+    Button toggle = new Button();
+    toggle.getStyleClass().add("sm-section-header");
+    toggle.setGraphic(graphic);
+    toggle.setMaxWidth(Double.MAX_VALUE);
+    toggle.setMnemonicParsing(false);
+
+    VBox details = new VBox(6);
+    details.getChildren().add(hint(findingText(finding.getCode(), List.of(String.valueOf(finding.getGameIds().size())))));
+    VBox names = new VBox(2);
+    for (String gameName : finding.getGameNames()) {
+      names.getChildren().add(text(gameName));
+    }
+    names.setPadding(new Insets(0, 0, 0, 26));
+    details.getChildren().add(names);
+    details.managedProperty().bind(details.visibleProperty());
+    details.setVisible(false);
+
+    toggle.setOnAction(e -> {
+      details.setVisible(!details.isVisible());
+      chevron.setIconLiteral(details.isVisible() ? "mdi2c-chevron-down" : "mdi2c-chevron-right");
+    });
+    box.getChildren().addAll(toggle, details);
+    return box;
+  }
+
+  //------------------------------------------- texts ----------------------------------------------------------------
+
+  /**
+   * The text of a finding, the arguments are the paths and counts of the server.
+   */
+  static String findingText(Code code, List<String> args) {
+    String key = KEY + "finding." + code.name().toLowerCase(Locale.ROOT);
+    return args.isEmpty() ? Messages.get(key) : Messages.get(key, args.toArray());
+  }
+
+  /**
+   * @return the text of the summary pill: OK, N warnings or "not created yet"
+   */
+  static String summaryText(VpxSettingsCheck check) {
+    long warnings = check.getWarningCount();
+    if (warnings > 0) {
+      return Messages.get(KEY + "status_warnings", warnings);
+    }
+    if (!check.getIni().isExists()) {
+      return Messages.get(KEY + "status_not_created");
+    }
+    return Messages.get(KEY + "status_ok");
+  }
+
+  static String summaryPillClass(VpxSettingsCheck check) {
+    if (check.getWarningCount() > 0) {
+      return "sm-pill-warn";
+    }
+    return check.getIni().isExists() ? "sm-pill-ok" : "sm-pill-info";
+  }
+
+  //------------------------------------------- building blocks ------------------------------------------------------
+
+  private static VBox section(String caption, Node body) {
+    Label label = new Label(caption.toUpperCase());
+    label.getStyleClass().add("sm-caption");
+    VBox section = new VBox(10, label, body);
+    return section;
+  }
+
+  private static GridPane factGrid() {
+    GridPane grid = new GridPane();
+    grid.getStyleClass().add("sm-fact-grid");
+    ColumnConstraints key = new ColumnConstraints();
+    key.setMinWidth(130);
+    key.setPrefWidth(130);
+    ColumnConstraints value = new ColumnConstraints();
+    value.setHgrow(Priority.ALWAYS);
+    value.setMinWidth(0);
+    grid.getColumnConstraints().addAll(key, value);
+    return grid;
+  }
+
+  private static void addFact(GridPane grid, int row, String key, Node value) {
+    Label keyLabel = hint(key);
+    keyLabel.setWrapText(false);
+    GridPane.setValignment(keyLabel, javafx.geometry.VPos.TOP);
+    grid.add(keyLabel, 0, row);
+    grid.add(value, 1, row);
+  }
+
+  static Node findingRow(Severity severity, String text) {
+    FontIcon icon = new FontIcon(switch (severity) {
+      case WARN -> "mdi2a-alert-outline";
+      case INFO -> "mdi2i-information-outline";
+      case OK -> "mdi2c-check-circle-outline";
+    });
+    icon.setIconSize(16);
+    icon.getStyleClass().add(switch (severity) {
+      case WARN -> "c-icon-warn";
+      case INFO -> "c-icon-info";
+      case OK -> "c-icon-ok";
+    });
+    Label label = hint(text);
+    HBox.setHgrow(label, Priority.ALWAYS);
+    HBox row = new HBox(8, icon, label);
+    row.setAlignment(Pos.TOP_LEFT);
+    return row;
+  }
+
+  private static Label statusPill(Severity severity) {
+    return switch (severity) {
+      case OK -> pill(Messages.get(KEY + "status_ok"), "sm-pill-ok");
+      case INFO -> pill(Messages.get(KEY + "status_info"), "sm-pill-info");
+      case WARN -> pill(Messages.get(KEY + "status_warn"), "sm-pill-warn");
+    };
+  }
+
+  static Label pill(String text, String styleClass) {
+    Label pill = new Label(text);
+    pill.getStyleClass().addAll("sm-pill", styleClass);
+    pill.setMinWidth(Region.USE_PREF_SIZE);
+    return pill;
+  }
+
+  private static Label text(String text) {
+    Label label = new Label(text);
+    label.getStyleClass().add("sm-text");
+    label.setWrapText(true);
+    return label;
+  }
+
+  private static Label hint(String text) {
+    Label label = new Label(text);
+    label.getStyleClass().add("sm-hint");
+    label.setWrapText(true);
+    return label;
+  }
+
+  private static Label small(String text) {
+    Label label = new Label(text);
+    label.getStyleClass().add("sm-small");
+    label.setMinWidth(Region.USE_PREF_SIZE);
+    return label;
+  }
+
+  private static Label mono(String text) {
+    Label label = new Label(text);
+    label.getStyleClass().addAll("sm-text", "sm-mono");
+    label.setWrapText(true);
+    return label;
+  }
+
+  /**
+   * A path: one line, shortened in the middle, the full path in the tooltip.
+   */
+  static Label path(String path) {
+    Label label = new Label(path);
+    label.getStyleClass().addAll("sm-text", "sm-mono");
+    label.setTextOverrun(OverrunStyle.CENTER_ELLIPSIS);
+    label.setMinWidth(0);
+    label.setMaxWidth(Double.MAX_VALUE);
+    label.setTooltip(new Tooltip(path));
+    return label;
+  }
+
+  private static Hyperlink link(String text, Runnable action) {
+    Hyperlink link = new Hyperlink(text);
+    link.getStyleClass().add("sm-link");
+    link.setMinWidth(Region.USE_PREF_SIZE);
+    link.setOnAction(e -> action.run());
+    return link;
+  }
+
+  @Override
+  public void initialize(URL url, ResourceBundle resourceBundle) {
+    content.getChildren().setAll(hint(Messages.get(KEY + "no_emulator")));
+    refreshBtn.setDisable(true);
+  }
+}

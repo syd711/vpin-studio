@@ -68,6 +68,27 @@ public class GameEmulatorValidationTexts {
         text = Messages.get("validation.emulator.no_games_found.text");
         break;
       }
+      // VPinballX.ini check, see components/VpxSettingsCheckController
+      case CODE_VPX_LAUNCH_OPTION_UNRESOLVED: {
+        label = Messages.get("validation.emulator.vpx_launch_option_unresolved.label");
+        text = Messages.get("validation.emulator.vpx_launch_option_unresolved.text", options(state, 1));
+        break;
+      }
+      case CODE_VPX_PINMAME_PATH_MISSING: {
+        label = Messages.get("validation.emulator.vpx_pinmame_path_missing.label");
+        text = Messages.get("validation.emulator.vpx_pinmame_path_missing.text", options(state, 1));
+        break;
+      }
+      case CODE_VPX_PUP_FOLDER_MISMATCH: {
+        label = Messages.get("validation.emulator.vpx_pup_folder_mismatch.label");
+        text = Messages.get("validation.emulator.vpx_pup_folder_mismatch.text", options(state, 2));
+        break;
+      }
+      case CODE_VPX_PUP_FOLDER_UNSET: {
+        label = Messages.get("validation.emulator.vpx_pup_folder_unset.label");
+        text = Messages.get("validation.emulator.vpx_pup_folder_unset.text", options(state, 1));
+        break;
+      }
       default: {
         throw new UnsupportedOperationException("unmapped validation state");
       }
@@ -75,5 +96,17 @@ public class GameEmulatorValidationTexts {
 
 
     return new LocalizedValidation(label, text);
+  }
+
+  /**
+   * The options of the state as message arguments, missing ones are empty.
+   */
+  private static Object[] options(ValidationState state, int count) {
+    Object[] args = new Object[count];
+    List<String> options = state.getOptions();
+    for (int i = 0; i < count; i++) {
+      args[i] = options != null && i < options.size() ? options.get(i) : "";
+    }
+    return args;
   }
 }

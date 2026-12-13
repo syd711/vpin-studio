@@ -1,0 +1,430 @@
+package de.mephisto.vpin.restclient.vpx;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Read-only check of the settings of one VPX emulator (#1135): which VPinballX.ini VPX reads, where it looks for each
+ * kind of file and where this differs from what the Studio or the frontend expects.
+ * See {@code VpxSettingsCheckService} on the server.
+ */
+public class VpxSettingsCheck {
+
+  /** where the VPinballX.ini VPX reads comes from (VPX's own lookup) */
+  public enum IniSource {
+    /** {@code -Ini <file>} in the launch line */
+    INI_OPTION,
+    /** {@code -PrefPath <folder>} in the launch line */
+    PREF_PATH,
+    /** {@code %APPDATA%/VPinballX/<major>.<minor>} */
+    APPDATA_VERSION,
+    /** next to the VPX executable */
+    EXE_FOLDER,
+    /** {@code %APPDATA%/VPinballX} (VPX 10.8.0) */
+    APPDATA_LEGACY
+  }
+
+  public enum Severity {
+    OK, INFO, WARN
+  }
+
+  public enum FolderKind {
+    PINMAME, ALTSOUND, SERUM, VNI, PUP, DOF, TABLES
+  }
+
+  public enum SetBy {
+    /** a key in VPinballX.ini */
+    INI,
+    /** the VPinMAME folders (registry / installation) */
+    VPINMAME,
+    /** the preference folder (the folder of VPinballX.ini) */
+    PREF_PATH,
+    NONE
+  }
+
+  /**
+   * The findings of the check. The [E] ones are cheap and also reported as emulator validations.
+   */
+  public enum Code {
+    INI_NOT_CREATED(Severity.INFO, false),
+    LAUNCH_OPTION_UNRESOLVED(Severity.WARN, true),
+    INI_IGNORED(Severity.INFO, false),
+    PINMAME_PATH_MISSING(Severity.WARN, true),
+    PINMAME_PLUGIN_OFF(Severity.INFO, false),
+    PLUGIN_FOLDER_MISSING(Severity.WARN, false),
+    PUP_FOLDER_MISMATCH(Severity.WARN, true),
+    PUP_FOLDER_UNSET(Severity.WARN, true),
+    SHARED_ALTSOUND_UNUSED(Severity.WARN, false),
+    SHARED_ALTCOLOR_UNUSED(Severity.WARN, false),
+    SHARED_PUP_UNUSED(Severity.WARN, false),
+    TABLE_FOLDERS_MISMATCH(Severity.INFO, false),
+    DOF_PATH_MISSING(Severity.WARN, false);
+
+    private final Severity severity;
+    private final boolean emulatorValidation;
+
+    Code(Severity severity, boolean emulatorValidation) {
+      this.severity = severity;
+      this.emulatorValidation = emulatorValidation;
+    }
+
+    public Severity getSeverity() {
+      return severity;
+    }
+
+    /**
+     * @return true for the cheap findings that are also emulator validations (no table list needed)
+     */
+    public boolean isEmulatorValidation() {
+      return emulatorValidation;
+    }
+  }
+
+  public static class IniInfo {
+    private String path;
+    private boolean exists;
+    private IniSource source;
+    private String launchOption;
+    private List<IgnoredIni> ignoredInis = new ArrayList<>();
+
+    /** the ini VPX reads, or the one it creates on its first start */
+    public String getPath() {
+      return path;
+    }
+
+    public void setPath(String path) {
+      this.path = path;
+    }
+
+    public boolean isExists() {
+      return exists;
+    }
+
+    public void setExists(boolean exists) {
+      this.exists = exists;
+    }
+
+    public IniSource getSource() {
+      return source;
+    }
+
+    public void setSource(IniSource source) {
+      this.source = source;
+    }
+
+    /** the settings options as found in the launch line, null if there are none */
+    @Nullable
+    public String getLaunchOption() {
+      return launchOption;
+    }
+
+    public void setLaunchOption(String launchOption) {
+      this.launchOption = launchOption;
+    }
+
+    public List<IgnoredIni> getIgnoredInis() {
+      return ignoredInis;
+    }
+
+    public void setIgnoredInis(List<IgnoredIni> ignoredInis) {
+      this.ignoredInis = ignoredInis;
+    }
+  }
+
+  /** a VPinballX.ini VPX does not read */
+  public static class IgnoredIni {
+    private String path;
+    private long lastModified;
+
+    public IgnoredIni() {
+    }
+
+    public IgnoredIni(String path, long lastModified) {
+      this.path = path;
+      this.lastModified = lastModified;
+    }
+
+    public String getPath() {
+      return path;
+    }
+
+    public void setPath(String path) {
+      this.path = path;
+    }
+
+    public long getLastModified() {
+      return lastModified;
+    }
+
+    public void setLastModified(long lastModified) {
+      this.lastModified = lastModified;
+    }
+  }
+
+  /** where VPX looks for one kind of file */
+  public static class FolderCheck {
+    private FolderKind kind;
+    private boolean pluginEnabled;
+    private String folder;
+    private boolean exists;
+    private SetBy setBy = SetBy.NONE;
+    private Severity status = Severity.OK;
+    private Code code;
+    private List<String> args = new ArrayList<>();
+
+    public FolderKind getKind() {
+      return kind;
+    }
+
+    public void setKind(FolderKind kind) {
+      this.kind = kind;
+    }
+
+    public boolean isPluginEnabled() {
+      return pluginEnabled;
+    }
+
+    public void setPluginEnabled(boolean pluginEnabled) {
+      this.pluginEnabled = pluginEnabled;
+    }
+
+    /** the fallback folder, null if there is none (only the folders next to the table) */
+    @Nullable
+    public String getFolder() {
+      return folder;
+    }
+
+    public void setFolder(String folder) {
+      this.folder = folder;
+    }
+
+    public boolean isExists() {
+      return exists;
+    }
+
+    public void setExists(boolean exists) {
+      this.exists = exists;
+    }
+
+    public SetBy getSetBy() {
+      return setBy;
+    }
+
+    public void setSetBy(SetBy setBy) {
+      this.setBy = setBy;
+    }
+
+    public Severity getStatus() {
+      return status;
+    }
+
+    public void setStatus(Severity status) {
+      this.status = status;
+    }
+
+    /** the finding of this row, null if there is none */
+    @Nullable
+    public Code getCode() {
+      return code;
+    }
+
+    public void setCode(Code code) {
+      this.code = code;
+    }
+
+    public List<String> getArgs() {
+      return args;
+    }
+
+    public void setArgs(List<String> args) {
+      this.args = args;
+    }
+  }
+
+  /** tables whose files VPX will not find */
+  public static class TableFinding {
+    private Code code;
+    private List<Integer> gameIds = new ArrayList<>();
+    private List<String> gameNames = new ArrayList<>();
+
+    public Code getCode() {
+      return code;
+    }
+
+    public void setCode(Code code) {
+      this.code = code;
+    }
+
+    public List<Integer> getGameIds() {
+      return gameIds;
+    }
+
+    public void setGameIds(List<Integer> gameIds) {
+      this.gameIds = gameIds;
+    }
+
+    public List<String> getGameNames() {
+      return gameNames;
+    }
+
+    public void setGameNames(List<String> gameNames) {
+      this.gameNames = gameNames;
+    }
+  }
+
+  public static class Tables {
+    private int perTable;
+    private int shared;
+    private List<TableFinding> findings = new ArrayList<>();
+
+    /** tables with a pinmame folder next to them */
+    public int getPerTable() {
+      return perTable;
+    }
+
+    public void setPerTable(int perTable) {
+      this.perTable = perTable;
+    }
+
+    public int getShared() {
+      return shared;
+    }
+
+    public void setShared(int shared) {
+      this.shared = shared;
+    }
+
+    public List<TableFinding> getFindings() {
+      return findings;
+    }
+
+    public void setFindings(List<TableFinding> findings) {
+      this.findings = findings;
+    }
+  }
+
+  public static class Finding {
+    private Code code;
+    private Severity severity;
+    private List<String> args = new ArrayList<>();
+
+    public Finding() {
+    }
+
+    public Finding(Code code, List<String> args) {
+      this.code = code;
+      this.severity = code.getSeverity();
+      this.args = new ArrayList<>(args);
+    }
+
+    public Code getCode() {
+      return code;
+    }
+
+    public void setCode(Code code) {
+      this.code = code;
+    }
+
+    public Severity getSeverity() {
+      return severity;
+    }
+
+    public void setSeverity(Severity severity) {
+      this.severity = severity;
+    }
+
+    public List<String> getArgs() {
+      return args;
+    }
+
+    public void setArgs(List<String> args) {
+      this.args = args;
+    }
+  }
+
+  private int emulatorId;
+  private String vpxVersion;
+  private boolean pluginsSupported;
+  private boolean defaultsEnabled;
+  private IniInfo ini = new IniInfo();
+  private List<FolderCheck> folders = new ArrayList<>();
+  private Tables tables;
+  private List<Finding> findings = new ArrayList<>();
+
+  public int getEmulatorId() {
+    return emulatorId;
+  }
+
+  public void setEmulatorId(int emulatorId) {
+    this.emulatorId = emulatorId;
+  }
+
+  @Nullable
+  public String getVpxVersion() {
+    return vpxVersion;
+  }
+
+  public void setVpxVersion(String vpxVersion) {
+    this.vpxVersion = vpxVersion;
+  }
+
+  /** VPX 10.8.1 or newer */
+  public boolean isPluginsSupported() {
+    return pluginsSupported;
+  }
+
+  public void setPluginsSupported(boolean pluginsSupported) {
+    this.pluginsSupported = pluginsSupported;
+  }
+
+  /** VPX 10.9 or newer: the core plugins are enabled unless {@code Enable = 0} */
+  public boolean isDefaultsEnabled() {
+    return defaultsEnabled;
+  }
+
+  public void setDefaultsEnabled(boolean defaultsEnabled) {
+    this.defaultsEnabled = defaultsEnabled;
+  }
+
+  public IniInfo getIni() {
+    return ini;
+  }
+
+  public void setIni(IniInfo ini) {
+    this.ini = ini;
+  }
+
+  public List<FolderCheck> getFolders() {
+    return folders;
+  }
+
+  public void setFolders(List<FolderCheck> folders) {
+    this.folders = folders;
+  }
+
+  /** null if the tables have not been checked */
+  @Nullable
+  public Tables getTables() {
+    return tables;
+  }
+
+  public void setTables(Tables tables) {
+    this.tables = tables;
+  }
+
+  public List<Finding> getFindings() {
+    return findings;
+  }
+
+  public void setFindings(List<Finding> findings) {
+    this.findings = findings;
+  }
+
+  @JsonIgnore
+  public long getWarningCount() {
+    return findings.stream().filter(f -> f.getSeverity() == Severity.WARN).count();
+  }
+}

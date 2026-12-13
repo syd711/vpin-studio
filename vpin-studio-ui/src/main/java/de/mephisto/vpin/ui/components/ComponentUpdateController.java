@@ -138,6 +138,25 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   private VBox hintBox;
 
   @FXML
+  private HBox rightHeader;
+
+  @FXML
+  private Label logTitle;
+
+  @FXML
+  private HBox logTools;
+
+  @FXML
+  private VBox logBody;
+
+  @FXML
+  private VBox rightPanel;
+
+  /** the view switch, only set if a tab added a second view */
+  @Nullable
+  private ToggleButton logViewPill;
+
+  @FXML
   private Label logMetaLabel;
 
   @FXML
@@ -486,6 +505,65 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     showLog(null, LogType.COMPARISON, null);
   }
 
+  //------------------------------------------- second view --------------------------------------------------------
+
+  /**
+   * Adds a second view to the right panel: the panel header gets a "Log" | title switch, the view and its header
+   * tools replace the log while it is selected. The log is shown again when an action writes a new log.
+   *
+   * @param tools header nodes of the view (right-aligned), shown only with the view
+   * @return the switch of the view, selected while the view is shown
+   */
+  public ToggleButton addSecondaryView(String title, Node view, Node... tools) {
+    ToggleGroup group = new ToggleGroup();
+    logViewPill = createViewPill(group, Messages.get("components.component_update_panel.log"));
+    ToggleButton viewPill = createViewPill(group, title);
+    logViewPill.setSelected(true);
+    // one view is always selected
+    group.selectedToggleProperty().addListener((obs, o, n) -> {
+      if (n == null && o != null) {
+        o.setSelected(true);
+      }
+    });
+
+    HBox viewSwitch = new HBox(6, logViewPill, viewPill);
+    viewSwitch.setAlignment(Pos.CENTER_LEFT);
+    viewSwitch.setMinWidth(Region.USE_PREF_SIZE);
+    int titleIndex = rightHeader.getChildren().indexOf(logTitle);
+    rightHeader.getChildren().set(titleIndex, viewSwitch);
+
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    HBox viewTools = new HBox(10);
+    viewTools.setAlignment(Pos.CENTER_LEFT);
+    viewTools.getChildren().add(spacer);
+    viewTools.getChildren().addAll(tools);
+    HBox.setHgrow(viewTools, Priority.ALWAYS);
+    rightHeader.getChildren().add(viewTools);
+
+    VBox.setVgrow(view, Priority.ALWAYS);
+    rightPanel.getChildren().add(view);
+
+    for (Node node : List.of(viewTools, view)) {
+      node.managedProperty().bind(node.visibleProperty());
+      node.visibleProperty().bind(viewPill.selectedProperty());
+    }
+    for (Node node : List.of(logTools, logBody)) {
+      node.managedProperty().bind(node.visibleProperty());
+      node.visibleProperty().bind(logViewPill.selectedProperty());
+    }
+    return viewPill;
+  }
+
+  private static ToggleButton createViewPill(ToggleGroup group, String text) {
+    ToggleButton pill = new ToggleButton(text);
+    pill.getStyleClass().add("sm-filter-pill");
+    pill.setMnemonicParsing(false);
+    pill.setMinWidth(Region.USE_PREF_SIZE);
+    pill.setToggleGroup(group);
+    return pill;
+  }
+
   //------------------------------------------- log ------------------------------------------------------------------
 
   private void showError(LogType type, String message) {
@@ -507,6 +585,10 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
     copyBtn.setDisable(log == null);
     clearBtn.setDisable(log == null);
+
+    if (log != null && logViewPill != null) {
+      logViewPill.setSelected(true);
+    }
 
     if (log == null) {
       logMetaLabel.setText("");

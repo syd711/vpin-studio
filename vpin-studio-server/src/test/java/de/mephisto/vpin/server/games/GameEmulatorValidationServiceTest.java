@@ -4,10 +4,14 @@ import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.validation.GameEmulatorValidationCode;
 import de.mephisto.vpin.restclient.validation.ValidationState;
+import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.server.vpx.VpxSettingsCheckService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -16,6 +20,7 @@ import java.io.File;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -24,6 +29,9 @@ public class GameEmulatorValidationServiceTest {
 
   @InjectMocks
   private GameEmulatorValidationService service;
+
+  @Mock
+  private VpxSettingsCheckService vpxSettingsCheckService;
 
   private GameEmulator emulator;
   private File existingFolder;
@@ -215,5 +223,29 @@ public class GameEmulatorValidationServiceTest {
     List<ValidationState> result = service.validate(FrontendType.Popper, emulator, false);
 
     assertTrue(result.isEmpty());
+  }
+
+  // ---- VPinballX.ini check ----
+
+  @Test
+  void validate_addsVpxSettingsFindings_whenVpxEmulator() {
+    assumeTrue(OSUtil.isWindows());
+    when(emulator.isVpxEmulator()).thenReturn(true);
+    when(emulator.getType()).thenReturn(EmulatorType.VisualPinball);
+    when(emulator.getInstallationDirectory()).thenReturn("C:/VPX");
+    when(existingFolder.isDirectory()).thenReturn(true);
+    when(emulator.getInstallationFolder()).thenReturn(existingFolder);
+    stubGameExt("vpx");
+    when(vpxSettingsCheckService.getEmulatorFindings(emulator)).thenReturn(List.of(
+        new VpxSettingsCheck.Finding(VpxSettingsCheck.Code.PINMAME_PATH_MISSING, List.of("C:/PinMAME")),
+        new VpxSettingsCheck.Finding(VpxSettingsCheck.Code.PUP_FOLDER_UNSET, List.of("C:/PinUPSystem"))));
+
+    List<ValidationState> result = service.validate(FrontendType.Popper, emulator, false);
+
+    assertEquals(List.of(GameEmulatorValidationCode.CODE_VPX_PINMAME_PATH_MISSING, GameEmulatorValidationCode.CODE_VPX_PUP_FOLDER_UNSET),
+        result.stream().map(ValidationState::getCode).toList());
+    assertEquals(List.of("C:/PinMAME"), result.get(0).getOptions());
+
+    assertEquals(1, service.validate(FrontendType.Popper, emulator, true).size());
   }
 }

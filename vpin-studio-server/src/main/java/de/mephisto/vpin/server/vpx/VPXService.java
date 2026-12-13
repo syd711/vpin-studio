@@ -6,7 +6,6 @@ import de.mephisto.vpin.commons.utils.FileVersion;
 import de.mephisto.vpin.commons.utils.VPXKeyManager;
 import de.mephisto.vpin.commons.utils.WinRegistry;
 import de.mephisto.vpin.restclient.util.OSUtil;
-import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
@@ -46,6 +45,9 @@ public class VPXService implements InitializingBean {
   @Autowired
   private VPXCommandLineService vpxCommandLineService;
 
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
+
   /**
    * The cached information in vPïnballX.ini file
    */
@@ -74,16 +76,19 @@ public class VPXService implements InitializingBean {
   }
 
   /**
-   * @return the VPinballX.ini the given VPX emulator uses (it depends on its version and folder), the default ini if
-   * the emulator has none (yet) or on other platforms than Windows
+   * @return the VPinballX.ini the given VPX emulator uses (it depends on its version, folder and the -PrefPath / -Ini
+   * option of its launch line), the default ini if the emulator has none (yet) or on other platforms than Windows
    */
   public File getVPXFile(@Nullable GameEmulator emulator) {
     if (emulator != null && emulator.isVpxEmulator() && OSUtil.isWindows()) {
-      String appData = System.getenv("APPDATA");
-      File appDataFolder = appData != null ? new File(appData) : new File(System.getProperty("user.home"), "AppData/Roaming");
-      File ini = VpxIni.find(appDataFolder, emulator.getInstallationFolder(), emulator.getEmulatorVersion());
+      File ini = vpxSettingsService.findIniFile(emulator);
       if (ini != null) {
         return ini;
+      }
+      // not created yet: VPX creates it in the location its launch line sets
+      File launchLineIni = vpxSettingsService.getLaunchLineIniFile(emulator);
+      if (launchLineIni != null) {
+        return launchLineIni;
       }
     }
     return getVPXFile();

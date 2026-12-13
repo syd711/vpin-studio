@@ -7,4 +7,12 @@ public interface GameEmulatorValidationCode {
   int CODE_INVALID_ROMS_FOLDER = 4;
   int CODE_INVALID_MEDIA_FOLDER = 5;
   int CODE_NO_GAMES_FOUND = 6;
+  /** VPinballX.ini check (VpxSettingsCheck), option: the unresolved value */
+  int CODE_VPX_LAUNCH_OPTION_UNRESOLVED = 7;
+  /** option: the PinMAMEPath */
+  int CODE_VPX_PINMAME_PATH_MISSING = 8;
+  /** options: the PUPFolder, the PinUP installation folder */
+  int CODE_VPX_PUP_FOLDER_MISMATCH = 9;
+  /** option: the PinUP installation folder */
+  int CODE_VPX_PUP_FOLDER_UNSET = 10;
 }

@@ -41,6 +41,9 @@ public class FolderLookupService {
   @Autowired
   private VPinMameService vPinMameService;
 
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
+
 
   /*
   public Stream<File> getAltSoundFolders(List<GameEmulator> emulators) {
@@ -75,7 +78,8 @@ public class FolderLookupService {
   public File getAltSoundFolder(@NonNull Game game, String subfolder) {
     GameEmulator emulator = game.getEmulator();
     if (!isPerTableFileStructure(game)) {
-      File folder = new File(emulator.getMameFolder(), "altsound");
+      File pluginFolder = getPluginFolders(emulator).altSoundFolder();
+      File folder = pluginFolder != null ? pluginFolder : new File(emulator.getMameFolder(), "altsound");
       return new File(folder, subfolder);
     }
 
@@ -94,7 +98,8 @@ public class FolderLookupService {
   @NonNull
   public File getSerumFolder(@NonNull Game game, String subfolder) {
     if (!isPerTableFileStructure(game)) {
-      return getLegacyAltColorFolder(game.getEmulator(), subfolder);
+      File serumPath = getPluginFolders(game.getEmulator()).serumPath();
+      return serumPath != null ? new File(serumPath, subfolder) : getLegacyAltColorFolder(game.getEmulator(), subfolder);
     }
     return new File(game.getGameFolder(), "serum/" + subfolder);
   }
@@ -105,7 +110,8 @@ public class FolderLookupService {
   @NonNull
   public File getVniFolder(@NonNull Game game, String subfolder) {
     if (!isPerTableFileStructure(game)) {
-      return getLegacyAltColorFolder(game.getEmulator(), subfolder);
+      File vniPath = getPluginFolders(game.getEmulator()).vniPath();
+      return vniPath != null ? new File(vniPath, subfolder) : getLegacyAltColorFolder(game.getEmulator(), subfolder);
     }
     return new File(game.getGameFolder(), "vni/" + subfolder);
   }
@@ -127,7 +133,8 @@ public class FolderLookupService {
 
     GameEmulator emulator = game.getEmulator();
     if (emulator != null && isPreferLegacyFileStructure(emulator) && getConfiguredMameFolder(emulator) != null) {
-      return List.of(serum, vni, getLegacyAltColorFolder(emulator, subfolder));
+      // distinct: with only one of SerumPath / VniPath set in VPinballX.ini, the other one is the shared folder
+      return java.util.stream.Stream.of(serum, vni, getLegacyAltColorFolder(emulator, subfolder)).distinct().toList();
     }
     return List.of(serum, vni);
   }
@@ -153,7 +160,10 @@ public class FolderLookupService {
   public File getNvRamFolder(@NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
     if (!isPerTableFileStructure(game)) {
-      File folder = vPinMameService.getNvRamFolder();
+      File folder = getPluginPinMameFolder(emulator, "nvram");
+      if (folder == null) {
+        folder = vPinMameService.getNvRamFolder();
+      }
       if (folder == null) {
         folder = new File(emulator.getMameFolder(), "nvram");
       }
@@ -168,6 +178,10 @@ public class FolderLookupService {
    */
   @Nullable
   private File getLegacyNvRamFolder(@NonNull GameEmulator emulator) {
+    File pluginFolder = getPluginPinMameFolder(emulator, "nvram");
+    if (pluginFolder != null) {
+      return pluginFolder;
+    }
     File folder = vPinMameService.getNvRamFolder();
     if (folder == null && !StringUtils.isEmpty(emulator.getMameDirectory())) {
       folder = new File(emulator.getMameFolder(), "nvram");
@@ -179,7 +193,10 @@ public class FolderLookupService {
   public File getRomFolder(@NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
     if (!isPerTableFileStructure(game)) {
-      File folder = vPinMameService.getRomsFolder();
+      File folder = getPluginPinMameFolder(emulator, "roms");
+      if (folder == null) {
+        folder = vPinMameService.getRomsFolder();
+      }
       if (folder == null) {
         folder = new File(emulator.getMameFolder(), "roms");
       }
@@ -200,7 +217,10 @@ public class FolderLookupService {
   public File getCfgFolder(@NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
     if (!isPerTableFileStructure(game)) {
-      File folder = vPinMameService.getCfgFolder();
+      File folder = getPluginPinMameFolder(emulator, "cfg");
+      if (folder == null) {
+        folder = vPinMameService.getCfgFolder();
+      }
       if (folder == null) {
         folder = new File(emulator.getMameFolder(), "cfg");
       }
@@ -667,6 +687,27 @@ public class FolderLookupService {
     return folder != null && folder.isDirectory() ? folder : null;
   }
 
+  /**
+   * The folders set in the VPinballX.ini of the emulator for its plugins, see {@link VpxPluginFolders}.
+   */
+  @NonNull
+  private VpxPluginFolders getPluginFolders(@Nullable GameEmulator emulator) {
+    VpxPluginFolders folders = vpxSettingsService != null ? vpxSettingsService.getPluginFolders(emulator) : null;
+    return folders != null ? folders : VpxPluginFolders.NONE;
+  }
+
+  /**
+   * A subfolder (roms, nvram, cfg) of the PinMAME folder set in the VPinballX.ini ({@code [Plugin.PinMAME] PinMAMEPath}).
+   * The PinMAME plugin uses it instead of the VPinMAME folders for the tables without pinmame/roms next to them.
+   *
+   * @return null if no PinMAME folder is set
+   */
+  @Nullable
+  private File getPluginPinMameFolder(@NonNull GameEmulator emulator, @NonNull String subfolder) {
+    File pinMamePath = getPluginFolders(emulator).pinMamePath();
+    return pinMamePath != null ? new File(pinMamePath, subfolder) : null;
+  }
+
   private static boolean containsFiles(@NonNull File folder) {
     String[] names = folder.list();
     return names != null && names.length > 0;
@@ -681,6 +722,10 @@ public class FolderLookupService {
    */
   @Nullable
   private File getLegacyRomFolder(@NonNull GameEmulator emulator) {
+    File pluginFolder = getPluginPinMameFolder(emulator, "roms");
+    if (pluginFolder != null) {
+      return pluginFolder;
+    }
     File folder = vPinMameService.getRomsFolder();
     if (folder == null && !StringUtils.isEmpty(emulator.getMameDirectory())) {
       folder = new File(emulator.getMameFolder(), "roms");
