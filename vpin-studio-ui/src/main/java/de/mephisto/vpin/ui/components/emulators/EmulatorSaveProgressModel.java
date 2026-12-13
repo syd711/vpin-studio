@@ -21,10 +21,15 @@ public class EmulatorSaveProgressModel extends ProgressModel<GameEmulatorReprese
   private final EmulatorsController emulatorsController;
   private final Iterator<GameEmulatorRepresentation> iterator;
 
-  public EmulatorSaveProgressModel(GameEmulatorRepresentation emulator, EmulatorsController emulatorsController) {
+  /** the games folder was changed: offer the import of the tables found in the new folder */
+  private final boolean gamesFolderChanged;
+  private GameEmulatorRepresentation saved;
+
+  public EmulatorSaveProgressModel(GameEmulatorRepresentation emulator, EmulatorsController emulatorsController, boolean gamesFolderChanged) {
     super(Messages.get("dialog.saving", emulator.getName()));
     this.emulators = Arrays.asList(emulator);
     this.emulatorsController = emulatorsController;
+    this.gamesFolderChanged = gamesFolderChanged;
     this.iterator = emulators.iterator();
   }
 
@@ -58,13 +63,16 @@ public class EmulatorSaveProgressModel extends ProgressModel<GameEmulatorReprese
     super.finalizeModel(progressResultModel);
     Platform.runLater(() -> {
       emulatorsController.onReload();
+      if (gamesFolderChanged && saved != null) {
+        emulatorsController.openTableImportIfTablesFound(saved);
+      }
     });
   }
 
   @Override
   public void processNext(ProgressResultModel progressResultModel, GameEmulatorRepresentation next) {
     try {
-      client.getEmulatorService().saveGameEmulator(next);
+      saved = client.getEmulatorService().saveGameEmulator(next);
       client.getGameService().clearCache(next.getId());
     } catch (Exception e) {
       LOG.error("Failed to save emulator: " + e.getMessage(), e);

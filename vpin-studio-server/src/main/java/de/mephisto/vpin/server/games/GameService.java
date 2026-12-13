@@ -414,6 +414,9 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
 
     GameList list = new GameList();
     File gamesFolder = emulator.getGamesFolder();
+    if (gamesFolder == null || !gamesFolder.isDirectory()) {
+      return list;
+    }
 
     List<File> files = new ArrayList<>();
     if (emulator.isVpxEmulator()) {

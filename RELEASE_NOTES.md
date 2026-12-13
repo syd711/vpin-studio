@@ -7,7 +7,10 @@
 - **Connection Manager**: Faster refresh, each cabinet is listed once and **This PC** is always shown when its server runs.
 - **Wake-on-LAN**: A woken cabinet is shown as online as soon as it has started.
 - **Cabinet Switch**: The settings menu offers **This PC** to switch back from a remote cabinet.
+- **New Emulator Table Import**: When a VPX or Future Pinball emulator is created, or its games folder is changed, and
+  the folder contains tables that are not imported yet, the **Table Importer** opens right away.
 - **Fixes**:
+  - Table importer: Future Pinball emulators were missing in the emulator selection.
   - Connection manager: the delete button could show up on the wrong connection.
   - Connection manager: connecting to an offline cabinet did nothing.
   - Server installation: waited forever if the server did not start.

@@ -19,7 +19,9 @@ import de.mephisto.vpin.ui.StudioFXController;
 import de.mephisto.vpin.ui.components.emulators.dialogs.EmulatorDialogs;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
+import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.validation.GameEmulatorValidationTexts;
+import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FolderChooserDialog;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
 import de.mephisto.vpin.ui.util.ProgressDialog;
@@ -302,6 +304,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     FrontendType frontendType = client.getFrontendService().getFrontendType();
 
     GameEmulatorRepresentation emu = emulator.get();
+    boolean gamesFolderChanged = !StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(emu.getGamesDirectory()), StringUtils.trimToEmpty(gamesFolderField.getText()));
     emu.setEnabled(enabledCheckbox.isSelected());
     emu.setSafeName(safeNameField.getText());
     emu.setName(nameField.getText());
@@ -338,7 +341,34 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     }
 
     pendingSelection = emu;
-    ProgressDialog.createProgressDialog(new EmulatorSaveProgressModel(emu, this));
+    ProgressDialog.createProgressDialog(new EmulatorSaveProgressModel(emu, this, gamesFolderChanged));
+  }
+
+  /**
+   * Opens the table import dialog for a created VPX or FP emulator, or one whose games folder was changed,
+   * if its games folder contains tables that are not imported yet.
+   */
+  public void openTableImportIfTablesFound(GameEmulatorRepresentation emu) {
+    if (!emu.isVpxEmulator() && !emu.isFpEmulator()) {
+      return;
+    }
+    if (client.getFrontendService().getFrontendType().equals(FrontendType.Standalone)) {
+      return;
+    }
+
+    JFXFuture
+        .supplyAsync(() -> client.getFrontendService().getImportableTables(emu.getId()))
+        .thenAcceptLater(importableTables -> {
+          if (importableTables == null || importableTables.getItems().isEmpty()) {
+            return;
+          }
+          if (client.getFrontendService().isFrontendRunning() && !Dialogs.openFrontendRunningWarning(Studio.stage)) {
+            return;
+          }
+          GameEmulatorRepresentation reloaded = client.getEmulatorService().getGameEmulator(emu.getId());
+          TableDialogs.openTableImportDialog(reloaded != null ? reloaded : emu);
+        })
+        .onErrorLater(e -> LOG.warn("Failed to read the importable tables of emulator \"{}\": {}", emu.getName(), e.getMessage()));
   }
 
   @FXML

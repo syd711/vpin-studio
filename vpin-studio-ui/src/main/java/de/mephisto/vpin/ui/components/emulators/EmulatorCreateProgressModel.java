@@ -21,6 +21,9 @@ public class EmulatorCreateProgressModel extends ProgressModel<GameEmulatorRepre
   private final EmulatorsController emulatorsController;
   private final Iterator<GameEmulatorRepresentation> iterator;
 
+  /** the created emulator as returned by the server, with its id */
+  private GameEmulatorRepresentation saved;
+
   public EmulatorCreateProgressModel(GameEmulatorRepresentation emulator, EmulatorsController emulatorsController) {
     super(Messages.get("dialog.creating_quoted", emulator.getName()));
     this.emulators = List.of(emulator);
@@ -62,17 +65,20 @@ public class EmulatorCreateProgressModel extends ProgressModel<GameEmulatorRepre
     Platform.runLater(() -> {
       emulatorsController.onReload();
       emulatorsController.select(emulators.getFirst());
+      if (saved != null) {
+        emulatorsController.openTableImportIfTablesFound(saved);
+      }
     });
   }
 
   @Override
   public void processNext(ProgressResultModel progressResultModel, GameEmulatorRepresentation next) {
     try {
-      client.getEmulatorService().saveGameEmulator(next);
-      client.getGameService().clearCache(next.getId());
+      saved = client.getEmulatorService().saveGameEmulator(next);
+      client.getGameService().clearCache(saved != null ? saved.getId() : next.getId());
     }
     catch (Exception e) {
-      LOG.error("Failed to delete emulator: " + e.getMessage(), e);
+      LOG.error("Failed to create emulator: " + e.getMessage(), e);
     }
   }
 
