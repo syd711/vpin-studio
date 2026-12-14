@@ -55,11 +55,20 @@ public class PropertiesStore {
     return new ArrayList<>(this.properties.values());
   }
 
+  /**
+   * Replaces the in-memory values with the current content of the file, so that changes written by
+   * other instances (or by hand) are not overwritten by the next save.
+   */
   public void reload() {
-    try {
-      FileInputStream fileInputStream = new FileInputStream(propertiesFile);
+    if (propertiesFile == null) {
+      return;
+    }
+    properties.clear();
+    if (!propertiesFile.exists()) {
+      return;
+    }
+    try (FileInputStream fileInputStream = new FileInputStream(propertiesFile)) {
       properties.load(fileInputStream);
-      fileInputStream.close();
     } catch (IOException e) {
       LOG.error("Failed to reload " + propertiesFile.getAbsolutePath() + ": " + e.getMessage(), e);
     }

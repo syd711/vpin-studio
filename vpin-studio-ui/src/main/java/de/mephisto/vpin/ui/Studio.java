@@ -206,52 +206,59 @@ public class Studio extends Application {
           splashController.setStatus(Messages.get("studio.splash.connecting_to_last_server"));
         }
 
-        //replace the OverlayFX client with the Studio one
-        Studio.client = new VPinStudioClient("localhost");
-        if (splashController != null) {
-          splashController.setStatus(Messages.get("studio.splash.checking_localhost"));
-        }
-        Studio.Features = client.getSystemService().getFeatures();
-        Studio.ServerOS = resolveServerOS(client);
-        ServerFX.client = Studio.client;
-
-        String version = client.getSystemService().getVersion();
-        if (!StringUtils.isEmpty(version)) {
-          Platform.runLater(() -> loadStudio(stage, Studio.client));
-        }
-        else {
+        // The macOS client never has a server on the same machine: the stored connections are checked first there,
+        // localhost (a development server) last.
+        boolean localhostFirst = !OSUtil.isMac();
+        if (localhostFirst) {
           if (splashController != null) {
-            splashController.setStatus(Messages.get("studio.splash.checking_connections"));
+            splashController.setStatus(Messages.get("studio.splash.checking_localhost"));
           }
-
-          ConnectionProperties connectionProperties = new ConnectionProperties();
-          List<ConnectionEntry> connections = connectionProperties.getConnections();
-          if (!connections.isEmpty()) {
-            for (ConnectionEntry connection : connections) {
-              if (splashController != null) {
-                splashController.setStatus(Messages.get("studio.splash.checking_connection", connection.getName()));
-              }
-              Studio.client = new VPinStudioClient(connection.getIp());
-              version = client.getSystemService().getVersion();
-              if (!StringUtils.isEmpty(version)) {
-                //moved this inside because we are using the version to check connection. It was slowing this process down
-                Studio.Features = client.getSystemService().getFeatures();
-                Studio.ServerOS = resolveServerOS(client);
-                final VPinStudioClient foundClient = Studio.client;
-                Platform.runLater(() -> loadStudio(stage, foundClient));
-                return;
-              }
-
-            }
+          if (tryConnect(stage, "localhost")) {
+            return;
           }
-          Platform.runLater(() -> loadLauncher(stage));
         }
+
+        if (splashController != null) {
+          splashController.setStatus(Messages.get("studio.splash.checking_connections"));
+        }
+        for (ConnectionEntry connection : new ConnectionProperties().getConnections()) {
+          if (splashController != null) {
+            splashController.setStatus(Messages.get("studio.splash.checking_connection", connection.getName()));
+          }
+          if (tryConnect(stage, connection.getIp())) {
+            return;
+          }
+        }
+
+        if (!localhostFirst && tryConnect(stage, "localhost")) {
+          return;
+        }
+
+        //replace the OverlayFX client with the Studio one, the launcher uses it until a connection is chosen
+        Studio.client = new VPinStudioClient("localhost");
+        ServerFX.client = Studio.client;
+        Platform.runLater(() -> loadLauncher(stage));
       }
       catch (Exception e) {
         LOG.error("Failed to initialize server connection: " + e.getMessage(), e);
         Platform.runLater(() -> loadLauncher(stage));
       }
     }, "Studio Connection Initializer").start();
+  }
+
+  /**
+   * Loads the Studio for the given host if a server answers there. The version is checked first, so that
+   * unreachable hosts only cost one request and no error logs.
+   */
+  private static boolean tryConnect(Stage stage, String host) {
+    VPinStudioClient candidate = new VPinStudioClient(host);
+    String version = candidate.getSystemService().getVersion();
+    if (StringUtils.isEmpty(version)) {
+      return false;
+    }
+    // loadStudio sets the client, features and server OS
+    Platform.runLater(() -> loadStudio(stage, candidate));
+    return true;
   }
 
   private static OperatingSystem resolveServerOS(VPinStudioClient c) {
@@ -402,7 +409,12 @@ public class Studio extends Application {
             final String host = client.getHost();
             new Thread(() -> {
               try {
-                new ConnectionProperties().updateMacAddress(host, MacAddressDetector.detect(host));
+                // servers since 6.0.5 report the MAC of the adapter we reached them on, ARP is the fallback
+                // (it does not work on macOS for all setups and not across subnets)
+                SystemId systemId = client.getSystemService().getSystemId();
+                String macAddress = systemId != null && !StringUtils.isEmpty(systemId.getMacAddress())
+                    ? systemId.getMacAddress() : MacAddressDetector.detect(host);
+                new ConnectionProperties().updateMacAddress(host, macAddress);
               }
               catch (Exception e) {
                 LOG.error("Failed to update MAC address for {}: {}", host, e.getMessage(), e);

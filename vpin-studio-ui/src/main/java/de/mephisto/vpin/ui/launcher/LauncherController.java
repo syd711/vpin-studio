@@ -816,8 +816,8 @@ public class LauncherController implements Initializable {
     connection.setHost(host);
     connection.setIdentity(identity);
     if (!HostIdentity.LOCAL.equals(identity)) {
-      // The host has just been contacted, so the ARP cache knows it
-      connection.setMacAddress(MacAddressDetector.detect(host));
+      // Reported by servers since 6.0.5, otherwise the ARP cache knows the host as it has just been contacted
+      connection.setMacAddress(!StringUtils.isEmpty(id.getMacAddress()) ? id.getMacAddress() : MacAddressDetector.detect(host));
     }
 
     InputStream av = client.getAssetService().getAvatar(false);

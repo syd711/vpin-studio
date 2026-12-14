@@ -1,3 +1,15 @@
+## Release Notes 6.0.5
+
+- **Wake-on-LAN**: The server reports the MAC address of its network adapter, so the Studio stores it for
+  Wake-on-LAN on macOS and across subnets too, where the ARP lookup finds nothing.
+- **macOS Startup**: The saved connections are checked before localhost, as no server runs on a Mac.
+- **Fixes**:
+  - Connection manager: the stored MAC address of a cabinet was removed from `connection.properties` again.
+  - macOS update: the update stopped after closing the app and the Studio was not restarted.
+
+---
+
+
 ## Release Notes 6.0.4
 
 - **VPX 10.8.1/10.9 Table Files**: The `.info` file and the Nixie/ScoreView layouts (`.nix`, `.scv`) of a table are

@@ -13,6 +13,7 @@ import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 
@@ -45,31 +46,28 @@ public class MacOSUpdater {
     }
   }
 
+  /**
+   * Starts the update script detached from the app: in its own process group (job control via "set -m"),
+   * with nohup and without pipes to this JVM. A direct child shares the app's process group and is killed
+   * together with the app when the script quits it with "killall VPin-Studio", so the update stopped after
+   * "Closing App...".
+   */
   public static void launchUpdateScript() throws Exception {
-    LOG.info("Launching update script:" + UPDATE_CLIENT_SCRIPT_NAME);
-
-    ProcessBuilder processBuilder = new ProcessBuilder(System.getProperty("MAC_WRITE_PATH") + UPDATE_CLIENT_SCRIPT_NAME);
     String basePath = System.getProperty("MAC_WRITE_PATH");
-    LOG.info("Using macOS base path: {}", basePath);
+    String script = basePath + UPDATE_CLIENT_SCRIPT_NAME;
+    LOG.info("Launching update script {} (base path {})", script, basePath);
+
+    // with "sh -c cmd arg0" the script path is $0
+    ProcessBuilder processBuilder = new ProcessBuilder("/bin/sh", "-c",
+        "set -m; nohup \"$0\" </dev/null >/dev/null 2>&1 &", script);
     processBuilder.directory(new File(basePath));
+    processBuilder.redirectErrorStream(true);
+    processBuilder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
 
     Process process = processBuilder.start();
-    LOG.info("Starting upgrade process...");
-
-    boolean isRunning = false;
-    long startTime = System.currentTimeMillis();
-    long maxWaitTime = 5000;
-
-    while (System.currentTimeMillis() - startTime < maxWaitTime) {
-      if (process.isAlive()) {
-        isRunning = true;
-        break;
-      }
-      Thread.sleep(100);
-    }
-
-    if (isRunning) {
-      LOG.info("Upgrade process is running.");
+    // the launching shell returns at once, the update script keeps running in the background
+    if (process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0) {
+      LOG.info("Upgrade process started.");
     }
     else {
       LOG.warn("Upgrade process did not start successfully within the time limit.");

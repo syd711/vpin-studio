@@ -11,6 +11,7 @@ import de.mephisto.vpin.commons.utils.runtime.RuntimeUpdater;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.system.*;
+import de.mephisto.vpin.restclient.util.NetworkUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.restclient.util.ZipUtil;
 import de.mephisto.vpin.server.VPinStudioServer;
@@ -222,7 +223,7 @@ public class SystemResource {
   }
 
   @GetMapping("")
-  public SystemId system() {
+  public SystemId system(HttpServletRequest request) {
     SystemId id = new SystemId();
     String name = (String) preferencesService.getPreferenceValue(PreferenceNames.SYSTEM_NAME);
     if (StringUtils.isEmpty(name)) {
@@ -232,6 +233,8 @@ public class SystemResource {
 
     id.setVersion(systemService.getVersion());
     id.setOperatingSystem(systemService.getOperatingSystem());
+    // the adapter the client reached us on, so that the client can wake this machine up (WOL)
+    id.setMacAddress(NetworkUtil.getMacAddress(request.getLocalAddr()));
     return id;
   }
 

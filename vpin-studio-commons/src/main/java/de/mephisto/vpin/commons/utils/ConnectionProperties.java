@@ -13,29 +13,38 @@ import java.util.Properties;
 public class ConnectionProperties {
   private static final Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+  /**
+   * Every caller creates its own instance (startup, launcher, toolbar, MAC detection thread), so all of them
+   * share this lock and re-read the file before each access: an instance with an outdated copy must never
+   * write it back, this removed MAC addresses stored in the meantime.
+   */
+  private static final Object LOCK = new Object();
+
   private final PropertiesStore store;
   public static final String ID_PREFIX = "connection";
 
-  // Constructor
   public ConnectionProperties() {
-    if (!OSUtil.isMac()) {
-      File propertiesFile = new File("config/connection.properties");
-      propertiesFile.getParentFile().mkdirs();
-      store = PropertiesStore.create(propertiesFile);
-    }
-    else {
-      LOG.info("Setting Mac Path for Connection.Properties");
-      File propertiesFile = new File(System.getProperty("MAC_WRITE_PATH") + "config/connection.properties");
-      propertiesFile.getParentFile().mkdirs();
-      store = PropertiesStore.create(propertiesFile);
-    }
+    this(defaultFile());
+  }
 
+  ConnectionProperties(File propertiesFile) {
+    propertiesFile.getParentFile().mkdirs();
+    store = PropertiesStore.create(propertiesFile);
 
     // Detect and convert old format
-    if (containsOldFormat()) {
-      LOG.info("Old format detected in connection.properties, converting to new format...");
-      convertToNewFormat();
+    synchronized (LOCK) {
+      if (containsOldFormat()) {
+        LOG.info("Old format detected in connection.properties, converting to new format...");
+        convertToNewFormat();
+      }
     }
+  }
+
+  private static File defaultFile() {
+    if (OSUtil.isMac()) {
+      return new File(System.getProperty("MAC_WRITE_PATH") + "config/connection.properties");
+    }
+    return new File("config/connection.properties");
   }
 
   private void convertToNewFormat() {
@@ -81,35 +90,49 @@ public class ConnectionProperties {
   }
 
   // Retrieve all connections as a list of IP addresses (for now)
-  public synchronized List<ConnectionEntry> getConnections() {
+  public List<ConnectionEntry> getConnections() {
     List<ConnectionEntry> connections = new ArrayList<>();
 
-    try {
-      for (String key : store.getProperties().stringPropertyNames()) {
-        if (key.matches(ID_PREFIX + "\\d+\\.ip")) {
-          String idString = key.split("\\.")[0].replace(ID_PREFIX, "");
-          int id = Integer.parseInt(idString);
-          ConnectionEntry entry = createConnectionEntry(id);
-          connections.add(entry);
+    synchronized (LOCK) {
+      store.reload();
+      try {
+        for (String key : store.getProperties().stringPropertyNames()) {
+          if (key.matches(ID_PREFIX + "\\d+\\.ip")) {
+            String idString = key.split("\\.")[0].replace(ID_PREFIX, "");
+            int id = Integer.parseInt(idString);
+            ConnectionEntry entry = createConnectionEntry(id);
+            connections.add(entry);
+          }
         }
       }
-    }
-    catch (Exception e) {
-      LOG.error("Failed to load connection properties: {}", e.getMessage(), e);
+      catch (Exception e) {
+        LOG.error("Failed to load connection properties: {}", e.getMessage(), e);
+      }
     }
 
     return connections;
   }
 
-  public synchronized ConnectionEntry getConnection(int id) {
+  public ConnectionEntry getConnection(int id) {
     String idPrefix = ID_PREFIX + id;
 
-    if (store.getProperties().containsKey(idPrefix + ".ip")) {
-      return createConnectionEntry(id);
+    synchronized (LOCK) {
+      store.reload();
+      if (store.getProperties().containsKey(idPrefix + ".ip")) {
+        return createConnectionEntry(id);
+      }
     }
 
     LOG.warn("No connection found with ID: {}", id);
     return null;
+  }
+
+  /**
+   * Read only: PropertiesStore#getString(key, default) writes the default (and so the whole file) for empty values.
+   */
+  private String read(String key, String defaultValue) {
+    String value = store.get(key);
+    return value == null || value.isEmpty() ? defaultValue : value;
   }
 
   private ConnectionEntry createConnectionEntry(int id) {
@@ -118,9 +141,9 @@ public class ConnectionProperties {
 
     String keyPrefix = ID_PREFIX + id;
     entry.setIp(store.get(keyPrefix + ".ip"));
-    entry.setName(store.getString(keyPrefix + ".name", ""));
-    entry.setMacAddress(store.getString(keyPrefix + ".mac_address", ""));
-    String typeString = store.getString(keyPrefix + ".type", "created");
+    entry.setName(read(keyPrefix + ".name", ""));
+    entry.setMacAddress(read(keyPrefix + ".mac_address", ""));
+    String typeString = read(keyPrefix + ".type", "created");
     ConnectionEntry.ConnectionType type = ConnectionEntry.ConnectionType.valueOf(typeString.toUpperCase());
     entry.setType(type);
     String magicPacketPortString = store.getString(keyPrefix + ".magic_packet_port");
@@ -135,7 +158,14 @@ public class ConnectionProperties {
    *
    * @return the id of the connection
    */
-  public synchronized int upsertConnection(String ipAddress, String name, String macAddress, ConnectionEntry.ConnectionType type) {
+  public int upsertConnection(String ipAddress, String name, String macAddress, ConnectionEntry.ConnectionType type) {
+    synchronized (LOCK) {
+      store.reload();
+      return upsertConnectionLocked(ipAddress, name, macAddress, type);
+    }
+  }
+
+  private int upsertConnectionLocked(String ipAddress, String name, String macAddress, ConnectionEntry.ConnectionType type) {
     ConnectionEntry connectionEntry = findConnectionIdByIp(ipAddress);
 
     // Create Connection
@@ -145,8 +175,8 @@ public class ConnectionProperties {
 
       String keyPrefix = ID_PREFIX + nextId;
       store.set(keyPrefix + ".ip", ipAddress);
-      store.set(keyPrefix + ".mac_address", macAddress);
-      store.set(keyPrefix + ".name", name);
+      store.set(keyPrefix + ".mac_address", macAddress != null ? macAddress : "");
+      store.set(keyPrefix + ".name", name != null ? name : "");
       store.set(keyPrefix + ".type", type.name().toLowerCase());
       return nextId;
     }
@@ -159,11 +189,11 @@ public class ConnectionProperties {
     if (macAddress != null && !macAddress.isEmpty() && !macAddress.equals(connectionEntry.getMacAddress())) {
       store.set(keyPrefix + ".mac_address", macAddress);
     }
-    store.set(keyPrefix + ".name", name);
+    if (name != null && !name.isEmpty()) {
+      store.set(keyPrefix + ".name", name);
+    }
     store.set(keyPrefix + ".type", type.name().toLowerCase());
-
-    // Only write magic packet port on update.
-    store.set(keyPrefix + ".magic_packet_port", connectionEntry.getMagicPacketPort());
+    // the magic packet port is kept as it is
     return id;
   }
 
@@ -171,17 +201,20 @@ public class ConnectionProperties {
    * Stores the given MAC address for an existing connection if it is missing or has changed.
    * Unknown hosts and empty MAC addresses are ignored.
    */
-  public synchronized boolean updateMacAddress(String ipAddress, String macAddress) {
+  public boolean updateMacAddress(String ipAddress, String macAddress) {
     if (macAddress == null || macAddress.isEmpty()) {
       return false;
     }
-    ConnectionEntry connectionEntry = findConnectionIdByIp(ipAddress);
-    if (connectionEntry == null || macAddress.equalsIgnoreCase(connectionEntry.getMacAddress())) {
-      return false;
+    synchronized (LOCK) {
+      store.reload();
+      ConnectionEntry connectionEntry = findConnectionIdByIp(ipAddress);
+      if (connectionEntry == null || macAddress.equalsIgnoreCase(connectionEntry.getMacAddress())) {
+        return false;
+      }
+      LOG.info("Updating MAC address of connection {} ({}) to {}", connectionEntry.getId(), ipAddress, macAddress);
+      store.set(ID_PREFIX + connectionEntry.getId() + ".mac_address", macAddress);
+      return true;
     }
-    LOG.info("Updating MAC address of connection {} ({}) to {}", connectionEntry.getId(), ipAddress, macAddress);
-    store.set(ID_PREFIX + connectionEntry.getId() + ".mac_address", macAddress);
-    return true;
   }
 
   /**
@@ -189,17 +222,20 @@ public class ConnectionProperties {
    * launcher shows the current name while the connection is offline.
    * Unknown hosts and empty names are ignored.
    */
-  public synchronized boolean updateName(String ipAddress, String name) {
+  public boolean updateName(String ipAddress, String name) {
     if (name == null || name.isEmpty()) {
       return false;
     }
-    ConnectionEntry connectionEntry = findConnectionIdByIp(ipAddress);
-    if (connectionEntry == null || name.equals(connectionEntry.getName())) {
-      return false;
+    synchronized (LOCK) {
+      store.reload();
+      ConnectionEntry connectionEntry = findConnectionIdByIp(ipAddress);
+      if (connectionEntry == null || name.equals(connectionEntry.getName())) {
+        return false;
+      }
+      LOG.info("Updating name of connection {} ({}) to {}", connectionEntry.getId(), ipAddress, name);
+      store.set(ID_PREFIX + connectionEntry.getId() + ".name", name);
+      return true;
     }
-    LOG.info("Updating name of connection {} ({}) to {}", connectionEntry.getId(), ipAddress, name);
-    store.set(ID_PREFIX + connectionEntry.getId() + ".name", name);
-    return true;
   }
 
   private int getNextAvailableId() {
@@ -221,7 +257,14 @@ public class ConnectionProperties {
   }
 
   // Remove a connection by IP address
-  public synchronized void removeConnection(String ipAddress) {
+  public void removeConnection(String ipAddress) {
+    synchronized (LOCK) {
+      store.reload();
+      removeConnectionLocked(ipAddress);
+    }
+  }
+
+  private void removeConnectionLocked(String ipAddress) {
     LOG.info("Removing connection by IP address: {}", ipAddress);
 
     // Find the connection ID associated with the IP address

@@ -1,4 +1,6 @@
 #!/bin/sh
+# survive the end of the app that started this script (killall below)
+trap '' HUP INT TERM
 sleep 4
 LOG='{{MAC_WRITE_PATH}}Logs/vpin-studio-ui.log'
 APP='{{MAC_APP_PATH}}'

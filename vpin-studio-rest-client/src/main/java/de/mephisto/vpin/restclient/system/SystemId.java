@@ -4,6 +4,19 @@ public class SystemId {
   private String systemName;
   private String version;
   private OperatingSystem operatingSystem;
+  /**
+   * MAC address of the server's network adapter that answered the request, used for Wake-on-LAN.
+   * Null for local requests and older servers.
+   */
+  private String macAddress;
+
+  public String getMacAddress() {
+    return macAddress;
+  }
+
+  public void setMacAddress(String macAddress) {
+    this.macAddress = macAddress;
+  }
 
   public String getSystemName() {
     return systemName;

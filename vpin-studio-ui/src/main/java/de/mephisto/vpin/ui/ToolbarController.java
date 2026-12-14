@@ -13,6 +13,7 @@ import de.mephisto.vpin.restclient.monitor.MonitoringSettings;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.ui.dropins.DropInManager;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
@@ -500,7 +501,8 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
     String currentHost = client.getHost();
     boolean connectedLocally = client.getSystemService().isLocal();
     JFXFuture.supplyAsync(() -> {
-      boolean localServerRunning = !connectedLocally
+      // no server is installed on macOS, so "This PC" is not probed there
+      boolean localServerRunning = !connectedLocally && !OSUtil.isMac()
           && new VPinStudioClient("localhost").getSystemService().getVersion() != null;
       String currentIdentity = HostIdentity.resolve(currentHost);
 

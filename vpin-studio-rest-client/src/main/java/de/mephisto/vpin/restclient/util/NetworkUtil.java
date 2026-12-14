@@ -32,6 +32,37 @@ public class NetworkUtil {
     return null;
   }
 
+  /**
+   * @return the MAC address of the network adapter bound to the given local address, formatted as
+   * "AA:BB:CC:DD:EE:FF", or null for loopback addresses or if it cannot be determined.
+   */
+  @Nullable
+  public static String getMacAddress(@Nullable String localAddress) {
+    if (StringUtils.isEmpty(localAddress)) {
+      return null;
+    }
+    try {
+      InetAddress address = InetAddress.getByName(localAddress);
+      if (address.isLoopbackAddress() || address.isAnyLocalAddress()) {
+        return null;
+      }
+      NetworkInterface ni = NetworkInterface.getByInetAddress(address);
+      byte[] hardwareAddress = ni != null ? ni.getHardwareAddress() : null;
+      if (hardwareAddress == null || hardwareAddress.length != 6) {
+        return null;
+      }
+      String[] hexadecimal = new String[hardwareAddress.length];
+      for (int i = 0; i < hardwareAddress.length; i++) {
+        hexadecimal[i] = String.format("%02X", hardwareAddress[i]);
+      }
+      return String.join(":", hexadecimal);
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to read hardware address of {}: {}", localAddress, e.getMessage());
+    }
+    return null;
+  }
+
   public static boolean isValidUrl(@Nullable String url) {
     if (StringUtils.isEmpty(url)) {
       return false;
