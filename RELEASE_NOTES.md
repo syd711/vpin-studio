@@ -1,5 +1,7 @@
 ## Release Notes 6.0.5
 
+- **Media Recorder**: Screen previews are only paused while the screens are captured, so the launch of the table and the
+  initial recording delay can still be watched.
 - **Fixes**:
   - VPS auto-fill: tags were duplicated when a VPS match was applied again, e.g. after replacing a table.
 

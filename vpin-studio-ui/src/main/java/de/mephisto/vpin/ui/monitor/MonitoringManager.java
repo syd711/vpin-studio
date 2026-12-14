@@ -19,9 +19,10 @@ import static de.mephisto.vpin.ui.Studio.client;
  * Images are loaded in the background, so the JavaFX thread is never blocked by the HTTP download:
  * the last successfully loaded image is returned until its successor has been loaded completely.
  * <p>
- * While the server records, it answers preview requests with an empty 204 response (screen captures would compete with
- * ffmpeg). Previews are paused then: no images are requested, the last image is kept and {@link #isPreviewPaused()}
- * lets the panels show a hint. Only the cheap recording status is polled until the recording has finished.
+ * While ffmpeg captures the screens, the server answers preview requests with an empty 204 response (screen captures
+ * would compete with ffmpeg). Before, e.g. while the table is launched, previews are still delivered. Previews are
+ * paused while capturing: no images are requested, the last image is kept and {@link #isPreviewPaused()} lets the
+ * panels show a hint. Only the cheap capturing status is polled until the capture has finished.
  */
 public class MonitoringManager {
   private final static Logger LOG = LoggerFactory.getLogger(MonitoringManager.class);
@@ -69,26 +70,14 @@ public class MonitoringManager {
   }
 
   /**
-   * @return true while a recording is running on the server, the preview images are not refreshed then
+   * @return true while the server captures the screens, the preview images are not refreshed then
    */
   public boolean isPreviewPaused() {
     return previewPaused;
   }
 
   /**
-   * Pauses the previews right away when a recording has been started from this client,
-   * so that no preview request competes with the start of the recording.
-   */
-  public void pauseForRecording() {
-    if (!previewPaused) {
-      LOG.info("Screen previews paused while recording.");
-    }
-    previewPaused = true;
-    recordingCheckedTime = System.nanoTime();
-  }
-
-  /**
-   * Asks the server in the background whether a recording is running and pauses or resumes the previews.
+   * Asks the server in the background whether the screens are captured and pauses or resumes the previews.
    */
   private void checkRecording(long now) {
     if (now - recordingCheckedTime < TimeUnit.SECONDS.toNanos(Math.max(2, Math.min(cacheTimeSeconds, 10)))) {
@@ -100,11 +89,11 @@ public class MonitoringManager {
     recordingCheckedTime = now;
     Thread.ofVirtual().name("Preview Recording Check").start(() -> {
       try {
-        boolean recording = client.getRecorderService().isRecording() != null;
-        if (recording != previewPaused) {
-          LOG.info(recording ? "Screen previews paused while recording." : "Recording finished, screen previews resumed.");
+        boolean capturing = client.getRecorderService().isCapturing();
+        if (capturing != previewPaused) {
+          LOG.info(capturing ? "Screen previews paused while recording." : "Recording finished, screen previews resumed.");
         }
-        previewPaused = recording;
+        previewPaused = capturing;
       }
       catch (Exception e) {
         LOG.warn("Failed to read the recording status: {}", e.getMessage());

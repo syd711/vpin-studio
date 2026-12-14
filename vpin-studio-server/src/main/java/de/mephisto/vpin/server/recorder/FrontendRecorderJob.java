@@ -282,6 +282,14 @@ public class FrontendRecorderJob implements Job {
     jobDescriptor.setProgress(1);
   }
 
+  /**
+   * @return true while ffmpeg is capturing, false while a table is launched or the initial delay is running
+   */
+  public boolean isCapturing() {
+    GameRecorder recorder = gameRecorder;
+    return recorder != null && recorder.isCapturing();
+  }
+
   @Override
   public boolean isCancelable() {
     return true;

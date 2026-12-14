@@ -49,4 +49,11 @@ public class RecorderServiceClient extends VPinStudioClientService {
   public JobDescriptor isRecording() {
     return getRestClient().get(API + "recorder/recording", JobDescriptor.class);
   }
+
+  /**
+   * @return true while the screens are captured, previews are not delivered then
+   */
+  public boolean isCapturing() {
+    return Boolean.TRUE.equals(getRestClient().get(API + "recorder/capturing", Boolean.class));
+  }
 }

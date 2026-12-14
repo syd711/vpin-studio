@@ -15,7 +15,6 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.jobs.JobPoller;
 import de.mephisto.vpin.ui.jobs.JobUpdatesListener;
-import de.mephisto.vpin.ui.monitor.MonitoringManager;
 import de.mephisto.vpin.ui.recorder.RecorderController;
 import de.mephisto.vpin.ui.recorder.RecorderSettingsUpdater;
 import de.mephisto.vpin.ui.tables.dialogs.TableAssetManagerDialogController;
@@ -136,8 +135,6 @@ public class RecordingProgressDialogController implements Initializable, DialogC
       return;
     }
 
-    // the server does not deliver previews while recording, so do not keep requesting them
-    MonitoringManager.getInstance().pauseForRecording();
     TableAssetManagerDialogController.close();
 
     if (client.getSystemService().isLocal()) {
