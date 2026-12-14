@@ -1,3 +1,11 @@
+## Release Notes 6.0.5
+
+- **Fixes**:
+  - VPS auto-fill: tags were duplicated when a VPS match was applied again, e.g. after replacing a table.
+
+---
+
+
 ## Release Notes 6.0.4
 
 - **VPX 10.8.1/10.9 Table Files**: The `.info` file and the Nixie/ScoreView layouts (`.nix`, `.scv`) of a table are
