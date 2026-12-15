@@ -10,8 +10,11 @@
   initial recording delay can still be watched.
 - **VPX 10.8.1/10.9 Table Folders**: The `pinmame` folder of an imported, moved or copied table is always created with
   its `roms` and `nvram` folders.
+- **Table Upload**: The dialog shows the full target path of the table file. The subfolder name offers suggestions
+  (table file, archive, VPS match, cloned table) and drops characters not allowed in folder names.
 - **Fixes**:
   - VPS auto-fill: tags were duplicated when a VPS match was applied again, e.g. after replacing a table.
+  - Table upload: a Future Pinball table was put into a subfolder when the subfolder option was turned on for VPX tables.
 
 ---
 

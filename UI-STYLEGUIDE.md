@@ -602,7 +602,9 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   grid (hidden when there are none): `sm-caption`, `sm-pill-unknown` pills in a FlowPane and the `sm-button-small` asset
   filter. A FlowPane reports its height for `prefWrapLength`, so the controller sets it to the pane's width (otherwise
   the row gets the height of several pill rows). Then the `sm-accent-checkbox` options side by side, each with an
-  `sm-small, sm-checkbox-hint` description below.
+  `sm-small, sm-checkbox-hint` description below; the subfolder name field has an `sm-button, sm-button-icon`
+  suggestions `MenuButton` (lightbulb). Last row = `sm-inset` with folder icon, `sm-caption` "TARGET" and the
+  `sm-small, sm-mono` full target path (leading ellipsis, full path as tooltip), resolved like the server does.
 - The table upload dialog must not get taller than 720px: its content sits in an `sm-transparent-scroll` whose viewport
   follows the laid out content, capped by `MAX_DIALOG_HEIGHT` (a ScrollPane measures its content without a width, so
   wrapped labels would be cut off). Options inside an option card are plain check boxes with the description as tooltip.

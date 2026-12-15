@@ -5,6 +5,7 @@
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuButton?>
 <?import javafx.scene.control.RadioButton?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
@@ -164,8 +165,31 @@
                               <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.subfolder_description" wrapText="true" />
                            </children>
                         </VBox>
-                        <TextField fx:id="subfolderText" disable="true" prefWidth="300.0" promptText="%tables.table_upload.subfolder_name" />
+                        <HBox spacing="4.0" prefWidth="300.0" minWidth="-Infinity">
+                           <children>
+                              <TextField fx:id="subfolderText" disable="true" promptText="%tables.table_upload.subfolder_name" HBox.hgrow="ALWAYS" />
+                              <MenuButton fx:id="subfolderSuggestionsBtn" disable="true" minWidth="-Infinity" mnemonicParsing="false" styleClass="sm-button, sm-button-icon">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2l-lightbulb-outline" iconSize="18" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%tables.table_upload.subfolder_suggestions" />
+                                 </tooltip>
+                              </MenuButton>
+                           </children>
+                        </HBox>
                      </children>
+                  </HBox>
+
+                  <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-inset">
+                     <children>
+                        <FontIcon iconLiteral="mdi2f-folder-outline" iconSize="16" styleClass="c-icon-muted" />
+                        <Label minWidth="-Infinity" styleClass="sm-caption" text="%tables.table_upload.fact_target" />
+                        <Label fx:id="targetPathLabel" maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-mono" text="–" textOverrun="LEADING_ELLIPSIS" HBox.hgrow="ALWAYS" />
+                     </children>
+                     <padding>
+                        <Insets bottom="6.0" left="10.0" right="10.0" top="6.0" />
+                     </padding>
                   </HBox>
                </children>
                <padding>

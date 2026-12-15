@@ -51,10 +51,12 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.Features;
@@ -113,6 +115,28 @@ public class TableUploadController implements Initializable, DialogController {
 
   @FXML
   private TextField subfolderText;
+
+  @FXML
+  private MenuButton subfolderSuggestionsBtn;
+
+  @FXML
+  private Label targetPathLabel;
+
+  /**
+   * Characters that are not allowed in a folder name on Windows (the subfolder is a single folder, no path).
+   */
+  private static final Pattern INVALID_FOLDER_CHARS = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
+
+  /**
+   * False if the selection can't be put into a subfolder at all (no selection, Future Pinball table, …).
+   */
+  private boolean subfolderSupported = false;
+
+  /**
+   * The VPS entry shown as match, offered as subfolder name.
+   */
+  @Nullable
+  private VpsTable vpsMatchTable;
 
   private ServerSettings serverSettings;
 
@@ -249,8 +273,8 @@ public class TableUploadController implements Initializable, DialogController {
         return;
       }
 
-      String subFolder = this.subfolderText.getText();
-      boolean useSubFolder = this.subfolderCheckbox.isSelected();
+      String subFolder = StringUtils.trimToEmpty(this.subfolderText.getText());
+      boolean useSubFolder = isSubfolderUsed();
       boolean autoFill = this.autofillCheckbox.isSelected();
       int gameId = getGameId();
 
@@ -378,7 +402,8 @@ public class TableUploadController implements Initializable, DialogController {
     updateVpsMatch();
     updateSummary();
 
-    subfolderCheckbox.setDisable(true);
+    subfolderSupported = false;
+    updateSubfolderControls();
     uploadBtn.setDisable(true);
     this.assetsView.setVisible(false);
 
@@ -483,10 +508,158 @@ public class TableUploadController implements Initializable, DialogController {
    * @param enabled false if no subfolder can be used for the selection at all, e.g. for a Future Pinball table
    */
   private void refreshSubfolderOptions(boolean enabled) {
-    boolean required = enabled && isSubfolderRequired();
-    subfolderCheckbox.setSelected(required || serverSettings.isUseSubfolders());
-    subfolderCheckbox.setDisable(!enabled || required);
-    subfolderText.setDisable(!enabled || !subfolderCheckbox.isSelected());
+    subfolderSupported = enabled;
+    subfolderCheckbox.setSelected((enabled && isSubfolderRequired()) || serverSettings.isUseSubfolders());
+    updateSubfolderControls();
+  }
+
+  /**
+   * A replaced table stays where the existing one is, so the subfolder options only apply when adding or cloning.
+   */
+  private void updateSubfolderControls() {
+    boolean applies = subfolderSupported && uploadType != UploadType.uploadAndReplace;
+    subfolderCheckbox.setDisable(!applies || isSubfolderRequired());
+    boolean editable = applies && subfolderCheckbox.isSelected();
+    subfolderText.setDisable(!editable);
+    subfolderSuggestionsBtn.setDisable(!editable);
+    updateTargetPath();
+  }
+
+  private boolean isSubfolderUsed() {
+    return subfolderSupported && subfolderCheckbox.isSelected();
+  }
+
+  /**
+   * Shows the full path the table file is written to, resolved like the server does in GameMediaService
+   * (uploadAndImport, uploadAndReplace, uploadAndClone). An existing file or folder of that name is not checked,
+   * the server picks a unique name then.
+   */
+  private void updateTargetPath() {
+    String path = resolveTargetPath();
+    targetPathLabel.setText(path != null ? path : "–");
+    targetPathLabel.setTooltip(path != null ? new Tooltip(path) : null);
+  }
+
+  @Nullable
+  private String resolveTargetPath() {
+    String tableFile = getUploadTableFileName();
+    if (tableFile == null || emulatorRepresentation == null || StringUtils.isEmpty(emulatorRepresentation.getGamesDirectory())) {
+      return null;
+    }
+    String gamesDir = emulatorRepresentation.getGamesDirectory();
+    String subfolder = StringUtils.trimToNull(subfolderText.getText());
+    boolean perTableEmulator = emulatorRepresentation.isPerTableFileStructureSupported();
+
+    switch (uploadType) {
+      case uploadAndReplace: {
+        if (game == null || StringUtils.isEmpty(game.getGameFileName())) {
+          return null;
+        }
+        String existing = game.getGameFileName();
+        String fileName = keepNamesCheckbox.isSelected() ? FilenameUtils.getName(existing) : tableFile;
+        return joinPath(gamesDir, FilenameUtils.getPath(existing), fileName);
+      }
+      case uploadAndClone: {
+        if (game == null || StringUtils.isEmpty(game.getGameFileName())) {
+          return null;
+        }
+        String existing = game.getGameFileName();
+        String existingName = FilenameUtils.getName(existing);
+        if (isSubfolderUsed() || perTableEmulator) {
+          String folder = isSubfolderUsed() && subfolder != null ? subfolder : FilenameUtils.getBaseName(existingName);
+          return joinPath(gamesDir, folder, existingName);
+        }
+        return joinPath(gamesDir, FilenameUtils.getPath(existing), existingName);
+      }
+      default: {
+        if (isSubfolderUsed()) {
+          String folder = subfolder != null ? subfolder : FilenameUtils.getBaseName(selection.getName());
+          return joinPath(gamesDir, folder, tableFile);
+        }
+        boolean perTableArchive = uploaderAnalysis != null && uploaderAnalysis.isPerTableLayout() && perTableEmulator;
+        if (perTableArchive) {
+          String folder = StringUtils.defaultIfEmpty(uploaderAnalysis.getTableFolderName(), FilenameUtils.getBaseName(tableFile));
+          return joinPath(gamesDir, folder, tableFile);
+        }
+        if (perTableEmulator) {
+          return joinPath(gamesDir, FilenameUtils.getBaseName(tableFile), tableFile);
+        }
+        return joinPath(gamesDir, tableFile);
+      }
+    }
+  }
+
+  /**
+   * Joins with the separator of the server's games folder, the client may run on another OS.
+   */
+  private static String joinPath(String root, String... parts) {
+    String separator = root.contains("\\") || !root.contains("/") ? "\\" : "/";
+    StringBuilder path = new StringBuilder(StringUtils.stripEnd(root, "\\/"));
+    for (String part : parts) {
+      String p = StringUtils.strip(part, "\\/");
+      if (StringUtils.isNotEmpty(p)) {
+        path.append(separator).append(p.replace("\\", separator).replace("/", separator));
+      }
+    }
+    return path.toString();
+  }
+
+  /**
+   * Fills the suggestion menu of the subfolder name: the table file, the archive and its table folder, the VPS match
+   * and, when cloning, the existing table.
+   */
+  private void buildSubfolderSuggestions() {
+    List<String[]> candidates = new ArrayList<>();
+    String tableFile = getUploadTableFileName();
+    if (tableFile != null) {
+      candidates.add(new String[]{FilenameUtils.getBaseName(tableFile), Messages.get("tables.table_upload.subfolder_source_table_file")});
+    }
+    if (selection != null && PackageUtil.isSupportedArchive(FilenameUtils.getExtension(selection.getName()))) {
+      if (uploaderAnalysis != null) {
+        candidates.add(new String[]{uploaderAnalysis.getTableFolderName(), Messages.get("tables.table_upload.subfolder_source_archive_folder")});
+      }
+      candidates.add(new String[]{FilenameUtils.getBaseName(selection.getName()), Messages.get("tables.table_upload.subfolder_source_archive")});
+    }
+    if (vpsMatchTable != null) {
+      candidates.add(new String[]{vpsMatchTable.getDisplayName(), Messages.get("tables.table_upload.subfolder_source_vps")});
+      candidates.add(new String[]{vpsMatchTable.getName(), Messages.get("tables.table_upload.subfolder_source_vps")});
+    }
+    if (game != null && uploadType == UploadType.uploadAndClone) {
+      candidates.add(new String[]{FilenameUtils.getBaseName(game.getGameFileName()), Messages.get("tables.table_upload.subfolder_source_existing_table")});
+      candidates.add(new String[]{game.getGameDisplayName(), Messages.get("tables.table_upload.subfolder_source_existing_table")});
+    }
+
+    List<String> names = new ArrayList<>();
+    subfolderSuggestionsBtn.getItems().clear();
+    for (String[] candidate : candidates) {
+      String name = toFolderName(candidate[0]);
+      if (name.isEmpty() || names.stream().anyMatch(n -> n.equalsIgnoreCase(name))) {
+        continue;
+      }
+      names.add(name);
+      MenuItem item = new MenuItem(Messages.get("tables.table_upload.subfolder_suggestion", name, candidate[1]));
+      item.setMnemonicParsing(false);
+      item.setOnAction(e -> {
+        subfolderText.setText(name);
+        subfolderText.requestFocus();
+        subfolderText.end();
+      });
+      subfolderSuggestionsBtn.getItems().add(item);
+    }
+  }
+
+  /**
+   * A valid folder name for the given text, e.g. "Star Wars: Episode I" becomes "Star Wars - Episode I".
+   */
+  private static String toFolderName(@Nullable String text) {
+    if (text == null) {
+      return "";
+    }
+    String name = text.replace(":", " - ");
+    name = INVALID_FOLDER_CHARS.matcher(name).replaceAll("");
+    name = name.replaceAll("\\s+", " ").trim();
+    // Windows drops trailing dots and spaces of folder names
+    return StringUtils.stripEnd(name, ". ");
   }
 
   private boolean selectMatchingEmulator() {
@@ -762,15 +935,25 @@ public class TableUploadController implements Initializable, DialogController {
     uploadCloneBox.setOnMouseClicked(e -> selectOption(uploadAndCloneRadio));
 
     subfolderCheckbox.setSelected(serverSettings.isUseSubfolders());
-    subfolderText.setDisable(!subfolderCheckbox.isSelected());
     subfolderCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
-      subfolderText.setDisable(!t1);
+      updateSubfolderControls();
       // a subfolder forced by the emulator is not the user's choice, it must not change the preference
       if (!isSubfolderRequired() && t1 != serverSettings.isUseSubfolders()) {
         serverSettings.setUseSubfolders(t1);
         client.getPreferenceService().setJsonPreference(serverSettings);
       }
     });
+    // a single folder: characters Windows does not allow in a folder name are dropped while typing
+    subfolderText.setTextFormatter(new TextFormatter<String>(change -> {
+      if (StringUtils.isNotEmpty(change.getText())) {
+        change.setText(INVALID_FOLDER_CHARS.matcher(change.getText()).replaceAll(""));
+      }
+      return change;
+    }));
+    subfolderText.textProperty().addListener((obs, o, n) -> updateTargetPath());
+    subfolderSuggestionsBtn.setOnShowing(e -> buildSubfolderSuggestions());
+    keepNamesCheckbox.selectedProperty().addListener((obs, o, n) -> updateTargetPath());
+    updateSubfolderControls();
 
     uploadAndCloneRadio.selectedProperty().addListener(new ChangeListener<Boolean>() {
       @Override
@@ -934,12 +1117,17 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   @Nullable
-  private String getUploadTableName() {
+  private String getUploadTableFileName() {
     if (selection == null) {
       return null;
     }
-    String tableFile = uploaderAnalysis != null ? uploaderAnalysis.getTableFileName(selection.getName()) : selection.getName();
-    return FilenameUtils.getBaseName(tableFile);
+    return uploaderAnalysis != null ? uploaderAnalysis.getTableFileName(selection.getName()) : selection.getName();
+  }
+
+  @Nullable
+  private String getUploadTableName() {
+    String tableFile = getUploadTableFileName();
+    return tableFile != null ? FilenameUtils.getBaseName(tableFile) : null;
   }
 
   /**
@@ -949,6 +1137,7 @@ public class TableUploadController implements Initializable, DialogController {
    */
   private void updateVpsMatch() {
     int lookupId = ++vpsLookupId;
+    vpsMatchTable = null;
     vpsMatchLabel.setGraphic(null);
     vpsMatchLabel.getStyleClass().removeAll("sm-hint", "sm-text", "sm-version-ok");
     vpsMatchLabel.getStyleClass().add("sm-hint");
@@ -985,6 +1174,7 @@ public class TableUploadController implements Initializable, DialogController {
             vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_none"));
             return;
           }
+          vpsMatchTable = vpsTable;
           vpsMatchLabel.setText(vpsTable.getDisplayName());
           vpsMatchLabel.getStyleClass().remove("sm-hint");
           vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
@@ -1014,6 +1204,7 @@ public class TableUploadController implements Initializable, DialogController {
             vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_unmapped"));
             return;
           }
+          vpsMatchTable = vpsTable;
           vpsMatchLabel.setText(vpsTable.getDisplayName());
           vpsMatchLabel.getStyleClass().remove("sm-hint");
           vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
@@ -1059,6 +1250,7 @@ public class TableUploadController implements Initializable, DialogController {
     if (tableName == null) {
       summaryLabel.setText(Messages.get("tables.table_upload.select_or_drop_a_table_or_archive_file"));
     }
+    updateSubfolderControls();
   }
 
   @Override
