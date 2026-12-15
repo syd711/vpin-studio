@@ -6,6 +6,12 @@
 - **Fixes**:
   - Connection manager: the stored MAC address of a cabinet was removed from `connection.properties` again.
   - macOS update: the update stopped after closing the app and the Studio was not restarted.
+- **Media Recorder**: Screen previews are only paused while the screens are captured, so the launch of the table and the
+  initial recording delay can still be watched.
+- **VPX 10.8.1/10.9 Table Folders**: The `pinmame` folder of an imported, moved or copied table is always created with
+  its `roms` and `nvram` folders.
+- **Fixes**:
+  - VPS auto-fill: tags were duplicated when a VPS match was applied again, e.g. after replacing a table.
 
 ---
 

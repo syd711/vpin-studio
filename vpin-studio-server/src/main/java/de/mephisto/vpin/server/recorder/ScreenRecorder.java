@@ -49,6 +49,10 @@ public class ScreenRecorder {
 
   private volatile SystemCommandExecutor executor;
   private volatile boolean cancelled = false;
+  /**
+   * true while ffmpeg is running, i.e. not during the initial delay
+   */
+  private volatile boolean capturing = false;
 
   public ScreenRecorder(@NonNull FrontendPlayerDisplay recordingScreen, @NonNull File temporaryTarget) {
     this.recordingScreen = recordingScreen;
@@ -307,7 +311,14 @@ public class ScreenRecorder {
     if (cancelled) {
       return;
     }
-    int exitCode = commandExecutor.executeCommand();
+    int exitCode;
+    capturing = true;
+    try {
+      exitCode = commandExecutor.executeCommand();
+    }
+    finally {
+      capturing = false;
+    }
 
     result.setExitCode(exitCode);
     result.setErrorLog(commandExecutor.getStandardErrorFromCommand().toString());
@@ -326,6 +337,10 @@ public class ScreenRecorder {
     catch (Exception e) {
       LOG.error("Failed to kill ffmpeg recording process: {}", e.getMessage(), e);
     }
+  }
+
+  public boolean isCapturing() {
+    return capturing;
   }
 
   /**

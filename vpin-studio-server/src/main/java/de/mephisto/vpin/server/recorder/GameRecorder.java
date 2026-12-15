@@ -197,6 +197,13 @@ public class GameRecorder {
     return option;
   }
 
+  /**
+   * @return true while ffmpeg is capturing any of the screens
+   */
+  public boolean isCapturing() {
+    return screenRecorders.stream().anyMatch(ScreenRecorder::isCapturing);
+  }
+
   public void cancel(@Nullable JobDescriptor jobDescriptor) {
     cancelled = true;
     try {

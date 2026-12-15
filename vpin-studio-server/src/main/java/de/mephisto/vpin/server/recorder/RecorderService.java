@@ -234,6 +234,14 @@ public class RecorderService {
     return null;
   }
 
+  /**
+   * @return true while a recording job is capturing screens with ffmpeg
+   */
+  public boolean isCapturing() {
+    JobDescriptor descriptor = isRecording();
+    return descriptor != null && descriptor.getJob() instanceof FrontendRecorderJob job && job.isCapturing();
+  }
+
   public boolean isEmulatorInFullscreenMode() {
     if (SystemService.isVPXRunning()) {
       return vpxService.isFullscreenEnabled();

@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.preferences.AutoFillSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
+import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.*;
@@ -430,14 +431,15 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
             if (autoFillSettings.isTags()) {
               if (tableVersion.getFeatures() != null && !tableVersion.getFeatures().isEmpty()) {
-                String tags = String.join(", ", tableVersion.getFeatures());
-                String tableDetailTags = tableDetails.getTags() != null ? tableDetails.getTags() : "";
-                if (!tableDetailTags.contains(tags)) {
-                  tableDetailTags = tableDetailTags + ", " + tags;
-                }
-
                 if (StringUtils.isEmpty(tableDetails.getTags()) || overwrite) {
-                  tableDetails.setTags(tableDetailTags);
+                  List<String> tagList = TaggingUtil.getTags(tableDetails.getTags());
+                  for (String feature : tableVersion.getFeatures()) {
+                    String tag = feature != null ? feature.trim() : null;
+                    if (!StringUtils.isEmpty(tag) && tagList.stream().noneMatch(tag::equalsIgnoreCase)) {
+                      tagList.add(tag);
+                    }
+                  }
+                  tableDetails.setTags(TaggingUtil.join(tagList));
                 }
               }
             }

@@ -54,9 +54,17 @@ public class RecorderResource {
     return recorderService.isRecording();
   }
 
+  /**
+   * true while ffmpeg is capturing, previews are delivered before, e.g. while the table is launched
+   */
+  @GetMapping("/capturing")
+  public boolean isCapturing() {
+    return recorderService.isCapturing();
+  }
+
   @GetMapping("/preview/{screen}")
   public ResponseEntity<byte[]> preview(@PathVariable("screen") VPinScreen screen) throws Exception {
-    if (recorderService.isRecording() != null) {
+    if (recorderService.isCapturing()) {
       // screen captures compete with ffmpeg and the emulator and could cause dropped frames, the client keeps the last preview
       return ResponseEntity.noContent().build();
     }
@@ -67,7 +75,7 @@ public class RecorderResource {
 
   @GetMapping("/previewmonitor/{monitorId}")
   public ResponseEntity<byte[]> preview(@PathVariable("monitorId") int monitorId) throws Exception {
-    if (recorderService.isRecording() != null) {
+    if (recorderService.isCapturing()) {
       return ResponseEntity.noContent().build();
     }
     ByteArrayOutputStream out = new ByteArrayOutputStream();
