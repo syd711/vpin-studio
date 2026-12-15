@@ -384,7 +384,8 @@ public class FolderLookupServiceTest {
 
     folderLookupService.createPerTableFileStructure(tableFolder);
 
-    assertThat(new File(tableFolder, FolderLookupService.PINMAME_FOLDER)).isDirectory();
+    assertThat(new File(tableFolder, "pinmame/roms")).isDirectory();
+    assertThat(new File(tableFolder, "pinmame/nvram")).isDirectory();
     assertThat(folderLookupService.isPerTableFileStructure(game)).isTrue();
     assertThat(folderLookupService.getRomFolder(game)).isEqualTo(new File(tableFolder, "pinmame/roms"));
     assertThat(folderLookupService.getNvRamFolder(game)).isEqualTo(new File(tableFolder, "pinmame/nvram"));

@@ -908,13 +908,16 @@ public class FolderLookupService {
   }
 
   /**
-   * Marks the given table folder to use the VPX 10.8.1 layout by creating its {@value #PINMAME_FOLDER} folder,
-   * see {@link #isPerTableFileStructure(Game)}.
+   * Marks the given table folder to use the VPX 10.8.1 layout by creating its {@value #PINMAME_FOLDER} folder
+   * with the roms and nvram subfolders, see {@link #isPerTableFileStructure(Game)}.
    */
   public void createPerTableFileStructure(@NonNull File tableFolder) {
     File pinmameFolder = new File(tableFolder, PINMAME_FOLDER);
-    if (!pinmameFolder.exists() && !pinmameFolder.mkdirs()) {
-      LOG.error("Failed to create \"{}\"", pinmameFolder.getAbsolutePath());
+    for (String name : List.of("roms", "nvram")) {
+      File folder = new File(pinmameFolder, name);
+      if (!folder.exists() && !folder.mkdirs()) {
+        LOG.error("Failed to create \"{}\"", folder.getAbsolutePath());
+      }
     }
   }
 
