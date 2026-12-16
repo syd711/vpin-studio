@@ -15,8 +15,11 @@
   frontend, a move removes the original media once all of it has been copied.
 - **Table Importer**: Tables with a `medias` folder (VPX 10.8.1/10.9 layout) show their number of media files, which can
   be imported into the frontend together with the table. Existing media is kept.
+- **Rename Table Folders**: The **Table Data** dialog has a button next to the file name to rename the folder of a VPX
+  table. All tables of the folder are updated, files named after the folder (backglass, `.info`, `medias`) are renamed too.
 - **Fixes**:
   - VPS auto-fill: tags were duplicated when a VPS match was applied again, e.g. after replacing a table.
+  - PinballX, PinballY and Standalone: a table lost its Studio data on the next server start after its file was renamed.
 
 ---
 

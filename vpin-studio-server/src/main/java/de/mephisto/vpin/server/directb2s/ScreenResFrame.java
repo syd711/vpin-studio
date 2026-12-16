@@ -167,6 +167,25 @@ public class ScreenResFrame {
   }
 
   /**
+   * Updates the frame path after the given folder has been renamed. A frame outside of the folder is kept.
+   *
+   * @return true if the .res file has been changed
+   */
+  public static boolean replaceFolder(@NonNull File resFile, @NonNull File oldFolder, @NonNull File newFolder) throws IOException {
+    String framePath = readFramePath(resFile);
+    if (framePath == null) {
+      return false;
+    }
+    String path = new File(framePath).getAbsoluteFile().toPath().normalize().toString();
+    String prefix = oldFolder.getAbsoluteFile().toPath().normalize() + File.separator;
+    if (!Strings.CI.startsWith(path, prefix)) {
+      return false;
+    }
+    writeFramePath(resFile, new File(newFolder.getAbsoluteFile(), path.substring(prefix.length())).getPath());
+    return true;
+  }
+
+  /**
    * Installs a frame file from outside (e.g. extracted from an archive) for the .res file of a table: it is copied
    * into the frames folder of the backglass, named after it, and the .res file is updated.
    *

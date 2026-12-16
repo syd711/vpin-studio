@@ -385,13 +385,15 @@ public abstract class BaseConnector implements FrontendConnector {
     }
 
     // detection of file renamed
-    if (!Strings.CI.equals(e.getFilename(), tableDetails.getGameFileName())) {
+    if (!Objects.equals(e.getFilename(), tableDetails.getGameFileName())) {
       deleteGame(id, false);
 
       // update filename, but do not change the id 
       e.setFilename(tableDetails.getGameFileName());
       mapFilenames.put(id, e);
       gamesByEmu.get(tableDetails.getEmulatorId()).add(e);
+      // otherwise the table is not found by its new filename after a restart and gets a new id
+      gameEntryRepository.save(e);
     }
     updateGameInDb(e.getEmuId(), e.getFilename(), tableDetails);
     commitDb(emulators.get(tableDetails.getEmulatorId()));

@@ -9,6 +9,8 @@ import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameResult;
 import de.mephisto.vpin.restclient.highscores.HighscoreFiles;
 import de.mephisto.vpin.restclient.highscores.logging.HighscoreEventLog;
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
@@ -60,6 +62,9 @@ public class GamesResource {
 
   @Autowired
   private GameMoveCopyService gameMoveCopyService;
+
+  @Autowired
+  private TableFolderRenameService tableFolderRenameService;
 
   @Autowired
   private VPXService vpxService;
@@ -363,6 +368,11 @@ public class GamesResource {
   @PostMapping("/moveOrCopy")
   public Game moveOrCopy(@RequestBody MoveCopyDescriptor descriptor) throws Exception {
     return gameMoveCopyService.moveOrCopyGame(descriptor);
+  }
+
+  @PostMapping("/renameTableFolder")
+  public TableFolderRenameResult renameTableFolder(@RequestBody TableFolderRenameDescriptor descriptor) {
+    return tableFolderRenameService.rename(descriptor.getGameId(), descriptor.getName());
   }
 
   @PostMapping("/moveOrCopy/check")
