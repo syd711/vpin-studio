@@ -10,6 +10,9 @@
   initial recording delay can still be watched.
 - **VPX 10.8.1/10.9 Table Folders**: The `pinmame` folder of an imported, moved or copied table is always created with
   its `roms` and `nvram` folders.
+- **Move/Copy Table**: The option for the `medias` folder (stand-alone format) copies all frontend media of the table,
+  including FullDMD, Other, Logo and multiple assets per screen. If the target emulator has no media folder in the
+  frontend, a move removes the original media once all of it has been copied.
 - **Fixes**:
   - VPS auto-fill: tags were duplicated when a VPS match was applied again, e.g. after replacing a table.
 

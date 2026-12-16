@@ -1,11 +1,15 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.frontend.FrontendMedia;
+import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,5 +53,58 @@ public class GameMoveCopyServiceMediasFolderTest {
 
     assertThat(GameMoveCopyService.copyMediasFolder(source, target, "Medieval Madness", "MM")).isZero();
     assertThat(new File(target, "(Playfield) MM.mp4")).hasContent("cloned");
+  }
+
+  private void item(FrontendMedia media, VPinScreen screen, File file) {
+    media.getMedia().computeIfAbsent(screen.name(), key -> new ArrayList<>()).add(FrontendMediaItem.forGame(1, screen, file));
+  }
+
+  @Test
+  void mediaTypes_coverAllScreens() {
+    assertThat(GameMoveCopyService.MEDIA_TYPES).containsOnlyKeys(VPinScreen.values());
+  }
+
+  @Test
+  void exportMedias_copiesAllItemsOfAllScreens() throws IOException {
+    File popper = new File(tablesFolder, "POPMedia");
+    File target = new File(tablesFolder, "MM/medias");
+    FrontendMedia media = new FrontendMedia();
+    item(media, VPinScreen.PlayField, file(popper, "PlayField/mm01.mp4", "pf1"));
+    item(media, VPinScreen.PlayField, file(popper, "PlayField/mm.MP4", "pf"));
+    item(media, VPinScreen.DMD, file(popper, "DMD/mm.mp4", "dmd"));
+    item(media, VPinScreen.Menu, file(popper, "Menu/mm.png", "fulldmd"));
+    item(media, VPinScreen.Other2, file(popper, "GameSelect/mm.png", "other"));
+    item(media, VPinScreen.Logo, file(popper, "Logo/mm.png", "logo"));
+
+    assertThat(GameMoveCopyService.exportMedias(media, target, "MM")).isTrue();
+    assertThat(target.list()).containsExactlyInAnyOrder("(Playfield) MM.mp4", "(Playfield) MM01.mp4", "(ScoreView) MM.mp4",
+        "(FullDMD) MM.png", "(Other) MM.png", "(Logo) MM.png");
+    assertThat(new File(target, "(Playfield) MM01.mp4")).hasContent("pf1");
+
+    //exporting the same media again adds nothing
+    assertThat(GameMoveCopyService.exportMedias(media, target, "MM")).isTrue();
+    assertThat(target.list()).hasSize(6);
+  }
+
+  @Test
+  void exportMedias_keepsExistingFiles() throws IOException {
+    File target = new File(tablesFolder, "MM/medias");
+    file(target, "(Wheel) MM.png", "existing");
+    FrontendMedia media = new FrontendMedia();
+    item(media, VPinScreen.Wheel, file(new File(tablesFolder, "POPMedia"), "Wheel/mm.png", "popper"));
+
+    assertThat(GameMoveCopyService.exportMedias(media, target, "MM")).isTrue();
+    assertThat(new File(target, "(Wheel) MM.png")).hasContent("existing");
+    assertThat(new File(target, "(Wheel) MM01.png")).hasContent("popper");
+  }
+
+  @Test
+  void exportMedias_reportsFailedCopies() throws IOException {
+    //a file in place of the medias folder
+    File target = file(tablesFolder, "MM/medias", "no folder");
+    FrontendMedia media = new FrontendMedia();
+    item(media, VPinScreen.Wheel, file(new File(tablesFolder, "POPMedia"), "Wheel/mm.png", "popper"));
+
+    assertThat(GameMoveCopyService.exportMedias(media, target, "MM")).isFalse();
   }
 }

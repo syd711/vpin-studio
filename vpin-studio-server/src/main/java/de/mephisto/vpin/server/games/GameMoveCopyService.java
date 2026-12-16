@@ -51,6 +51,7 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +81,7 @@ public class GameMoveCopyService {
 
   /**
    * The media types of the medias folder ("(Type) name.ext") for the frontend screens, see the VPX file layout.
+   * "ScoreView" replaced the "DMD" type of the 10.8.1 Beta layout, it is the one the built-in frontend of VPX reads.
    */
   static final Map<VPinScreen, String> MEDIA_TYPES = new LinkedHashMap<>();
 
@@ -87,11 +89,14 @@ public class GameMoveCopyService {
     MEDIA_TYPES.put(VPinScreen.PlayField, "Playfield");
     MEDIA_TYPES.put(VPinScreen.BackGlass, "Backglass");
     MEDIA_TYPES.put(VPinScreen.DMD, "ScoreView");
+    MEDIA_TYPES.put(VPinScreen.Menu, "FullDMD");
     MEDIA_TYPES.put(VPinScreen.Topper, "Topper");
+    MEDIA_TYPES.put(VPinScreen.Other2, "Other");
     MEDIA_TYPES.put(VPinScreen.Wheel, "Wheel");
     MEDIA_TYPES.put(VPinScreen.GameHelp, "GameHelp");
     MEDIA_TYPES.put(VPinScreen.GameInfo, "GameInfo");
     MEDIA_TYPES.put(VPinScreen.Loading, "Loading");
+    MEDIA_TYPES.put(VPinScreen.Logo, "Logo");
     MEDIA_TYPES.put(VPinScreen.Audio, "Audio");
     MEDIA_TYPES.put(VPinScreen.AudioLaunch, "AudioLaunch");
   }
@@ -202,7 +207,8 @@ public class GameMoveCopyService {
    *   the scripts folder of the target installation (the previous one is kept as VPMKeys.vbs.bak), VPX 10.9 still
    *   reads the coin door switches from there only.</li>
    *   <li>{@link MoveCopyDescriptor#isExportMediasFolder()}: for the VPX 10.8.1 layout, the frontend media is also
-   *   copied into the medias folder of the table, see {@link #exportMediasFolder(Game, File)}.</li>
+   *   copied into the medias folder of the table, see {@link #exportMediasFolder(Game, File)}. If the target emulator
+   *   has no media folder in the frontend, a move deletes the original media once all of it has been copied there.</li>
    * </ul>
    */
   public Game moveOrCopyGame(MoveCopyDescriptor descriptor) throws Exception {
@@ -349,7 +355,12 @@ public class GameMoveCopyService {
           new File(targetParent, FilenameUtils.getBaseName(target.getName()) + BackglassFileType.DIRECTB2S.getSuffix()), false);
     }
     if (descriptor.isExportMediasFolder() && perTableTarget && targetSubFolder != null) {
-      exportMediasFolder(original, targetSubFolder);
+      boolean exported = exportMediasFolder(original, targetSubFolder);
+      //with a media folder of the target, mediaCopied=false means a failed copy or media shared with the moved table,
+      //the original must be kept then
+      if (exported && !hasMediaFolder(targetEmulator)) {
+        mediaCopied = true;
+      }
     }
     if (descriptor.isCopyCoinDoorSettings()) {
       copyCoinDoorSettings(original.getEmulator(), targetEmulator);
@@ -1024,38 +1035,71 @@ public class GameMoveCopyService {
 
   /**
    * Copies the frontend media into the medias folder of the table, as proposed by the VPX file layout for frontends
-   * ("zero install" tables, also used by the built-in frontend of VPX 10.9): {@code medias/(Type) <folder name>.ext}.
-   * The frontend media itself is kept, PinUP Popper still reads it from its own folders. Only the first media item of
-   * each screen is exported, existing files are not overwritten.
+   * ("zero install" tables, also used by the built-in frontend of VPX 10.9), see
+   * {@link #exportMedias(FrontendMedia, File, String)}. In Standalone mode the medias folder is the media folder of
+   * the frontend, so the media has already been cloned into it.
+   *
+   * @return true if all frontend media of the table has been copied
    */
-  void exportMediasFolder(Game original, File targetFolder) {
+  boolean exportMediasFolder(Game original, File targetFolder) {
+    if (frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
+      return false;
+    }
     try {
       FrontendMedia media = frontendService.getGameMedia(original);
-      if (media == null) {
-        return;
-      }
-      File mediasFolder = new File(targetFolder, MEDIAS_FOLDER);
-      int count = 0;
-      for (Map.Entry<VPinScreen, String> entry : MEDIA_TYPES.entrySet()) {
-        for (FrontendMediaItem item : media.getMediaItems(entry.getKey())) {
-          File file = item.getFile();
-          if (file == null || !file.isFile()) {
-            continue;
-          }
-          File target = new File(mediasFolder, "(" + entry.getValue() + ") " + targetFolder.getName() + "." + FilenameUtils.getExtension(file.getName()).toLowerCase());
-          if (!target.exists()) {
-            mediasFolder.mkdirs();
-            org.apache.commons.io.FileUtils.copyFile(file, target);
-            count++;
-          }
-          break;
-        }
-      }
-      LOG.info("Exported {} media file(s) of \"{}\" into \"{}\"", count, original.getGameDisplayName(), mediasFolder.getAbsolutePath());
+      return media != null && exportMedias(media, new File(targetFolder, MEDIAS_FOLDER), targetFolder.getName());
     }
     catch (Exception e) {
       LOG.error("Failed to export the media of \"{}\" into the medias folder: {}", original.getGameDisplayName(), e.getMessage(), e);
+      return false;
     }
+  }
+
+  /**
+   * Copies all media items as {@code (Type) <name>.ext}. Additional items of a screen are numbered like in Standalone
+   * mode ({@code (Type) <name>01.ext}), VPX prefers the one without a number. Existing files are not overwritten.
+   *
+   * @return true if every media file exists in the medias folder now
+   */
+  static boolean exportMedias(FrontendMedia media, File mediasFolder, String name) {
+    boolean complete = true;
+    int count = 0;
+    for (VPinScreen screen : VPinScreen.values()) {
+      //sorted, so that "Table.mp4" gets the name without a number and not "Table01.mp4"
+      List<File> files = media.getMediaItems(screen).stream()
+          .map(FrontendMediaItem::getFile)
+          .filter(file -> file != null && file.isFile())
+          .sorted(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER))
+          .toList();
+      int index = 0;
+      for (File file : files) {
+        String type = MEDIA_TYPES.get(screen);
+        if (type == null) {
+          complete = false;
+          continue;
+        }
+        try {
+          String suffix = "." + FilenameUtils.getExtension(file.getName()).toLowerCase();
+          File target;
+          do {
+            target = new File(mediasFolder, "(" + type + ") " + name + (index == 0 ? "" : String.format("%02d", index)) + suffix);
+            index++;
+          }
+          while (target.exists() && !org.apache.commons.io.FileUtils.contentEquals(file, target));
+
+          if (!target.exists()) {
+            org.apache.commons.io.FileUtils.copyFile(file, target);
+            count++;
+          }
+        }
+        catch (IOException e) {
+          LOG.error("Failed to copy \"{}\" into \"{}\": {}", file.getAbsolutePath(), mediasFolder.getAbsolutePath(), e.getMessage(), e);
+          complete = false;
+        }
+      }
+    }
+    LOG.info("Exported {} media file(s) into \"{}\"", count, mediasFolder.getAbsolutePath());
+    return complete;
   }
 
   /**
