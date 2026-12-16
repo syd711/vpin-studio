@@ -839,6 +839,23 @@ public class BackglassService implements InitializingBean {
     return cacheDirectB2SVersion.remove(versionCacheKey(emulatorId, FileUtils.baseUniqueFile(fileName)));
   }
 
+  /**
+   * Updates the cached backglasses of a table folder that has been renamed, the keys contain the folder.
+   */
+  public void tableFolderRenamed(int emulatorId, @NonNull File oldFolder, @NonNull File newFolder) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null) {
+      return;
+    }
+    String prefix = versionCacheKey(emulatorId, emulator.getGameFileName(oldFolder) + "/").toLowerCase();
+    cacheDirectB2SVersion.keySet().removeIf(key -> key.toLowerCase().startsWith(prefix));
+
+    IOFileFilter filter = new SuffixFileFilter(BackglassFileType.extensions(), IOCase.INSENSITIVE);
+    for (File file : org.apache.commons.io.FileUtils.listFiles(newFolder, filter, DirectoryFileFilter.DIRECTORY)) {
+      reloadDirectB2SAndVersions(emulator, FileUtils.fromUniqueFile(emulator.getGameFileName(file)));
+    }
+  }
+
   private static String versionCacheKey(int emulatorId, String baseName) {
     return emulatorId + "@" + baseName.replaceAll("\\\\", "/");
   }

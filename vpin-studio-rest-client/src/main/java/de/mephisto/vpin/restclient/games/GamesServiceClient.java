@@ -12,6 +12,8 @@ import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
+import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameResult;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.highscores.HighscoreFiles;
@@ -225,6 +227,21 @@ public class GamesServiceClient extends VPinStudioClientService {
     catch (Exception e) {
       LOG.error("Failed to " + (descriptor.isMove() ? "move" : "copy") + " game " + descriptor.getGameId() + ": " + e.getMessage(), e);
       throw e;
+    }
+  }
+
+  /**
+   * Renames the folder of the given VPX table, the game file names of all tables in this folder are updated.
+   */
+  public TableFolderRenameResult renameTableFolder(int gameId, @NonNull String name) {
+    TableFolderRenameDescriptor descriptor = new TableFolderRenameDescriptor();
+    descriptor.setGameId(gameId);
+    descriptor.setName(name);
+    try {
+      return getRestClient().post(API + "games/renameTableFolder", descriptor, TableFolderRenameResult.class);
+    }
+    finally {
+      clearCache();
     }
   }
 

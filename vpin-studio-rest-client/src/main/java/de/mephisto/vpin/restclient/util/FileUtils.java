@@ -245,6 +245,16 @@ public class FileUtils {
     return true;
   }
 
+  private static final Pattern RESERVED_WINDOWS_NAMES = Pattern.compile("(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?", Pattern.CASE_INSENSITIVE);
+
+  /**
+   * A single folder name that is valid on Windows: no path, no reserved device name, no dot or blank at the end.
+   */
+  public static boolean isValidFolderName(@NonNull String name) {
+    return !name.isBlank() && name.equals(name.trim()) && !name.endsWith(".") && isValidFilename(name)
+        && name.chars().noneMatch(c -> c < 32) && !RESERVED_WINDOWS_NAMES.matcher(name).matches();
+  }
+
   public static boolean isValidFilenameWithPath(@NonNull String name) {
     for (Character c : INVALID_WINDOWS_SPECIFIC_CHARS_WITH_PATH) {
       if (name.contains(String.valueOf(c))) {

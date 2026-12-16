@@ -86,7 +86,19 @@
                                                       </Label>
                                                       <!-- row 1: File Name -->
                                                       <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.file_name" GridPane.rowIndex="1" />
-                                                      <TextField fx:id="gameFileName" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                                      <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                                         <children>
+                                                            <TextField fx:id="gameFileName" maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS" />
+                                                            <Button fx:id="renameFolderBtn" mnemonicParsing="false" onAction="#onRenameFolder" styleClass="sm-button, sm-button-icon">
+                                                               <graphic>
+                                                                  <FontIcon iconLiteral="mdi2f-folder-edit-outline" iconSize="18" styleClass="c-icon-white" />
+                                                               </graphic>
+                                                               <tooltip>
+                                                                  <Tooltip text="%tables.table_folder_rename.tooltip" />
+                                                               </tooltip>
+                                                            </Button>
+                                                         </children>
+                                                      </HBox>
                                                       <Label GridPane.columnIndex="2" GridPane.rowIndex="1">
                                                          <graphic>
                                                             <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2h-help-circle-outline" iconSize="16" />

@@ -10,11 +10,19 @@
   initial recording delay can still be watched.
 - **VPX 10.8.1/10.9 Table Folders**: The `pinmame` folder of an imported, moved or copied table is always created with
   its `roms` and `nvram` folders.
+- **Move/Copy Table**: The option for the `medias` folder (stand-alone format) copies all frontend media of the table,
+  including FullDMD, Other, Logo and multiple assets per screen. If the target emulator has no media folder in the
+  frontend, a move removes the original media once all of it has been copied.
+- **Table Importer**: Tables with a `medias` folder (VPX 10.8.1/10.9 layout) show their number of media files, which can
+  be imported into the frontend together with the table. Existing media is kept.
+- **Rename Table Folders**: The **Table Data** dialog has a button next to the file name to rename the folder of a VPX
+  table. All tables of the folder are updated, files named after the folder (backglass, `.info`, `medias`) are renamed too.
 - **Table Upload**: The dialog shows the full target path of the table file. The subfolder name offers suggestions
   (table file, archive, VPS match, cloned table) and drops characters not allowed in folder names.
 - **Fixes**:
   - VPS auto-fill: tags were duplicated when a VPS match was applied again, e.g. after replacing a table.
   - Table upload: a Future Pinball table was put into a subfolder when the subfolder option was turned on for VPX tables.
+  - PinballX, PinballY and Standalone: a table lost its Studio data on the next server start after its file was renamed.
 
 ---
 

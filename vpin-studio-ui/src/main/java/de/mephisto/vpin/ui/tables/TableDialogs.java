@@ -480,6 +480,18 @@ public class TableDialogs {
   }
 
 
+  /**
+   * @return the new folder name or null if the dialog has been cancelled
+   */
+  @Nullable
+  public static String openTableFolderRenameDialog(Stage owner, GameRepresentation game, String folderName) {
+    Stage stage = Dialogs.createStudioDialogStage(owner, TableFolderRenameController.class, "dialog-table-folder-rename.fxml", Messages.get("tables.table_folder_rename.title"), null);
+    TableFolderRenameController controller = (TableFolderRenameController) stage.getUserData();
+    controller.setData(stage, game, folderName);
+    stage.showAndWait();
+    return controller.getResult();
+  }
+
   public static void openTableMoveCopyDialog(TableOverviewController tableOverviewController, GameRepresentation game) {
     openTableMoveCopyDialog(tableOverviewController, Collections.singletonList(game));
   }

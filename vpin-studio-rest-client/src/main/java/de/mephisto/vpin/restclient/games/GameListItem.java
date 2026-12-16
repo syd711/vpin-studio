@@ -17,6 +17,30 @@ public class GameListItem {
    * True if the folder of the game file uses the VPX 10.8.1 file layout (the "pinmame" folder exists next to it)
    */
   private boolean perTableLayout;
+  /**
+   * The number of files in the "medias" folder next to the table that can be imported into the frontend
+   */
+  private int mediaCount;
+  /**
+   * True to copy the media of the "medias" folder into the media folders of the frontend on import
+   */
+  private boolean importMedias;
+
+  public int getMediaCount() {
+    return mediaCount;
+  }
+
+  public void setMediaCount(int mediaCount) {
+    this.mediaCount = mediaCount;
+  }
+
+  public boolean isImportMedias() {
+    return importMedias;
+  }
+
+  public void setImportMedias(boolean importMedias) {
+    this.importMedias = importMedias;
+  }
 
   public String getGameFileName() {
     return gameFileName;

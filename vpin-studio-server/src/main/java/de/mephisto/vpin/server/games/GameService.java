@@ -451,6 +451,8 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
           item.setPerTableLayout(emulator.isVpxEmulator() && FolderLookupService.isPerTableFolder(folder, gamesFolder));
         }
 
+        item.setMediaCount(frontendService.getImportableMedias(emulator, file).values().stream().mapToInt(List::size).sum());
+
         if (emulator.isMameEmulator()) {
           String fullName = mameService.resolveMAMENameFor(FilenameUtils.getBaseName(file.getName()));
           item.setName(fullName);

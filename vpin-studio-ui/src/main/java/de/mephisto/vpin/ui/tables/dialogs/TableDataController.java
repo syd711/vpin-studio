@@ -16,6 +16,7 @@ import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameList;
 import de.mephisto.vpin.restclient.games.GameListItem;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameResult;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.tagging.TaggingUtil;
@@ -96,6 +97,8 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
   @FXML
   private TextField gameFileName;
+  @FXML
+  private Button renameFolderBtn;
 
   @FXML
   private TextField gameVersion;
@@ -575,6 +578,52 @@ public class TableDataController extends BasePrevNextController implements AutoC
     return null;
   }
 
+  /**
+   * The folder of a table in a subfolder of the games folder, null if it has none.
+   */
+  @Nullable
+  private static String getTableFolderName(@Nullable String gameFileName) {
+    String path = gameFileName != null ? gameFileName.replace('\\', '/') : "";
+    int end = path.lastIndexOf('/');
+    return end > 0 ? path.substring(path.lastIndexOf('/', end - 1) + 1, end) : null;
+  }
+
+  @FXML
+  private void onRenameFolder(ActionEvent e) {
+    //unsaved changes still have the old game file name
+    onAutosave(this::renameFolder);
+  }
+
+  private void renameFolder() {
+    GameRepresentation current = client.getGameService().getGame(game.getId());
+    String folderName = current != null ? getTableFolderName(current.getGameFileName()) : null;
+    if (folderName == null) {
+      return;
+    }
+    String name = TableDialogs.openTableFolderRenameDialog(stage, current, folderName);
+    if (name != null) {
+      String error;
+      List<Integer> gameIds = Collections.emptyList();
+      try {
+        TableFolderRenameResult result = client.getGameService().renameTableFolder(current.getId(), name);
+        error = result.getError();
+        gameIds = result.getGameIds();
+      }
+      catch (Exception ex) {
+        LOG.error("Failed to rename table folder \"{}\": {}", folderName, ex.getMessage(), ex);
+        error = String.valueOf(ex.getMessage());
+      }
+      if (error != null) {
+        WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("tables.table_folder_rename.failed", folderName), error);
+      }
+      for (Integer gameId : gameIds) {
+        EventManager.getInstance().notifyTableChange(gameId, null);
+      }
+    }
+    setDialogDirty(false);
+    switchGame(client.getGameService().getGame(current.getId()));
+  }
+
   @FXML
   private void onApplyClick(ActionEvent e) {
     TableDataController.lastTab = tabPane.getSelectionModel().getSelectedIndex();
@@ -687,6 +736,8 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    renameFolderBtn.managedProperty().bindBidirectional(renameFolderBtn.visibleProperty());
+    renameFolderBtn.setVisible(false);
     openAssetMgrBtn.managedProperty().bindBidirectional(openAssetMgrBtn.visibleProperty());
     patchVersionPanel.managedProperty().bindBidirectional(patchVersionPanel.visibleProperty());
     customizationPane.managedProperty().bindBidirectional(customizationPane.visibleProperty());
@@ -1185,6 +1236,8 @@ public class TableDataController extends BasePrevNextController implements AutoC
       else {
         gameFileName.setDisable(Strings.CI.contains(game.getGameFileName(), "/") || Strings.CI.contains(game.getGameFileName(), "\\") || !client.getEmulatorService().isVpxGame(game));
       }
+
+      renameFolderBtn.setVisible(!readOnly && client.getEmulatorService().isVpxGame(game) && getTableFolderName(game.getGameFileName()) != null);
 
       boolean hasNoDetail = tableDetails == null;
 
