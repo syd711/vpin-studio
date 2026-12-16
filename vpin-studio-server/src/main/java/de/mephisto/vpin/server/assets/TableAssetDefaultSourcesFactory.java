@@ -29,6 +29,11 @@ public class TableAssetDefaultSourcesFactory {
     if (sourceEntry.isEmpty()) {
       updatesList.add(createManiaLogosAssetSource());
     }
+
+    sourceEntry = sources.stream().filter(s -> s.getType().equals(TableAssetSourceType.VPinPlayMedia)).findFirst();
+    if (sourceEntry.isEmpty()) {
+      updatesList.add(createVPinPlayAssetSource());
+    }
     return updatesList;
   }
 
@@ -76,6 +81,22 @@ public class TableAssetDefaultSourcesFactory {
     source.setEnabled(true);
     source.setLocation("vpin-mania.net");
     source.setSupportedScreens(Arrays.asList(VPinScreen.Logo.name(), VPinScreen.Wheel.name()));
+    return source;
+  }
+
+  /**
+   * https://media.vpinplay.com/api-spec, disabled until the user has entered an API key.
+   */
+  private static TableAssetSource createVPinPlayAssetSource() {
+    TableAssetSource source = new TableAssetSource();
+    source.setId(VPinPlayTableAssetAdapter.SOURCE_ID);
+    source.setLookupStrategy(AssetLookupStrategy.screens);
+    source.setType(TableAssetSourceType.VPinPlayMedia);
+    source.setName("VPinPlay Media");
+    source.setProvided(true);
+    source.setEnabled(false);
+    source.setLocation(VPinPlayTableAssetAdapter.BASE_URL);
+    source.setSupportedScreens(VPinPlayTableAssetAdapter.MEDIA_TYPES.keySet().stream().map(VPinScreen::name).toList());
     return source;
   }
 }

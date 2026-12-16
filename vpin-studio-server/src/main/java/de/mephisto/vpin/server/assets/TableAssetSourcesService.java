@@ -84,6 +84,13 @@ public class TableAssetSourcesService implements PreferenceChangedListener, Init
     return tableAssetSource;
   }
 
+  /**
+   * Tests the given, not necessarily saved, source.
+   */
+  public boolean testAssetSource(@NonNull TableAssetSource tableAssetSource) {
+    return tableAssetsService.testConnection(tableAssetSource);
+  }
+
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
     if (PreferenceNames.ASSET_SOURCES_SETTINGS.equalsIgnoreCase(propertyName)) {

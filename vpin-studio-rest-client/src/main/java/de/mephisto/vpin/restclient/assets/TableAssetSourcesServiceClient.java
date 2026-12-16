@@ -41,6 +41,13 @@ public class TableAssetSourcesServiceClient extends VPinStudioClientService {
     return getRestClient().delete(API + "assetsources/" + id);
   }
 
+  /**
+   * Tests the connection of the given source without saving it.
+   */
+  public boolean testAssetSource(TableAssetSource source) {
+    return Boolean.TRUE.equals(getRestClient().post(API + "assetsources/test", source, Boolean.class));
+  }
+
   public TableAssetSource saveAssetSource(TableAssetSource source) throws Exception {
     try {
       return getRestClient().post(API + "assetsources/save", source, TableAssetSource.class);

@@ -13,6 +13,10 @@
   incl. alternates like `Table (1).directb2s`), named after the target table. Before, only the active backglass was
   copied, while a move deleted all versions at the source. Backups already contained all versions; a restore now
   installs all of them instead of keeping only one.
+- **VPinPlay Media Source**: The media library of [media.vpinplay.com](https://media.vpinplay.com) can be searched in the
+  **Asset Manager** (wheels, logos, info, help, audio, topper and loading media). Enter your personal API key under
+  **Preferences → Media Sources → VPinPlay Media** to enable it.
+- **Asset Manager**: Disabled media sources are no longer listed in the source selection.
 - **Fixes**:
   - A failed media download deleted the existing media file and was not reported.
 

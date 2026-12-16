@@ -1219,7 +1219,9 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       openPlaylistManagerBtn.setVisible(false);
     }
 
-    List<TableAssetSource> assetSources = new ArrayList<>(client.getAssetSourcesService().getAssetSources());
+    List<TableAssetSource> assetSources = client.getAssetSourcesService().getAssetSources().stream()
+        .filter(TableAssetSource::isEnabled)
+        .collect(Collectors.toCollection(ArrayList::new));
     File dropInFolder = getDropInFolder();
     assetSourceMenuButton.setVisible(!assetSources.isEmpty() || dropInFolder != null);
     if (!assetSources.isEmpty() || dropInFolder != null) {

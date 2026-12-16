@@ -146,6 +146,10 @@ public class TableAssetsService {
     return adapter.map(TableAssetsAdapter::testConnection).orElse(false);
   }
 
+  public boolean testConnection(@NonNull TableAssetSource source) {
+    return tableAssetAdapterFactory.createAdapter(vpsService, source).testConnection();
+  }
+
   public boolean invalidateMediaCache(@NonNull String assetSourceId) {
     Optional<TableAssetsAdapter<Game>> adapter = getAllAdapters().stream().filter(a -> a.getAssetSource().getId().equalsIgnoreCase(assetSourceId)).findFirst();
     if (adapter.isPresent()) {

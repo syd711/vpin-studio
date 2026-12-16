@@ -35,6 +35,11 @@ public class TableAssetSourcesResource {
     return tableAssetSourcesService.deleteAssetSource(sourceId);
   }
 
+  @PostMapping("/test")
+  public boolean testSource(@RequestBody TableAssetSource tableAssetSource) {
+    return tableAssetSourcesService.testAssetSource(tableAssetSource);
+  }
+
   @PostMapping("/save")
   public TableAssetSource save(@RequestBody TableAssetSource tableAssetSource) throws Exception {
     return tableAssetSourcesService.save(tableAssetSource);

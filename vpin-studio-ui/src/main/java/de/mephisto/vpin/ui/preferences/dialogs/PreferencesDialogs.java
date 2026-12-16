@@ -28,7 +28,8 @@ public class PreferencesDialogs {
         PreferencesDialogs.openMediaSourceWebAssetDialog(source);
         break;
       }
-      case ManiaLogos: {
+      case ManiaLogos:
+      case VPinPlayMedia: {
         PreferencesDialogs.openMediaSourceWebAssetDialog(source);
         break;
       }
