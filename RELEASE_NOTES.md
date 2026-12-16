@@ -13,6 +13,8 @@
 - **Move/Copy Table**: The option for the `medias` folder (stand-alone format) copies all frontend media of the table,
   including FullDMD, Other, Logo and multiple assets per screen. If the target emulator has no media folder in the
   frontend, a move removes the original media once all of it has been copied.
+- **Table Importer**: Tables with a `medias` folder (VPX 10.8.1/10.9 layout) show their number of media files, which can
+  be imported into the frontend together with the table. Existing media is kept.
 - **Fixes**:
   - VPS auto-fill: tags were duplicated when a VPS match was applied again, e.g. after replacing a table.
 

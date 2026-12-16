@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.tables.dialogs;
 
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
@@ -51,8 +52,19 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 public class TableImportController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+  /**
+   * The last state of the "import media" checkbox, selected by default.
+   */
+  private static final String IMPORT_MEDIAS = "tableImportMedias";
+
   @FXML
   private Label descriptionLabel;
+
+  @FXML
+  private VBox importMediasBox;
+
+  @FXML
+  private CheckBox importMediasCheckBox;
 
   @FXML
   private Label countLabel;
@@ -94,6 +106,7 @@ public class TableImportController implements Initializable, DialogController {
     for (CheckBox checkBox : checkBoxes) {
       if (checkBox.isSelected()) {
         GameListItem item = (GameListItem) checkBox.getUserData();
+        item.setImportMedias(item.getMediaCount() > 0 && importMediasCheckBox.isSelected());
         importList.getItems().add(item);
       }
     }
@@ -146,7 +159,10 @@ public class TableImportController implements Initializable, DialogController {
           }
         }
       });
+      importMediasCheckBox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(IMPORT_MEDIAS)));
+      importMediasCheckBox.selectedProperty().addListener((observable, oldValue, newValue) -> LocalUISettings.saveProperty(IMPORT_MEDIAS, String.valueOf(newValue)));
       refreshSelection();
+      setImportMediasVisible(false);
 
       List<GameEmulatorRepresentation> filtered = new ArrayList<>(client.getEmulatorService().getFilteredEmulatorsWithAllVpx(uiSettings));
       filtered = filtered.stream().filter(e -> !e.isZaccariaEmulator() && !e.isFxEmulator()).collect(Collectors.toList());
@@ -210,10 +226,25 @@ public class TableImportController implements Initializable, DialogController {
             }
           }
 
+          setImportMediasVisible(importableTables.getItems().stream().anyMatch(item -> item.getMediaCount() > 0));
           selectAllCheckbox.setDisable(importableTables.getItems().isEmpty());
           emulatorCombo.setDisable(false);
           refreshSelection();
         });
+  }
+
+  /**
+   * The option is only offered if at least one of the listed tables has media in its table folder.
+   */
+  private void setImportMediasVisible(boolean visible) {
+    if (importMediasBox.isManaged() == visible) {
+      return;
+    }
+    importMediasBox.setVisible(visible);
+    importMediasBox.setManaged(visible);
+    if (stage != null) {
+      stage.sizeToScene();
+    }
   }
 
   private HBox createRow(GameEmulatorRepresentation emulator, GameListItem item, boolean deletable) {
@@ -257,6 +288,14 @@ public class TableImportController implements Initializable, DialogController {
       layoutPill.setMinWidth(Region.USE_PREF_SIZE);
       layoutPill.setTooltip(new Tooltip(Messages.get("tables.table_import.per_table_layout_tooltip")));
       row.getChildren().add(layoutPill);
+    }
+
+    if (item.getMediaCount() > 0) {
+      Label mediaPill = new Label(Messages.get("tables.table_import.media_count", item.getMediaCount()));
+      mediaPill.getStyleClass().addAll("sm-pill", "sm-pill-unknown");
+      mediaPill.setMinWidth(Region.USE_PREF_SIZE);
+      mediaPill.setTooltip(new Tooltip(Messages.get("tables.table_import.media_count_tooltip")));
+      row.getChildren().add(mediaPill);
     }
 
     Label size = new Label(FileUtils.readableFileSize(item.getFileSize()));
@@ -328,6 +367,8 @@ public class TableImportController implements Initializable, DialogController {
     summaryLabel.setText(total == 0 ? "" : Messages.get("tables.table_import.summary", selected, total));
     saveBtn.setDisable(selected == 0);
     saveBtn.setText(selected == 0 ? Messages.get("tables.table_import.import") : Messages.get("tables.table_import.import_n", selected));
+
+    importMediasBox.setDisable(checkBoxes.stream().noneMatch(c -> c.isSelected() && ((GameListItem) c.getUserData()).getMediaCount() > 0));
 
     updatingSelectAll = true;
     selectAllCheckbox.setIndeterminate(selected > 0 && selected < total);

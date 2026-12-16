@@ -61,6 +61,14 @@
                   </ScrollPane>
                </children>
             </VBox>
+
+            <!-- media of the table folders, only shown if there is any -->
+            <VBox fx:id="importMediasBox" spacing="4.0">
+               <children>
+                  <CheckBox fx:id="importMediasCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_import.import_medias" />
+                  <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_import.import_medias_hint" wrapText="true" />
+               </children>
+            </VBox>
          </children>
          <padding>
             <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />

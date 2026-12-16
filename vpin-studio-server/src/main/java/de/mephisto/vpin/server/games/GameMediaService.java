@@ -15,6 +15,7 @@ import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
+import de.mephisto.vpin.commons.utils.CommonImageUtil;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
@@ -169,9 +170,10 @@ public class GameMediaService extends MediaService {
    * VPX 10.8.1 file layout gets the values of its information file and the ROM from the shared VPinMAME folder if it
    * has none next to it, see {@link #completePerTableInstallation(Game)}.
    *
+   * @param importMedias true to copy the media of the medias folder next to the table into the frontend
    * @return the id of the new game, or -1 if the import failed
    */
-  public int importTableFile(@NonNull File tableFile, int emulatorId) {
+  public int importTableFile(@NonNull File tableFile, int emulatorId, boolean importMedias) {
     if (!tableFile.exists()) {
       LOG.warn("Skipped import of \"{}\", the file does not exist.", tableFile.getAbsolutePath());
       return -1;
@@ -181,9 +183,53 @@ public class GameMediaService extends MediaService {
       Game game = gameService.scanGame(gameId, true);
       if (game != null) {
         completePerTableInstallation(game);
+        if (importMedias) {
+          importMediasFolder(game);
+        }
       }
     }
     return gameId;
+  }
+
+  /**
+   * Copies the media of the medias folder next to the table into the media folders of the frontend, named after the
+   * game. Screens that already have media for this game name are skipped, nothing is overwritten.
+   */
+  private void importMediasFolder(@NonNull Game game) {
+    int count = 0;
+    for (Map.Entry<VPinScreen, List<File>> entry : frontendService.getImportableMedias(game.getEmulator(), game.getGameFile()).entrySet()) {
+      VPinScreen screen = entry.getKey();
+      if (frontendService.getMediaFiles(game, screen).stream().anyMatch(f -> isMediaNamedAfter(f, game.getGameName()))) {
+        LOG.info("Skipped media import of screen {} for \"{}\", it already has media.", screen, game.getGameDisplayName());
+        continue;
+      }
+      for (File file : entry.getValue()) {
+        try {
+          String suffix = FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT);
+          File target = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, suffix, true);
+          org.apache.commons.io.FileUtils.copyFile(file, target);
+          target = CommonImageUtil.convertWebPToPngIfNeeded(target);
+          LOG.info("Imported media \"{}\" to \"{}\"", file.getAbsolutePath(), target.getAbsolutePath());
+          count++;
+          notifyGameScreenAssetsChanged(game.getId(), screen, target);
+        }
+        catch (Exception e) {
+          LOG.error("Failed to import media \"{}\": {}", file.getAbsolutePath(), e.getMessage(), e);
+        }
+      }
+    }
+    if (count > 0) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.FRONTEND_MEDIA, null);
+    }
+  }
+
+  /**
+   * True for "name.ext", "name01.ext" and "name(SCREEN3).ext": PinballX and PinballY also return the media of games
+   * whose name only starts with the given one.
+   */
+  static boolean isMediaNamedAfter(@NonNull File file, @NonNull String gameName) {
+    String baseName = FilenameUtils.getBaseName(file.getName());
+    return StringUtils.startsWithIgnoreCase(baseName, gameName) && baseName.substring(gameName.length()).matches("\\d{0,2}(\\(.*\\))?");
   }
 
   /**

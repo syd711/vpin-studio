@@ -15,7 +15,9 @@ import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.*;
 import de.mephisto.vpin.server.mame.MameService;
+import de.mephisto.vpin.server.vpx.VpxMediasFolder;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
+import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
 import de.mephisto.vpin.server.playlists.Playlist;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -728,6 +730,25 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
     MediaAccessStrategy mediaStrategy = getFrontendConnector().getMediaAccessStrategy();
     String mediaSearchTerm = game.getMediaSearch();
     return mediaStrategy != null ? mediaStrategy.getScreenMediaFiles(game, screen, mediaSearchTerm) : Collections.emptyList();
+  }
+
+  /**
+   * Returns the media of the medias folder next to the given table file that can be copied into the media folders of
+   * the frontend. Empty in Standalone mode, where the medias folder is used directly, and for emulators without a
+   * media folder.
+   */
+  @NonNull
+  public Map<VPinScreen, List<File>> getImportableMedias(@NonNull GameEmulator emulator, @NonNull File tableFile) {
+    MediaAccessStrategy mediaStrategy = getFrontendConnector().getMediaAccessStrategy();
+    if (!emulator.isVpxEmulator() || mediaStrategy == null || mediaStrategy instanceof StandaloneMediaAccessStrategy
+        || StringUtils.isBlank(emulator.getMediaDirectory())) {
+      return Collections.emptyMap();
+    }
+    Map<VPinScreen, List<File>> medias = VpxMediasFolder.findMedias(tableFile);
+    if (!medias.isEmpty()) {
+      medias.keySet().retainAll(getFrontend().getSupportedScreens());
+    }
+    return medias;
   }
 
   public FrontendMediaItem getMediaItem(@NonNull Game game, @NonNull VPinScreen screen, String name) {

@@ -97,7 +97,7 @@ public class FrontendResource {
 
   @PostMapping("/import")
   public JobDescriptor importTable(@RequestBody GameListItem item) {
-    gameMediaService.importTableFile(new File(item.getFileName()), item.getEmuId());
+    gameMediaService.importTableFile(new File(item.getFileName()), item.getEmuId(), item.isImportMedias());
     return JobDescriptorFactory.ok(-1);
   }
 
