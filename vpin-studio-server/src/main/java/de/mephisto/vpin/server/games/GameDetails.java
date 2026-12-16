@@ -35,6 +35,12 @@ public class GameDetails {
   @Column(length = 4096)
   public String scripts;
 
+  /**
+   * The serialized {@link de.mephisto.vpin.connectors.vps.matcher.ScriptHints}, null if the script has not been read yet
+   */
+  @Column(length = 4096)
+  private String scriptHints;
+
   @Column(length = 1024)
   public String updates;
 
@@ -239,6 +245,14 @@ public class GameDetails {
 
   public void setScripts(String scripts) {
     this.scripts = scripts;
+  }
+
+  public String getScriptHints() {
+    return scriptHints;
+  }
+
+  public void setScriptHints(String scriptHints) {
+    this.scriptHints = scriptHints;
   }
 
   public Instant getCreatedAt() {

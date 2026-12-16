@@ -7,7 +7,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.text.similarity.CosineDistance;
 import org.apache.commons.text.similarity.EditDistance;
+import org.jspecify.annotations.Nullable;
 
+import de.mephisto.vpin.connectors.vps.model.VpsFeatures;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 
@@ -17,6 +19,18 @@ public class TableVersionMatcher {
 
   private double THRESHOLD_NOTFOUND = 3.5;
 
+  /**
+   * The weight of the script hints if the filename or the table info contain a version: these are more reliable, the
+   * script then only decides between equally good matches
+   */
+  private static final double HINT_WEIGHT_KNOWN_VERSION = 0.02;
+
+  /**
+   * VPS lists these features only for tables with the matching script code, but not for all of them
+   */
+  private static final List<String> REQUIRED_CODE = List.of(VpsFeatures.NFOZZY, VpsFeatures.FLEEP, VpsFeatures.LUT,
+      VpsFeatures.SSF, VpsFeatures.SCORBIT, VpsFeatures.INCL_PUP);
+
   EditDistance<Double> ed = new CosineDistance();
 
   public TableVersionMatcher(VpsDebug debug) {
@@ -24,6 +38,10 @@ public class TableVersionMatcher {
   }
 
   public VpsTableVersion findVersion(VpsTable table, String[] tableFormats, String tableInfoName, String tableInfoAuthor, boolean authorFromTable, String tableInfoVersion, Long lastUpdate) {
+    return findVersion(table, tableFormats, tableInfoName, tableInfoAuthor, authorFromTable, tableInfoVersion, lastUpdate, null);
+  }
+
+  public VpsTableVersion findVersion(VpsTable table, String[] tableFormats, String tableInfoName, String tableInfoAuthor, boolean authorFromTable, String tableInfoVersion, Long lastUpdate, @Nullable ScriptHints hints) {
 
     List<VpsTableVersion> tableFiles = tableFormats != null ?
         table.getTableFilesForFormat(tableFormats):
@@ -41,7 +59,8 @@ public class TableVersionMatcher {
     if (StringUtils.isEmpty(tableInfoName) 
             && StringUtils.isEmpty(tableInfoVersion) 
             && StringUtils.isEmpty(tableInfoAuthor)
-            && lastUpdate == null) {
+            && lastUpdate == null
+            && hints == null) {
       return null;
     }
       
@@ -79,7 +98,8 @@ public class TableVersionMatcher {
       double dAuthor = 0.5d;
 
       // if strong match via name OR file last update on same day as VPS last update, disconnect other match
-      if (dName < 0.3 || dLastUpdate < 1) {
+      boolean strongMatch = dName < 0.3 || dLastUpdate < 1;
+      if (strongMatch) {
         dVersion = 0;
         dAuthor = 0;
       } 
@@ -107,6 +127,11 @@ public class TableVersionMatcher {
 
       // now calculate the distance
       double d = (1 + dName) * (1 + dAuthor) * (1 + dVersion / 3.0)  - 1;
+      if (hints != null) {
+        double weight = StringUtils.isEmpty(tableInfoVersion) ? 1 : HINT_WEIGHT_KNOWN_VERSION;
+        double score = hintScore(tableVersion, hints);
+        d -= weight * (strongMatch ? Math.max(0, score) : score);
+      }
 
       if (debug != null) {
         debug.startDebug();
@@ -127,6 +152,40 @@ public class TableVersionMatcher {
     }
 
     return distance < THRESHOLD_NOTFOUND ? foundVersion : null;
+  }
+
+  /**
+   * @return how well the script fits to the VPS version, 0 if it tells nothing, negative if it contradicts
+   */
+  double hintScore(VpsTableVersion tableVersion, ScriptHints hints) {
+    double score = 0;
+
+    List<String> features = tableVersion.getFeatures();
+    if (features != null && !features.isEmpty()) {
+      for (String feature : REQUIRED_CODE) {
+        if (features.contains(feature) && !hints.features().contains(feature)) {
+          score -= 0.3;
+        }
+      }
+      boolean vr = features.contains(VpsFeatures.VR) || features.contains(VpsFeatures.HYBRID);
+      score += vr == hints.features().contains(VpsFeatures.VR) ? 0.2 : -0.4;
+      if (features.contains(VpsFeatures.NO_ROM) && !hints.features().contains(VpsFeatures.NO_ROM)) {
+        score -= 0.4;
+      }
+    }
+
+    List<String> authors = tableVersion.getAuthors();
+    if (authors != null && !authors.isEmpty() && !hints.authors().isEmpty()) {
+      long credited = authors.stream().map(ScriptHints::normalizeAuthor).distinct().filter(hints.authors()::contains).count();
+      long total = authors.stream().map(ScriptHints::normalizeAuthor).distinct().count();
+      score += 0.6 * credited / total;
+    }
+
+    String version = cleanVersion(tableVersion.getVersion());
+    if (!version.isEmpty() && hints.versions().stream().anyMatch(v -> versionDistance(version, v) == 0)) {
+      score += 0.3;
+    }
+    return score;
   }
 
   private double authorDistance(String[] tableInfoAuthors, int i, List<String> tableVersionAuthors, int max) {

@@ -2,6 +2,8 @@ package de.mephisto.vpin.server.vps;
 
 import de.mephisto.vpin.connectors.vps.VPS;
 import de.mephisto.vpin.connectors.vps.VpsDiffer;
+import de.mephisto.vpin.connectors.vps.matcher.ScriptHints;
+import de.mephisto.vpin.connectors.vps.matcher.ScriptHintsParser;
 import de.mephisto.vpin.connectors.vps.matcher.VpsAutomatcher;
 import de.mephisto.vpin.connectors.vps.matcher.VpsMatch;
 import de.mephisto.vpin.connectors.vps.model.VPSChanges;
@@ -20,6 +22,7 @@ import de.mephisto.vpin.server.util.Version;
 import de.mephisto.vpin.server.vpsdb.VpsDbEntry;
 import de.mephisto.vpin.server.vpsdb.VpsEntryService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vpx.VPXUtil;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -108,10 +111,43 @@ public class VpsService implements InitializingBean {
         tableInfo != null ? tableInfo.getTableName() : null,
         tableInfo != null ? tableInfo.getAuthorName() : null,
         tableInfo != null ? tableInfo.getTableVersion() : null,
-        lastmodified, overwrite);
+        lastmodified, overwrite, isMatchRequired(vpsMatch, overwrite) ? getScriptHints(game) : null);
     return vpsMatch;
   }
 
+  private static boolean isMatchRequired(VpsMatch vpsMatch, boolean overwrite) {
+    return overwrite || StringUtils.isEmpty(vpsMatch.getExtTableId()) || StringUtils.isEmpty(vpsMatch.getExtTableVersionId());
+  }
+
+  /**
+   * The hints are stored by the table scan. For tables scanned by an older version, only the script is read here once,
+   * a complete scan would also reset the ROM and all other scanned values.
+   */
+  @Nullable
+  private ScriptHints getScriptHints(@NonNull Game game) {
+    File gameFile = game.getGameFile();
+    if (!game.isVpxGame() || gameFile == null || !gameFile.exists()) {
+      return null;
+    }
+
+    try {
+      GameDetails gameDetails = gameDetailsRepositoryService.findByPupId(game.getId());
+      ScriptHints hints = gameDetails != null ? ScriptHints.parse(gameDetails.getScriptHints()) : null;
+      if (hints == null) {
+        hints = ScriptHintsParser.parse(VPXUtil.readScript(gameFile));
+        if (hints != null && gameDetails != null) {
+          gameDetails.setScriptHints(hints.serialize());
+          gameDetailsRepositoryService.saveAndFlush(gameDetails);
+          LOG.info("Stored VPS hints of the script of \"{}\": {}", game.getGameDisplayName(), hints);
+        }
+      }
+      return hints;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to read the VPS hints of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      return null;
+    }
+  }
 
   /**
    * Checks the available table data for updates again the VPS.

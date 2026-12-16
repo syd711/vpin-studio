@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.util;
 
+import de.mephisto.vpin.connectors.vps.matcher.ScriptHintsParser;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.server.roms.ScanResult;
 import de.mephisto.vpin.server.scripteval.EvaluationContext;
@@ -108,6 +109,7 @@ public class VPXFileScanner {
       long start = System.currentTimeMillis();
 
       String script = VPXUtil.readScript(gameFile);
+      result.setScriptHints(ScriptHintsParser.parse(script));
       List<String> allLines = scanLines(gameFile, scriptFolder, result, script);
 
       //---------------------
