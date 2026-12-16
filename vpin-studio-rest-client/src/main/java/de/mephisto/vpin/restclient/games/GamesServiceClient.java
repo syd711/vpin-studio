@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.client.VPinStudioClient;
 import de.mephisto.vpin.restclient.client.VPinStudioClientService;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
@@ -155,6 +156,20 @@ public class GamesServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * @return the locked options and the options in shared folders for the deletion of the given tables
+   */
+  @Nullable
+  public DeleteCheck getDeleteCheck(@NonNull List<Integer> gameIds) {
+    try {
+      return getRestClient().post(API + "games/delete/check", gameIds, DeleteCheck.class);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to check the deletion of games " + gameIds + ": " + e.getMessage(), e);
+      return null;
+    }
+  }
+
+  /**
    * @return true if every selected part of the table has been deleted
    */
   public boolean deleteGame(@NonNull DeleteDescriptor descriptor, @NonNull GameRepresentation game) {
@@ -249,10 +264,19 @@ public class GamesServiceClient extends VPinStudioClientService {
    * Checks the given tables before they are moved or copied to the given VPX emulator, see {@link MoveCopyCheck}.
    */
   public MoveCopyCheck checkMoveOrCopy(List<Integer> gameIds, int targetEmulatorId) {
+    return checkMoveOrCopy(gameIds, targetEmulatorId, SubfolderNaming.TABLE_NAME);
+  }
+
+  /**
+   * See {@link #checkMoveOrCopy(List, int)}, the table folders that already exist at the target are looked up with
+   * the given naming.
+   */
+  public MoveCopyCheck checkMoveOrCopy(List<Integer> gameIds, int targetEmulatorId, SubfolderNaming subfolderNaming) {
     try {
       MoveCopyCheckDescriptor descriptor = new MoveCopyCheckDescriptor();
       descriptor.setGameIds(gameIds);
       descriptor.setTargetEmulatorId(targetEmulatorId);
+      descriptor.setSubfolderNaming(subfolderNaming);
       return getRestClient().post(API + "games/moveOrCopy/check", descriptor, MoveCopyCheck.class);
     }
     catch (Exception e) {

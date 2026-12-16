@@ -3,7 +3,9 @@ package de.mephisto.vpin.server.games;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.assets.AssetRepository;
@@ -43,6 +45,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -327,6 +330,56 @@ public class GameMediaServiceDeleteTest {
     assertThat(tableFolder).doesNotExist();
   }
 
+  @Test
+  void deleteSelection_perTableLayout_deletesFolderWithEmptySubfolders() {
+    assertThat(new File(tableFolder, "pinmame/roms").mkdirs()).isTrue();
+    assertThat(new File(tableFolder, "pinmame/nvram").mkdirs()).isTrue();
+    assertThat(new File(tableFolder, "music").mkdirs()).isTrue();
+
+    assertThat(service.deleteGame(tableFilesOnly())).isTrue();
+
+    assertThat(tableFolder).doesNotExist();
+    assertThat(gamesFolder).exists();
+  }
+
+  @Test
+  void deleteSelection_perTableLayout_keepsFolderWithFileInSubSubfolder() throws IOException {
+    assertThat(new File(tableFolder, "music").mkdirs()).isTrue();
+    File cfg = touch(tableFolder, "pinmame/cfg/" + ROM + ".cfg");
+
+    service.deleteGame(tableFilesOnly());
+
+    assertThat(cfg).exists();
+    assertThat(tableFolder).exists();
+  }
+
+  @Test
+  void deleteSelection_perTableLayout_neverDeletesGamesFolderWithEmptySubfolders() throws IOException {
+    assertThat(new File(gamesFolder, "Empty/pinmame/roms").mkdirs()).isTrue();
+    touch(gamesFolder, "Loose.vpx");
+    Game loose = createGame(2, gamesFolder, "Loose.vpx");
+    when(gameService.getGame(2)).thenReturn(loose);
+    org.apache.commons.io.FileUtils.deleteDirectory(tableFolder);
+
+    DeleteDescriptor descriptor = tableFilesOnly();
+    descriptor.setGameIds(List.of(2));
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(gamesFolder).exists();
+    assertThat(new File(gamesFolder, "Empty/pinmame/roms")).exists();
+  }
+
+  @Test
+  void deleteSelection_legacyLayout_keepsFolderWithEmptySubfolders() {
+    emulator.setPerTableFileStructure(false);
+    emulator.setPerTableFileStructureSupported(false);
+    assertThat(new File(tableFolder, "music").mkdirs()).isTrue();
+
+    service.deleteGame(tableFilesOnly());
+
+    assertThat(new File(tableFolder, "music")).exists();
+  }
+
   // ---- failing steps ----
 
   @Test
@@ -393,6 +446,52 @@ public class GameMediaServiceDeleteTest {
 
     assertThat(first).doesNotExist();
     assertThat(second).doesNotExist();
+  }
+
+  @Test
+  void mediaOfAnotherEmulatorWithSameMediaFolder_isKept() throws IOException {
+    File wheel = givenWheelMediaSharedWithOtherEmulator("POPMedia/Visual Pinball X");
+
+    service.deleteGame(everything());
+
+    assertThat(wheel).exists();
+  }
+
+  @Test
+  void mediaOfAnotherEmulatorWithOwnMediaFolder_isDeleted() throws IOException {
+    File wheel = givenWheelMediaSharedWithOtherEmulator("POPMedia/Visual Pinball X 10.9");
+
+    service.deleteGame(everything());
+
+    assertThat(wheel).doesNotExist();
+  }
+
+  /**
+   * A copy of the table on a second emulator with the same game name, as created by "Copy Table".
+   */
+  private File givenWheelMediaSharedWithOtherEmulator(String otherMediaFolder) throws IOException {
+    emulator.setMediaDirectory(tempDir.resolve("POPMedia/Visual Pinball X").toString());
+    GameEmulator otherEmulator = new GameEmulator();
+    otherEmulator.setId(2);
+    otherEmulator.setType(EmulatorType.VisualPinball);
+    otherEmulator.setMediaDirectory(tempDir.resolve(otherMediaFolder).toString());
+    game.setGameName("Twister");
+    Game other = createGame(2, new File(tempDir.toFile(), "Other/Twister"), "Twister.vpx");
+    other.setEmulator(otherEmulator);
+    other.setGameName("Twister");
+    when(frontendService.getGames()).thenReturn(List.of(game, other));
+
+    MediaAccessStrategy strategy = frontendService.getFrontendConnector().getMediaAccessStrategy();
+    when(strategy.getGameMediaFolder(any(), any(), any(), anyBoolean())).thenAnswer(invocation -> {
+      Game g = invocation.getArgument(0);
+      return new File(g.getEmulator().getMediaDirectory(), invocation.getArgument(1, VPinScreen.class).name());
+    });
+
+    File wheel = touch(tempDir.toFile(), "POPMedia/Visual Pinball X/Wheel/Twister.png");
+    FrontendMediaItem wheelItem = mock(FrontendMediaItem.class);
+    when(wheelItem.getFile()).thenReturn(wheel);
+    when(frontendService.getMediaItems(any(), eq(VPinScreen.Wheel))).thenReturn(List.of(wheelItem));
+    return wheel;
   }
 
   // ---- legacy layout ----
@@ -528,6 +627,77 @@ public class GameMediaServiceDeleteTest {
     service.deleteGame(everything());
 
     assertThat(sharedRom).exists();
+  }
+
+  // ---- VPX 10.9 on Windows: emulator in the legacy layout, files next to the table ----
+
+  @Test
+  void variantInOtherFolder_legacyEmulator_deletesRomNextToTable() throws IOException {
+    emulator.setPerTableFileStructure(false);
+    File romZip = touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    Game other = createGame(2, new File(gamesFolder, "Twister Other"), "Twister.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, other));
+
+    service.deleteGame(everything());
+
+    assertThat(romZip).doesNotExist();
+  }
+
+  @Test
+  void variantInOtherFolder_deletesPupPackNextToTable() throws IOException {
+    File pupPack = touch(tableFolder, "pupvideos/" + ROM + "/screens.pup").getParentFile();
+    Game other = createGame(2, new File(gamesFolder, "Twister Other"), "Twister.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, other));
+
+    DeleteDescriptor descriptor = nothing();
+    descriptor.setDeletePupPack(true);
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(pupPack).doesNotExist();
+    verify(pupPacksService, never()).delete(any());
+  }
+
+  @Test
+  void variantInSameFolder_keepsPupPackNextToTable() throws IOException {
+    File pupPack = touch(tableFolder, "pupvideos/" + ROM + "/screens.pup").getParentFile();
+    Game remake = createGame(2, tableFolder, "Twister Remake.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, remake));
+
+    DeleteDescriptor descriptor = nothing();
+    descriptor.setDeletePupPack(true);
+    service.deleteGame(descriptor);
+
+    assertThat(pupPack).exists();
+  }
+
+  @Test
+  void deleteCheck_filesNextToTable_areNotInSharedFolders() throws IOException {
+    emulator.setPerTableFileStructure(false);
+    touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    touch(tableFolder, "pupvideos/" + ROM + "/screens.pup");
+    Game other = createGame(2, new File(gamesFolder, "Twister Other"), "Twister.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, other));
+
+    DeleteCheck check = service.getDeleteCheck(List.of(1));
+
+    assertThat(check.isRomShared()).isTrue();
+    assertThat(check.getSharedFolderOptions()).doesNotContain(DeleteOption.ROM, DeleteOption.PUP_PACK);
+    assertThat(check.getLockedOptions()).doesNotContain(DeleteOption.ROM, DeleteOption.PUP_PACK)
+        .contains(DeleteOption.DMD_DEVICE_INI, DeleteOption.B2S_TABLE_SETTINGS);
+  }
+
+  @Test
+  void deleteCheck_romInSharedFolder_isLeftOutAndLocked() throws IOException {
+    touch(tableFolder, "pinmame/nvram/" + ROM + ".nv");
+    File sharedRom = touch(tempDir.toFile(), "VPinMAME/roms/" + ROM + ".zip");
+    doReturn(sharedRom.getParentFile()).when(vPinMameService).getRomsFolder();
+    Game other = createGame(2, new File(gamesFolder, "Twister Other"), "Twister.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, other));
+
+    DeleteCheck check = service.getDeleteCheck(List.of(1));
+
+    assertThat(check.getSharedFolderOptions()).contains(DeleteOption.ROM);
+    assertThat(check.getLockedOptions()).contains(DeleteOption.ROM);
   }
 
   // ---- helpers ----

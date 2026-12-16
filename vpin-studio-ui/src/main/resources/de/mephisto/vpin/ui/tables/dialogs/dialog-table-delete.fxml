@@ -127,7 +127,6 @@
                         <VBox fx:id="romBox" spacing="2.0">
                            <children>
                               <CheckBox fx:id="romCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_delete.opt_rom" wrapText="true" />
-                              <Label fx:id="romHint" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_delete.opt_rom_hint" wrapText="true" />
                            </children>
                         </VBox>
                      </children>

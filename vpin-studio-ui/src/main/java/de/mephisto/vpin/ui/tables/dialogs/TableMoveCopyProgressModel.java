@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import java.lang.invoke.MethodHandles;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -31,9 +32,13 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
   private final boolean skipVPinMAMEFiles;
   private final boolean exportMedias;
   private final boolean copyCoinDoorSettings;
+  /**
+   * The tables whose existing folder at the target may be overwritten, as confirmed by the user.
+   */
+  private final Set<Integer> overwriteGameIds;
 
   public TableMoveCopyProgressModel(List<GameRepresentation> games, GameEmulatorRepresentation targetEmulator, boolean move, boolean createSubfolder, SubfolderNaming subfolderNaming,
-                                    boolean skipVPinMAMEFiles, boolean exportMedias, boolean copyCoinDoorSettings) {
+                                    boolean skipVPinMAMEFiles, boolean exportMedias, boolean copyCoinDoorSettings, Set<Integer> overwriteGameIds) {
     super(move ? Messages.get("dialog.moving_table") : Messages.get("dialog.copying_table_title"));
     this.games = games;
     this.gameIterator = games.iterator();
@@ -44,6 +49,7 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
     this.skipVPinMAMEFiles = skipVPinMAMEFiles;
     this.exportMedias = exportMedias;
     this.copyCoinDoorSettings = copyCoinDoorSettings;
+    this.overwriteGameIds = overwriteGameIds;
   }
 
   @Override
@@ -89,6 +95,7 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
       descriptor.setSkipVPinMAMEFiles(skipVPinMAMEFiles);
       descriptor.setExportMediasFolder(exportMedias);
       descriptor.setCopyCoinDoorSettings(copyCoinDoorSettings);
+      descriptor.setOverwriteExistingFolder(overwriteGameIds.contains(game.getId()));
       client.getGameService().moveOrCopyGame(descriptor);
       progressResultModel.addProcessed(game.getId());
     }

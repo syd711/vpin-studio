@@ -6,6 +6,7 @@ import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -21,6 +22,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
@@ -33,6 +35,8 @@ import org.slf4j.LoggerFactory;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -95,8 +99,6 @@ public class TableDeleteController implements Initializable, DialogController {
   private CheckBox romCheckbox;
   @FXML
   private VBox romBox;
-  @FXML
-  private Label romHint;
 
   @FXML
   private CheckBox pupPackCheckbox;
@@ -167,10 +169,11 @@ public class TableDeleteController implements Initializable, DialogController {
   private TableOverviewController tableOverviewController;
 
   /**
-   * In the shared VPinMAME folder, the ROM may be used by tables that are unknown to the Studio (e.g. via an alias),
-   * so it is only deleted when it is selected explicitly.
+   * The parts that are located in a shared folder of the installation (VPinMAME, PUPVideos, …) for at least one
+   * selected table: there they may be used by tables that are unknown to the Studio (e.g. via an alias), so they are
+   * only deleted when they are selected explicitly. Next to the table (VPX 10.8.1 / 10.9 layout) they belong to it.
    */
-  private boolean romInSelectAll;
+  private Set<DeleteOption> sharedFolderOptions = EnumSet.noneOf(DeleteOption.class);
   private boolean updating;
 
   @FXML
@@ -250,7 +253,7 @@ public class TableDeleteController implements Initializable, DialogController {
     add(settingsOptions, DeleteOption.B2S_TABLE_SETTINGS, b2sTableSettingsCheckbox, b2sTableSettingsCheckbox);
 
     for (Node node : List.of(validationContainer, validationTitle, validationDescription, groupsRow, filesColumn, mediaColumn,
-        settingsColumn, frontendOnlyHint, romHint)) {
+        settingsColumn, frontendOnlyHint)) {
       node.managedProperty().bind(node.visibleProperty());
     }
     for (Option option : options) {
@@ -289,7 +292,7 @@ public class TableDeleteController implements Initializable, DialogController {
 
   }
 
-  public void setGames(TableOverviewController tableOverviewController, List<GameRepresentation> selectedGames, List<GameRepresentation> allGames) {
+  public void setGames(TableOverviewController tableOverviewController, List<GameRepresentation> selectedGames) {
     this.tableOverviewController = tableOverviewController;
     this.games = selectedGames;
 
@@ -300,7 +303,7 @@ public class TableDeleteController implements Initializable, DialogController {
 
     refreshHeader(selectedGames, emulators);
     refreshSupportedOptions(selectedGames, emulators);
-    refreshVariantsCheck(selectedGames, allGames, emulators);
+    refreshDeleteCheck(selectedGames);
     refreshArchivesCheck(selectedGames, emulators);
     refreshState();
   }
@@ -371,13 +374,6 @@ public class TableDeleteController implements Initializable, DialogController {
 
     frontendOnlyHint.setVisible(!frontendOnlyEmulators.isEmpty());
     frontendOnlyLabel.setText(Messages.get("tables.table_delete.frontend_only", String.join(", ", frontendOnlyEmulators)));
-
-    //the ROM is part of "select all" only if it is located in the table folder of every selected table
-    romInSelectAll = selectedGames.stream()
-        .map(g -> emulators.get(g.getEmulatorId()))
-        .filter(e -> e != null && e.isVpxEmulator())
-        .allMatch(GameEmulatorRepresentation::isPerTableFileStructure);
-    romHint.setVisible(!romInSelectAll);
   }
 
   //-------------------------------------- validation
@@ -398,66 +394,42 @@ public class TableDeleteController implements Initializable, DialogController {
   }
 
   /**
-   * The ROM files of a VPX table are shared with the tables that use the same ROM, so they are locked if there is such
-   * a table that is not deleted. With the per table file structure, ROM, NVRAM, config, music and so on are located in
-   * the folder of the table and only shared with the tables of that folder. PUP packs, the DMDDevice.ini and the
-   * B2STableSettings.xml stay shared. The server applies the same rule for every table.
+   * The server judges the files that are keyed by the ROM by their real location: next to the table (VPX 10.8.1 /
+   * 10.9 layout) they are only shared with the tables of that folder, in a shared folder of the installation with every
+   * table of the ROM. Shared parts are locked, parts in shared folders are left out by "Select all". The server applies
+   * the same rules when deleting.
    */
-  private void refreshVariantsCheck(List<GameRepresentation> selectedGames, List<GameRepresentation> allGames, Map<Integer, GameEmulatorRepresentation> emulators) {
-    Set<Integer> selectedIds = selectedGames.stream().map(GameRepresentation::getId).collect(Collectors.toSet());
-    Map<Integer, Boolean> vpxEmulators = new HashMap<>();
-
-    boolean romShared = false;
-    boolean folderShared = false;
-    for (GameRepresentation selectedGame : selectedGames) {
-      GameEmulatorRepresentation emulator = emulators.get(selectedGame.getEmulatorId());
-      String rom = selectedGame.getRom();
-      if (emulator == null || !emulator.isVpxEmulator() || StringUtils.isEmpty(rom)) {
-        continue;
-      }
-
-      boolean variantExists = false;
-      boolean folderVariantExists = false;
-      for (GameRepresentation other : allGames) {
-        if (selectedIds.contains(other.getId()) || !rom.equalsIgnoreCase(other.getRom())) {
-          continue;
-        }
-        boolean otherIsVpx = vpxEmulators.computeIfAbsent(other.getEmulatorId(), id -> {
-          GameEmulatorRepresentation e = emulators.containsKey(id) ? emulators.get(id) : client.getEmulatorService().getGameEmulator(id);
-          return e != null && e.isVpxEmulator();
-        });
-        if (otherIsVpx) {
-          variantExists = true;
-          folderVariantExists |= isSameFolder(selectedGame, other);
-        }
-      }
-
-      romShared |= variantExists;
-      folderShared |= emulator.isPerTableFileStructure() ? folderVariantExists : variantExists;
+  private void refreshDeleteCheck(List<GameRepresentation> selectedGames) {
+    List<Integer> ids = selectedGames.stream().map(GameRepresentation::getId).toList();
+    DeleteCheck check = client.getGameService().getDeleteCheck(ids);
+    if (check == null) {
+      //nothing is locked, the server still keeps what other tables use
+      check = new DeleteCheck();
+      check.setSharedFolderOptions(Arrays.stream(DeleteOption.values())
+          .filter(o -> o.getSharing() == DeleteOption.Sharing.ROM_FOLDER || o == DeleteOption.PUP_PACK).toList());
     }
 
-    validationTitle.setVisible(romShared);
-    validationContainer.setVisible(romShared);
+    validationTitle.setVisible(check.isRomShared());
+    validationContainer.setVisible(check.isRomShared());
 
+    sharedFolderOptions = check.getSharedFolderOptions().isEmpty() ? EnumSet.noneOf(DeleteOption.class) : EnumSet.copyOf(check.getSharedFolderOptions());
     for (Option option : options) {
-      boolean locked = switch (option.option().getSharing()) {
-        case ROM -> romShared;
-        case ROM_FOLDER -> folderShared;
-        case TABLE -> false;
-      };
-      if (locked) {
+      if (check.getLockedOptions().contains(option.option())) {
         lock(option.checkBox());
       }
+      else if (sharedFolderOptions.contains(option.option())) {
+        markSharedFolder(option.checkBox());
+      }
     }
   }
 
-  private static boolean isSameFolder(GameRepresentation game, GameRepresentation other) {
-    return game.getGameFilePath() != null && other.getGameFilePath() != null
-        && folderOf(game.getGameFilePath()).equalsIgnoreCase(folderOf(other.getGameFilePath()));
-  }
-
-  private static String folderOf(String gameFilePath) {
-    return StringUtils.substringBeforeLast(gameFilePath.replace('\\', '/'), "/");
+  private void markSharedFolder(CheckBox checkBox) {
+    FontIcon icon = new FontIcon("mdi2f-folder-network-outline");
+    icon.setIconSize(14);
+    icon.getStyleClass().add("c-icon-subtle");
+    checkBox.setGraphic(icon);
+    checkBox.setContentDisplay(ContentDisplay.RIGHT);
+    checkBox.setTooltip(new Tooltip(Messages.get("tables.table_delete.shared_folder_hint")));
   }
 
   private void lock(CheckBox checkBox) {
@@ -498,7 +470,7 @@ public class TableDeleteController implements Initializable, DialogController {
   }
 
   private boolean isInSelectAll(Option option) {
-    return isAvailable(option) && (romInSelectAll || option.option() != DeleteOption.ROM);
+    return isAvailable(option) && !sharedFolderOptions.contains(option.option());
   }
 
   private boolean isChecked(Option option) {

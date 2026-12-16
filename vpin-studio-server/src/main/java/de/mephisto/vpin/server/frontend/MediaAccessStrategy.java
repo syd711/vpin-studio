@@ -36,9 +36,22 @@ public interface MediaAccessStrategy {
 
   /**
    * @return true if the two games use the same media files, so that deleting the media of one would delete the media
-   * of the other one too. By default the media is resolved through the game name.
+   * of the other one too. By default the media is resolved through the game name inside the media folder of the
+   * emulator, and emulators can share a media folder.
    */
   default boolean isSharingMedia(@NonNull Game game, @NonNull Game other) {
-    return other.getGameName() != null && other.getGameName().equalsIgnoreCase(game.getGameName());
+    if (other.getGameName() == null || !other.getGameName().equalsIgnoreCase(game.getGameName())) {
+      return false;
+    }
+    if (game.getEmulatorId() == other.getEmulatorId()) {
+      return true;
+    }
+    if (game.getEmulator() == null || other.getEmulator() == null) {
+      // unknown folder: keep the media rather than deleting the files of another table
+      return true;
+    }
+    File folder = getGameMediaFolder(game, VPinScreen.PlayField, null, false);
+    File otherFolder = getGameMediaFolder(other, VPinScreen.PlayField, null, false);
+    return folder == null || otherFolder == null || folder.getAbsoluteFile().equals(otherFolder.getAbsoluteFile());
   }
 }

@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.GameFileType;
 import de.mephisto.vpin.restclient.games.GameFilterRequest;
 import de.mephisto.vpin.restclient.games.GameScoreValidation;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
@@ -338,6 +339,11 @@ public class GamesResource {
     return gameMediaService.deleteGame(descriptor);
   }
 
+  @PostMapping("/delete/check")
+  public DeleteCheck deleteCheck(@RequestBody List<Integer> gameIds) {
+    return gameMediaService.getDeleteCheck(gameIds);
+  }
+
   @PostMapping("/deleteGameFile")
   public boolean deleteGameFile(@RequestBody Map<String, Object> data) {
     int emulatorId = (int) data.get("emulatorId");
@@ -377,6 +383,6 @@ public class GamesResource {
 
   @PostMapping("/moveOrCopy/check")
   public MoveCopyCheck checkMoveOrCopy(@RequestBody MoveCopyCheckDescriptor descriptor) {
-    return gameMoveCopyService.check(descriptor.getGameIds(), descriptor.getTargetEmulatorId());
+    return gameMoveCopyService.check(descriptor.getGameIds(), descriptor.getTargetEmulatorId(), descriptor.getSubfolderNaming());
   }
 }

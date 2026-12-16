@@ -13,6 +13,7 @@ import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
 import de.mephisto.vpin.commons.utils.CommonImageUtil;
@@ -71,6 +72,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -78,6 +80,8 @@ import java.nio.file.Path;
 import java.util.stream.Stream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -1147,31 +1151,60 @@ public class GameMediaService extends MediaService {
   }
 
   /**
+   * Which options of the given tables are locked by another table and which have their file in a shared folder of
+   * the installation, for the table deletion dialog. The same rules as for the deletion itself, see
+   * {@link #forGame(DeleteDescriptor, Game, List, Set)}.
+   */
+  @NonNull
+  public DeleteCheck getDeleteCheck(@NonNull List<Integer> gameIds) {
+    Set<Integer> deletedTogether = new HashSet<>(gameIds);
+    List<Game> knownGames = gameService.getKnownGames(-1);
+
+    Set<DeleteOption> locked = EnumSet.noneOf(DeleteOption.class);
+    Set<DeleteOption> sharedFolder = EnumSet.noneOf(DeleteOption.class);
+    boolean romShared = false;
+    for (Integer gameId : gameIds) {
+      Game game = gameService.getGame(gameId);
+      if (game == null) {
+        continue;
+      }
+      EmulatorType emulatorType = game.getEmulator() != null ? game.getEmulator().getType() : null;
+      Variants variants = getVariants(game, knownGames, deletedTogether);
+      romShared |= variants.exists();
+      for (DeleteOption option : DeleteOption.values()) {
+        if (!option.isSupported(emulatorType)) {
+          continue;
+        }
+        Location location = getLocation(game, option);
+        if (location == Location.SHARED_FOLDER) {
+          sharedFolder.add(option);
+        }
+        if (isLocked(game, option, location, variants)) {
+          locked.add(option);
+        }
+      }
+    }
+
+    DeleteCheck check = new DeleteCheck();
+    check.setLockedOptions(new ArrayList<>(locked));
+    check.setSharedFolderOptions(new ArrayList<>(sharedFolder));
+    check.setRomShared(romShared);
+    return check;
+  }
+
+  /**
    * Narrows the requested deletion down to what the given table has: the options of other emulators are dropped
    * (e.g. a "ROM" of a Zen table is its display name, its "game file" no real table file), and the files that are
    * keyed by the ROM are kept while another table that is not deleted uses the same ROM.
-   * With the per table file structure, the ROM, NVRAM, config, music and so on are located in the table folder and
-   * only shared with the tables of that folder; PUP packs, DMDDevice.ini and B2STableSettings.xml stay shared.
+   * A file keyed by the ROM that is located next to the table (VPX 10.8.1 / 10.9 per table layout: ROM, NVRAM,
+   * config, ALTSound, ALT color, music, pupvideos) is only shared with the tables of that folder, one in a shared folder
+   * of the installation with every table of the ROM. DMDDevice.ini and B2STableSettings.xml are always shared.
    */
   @NonNull
   DeleteDescriptor forGame(@NonNull DeleteDescriptor descriptor, @NonNull Game game, @NonNull List<Game> knownGames, @NonNull Set<Integer> deletedTogether) {
     GameEmulator emulator = game.getEmulator();
     EmulatorType emulatorType = emulator != null ? emulator.getType() : null;
-
-    boolean variantExists = false;
-    boolean folderVariantExists = false;
-    if (game.isVpxGame() && !StringUtils.isEmpty(game.getRom())) {
-      for (Game other : knownGames) {
-        if (other.getId() != game.getId() && !deletedTogether.contains(other.getId()) && other.isVpxGame() && game.getRom().equalsIgnoreCase(other.getRom())) {
-          variantExists = true;
-          folderVariantExists |= isSameFolder(game, other);
-        }
-      }
-    }
-    boolean perTable = emulator != null && emulator.isPerTableFileStructure();
-    boolean folderShared = perTable ? folderVariantExists : variantExists;
-    //a table of the per table layout may still use the ROM of the shared VPinMAME folder
-    boolean romShared = folderShared || (perTable && variantExists && isRomOutsideTableFolder(game));
+    Variants variants = getVariants(game, knownGames, deletedTogether);
 
     DeleteDescriptor result = new DeleteDescriptor();
     result.setGameIds(descriptor.getGameIds());
@@ -1183,9 +1216,7 @@ public class GameMediaService extends MediaService {
         LOG.debug("Skipped \"{}\" for \"{}\", tables of the emulator type {} don't have it", option, game.getGameDisplayName(), emulatorType);
       }
 
-      boolean shared = (option.getSharing() == DeleteOption.Sharing.ROM && variantExists)
-          || (option == DeleteOption.ROM ? romShared : option.getSharing() == DeleteOption.Sharing.ROM_FOLDER && folderShared);
-      if (enabled && shared) {
+      if (enabled && isLocked(game, option, getLocation(game, option), variants)) {
         LOG.info("Kept \"{}\" of \"{}\", another table uses the same ROM \"{}\"", option, game.getGameDisplayName(), game.getRom());
         enabled = false;
       }
@@ -1194,16 +1225,102 @@ public class GameMediaService extends MediaService {
     return result;
   }
 
-  private boolean isRomOutsideTableFolder(@NonNull Game game) {
+  /**
+   * The other VPX tables with the same ROM that are not deleted, anywhere and in the folder of the table.
+   */
+  private record Variants(boolean exists, boolean inSameFolder) {
+  }
+
+  @NonNull
+  private static Variants getVariants(@NonNull Game game, @NonNull List<Game> knownGames, @NonNull Set<Integer> deletedTogether) {
+    boolean variantExists = false;
+    boolean folderVariantExists = false;
+    if (game.isVpxGame() && !StringUtils.isEmpty(game.getRom())) {
+      for (Game other : knownGames) {
+        if (other.getId() != game.getId() && !deletedTogether.contains(other.getId()) && other.isVpxGame() && game.getRom().equalsIgnoreCase(other.getRom())) {
+          variantExists = true;
+          folderVariantExists |= isSameFolder(game, other);
+        }
+      }
+    }
+    return new Variants(variantExists, folderVariantExists);
+  }
+
+  /**
+   * Where the file of an option that is keyed by the ROM is located, see {@link #getRomKeyedFile(Game, DeleteOption)}.
+   */
+  enum Location {
+    /** next to the table, in a folder of its own */
+    TABLE_FOLDER,
+    /** in a shared folder of the installation (VPinMAME, PUPVideos, Music, …) or the games folder itself */
+    SHARED_FOLDER,
+    /** not keyed by the ROM, or there is no such file */
+    NONE
+  }
+
+  private boolean isLocked(@NonNull Game game, @NonNull DeleteOption option, @NonNull Location location, @NonNull Variants variants) {
+    if (option.getSharing() == DeleteOption.Sharing.TABLE) {
+      return false;
+    }
+    if (option.getSharing() == DeleteOption.Sharing.ROM && option != DeleteOption.PUP_PACK) {
+      return variants.exists();
+    }
+    return switch (location) {
+      case TABLE_FOLDER -> variants.inSameFolder();
+      case SHARED_FOLDER -> variants.exists();
+      // nothing to delete: judged by the layout of the emulator
+      case NONE -> option != DeleteOption.PUP_PACK && game.getEmulator() != null && game.getEmulator().isPerTableFileStructure()
+          ? variants.inSameFolder() : variants.exists();
+    };
+  }
+
+  @NonNull
+  Location getLocation(@NonNull Game game, @NonNull DeleteOption option) {
     try {
-      File romFile = vPinMameService.getRomFile(game);
-      return romFile != null && !romFile.getAbsoluteFile().toPath().normalize()
-          .startsWith(game.getGameFolder().getAbsoluteFile().toPath().normalize());
+      File file = getRomKeyedFile(game, option);
+      if (file == null || !file.exists()) {
+        return Location.NONE;
+      }
+      GameEmulator emulator = game.getEmulator();
+      File tableFolder = game.getGameFolder();
+      if (FolderLookupService.isOwnTableFolder(tableFolder, emulator != null ? emulator.getGamesFolder() : null)
+          && file.getAbsoluteFile().toPath().normalize().startsWith(tableFolder.getAbsoluteFile().toPath().normalize())) {
+        return Location.TABLE_FOLDER;
+      }
+      return Location.SHARED_FOLDER;
     }
     catch (Exception e) {
-      LOG.warn("Failed to resolve the ROM file of \"{}\", it is treated as shared: {}", game.getGameDisplayName(), e.getMessage());
-      return true;
+      LOG.warn("Failed to resolve the {} of \"{}\", it is treated as shared: {}", option, game.getGameDisplayName(), e.getMessage());
+      return Location.SHARED_FOLDER;
     }
+  }
+
+  /**
+   * The file or folder of a VPX table that belongs to its ROM: the VPinMAME files and the PUP pack.
+   */
+  @Nullable
+  private File getRomKeyedFile(@NonNull Game game, @NonNull DeleteOption option) {
+    if (!game.isVpxGame() || StringUtils.isEmpty(game.getRom())) {
+      return null;
+    }
+    return switch (option) {
+      case ROM -> vPinMameService.getRomFile(game);
+      case MAME_CFG -> folderLookupService.getCfgFile(game);
+      case ALT_SOUND -> altSoundService.getAltSoundFolder(game);
+      case ALT_COLOR -> altColorService.getAltColorFolder(game);
+      case DMD -> dmdService.getDmdFolder(game);
+      case MUSIC -> folderLookupService.getGameMusicFolder(game);
+      case PUP_PACK -> {
+        File tablePupPack = folderLookupService.getTablePupPackFolder(game);
+        yield tablePupPack != null ? tablePupPack : getPupPackFolder(game);
+      }
+      case HIGHSCORES -> {
+        //only the NVRAM, the highscores of VPReg.stg and the text files are not shared by the ROM
+        File highscoreFile = highscoreService.getHighscoreFile(game);
+        yield highscoreFile != null && "nv".equalsIgnoreCase(FilenameUtils.getExtension(highscoreFile.getName())) ? highscoreFile : null;
+      }
+      default -> null;
+    };
   }
 
   private static boolean isSameFolder(@NonNull Game game, @NonNull Game other) {
@@ -1316,7 +1433,14 @@ public class GameMediaService extends MediaService {
     }
 
     if (descriptor.isDeletePupPack()) {
-      success &= step(game, "PUP pack", () -> isShared(game, otherGames, "PUP pack", this::getPupPackFolder) || pupPacksService.delete(game));
+      success &= step(game, "PUP pack", () -> {
+        //VPX 10.8.1 and newer prefer the PUP pack next to the table over the one of the PinUP Player installation
+        File tablePupPack = folderLookupService.getTablePupPackFolder(game);
+        if (tablePupPack != null) {
+          return isShared(game, otherGames, "PUP pack", g -> folderLookupService.getTablePupPackFolder(g)) || SystemUtil.deleteFileOrFolder(tablePupPack);
+        }
+        return isShared(game, otherGames, "PUP pack", this::getPupPackFolder) || pupPacksService.delete(game);
+      });
     }
 
     if (descriptor.isDeletePinVol()) {
@@ -1571,7 +1695,8 @@ public class GameMediaService extends MediaService {
     if (mediaStrategy == null) {
       return false;
     }
-    long sharingTables = this.frontendService.getGamesByEmulator(game.getEmulatorId())
+    // all emulators: several emulators can use the same media folder, e.g. two VPX versions with "POPMedia/Visual Pinball X"
+    long sharingTables = this.frontendService.getGames()
         .stream().filter(g -> g.getId() != game.getId())
         .filter(t -> mediaStrategy.isSharingMedia(game, t))
         .count();
@@ -1625,8 +1750,9 @@ public class GameMediaService extends MediaService {
 
   /**
    * Deletes the folder of a table that has been deleted. An empty folder is always removed.
-   * With the per table file structure, the folder also holds the ROM, NVRAM, config, music and so on,
-   * so it is removed with all its content if nothing of it should be kept.
+   * With the per table file structure (VPX 10.8.1/10.9), the folder also holds the ROM, NVRAM, config, music and so
+   * on, so it is removed with all its content if nothing of it should be kept. Otherwise it is still removed when only
+   * empty folders are left in it (e.g. pinmame/roms after the ROM has been kept in the shared VPinMAME folder).
    * The games folder itself and folders that still hold another table are never removed.
    *
    * @return false if the folder should have been deleted, but that failed
@@ -1644,6 +1770,12 @@ public class GameMediaService extends MediaService {
 
     String[] content = tableFolder.list();
     boolean empty = content == null || content.length == 0;
+    boolean perTableLayout = emulator.isPerTableFileStructureSupported() || emulator.isPerTableFileStructure()
+        || FolderLookupService.isPerTableFolder(tableFolder, gamesFolder);
+    if (!empty && perTableLayout && containsNoFiles(tableFolder)) {
+      LOG.info("Table folder \"{}\" contains empty folders only", tableFolder.getAbsolutePath());
+      empty = true;
+    }
     if (!empty) {
       if (!deleteContent || (!emulator.isPerTableFileStructure() && !FolderLookupService.isPerTableFolder(tableFolder, gamesFolder))) {
         return true;
@@ -1683,6 +1815,19 @@ public class GameMediaService extends MediaService {
     return false;
   }
 
+
+  /**
+   * @return true if the folder and all its subfolders contain no file, false if one is found or the check failed
+   */
+  static boolean containsNoFiles(@NonNull File folder) {
+    try (Stream<Path> walk = Files.walk(folder.toPath())) {
+      return walk.noneMatch(p -> !Files.isDirectory(p));
+    }
+    catch (IOException | UncheckedIOException e) {
+      LOG.warn("Failed to check the content of \"{}\": {}", folder.getAbsolutePath(), e.getMessage());
+      return false;
+    }
+  }
 
   //--------------------------------------
   private File uniqueMediaAsset(Game game, VPinScreen screen, String suffix) {

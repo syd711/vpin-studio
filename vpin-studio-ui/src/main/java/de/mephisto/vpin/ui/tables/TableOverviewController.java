@@ -683,7 +683,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         }
       }
 
-      TableDialogs.openTableDeleteDialog(this, selectedGames, getData());
+      TableDialogs.openTableDeleteDialog(this, selectedGames);
       tableView.getSelectionModel().clearSelection();
     }
   }

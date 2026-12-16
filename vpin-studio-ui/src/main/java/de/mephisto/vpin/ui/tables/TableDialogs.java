@@ -670,10 +670,10 @@ public class TableDialogs {
     return controller.uploadFinished();
   }
 
-  public static void openTableDeleteDialog(TableOverviewController tableOverviewController, List<GameRepresentation> selectedGames, List<GameRepresentation> allGames) {
+  public static void openTableDeleteDialog(TableOverviewController tableOverviewController, List<GameRepresentation> selectedGames) {
     Stage stage = Dialogs.createStudioDialogStage(TableDeleteController.class, "dialog-table-delete.fxml", Messages.get("common.delete"));
     TableDeleteController controller = (TableDeleteController) stage.getUserData();
-    controller.setGames(tableOverviewController, selectedGames, allGames);
+    controller.setGames(tableOverviewController, selectedGames);
     stage.showAndWait();
   }
 

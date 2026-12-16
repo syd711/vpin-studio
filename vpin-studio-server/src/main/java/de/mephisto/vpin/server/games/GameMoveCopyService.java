@@ -264,9 +264,20 @@ public class GameMoveCopyService {
     String relativeName = original.getGameFileName();
     File target;
     File targetSubFolder = null;
+    boolean overwriteExistingFolder = false;
     if (createSubfolder) {
       String subFolderName = resolveSubfolderName(original, subfolderNaming);
-      targetSubFolder = FileUtils.uniqueFolder(new File(targetEmulator.getGamesFolder(), subFolderName));
+      targetSubFolder = new File(targetEmulator.getGamesFolder(), subFolderName);
+      //VPX 10.8.1/10.9: the user has confirmed to copy into the existing folder, see check(..)
+      boolean overwrite = perTableTarget && descriptor.isOverwriteExistingFolder() && targetSubFolder.isDirectory()
+          && !isSourceTableFolder(original, targetSubFolder);
+      if (overwrite) {
+        LOG.info("Copying \"{}\" into the existing folder \"{}\", existing files are overwritten", original.getGameDisplayName(), targetSubFolder.getAbsolutePath());
+        overwriteExistingFolder = true;
+      }
+      else {
+        targetSubFolder = FileUtils.uniqueFolder(targetSubFolder);
+      }
       targetSubFolder.mkdirs();
       if (perTableTarget && !skipPinMAME) {
         //must exist before the moved table is resolved, so that all its files are looked up next to it
@@ -290,7 +301,17 @@ public class GameMoveCopyService {
     //must exist before the table is scanned, otherwise the ROM of the copy is the alias name
     copyRomAlias(original, targetEmulator, target.getParentFile(), perTableTarget && !skipPinMAME);
 
-    int returningGameId = frontendService.importGame(target, true, -1, targetEmulator.getId());
+    //the overwritten table file may already be registered with the target emulator, it must not be added twice
+    Game existingGame = overwriteExistingFolder
+        ? gameService.getGameByFilename(targetEmulator.getId(), FileUtils.joinGameFileName(targetSubFolder.getName(), target.getName())) : null;
+    int returningGameId;
+    if (existingGame != null) {
+      LOG.info("\"{}\" is already registered as \"{}\" (id {}), its entry is updated", target.getAbsolutePath(), existingGame.getGameDisplayName(), existingGame.getId());
+      returningGameId = existingGame.getId();
+    }
+    else {
+      returningGameId = frontendService.importGame(target, true, -1, targetEmulator.getId());
+    }
     if (returningGameId < 0) {
       throw new Exception("Failed to register \"" + target.getName() + "\" with emulator \"" + targetEmulator.getName() + "\".");
     }
@@ -345,7 +366,7 @@ public class GameMoveCopyService {
     //a table folder in the VPX 10.8.1 layout may hold more than the files known above (rule sheets, scripts, PinMAME
     //memory maps, ...), which would get lost when the folder is deleted after a move
     if (perTableSource && targetSubFolder != null) {
-      copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME, copiedBackglasses);
+      copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME, copiedBackglasses, overwriteExistingFolder);
     }
     //the .res file references its frame by an absolute path, the copy must use its own one, a move deletes the
     //source frame together with the source .res file below
@@ -739,6 +760,14 @@ public class GameMoveCopyService {
    * installations differ.
    */
   public MoveCopyCheck check(List<Integer> gameIds, int targetEmulatorId) {
+    return check(gameIds, targetEmulatorId, SubfolderNaming.TABLE_NAME);
+  }
+
+  /**
+   * See {@link #check(List, int)}, additionally the table folders that already exist at a target with the VPX
+   * 10.8.1/10.9 layout are looked up with the given naming, see {@link MoveCopyCheck#getExistingFolders()}.
+   */
+  public MoveCopyCheck check(List<Integer> gameIds, int targetEmulatorId, @Nullable SubfolderNaming subfolderNaming) {
     MoveCopyCheck check = new MoveCopyCheck();
     GameEmulator targetEmulator = emulatorService.getGameEmulator(targetEmulatorId);
     if (targetEmulator == null || !targetEmulator.isVpxEmulator() || gameIds == null) {
@@ -758,6 +787,7 @@ public class GameMoveCopyService {
     if (!targetEmulator.isPerTableFileStructureSupported()) {
       return check;
     }
+    addExistingFolders(check, games, targetEmulator, subfolderNaming != null ? subfolderNaming : SubfolderNaming.TABLE_NAME);
 
     //the files placed next to the table are only used by the plugins of VPX 10.8.1+
     Map<String, List<String>> neededPlugins = new LinkedHashMap<>();
@@ -852,6 +882,34 @@ public class GameMoveCopyService {
    * True if the frontend media of a table of this emulator has a place: the media folder of the emulator (PinUP
    * Popper, PinballX, PinballY) or, in Standalone mode, the medias folder next to the table.
    */
+  /**
+   * The table folders (VPX 10.8.1/10.9 layout) that already exist at the target. The own folder of a table is not
+   * reported (emulators sharing their tables folder), a new folder with a unique name is created for it.
+   * Several selected tables with the same folder name are reported once, only the first one may use the existing
+   * folder, the others get a folder with a unique name.
+   */
+  private void addExistingFolders(MoveCopyCheck check, List<Game> games, GameEmulator targetEmulator, SubfolderNaming subfolderNaming) {
+    File gamesFolder = targetEmulator.getGamesFolder();
+    if (gamesFolder == null) {
+      return;
+    }
+    for (Game game : games) {
+      String name = resolveSubfolderName(game, subfolderNaming);
+      File folder = new File(gamesFolder, name);
+      if (StringUtils.isEmpty(name) || !folder.isDirectory() || isSourceTableFolder(game, folder)
+          || check.getExistingFolders().stream().anyMatch(name::equalsIgnoreCase)) {
+        continue;
+      }
+      check.getExistingFolderGameIds().add(game.getId());
+      check.getExistingFolders().add(name);
+    }
+  }
+
+  private static boolean isSourceTableFolder(Game game, File folder) {
+    File sourceFolder = game.getGameFile() != null ? game.getGameFile().getParentFile() : null;
+    return sourceFolder != null && sourceFolder.getAbsoluteFile().toPath().normalize().equals(folder.getAbsoluteFile().toPath().normalize());
+  }
+
   private boolean hasMediaFolder(GameEmulator emulator) {
     if (frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
       return true;
@@ -943,7 +1001,7 @@ public class GameMoveCopyService {
     return copied;
   }
 
-  private void copyRemainingTableFiles(File sourceFile, File targetFolder, boolean skipPinMAME, List<File> alreadyCopied) {
+  private void copyRemainingTableFiles(File sourceFile, File targetFolder, boolean skipPinMAME, List<File> alreadyCopied, boolean overwrite) {
     File sourceFolder = sourceFile.getParentFile();
     File[] entries = sourceFolder != null ? sourceFolder.listFiles() : null;
     if (entries == null || sourceFolder.getAbsoluteFile().equals(targetFolder.getAbsoluteFile())) {
@@ -961,7 +1019,7 @@ public class GameMoveCopyService {
             count += copyMediasFolder(entry, new File(targetFolder, name), sourceFolder.getName(), targetFolder.getName());
             continue;
           }
-          count += copyFolderWithoutOverwrite(entry, new File(targetFolder, name));
+          count += copyFolder(entry, new File(targetFolder, name), overwrite);
           continue;
         }
         if (FilenameUtils.isExtension(name.toLowerCase(), "vpx") || alreadyCopied.stream().anyMatch(f -> f.getAbsoluteFile().equals(entry.getAbsoluteFile()))) {
@@ -973,7 +1031,7 @@ public class GameMoveCopyService {
           targetName = targetFolder.getName() + (suffix.isEmpty() ? "" : "." + suffix);
         }
         File target = new File(targetFolder, targetName);
-        if (!target.exists()) {
+        if (overwrite || !target.exists()) {
           org.apache.commons.io.FileUtils.copyFile(entry, target);
           count++;
         }
@@ -1015,7 +1073,10 @@ public class GameMoveCopyService {
     return count;
   }
 
-  private int copyFolderWithoutOverwrite(File source, File target) throws IOException {
+  /**
+   * Copies the folder, existing files are only overwritten if {@code overwrite} is set.
+   */
+  private int copyFolder(File source, File target, boolean overwrite) throws IOException {
     int count = 0;
     try (java.util.stream.Stream<java.nio.file.Path> paths = java.nio.file.Files.walk(source.toPath())) {
       for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) paths::iterator) {
@@ -1023,9 +1084,9 @@ public class GameMoveCopyService {
         if (java.nio.file.Files.isDirectory(path)) {
           targetFile.mkdirs();
         }
-        else if (!targetFile.exists()) {
+        else if (overwrite || !targetFile.exists()) {
           targetFile.getParentFile().mkdirs();
-          java.nio.file.Files.copy(path, targetFile.toPath());
+          java.nio.file.Files.copy(path, targetFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
           count++;
         }
       }

@@ -91,14 +91,16 @@ public class PupPacksService implements InitializingBean {
 
   public boolean delete(@NonNull Game game) {
     PupPack pupPack = getPupPack(game);
-    if (pupPack != null) {
-      if (pupPack.delete()) {
-        LOG.info("Deleting {}", pupPack.getPupPackFolder().getAbsolutePath());
-        clearCache();
-        gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.PUP_PACK, pupPack.getName());
-      }
+    if (pupPack == null) {
+      return true;
     }
-    return false;
+    if (!pupPack.delete()) {
+      return false;
+    }
+    LOG.info("Deleted {}", pupPack.getPupPackFolder().getAbsolutePath());
+    clearCache();
+    gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.PUP_PACK, pupPack.getName());
+    return true;
   }
 
   @Nullable

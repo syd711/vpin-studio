@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
@@ -16,6 +17,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -30,8 +32,12 @@ import org.slf4j.LoggerFactory;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
@@ -239,6 +245,34 @@ public class TableMoveCopyController implements Initializable, DialogController 
       return;
     }
 
+    //VPX 10.8.1/10.9: an existing table folder is only used when the user confirms to overwrite its files, otherwise
+    //the dialog stays open, so that another folder naming can be selected
+    if (!targetEmulator.isPerTableFileStructureSupported()) {
+      startMoveOrCopy(stage, targetEmulator, Collections.emptySet());
+      return;
+    }
+    SubfolderNaming subfolderNaming = getSelectedSubfolderNaming();
+    List<Integer> gameIds = games.stream().map(GameRepresentation::getId).toList();
+    okBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getGameService().checkMoveOrCopy(gameIds, targetEmulator.getId(), subfolderNaming))
+        .thenAcceptLater(check -> {
+          okBtn.setDisable(false);
+          List<String> existingFolders = check.getExistingFolders();
+          if (existingFolders.isEmpty()) {
+            startMoveOrCopy(stage, targetEmulator, Collections.emptySet());
+            return;
+          }
+          String folders = existingFolders.stream().map(f -> "\"" + f + "\"").collect(Collectors.joining(", "));
+          Optional<ButtonType> result = WidgetFactory.showConfirmation(stage,
+              Messages.get(existingFolders.size() == 1 ? "tables.table_move_copy.folder_exists" : "tables.table_move_copy.folders_exist", targetEmulator.getName()),
+              folders, Messages.get("tables.table_move_copy.folder_exists_hint"), Messages.get("tables.table_move_copy.overwrite_button"));
+          if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+            startMoveOrCopy(stage, targetEmulator, new HashSet<>(check.getExistingFolderGameIds()));
+          }
+        });
+  }
+
+  private void startMoveOrCopy(Stage stage, GameEmulatorRepresentation targetEmulator, Set<Integer> overwriteGameIds) {
     boolean createSubfolder = subfolderCheckBox.isSelected();
     SubfolderNaming subfolderNaming = getSelectedSubfolderNaming();
     boolean skipVPinMAMEFiles = targetEmulator.isPerTableFileStructureSupported() && skipVPinMAMECheckBox.isSelected();
@@ -250,7 +284,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
     });
 
     ProgressDialog.createProgressDialog(new TableMoveCopyProgressModel(games, targetEmulator, isMove(), createSubfolder, subfolderNaming, skipVPinMAMEFiles,
-        exportMedias, copyCoinDoorSettings));
+        exportMedias, copyCoinDoorSettings, overwriteGameIds));
     if (tableOverviewController != null) {
       tableOverviewController.doReload();
     }

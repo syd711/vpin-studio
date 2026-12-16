@@ -16,6 +16,11 @@ public class MoveCopyDescriptor {
    * Copies the frontend media into the medias folder of the table (VPX 10.8.1 layout), as "(Type) name.ext".
    */
   private boolean exportMediasFolder;
+  /**
+   * VPX 10.8.1/10.9 layout: the table folder already exists at the target, the files are copied into it and overwrite
+   * the existing ones. Otherwise a new folder with a unique name is created.
+   */
+  private boolean overwriteExistingFolder;
 
   public int getGameId() {
     return gameId;
@@ -79,5 +84,13 @@ public class MoveCopyDescriptor {
 
   public void setExportMediasFolder(boolean exportMediasFolder) {
     this.exportMediasFolder = exportMediasFolder;
+  }
+
+  public boolean isOverwriteExistingFolder() {
+    return overwriteExistingFolder;
+  }
+
+  public void setOverwriteExistingFolder(boolean overwriteExistingFolder) {
+    this.overwriteExistingFolder = overwriteExistingFolder;
   }
 }

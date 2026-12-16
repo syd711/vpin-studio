@@ -896,6 +896,34 @@ public class FolderLookupService {
     return isPerTableFolder(game.getGameFolder(), emulator.getGamesFolder());
   }
 
+  /**
+   * The PUP pack in the pupvideos folder next to a table that lives in a folder of its own, which VPX 10.8.1 and newer
+   * prefer over the PUPVideos folder of the PinUP Player installation.
+   *
+   * @return the existing PUP pack folder, or null if the table has none next to it
+   */
+  @Nullable
+  public File getTablePupPackFolder(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (!game.isVpxGame() || emulator == null || game.getGameFile() == null
+        || !isOwnTableFolder(game.getGameFolder(), emulator.getGamesFolder())) {
+      return null;
+    }
+    File pupVideos = new File(game.getGameFolder(), "pupvideos");
+    if (!pupVideos.isDirectory()) {
+      return null;
+    }
+    for (String name : new String[]{game.getPupPackName(), game.getScannedPupPackName(), game.getRomAlias(), game.getRom()}) {
+      if (!StringUtils.isEmpty(name)) {
+        File folder = findIgnoreCase(pupVideos, name);
+        if (folder.isDirectory()) {
+          return folder;
+        }
+      }
+    }
+    return null;
+  }
+
   public static boolean isPerTableFolder(@Nullable File tableFolder, @Nullable File gamesFolder) {
     return isOwnTableFolder(tableFolder, gamesFolder) && new File(tableFolder, PINMAME_FOLDER).isDirectory();
   }
