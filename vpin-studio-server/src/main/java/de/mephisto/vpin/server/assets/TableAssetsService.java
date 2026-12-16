@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.vps.VpsService;
+import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.invoke.MethodHandles;
 import java.util.*;
@@ -99,25 +101,35 @@ public class TableAssetsService {
     return Optional.empty();
   }
 
-  public void download(@NonNull TableAsset asset, @NonNull File target) {
+  /**
+   * Downloads the asset, an existing target file is only replaced once the download was successful.
+   */
+  public void download(@NonNull TableAsset asset, @NonNull File target) throws Exception {
     String assetSourceId = asset.getSourceId();
     Optional<TableAssetsAdapter<Game>> adapter = getAllAdapters().stream().filter(a -> a.getAssetSource().getId().equalsIgnoreCase(assetSourceId)).findFirst();
     if (adapter.isPresent()) {
-      if (target.exists()) {
-        LOG.info("Asset \"{}\" already exists and will be replaced.", target.getName());
-        if (!target.delete()) {
-          LOG.error("Failed to delete existing asset {}", target.getAbsolutePath());
-          return;
+      File tempFile = new File(FileUtils.getTempDirectory(), "vpin-studio-asset-" + UUID.randomUUID() + ".tmp");
+      try {
+        try (FileOutputStream fileOutputStream = new FileOutputStream(tempFile)) {
+          adapter.get().writeAsset(fileOutputStream, asset, -1, -1);
         }
-      }
-      try (FileOutputStream fileOutputStream = new FileOutputStream(target)) {
-        adapter.get().writeAsset(fileOutputStream, asset, -1, -1);
+        if (target.exists()) {
+          LOG.info("Asset \"{}\" already exists and will be replaced.", target.getName());
+          if (!target.delete()) {
+            throw new IOException("Failed to delete existing asset " + target.getAbsolutePath());
+          }
+        }
+        FileUtils.moveFile(tempFile, target);
         LOG.info("Downloaded file {}", target.getAbsolutePath());
       }
       catch (Exception e) {
         LOG.error("Failed to execute download: {}", e.getMessage(), e);
+        throw e;
       }
-      target = CommonImageUtil.convertWebPToPngIfNeeded(target);
+      finally {
+        FileUtils.deleteQuietly(tempFile);
+      }
+      CommonImageUtil.convertWebPToPngIfNeeded(target);
     }
   }
 

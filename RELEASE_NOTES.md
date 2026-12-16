@@ -13,6 +13,8 @@
   incl. alternates like `Table (1).directb2s`), named after the target table. Before, only the active backglass was
   copied, while a move deleted all versions at the source. Backups already contained all versions; a restore now
   installs all of them instead of keeping only one.
+- **Fixes**:
+  - A failed media download deleted the existing media file and was not reported.
 
 ---
 

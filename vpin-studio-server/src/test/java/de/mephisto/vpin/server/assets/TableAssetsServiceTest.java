@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.assets;
 
+import de.mephisto.vpin.connectors.assets.TableAsset;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
 import de.mephisto.vpin.connectors.assets.TableAssetsAdapter;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -7,10 +8,16 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.vps.VpsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -142,5 +149,54 @@ public class TableAssetsServiceTest {
         "playfield", null, "folder", "file.png");
 
     assertTrue(result.isEmpty());
+  }
+
+  // ---- download ----
+
+  @Test
+  void download_replacesExistingFile(@TempDir Path folder) throws Exception {
+    File target = folder.resolve("table.mp3").toFile();
+    Files.writeString(target.toPath(), "old");
+    TableAsset asset = registerAdapter((out) -> out.write("new".getBytes()));
+
+    tableAssetsService.download(asset, target);
+
+    assertEquals("new", Files.readString(target.toPath()));
+  }
+
+  @Test
+  void download_keepsExistingFile_whenDownloadFails(@TempDir Path folder) throws Exception {
+    File target = folder.resolve("table.mp3").toFile();
+    Files.writeString(target.toPath(), "old");
+    TableAsset asset = registerAdapter((out) -> {
+      out.write("ne".getBytes());
+      throw new IOException("connection lost");
+    });
+
+    assertThrows(IOException.class, () -> tableAssetsService.download(asset, target));
+
+    assertEquals("old", Files.readString(target.toPath()));
+  }
+
+  private interface AssetWriter {
+    void write(OutputStream out) throws IOException;
+  }
+
+  @SuppressWarnings("unchecked")
+  private TableAsset registerAdapter(AssetWriter writer) throws Exception {
+    TableAssetSource source = new TableAssetSource();
+    source.setId("src");
+    TableAssetsAdapter<Game> adapter = mock(TableAssetsAdapter.class);
+    when(adapter.getAssetSource()).thenReturn(source);
+    when(frontendService.getTableAssetAdapter()).thenReturn(adapter);
+    doAnswer(invocation -> {
+      writer.write(invocation.getArgument(0));
+      return null;
+    }).when(adapter).writeAsset(any(), any(), anyLong(), anyLong());
+
+    TableAsset asset = new TableAsset();
+    asset.setSourceId("src");
+    asset.setName("table.mp3");
+    return asset;
   }
 }
