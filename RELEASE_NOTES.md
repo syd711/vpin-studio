@@ -3,8 +3,13 @@
 - **Table Upload**: The subfolder is optional again for VPX 10.8.1 and newer. It is selected by default and the choice is
   remembered. Tables without a subfolder use the shared `VPinMAME` folders, which VPX 10.9 does not read by default.
   Emulators without a shared `VPinMAME` folder and archives in the VPX 10.8.1 file layout still need a subfolder.
+- **B2S Pro Server**: The **B2S Server** tab of the **System Manager** detects an installed
+  [B2S Pro](https://github.com/KWildman69/B2S-Pro) server and offers its releases. Before, an update replaced it with the
+  standard server, which can't load `.B2SPro` files.
 - **Fixes**:
   - Table upload: cloning a table located in a subfolder without creating a new one lost the folder in the game file name.
+  - B2S Pro server: `.res` files created by the Studio had the wrong version header, so the backglass and background
+    positions were swapped when the background was active. Save the screen settings of affected tables again to repair them.
 
 ---
 

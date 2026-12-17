@@ -98,6 +98,7 @@ public class ComponentService implements InitializingBean {
   }
 
   public List<GithubRelease> getReleases(ComponentType type) {
+    removeForeignReleases(type);
     return releaseCache.get(type);
   }
 
@@ -412,7 +413,24 @@ public class ComponentService implements InitializingBean {
     return true;
   }
 
+  /**
+   * The B2S server may have been replaced with the one of another repository (B2S Pro) since the releases were loaded,
+   * these must not be installed anymore.
+   */
+  private void removeForeignReleases(@NonNull ComponentType type) {
+    List<GithubRelease> releases = this.releaseCache.get(type);
+    if (releases == null || releases.isEmpty() || !type.equals(ComponentType.b2sbackglass)) {
+      return;
+    }
+    String releasesUrl = getComponentFacade(type).getReleasesUrl();
+    if (releases.stream().anyMatch(r -> r.getReleasesUrl() != null && !r.getReleasesUrl().equals(releasesUrl))) {
+      LOG.info("The repository of {} changed to {}, releases are reloaded.", type, releasesUrl);
+      this.releaseCache.put(type, new ArrayList<>());
+    }
+  }
+
   public List<GithubRelease> getCached(Component component) {
+    removeForeignReleases(component.getType());
     if (this.releaseCache.containsKey(component.getType())) {
       List<GithubRelease> releases = this.releaseCache.get(component.getType());
       if (releases.isEmpty()) {

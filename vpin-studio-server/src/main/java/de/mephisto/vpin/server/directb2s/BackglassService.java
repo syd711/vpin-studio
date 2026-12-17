@@ -55,6 +55,8 @@ import static de.mephisto.vpin.server.VPinStudioServer.Features;
 public class BackglassService implements InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(BackglassService.class);
 
+  private final static String SCREENRES_V2 = "# V2.0.0";
+
   @Autowired
   private SystemService systemService;
 
@@ -1339,6 +1341,11 @@ public class BackglassService implements InitializingBean {
           // remove the line from the file, as we will reinsert proper version on top
           continue;
         }
+        // written by former Studio versions for the B2S Pro server (3.x), the values are in the V2 format
+        if (line.replace(" ", "").startsWith("#V3")) {
+          version = SCREENRES_V2;
+          continue;
+        }
         if (withComment || !line.startsWith("#")) {
           lines.add(line.trim());
         }
@@ -1446,8 +1453,7 @@ public class BackglassService implements InitializingBean {
         if (!version.replace(" ", "").startsWith("#V2")) {
           // fetch the b2s version from the file itself
           File b2sServerExe = new File(getBackglassServerFolder(), "B2SBackglassServerEXE.exe");
-          String b2sVersion = FileVersion.fetch(b2sServerExe);
-          version = "# V" + b2sVersion;
+          version = toScreenResVersion(FileVersion.fetch(b2sServerExe));
         }
         writer.write(version);
         writer.write(System.lineSeparator());
@@ -1938,6 +1944,17 @@ public class BackglassService implements InitializingBean {
   }
 
 //------------------------------
+
+  /**
+   * The header of a .res file is the version of its format, not the one of the server: all B2S servers, incl. the
+   * B2S Pro server (3.x), only check for "#V2". Servers 1.x do not know that format.
+   */
+  static String toScreenResVersion(@Nullable String b2sServerVersion) {
+    if (b2sServerVersion != null && (b2sServerVersion.startsWith("1.") || b2sServerVersion.startsWith("2."))) {
+      return "# V" + b2sServerVersion;
+    }
+    return SCREENRES_V2;
+  }
 
   public static int parseIntSafe(String value) {
     return parseIntSafe(value, 0);

@@ -1,0 +1,4 @@
+-proc:none
+-d
+/tmp/jc
+vpin-studio-server/src/main/java/de/mephisto/vpin/server/components/ComponentService.java
