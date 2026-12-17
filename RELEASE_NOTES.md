@@ -1,3 +1,14 @@
+## Release Notes 6.0.6
+
+- **Table Upload**: The subfolder is optional again for VPX 10.8.1 and newer. It is selected by default and the choice is
+  remembered. Tables without a subfolder use the shared `VPinMAME` folders, which VPX 10.9 does not read by default.
+  Emulators without a shared `VPinMAME` folder and archives in the VPX 10.8.1 file layout still need a subfolder.
+- **Fixes**:
+  - Table upload: cloning a table located in a subfolder without creating a new one lost the folder in the game file name.
+
+---
+
+
 ## Release Notes 6.0.5
 
 - **Move/Copy Table**: The `medias` folder option copies all frontend media of the table. Without a frontend media folder
