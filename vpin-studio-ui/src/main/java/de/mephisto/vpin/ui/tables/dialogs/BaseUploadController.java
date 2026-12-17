@@ -80,6 +80,22 @@ public abstract class BaseUploadController implements Initializable, DialogContr
    */
   private boolean tableRequired;
 
+  /**
+   * The emulator has a shared VPinMAME folder, but tables in their own folder keep the assets next to them (VPX 10.8.1
+   * and newer), so a table can be selected.
+   */
+  private boolean tableOptional;
+
+  /**
+   * First entry of the table selection if no table is required: upload into the shared VPinMAME folder.
+   */
+  private GameRepresentation sharedFolderItem;
+
+  /**
+   * The description of the dialog for uploads into the shared folder.
+   */
+  private String sharedFolderDescription;
+
   private List<File> selection;
 
   protected Stage stage;
@@ -221,30 +237,60 @@ public abstract class BaseUploadController implements Initializable, DialogContr
 
   /**
    * Servers that keep PinMAME files next to each table (see LINUX-SERVER.md) have no shared folder per emulator,
-   * so the emulator is not relevant for the upload anymore, the table has to be selected.
+   * so the emulator is not relevant for the upload anymore, the table has to be selected. For VPX 10.8.1 and newer with
+   * a shared VPinMAME folder, the table is optional: the server decides by the folder of the table where the files go.
    */
   private void refreshTableSelection() {
     boolean perTable = emulator != null && emulator.isPerTableFileStructure();
     tableRequired = perTable && tableCombo != null;
+    tableOptional = !perTable && tableCombo != null && emulator != null && emulator.isPerTableFileStructureSupported();
 
     // with more than one emulator, the emulator still filters the tables
     boolean emulatorRelevant = !perTable || emulatorCombo.getItems().size() > 1;
     setShown(emulatorLabel, emulatorRelevant);
     setShown(emulatorCombo, emulatorRelevant);
-    setShown(tableComboLabel, tableRequired);
-    setShown(tableCombo, tableRequired);
+    setShown(tableComboLabel, tableRequired || tableOptional);
+    setShown(tableCombo, tableRequired || tableOptional);
 
-    if (tableRequired) {
+    if (tableRequired || tableOptional) {
       List<GameRepresentation> games = Studio.client.getGameService().getGamesByEmulator(emulator.getId());
-      tableCombo.setItems(FXCollections.observableList(games.stream()
+      List<GameRepresentation> items = games.stream()
           .sorted(Comparator.comparing(g -> String.valueOf(g.getGameDisplayName()), String.CASE_INSENSITIVE_ORDER))
-          .collect(Collectors.toList())));
-      tableCombo.setValue(null);
+          .collect(Collectors.toList());
+      if (tableOptional) {
+        items.add(0, getSharedFolderItem());
+      }
+      tableCombo.setItems(FXCollections.observableList(items));
+      tableCombo.setValue(tableOptional ? getSharedFolderItem() : null);
     }
 
-    if (perTable && descriptionLabel != null) {
-      descriptionLabel.setText(Messages.get("tables.base_upload.per_table_target"));
+    if (descriptionLabel != null) {
+      if (sharedFolderDescription == null) {
+        sharedFolderDescription = descriptionLabel.getText();
+      }
+      if (perTable) {
+        descriptionLabel.setText(Messages.get("tables.base_upload.per_table_target"));
+      }
+      else if (tableOptional) {
+        descriptionLabel.setText(Messages.get("tables.base_upload.per_table_optional"));
+      }
+      else {
+        descriptionLabel.setText(sharedFolderDescription);
+      }
     }
+
+    if (stage != null && stage.isShowing()) {
+      stage.sizeToScene();
+    }
+  }
+
+  private GameRepresentation getSharedFolderItem() {
+    if (sharedFolderItem == null) {
+      sharedFolderItem = new GameRepresentation();
+      sharedFolderItem.setId(-1);
+      sharedFolderItem.setGameDisplayName(Messages.get("tables.base_upload.shared_folder"));
+    }
+    return sharedFolderItem;
   }
 
   private static void setShown(@Nullable Node node, boolean shown) {
@@ -294,10 +340,10 @@ public abstract class BaseUploadController implements Initializable, DialogContr
   }
 
   /**
-   * The table the assets are installed into, -1 if the emulator does not keep the assets next to each table.
+   * The table the assets are installed into, -1 for the shared VPinMAME folder of the emulator.
    */
   public int getSelectedGameId() {
-    GameRepresentation game = tableRequired ? tableCombo.getValue() : null;
+    GameRepresentation game = tableRequired || tableOptional ? tableCombo.getValue() : null;
     return game != null ? game.getId() : -1;
   }
 
