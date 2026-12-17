@@ -23,8 +23,7 @@
     with VPX, or copies the frontend media into the table folder.
   - **Emulators**: The new option **Also copy the media into the medias folder of the tables** keeps these copies up to date.
     Files that were not created by the Studio are never changed.
-- **`.B2SPro` DMD Positions**: The `<name>.B2SPro.displays.xml` file, in which the B2S Pro plugin saves the DMD positions, is
-  now renamed, copied and deleted together with its backglass, e.g. when a table is updated. It is included in backups too.
+- **`.B2SPro` DMD Positions**: The `.B2SPro.displays.xml` file is renamed, copied, deleted and backed up with its backglass.
 - **Move/Copy Table**: The hint to add the DMD to the backglass is only shown for backglasses without one.
 - **Fixes**:
   - Standalone mode: media captured with the built-in frontend of VPX was not found if the table file and its folder have
