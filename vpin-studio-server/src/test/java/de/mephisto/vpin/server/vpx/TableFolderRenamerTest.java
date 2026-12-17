@@ -56,6 +56,22 @@ public class TableFolderRenamerTest {
   }
 
   @Test
+  void renamesDisplaysFilesOfB2SProBackglasses() throws IOException {
+    file("Twister.B2SPro");
+    file("Twister.B2SPro.displays.xml");
+    file("Twister (1).B2SPro.displays.xml");
+    file("Twister v1.1.B2SPro.displays.xml");
+
+    new TableFolderRenamer(folder, "Twister (Sega 1996)").rename();
+
+    assertThat(snapshot().keySet()).contains(
+        "Twister (Sega 1996)/Twister (Sega 1996).B2SPro",
+        "Twister (Sega 1996)/Twister (Sega 1996).B2SPro.displays.xml",
+        "Twister (Sega 1996)/Twister (Sega 1996) (1).B2SPro.displays.xml",
+        "Twister (Sega 1996)/Twister v1.1.B2SPro.displays.xml");
+  }
+
+  @Test
   void renamesFolderAndFilesNamedAfterIt() throws IOException {
     file("Twister.directb2s");
     file("Twister (1).directb2s");

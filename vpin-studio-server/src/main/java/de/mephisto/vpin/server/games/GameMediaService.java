@@ -34,6 +34,7 @@ import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.assets.Asset;
 import de.mephisto.vpin.server.assets.AssetRepository;
 import de.mephisto.vpin.server.assets.AssetService;
+import de.mephisto.vpin.server.directb2s.BackglassDisplaysFile;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
@@ -460,7 +461,9 @@ public class GameMediaService extends MediaService {
               && FileUtils.baseUniqueFile(f.getName()).equalsIgnoreCase(existingName)) : null;
           if (backglassFiles != null && backglassFiles.length > 0) {
             for (File backglassFile : backglassFiles) {
-              FileUtils.assetRename(backglassFile, existingName, name);
+              if (FileUtils.assetRename(backglassFile, existingName, name)) {
+                BackglassDisplaysFile.renamed(backglassFile, new File(tableFolder, name + backglassFile.getName().substring(existingName.length())));
+              }
             }
 
             // update the backglass cache, the backglass versions of the game are resolved from it
@@ -937,7 +940,10 @@ public class GameMediaService extends MediaService {
 
       //clone additional files, the desktop ini of the original must be in place
       vrService.restoreTableIni(original);
-      FileUtils.cloneFile(original.getDirectB2SFile(), targetSubFolder, target.getName());
+      File originalBackglass = original.getDirectB2SFile();
+      FileUtils.cloneFile(originalBackglass, targetSubFolder, target.getName());
+      BackglassDisplaysFile.copied(originalBackglass, new File(targetSubFolder != null ? targetSubFolder : originalBackglass.getParentFile(),
+          FilenameUtils.getBaseName(target.getName()) + "." + FilenameUtils.getExtension(originalBackglass.getName())));
       FileUtils.cloneFile(original.getPOVFile(), targetSubFolder, target.getName());
       FileUtils.cloneFile(original.getIniFile(), targetSubFolder, target.getName());
       FileUtils.cloneFile(original.getResFile(), targetSubFolder, target.getName());
@@ -1456,6 +1462,14 @@ public class GameMediaService extends MediaService {
     return SystemUtil.deleteFileOrFolder(gameFile);
   }
 
+  private static boolean deleteBackglassFile(@NonNull File backglassFile) {
+    boolean deleted = SystemUtil.deleteFileOrFolder(backglassFile);
+    if (deleted) {
+      BackglassDisplaysFile.deleted(backglassFile);
+    }
+    return deleted;
+  }
+
   /**
    * Every step runs on its own, a step that fails does not skip the steps after it.
    *
@@ -1500,15 +1514,15 @@ public class GameMediaService extends MediaService {
           File backglassFolder = game.getDirectB2SFile().getParentFile();
           for (String version : b2s.getVersions()) {
             File versionFile = new File(backglassFolder, FilenameUtils.getName(version));
-            success &= step(game, "backglass file", () -> SystemUtil.deleteFileOrFolder(versionFile));
+            success &= step(game, "backglass file", () -> deleteBackglassFile(versionFile));
           }
           backglassService.removeDirectB2SAndVersions(game.getEmulatorId(), b2s.getFileName());
         }
         else {
           for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(game.getDirectB2SFile())) {
-            success &= step(game, "backglass file", () -> SystemUtil.deleteFileOrFolder(sibling));
+            success &= step(game, "backglass file", () -> deleteBackglassFile(sibling));
           }
-          success &= step(game, "directb2s file", () -> SystemUtil.deleteFileOrFolder(game.getDirectB2SFile()));
+          success &= step(game, "directb2s file", () -> deleteBackglassFile(game.getDirectB2SFile()));
         }
       }
     }

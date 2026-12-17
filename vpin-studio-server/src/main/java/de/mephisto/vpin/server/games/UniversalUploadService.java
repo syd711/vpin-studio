@@ -21,6 +21,7 @@ import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.backups.adapters.vpa.VpaService;
+import de.mephisto.vpin.server.directb2s.BackglassDisplaysFile;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.discord.DiscordService;
@@ -56,6 +57,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.*;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -228,13 +230,16 @@ public class UniversalUploadService {
         List<String> fileNameForAssetTypes = analysis.getFileNamesForAssetType(assetType);
         if (AssetType.DIRECTB2S.equals(assetType) && fileNameForAssetTypes.size() > 1
             && !game.getEmulator().isZenEmulator() && !UploadType.uploadAndAppend.equals(uploadDescriptor.getUploadType())) {
-          importBackglassVersions(uploadDescriptor, game, fileNameForAssetTypes);
+          importBackglassVersions(uploadDescriptor, analysis, game, fileNameForAssetTypes);
           return;
         }
         for (String fileNameForAssetType : fileNameForAssetTypes) {
           File temporaryAssetArchiveFile = writeTableFilenameBasedEntry(uploadDescriptor, fileNameForAssetType);
           uploadDescriptor.getTempFiles().add(temporaryAssetArchiveFile);
-          copyGameFileAsset(temporaryAssetArchiveFile, game, assetType, uploadDescriptor.getUploadType(), fileNameForAssetType);
+          File installedFile = copyGameFileAsset(temporaryAssetArchiveFile, game, assetType, uploadDescriptor.getUploadType(), fileNameForAssetType);
+          if (AssetType.DIRECTB2S.equals(assetType) && installedFile != null) {
+            installBackglassDisplaysFile(uploadDescriptor, analysis, fileNameForAssetType, installedFile);
+          }
           if (AssetType.RES.equals(assetType)) {
             installResFrame(uploadDescriptor, analysis, game, fileNameForAssetType);
           }
@@ -475,18 +480,20 @@ public class UniversalUploadService {
    * "Table (1).directb2s": each one keeps its type and version marker instead of replacing the previous one.
    * The archive replaces all existing versions of the table's backglass.
    */
-  private void importBackglassVersions(UploadDescriptor uploadDescriptor, Game game, List<String> fileNames) throws IOException {
+  private void importBackglassVersions(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, Game game, List<String> fileNames) throws IOException {
     File active = BackglassNamingHelper.getBackglassFile(game);
     File folder = active.getParentFile();
     String baseName = FilenameUtils.getBaseName(active.getName());
 
     DirectB2S existing = backglassService.getDirectB2SAndVersions(game);
+    List<File> replacedFiles = new ArrayList<>();
     if (existing != null) {
       for (String version : existing.getVersions()) {
         File versionFile = new File(folder, FilenameUtils.getName(version));
         if (versionFile.exists() && !versionFile.delete()) {
           LOG.error("Failed to delete replaced backglass {}", versionFile.getAbsolutePath());
         }
+        replacedFiles.add(versionFile);
       }
     }
 
@@ -496,11 +503,37 @@ public class UniversalUploadService {
       File target = new File(folder, BackglassNamingHelper.toVersionFileName(fileName, baseName));
       org.apache.commons.io.FileUtils.copyFile(temporaryAssetArchiveFile, target);
       LOG.info("Installed backglass \"{}\" as \"{}\"", fileName, target.getAbsolutePath());
+      installBackglassDisplaysFile(uploadDescriptor, analysis, fileName, target);
     }
+    // the DMD positions are kept for backglasses that have been updated only
+    replacedFiles.stream().filter(file -> !file.exists()).forEach(BackglassDisplaysFile::deleted);
     backglassService.getDirectB2SAndVersions(game);
   }
 
-  private void copyGameFileAsset(File temporaryUploadDescriptorBundleFile, Game game, AssetType assetType, @Nullable UploadType uploadType, @Nullable String sourceFileName) throws IOException {
+  /**
+   * Installs the DMD positions of a .B2SPro backglass, if the archive (e.g. a backup) contains them.
+   */
+  private void installBackglassDisplaysFile(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, String backglassFileName, File backglassFile) throws IOException {
+    if (!BackglassFileType.isB2SPro(backglassFileName) || !BackglassFileType.isB2SPro(backglassFile.getName())) {
+      return;
+    }
+    String displaysFileName = backglassFileName + BackglassDisplaysFile.SUFFIX;
+    for (String entry : analysis.getFileNamesForExtension(BackglassDisplaysFile.SUFFIX.substring(1))) {
+      if (entry.equalsIgnoreCase(displaysFileName)) {
+        File temporaryFile = writeTableFilenameBasedEntry(uploadDescriptor, entry);
+        File target = BackglassDisplaysFile.of(backglassFile);
+        org.apache.commons.io.FileUtils.copyFile(temporaryFile, target);
+        LOG.info("Installed \"{}\" as \"{}\"", entry, target.getAbsolutePath());
+        return;
+      }
+    }
+  }
+
+  /**
+   * @return the installed file or null if there is no matching target
+   */
+  @Nullable
+  private File copyGameFileAsset(File temporaryUploadDescriptorBundleFile, Game game, AssetType assetType, @Nullable UploadType uploadType, @Nullable String sourceFileName) throws IOException {
     String fileName = FilenameUtils.getBaseName(game.getGameFileName()) + "." + assetType.getExtension();
     File gameAssetFile = new File(game.getGameFile().getParentFile(), fileName);
 
@@ -536,6 +569,7 @@ public class UniversalUploadService {
       for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(gameAssetFile)) {
         if (sibling.delete()) {
           LOG.info("Deleted replaced backglass \"{}\"", sibling.getAbsolutePath());
+          BackglassDisplaysFile.deleted(sibling);
         }
         else {
           LOG.error("Failed to delete replaced backglass {}", sibling.getAbsolutePath());
@@ -564,6 +598,7 @@ public class UniversalUploadService {
     else {
       LOG.warn("No matching game asset name found for game {} and asset type {}", game.getGameDisplayName(), assetType);
     }
+    return gameAssetFile;
   }
 
   public void processGameAssets(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis) throws Exception {

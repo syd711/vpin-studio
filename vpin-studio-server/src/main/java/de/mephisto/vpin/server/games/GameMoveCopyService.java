@@ -35,6 +35,7 @@ import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
+import de.mephisto.vpin.server.directb2s.BackglassDisplaysFile;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import org.apache.commons.io.FilenameUtils;
@@ -1000,7 +1001,7 @@ public class GameMoveCopyService {
    * Copies all versions of the backglass of a table, of all types ("Table.directb2s", "Table.B2SPro",
    * "Table (1).directb2s", ...), named after the target table and keeping their version marker.
    *
-   * @return the copied source files
+   * @return the copied source files, including the {@link BackglassDisplaysFile}s
    */
   List<File> copyBackglassVersions(Game original, File targetFolder, String targetFileName) throws IOException {
     File active = original.getDirectB2SFile();
@@ -1027,8 +1028,12 @@ public class GameMoveCopyService {
       if (!source.getAbsoluteFile().equals(target.getAbsoluteFile())) {
         org.apache.commons.io.FileUtils.copyFile(source, target);
         LOG.info("Copied backglass \"{}\" to \"{}\"", source.getAbsolutePath(), target.getAbsolutePath());
+        BackglassDisplaysFile.copied(source, target);
       }
       copied.add(source);
+      if (BackglassDisplaysFile.exists(source)) {
+        copied.add(BackglassDisplaysFile.of(source));
+      }
     }
     return copied;
   }

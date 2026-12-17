@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.util.FileUtils;
+import de.mephisto.vpin.server.directb2s.BackglassDisplaysFile;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
 import org.apache.commons.io.FilenameUtils;
@@ -102,9 +103,10 @@ public class TableFolderRenamer {
       }
     }
     for (File file : files) {
-      //"Twister (1).directb2s" is a version of the backglass "Twister.directb2s"
-      String baseName = FilenameUtils.getBaseName(file.getName());
-      if (isTable(file) || (!baseName.equalsIgnoreCase(folder.getName()) && !FileUtils.baseUniqueFile(file.getName()).equalsIgnoreCase(folder.getName()))) {
+      //"Twister (1).directb2s" is a version of the backglass "Twister.directb2s", "Twister.B2SPro.displays.xml" belongs to "Twister.B2SPro"
+      String fileName = BackglassDisplaysFile.toBackglassFileName(file.getName());
+      String baseName = FilenameUtils.getBaseName(fileName);
+      if (isTable(file) || (!baseName.equalsIgnoreCase(folder.getName()) && !FileUtils.baseUniqueFile(fileName).equalsIgnoreCase(folder.getName()))) {
         continue;
       }
       renameFile(file, target.getName() + file.getName().substring(folder.getName().length()));

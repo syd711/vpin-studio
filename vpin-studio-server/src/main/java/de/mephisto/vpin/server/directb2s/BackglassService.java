@@ -1012,6 +1012,8 @@ public class BackglassService implements InitializingBean {
       }
     }
 
+    done.forEach(BackglassDisplaysFile::renamed);
+
     // the table dedicated screen res file goes with the backglass, unless the table of the former name still uses it
     File resFile = new File(folder, baseName + ".res");
     File newResFile = new File(folder, newBaseName + ".res");
@@ -1043,6 +1045,7 @@ public class BackglassService implements InitializingBean {
     try {
       File target = BackglassNamingHelper.uniqueBackglassFile(b2sFile);
       org.apache.commons.io.FileUtils.copyFile(b2sFile, target);
+      BackglassDisplaysFile.copied(b2sFile, target);
       LOG.info("Copied \"{}\" to \"{}\"", fileName, target.getAbsolutePath());
       return reloadDirectB2SAndVersions(emulator, fileName);
     }
@@ -1079,9 +1082,13 @@ public class BackglassService implements InitializingBean {
           }
           throw new RuntimeException("Cannot rename " + tempFile + " to " + mainFile + ", operation ignored");
         }
+        BackglassDisplaysFile.swapped(b2sFile, mainFile);
       }
       else if (!b2sFile.renameTo(mainFile)) {
         throw new RuntimeException("Cannot rename " + b2sFile + ", the file may be in use, operation ignored");
+      }
+      else {
+        BackglassDisplaysFile.renamed(b2sFile, mainFile);
       }
       // both paths now hold another content
       cacheRemove(emulatorId, b2sFile);
@@ -1114,6 +1121,7 @@ public class BackglassService implements InitializingBean {
       if (!mainFile.renameTo(target)) {
         throw new RuntimeException("Cannot rename " + mainFile + " to " + target + ", the file may be in use");
       }
+      BackglassDisplaysFile.renamed(mainFile, target);
       cacheRemove(emulatorId, mainFile);
       cacheRemove(emulatorId, target);
     }
@@ -1143,6 +1151,7 @@ public class BackglassService implements InitializingBean {
     if (b2sFile.exists() && b2sFile.delete()) {
       cacheRemove(emulatorId, b2sFile);
       LOG.info("Deleted active backglass {}", b2sFile.getAbsolutePath());
+      BackglassDisplaysFile.deleted(b2sFile);
       reloadDirectB2SAndVersions(emulator, filename);
       return true;
     }
@@ -1156,6 +1165,7 @@ public class BackglassService implements InitializingBean {
     if (b2sFile.exists() && b2sFile.delete()) {
       cacheRemove(emulatorId, b2sFile);
       LOG.info("Deleted {}", b2sFile.getAbsolutePath());
+      BackglassDisplaysFile.deleted(b2sFile);
     }
     else {
       LOG.error("Cannot delete backglass version {}", b2sFile.getAbsolutePath());

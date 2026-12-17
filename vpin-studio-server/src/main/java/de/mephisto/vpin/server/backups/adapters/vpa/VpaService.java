@@ -19,6 +19,7 @@ import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
+import de.mephisto.vpin.server.directb2s.BackglassDisplaysFile;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
@@ -227,6 +228,11 @@ public class VpaService implements InitializingBean {
             if (!zipFile(jobDescriptor, directB2SFile, directB2SFile.getName(), zipOut)) {
               return;
             }
+            // the DMD positions of a .B2SPro backglass
+            File displaysFile = BackglassDisplaysFile.of(directB2SFile);
+            if (BackglassDisplaysFile.exists(directB2SFile) && !zipFile(jobDescriptor, displaysFile, displaysFile.getName(), zipOut)) {
+              return;
+            }
           }
         }
 
@@ -407,6 +413,9 @@ public class VpaService implements InitializingBean {
         File versionFile = new File(backglassFolder, FilenameUtils.getName(version));
         if (versionFile.exists()) {
           totalSizeExpected += versionFile.length();
+          if (BackglassDisplaysFile.exists(versionFile)) {
+            totalSizeExpected += BackglassDisplaysFile.of(versionFile).length();
+          }
         }
       }
     }

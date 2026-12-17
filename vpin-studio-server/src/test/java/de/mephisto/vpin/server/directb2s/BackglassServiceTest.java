@@ -185,6 +185,7 @@ public class BackglassServiceTest extends AbstractVPinServerTest {
       Files.copy(source.toPath(), main.toPath());
       Files.copy(source.toPath(), version.toPath());
       Files.copy(source.toPath(), conflict.toPath());
+      Files.writeString(BackglassDisplaysFile.of(version).toPath(), "<Displays/>");
       backglassService.getDirectB2SAndVersions(emu.getId(), "RenameTest.directb2s");
 
       DirectB2S b2s = backglassService.rename(emu.getId(), "RenameTest.directb2s", "Renamed");
@@ -193,6 +194,8 @@ public class BackglassServiceTest extends AbstractVPinServerTest {
       assertEquals(2, b2s.getVersions().size());
       assertTrue(new File(folder, "Renamed.directb2s").exists());
       assertTrue(new File(folder, "Renamed (1).B2SPro").exists());
+      assertTrue(new File(folder, "Renamed (1).B2SPro.displays.xml").exists());
+      assertFalse(BackglassDisplaysFile.of(version).exists());
       assertFalse(main.exists());
       // the cache follows the new name
       assertTrue(backglassService.getBackglasses().stream().noneMatch(b -> b.getEmulatorId() == emu.getId() && "RenameTest".equals(b.getName())));
@@ -214,6 +217,7 @@ public class BackglassServiceTest extends AbstractVPinServerTest {
         backglassService.removeDirectB2SAndVersions(emu.getId(), name + ".directb2s");
         Files.deleteIfExists(new File(folder, name + ".directb2s").toPath());
         Files.deleteIfExists(new File(folder, name + " (1).B2SPro").toPath());
+        Files.deleteIfExists(new File(folder, name + " (1).B2SPro.displays.xml").toPath());
       }
     }
   }
