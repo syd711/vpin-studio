@@ -421,6 +421,12 @@ public class GameMediaService extends MediaService {
               de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(sidecarFile, name);
             }
           }
+
+          //media of the medias folder named after the table file, e.g. captured by the built-in frontend of VPX
+          if (game.isVpxGame() && tableFolder != null) {
+            StandaloneMediaAccessStrategy.renameTableMedia(tableFolder, existingName, name);
+          }
+
           String oldFileName = originalTableDetails.getGameFileName();
           String pinVolKey = PinVolService.getKey(game, oldFileName);
           boolean pinVolKeyShared = gameService.getKnownGames(-1).stream()
@@ -978,11 +984,17 @@ public class GameMediaService extends MediaService {
 
   /**
    * Standalone mode: {@code (Type) <original folder>[index].ext} becomes {@code (Type) <clone folder>[index].ext} in
-   * the medias folder of the clone, so that the clone finds its media. Other files keep their name.
+   * the medias folder of the clone, so that the clone finds its media. The same applies to media named after the table
+   * file. Other files keep their name.
    */
   private File resolveStandaloneCloneMediaFile(File cloneMediaFolder, File mediaFile, Game original, Game clone) {
     String renamed = StandaloneMediaAccessStrategy.renameMediaFileName(mediaFile.getName(),
         StandaloneMediaAccessStrategy.getMediaName(original), StandaloneMediaAccessStrategy.getMediaName(clone));
+    if (renamed == null) {
+      // captured by the built-in frontend of VPX, named after the table file
+      renamed = StandaloneMediaAccessStrategy.renameMediaFileName(mediaFile.getName(),
+          StandaloneMediaAccessStrategy.getTableFileName(original), StandaloneMediaAccessStrategy.getTableFileName(clone));
+    }
     return new File(cloneMediaFolder, renamed != null ? renamed : mediaFile.getName());
   }
 

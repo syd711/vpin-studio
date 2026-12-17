@@ -6,6 +6,7 @@ import de.mephisto.vpin.server.frontend.DefaultMediaAccessStrategy;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.playlists.Playlist;
+import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Media access for Standalone mode, following the "zero install" table layout of VPX 10.8.1 (also used by VPX 10.9),
@@ -28,7 +30,8 @@ import java.util.regex.Pattern;
  * <p>
  * {@code <name>} is the name of the table folder, the same name
  * {@link de.mephisto.vpin.server.games.GameMoveCopyService#exportMediasFolder} writes. For a table that sits directly
- * in the tables folder, the table file name without extension is used instead.
+ * in the tables folder, the table file name without extension is used instead. Media named after the table file is read
+ * too, the built-in frontend of VPX names the media it captures this way.
  * <p>
  * Standalone mode has no emulator or playlist media.
  */
@@ -92,7 +95,8 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
     if (types == null) {
       return Collections.emptyList();
     }
-    Pattern pattern = mediaPattern(types, getMediaName(game));
+    // the built-in frontend of VPX names the media it captures after the table file, not after the table folder
+    Pattern pattern = mediaPattern(types, getMediaName(game), getTableFileName(game));
     // listed directly: the inherited getMediaFiles() would start a folder monitor (a WatchService and a thread) for
     // every table, as there is one medias folder per table
     File[] files = getGameMediaFolder(game, screen, null, false)
@@ -170,6 +174,46 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
   }
 
   /**
+   * @return the table file name without extension, VPX prefers media with this name over media named after the folder
+   */
+  @NonNull
+  public static String getTableFileName(@NonNull Game game) {
+    File gameFile = game.getGameFile();
+    return gameFile != null ? FilenameUtils.getBaseName(gameFile.getName()) : getMediaName(game);
+  }
+
+  /**
+   * Renames the media named after the table file, e.g. captured by the built-in frontend of VPX, after the table file
+   * has been renamed. Media named after the table folder is kept, the folder keeps its name.
+   *
+   * @return the number of renamed files
+   */
+  public static int renameTableMedia(@NonNull File tableFolder, @NonNull String oldTableName, @NonNull String newTableName) {
+    File[] files = new File(tableFolder, MEDIAS_FOLDER).listFiles(File::isFile);
+    if (files == null || tableFolder.getName().equalsIgnoreCase(oldTableName)) {
+      return 0;
+    }
+    int count = 0;
+    for (File file : files) {
+      String name = renameMediaFileName(file.getName(), oldTableName, newTableName);
+      if (name == null) {
+        continue;
+      }
+      File target = new File(file.getParentFile(), name);
+      if (target.exists() && !name.equalsIgnoreCase(file.getName())) {
+        LOG.warn("Kept media file {}, \"{}\" already exists.", file.getAbsolutePath(), name);
+      }
+      else if (file.renameTo(target)) {
+        count++;
+      }
+      else {
+        LOG.warn("Failed to rename media file {} to \"{}\"", file.getAbsolutePath(), name);
+      }
+    }
+    return count;
+  }
+
+  /**
    * Renames a file of the medias folder for another table name: {@code (Type) <oldName>[index].ext} becomes
    * {@code (Type) <newName>[index].ext}, type, index and extension are kept.
    *
@@ -186,19 +230,16 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
   }
 
   /**
-   * Matches {@code (Type) <name>.ext} and the numbered variants {@code (Type) <name>01.ext} written in append mode,
+   * Matches {@code (Type) <name>.ext} for any of the names and the numbered variants {@code (Type) <name>01.ext} written in append mode,
    * case-insensitive. The index has at least two digits, as written by createMedia, so that the media of "Table" does
    * not match "(Playfield) Table2.mp4".
    */
-  static Pattern mediaPattern(String[] types, String name) {
-    StringBuilder alternatives = new StringBuilder();
-    for (String type : types) {
-      if (!alternatives.isEmpty()) {
-        alternatives.append('|');
-      }
-      alternatives.append(Pattern.quote(type));
-    }
-    return Pattern.compile("\\((?:" + alternatives + ")\\) " + Pattern.quote(name) + "(?:\\d{2,})?\\.[a-zA-Z0-9]+",
+  static Pattern mediaPattern(String[] types, String... names) {
+    return Pattern.compile("\\((?:" + alternatives(types) + ")\\) (?:" + alternatives(names) + ")(?:\\d{2,})?\\.[a-zA-Z0-9]+",
         Pattern.CASE_INSENSITIVE);
+  }
+
+  private static String alternatives(String[] values) {
+    return Arrays.stream(values).map(Pattern::quote).collect(Collectors.joining("|"));
   }
 }

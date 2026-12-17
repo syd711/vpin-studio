@@ -64,6 +64,30 @@ public class StandaloneMediaAccessStrategyTest {
   }
 
   @Test
+  void getScreenMediaFiles_findsMediaCapturedByVpx() throws IOException {
+    // the built-in frontend of VPX writes "(Type) <table file name>.f4v" / ".webp"
+    Game captured = game(new File(tableFolder, "Medieval Madness v1.2.vpx"), "Medieval Madness");
+    File video = media("(Playfield) Medieval Madness v1.2.f4v");
+    File byFolder = media("(Playfield) " + TABLE + ".mp4");
+    File still = media("(Backglass) Medieval Madness v1.2.webp");
+    media("(Playfield) Medieval Madness v1.3.f4v");
+
+    assertThat(strategy.getScreenMediaFiles(captured, VPinScreen.PlayField, null)).containsExactlyInAnyOrder(video, byFolder);
+    assertThat(strategy.getScreenMediaFiles(captured, VPinScreen.BackGlass, null)).containsExactly(still);
+  }
+
+  @Test
+  void renameTableMedia_onlyRenamesMediaNamedAfterTheTableFile() throws IOException {
+    media("(Playfield) v1.2.f4v");
+    File byFolder = media("(Backglass) " + TABLE + ".mp4");
+
+    assertThat(StandaloneMediaAccessStrategy.renameTableMedia(tableFolder, "v1.2", "v1.3")).isEqualTo(1);
+    assertThat(new File(mediasFolder, "(Playfield) v1.3.f4v")).exists();
+    assertThat(StandaloneMediaAccessStrategy.renameTableMedia(tableFolder, TABLE, "v1.4")).isZero();
+    assertThat(byFolder).exists();
+  }
+
+  @Test
   void getScreenMediaFiles_readsBothDmdTypes() throws IOException {
     File scoreView = media("(ScoreView) " + TABLE + ".mp4");
     File dmd = media("(DMD) " + TABLE + ".png");
