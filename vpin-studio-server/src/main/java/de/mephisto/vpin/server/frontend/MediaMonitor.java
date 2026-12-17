@@ -21,7 +21,8 @@ public class MediaMonitor implements FolderChangeListener {
   private final File folder;
 
   private FolderMonitoringThread monitoringThread;
-  private List<File> files = new ArrayList<>();
+  private volatile List<File> files = new ArrayList<>();
+  private volatile long folderLastModified;
 
   public MediaMonitor(@NonNull File folder) {
     this.folder = folder;
@@ -45,13 +46,23 @@ public class MediaMonitor implements FolderChangeListener {
     return folder.getAbsolutePath();
   }
 
+  /**
+   * The watch service reports changes asynchronously, so right after a delete, rename or upload the list may still be
+   * stale. Creating, deleting or renaming an entry changes the folder's modification time: read the folder again if
+   * it differs from the time of the last listing.
+   */
   public List<File> getFiles() {
+    if (folder.lastModified() != folderLastModified) {
+      notifyFolderChange(folder, null);
+    }
     return new ArrayList<>(files);
   }
 
   @Override
-  public void notifyFolderChange(@NonNull File f, @Nullable File file) {
+  public synchronized void notifyFolderChange(@NonNull File f, @Nullable File file) {
 //    LOG.info("Notified change for \"" + folder.getAbsolutePath() + "\"");
+    // taken before listing: a change during the listing triggers another one on the next call
+    long lastModified = folder.lastModified();
     File[] list = folder.listFiles(new FilenameFilter() {
       @Override
       public boolean accept(File dir, String name) {
@@ -59,11 +70,7 @@ public class MediaMonitor implements FolderChangeListener {
       }
     });
 
-    if (list != null) {
-      this.files = new ArrayList<>(Arrays.asList(list));
-    }
-    else {
-      this.files.clear();
-    }
+    this.files = list != null ? new ArrayList<>(Arrays.asList(list)) : new ArrayList<>();
+    this.folderLastModified = lastModified;
   }
 }

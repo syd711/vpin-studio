@@ -121,7 +121,6 @@ public class PlaylistTableController extends BaseTableController<GameRepresentat
 
   private void refresh() {
     Platform.runLater(() -> {
-      ProgressDialog.createProgressDialog(new PlaylistLoadingProgressModel(playlist.get()));
       List<PlaylistGame> games = playlist.get().getGames();
       List<GameRepresentation> collect = games.stream().map(this::toGameModel).filter(Objects::nonNull).collect(Collectors.toList());
       setItems(filterItems(collect));

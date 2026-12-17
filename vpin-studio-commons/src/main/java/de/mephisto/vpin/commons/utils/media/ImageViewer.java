@@ -22,7 +22,13 @@ public class ImageViewer extends AssetMediaPlayer {
       JFXFuture.supplyAsync(() -> new Image(url)).thenAcceptLater(i -> {
           assert i != null;
         if (i.isError()) {
+          // a 404, e.g. media that was deleted while the list was loaded
+          if (i.getException() instanceof java.io.FileNotFoundException) {
+            LOG.warn("Image not found: {}", i.getException().getMessage());
+          }
+          else {
             LOG.error("Image failed to load: {}", i.getException().getMessage(), i.getException());
+          }
             return;
         }
       renderImage(i, screen, invertPlayfield);

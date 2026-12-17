@@ -311,6 +311,11 @@ public class GameMediaResource {
     }
 
     File file = frontendMediaItem.getFile();
+    // the media list comes from an asynchronous folder monitor: right after a delete or rename it may still hold the old file
+    if (file == null || !file.isFile()) {
+      LOG.info("Media {} for game {} does not exist (anymore)", name, id);
+      throw new ResponseStatusException(NOT_FOUND);
+    }
 
     final boolean getPreview;
     long contentLength = -1;

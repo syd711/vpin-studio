@@ -21,7 +21,6 @@ import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Font;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -73,11 +72,12 @@ public class DnDOverlayController implements Initializable {
     }
   }
 
-  public void setMessageFontsize(int i) {
-    Font font = messageLabel.getFont();
-    font = Font.font(font.getFamily(), i);
-    messageLabel.setFont(font);
-
+  /**
+   * The label's inline font size of the FXML overrides setFont(), so the size is set as style; em keeps the
+   * Ctrl +/- font scaling.
+   */
+  public void setMessageFontSize(double em) {
+    messageLabel.setStyle("-fx-font-size: " + em + "em;");
   }
 
   public void setViewParams(double width, double height) {

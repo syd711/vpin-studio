@@ -40,7 +40,7 @@ public class FileDragEventHandler implements EventHandler<DragEvent> {
 
     this.overlayController = DnDOverlayController.load(loaderStack, node, singleSelectionOnly);
     overlayController.setMessage(Messages.get("dialog.drop_media_here"));
-    overlayController.setMessageFontsize(14);
+    overlayController.setMessageFontSize(1);
   }
 
   @Override
