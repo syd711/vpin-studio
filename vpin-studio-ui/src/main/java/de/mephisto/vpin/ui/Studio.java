@@ -538,7 +538,7 @@ public class Studio extends Application {
     splashController = loader.getController();
 
     double imgWidth = 800, imgHeight = 534;
-    try (InputStream imgStream = Studio.class.getResourceAsStream("splash.png")) {
+    try (InputStream imgStream = Studio.class.getResourceAsStream(SplashScreenController.randomImage())) {
       Image image = new Image(imgStream);
       splashController.setImage(image);
       if (image.getWidth() > 0) { // Ensure image loaded successfully before using its dimensions
