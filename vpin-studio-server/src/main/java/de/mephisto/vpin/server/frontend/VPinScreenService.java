@@ -453,7 +453,7 @@ public class VPinScreenService implements InitializingBean {
   }
 
   @Nullable
-  static MonitorInfo getBackglassMonitor(@NonNull DirectB2sScreenRes screenres, List<MonitorInfo> monitors) {
+  public static MonitorInfo getBackglassMonitor(@NonNull DirectB2sScreenRes screenres, List<MonitorInfo> monitors) {
     // screen number (\\.\DISPLAY)x or screen coordinates (@x) or screen index (=x)
     MonitorInfo monitor = null;
     String backglassDisplay = StringUtils.trimToEmpty(screenres.getBackglassDisplay());

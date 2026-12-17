@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.ValidationStateFactory;
+import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.MimeTypeUtil;
 import de.mephisto.vpin.restclient.validation.ValidationState;
@@ -14,6 +15,7 @@ import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.frontend.VPinScreenService;
 import de.mephisto.vpin.server.games.BackglassNamingHelper;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -1202,23 +1204,25 @@ public class BackglassService implements InitializingBean {
       }
     }
 
-    // cf https://github.com/vpinball/b2s-backglass/blob/7842b3638b62741e21ebb511e2a886fa2091a40f/b2s_screenresidentifier/b2s_screenresidentifier/module.vb#L105
-    res.setPlayfieldWidth(parseIntSafe(lines.getFirst()));
-    res.setPlayfieldHeight(parseIntSafe(lines.get(1)));
+    ScreenSizes screens = getScreenSizes(lines);
 
-    res.setBackglassWidth(parseIntSafe(lines.get(2)));
-    res.setBackglassHeight(parseIntSafe(lines.get(3)));
+    // cf https://github.com/vpinball/b2s-backglass/blob/7842b3638b62741e21ebb511e2a886fa2091a40f/b2s_screenresidentifier/b2s_screenresidentifier/module.vb#L105
+    res.setPlayfieldWidth(ScreenResValue.parse(lines.getFirst(), screens.playfieldWidth()));
+    res.setPlayfieldHeight(ScreenResValue.parse(lines.get(1), screens.playfieldHeight()));
+
+    res.setBackglassWidth(ScreenResValue.parse(lines.get(2), screens.backglassWidth()));
+    res.setBackglassHeight(ScreenResValue.parse(lines.get(3), screens.backglassHeight()));
 
     res.setBackglassDisplay(lines.get(4));
 
-    res.setBackglassX(parseIntSafe(lines.get(5)));
-    res.setBackglassY(parseIntSafe(lines.get(6)));
+    res.setBackglassX(ScreenResValue.parse(lines.get(5), screens.backglassWidth()));
+    res.setBackglassY(ScreenResValue.parse(lines.get(6), screens.backglassHeight()));
 
-    res.setDmdWidth(parseIntSafe(lines.get(7)));
-    res.setDmdHeight(parseIntSafe(lines.get(8)));
+    res.setDmdWidth(ScreenResValue.parse(lines.get(7), screens.backglassWidth()));
+    res.setDmdHeight(ScreenResValue.parse(lines.get(8), screens.backglassHeight()));
 
-    res.setDmdX(parseIntSafe(lines.get(9)));
-    res.setDmdY(parseIntSafe(lines.get(10)));
+    res.setDmdX(ScreenResValue.parse(lines.get(9), screens.backglassWidth()));
+    res.setDmdY(ScreenResValue.parse(lines.get(10), screens.backglassHeight()));
 
     if (lines.size() >= 12) {
       res.setDmYFlip("1".equals(lines.get(11)));
@@ -1228,11 +1232,11 @@ public class BackglassService implements InitializingBean {
     }
 
     if (lines.size() > 16) {
-      res.setBackgroundX(parseIntSafe(lines.get(12)));
-      res.setBackgroundY(parseIntSafe(lines.get(13)));
+      res.setBackgroundX(ScreenResValue.parse(lines.get(12), screens.backglassWidth()));
+      res.setBackgroundY(ScreenResValue.parse(lines.get(13), screens.backglassHeight()));
 
-      res.setBackgroundWidth(parseIntSafe(lines.get(14)));
-      res.setBackgroundHeight(parseIntSafe(lines.get(15)));
+      res.setBackgroundWidth(ScreenResValue.parse(lines.get(14), screens.backglassWidth()));
+      res.setBackgroundHeight(ScreenResValue.parse(lines.get(15), screens.backglassHeight()));
 
       File file = new File(lines.get(16));
       if (file.exists()) {
@@ -1247,6 +1251,41 @@ public class BackglassService implements InitializingBean {
       }
     }
     return res;
+  }
+
+  /**
+   * The sizes percentages in a .res file refer to, 0 if the screens are unknown
+   */
+  private record ScreenSizes(int playfieldWidth, int playfieldHeight, int backglassWidth, int backglassHeight) {
+  }
+
+  /**
+   * Same as B2S: the playfield is the leftmost screen, all other values refer to the backglass screen.
+   *
+   * @param values the lines of the .res file without comments
+   */
+  @NonNull
+  private ScreenSizes getScreenSizes(@NonNull List<String> values) {
+    List<MonitorInfo> monitors = values.stream().limit(16).anyMatch(ScreenResValue::isPercent) ? systemService.getMonitorInfos() : List.of();
+    if (monitors.isEmpty()) {
+      return new ScreenSizes(0, 0, 0, 0);
+    }
+    MonitorInfo playfield = monitors.getFirst();
+    MonitorInfo backglass = null;
+    if (values.size() > 4) {
+      try {
+        DirectB2sScreenRes res = new DirectB2sScreenRes();
+        res.setBackglassDisplay(values.get(4));
+        backglass = VPinScreenService.getBackglassMonitor(res, monitors);
+      }
+      catch (Exception e) {
+        LOG.warn("Invalid backglass display \"{}\" in .res file, using the first screen", values.get(4));
+      }
+    }
+    if (backglass == null) {
+      backglass = playfield;
+    }
+    return new ScreenSizes(playfield.getWidth(), playfield.getHeight(), backglass.getWidth(), backglass.getHeight());
   }
 
   /**
@@ -1458,6 +1497,11 @@ public class BackglassService implements InitializingBean {
         writer.write(version);
         writer.write(System.lineSeparator());
 
+        // percentages of the existing file are kept for unchanged values, as long as they refer to the same screen
+        List<String> values = lines.stream().filter(l -> !l.startsWith("#")).toList();
+        ScreenSizes screens = getScreenSizes(values);
+        boolean sameDisplay = values.size() > 4 && values.get(4).equals(StringUtils.trim(screenres.getBackglassDisplay()));
+
         int currentLine = 0;
         // 17 values are needed for the frame, comments do not count
         long valueCount = lines.stream().filter(l -> !l.startsWith("#")).count();
@@ -1469,54 +1513,56 @@ public class BackglassService implements InitializingBean {
             writer.write(line);
           }
           else {
+            // the playfield (0 and 1) does not depend on the backglass screen
+            String percentage = sameDisplay || currentLine < 2 ? line : null;
             switch (currentLine++) {
               case 0:
-                writer.write(Integer.toString(screenres.getPlayfieldWidth()));
+                writer.write(ScreenResValue.format(screenres.getPlayfieldWidth(), percentage, screens.playfieldWidth()));
                 break;
               case 1:
-                writer.write(Integer.toString(screenres.getPlayfieldHeight()));
+                writer.write(ScreenResValue.format(screenres.getPlayfieldHeight(), percentage, screens.playfieldHeight()));
                 break;
               case 2:
-                writer.write(Integer.toString(screenres.getBackglassWidth()));
+                writer.write(ScreenResValue.format(screenres.getBackglassWidth(), percentage, screens.backglassWidth()));
                 break;
               case 3:
-                writer.write(Integer.toString(screenres.getBackglassHeight()));
+                writer.write(ScreenResValue.format(screenres.getBackglassHeight(), percentage, screens.backglassHeight()));
                 break;
               case 4:
                 writer.write(screenres.getBackglassDisplay());
                 break;
               case 5:
-                writer.write(Integer.toString(screenres.getBackglassX()));
+                writer.write(ScreenResValue.format(screenres.getBackglassX(), percentage, screens.backglassWidth()));
                 break;
               case 6:
-                writer.write(Integer.toString(screenres.getBackglassY()));
+                writer.write(ScreenResValue.format(screenres.getBackglassY(), percentage, screens.backglassHeight()));
                 break;
               case 7:
-                writer.write(Integer.toString(screenres.getDmdWidth()));
+                writer.write(ScreenResValue.format(screenres.getDmdWidth(), percentage, screens.backglassWidth()));
                 break;
               case 8:
-                writer.write(Integer.toString(screenres.getDmdHeight()));
+                writer.write(ScreenResValue.format(screenres.getDmdHeight(), percentage, screens.backglassHeight()));
                 break;
               case 9:
-                writer.write(Integer.toString(screenres.getDmdX()));
+                writer.write(ScreenResValue.format(screenres.getDmdX(), percentage, screens.backglassWidth()));
                 break;
               case 10:
-                writer.write(Integer.toString(screenres.getDmdY()));
+                writer.write(ScreenResValue.format(screenres.getDmdY(), percentage, screens.backglassHeight()));
                 break;
               case 11:
                 writer.write(screenres.getDmdYFlip() ? "1" : "0");
                 break;
               case 12:
-                writer.write(Integer.toString(screenres.getBackgroundX()));
+                writer.write(ScreenResValue.format(screenres.getBackgroundX(), percentage, screens.backglassWidth()));
                 break;
               case 13:
-                writer.write(Integer.toString(screenres.getBackgroundY()));
+                writer.write(ScreenResValue.format(screenres.getBackgroundY(), percentage, screens.backglassHeight()));
                 break;
               case 14:
-                writer.write(Integer.toString(screenres.getBackgroundWidth()));
+                writer.write(ScreenResValue.format(screenres.getBackgroundWidth(), percentage, screens.backglassWidth()));
                 break;
               case 15:
-                writer.write(Integer.toString(screenres.getBackgroundHeight()));
+                writer.write(ScreenResValue.format(screenres.getBackgroundHeight(), percentage, screens.backglassHeight()));
                 break;
               case 16:
                 writer.write(StringUtils.defaultString(screenres.getBackgroundFilePath()));
@@ -1613,6 +1659,13 @@ public class BackglassService implements InitializingBean {
           continue;
         }
 
+        // percentages adapt to the resolution of the screen
+        boolean framed = valueLines.size() > 16 && !lines.get(valueLines.get(14)).isBlank() && !lines.get(valueLines.get(14)).trim().equals("0");
+        int sizeIndex = ScreenResTarget.PLAYFIELD.equals(target) ? 0 : ScreenResTarget.DMD.equals(target) ? 7 : framed ? 14 : 2;
+        if (ScreenResValue.isPercent(lines.get(valueLines.get(sizeIndex))) || ScreenResValue.isPercent(lines.get(valueLines.get(sizeIndex + 1)))) {
+          continue;
+        }
+
         int currentWidth;
         int currentHeight;
         switch (target) {
@@ -1682,7 +1735,7 @@ public class BackglassService implements InitializingBean {
             }
             int lineIndex = valueLines.get(entry.getKey());
             String raw = lines.get(lineIndex).trim();
-            if (raw.isEmpty()) {
+            if (raw.isEmpty() || ScreenResValue.isPercent(raw)) {
               continue;
             }
             long value = Math.round(parseIntSafe(raw) * (entry.getValue() ? scaleX : scaleY));

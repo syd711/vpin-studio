@@ -10,6 +10,8 @@
   - Table upload: cloning a table located in a subfolder without creating a new one lost the folder in the game file name.
   - B2S Pro server: `.res` files created by the Studio had the wrong version header, so the backglass and background
     positions were swapped when the background was active. Save the screen settings of affected tables again to repair them.
+  - Percentages in `ScreenRes.txt` and `.res` files (e.g. `100%`) were read as 0 and overwritten with 0 on save. They are
+    converted to pixels now and kept for unchanged values. The bulk conversion skips them, as they adapt to the screen.
 
 ---
 
