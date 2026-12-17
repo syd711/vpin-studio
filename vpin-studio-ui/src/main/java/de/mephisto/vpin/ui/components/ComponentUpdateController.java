@@ -235,6 +235,23 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     }
   }
 
+  /**
+   * Loads the releases without comparing the installation, e.g. after another variant has been selected.
+   */
+  public void fetchReleases() {
+    ComponentType type = component.getType();
+    ComponentInstallation install = new ComponentInstallation();
+    install.setComponent(type);
+    install.setReleaseTag("-latest-");
+    install.setArtifactName("-latest-");
+    install.setTargetFolder("-any-");
+
+    // the log belongs to the previous releases
+    showLog(null, LogType.COMPARISON, null);
+    ProgressDialog.createProgressDialog(new ComponentCheckProgressModel(Messages.get("dialog.checking_status_for", type), install, true));
+    EventManager.getInstance().notify3rdPartyVersionUpdate(type);
+  }
+
   @FXML
   private void onInstall() {
     if (client.getFrontendService().isFrontendRunning()) {
@@ -306,7 +323,8 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
   private void runInstall() {
     String artifact = artifactCombo.getValue();
-    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.install_update", String.valueOf(artifact)), Messages.get("dialog.existing_files_will_be_overwritten"), Messages.get("dialog.make_sure_to_follow_the_additional_instructions"), Messages.get("dialog.continue_button"));
+    String warning = componentTab.getInstallWarning();
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.install_update", String.valueOf(artifact)), warning != null ? warning : Messages.get("dialog.existing_files_will_be_overwritten"), Messages.get("dialog.make_sure_to_follow_the_additional_instructions"), Messages.get("dialog.continue_button"));
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
       run(false, Collections.emptyList());
     }
@@ -415,7 +433,8 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
     releaseNotes.setText("");
     if (!component.getReleases().isEmpty()) {
-      if (release != null) {
+      // the previous selection may belong to the releases of another variant
+      if (release != null && component.getReleases().contains(release)) {
         releasesCombo.setValue(release);
       }
       else {
@@ -430,11 +449,17 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
       if (!artifacts.isEmpty()) {
         artifactCombo.setValue(artifacts.getFirst());
       }
-      if (artifactId != null) {
+      if (artifactId != null && artifacts.contains(artifactId)) {
         artifactCombo.setValue(artifactId);
       }
 
       artifactCombo.setDisable(component.getReleases().isEmpty());
+    }
+    else {
+      releasesCombo.setValue(null);
+      artifactCombo.setValue(null);
+      artifactCombo.setItems(FXCollections.observableArrayList());
+      artifactCombo.setDisable(true);
     }
     refreshReleaseNotesState();
     refreshInstallButton();

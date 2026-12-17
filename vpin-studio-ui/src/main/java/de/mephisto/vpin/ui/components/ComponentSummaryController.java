@@ -211,13 +211,15 @@ public class ComponentSummaryController implements Initializable {
     String installedVersion = component.getInstalledVersion();
     boolean installedKnown = !StringUtils.isEmpty(installedVersion) && !installedVersion.equals("?") && !installedVersion.equals("-");
 
-    setVersionBtn.setVisible(component.isInstalled());
+    // the installed version can't be changed if it is detected or belongs to another variant
+    boolean versionEditable = component.isInstalled() && !component.isVariantSwitch() && !component.isInstalledVersionDetected();
+    setVersionBtn.setVisible(versionEditable);
     setVersionBtn.setDisable(installedKnown && installedVersion.equals(component.getLatestReleaseVersion()));
 
-    resetVersionBtn.setVisible(component.isInstalled());
+    resetVersionBtn.setVisible(versionEditable);
     resetVersionBtn.setDisable(!installedKnown);
 
-    ignoreBtn.setVisible(component.isInstalled() &&
+    ignoreBtn.setVisible(component.isInstalled() && !component.isVariantSwitch() &&
         component.getLatestReleaseVersion() != null && !component.getLatestReleaseVersion().equals("?") && component.getReleases().size() > 1);
 
     installedVersionLabel.setText(installedVersion != null ? installedVersion : "?");
@@ -230,7 +232,7 @@ public class ComponentSummaryController implements Initializable {
       statusLabel.getStyleClass().add("sm-pill-warn");
       latestVersionLabel.getStyleClass().add("sm-version-warn");
     }
-    else if (installedKnown) {
+    else if (installedKnown && component.isVersionComparable()) {
       statusLabel.setText(Messages.get("components.overview.status_up_to_date"));
       statusLabel.getStyleClass().add("sm-pill-ok");
       latestVersionLabel.getStyleClass().add("sm-version-ok");

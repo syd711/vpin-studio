@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.components;
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
+import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentProgressRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.components.facades.*;
@@ -94,11 +95,68 @@ public class ComponentService implements InitializingBean {
   }
 
   public Component getComponent(ComponentType type) {
-    return componentRepository.findByType(type).get();
+    Component component = componentRepository.findByType(type).get();
+    if (refreshVariant(component)) {
+      componentRepository.saveAndFlush(component);
+    }
+    return component;
+  }
+
+  /**
+   * Offers the releases of the given variant, they are loaded with the next check.
+   */
+  public boolean setVariant(@NonNull ComponentType type, @NonNull B2SServerVariant variant) {
+    getComponentFacade(type).setVariant(variant);
+    getComponent(type);
+    LOG.info("Selected variant {} for {}", variant, type);
+    return true;
+  }
+
+  /**
+   * The versions and releases of the B2S server variants are not comparable: the installed version is dropped when the
+   * server has been replaced with the other variant, the releases when the other variant is selected.
+   *
+   * @return true if the component has been changed
+   */
+  private synchronized boolean refreshVariant(@NonNull Component component) {
+    ComponentFacade facade = getComponentFacade(component.getType());
+    B2SServerVariant variant = facade.getVariant();
+    if (variant == null) {
+      return false;
+    }
+
+    boolean changed = false;
+    B2SServerVariant installed = facade.getInstalledVariant();
+    if (installed != null && installed != component.getVariant()) {
+      // only the standard server has been supported before the variant was stored
+      if (component.getVariant() != null || installed != B2SServerVariant.STANDARD) {
+        LOG.info("The B2S server has been replaced with the variant {}, resetting the installed version.", installed);
+        component.setInstalledVersion("?");
+        component.setIgnoredVersions(null);
+      }
+      component.setVariant(installed);
+      changed = true;
+    }
+
+    String installedTag = facade.getInstalledReleaseTag();
+    if (installedTag != null && !installedTag.equals(component.getInstalledVersion())) {
+      component.setInstalledVersion(installedTag);
+      changed = true;
+    }
+
+    String releasesUrl = facade.getReleasesUrl();
+    if (!releasesUrl.equals(component.getReleasesUrl())) {
+      if (component.getReleasesUrl() != null || variant != B2SServerVariant.STANDARD) {
+        component.setLatestReleaseVersion(null);
+        releaseCache.put(component.getType(), new ArrayList<>());
+      }
+      component.setReleasesUrl(releasesUrl);
+      changed = true;
+    }
+    return changed;
   }
 
   public List<GithubRelease> getReleases(ComponentType type) {
-    removeForeignReleases(type);
     return releaseCache.get(type);
   }
 
@@ -368,6 +426,8 @@ public class ComponentService implements InitializingBean {
       //unzipping was successful, the version is only tracked for the component folder, not for other VPX emulators
       if (isEffectiveTargetFolder(type, targetFolder)) {
         component.setInstalledVersion(githubRelease.getTag());
+        // the version belongs to the new variant, if the variant has been changed
+        component.setVariant(componentFacade.getInstalledVariant());
         componentRepository.saveAndFlush(component);
       }
       if (type.equals(ComponentType.vpinball)) {
@@ -387,7 +447,12 @@ public class ComponentService implements InitializingBean {
   private void loadReleases(Component component) {
     try {
       ComponentFacade componentFacade = getComponentFacade(component.getType());
+      String releasesUrl = componentFacade.getReleasesUrl();
       List<GithubRelease> githubReleases = componentFacade.loadReleases();
+      if (componentFacade.getVariant() != null && !Objects.equals(releasesUrl, componentFacade.getReleasesUrl())) {
+        LOG.info("The variant of {} has been changed while its releases were loaded, ignoring them.", component);
+        return;
+      }
       if (!StringUtils.isEmpty(component.getIgnoredVersions())) {
         githubReleases = githubReleases.stream().filter(release -> !component.getIgnoredVersions().contains(release.getTag())).collect(Collectors.toList());
       }
@@ -413,24 +478,7 @@ public class ComponentService implements InitializingBean {
     return true;
   }
 
-  /**
-   * The B2S server may have been replaced with the one of another repository (B2S Pro) since the releases were loaded,
-   * these must not be installed anymore.
-   */
-  private void removeForeignReleases(@NonNull ComponentType type) {
-    List<GithubRelease> releases = this.releaseCache.get(type);
-    if (releases == null || releases.isEmpty() || !type.equals(ComponentType.b2sbackglass)) {
-      return;
-    }
-    String releasesUrl = getComponentFacade(type).getReleasesUrl();
-    if (releases.stream().anyMatch(r -> r.getReleasesUrl() != null && !r.getReleasesUrl().equals(releasesUrl))) {
-      LOG.info("The repository of {} changed to {}, releases are reloaded.", type, releasesUrl);
-      this.releaseCache.put(type, new ArrayList<>());
-    }
-  }
-
   public List<GithubRelease> getCached(Component component) {
-    removeForeignReleases(component.getType());
     if (this.releaseCache.containsKey(component.getType())) {
       List<GithubRelease> releases = this.releaseCache.get(component.getType());
       if (releases.isEmpty()) {

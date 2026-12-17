@@ -64,6 +64,11 @@ public class ComponentsResource {
     return componentService.setTargetFolder(type, body.get("targetFolder"));
   }
 
+  @PutMapping("/variant/{type}/{variant}")
+  public boolean setVariant(@PathVariable("type") ComponentType type, @PathVariable("variant") B2SServerVariant variant) {
+    return componentService.setVariant(type, variant);
+  }
+
   @PostMapping("/check/{refresh}")
   public ComponentActionLogRepresentation check(@RequestBody ComponentInstallation installation,
                                                 @PathVariable("refresh") boolean refresh) {
@@ -117,6 +122,11 @@ public class ComponentsResource {
     representation.setLastCheck(component.getLastCheck() != null ? OffsetDateTime.ofInstant(component.getLastCheck(), ZoneId.systemDefault()) : null);
     representation.setExclusions(componentFacade.getExcludedFilenames());
     representation.setInstalled(componentFacade.isInstalled());
+
+    representation.setVariant(componentFacade.getVariant());
+    representation.setInstalledVariant(componentFacade.getInstalledVariant());
+    representation.setInstalledFileVersion(componentFacade.getInstalledFileVersion());
+    representation.setInstalledVersionDetected(componentFacade.getInstalledReleaseTag() != null);
 
     representation.setTargetFolderOverride(component.getTargetFolder());
 

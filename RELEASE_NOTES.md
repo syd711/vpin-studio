@@ -3,12 +3,16 @@
 - **Table Upload**: The subfolder is optional again for VPX 10.8.1 and newer. It is selected by default and the choice is
   remembered. Tables without a subfolder use the shared `VPinMAME` folders, which VPX 10.9 does not read by default.
   Emulators without a shared `VPinMAME` folder and archives in the VPX 10.8.1 file layout still need a subfolder.
-- **B2S Pro Server**: The **B2S Server** tab of the **System Manager** detects an installed
-  [B2S Pro](https://github.com/KWildman69/B2S-Pro) server and offers its releases. Before, an update replaced it with the
-  standard server, which can't load `.B2SPro` files.
+- **B2S Pro Server**: The **B2S Server** tab of the **System Manager** supports the
+  [B2S Pro](https://github.com/KWildman69/B2S-Pro) server, which loads `.B2SPro` files:
+  - The tab and the overview show which server variant (standard or B2S Pro) and version is installed.
+  - The new **Server Variant** selection switches between both servers. The server has to be registered again after a
+    switch, the Studio offers to open the register app.
+  - B2S Pro releases are listed with the version of the server (e.g. `3.0.18`) instead of the one of the designer.
+  - Before, an update replaced an installed B2S Pro server with the standard server.
 - **`.B2SPro` Validation**: The **Backglass Manager** shows a warning for `.B2SPro` files when the installed B2S server is
-  the standard one, which can't load them (not for VPX 10.9, can be disabled in the preferences). **Move/Copy Table** to a
-  VPX 10.9 emulator lists the tables whose `.B2SPro` file needs the B2S Pro plugin.
+  the standard one, which can't load them, with a button to change the server (not for VPX 10.9, can be disabled in the
+  preferences). **Move/Copy Table** to a VPX 10.9 emulator lists the tables whose `.B2SPro` file needs the B2S Pro plugin.
 - **Move/Copy Table**: The hint to add the DMD to the backglass is only shown for backglasses without one.
 - **Fixes**:
   - Table upload: cloning a table located in a subfolder without creating a new one lost the folder in the game file name.

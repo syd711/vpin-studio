@@ -1,5 +1,9 @@
 package de.mephisto.vpin.ui.backglassmanager;
 
+import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.ui.NavigationOptions;
+import de.mephisto.vpin.ui.NavigationItem;
+import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
@@ -112,6 +116,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private Label validationErrorText;
   @FXML
   private Button validationUploadDmdBtn;
+  @FXML
+  private Button validationServerBtn;
 
   @FXML
   private Label nameLabel;
@@ -596,6 +602,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     noneActiveInfo.managedProperty().bindBidirectional(noneActiveInfo.visibleProperty());
     validationError.managedProperty().bindBidirectional(validationError.visibleProperty());
     validationUploadDmdBtn.managedProperty().bindBidirectional(validationUploadDmdBtn.visibleProperty());
+    validationServerBtn.managedProperty().bindBidirectional(validationServerBtn.visibleProperty());
     openBtn.managedProperty().bindBidirectional(openBtn.visibleProperty());
     activateCheckbox.managedProperty().bindBidirectional(activateCheckbox.visibleProperty());
     openBtn.setVisible(client.getSystemService().isLocal());
@@ -1205,6 +1212,11 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     dmdEmptyBox.setVisible(image == null && !loading);
   }
 
+  @FXML
+  private void onB2SServer() {
+    NavigationController.navigateTo(NavigationItem.Updates, new NavigationOptions(ComponentType.b2sbackglass));
+  }
+
   /**
    * Shows the first validation error of the selected backglass, with an upload action for missing / wrong DMD images
    */
@@ -1215,6 +1227,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       validationErrorText.setText(validationMessage.getText());
       validationUploadDmdBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_FULLDMD
           || validationCode == BackglassValidationCode.CODE_WRONG_FULLDMD_RATIO);
+      validationServerBtn.setVisible(validationCode == BackglassValidationCode.CODE_B2SPRO_UNSUPPORTED);
       validationError.setVisible(true);
     }
     else {

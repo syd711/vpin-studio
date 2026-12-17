@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.components;
 
 import de.mephisto.vpin.connectors.github.GithubRelease;
+import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.components.facades.*;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -203,6 +204,39 @@ public class ComponentServiceTest {
     assertSame(serumComponent, service.getComponentFacade(ComponentType.serum));
     assertSame(dofLinxComponent, service.getComponentFacade(ComponentType.doflinx));
     assertSame(dofComponent, service.getComponentFacade(ComponentType.dof));
+  }
+
+  // ---- B2S server variants ----
+
+  @Test
+  void getComponent_resetsVersions_whenVariantChanged() {
+    Component component = componentWithType(ComponentType.b2sbackglass);
+    component.setInstalledVersion("2.1.6");
+    component.setLatestReleaseVersion("2.1.7");
+    when(componentRepository.findByType(ComponentType.b2sbackglass)).thenReturn(Optional.of(component));
+
+    // the first call only stores the variant
+    when(backglassComponent.getVariant()).thenReturn(B2SServerVariant.STANDARD);
+    when(backglassComponent.getInstalledVariant()).thenReturn(B2SServerVariant.STANDARD);
+    when(backglassComponent.getReleasesUrl()).thenReturn("standard");
+    service.getComponent(ComponentType.b2sbackglass);
+    assertEquals("2.1.6", component.getInstalledVersion());
+    assertEquals("2.1.7", component.getLatestReleaseVersion());
+
+    // the other variant is selected, but not installed yet
+    when(backglassComponent.getVariant()).thenReturn(B2SServerVariant.PRO);
+    when(backglassComponent.getReleasesUrl()).thenReturn("pro");
+    service.getComponent(ComponentType.b2sbackglass);
+    assertEquals("2.1.6", component.getInstalledVersion());
+    assertNull(component.getLatestReleaseVersion());
+
+    when(backglassComponent.getInstalledVariant()).thenReturn(B2SServerVariant.PRO);
+    service.getComponent(ComponentType.b2sbackglass);
+    assertEquals("?", component.getInstalledVersion());
+
+    when(backglassComponent.getInstalledReleaseTag()).thenReturn("3.0.18");
+    service.getComponent(ComponentType.b2sbackglass);
+    assertEquals("3.0.18", component.getInstalledVersion());
   }
 
   // ---- helper ----

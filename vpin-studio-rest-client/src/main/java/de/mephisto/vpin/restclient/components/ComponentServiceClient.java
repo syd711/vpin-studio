@@ -43,6 +43,13 @@ public class ComponentServiceClient extends VPinStudioClientService {
     return getRestClient().put(API + "components/targetfolder/" + type.name(), body, Boolean.class);
   }
 
+  /**
+   * Selects the B2S server variant whose releases are offered. The releases have to be fetched afterwards.
+   */
+  public boolean setVariant(ComponentType type, B2SServerVariant variant) throws Exception {
+    return getRestClient().put(API + "components/variant/" + type.name() + "/" + variant.name(), new HashMap<>(), Boolean.class);
+  }
+
   public ComponentActionLogRepresentation install(ComponentInstallation installation) throws Exception {
     try {
       return getRestClient().post(API + "components/install", installation, ComponentActionLogRepresentation.class);

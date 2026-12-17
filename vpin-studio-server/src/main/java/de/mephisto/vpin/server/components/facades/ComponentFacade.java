@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.components.facades;
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
+import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -47,6 +48,39 @@ public interface ComponentFacade {
   @NonNull
   default File getExtractionFolder(@NonNull File targetFolder, @NonNull String artifactName) {
     return targetFolder;
+  }
+
+  /**
+   * The variant whose releases are offered, null for components without variants.
+   */
+  @Nullable
+  default B2SServerVariant getVariant() {
+    return null;
+  }
+
+  /**
+   * Offers the releases of another variant, until it is installed or the server is restarted.
+   */
+  default void setVariant(@NonNull B2SServerVariant variant) {
+    throw new UnsupportedOperationException("No variants supported");
+  }
+
+  @Nullable
+  default B2SServerVariant getInstalledVariant() {
+    return null;
+  }
+
+  @Nullable
+  default String getInstalledFileVersion() {
+    return null;
+  }
+
+  /**
+   * The tag of the installed release, if it can be read from the installation.
+   */
+  @Nullable
+  default String getInstalledReleaseTag() {
+    return null;
   }
 
   default boolean isInstalled() {

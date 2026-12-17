@@ -1,5 +1,7 @@
 package de.mephisto.vpin.restclient.components;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +26,66 @@ public class ComponentRepresentation {
   private String targetFolderOverride;
 
   private String url;
+
+  /** the variant the releases belong to, null for components without variants */
+  private B2SServerVariant variant;
+
+  /** the variant of the installation, null if it is not installed */
+  private B2SServerVariant installedVariant;
+
+  /** the file version of the installation, if known */
+  private String installedFileVersion;
+
+  /** the installed version is read from the installation, so it can't be set manually */
+  private boolean installedVersionDetected;
+
+  public B2SServerVariant getVariant() {
+    return variant;
+  }
+
+  public void setVariant(B2SServerVariant variant) {
+    this.variant = variant;
+  }
+
+  public B2SServerVariant getInstalledVariant() {
+    return installedVariant;
+  }
+
+  public void setInstalledVariant(B2SServerVariant installedVariant) {
+    this.installedVariant = installedVariant;
+  }
+
+  public String getInstalledFileVersion() {
+    return installedFileVersion;
+  }
+
+  public void setInstalledFileVersion(String installedFileVersion) {
+    this.installedFileVersion = installedFileVersion;
+  }
+
+  public boolean isInstalledVersionDetected() {
+    return installedVersionDetected;
+  }
+
+  public void setInstalledVersionDetected(boolean installedVersionDetected) {
+    this.installedVersionDetected = installedVersionDetected;
+  }
+
+  /**
+   * @return true if the releases belong to another variant than the installed one, so the versions are not comparable
+   */
+  @JsonIgnore
+  public boolean isVariantSwitch() {
+    return installedVariant != null && variant != null && installedVariant != variant;
+  }
+
+  /**
+   * @return false if the latest release of the installed variant is unknown, always true for components without variants
+   */
+  @JsonIgnore
+  public boolean isVersionComparable() {
+    return variant == null || (!isVariantSwitch() && latestReleaseVersion != null);
+  }
 
   public boolean isInstalled() {
     return installed;
@@ -116,6 +178,9 @@ public class ComponentRepresentation {
   }
 
   public boolean isVersionDiff() {
+    if (isVariantSwitch()) {
+      return false;
+    }
     if (installedVersion == null || installedVersion.equals("?")) {
       return false;
     }

@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.components;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentType;
 
 import jakarta.persistence.Entity;
@@ -29,6 +30,32 @@ public class Component {
    * A user-configured override of the installation folder, used instead of auto-detection when set.
    */
   private String targetFolder;
+
+  /**
+   * The name of the B2S server variant the installed version belongs to
+   */
+  private String variant;
+
+  /**
+   * The GitHub page the latest release version belongs to, only set for components with variants
+   */
+  private String releasesUrl;
+
+  public B2SServerVariant getVariant() {
+    return variant != null ? B2SServerVariant.valueOf(variant) : null;
+  }
+
+  public void setVariant(B2SServerVariant variant) {
+    this.variant = variant != null ? variant.name() : null;
+  }
+
+  public String getReleasesUrl() {
+    return releasesUrl;
+  }
+
+  public void setReleasesUrl(String releasesUrl) {
+    this.releasesUrl = releasesUrl;
+  }
 
   public String getTargetFolder() {
     return targetFolder;

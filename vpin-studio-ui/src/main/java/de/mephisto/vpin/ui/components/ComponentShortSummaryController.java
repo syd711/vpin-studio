@@ -137,7 +137,7 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
     if (component.isVersionDiff()) {
       status = Status.UPDATE_AVAILABLE;
     }
-    else if (installedKnown) {
+    else if (installedKnown && component.isVersionComparable()) {
       status = Status.UP_TO_DATE;
     }
     else {
@@ -146,6 +146,14 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
     applyStatus();
 
     clearEmulatorRows();
+    if (component.getInstalledVariant() != null) {
+      Label nameLabel = new Label(Messages.get("components.overview.variant"));
+      nameLabel.getStyleClass().add("sm-hint");
+      Label variantLabel = new Label(TabB2SController.toVariantLabel(component.getInstalledVariant(), component.getInstalledFileVersion()));
+      variantLabel.getStyleClass().add("sm-text");
+      versionGrid.add(nameLabel, 0, 2);
+      versionGrid.add(variantLabel, 1, 2);
+    }
     if (component.getType().equals(ComponentType.vpinball)) {
       // uncached, the versions of the emulators change with an installation
       JFXFuture.supplyAsync(() -> client.getEmulatorService().getGameEmulatorsUncached().stream()

@@ -21,6 +21,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -86,6 +87,14 @@ abstract public class AbstractComponentTab implements StudioEventListener {
    */
   public void postProcessing(boolean simulate) {
 
+  }
+
+  /**
+   * @return a component specific warning for the confirmation of an installation, null for the default text
+   */
+  @Nullable
+  protected String getInstallWarning() {
+    return null;
   }
 
   protected void initialize() {
