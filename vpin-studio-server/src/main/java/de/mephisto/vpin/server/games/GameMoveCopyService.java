@@ -117,6 +117,9 @@ public class GameMoveCopyService {
   private GameMediaService gameMediaService;
 
   @Autowired
+  private MediasFolderService mediasFolderService;
+
+  @Autowired
   private BackglassService backglassService;
 
   @Autowired
@@ -442,6 +445,7 @@ public class GameMoveCopyService {
       }
     }
 
+    mediasFolderService.requestUpdate(returningGameId);
     LOG.info("{} of \"{}\" to emulator \"{}\" successful.", move ? "Move" : "Copy", importedGame.getGameDisplayName(), targetEmulator.getName());
     return gameService.getGame(returningGameId);
   }

@@ -66,6 +66,9 @@ public class GameMediaResource {
   private GameMediaService gameMediaService;
 
   @Autowired
+  private MediasFolderService mediasFolderService;
+
+  @Autowired
   private TableAssetsService tableAssetsService;
 
   @Autowired
@@ -87,6 +90,20 @@ public class GameMediaResource {
       throw new ResponseStatusException(NOT_FOUND, "Not game found for id " + id);
     }
     return frontendService.getGameMedia(game);
+  }
+
+  @PostMapping("/medias/import/{gameId}/{replace}")
+  public int importMediasFolder(@PathVariable("gameId") int gameId, @PathVariable("replace") boolean replace) {
+    Game game = frontendService.getOriginalGame(gameId);
+    if (game == null) {
+      throw new ResponseStatusException(NOT_FOUND, "Not game found for id " + gameId);
+    }
+    return gameMediaService.importMediasFolder(game, replace);
+  }
+
+  @PostMapping("/medias/copy/{gameId}")
+  public int copyToMediasFolder(@PathVariable("gameId") int gameId) {
+    return mediasFolderService.copyMedia(gameId);
   }
 
   @GetMapping("/assets/search/conf")

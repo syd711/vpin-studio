@@ -72,6 +72,7 @@ public abstract class MediaService  {
       File newFile = new File(torename.getParent(), FileUtils.baseUniqueAsset(defaultName) + "." + extension);
       if (temp.renameTo(newFile)) {
         LOG.info("New default asset set \"{} \"for game {} and screen{}", newFile.getAbsolutePath(), objectId, screen);
+        notifyGameScreenAssetsChanged(objectId, screen, newFile);
         return true;
       }
       else {
@@ -91,6 +92,7 @@ public abstract class MediaService  {
       File renamed = new File(mediaFile.getParentFile(), newName);
       if (mediaFile.renameTo(renamed)) {
         LOG.info("Renamed \"{}\" to \"{}\"", mediaFile.getAbsolutePath(), renamed.getAbsolutePath());
+        notifyGameScreenAssetsChanged(objectId, screen, renamed);
         return true;
       }
     }
@@ -185,6 +187,7 @@ public abstract class MediaService  {
       }
       LOG.info("Written blank asset \"{}\"", target.getAbsolutePath());
     }
+    notifyGameScreenAssetsChanged(objectId, screen, target);
     return true;
   }
 

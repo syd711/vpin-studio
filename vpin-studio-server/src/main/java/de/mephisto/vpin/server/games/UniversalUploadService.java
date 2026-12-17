@@ -93,6 +93,9 @@ public class UniversalUploadService {
   private GameMediaService gameMediaService;
 
   @Autowired
+  private MediasFolderService mediasFolderService;
+
+  @Autowired
   private BackglassService backglassService;
 
   @Autowired
@@ -154,6 +157,14 @@ public class UniversalUploadService {
       }
 
       processGameAssets(uploadDescriptor, analysis);
+
+      if (analysis.isVpxTable() && !uploadDescriptor.isBackupRestoreMode()) {
+        Game game = gameService.getGame(uploadDescriptor.getGameId());
+        if (game != null) {
+          gameMediaService.installMediasFolder(uploadDescriptor, analysis, game);
+          mediasFolderService.requestUpdate(game.getId());
+        }
+      }
 
       // a table installed in the VPX 10.8.1 layout without its ROM gets the one of the shared VPinMAME folder
       if (analysis.isVpxTable() && uploadDescriptor.getGameId() > 0 && !uploadDescriptor.isBackupRestoreMode()) {

@@ -126,6 +126,20 @@ public class TableUploadController implements Initializable, DialogController {
   @FXML
   private Label targetPathLabel;
 
+  @FXML
+  private VBox importMediasBox;
+
+  @FXML
+  private CheckBox importMediasCheckbox;
+
+  @FXML
+  private Label importMediasHint;
+
+  /**
+   * Whether the medias folder of a table archive is imported into the frontend too, true if not set.
+   */
+  private static final String IMPORT_MEDIAS = "tableUploadImportMedias";
+
   /**
    * Characters that are not allowed in a folder name on Windows (the subfolder is a single folder, no path).
    */
@@ -298,6 +312,7 @@ public class TableUploadController implements Initializable, DialogController {
         uploadDescriptor.setSubfolderName(subFolder);
         uploadDescriptor.setFolderBasedImport(useSubFolder);
         uploadDescriptor.setAutoFill(autoFill);
+        uploadDescriptor.setImportMedias(!importMediasBox.isVisible() || importMediasCheckbox.isSelected());
 
         uploadDescriptor.setExcludedFiles(uploaderAnalysis.getExcludedFiles());
         uploadDescriptor.setExcludedFolders(uploaderAnalysis.getExcludedFolders());
@@ -415,6 +430,7 @@ public class TableUploadController implements Initializable, DialogController {
     updateSubfolderControls();
     uploadBtn.setDisable(true);
     this.assetsView.setVisible(false);
+    this.importMediasBox.setVisible(false);
 
     if (this.selection != null) {
       String suffix = FilenameUtils.getExtension(this.selection.getName());
@@ -747,7 +763,16 @@ public class TableUploadController implements Initializable, DialogController {
     return false;
   }
 
+  /**
+   * Only offered for archives with a medias folder next to the table. Standalone mode uses this folder directly.
+   */
+  private void updateImportMedias() {
+    importMediasBox.setVisible(!Features.IS_STANDALONE && selection != null && uploaderAnalysis != null
+        && !uploaderAnalysis.getTableMediasFiles().isEmpty());
+  }
+
   private void updateAnalysis() {
+    updateImportMedias();
     if (uploaderAnalysis == null) {
       assetsView.setVisible(false);
       return;
@@ -969,6 +994,13 @@ public class TableUploadController implements Initializable, DialogController {
     uploadImportBox.setOnMouseClicked(e -> selectOption(uploadAndImportRadio));
     uploadReplaceBox.setOnMouseClicked(e -> selectOption(uploadAndReplaceRadio));
     uploadCloneBox.setOnMouseClicked(e -> selectOption(uploadAndCloneRadio));
+
+    importMediasBox.managedProperty().bind(importMediasBox.visibleProperty());
+    importMediasBox.setVisible(false);
+    importMediasCheckbox.setText(Messages.get("tables.table_upload.import_medias", frontend.getName()));
+    importMediasHint.setText(Messages.get("tables.table_upload.import_medias_hint", frontend.getName()));
+    importMediasCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(IMPORT_MEDIAS)));
+    importMediasCheckbox.selectedProperty().addListener((obs, o, n) -> LocalUISettings.saveProperty(IMPORT_MEDIAS, String.valueOf(n)));
 
     subfolderCheckbox.setSelected(isSubfolderPreferred());
     subfolderCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {

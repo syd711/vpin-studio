@@ -247,6 +247,12 @@
                                           </HBox>
                                        </children>
                                     </VBox>
+                                    <VBox fx:id="mediasFolderBox" spacing="2.0">
+                                       <children>
+                                          <CheckBox fx:id="mediasFolderCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%components.emulators.copy_medias" wrapText="true" />
+                                          <Label styleClass="sm-small, sm-checkbox-hint" text="%components.emulators.copy_medias_hint" wrapText="true" />
+                                       </children>
+                                    </VBox>
                                     <VBox fx:id="romsFolderBox" spacing="6.0">
                                        <children>
                                           <Label styleClass="sm-small" text="%components.emulators.roms_folder" />

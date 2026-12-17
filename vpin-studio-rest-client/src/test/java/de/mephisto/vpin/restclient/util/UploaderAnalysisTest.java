@@ -495,6 +495,33 @@ public class UploaderAnalysisTest {
     assertTrue(analysis.getPopperMediaFiles(VPinScreen.Menu).isEmpty());
   }
 
+  @Test
+  public void testMediasFolderUsesTheMediaType() {
+    UploaderAnalysis analysis = newAnalysis(
+        "Card Whiz/Card Whiz.vpx",
+        "Card Whiz/medias/(Playfield) Card Whiz.f4v",
+        "Card Whiz/medias/(ScoreView) Card Whiz.webp",
+        "Card Whiz/medias/(RealDMD) Card Whiz.mp4",
+        "Card Whiz/medias/(Audio) Card Whiz.mp3");
+
+    assertEquals(List.of("Card Whiz/medias/(Playfield) Card Whiz.f4v"), analysis.getPopperMediaFiles(VPinScreen.PlayField));
+    assertEquals(List.of("Card Whiz/medias/(ScoreView) Card Whiz.webp"), analysis.getPopperMediaFiles(VPinScreen.DMD));
+    // "Card" in the table name is no hint for instruction cards
+    assertTrue(analysis.getPopperMediaFiles(VPinScreen.GameHelp).isEmpty());
+    assertEquals(3, analysis.getTableMediasFiles().size());
+    assertFalse(analysis.isMusic());
+    assertNull(analysis.getRelativeMusicPath());
+  }
+
+  @Test
+  public void testTableMediasFilesOnlyNextToTheTable() {
+    UploaderAnalysis analysis = newAnalysis(
+        "Twister/Twister.vpx",
+        "Other/medias/(Playfield) Other.mp4");
+
+    assertTrue(analysis.getTableMediasFiles().isEmpty());
+  }
+
   // ---------------------------------------------------------------------
   // getReadMeText()
   // ---------------------------------------------------------------------

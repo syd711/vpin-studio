@@ -50,6 +50,7 @@ public class UniversalUploadServiceTest {
   @Mock private AltSoundService altSoundService;
   @Mock private MusicService musicService;
   @Mock private GameMediaService gameMediaService;
+  @Mock private MediasFolderService mediasFolderService;
   @Mock private PupPacksService pupPacksService;
   @Mock private VpsService vpsService;
   @Mock private DiscordService discordService;

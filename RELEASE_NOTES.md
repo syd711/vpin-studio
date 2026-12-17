@@ -13,8 +13,21 @@
 - **`.B2SPro` Validation**: The **Backglass Manager** shows a warning for `.B2SPro` files when the installed B2S server is
   the standard one, which can't load them, with a button to change the server (not for VPX 10.9, can be disabled in the
   preferences). **Move/Copy Table** to a VPX 10.9 emulator lists the tables whose `.B2SPro` file needs the B2S Pro plugin.
+- **ROM, NVRAM and CFG Upload**: A table can be selected for VPX 10.8.1 and newer. If it has its own `pinmame` folder, the
+  files are installed there instead of the shared `VPinMAME` folder.
+- **Table Folder Media (VPX 10.8.1/10.9)**: PinUP Popper only reads its own media folders, the built-in frontend of VPX only
+  the `medias` folder next to the table. The media can now be transferred in both directions:
+  - **Table Upload**: The `medias` folder of an archive is installed next to the table. A new option imports the media into
+    the frontend too (selected by default).
+  - The new context menu **Table Folder Media** imports the media of installed tables into the frontend, e.g. media captured
+    with VPX, or copies the frontend media into the table folder.
+  - **Emulators**: The new option **Also copy the media into the medias folder of the tables** keeps these copies up to date.
+    Files that were not created by the Studio are never changed.
 - **Move/Copy Table**: The hint to add the DMD to the backglass is only shown for backglasses without one.
 - **Fixes**:
+  - Standalone mode: media captured with the built-in frontend of VPX was not found if the table file and its folder have
+    different names.
+  - Table upload: audio files of a `medias` folder were installed as music, `.webp` and `.f4v` files were ignored.
   - Table upload: cloning a table located in a subfolder without creating a new one lost the folder in the game file name.
   - B2S Pro server: `.res` files created by the Studio had the wrong version header, so the backglass and background
     positions were swapped when the background was active. Save the screen settings of affected tables again to repair them.

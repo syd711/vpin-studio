@@ -13,6 +13,7 @@ import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.mania.VPinManiaScoreSynchronizeProgressModel;
 import de.mephisto.vpin.ui.mania.util.ManiaUrlFactory;
+import de.mephisto.vpin.ui.tables.dialogs.MediasFolderProgressModel;
 import de.mephisto.vpin.ui.tables.dialogs.TableMoveCopyController;
 import de.mephisto.vpin.ui.tables.panels.UploadsButtonController;
 import de.mephisto.vpin.ui.util.ProgressDialog;
@@ -150,6 +151,14 @@ public class TableOverviewContextMenu {
         ctxMenu.getItems().add(moveCopyTableItem);
       }
 
+      if (Features.MEDIA_ENABLED && !Features.IS_STANDALONE && isMediasFolderSupported()) {
+        ctxMenu.getItems().add(menu(Messages.get("tables.context_menu.medias_folder"), "mdi2f-folder-multiple-image",
+            item(Messages.get("tables.context_menu.medias_folder_import", client.getFrontendService().getFrontendCached().getName()), "mdi2i-import",
+                () -> MediasFolderProgressModel.runImport(vpxSelections())),
+            item(Messages.get("tables.context_menu.medias_folder_copy"), "mdi2c-content-copy",
+                () -> MediasFolderProgressModel.runCopy(vpxSelections()))));
+      }
+
       if (Features.BACKUPS_ENABLED) {
         ctxMenu.getItems().add(item(Messages.get("tables.context_menu.backup_tables"), "mdi2a-archive-outline",
             key(KeyCode.B, KeyCombination.CONTROL_DOWN), tableOverviewController::onBackup));
@@ -252,6 +261,16 @@ public class TableOverviewContextMenu {
 
   private static KeyCombination key(KeyCode code, KeyCombination.Modifier modifier) {
     return new KeyCodeCombination(code, modifier);
+  }
+
+  /**
+   * The medias folder next to a table is only used by VPX 10.8.1 and newer.
+   */
+  private boolean isMediasFolderSupported() {
+    return vpxSelections().stream().anyMatch(g -> {
+      GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(g.getEmulatorId());
+      return emulator != null && emulator.isPerTableFileStructureSupported();
+    });
   }
 
   private List<GameRepresentation> vpxSelections() {

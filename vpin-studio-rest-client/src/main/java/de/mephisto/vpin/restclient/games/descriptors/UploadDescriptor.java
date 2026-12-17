@@ -34,12 +34,26 @@ public class UploadDescriptor {
   private boolean async;
   private String patchVersion;
 
+  /**
+   * Whether the medias folder of a table archive (VPX 10.8.1 layout) is also copied into the media folders of the
+   * frontend. The table folder always gets it.
+   */
+  private boolean importMedias = true;
+
   private boolean backupRestoreMode = false;
 
   private List<String> excludedFiles = new ArrayList<>();
   private List<String> excludedFolders = new ArrayList<>();
 
   private final List<File> tempFiles = new ArrayList<>();
+
+  public boolean isImportMedias() {
+    return importMedias;
+  }
+
+  public void setImportMedias(boolean importMedias) {
+    this.importMedias = importMedias;
+  }
 
   public boolean isBackupRestoreMode() {
     return backupRestoreMode;

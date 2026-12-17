@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
+import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -134,6 +135,10 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   private TextField romsFolderField;
   @FXML
   private VBox romsFolderBox;
+  @FXML
+  private VBox mediasFolderBox;
+  @FXML
+  private CheckBox mediasFolderCheckbox;
 
   @FXML
   private Button openFolderButtonLaunch;
@@ -340,8 +345,28 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       }
     }
 
+    saveMediasFolderSetting(emu);
+
     pendingSelection = emu;
     ProgressDialog.createProgressDialog(new EmulatorSaveProgressModel(emu, this, gamesFolderChanged));
+  }
+
+  private void saveMediasFolderSetting(GameEmulatorRepresentation emu) {
+    if (!mediasFolderBox.isVisible()) {
+      return;
+    }
+    client.getPreferenceService().clearCache(PreferenceNames.SERVER_SETTINGS);
+    ServerSettings serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
+    List<Integer> emulatorIds = new ArrayList<>(serverSettings.getMediasFolderEmulatorIds());
+    if (emulatorIds.contains(emu.getId()) == mediasFolderCheckbox.isSelected()) {
+      return;
+    }
+    emulatorIds.remove(Integer.valueOf(emu.getId()));
+    if (mediasFolderCheckbox.isSelected()) {
+      emulatorIds.add(emu.getId());
+    }
+    serverSettings.setMediasFolderEmulatorIds(emulatorIds);
+    client.getPreferenceService().setJsonPreference(serverSettings);
   }
 
   /**
@@ -616,6 +641,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     customField1.setText("");
     romsFolderField.setText("");
     romsFolderField.setPromptText("");
+    mediasFolderBox.setVisible(false);
+    mediasFolderCheckbox.setSelected(false);
 
     generalSection.setDisable(empty);
     foldersSection.setDisable(empty);
@@ -672,6 +699,13 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       gamesFolderField.setText(emu.getGamesDirectory());
       romsFolderField.setText(emu.getRomDirectory());
       romsFolderField.setPromptText(emu.getDefaultRomDirectory());
+
+      // only VPX 10.8.1 and newer use the medias folder next to the tables
+      if (emu.isVpxEmulator() && emu.isPerTableFileStructureSupported() && !Features.IS_STANDALONE) {
+        ServerSettings serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
+        mediasFolderCheckbox.setSelected(serverSettings.getMediasFolderEmulatorIds().contains(emu.getId()));
+        mediasFolderBox.setVisible(true);
+      }
 
       FrontendType frontendType = client.getFrontendService().getFrontendType();
       if (frontendType.equals(FrontendType.Popper)) {
@@ -749,7 +783,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    for (Node node : List.of(createBtn, duplicateBtn, deleteBtn, statusPill, validationBox, validationText, descriptionBox, romsFolderBox,
+    for (Node node : List.of(createBtn, duplicateBtn, deleteBtn, statusPill, validationBox, validationText, descriptionBox, romsFolderBox, mediasFolderBox,
         selectFolderButtonMedia, openFolderButtonMedia, scriptsPanel)) {
       node.managedProperty().bind(node.visibleProperty());
     }

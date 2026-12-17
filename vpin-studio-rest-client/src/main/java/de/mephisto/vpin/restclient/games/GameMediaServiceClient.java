@@ -145,6 +145,25 @@ public class GameMediaServiceClient extends VPinStudioClientService {
     }
   }
 
+  /**
+   * Copies the media of the medias folder next to the table into the media folders of the frontend.
+   *
+   * @param replace true to replace the existing media of the screens, false to keep it
+   * @return the number of imported files
+   */
+  public int importMediasFolder(int gameId, boolean replace) {
+    return getRestClient().post(API + API_SEGMENT_MEDIA + "/medias/import/" + gameId + "/" + replace, Collections.emptyMap(), Integer.class);
+  }
+
+  /**
+   * Copies the frontend media into the medias folder next to the table.
+   *
+   * @return the number of written files, -1 if the table is not located in its own folder of a VPX 10.8.1+ emulator
+   */
+  public int copyToMediasFolder(int gameId) {
+    return getRestClient().post(API + API_SEGMENT_MEDIA + "/medias/copy/" + gameId, Collections.emptyMap(), Integer.class);
+  }
+
   //---------------- Assets---------------------------------------------------------------------------------------------
 
   public TableAssetSource getTableAssetsConf() {

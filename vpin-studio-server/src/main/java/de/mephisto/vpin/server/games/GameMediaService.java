@@ -49,6 +49,7 @@ import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxMediasFolder;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.server.pinvol.PinVolService;
@@ -188,7 +189,7 @@ public class GameMediaService extends MediaService {
       if (game != null) {
         completePerTableInstallation(game);
         if (importMedias) {
-          importMediasFolder(game);
+          importMediasFolder(game, false);
         }
       }
     }
@@ -197,12 +198,20 @@ public class GameMediaService extends MediaService {
 
   /**
    * Copies the media of the medias folder next to the table into the media folders of the frontend, named after the
-   * game. Screens that already have media for this game name are skipped, nothing is overwritten.
+   * game. The medias folder is not changed.
+   *
+   * @param replace true to replace the existing media of the screens, false to skip screens that already have media for
+   *                this game name
+   * @return the number of imported files
    */
-  private void importMediasFolder(@NonNull Game game) {
+  public int importMediasFolder(@NonNull Game game, boolean replace) {
     int count = 0;
     for (Map.Entry<VPinScreen, List<File>> entry : frontendService.getImportableMedias(game.getEmulator(), game.getGameFile()).entrySet()) {
       VPinScreen screen = entry.getKey();
+      if (replace) {
+        count += replaceMedia(game, screen, entry.getValue());
+        continue;
+      }
       if (frontendService.getMediaFiles(game, screen).stream().anyMatch(f -> isMediaNamedAfter(f, game.getGameName()))) {
         LOG.info("Skipped media import of screen {} for \"{}\", it already has media.", screen, game.getGameDisplayName());
         continue;
@@ -225,6 +234,88 @@ public class GameMediaService extends MediaService {
     if (count > 0) {
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.FRONTEND_MEDIA, null);
     }
+    return count;
+  }
+
+  /**
+   * Replaces the media of a screen. The new files are copied to a temporary folder first, so that the existing ones are
+   * only deleted when the new ones could be read.
+   *
+   * @return the number of new files
+   */
+  private int replaceMedia(@NonNull Game game, @NonNull VPinScreen screen, @NonNull List<File> files) {
+    File tempFolder = null;
+    int count = 0;
+    try {
+      tempFolder = Files.createTempDirectory("vpin-studio-medias").toFile();
+      List<File> tempFiles = new ArrayList<>();
+      for (File file : files) {
+        File tempFile = new File(tempFolder, tempFiles.size() + "." + FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT));
+        org.apache.commons.io.FileUtils.copyFile(file, tempFile);
+        tempFiles.add(CommonImageUtil.convertWebPToPngIfNeeded(tempFile));
+      }
+
+      deleteMedia(game.getId(), screen);
+      for (File tempFile : tempFiles) {
+        File target = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, FilenameUtils.getExtension(tempFile.getName()), true);
+        org.apache.commons.io.FileUtils.copyFile(tempFile, target);
+        LOG.info("Imported media \"{}\"", target.getAbsolutePath());
+        count++;
+        notifyGameScreenAssetsChanged(game.getId(), screen, target);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to replace the media of screen {} for \"{}\": {}", screen, game.getGameDisplayName(), e.getMessage(), e);
+    }
+    finally {
+      if (tempFolder != null) {
+        org.apache.commons.io.FileUtils.deleteQuietly(tempFolder);
+      }
+    }
+    return count;
+  }
+
+  /**
+   * Extracts the medias folder of a table archive (VPX 10.8.1 layout) next to the installed table, if this has its own
+   * folder. Files named after the table or the table folder of the archive are renamed for the installed table,
+   * otherwise neither VPX nor Standalone mode would find them. Existing files are only overwritten when the table is
+   * replaced.
+   */
+  public void installMediasFolder(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis, @NonNull Game game) {
+    List<String> entries = analysis.getTableMediasFiles();
+    GameEmulator emulator = game.getEmulator();
+    if (entries.isEmpty() || emulator == null || !game.isVpxGame()) {
+      return;
+    }
+    boolean standalone = frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy;
+    if (!standalone && (!emulator.isPerTableFileStructureSupported() || !FolderLookupService.isOwnTableFolder(game.getGameFolder(), emulator.getGamesFolder()))) {
+      return;
+    }
+
+    File archive = new File(uploadDescriptor.getTempFilename());
+    File mediasFolder = new File(game.getGameFolder(), VpxMediasFolder.NAME);
+    String archiveTableName = FilenameUtils.getBaseName(analysis.getTableFileName(uploadDescriptor.getOriginalUploadFileName()));
+    String archiveFolderName = analysis.getTableFolderName();
+    boolean replace = UploadType.uploadAndReplace.equals(uploadDescriptor.getUploadType());
+    int count = 0;
+    for (String entry : entries) {
+      String name = FilenameUtils.getName(entry);
+      String renamed = StandaloneMediaAccessStrategy.renameMediaFileName(name, archiveTableName, StandaloneMediaAccessStrategy.getTableFileName(game));
+      if (renamed == null && archiveFolderName != null) {
+        renamed = StandaloneMediaAccessStrategy.renameMediaFileName(name, archiveFolderName, StandaloneMediaAccessStrategy.getMediaName(game));
+      }
+      File target = new File(mediasFolder, renamed != null ? renamed : name);
+      if (target.exists() && !replace) {
+        continue;
+      }
+      if (PackageUtil.unpackTargetFile(archive, target, entry)) {
+        count++;
+      }
+      else {
+        LOG.error("Failed to unpack \"{}\" to {}", entry, target.getAbsolutePath());
+      }
+    }
+    LOG.info("Installed {} media file(s) of the archive into \"{}\"", count, mediasFolder.getAbsolutePath());
   }
 
   /**
@@ -1043,16 +1134,22 @@ public class GameMediaService extends MediaService {
 
     Game game = frontendService.getOriginalGame(uploadDescriptor.getGameId());
     List<VPinScreen> values = frontendService.getFrontend().getSupportedScreens();
+    // the medias folder of a table archive is installed next to the table, the copy for the frontend is optional
+    List<String> mediasFiles = uploadDescriptor.isImportMedias() ? List.of() : analysis.getTableMediasFiles();
     for (VPinScreen screen : values) {
       List<String> filesForScreen = analysis.getPopperMediaFiles(screen);
 
       int maxAssets = 3;
       for (String mediaFile : filesForScreen) {
-        if (mediaFile.toLowerCase().contains("macosx")) {
+        if (mediaFile.toLowerCase().contains("macosx") || mediasFiles.contains(mediaFile)) {
           continue;
         }
 
         String suffix = FilenameUtils.getExtension(mediaFile);
+        if ("webp".equalsIgnoreCase(suffix)) {
+          // the frontends do not support WebP, the content is converted below
+          suffix = "png";
+        }
         File out = uniqueMediaAsset(game, screen, suffix);
         if (uploadDescriptor.getUploadType() != null && uploadDescriptor.getUploadType().equals(UploadType.uploadAndReplace)) {
           out = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, suffix, false);
@@ -1062,6 +1159,7 @@ public class GameMediaService extends MediaService {
         }
 
         if (PackageUtil.unpackTargetFile(tempFile, out, mediaFile)) {
+          out = CommonImageUtil.convertWebPToPngIfNeeded(out);
           LOG.info("Created \"{}\" for screen \"{}\" from archive file \"{}\"", out.getAbsolutePath(), screen.name(), mediaFile);
 
           if (game != null) {

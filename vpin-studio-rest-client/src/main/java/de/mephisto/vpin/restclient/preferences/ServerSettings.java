@@ -3,6 +3,9 @@ package de.mephisto.vpin.restclient.preferences;
 import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class ServerSettings extends JsonSettings {
   private boolean vpxKeepFileNames;
   private boolean vpxKeepDisplayNames;
@@ -27,6 +30,17 @@ public class ServerSettings extends JsonSettings {
   private boolean disableDmdInMame = true;
   /** For alphanumeric DMD, turn off backglass scores rendering */
   private boolean disableBackglassScore = true;
+
+  /** The emulators whose frontend media is also copied into the medias folder next to the tables (VPX 10.8.1 layout) */
+  private List<Integer> mediasFolderEmulatorIds = new ArrayList<>();
+
+  public List<Integer> getMediasFolderEmulatorIds() {
+    return mediasFolderEmulatorIds;
+  }
+
+  public void setMediasFolderEmulatorIds(List<Integer> mediasFolderEmulatorIds) {
+    this.mediasFolderEmulatorIds = mediasFolderEmulatorIds != null ? mediasFolderEmulatorIds : new ArrayList<>();
+  }
 
   public int getStartupDelay() {
     return startupDelay;

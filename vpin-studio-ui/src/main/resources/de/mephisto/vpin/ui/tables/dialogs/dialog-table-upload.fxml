@@ -181,6 +181,14 @@
                      </children>
                   </HBox>
 
+                  <!-- only shown when the archive has a medias folder next to the table -->
+                  <VBox fx:id="importMediasBox" spacing="2.0">
+                     <children>
+                        <CheckBox fx:id="importMediasCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" />
+                        <Label fx:id="importMediasHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
+                     </children>
+                  </VBox>
+
                   <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-inset">
                      <children>
                         <FontIcon iconLiteral="mdi2f-folder-outline" iconSize="16" styleClass="c-icon-muted" />

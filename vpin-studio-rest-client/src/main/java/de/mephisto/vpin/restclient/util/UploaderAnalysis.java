@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.backups.VpaArchiveUtil;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.model.FileHeader;
 import net.sf.sevenzipjbinding.IInArchive;
@@ -179,6 +180,11 @@ public class UploaderAnalysis {
         continue;
       }
 
+      // "medias/(Audio) name.mp3" is frontend media
+      if (VpxMediaFiles.isMediasFolderEntry(filenameWithPath)) {
+        continue;
+      }
+
       if (filenameWithPath.contains("/")) {
         path = filenameWithPath.substring(0, filenameWithPath.lastIndexOf("/"));
         break;
@@ -273,6 +279,25 @@ public class UploaderAnalysis {
     List<String> result = new ArrayList<>();
     for (String fileNameWithPath : getFilteredFilenamesWithPath()) {
       if (isPopperMediaFile(screen, pupPackRootDirectory, fileNameWithPath)) {
+        result.add(fileNameWithPath);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * @return the media files of the medias folder next to the table file (VPX 10.8.1 layout), empty if the archive has
+   * no table file or no such folder
+   */
+  public List<String> getTableMediasFiles() {
+    String tableFile = getTableFileWithPath();
+    if (tableFile == null) {
+      return Collections.emptyList();
+    }
+    String mediasFolder = getParentPath(tableFile) + VpxMediaFiles.FOLDER + "/";
+    List<String> result = new ArrayList<>();
+    for (String fileNameWithPath : getFilteredFilenamesWithPath()) {
+      if (getParentPath(fileNameWithPath).equalsIgnoreCase(mediasFolder) && VpxMediaFiles.parse(getFileName(fileNameWithPath)) != null) {
         result.add(fileNameWithPath);
       }
     }
@@ -983,6 +1008,10 @@ public class UploaderAnalysis {
       if (dmdDirectory != null && isFileBelowFolder(dmdDirectory, filenameWithPath)) {
         continue;
       }
+      //ignore frontend audio files
+      if (VpxMediaFiles.isMediasFolderEntry(filenameWithPath)) {
+        continue;
+      }
 
       //analyze audio files only
       String suffix = FilenameUtils.getExtension(filenameWithPath);
@@ -1234,6 +1263,12 @@ public class UploaderAnalysis {
 
     if (pupPackRootDirectory != null && isFileBelowFolder(pupPackRootDirectory, fileNameWithPath)) {
       return false;
+    }
+
+    // "medias/(Type) name.ext" of the VPX 10.8.1 layout: only the type counts, the name is the one of the table
+    if (VpxMediaFiles.isMediasFolderEntry(fileNameWithPath)) {
+      VpxMediaFiles.MediaFile media = VpxMediaFiles.parse(FilenameUtils.getName(fileNameWithPath));
+      return media != null && media.screen().equals(screen);
     }
 
     String suffix = FilenameUtils.getExtension(fileNameWithPath);
