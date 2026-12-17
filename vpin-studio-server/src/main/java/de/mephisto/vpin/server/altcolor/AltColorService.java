@@ -227,21 +227,22 @@ public class AltColorService implements InitializingBean {
       Optional<File> crzFile = Arrays.stream(altColorFiles).filter(f -> f.getName().endsWith(UploaderAnalysis.SERUM_SUFFIX)).findFirst();
       Optional<File> cROMcFile = Arrays.stream(altColorFiles).filter(f -> f.getName().endsWith(UploaderAnalysis.CROMC_SUFFIX)).findFirst();
 
-      if (pacFile.isPresent()) {
+      // Serum wins over the PIN2DMD files, as in the DMD drivers: VPX 10.8.1 keeps both in separate folders
+      if (cROMcFile.isPresent()) {
+        altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(cROMcFile.get().lastModified()), ZoneId.systemDefault()));
+        type = AltColorTypes.cROMc;
+      }
+      else if (crzFile.isPresent()) {
+        altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(crzFile.get().lastModified()), ZoneId.systemDefault()));
+        type = AltColorTypes.serum;
+      }
+      else if (pacFile.isPresent()) {
         altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(pacFile.get().lastModified()), ZoneId.systemDefault()));
         type = AltColorTypes.pac;
       }
       else if (palFile.isPresent()) {
         altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(palFile.get().lastModified()), ZoneId.systemDefault()));
         type = AltColorTypes.pal;
-      }
-      else if (crzFile.isPresent()) {
-        altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(crzFile.get().lastModified()), ZoneId.systemDefault()));
-        type = AltColorTypes.serum;
-      }
-      else if (cROMcFile.isPresent()) {
-        altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(cROMcFile.get().lastModified()), ZoneId.systemDefault()));
-        type = AltColorTypes.cROMc;
       }
       altColor.setAltColorType(type);
     }
@@ -264,6 +265,12 @@ public class AltColorService implements InitializingBean {
   }
 
   public void installAltColorFromArchive(@NonNull UploaderAnalysis analysis, Game game, File out) {
+    boolean serum = containsAltColorFile(analysis, AssetType.CRZ) || containsAltColorFile(analysis, AssetType.CROMC);
+    boolean vni = containsAltColorFile(analysis, AssetType.PAC) || containsAltColorFile(analysis, AssetType.PAL) || containsAltColorFile(analysis, AssetType.VNI);
+    if (serum != vni) {
+      backupCounterpartFolder(game, serum ? UploaderAnalysis.SERUM_SUFFIX : UploaderAnalysis.VNI_SUFFIX);
+    }
+
     installAltColorFromArchive(analysis, game, out, AssetType.PAC, "pin2dmd.pac");
     installAltColorFromArchive(analysis, game, out, AssetType.PAL, "pin2dmd.pal");
     installAltColorFromArchive(analysis, game, out, AssetType.VNI, "pin2dmd.vni");
@@ -338,11 +345,37 @@ public class AltColorService implements InitializingBean {
     String suffix = FilenameUtils.getExtension(fileName);
     if (name.endsWith(suffix)) {
       File folder = getAltColorFolder(game, suffix);
+      backupCounterpartFolder(game, suffix);
       backupFolder(folder, suffix);
       File f = new File(folder, fileName);
       FileUtils.copyFile(out, f);
       LOG.info("Written ALT color file {}", f.getAbsolutePath());
     }
+  }
+
+  private static boolean containsAltColorFile(@NonNull UploaderAnalysis analysis, @NonNull AssetType assetType) {
+    return analysis.getFileNamesForAssetType(assetType).stream().anyMatch(name -> !name.contains("["));
+  }
+
+  /**
+   * VPX 10.8.1 keeps the Serum files (serum/&lt;rom&gt;) apart from the VNI/PAL/PAC files (vni/&lt;rom&gt;). A new
+   * colorization of one kind moves the files of the other kind to their backups, like the single folder of the
+   * legacy layout does, otherwise a replaced colorization would stay next to the new one.
+   */
+  private void backupCounterpartFolder(@NonNull Game game, @NonNull String suffix) {
+    File folder = getAltColorFolder(game);
+    if (folder == null || game.isZenGame()) {
+      return;
+    }
+
+    File serumFolder = folderLookupService.getSerumFolder(game, folder.getName());
+    File vniFolder = folderLookupService.getVniFolder(game, folder.getName());
+    if (serumFolder.equals(vniFolder)) {
+      return;
+    }
+
+    boolean serum = UploaderAnalysis.SERUM_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.CROMC_SUFFIX.equalsIgnoreCase(suffix);
+    backupFolder(serum ? vniFolder : serumFolder, suffix);
   }
 
   private void backupFolder(File folder, String targetSuffix) {
@@ -392,6 +425,7 @@ public class AltColorService implements InitializingBean {
     File folder = getAltColorFolder(game, suffix);
     if (folder != null && folder.exists()) {
       try {
+        backupCounterpartFolder(game, suffix);
         switch (suffix) {
           case UploaderAnalysis.PAC_SUFFIX: {
             backupFolder(folder, UploaderAnalysis.PAC_SUFFIX);

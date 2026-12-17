@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.altcolor;
 
 import de.mephisto.vpin.restclient.altcolor.AltColor;
+import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -102,6 +103,39 @@ public class AltColorServiceFoldersTest {
 
     assertThat(new File(vniFolder, "pin2dmd.pal")).exists();
     assertThat(new File(serumFolder, "pin2dmd.pal")).doesNotExist();
+    // the PAL file replaces the Serum colorization
+    assertThat(new File(serumFolder, "twst_405.cRZ")).doesNotExist();
+    assertThat(new File(serumFolder, "backups").list()).hasSize(1).allMatch(name -> name.startsWith("twst_405[") && name.endsWith("].cRZ"));
+  }
+
+  @Test
+  void serumWinsOverThePin2dmdFiles() throws Exception {
+    create(serumFolder, "twst_405.cROMc");
+    create(vniFolder, "pin2dmd.pal");
+    create(vniFolder, "pin2dmd.vni");
+
+    AltColor altColor = altColorService.getAltColor(game);
+
+    assertThat(altColor.getAltColorType()).isEqualTo(AltColorTypes.cROMc);
+  }
+
+  @Test
+  void serumFileReplacesThePin2dmdFiles() throws Exception {
+    when(folderLookupService.getSerumFolder(game, "twst_405")).thenReturn(serumFolder);
+    when(folderLookupService.getVniFolder(game, "twst_405")).thenReturn(vniFolder);
+    create(vniFolder, "pin2dmd.pal");
+    create(vniFolder, "pin2dmd.vni");
+    File download = tempDir.resolve("twst_405.cROMc").toFile();
+    Files.writeString(download.toPath(), "serum");
+
+    altColorService.installAltColorFromFile(game, download);
+
+    assertThat(serumFolder.list()).containsExactly("twst_405.cROMc");
+    assertThat(vniFolder.list()).containsExactly("backups");
+    assertThat(new File(vniFolder, "backups").list()).hasSize(2);
+    AltColor altColor = altColorService.getAltColor(game);
+    assertThat(altColor.getFiles()).containsExactly("twst_405.cROMc");
+    assertThat(altColor.getBackedUpFiles()).hasSize(2);
   }
 
   @Test
