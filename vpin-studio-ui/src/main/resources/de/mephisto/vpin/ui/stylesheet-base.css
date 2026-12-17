@@ -202,16 +202,19 @@
     -fx-background-color: -c-highlight;
 }
 
+/* drop zone of the drag and drop overlay (overlay-dnd.fxml); rounded like the media screen tiles it covers */
 .dnd-dashed-border {
     -fx-border-color: -c-white;
     -fx-border-width: 3;
     -fx-border-style: segments(15, 15, 15, 15);
+    -fx-border-radius: 6;
 }
 
 .dnd-dashed-border-small {
     -fx-border-color: -c-white;
     -fx-border-width: 2;
-    -fx-border-style: segments(7, 7,7, 7);
+    -fx-border-style: segments(7, 7, 7, 7);
+    -fx-border-radius: 6;
 }
 
 

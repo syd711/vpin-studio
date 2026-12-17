@@ -71,6 +71,11 @@ public class FileSystemTableAssetAdapter extends DefaultTableAssetAdapter {
   @Override
   public Optional<TableAsset> get(String emulatorName, String screenSegment, @Nullable Game game, String folder, String name) throws Exception {
     File f = new File(folder, name);
+    // a missing file is a 404, e.g. for the "@2x" variant that JavaFX requests first on HiDPI screens: answering
+    // 200 with an empty body makes JavaFX fail with "No loader for image data" instead of loading the plain file
+    if (!f.isFile()) {
+      return Optional.empty();
+    }
     return Optional.of(toTableAsset(source, EmulatorType.valueOf(emulatorName), screenSegment, f));
   }
 
