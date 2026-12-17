@@ -629,10 +629,10 @@ public class GameMediaService extends MediaService {
       LOG.info("Using folder based import, the archive uses the VPX 10.8.1 file layout.");
       tablesFolder = new File(tablesFolder, subFolderName);
     }
-    else if (gameEmulator.isPerTableFileStructureSupported()) {
-      // VPX 10.8.1+ (and emulators without the legacy file structure) keep the table files next to the table,
-      // so it always needs its own folder
-      LOG.info("Using folder based import, the emulator supports the VPX 10.8.1 file layout.");
+    else if (gameEmulator.isPerTableFileStructure()) {
+      // emulators without the legacy file structure always keep the table files next to the table, so it needs its own
+      // folder. For VPX 10.8.1+ with the shared VPinMAME folder, the subfolder is the choice of the user.
+      LOG.info("Using folder based import, the emulator has no shared VPinMAME folder.");
       tablesFolder = new File(tablesFolder, FilenameUtils.getBaseName(tableFileName));
     }
     File targetVPXFile = FileUtils.uniqueFile(new File(tablesFolder, tableFileName));
@@ -788,9 +788,9 @@ public class GameMediaService extends MediaService {
     File target = new File(existingVPXFile.getParentFile(), existingVPXFile.getName());
     File targetSubFolder = null;
     String fileName = target.getName();
-    // VPX 10.8.1+ (and emulators without the legacy file structure) keep the table files next to the table,
-    // so the clone always needs its own folder
-    boolean folderBased = uploadDescriptor.isFolderBasedImport() || gameEmulator.isPerTableFileStructureSupported();
+    // emulators without the legacy file structure always keep the table files next to the table, so the clone needs its
+    // own folder
+    boolean folderBased = uploadDescriptor.isFolderBasedImport() || gameEmulator.isPerTableFileStructure();
     if (folderBased) {
       String subFolderName = uploadDescriptor.isFolderBasedImport() ? uploadDescriptor.getSubfolderName() : null;
       if (StringUtils.isEmpty(subFolderName)) {
@@ -807,7 +807,8 @@ public class GameMediaService extends MediaService {
     }
     else {
       target = FileUtils.uniqueFile(target);
-      fileName = target.getName();
+      // the clone is created next to the original, which may be located in a subfolder
+      fileName = FilenameUtils.getPath(tableDetails.getGameFileName()) + target.getName();
     }
 
     //copy file

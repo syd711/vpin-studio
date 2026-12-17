@@ -162,7 +162,7 @@
                         <VBox minWidth="-Infinity" spacing="2.0">
                            <children>
                               <CheckBox fx:id="subfolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.put_it_in_its_own_subfolder" />
-                              <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.subfolder_description" wrapText="true" />
+                              <Label fx:id="subfolderHint" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.subfolder_description" wrapText="true" />
                            </children>
                         </VBox>
                         <HBox spacing="4.0" prefWidth="300.0" minWidth="-Infinity">

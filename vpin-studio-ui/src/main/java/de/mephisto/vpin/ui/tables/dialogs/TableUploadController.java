@@ -3,6 +3,7 @@ package de.mephisto.vpin.ui.tables.dialogs;
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.connectors.vps.matcher.TableMatcher;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -108,6 +109,9 @@ public class TableUploadController implements Initializable, DialogController {
   private CheckBox subfolderCheckbox;
 
   @FXML
+  private Label subfolderHint;
+
+  @FXML
   private CheckBox backupTableOnOverwriteCheckbox;
 
   @FXML
@@ -126,6 +130,11 @@ public class TableUploadController implements Initializable, DialogController {
    * Characters that are not allowed in a folder name on Windows (the subfolder is a single folder, no path).
    */
   private static final Pattern INVALID_FOLDER_CHARS = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
+
+  /**
+   * Whether tables uploaded to a VPX 10.8.1+ emulator are put into their own subfolder, true if not set.
+   */
+  private static final String PER_TABLE_SUBFOLDER = "tableUploadPerTableSubfolder";
 
   /**
    * False if the selection can't be put into a subfolder at all (no selection, Future Pinball table, …).
@@ -497,11 +506,36 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   /**
-   * VPX 10.8.1+ keeps the files of a table next to it, so a table uploaded to such an emulator always gets its own
-   * subfolder (the server enforces it too), only its name can be chosen.
+   * Emulators without a shared VPinMAME folder and archives packed in the VPX 10.8.1 file layout always need a subfolder
+   * (the server enforces it too), only its name can be chosen.
    */
   private boolean isSubfolderRequired() {
+    return isPerTableEmulator() && (emulatorRepresentation.isPerTableFileStructure() || (uploaderAnalysis != null && uploaderAnalysis.isPerTableLayout()));
+  }
+
+  private boolean isPerTableEmulator() {
     return emulatorRepresentation != null && emulatorRepresentation.isVpxEmulator() && emulatorRepresentation.isPerTableFileStructureSupported();
+  }
+
+  /**
+   * VPX 10.8.1+ uses a subfolder unless the user has deselected it, stored separately from the option of older versions.
+   */
+  private boolean isSubfolderPreferred() {
+    return isPerTableEmulator() ? !"false".equals(LocalUISettings.getString(PER_TABLE_SUBFOLDER)) : serverSettings.isUseSubfolders();
+  }
+
+  private void saveSubfolderPreference(boolean useSubfolder) {
+    // a required subfolder is not the user's choice, it must not change the preference
+    if (isSubfolderRequired() || useSubfolder == isSubfolderPreferred()) {
+      return;
+    }
+    if (isPerTableEmulator()) {
+      LocalUISettings.saveProperty(PER_TABLE_SUBFOLDER, String.valueOf(useSubfolder));
+    }
+    else {
+      serverSettings.setUseSubfolders(useSubfolder);
+      client.getPreferenceService().setJsonPreference(serverSettings);
+    }
   }
 
   /**
@@ -509,7 +543,7 @@ public class TableUploadController implements Initializable, DialogController {
    */
   private void refreshSubfolderOptions(boolean enabled) {
     subfolderSupported = enabled;
-    subfolderCheckbox.setSelected((enabled && isSubfolderRequired()) || serverSettings.isUseSubfolders());
+    subfolderCheckbox.setSelected((enabled && isSubfolderRequired()) || isSubfolderPreferred());
     updateSubfolderControls();
   }
 
@@ -522,6 +556,8 @@ public class TableUploadController implements Initializable, DialogController {
     boolean editable = applies && subfolderCheckbox.isSelected();
     subfolderText.setDisable(!editable);
     subfolderSuggestionsBtn.setDisable(!editable);
+    boolean sharedFolders = applies && uploadType == UploadType.uploadAndImport && isPerTableEmulator() && !subfolderCheckbox.isSelected();
+    subfolderHint.setText(Messages.get(sharedFolders ? "tables.table_upload.subfolder_shared_hint" : "tables.table_upload.subfolder_description"));
     updateTargetPath();
   }
 
@@ -548,7 +584,7 @@ public class TableUploadController implements Initializable, DialogController {
     }
     String gamesDir = emulatorRepresentation.getGamesDirectory();
     String subfolder = StringUtils.trimToNull(subfolderText.getText());
-    boolean perTableEmulator = emulatorRepresentation.isPerTableFileStructureSupported();
+    boolean perTableEmulator = emulatorRepresentation.isPerTableFileStructure();
 
     switch (uploadType) {
       case uploadAndReplace: {
@@ -576,7 +612,7 @@ public class TableUploadController implements Initializable, DialogController {
           String folder = subfolder != null ? subfolder : FilenameUtils.getBaseName(selection.getName());
           return joinPath(gamesDir, folder, tableFile);
         }
-        boolean perTableArchive = uploaderAnalysis != null && uploaderAnalysis.isPerTableLayout() && perTableEmulator;
+        boolean perTableArchive = uploaderAnalysis != null && uploaderAnalysis.isPerTableLayout() && isPerTableEmulator();
         if (perTableArchive) {
           String folder = StringUtils.defaultIfEmpty(uploaderAnalysis.getTableFolderName(), FilenameUtils.getBaseName(tableFile));
           return joinPath(gamesDir, folder, tableFile);
@@ -934,14 +970,10 @@ public class TableUploadController implements Initializable, DialogController {
     uploadReplaceBox.setOnMouseClicked(e -> selectOption(uploadAndReplaceRadio));
     uploadCloneBox.setOnMouseClicked(e -> selectOption(uploadAndCloneRadio));
 
-    subfolderCheckbox.setSelected(serverSettings.isUseSubfolders());
+    subfolderCheckbox.setSelected(isSubfolderPreferred());
     subfolderCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
       updateSubfolderControls();
-      // a subfolder forced by the emulator is not the user's choice, it must not change the preference
-      if (!isSubfolderRequired() && t1 != serverSettings.isUseSubfolders()) {
-        serverSettings.setUseSubfolders(t1);
-        client.getPreferenceService().setJsonPreference(serverSettings);
-      }
+      saveSubfolderPreference(t1);
     });
     // a single folder: characters Windows does not allow in a folder name are dropped while typing
     subfolderText.setTextFormatter(new TextFormatter<String>(change -> {
