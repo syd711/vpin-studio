@@ -277,6 +277,7 @@
                                                 </Button>
                                              </children>
                                           </HBox>
+                                          <Label styleClass="sm-small" text="%components.emulators.roms_folder_hint" wrapText="true" />
                                        </children>
                                     </VBox>
                                  </children>
