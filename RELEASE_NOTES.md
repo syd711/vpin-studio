@@ -6,6 +6,10 @@
 - **B2S Pro Server**: The **B2S Server** tab of the **System Manager** detects an installed
   [B2S Pro](https://github.com/KWildman69/B2S-Pro) server and offers its releases. Before, an update replaced it with the
   standard server, which can't load `.B2SPro` files.
+- **`.B2SPro` Validation**: The **Backglass Manager** shows a warning for `.B2SPro` files when the installed B2S server is
+  the standard one, which can't load them (not for VPX 10.9, can be disabled in the preferences). **Move/Copy Table** to a
+  VPX 10.9 emulator lists the tables whose `.B2SPro` file needs the B2S Pro plugin.
+- **Move/Copy Table**: The hint to add the DMD to the backglass is only shown for backglasses without one.
 - **Fixes**:
   - Table upload: cloning a table located in a subfolder without creating a new one lost the folder in the game file name.
   - B2S Pro server: `.res` files created by the Studio had the wrong version header, so the backglass and background

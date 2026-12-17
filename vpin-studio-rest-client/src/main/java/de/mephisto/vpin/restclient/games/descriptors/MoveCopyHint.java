@@ -25,6 +25,10 @@ public class MoveCopyHint {
    */
   public static final String B2S_DMD_SETUP = "b2s_dmd_setup";
   /**
+   * The B2S plugin of VPX only loads .directb2s files, args: tables.
+   */
+  public static final String B2SPRO_PLUGIN = "b2spro_plugin";
+  /**
    * The DmdDevice.ini position is only used by the legacy VPinMAME/DMDExt, args: tables.
    */
   public static final String DMDDEVICE_INI = "dmddevice_ini";

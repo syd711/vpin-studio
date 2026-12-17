@@ -34,6 +34,7 @@ import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
+import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import org.apache.commons.io.FilenameUtils;
@@ -74,6 +75,8 @@ public class GameMoveCopyService {
   //plugin ids of the VPinballX.ini sections [Plugin.<id>], compared case-insensitively
   static final String PLUGIN_PINMAME = "PinMAME";
   static final String PLUGIN_B2S = "B2S";
+
+  private static final int MAX_DMD_DISPLAY_CHECKS = 25;
   static final String PLUGIN_PUP = "PUP";
   static final String PLUGIN_SERUM = "Serum";
   static final String PLUGIN_VNI = "VNI";
@@ -794,6 +797,8 @@ public class GameMoveCopyService {
     List<String> pacTables = new ArrayList<>();
     List<String> pupTables = new ArrayList<>();
     List<String> b2sTables = new ArrayList<>();
+    List<String> b2sProTables = new ArrayList<>();
+    int b2sCount = 0;
     List<String> dmdDeviceTables = new ArrayList<>();
     for (Game game : games) {
       String name = game.getGameDisplayName();
@@ -802,7 +807,13 @@ public class GameMoveCopyService {
       }
       if (game.getDirectB2SFile().exists()) {
         neededPlugins.computeIfAbsent(PLUGIN_B2S, k -> new ArrayList<>()).add(name);
-        b2sTables.add(name);
+        if (BackglassFileType.isB2SPro(game.getDirectB2SFile().getName())) {
+          b2sProTables.add(name);
+        }
+        // reading a backglass takes a moment, so it is only done for a limited number of tables
+        if (++b2sCount > MAX_DMD_DISPLAY_CHECKS || !hasDmdDisplay(game)) {
+          b2sTables.add(name);
+        }
       }
       try {
         if (pupPacksService.getPupPack(game) != null) {
@@ -869,6 +880,9 @@ public class GameMoveCopyService {
       check.getHints().add(new MoveCopyHint(MoveCopyHint.B2S_DMD_SETUP, joinNames(b2sTables)));
     }
     boolean vpx109 = EmulatorVersion.isVpx109CommandLine(targetEmulator.getEmulatorVersion());
+    if (vpx109 && !b2sProTables.isEmpty()) {
+      check.getHints().add(new MoveCopyHint(MoveCopyHint.B2SPRO_PLUGIN, joinNames(b2sProTables)));
+    }
     if (vpx109 && !dmdDeviceTables.isEmpty()) {
       check.getHints().add(new MoveCopyHint(MoveCopyHint.DMDDEVICE_INI, joinNames(dmdDeviceTables)));
     }
@@ -964,6 +978,20 @@ public class GameMoveCopyService {
    * left out. Files named after the source folder (VPX also finds companion files by the folder name) are renamed
    * after the target folder.
    */
+  /**
+   * @return true if a DMD has already been added to the backglass with the B2S plugin
+   */
+  private boolean hasDmdDisplay(Game game) {
+    try {
+      DirectB2SData data = backglassService.getDirectB2SData(game);
+      return data != null && data.getDmdDisplays() > 0;
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to read the backglass of \"{}\": {}", game.getGameDisplayName(), e.getMessage());
+      return false;
+    }
+  }
+
   /**
    * Copies all versions of the backglass of a table, of all types ("Table.directb2s", "Table.B2SPro",
    * "Table (1).directb2s", ...), named after the target table and keeping their version marker.

@@ -14,6 +14,7 @@ import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.VPinScreenService;
 import de.mephisto.vpin.server.games.BackglassNamingHelper;
@@ -422,6 +423,15 @@ public class BackglassService implements InitializingBean {
 
   //--------------------------------------
 
+  /**
+   * Only the B2S Pro server loads .B2SPro files, the standard one uses the .directb2s file or shows nothing.
+   * VPX 10.9 shows backglasses with its plugins, so the installed server does not matter there.
+   */
+  private boolean isB2SProUnsupported(@Nullable GameEmulator emulator) {
+    return emulator != null && !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())
+        && B2SProServerDetector.isStandardServer(getBackglassServerFolder());
+  }
+
   public DirectB2SDetail getBackglassDetail(int emuId, String filename, Game game) {
     DirectB2SDetail detail = new DirectB2SDetail();
     detail.setEmulatorId(emuId);
@@ -458,6 +468,10 @@ public class BackglassService implements InitializingBean {
         detail.setHideBackglass(tableSettings.isHideB2SBackglass());
         detail.setHideDMD(tableSettings.getHideDMD());
       }
+    }
+
+    if (BackglassFileType.isB2SPro(filename)) {
+      detail.setB2sProUnsupported(isB2SProUnsupported(emulatorService.getGameEmulator(emuId)));
     }
 
     DirectB2ServerSettings serverSettings = getServerSettings();

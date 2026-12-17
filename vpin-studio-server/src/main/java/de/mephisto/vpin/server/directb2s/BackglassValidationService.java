@@ -70,6 +70,15 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
       }
     }
 
+    if (isValidationEnabled(directb2s, CODE_B2SPRO_UNSUPPORTED)) {
+      if (directb2s.isB2sProUnsupported()) {
+        result.add(ValidationStateFactory.create(CODE_B2SPRO_UNSUPPORTED));
+        if (findFirst) {
+          return result;
+        }
+      }
+    }
+
     if (isValidationEnabled(directb2s, CODE_NOT_RUN_AS_EXE)) {
       boolean serverLaunchAsExe = serverSettings != null && serverSettings.getDefaultStartMode() == DirectB2ServerSettings.EXE_START_MODE;
       // when no tableSettings, use standard

@@ -30,9 +30,20 @@ public class DirectB2SDetail {
   private int grillHeight;
   private int nbScores;
 
+  /** a .B2SPro file, but the installed B2S server can't load it */
+  private boolean b2sProUnsupported;
+
   private List<ValidationState> validations;
 
   //--------------------------------------------------
+
+  public boolean isB2sProUnsupported() {
+    return b2sProUnsupported;
+  }
+
+  public void setB2sProUnsupported(boolean b2sProUnsupported) {
+    this.b2sProUnsupported = b2sProUnsupported;
+  }
 
   public int getEmulatorId() {
     return emulatorId;

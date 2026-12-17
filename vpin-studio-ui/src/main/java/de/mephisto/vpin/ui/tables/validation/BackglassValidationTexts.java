@@ -30,6 +30,11 @@ public class BackglassValidationTexts {
         text = Messages.get("validation.backglass.not_run_as_exe.text");
         break;
       }
+      case CODE_B2SPRO_UNSUPPORTED: {
+        label = Messages.get("validation.backglass.b2spro_unsupported.label");
+        text = Messages.get("validation.backglass.b2spro_unsupported.text");
+        break;
+      }
       case CODE_NO_FULLDMD: {
         label = Messages.get("validation.backglass.no_fulldmd.label");
         text = Messages.get("validation.backglass.no_fulldmd.text");

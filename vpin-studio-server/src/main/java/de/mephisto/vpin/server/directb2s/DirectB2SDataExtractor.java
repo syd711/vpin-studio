@@ -29,6 +29,7 @@ public class DirectB2SDataExtractor extends DefaultHandler {
    */
   private String backgroundOffBase64;
   private String dmdBase64;
+  private boolean inDisplays;
 
   public DirectB2SDataExtractor() {
   }
@@ -38,6 +39,7 @@ public class DirectB2SDataExtractor extends DefaultHandler {
     this.backgroundBase64 = null;
     this.backgroundOffBase64 = null;
     this.dmdBase64 = null;
+    this.inDisplays = false;
 
     // the caller provides the name relative to the backglass folder of the emulator
     this.data.setFilename(filename);
@@ -144,6 +146,17 @@ public class DirectB2SDataExtractor extends DefaultHandler {
         data.addScore(score);
         break;
       }
+      // <Displays><DMD Target="ScoreView" X=.. /></Displays>, written by the B2S plugin of VPX
+      case "Displays": {
+        inDisplays = true;
+        break;
+      }
+      case "DMD": {
+        if (inDisplays) {
+          data.setDmdDisplays(data.getDmdDisplays() + 1);
+        }
+        break;
+      }
       case "Bulb": {
         data.setIlluminations(data.getIlluminations() + 1);
         break;
@@ -185,6 +198,13 @@ Other elements in XML :  path / from / top (interesting attributes)
 
       Animations/Animation
 */
+    }
+  }
+
+  @Override
+  public void endElement(String uri, String lName, String qName) {
+    if ("Displays".equals(qName)) {
+      inDisplays = false;
     }
   }
 

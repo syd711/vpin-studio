@@ -116,6 +116,18 @@ public class BackglassValidationServiceTest {
     assertThat(result).noneMatch(v -> v.getCode() == CODE_NOT_RUN_AS_EXE);
   }
 
+  // ---- CODE_B2SPRO_UNSUPPORTED ----
+
+  @Test
+  void validate_reportsB2SProUnsupported() {
+    when(emulatorService.getGameEmulator(1)).thenReturn(vpxEmulator);
+    DirectB2SDetail d = detail(1, "game.B2SPro");
+    assertThat(backglassValidationService.validate(d, null, null, null, false)).noneMatch(v -> v.getCode() == CODE_B2SPRO_UNSUPPORTED);
+
+    d.setB2sProUnsupported(true);
+    assertThat(backglassValidationService.validate(d, null, null, null, false)).anyMatch(v -> v.getCode() == CODE_B2SPRO_UNSUPPORTED);
+  }
+
   // ---- CODE_NO_FULLDMD ----
 
   @Test

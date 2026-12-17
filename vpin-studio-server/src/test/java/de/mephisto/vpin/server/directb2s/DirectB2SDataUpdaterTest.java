@@ -164,4 +164,17 @@ public class DirectB2SDataUpdaterTest {
       }
     }
   }
+
+  @Test
+  void dmdDisplaysOfVpxPluginAreCounted() throws Exception {
+    File file = tempDir.resolve("displays.directb2s").toFile();
+    Files.writeString(file.toPath(), """
+        <DirectB2SData Version="1.27">
+          <DMD X="1"/>
+          <Displays><DMD Target="ScoreView" X="1" Y="2" W="3" H="4"/></Displays>
+        </DirectB2SData>
+        """, StandardCharsets.UTF_8);
+
+    assertThat(new DirectB2SDataExtractor().extractData(file, 1, file.getName()).getDmdDisplays()).isEqualTo(1);
+  }
 }
