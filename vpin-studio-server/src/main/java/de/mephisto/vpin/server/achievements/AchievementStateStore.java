@@ -34,6 +34,13 @@ public class AchievementStateStore {
 
   public static final ObjectMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
+  private static final TypeReference<Map<String, PlayerProgress.Tally>> TALLY = new TypeReference<>() {
+  };
+  private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
+  };
+  private static final TypeReference<Map<String, Map<String, Long>>> FIELD_BEST = new TypeReference<>() {
+  };
+
   @Autowired
   private AchievementPlayerStateRepository stateRepository;
 
@@ -68,8 +75,59 @@ public class AchievementStateStore {
   }
 
   public void applyProgress(@NonNull AchievementPlayerState state, @NonNull PlayerProgress progress) {
-    state.setGlobalTally(write(progress.globalTally));
-    state.setRomsPlayed(write(new ArrayList<>(progress.romsPlayed)));
+    requireReadable(state, "globalTally", state.getGlobalTally(), TALLY);
+    requireReadable(state, "romsPlayed", state.getRomsPlayed(), STRINGS);
+    state.setGlobalTally(writeStrict(progress.globalTally));
+    state.setRomsPlayed(writeStrict(new ArrayList<>(progress.romsPlayed)));
+  }
+
+  /**
+   * Checks that all JSON columns of the state can be read. The getters return empty values for an unreadable column,
+   * so writing a state with an unreadable column would silently reset the player's progress.
+   *
+   * @throws CorruptStateException if a column is not empty and cannot be read
+   */
+  public void checkWritable(@NonNull AchievementPlayerState state) {
+    requireReadable(state, "globalTally", state.getGlobalTally(), TALLY);
+    requireReadable(state, "romsPlayed", state.getRomsPlayed(), STRINGS);
+    requireReadable(state, "badges", state.getBadges(), STRINGS);
+    requireReadable(state, "fieldBest", state.getFieldBest(), FIELD_BEST);
+  }
+
+  private static void requireReadable(@NonNull AchievementPlayerState state, @NonNull String column, @Nullable String json,
+                                      @NonNull TypeReference<?> type) {
+    if (json == null || json.isBlank()) {
+      return;
+    }
+    try {
+      JSON.readValue(json, type);
+    }
+    catch (Exception e) {
+      throw new CorruptStateException("The achievement state '" + column + "' of player " + state.getPlayerId()
+          + " cannot be read, it is not overwritten: " + e.getMessage());
+    }
+  }
+
+  /**
+   * Like {@link #write(Object)}, but fails instead of returning null, which would clear the column.
+   */
+  @NonNull
+  private static String writeStrict(@NonNull Object value) {
+    try {
+      return JSON.writeValueAsString(value);
+    }
+    catch (Exception e) {
+      throw new IllegalStateException("Failed to write achievement state json: " + e.getMessage(), e);
+    }
+  }
+
+  /**
+   * A JSON column of the player state cannot be read. The state must not be written, the column would be reset.
+   */
+  public static class CorruptStateException extends IllegalStateException {
+    public CorruptStateException(String message) {
+      super(message);
+    }
   }
 
   @NonNull
@@ -94,7 +152,8 @@ public class AchievementStateStore {
   }
 
   public void setBadges(@NonNull AchievementPlayerState state, @NonNull Set<String> badges) {
-    state.setBadges(write(new ArrayList<>(badges)));
+    requireReadable(state, "badges", state.getBadges(), STRINGS);
+    state.setBadges(writeStrict(new ArrayList<>(badges)));
   }
 
   /**
@@ -108,13 +167,14 @@ public class AchievementStateStore {
   }
 
   public void updateFieldBest(@NonNull AchievementPlayerState state, @NonNull String rom, @NonNull Map<String, Long> deltas) {
+    requireReadable(state, "fieldBest", state.getFieldBest(), FIELD_BEST);
     Map<String, Map<String, Long>> all = getFieldBest(state);
     Map<String, Long> romBest = new HashMap<>(all.getOrDefault(rom, new HashMap<>()));
     for (Map.Entry<String, Long> e : deltas.entrySet()) {
       romBest.merge(e.getKey(), e.getValue(), Math::max);
     }
     all.put(rom, romBest);
-    state.setFieldBest(write(all));
+    state.setFieldBest(writeStrict(all));
   }
 
   @Nullable

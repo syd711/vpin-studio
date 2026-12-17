@@ -504,7 +504,11 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     for (Player player : getCreditedPlayers()) {
       long playerId = player.getId();
       List<AchievementUnlock> unlocks = unlockRepository.findByPlayerId(playerId);
-      PlayerProgress progress = stateStore.toProgress(stateStore.getState(playerId), unlocks);
+      AchievementPlayerState state = stateStore.getState(playerId);
+      if (!isWritable(player, state)) {
+        continue;
+      }
+      PlayerProgress progress = stateStore.toProgress(state, unlocks);
       RuleEvaluator.Result result = RuleEvaluator.evaluate(input(rom, round.start, audits, durationSec, false), progress);
       if (result.awards.isEmpty()) {
         continue;
@@ -533,6 +537,20 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     in.manufacturerOfRom = gameIndex::manufacturerOfRom;
     in.installedRoms = gameIndex::installedRoms;
     return in;
+  }
+
+  /**
+   * A player whose stored progress cannot be read is not evaluated: storing the game would reset the progress.
+   */
+  private boolean isWritable(@NonNull Player player, @NonNull AchievementPlayerState state) {
+    try {
+      stateStore.checkWritable(state);
+      return true;
+    }
+    catch (AchievementStateStore.CorruptStateException e) {
+      LOG.error("Achievements: game not evaluated for {}: {}", player.getName(), e.getMessage());
+      return false;
+    }
   }
 
   private static AchievementUnlock newUnlock(long playerId, RuleEvaluator.Award award, String rom, @Nullable Game game,
@@ -713,6 +731,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     for (Player player : players) {
       long playerId = player.getId();
       AchievementPlayerState state = stateStore.getState(playerId);
+      if (!isWritable(player, state)) {
+        continue;
+      }
       List<AchievementUnlock> unlocks = unlockRepository.findByPlayerId(playerId);
 
       // achievements unlocked during the game: evaluated again (tallies), but not stored twice
