@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.components;
 
 import de.mephisto.vpin.ui.util.FilterPills;
 import de.mephisto.vpin.ui.util.ThemeColors;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.components.ComponentActionLogRepresentation;
@@ -446,14 +447,15 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
       List<String> artifacts = release.getArtifacts();
       artifactCombo.setItems(FXCollections.observableList(artifacts));
-      if (!artifacts.isEmpty()) {
-        artifactCombo.setValue(artifacts.getFirst());
-      }
+      artifactCombo.setValue(artifacts.isEmpty() ? null : artifacts.getFirst());
       if (artifactId != null && artifacts.contains(artifactId)) {
         artifactCombo.setValue(artifactId);
       }
 
-      artifactCombo.setDisable(component.getReleases().isEmpty());
+      artifactCombo.setDisable(artifacts.isEmpty());
+      if (!release.isDetailsLoaded()) {
+        loadReleaseDetails(release, artifactId);
+      }
     }
     else {
       releasesCombo.setValue(null);
@@ -463,6 +465,32 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     }
     refreshReleaseNotesState();
     refreshInstallButton();
+  }
+
+  /**
+   * Only the artifacts of the latest release are loaded with the component, the others when they are selected.
+   */
+  private void loadReleaseDetails(GithubReleaseRepresentation release, @Nullable String artifactId) {
+    ComponentRepresentation current = component;
+    JFXFuture.supplyAsync(() -> client.getComponentService().getRelease(current.getType(), release.getTag()))
+        .thenAcceptLater(loaded -> {
+          // not loaded (e.g. offline): the release stays without artifacts, selecting it again retries
+          if (loaded == null || !loaded.isDetailsLoaded()) {
+            LOG.warn("No release details loaded for {} {}", current.getType(), release.getTag());
+            return;
+          }
+          int index = current.getReleases().indexOf(release);
+          if (index >= 0) {
+            current.getReleases().set(index, loaded);
+          }
+          // ignore the result if another release or component has been selected meanwhile
+          if (component == current && release.equals(releasesCombo.getValue())) {
+            releasesCombo.valueProperty().removeListener(this);
+            refresh(loaded, artifactId);
+            releasesCombo.valueProperty().addListener(this);
+          }
+        })
+        .onErrorLater(e -> LOG.error("Failed to load release details for {} {}: {}", current.getType(), release.getTag(), e.getMessage(), e));
   }
 
   private void refreshInstallButton() {

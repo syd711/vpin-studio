@@ -2,6 +2,7 @@ package de.mephisto.vpin.connectors.github;
 
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -12,6 +13,41 @@ public class GithubRelease {
   private String releaseNotes;
   private List<ReleaseArtifact> artifacts = new ArrayList<>();
   private String tag;
+
+  /**
+   * Loads the artifacts and the complete release notes of a release.
+   */
+  @FunctionalInterface
+  public interface DetailsLoader {
+    void load(GithubRelease release) throws IOException;
+  }
+
+  /** null once the details are loaded */
+  @Nullable
+  private volatile DetailsLoader detailsLoader;
+
+  /**
+   * True if the artifacts and the complete release notes are loaded, see {@link #loadDetails()}.
+   */
+  public boolean isDetailsLoaded() {
+    return detailsLoader == null;
+  }
+
+  void setDetailsLoader(@Nullable DetailsLoader detailsLoader) {
+    this.detailsLoader = detailsLoader;
+  }
+
+  /**
+   * Loads the artifacts and the complete release notes from GitHub, if not done yet.
+   * A failed load is retried with the next call.
+   */
+  public synchronized void loadDetails() throws IOException {
+    DetailsLoader loader = detailsLoader;
+    if (loader != null) {
+      loader.load(this);
+      detailsLoader = null;
+    }
+  }
 
   public String getReleaseNotes() {
     return releaseNotes;

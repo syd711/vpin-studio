@@ -289,6 +289,11 @@ public class ComponentService implements InitializingBean {
       log.setStatus("No release information available for " + type + ", the GitHub release page could not be loaded.");
       return log;
     }
+    if (!loadDetails(githubRelease)) {
+      ReleaseArtifactActionLog log = new ReleaseArtifactActionLog(false, true);
+      log.setStatus("No release artifacts available for " + type + " " + githubRelease.getTag() + ", the GitHub release could not be loaded.");
+      return log;
+    }
 
     ReleaseArtifact releaseArtifact = getReleaseArtifact(artifact, githubRelease);
     if (releaseArtifact == null) {
@@ -328,6 +333,37 @@ public class ComponentService implements InitializingBean {
       return match.get();
     }
     return githubReleases.isEmpty() ? null : githubReleases.getFirst();
+  }
+
+  /**
+   * The release with the given tag including its artifacts and complete release notes, which are loaded from GitHub
+   * on first access. Null if the tag is unknown.
+   */
+  @Nullable
+  public GithubRelease getReleaseDetails(@NonNull ComponentType type, @NonNull String tag) {
+    List<GithubRelease> releases = releaseCache.getOrDefault(type, List.of());
+    GithubRelease release = releases.stream().filter(r -> r.getTag().equals(tag)).findFirst().orElse(null);
+    if (release != null) {
+      loadDetails(release);
+    }
+    return release;
+  }
+
+  /**
+   * Loads the artifacts of the release, false if they could not be loaded.
+   */
+  private boolean loadDetails(@NonNull GithubRelease release) {
+    try {
+      release.loadDetails();
+      return true;
+    }
+    catch (UnknownHostException | ConnectException | SocketTimeoutException e) {
+      LOG.warn("Failed to load release details of {}, GitHub is not reachable: {}", release.getUrl(), e.toString());
+    }
+    catch (IOException e) {
+      LOG.error("Failed to load release details of {}: {}", release.getUrl(), e.getMessage(), e);
+    }
+    return false;
   }
 
   @Nullable
@@ -375,6 +411,9 @@ public class ComponentService implements InitializingBean {
     }
 
     GithubRelease githubRelease = first.get();
+    if (!loadDetails(githubRelease)) {
+      throw new UnsupportedOperationException(type + " release artifacts of \"" + tag + "\" could not be loaded from GitHub.");
+    }
     ReleaseArtifact releaseArtifact = githubRelease.getArtifacts().stream().filter(a -> a.getName().equals(artifact)).findFirst().orElse(null);
     if (releaseArtifact == null) {
       throw new UnsupportedOperationException(type + " release artifact \"" + artifact + "\" not found for " + tag + ".");
@@ -458,6 +497,8 @@ public class ComponentService implements InitializingBean {
       }
       if (!githubReleases.isEmpty()) {
         component.setLatestReleaseVersion(githubReleases.getFirst().getTag());
+        // the latest release is the one usually installed, the others are loaded when they are selected
+        loadDetails(githubReleases.getFirst());
       }
       componentRepository.saveAndFlush(component);
       this.releaseCache.put(component.getType(), githubReleases);

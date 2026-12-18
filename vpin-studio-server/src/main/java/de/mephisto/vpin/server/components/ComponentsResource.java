@@ -39,6 +39,15 @@ public class ComponentsResource {
     return toComponentRepresentation(componentService.getComponent(type));
   }
 
+  /**
+   * The release with its artifacts, they are loaded from GitHub when the release is requested the first time.
+   */
+  @GetMapping("/release/{type}")
+  public GithubReleaseRepresentation getRelease(@PathVariable("type") ComponentType type, @RequestParam("tag") String tag) {
+    GithubRelease release = componentService.getReleaseDetails(type, tag);
+    return release != null ? toReleaseRepresentation(release) : null;
+  }
+
   @GetMapping("/progress/{type}")
   public ComponentProgressRepresentation getProgress(@PathVariable("type") ComponentType type) {
     return componentService.getProgress(type);
@@ -91,6 +100,18 @@ public class ComponentsResource {
     return toActionLog(log);
   }
 
+  private static GithubReleaseRepresentation toReleaseRepresentation(GithubRelease release) {
+    GithubReleaseRepresentation rep = new GithubReleaseRepresentation();
+    rep.setName(release.getName());
+    rep.setReleaseNotes(release.getReleaseNotes());
+    rep.setTag(release.getTag());
+    rep.setReleasesUrl(release.getReleasesUrl());
+    rep.setUrl(release.getUrl());
+    rep.setDetailsLoaded(release.isDetailsLoaded());
+    rep.setArtifacts(release.getArtifacts().stream().map(artifact -> artifact.getName()).collect(Collectors.toList()));
+    return rep;
+  }
+
   private ComponentRepresentation toComponentRepresentation(Component component) {
     ComponentType componentType = component.getType();
 
@@ -101,16 +122,7 @@ public class ComponentsResource {
     }
 
     List<GithubReleaseRepresentation> artifacts = new ArrayList<>();
-    releases.stream().forEach(release -> {
-      GithubReleaseRepresentation rep = new GithubReleaseRepresentation();
-      rep.setName(release.getName());
-      rep.setReleaseNotes(release.getReleaseNotes());
-      rep.setTag(release.getTag());
-      rep.setReleasesUrl(release.getReleasesUrl());
-      rep.setUrl(release.getUrl());
-      rep.setArtifacts(release.getArtifacts().stream().map(artifact -> artifact.getName()).collect(Collectors.toList()));
-      artifacts.add(rep);
-    });
+    releases.forEach(release -> artifacts.add(toReleaseRepresentation(release)));
 
 
     ComponentRepresentation representation = new ComponentRepresentation();

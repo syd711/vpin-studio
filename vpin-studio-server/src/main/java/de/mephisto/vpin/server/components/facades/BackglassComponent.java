@@ -117,7 +117,12 @@ public class BackglassComponent implements ComponentFacade {
   public List<GithubRelease> loadReleases() throws IOException {
     String url = getReleasesUrl();
     if (B2S_PRO_RELEASES_URL.equals(url)) {
-      return filterB2SProReleases(GithubReleaseFactory.loadReleases(url, List.of(B2S_PRO_SERVER_ARTIFACT), List.of("Source", ".sha256")));
+      // the releases are filtered by their artifacts, so the details of all of them are needed
+      List<GithubRelease> releases = GithubReleaseFactory.loadReleases(url, List.of(B2S_PRO_SERVER_ARTIFACT), List.of("Source", ".sha256"));
+      for (GithubRelease release : releases) {
+        release.loadDetails();
+      }
+      return filterB2SProReleases(releases);
     }
     return GithubReleaseFactory.loadReleases(url, Collections.emptyList(), Arrays.asList("Source"));
   }

@@ -11,6 +11,16 @@ public class GithubReleaseRepresentation {
   private String releaseNotes;
   private List<String> artifacts = new ArrayList();
   private String tag;
+  /** false if the artifacts are not loaded yet, see ComponentServiceClient#getRelease */
+  private boolean detailsLoaded;
+
+  public boolean isDetailsLoaded() {
+    return detailsLoaded;
+  }
+
+  public void setDetailsLoaded(boolean detailsLoaded) {
+    this.detailsLoaded = detailsLoaded;
+  }
 
   public String getReleaseNotes() {
     return releaseNotes;

@@ -6,6 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +25,13 @@ public class ComponentServiceClient extends VPinStudioClientService {
 
   public ComponentRepresentation getComponent(ComponentType type) {
     return getRestClient().get(API + "components/" + type.name(), ComponentRepresentation.class);
+  }
+
+  /**
+   * The release with its artifacts, the server loads them from GitHub if not done yet. Null for an unknown tag.
+   */
+  public GithubReleaseRepresentation getRelease(ComponentType type, String tag) {
+    return getRestClient().get(API + "components/release/" + type.name() + "?tag=" + URLEncoder.encode(tag, StandardCharsets.UTF_8), GithubReleaseRepresentation.class);
   }
 
   public List<ComponentRepresentation> getComponents() {
