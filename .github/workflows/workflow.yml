@@ -30,13 +30,6 @@ jobs:
       - name: Checkout VPin Studio
         uses: actions/checkout@v6
 
-      - name: Checkout Popper Client Repo
-        uses: actions/checkout@v6
-        with:
-          repository: syd711/vpin-studio-popper-client
-          path: ./vpin-studio-popper-client
-          token: ${{ secrets.ACCESS_TOKEN }}
-
       - name: Checkout java-pinmame-nvmaps Repo
         uses: actions/checkout@v6
         with:
@@ -59,11 +52,11 @@ jobs:
         run: |
           mvn -N install -DskipTests
 
-      - name: Build Java 25 sub-modules and popper client
+      - name: Build Java 25 sub-modules
         run: |
           mvn -f java-pinmame-nvmaps/pom.xml clean install -DskipTests
           mvn -f vpin-connector-assets/pom.xml clean install -DskipTests
-          mvn -f vpin-studio-popper-client/pom.xml clean install -DskipTests
+          mvn -f vpin-connector-popper/pom.xml clean install -DskipTests
 
       - name: Extract Maven project version
         id: project
@@ -181,13 +174,6 @@ jobs:
       - name: Checkout VPin Studio
         uses: actions/checkout@v6
 
-      - name: Checkout Popper Client Repo
-        uses: actions/checkout@v6
-        with:
-          repository: syd711/vpin-studio-popper-client
-          path: ./vpin-studio-popper-client
-          token: ${{ secrets.ACCESS_TOKEN }}
-
       - name: Checkout java-pinmame-nvmaps Repo
         uses: actions/checkout@v6
         with:
@@ -211,7 +197,7 @@ jobs:
         run: |
           mvn -f java-pinmame-nvmaps/pom.xml clean install -DskipTests
           mvn -f vpin-connector-assets/pom.xml clean install -DskipTests
-          mvn -f vpin-studio-popper-client/pom.xml clean install -DskipTests
+          mvn -f vpin-connector-popper/pom.xml clean install -DskipTests
 
       - name: Build Linux server jar
         run: mvn --batch-mode --update-snapshots -pl vpin-studio-server -am -Plinux package -DskipTests
@@ -263,13 +249,6 @@ jobs:
       - name: Checkout VPin Studio
         uses: actions/checkout@v6
 
-      - name: Checkout Popper Client Repo
-        uses: actions/checkout@v6
-        with:
-          repository: syd711/vpin-studio-popper-client
-          path: ./vpin-studio-popper-client
-          token: ${{ secrets.ACCESS_TOKEN }}
-
       - name: Checkout java-pinmame-nvmaps Repo
         uses: actions/checkout@v6
         with:
@@ -295,7 +274,7 @@ jobs:
         run: |
           mvn -f java-pinmame-nvmaps/pom.xml clean install -DskipTests
           mvn -f vpin-connector-assets/pom.xml clean install -DskipTests
-          mvn -f vpin-studio-popper-client/pom.xml clean install -DskipTests
+          mvn -f vpin-connector-popper/pom.xml clean install -DskipTests
 
       - name: Install Native DLLs
         run: copy "${{ github.workspace }}\resources\jvm\jinput-dx8_64.dll" "$env:JAVA_HOME\bin\"

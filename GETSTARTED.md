@@ -7,15 +7,13 @@
 ## Required Repositories
 
 - https://github.com/syd711/vpin-studio
-- https://github.com/syd711/vpin-studio-popper-client (private)
 
 
 ## Installation Steps
 
-- Clone both repositories
+- Clone the repository
 - **Copy [jinput-dx8_64.dll](resources/jvm/jinput-dx8_64.dll) into the bin folder of your JDK FX.**
 - Inside the **vpin-studio** project, run the maven build for the module **vpin-connector-assets**.
-- Maven build the **vpin-studio-popper-client** project.
 
 The **vpin-studio** project should build now, even without a maven build.
 

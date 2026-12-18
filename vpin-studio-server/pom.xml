@@ -51,7 +51,7 @@
         <jna.version>5.16.0</jna.version>
         <jinput.version>2.0.10</jinput.version>
         <evalex.version>3.3.0</evalex.version>
-        <vpin-studio-popper-client.version>2.1.0</vpin-studio-popper-client.version>
+        <vpin-connector-popper.version>2.1.0</vpin-connector-popper.version>
         <jda.version>6.4.1</jda.version>
         <vpin-connector-assets.version>1.2.0</vpin-connector-assets.version>
         <poi.version>5.4.0</poi.version>
@@ -282,8 +282,8 @@
 
         <dependency>
             <groupId>de.mephisto.vpin</groupId>
-            <artifactId>vpin-studio-popper-client</artifactId>
-            <version>${vpin-studio-popper-client.version}</version>
+            <artifactId>vpin-connector-popper</artifactId>
+            <version>${vpin-connector-popper.version}</version>
             <scope>runtime</scope>
         </dependency>
         <dependency>
@@ -766,7 +766,7 @@
                                 <ignoredUnusedDeclaredDependency>net.java.jinput:jinput:jar:natives-all</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>net.sf.sevenzipjbinding:sevenzipjbinding-all-windows</ignoredUnusedDeclaredDependency>
                                 <!-- Runtime / SPI-loaded: no direct imports needed -->
-                                <ignoredUnusedDeclaredDependency>de.mephisto.vpin:vpin-studio-popper-client</ignoredUnusedDeclaredDependency>
+                                <ignoredUnusedDeclaredDependency>de.mephisto.vpin:vpin-connector-popper</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>org.xerial:sqlite-jdbc</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>ch.qos.logback:logback-classic</ignoredUnusedDeclaredDependency>
                                 <!-- APIs loaded via reflection / FXML / WebView at runtime -->

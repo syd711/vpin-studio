@@ -56,7 +56,7 @@
         <boofcv.version>1.3.0</boofcv.version>
         <ddogleg.version>0.24.2</ddogleg.version>
         <georegression.version>0.28.2</georegression.version>
-        <vpin-studio-popper-client.version>2.1.0</vpin-studio-popper-client.version>
+        <vpin-connector-popper.version>2.1.0</vpin-connector-popper.version>
         <vpin-connector-assets.version>1.2.0</vpin-connector-assets.version>
         <poi.version>5.4.0</poi.version>
         <commons-configuration2.version>2.11.0</commons-configuration2.version>
@@ -89,6 +89,7 @@
     <modules>
         <!-- Keep this module order: the UI module will package everything, so keep it at the end  -->
         <module>vpin-connector-assets</module>
+        <module>vpin-connector-popper</module>
         <module>vpin-connector-discord</module>
         <module>vpin-connector-github</module>
         <module>vpin-connector-iscored</module>
