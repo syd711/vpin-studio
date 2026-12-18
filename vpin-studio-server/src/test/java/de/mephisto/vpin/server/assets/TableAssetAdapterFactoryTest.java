@@ -63,6 +63,14 @@ public class TableAssetAdapterFactoryTest {
   }
 
   @Test
+  void createAdapter_returnsVPinPlayAdapter_forVPinPlayMediaType() {
+    TableAssetsAdapter<Game> adapter = factory.createAdapter(vpsService, sourceOfType(TableAssetSourceType.VPinPlayMedia));
+
+    assertNotNull(adapter);
+    assertInstanceOf(VPinPlayTableAssetAdapter.class, adapter);
+  }
+
+  @Test
   void createAdapter_throwsIllegalState_forUnknownType() {
     TableAssetSource source = mock(TableAssetSource.class);
     when(source.getType()).thenReturn(TableAssetSourceType.PinUPPopper);

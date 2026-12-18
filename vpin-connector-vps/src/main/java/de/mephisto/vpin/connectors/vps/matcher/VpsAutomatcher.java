@@ -80,6 +80,15 @@ public class VpsAutomatcher {
    */
   public void autoMatch(VpsMatch vpsMatch, VPS vpsDatabase, String[] tableFormats, String gameFileName, String rom,
                         String tableInfoName, String tableInfoAuthor, String tableInfoVersion, Long lastUpdate, boolean overwrite) {
+    autoMatch(vpsMatch, vpsDatabase, tableFormats, gameFileName, rom, tableInfoName, tableInfoAuthor, tableInfoVersion, lastUpdate, overwrite, null);
+  }
+
+  /**
+   * @param hints what the table script tells about the type and version of the table, if known
+   */
+  public void autoMatch(VpsMatch vpsMatch, VPS vpsDatabase, String[] tableFormats, String gameFileName, String rom,
+                        String tableInfoName, String tableInfoAuthor, String tableInfoVersion, Long lastUpdate, boolean overwrite,
+                        @Nullable ScriptHints hints) {
     try {
       LOG.info("Find closest table for " + gameFileName);
 
@@ -102,7 +111,7 @@ public class VpsAutomatcher {
         }
         // if not found, find closest
         if (vpsTable == null) {
-          vpsTable = tableMatcher.findClosest(tableFormats, parts.displayName, rom, parts.tableName, parts.manufacturer, parts.year, vpsDatabase.getTables());
+          vpsTable = tableMatcher.findClosest(tableFormats, parts.displayName, rom, parts.tableName, parts.manufacturer, parts.year, vpsDatabase.getTables(), hints);
         }
 
         if (vpsTable == null) {
@@ -194,7 +203,7 @@ public class VpsAutomatcher {
         }
 
         // match version
-        VpsTableVersion vpsVersion = tableVersionMatcher.findVersion(vpsTable, tableFormats, name, authors, authorsFromTable, version, lastUpdate);
+        VpsTableVersion vpsVersion = tableVersionMatcher.findVersion(vpsTable, tableFormats, name, authors, authorsFromTable, version, lastUpdate, hints);
 
         if (vpsVersion != null) {
           LOG.info(gameFileName + ": matched to VPS table version \"" + vpsVersion + "\"");

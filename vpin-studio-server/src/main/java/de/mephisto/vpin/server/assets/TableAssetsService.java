@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.vps.VpsService;
+import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -111,7 +112,8 @@ public class TableAssetsService {
   }
 
   /**
-   * Downloads the asset into the target file. A partially written file is deleted when the download fails.
+   * Downloads the asset into the target file. The asset is downloaded into a temporary file first,
+   * so an existing target file is only replaced once the download was successful.
    *
    * @param downloadId optional id chosen by the client to poll the progress of this download with {@link #getDownloadProgress(String)}
    * @return the downloaded file, which differs from the target when a WebP image has been converted to PNG
@@ -124,30 +126,31 @@ public class TableAssetsService {
         .findFirst()
         .orElseThrow(() -> new IllegalStateException("Unknown asset source \"" + assetSourceId + "\""));
 
-    if (target.exists()) {
-      LOG.info("Asset \"{}\" already exists and will be replaced.", target.getName());
-      if (!target.delete()) {
-        throw new IOException("Failed to replace the existing asset " + target.getName() + ", it may be in use.");
-      }
-    }
     AssetDownloadListener listener = null;
     if (downloadId != null) {
       DownloadProgress progress = new DownloadProgress();
       downloadProgress.put(downloadId, progress);
       listener = progress::update;
     }
-    try (FileOutputStream fileOutputStream = new FileOutputStream(target)) {
-      adapter.writeAsset(fileOutputStream, asset, -1, -1, listener);
+    File tempFile = new File(FileUtils.getTempDirectory(), "vpin-studio-asset-" + UUID.randomUUID() + ".tmp");
+    try {
+      try (FileOutputStream fileOutputStream = new FileOutputStream(tempFile)) {
+        adapter.writeAsset(fileOutputStream, asset, -1, -1, listener);
+      }
+      if (target.exists()) {
+        LOG.info("Asset \"{}\" already exists and will be replaced.", target.getName());
+        if (!target.delete()) {
+          throw new IOException("Failed to replace the existing asset " + target.getName() + ", it may be in use.");
+        }
+      }
+      FileUtils.moveFile(tempFile, target);
     }
     catch (Exception e) {
       LOG.error("Failed to download {}: {}", asset.getName(), e.getMessage(), e);
-      // the stream is closed here already, so the incomplete file can be removed
-      if (target.exists() && !target.delete()) {
-        LOG.warn("Failed to delete incomplete download {}", target.getAbsolutePath());
-      }
       throw e;
     }
     finally {
+      FileUtils.deleteQuietly(tempFile);
       if (downloadId != null) {
         downloadProgress.remove(downloadId);
       }
@@ -176,6 +179,10 @@ public class TableAssetsService {
   public boolean testConnection(@NonNull String assetSourceId) {
     Optional<TableAssetsAdapter<Game>> adapter = getAllAdapters().stream().filter(a -> a.getAssetSource().getId().equalsIgnoreCase(assetSourceId)).findFirst();
     return adapter.map(TableAssetsAdapter::testConnection).orElse(false);
+  }
+
+  public boolean testConnection(@NonNull TableAssetSource source) {
+    return tableAssetAdapterFactory.createAdapter(vpsService, source).testConnection();
   }
 
   public boolean invalidateMediaCache(@NonNull String assetSourceId) {

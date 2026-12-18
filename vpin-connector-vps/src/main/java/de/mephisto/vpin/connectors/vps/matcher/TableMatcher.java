@@ -1,7 +1,9 @@
 package de.mephisto.vpin.connectors.vps.matcher;
 
 import de.mephisto.vpin.connectors.vps.matcher.TableNameSplitter.TableNameParts;
+import de.mephisto.vpin.connectors.vps.model.VpsAuthoredUrls;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
+import org.jspecify.annotations.Nullable;
 
 import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import org.apache.commons.lang3.StringUtils;
@@ -34,11 +36,19 @@ public class TableMatcher {
   }
 
   public VpsTable findClosest(String[] tableFormats, String fileName, String rom, String tableName, String manuf, int year, List<VpsTable> tables) {
-    List<VpsTable> matches = findAllClosest(tableFormats, fileName, rom, tableName, manuf, year, tables);
+    return findClosest(tableFormats, fileName, rom, tableName, manuf, year, tables, null);
+  }
+
+  public VpsTable findClosest(String[] tableFormats, String fileName, String rom, String tableName, String manuf, int year, List<VpsTable> tables, @Nullable ScriptHints hints) {
+    List<VpsTable> matches = findAllClosest(tableFormats, fileName, rom, tableName, manuf, year, tables, hints);
     return matches.size() > 0 ? matches.getFirst() : null;
   }
 
   public List<VpsTable> findAllClosest(String[] tableFormats, String fileName, String rom, String tableName, String manuf, int year, List<VpsTable> tables) {
+    return findAllClosest(tableFormats, fileName, rom, tableName, manuf, year, tables, null);
+  }
+
+  private List<VpsTable> findAllClosest(String[] tableFormats, String fileName, String rom, String tableName, String manuf, int year, List<VpsTable> tables, @Nullable ScriptHints hints) {
     // clean table name
     String cleanTableName = StringUtils.isEmpty(tableName) ? null : cleanTable(tableName);
 
@@ -58,6 +68,9 @@ public class TableMatcher {
           }
 
           double dist = getTableDistance(table, fileName, cleanTableName, manuf, year, rom, minDist[0]);
+          if (hints != null) {
+            dist = applyHints(dist, table, rom, hints);
+          }
           // new min detected
           if (dist < minDist[0]) {
             if (dist <= THRESHOLD_CONFIRM) {
@@ -98,6 +111,37 @@ public class TableMatcher {
 
     // return the matching tables, sorted by distance if the distance is not too high
     return found;
+  }
+
+  /**
+   * Prefers the table the ROM belongs to among the ones with a similar name. A ROM that is not listed for a table
+   * tells nothing, VPS does not know all of them. Tables with a ROM are never EM tables.
+   */
+  private double applyHints(double dist, VpsTable table, @Nullable String rom, ScriptHints hints) {
+    if (ScriptHints.TYPE_SS.equals(hints.type())) {
+      if ("EM".equals(table.getType()) || "PM".equals(table.getType())) {
+        return dist + 2;
+      }
+      if (isRomOfTable(rom, table)) {
+        return dist * 0.4;
+      }
+    }
+    return dist;
+  }
+
+  /**
+   * Compares the ROM family, e.g. afm_113 and afm_113b.
+   */
+  private static boolean isRomOfTable(@Nullable String rom, VpsTable table) {
+    if (StringUtils.isEmpty(rom) || table.getRomFiles() == null) {
+      return false;
+    }
+    String family = StringUtils.substringBefore(rom, "_");
+    return table.getRomFiles().stream()
+        .map(VpsAuthoredUrls::getVersion)
+        .filter(Objects::nonNull)
+        .anyMatch(version -> version.equalsIgnoreCase(rom)
+            || (rom.contains("_") && Strings.CI.equals(StringUtils.substringBefore(version, "_"), family)));
   }
 
   public static boolean isEmulatorApplicable(String[] gameEmulatorFormats, VpsTable table) {

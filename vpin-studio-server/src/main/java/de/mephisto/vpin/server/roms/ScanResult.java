@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.roms;
 
+import de.mephisto.vpin.connectors.vps.matcher.ScriptHints;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -35,6 +36,20 @@ public class ScanResult {
 
   public void setMusicSubFolder(String musicSubFolder) {
     this.musicSubFolder = musicSubFolder;
+  }
+
+  /**
+   * What the script tells about the VPS entry of the table, null if the script could not be read
+   */
+  private ScriptHints scriptHints;
+
+  @Nullable
+  public ScriptHints getScriptHints() {
+    return scriptHints;
+  }
+
+  public void setScriptHints(@Nullable ScriptHints scriptHints) {
+    this.scriptHints = scriptHints;
   }
 
   private List<String> assets = new ArrayList<>();

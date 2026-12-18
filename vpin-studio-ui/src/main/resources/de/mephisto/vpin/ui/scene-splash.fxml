@@ -34,6 +34,14 @@
             <Insets bottom="43.0" left="17.0" />
          </StackPane.margin>
       </Label>
+      <Label text="© Stefan Ulrich" styleClass="c-text-white" opacity="0.6" StackPane.alignment="BOTTOM_RIGHT">
+         <font>
+            <Font size="10.0" />
+         </font>
+         <StackPane.margin>
+            <Insets bottom="38.0" right="17.0" />
+         </StackPane.margin>
+      </Label>
       <Label fx:id="statusLabel" text="" styleClass="c-text-white" StackPane.alignment="BOTTOM_RIGHT">
          <font>
             <Font size="14.0" />

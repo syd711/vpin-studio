@@ -1,5 +1,8 @@
 package de.mephisto.vpin.server.achievements;
 
+import de.mephisto.vpin.restclient.doftester.ServerEventType;
+import de.mephisto.vpin.server.listeners.ServerEvent;
+
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.VpxVersionChangeListener;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -57,6 +60,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.core.type.TypeReference;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -114,6 +118,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   private AlxService alxService;
   @Autowired
   private NotificationService notificationService;
+
+  @Autowired
+  private ApplicationEventPublisher eventPublisher;
   @Autowired
   private AchievementRuleStore ruleStore;
   @Autowired
@@ -952,9 +959,22 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
    * combined: one notification for the unlocks, one per new badge and one for the level-ups, each naming all
    * players it applies to.
    */
+  private void publishServerEvents(@Nullable Game game, @NonNull List<PlayerNotice> notices) {
+    if (notices.stream().anyMatch(n -> !n.created().isEmpty())) {
+      eventPublisher.publishEvent(new ServerEvent(ServerEventType.ACHIEVEMENT_UNLOCKED, game));
+    }
+    if (notices.stream().anyMatch(n -> !n.newBadges().isEmpty())) {
+      eventPublisher.publishEvent(new ServerEvent(ServerEventType.BADGE_EARNED, game));
+    }
+    if (notices.stream().anyMatch(n -> n.levelUp() != null)) {
+      eventPublisher.publishEvent(new ServerEvent(ServerEventType.LEVEL_UP, game));
+    }
+  }
+
   void notifyPlayers(@Nullable Game game, @NonNull List<PlayerNotice> notices) {
     try {
       List<PlayerNotice> relevant = notices.stream().filter(n -> !n.isEmpty()).toList();
+      publishServerEvents(game, relevant);
       if (relevant.isEmpty() || !notificationService.isEnabled(NotificationSettings::isAchievementsNotification)) {
         return;
       }

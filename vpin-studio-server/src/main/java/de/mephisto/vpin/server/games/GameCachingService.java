@@ -715,6 +715,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
         gameDetails.setPupPack(scanResult.getPupPackName());
         gameDetails.setAssets(StringUtils.join(scanResult.getAssets(), "|"));
         gameDetails.setScripts(StringUtils.join(scanResult.getScripts(), ","));
+        gameDetails.setScriptHints(scanResult.getScriptHints() != null ? scanResult.getScriptHints().serialize() : null);
       }
       else {
         if (tableDetails != null) {

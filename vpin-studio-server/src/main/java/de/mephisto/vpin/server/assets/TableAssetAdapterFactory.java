@@ -34,6 +34,10 @@ public class TableAssetAdapterFactory {
         adapter = new ManiaLogosAssetAdapter(tableAssetSource);
         break;
       }
+      case VPinPlayMedia: {
+        adapter = new VPinPlayTableAssetAdapter(tableAssetSource);
+        break;
+      }
       default:
         throw new IllegalStateException("Unexpected value: " + type);
     }

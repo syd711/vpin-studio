@@ -238,7 +238,7 @@ public class NotificationService implements InitializingBean, PreferenceChangedL
    * Highscore notifications are only shown for scores made while playing, not e.g. for manual (bulk) scans or the
    * first scan of a table, which reports every position of the factory highscores as changed.
    */
-  static boolean isPlayEvent(@NonNull HighscoreChangeEvent event) {
+  public static boolean isPlayEvent(@NonNull HighscoreChangeEvent event) {
     if (event.isInitialScore() || event.isEventReplay()) {
       return false;
     }

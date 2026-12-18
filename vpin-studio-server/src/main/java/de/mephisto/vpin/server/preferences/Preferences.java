@@ -99,6 +99,8 @@ public class Preferences {
 
   private String dofTesterSettings;
 
+  private String dofCustomEventSettings;
+
   private String achievementsSettings;
 
   public String getAchievementsSettings() {
@@ -195,6 +197,14 @@ public class Preferences {
 
   public void setDofTesterSettings(String dofTesterSettings) {
     this.dofTesterSettings = dofTesterSettings;
+  }
+
+  public String getDofCustomEventSettings() {
+    return dofCustomEventSettings;
+  }
+
+  public void setDofCustomEventSettings(String dofCustomEventSettings) {
+    this.dofCustomEventSettings = dofCustomEventSettings;
   }
 
   public String getVrSettings() {

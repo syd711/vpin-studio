@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuButton?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="600.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.doftester.DOFCustomEventDialogController">
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+   </top>
+   <center>
+      <VBox spacing="14.0">
+         <children>
+            <!-- children in document order for the tab traversal -->
+            <GridPane hgap="8.0" styleClass="sm-tile, sm-tile-bordered" vgap="8.0">
+               <columnConstraints>
+                  <!-- sized to the longest (translated) label, never shrunk below it -->
+                  <ColumnConstraints hgrow="NEVER" minWidth="-Infinity" />
+                  <ColumnConstraints hgrow="ALWAYS" />
+               </columnConstraints>
+               <rowConstraints>
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+                  <RowConstraints />
+               </rowConstraints>
+               <children>
+                  <Label styleClass="sm-text" text="%components.doftester.custom_events.column_name" />
+                  <TextField fx:id="nameField" maxWidth="1.7976931348623157E308" promptText="%components.doftester.custom_events.name_prompt" GridPane.columnIndex="1" />
+
+                  <Label styleClass="sm-text" text="%components.doftester.custom_events.column_event" GridPane.rowIndex="1" />
+                  <ComboBox fx:id="eventCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                  <Label fx:id="eventHint" styleClass="sm-small" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+
+                  <Label styleClass="sm-text" text="%components.doftester.custom_events.column_table" GridPane.rowIndex="3" />
+                  <ComboBox fx:id="tableCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+
+                  <Label styleClass="sm-text" text="%components.doftester.custom_events.column_rom" GridPane.rowIndex="4" />
+                  <ComboBox fx:id="romCombo" editable="true" maxWidth="1.7976931348623157E308" promptText="%components.doftester.custom_events.rom_of_table" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                  <Label styleClass="sm-small" text="%components.doftester.custom_events.rom_hint" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+
+                  <Label styleClass="sm-text" text="%components.doftester.custom_events.column_trigger" GridPane.rowIndex="6" />
+                  <HBox spacing="8.0" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                     <children>
+                        <TextField fx:id="triggerField" promptText="%components.doftester.custom_events.trigger_prompt" styleClass="sm-mono" HBox.hgrow="ALWAYS" />
+                        <MenuButton fx:id="toysMenu" minWidth="-Infinity" mnemonicParsing="false" styleClass="sm-button" text="%components.doftester.dof_toys.toys">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2l-lightbulb-outline" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip text="%components.doftester.custom_events.toys_tooltip" />
+                           </tooltip>
+                        </MenuButton>
+                     </children>
+                  </HBox>
+                  <Label fx:id="triggerError" styleClass="sm-field-error" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="7">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2a-alert-circle-outline" iconSize="16" styleClass="c-icon-error" />
+                     </graphic>
+                  </Label>
+
+                  <Label styleClass="sm-text" text="%components.doftester.custom_events.column_duration" GridPane.rowIndex="8" />
+                  <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="8">
+                     <children>
+                        <Spinner fx:id="durationSpinner" editable="true" prefWidth="100.0" />
+                        <Label styleClass="sm-small" text="%components.doftester.dof_toys.ms" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%components.doftester.custom_events.enabled" />
+                     </children>
+                  </HBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </GridPane>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer">
+         <children>
+            <Button fx:id="testBtn" mnemonicParsing="false" onAction="#onTest" styleClass="default-button" text="%components.doftester.toy_container.test">
+               <graphic>
+                  <FontIcon iconLiteral="mdi2p-play" iconSize="18" styleClass="c-icon-white" />
+               </graphic>
+            </Button>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="saveBtn" defaultButton="true" mnemonicParsing="false" onAction="#onSaveClick" styleClass="submit-button" text="%components.doftester.custom_events.save" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
+</BorderPane>

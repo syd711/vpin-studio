@@ -14,6 +14,7 @@ public class TableAsset {
   private boolean playfieldMediaInverted = false;
   private String emulator;
   private long length = -1;
+  private String sha1;
 
   public long getLength() {
     return length;
@@ -21,6 +22,17 @@ public class TableAsset {
 
   public void setLength(long length) {
     this.length = length;
+  }
+
+  /**
+   * @return the SHA-1 of the file if the source provides one
+   */
+  public String getSha1() {
+    return sha1;
+  }
+
+  public void setSha1(String sha1) {
+    this.sha1 = sha1;
   }
 
   public String getEmulator() {

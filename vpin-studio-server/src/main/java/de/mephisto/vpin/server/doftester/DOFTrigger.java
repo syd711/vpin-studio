@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.doftester;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,6 +24,7 @@ record DOFTrigger(@NonNull Map<String, Integer> elements, boolean inverted) {
   private static final String ELEMENT = "(?:[LWSGMNEDCB]\\d{1,9}|\\$\\w+)";
   private static final Pattern ELEMENT_PATTERN = Pattern.compile(ELEMENT, Pattern.CASE_INSENSITIVE);
   private static final Pattern TRIGGER_PATTERN = Pattern.compile("^[^|\\s]+(?:\\s*\\|\\s*[^|\\s]+)*");
+  private static final Pattern ELEMENT_VALUE_PATTERN = Pattern.compile("(" + ELEMENT + ")(?:\\s*=\\s*(\\d{1,3}))?", Pattern.CASE_INSENSITIVE);
   private static final Pattern COMPARISON_PATTERN = Pattern.compile("(" + ELEMENT + ")\\s*(<>|>=|<=|=|>|<)\\s*(\\d{1,9})", Pattern.CASE_INSENSITIVE);
 
   // everything that consists of letters only, but is no color (TableConfigSetting.ParseSettingData)
@@ -61,6 +63,29 @@ record DOFTrigger(@NonNull Map<String, Integer> elements, boolean inverted) {
       }
     }
     return result;
+  }
+
+  /**
+   * Parses the trigger of a custom event: table elements separated by "+", "|" or ",", each with an optional value,
+   * e.g. "E900", "S24 + W5" or "L88=128". All elements are set at the same time.
+   *
+   * @return the trigger or null if the value contains anything else than table elements
+   */
+  @Nullable
+  static DOFTrigger parseElements(@Nullable String value) {
+    if (value == null || value.isBlank()) {
+      return null;
+    }
+    Map<String, Integer> elements = new LinkedHashMap<>();
+    for (String token : value.trim().split("[+|,]", -1)) {
+      Matcher matcher = ELEMENT_VALUE_PATTERN.matcher(token.trim());
+      if (!matcher.matches()) {
+        return null;
+      }
+      int elementValue = matcher.group(2) != null ? Math.clamp(Integer.parseInt(matcher.group(2)), 1, VALUE_ON) : VALUE_ON;
+      elements.put(matcher.group(1).toUpperCase(), elementValue);
+    }
+    return new DOFTrigger(elements, false);
   }
 
   /**

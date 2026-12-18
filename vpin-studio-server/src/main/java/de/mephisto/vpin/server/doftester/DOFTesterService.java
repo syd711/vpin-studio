@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.doftester;
 
+import de.mephisto.vpin.restclient.doftester.DOFCustomEvent;
 import de.mephisto.vpin.restclient.doftester.DOFTesterSettings;
 import de.mephisto.vpin.restclient.doftester.DOFToy;
 import de.mephisto.vpin.restclient.doftester.ToySummaries;
@@ -200,20 +201,96 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
       return error("dof.tester.error.not_mapped");
     }
 
+    return fire(romName, toy.trigger(), durationMs, "toy '" + toy.name() + "'");
+  }
+
+  /**
+   * Fires the trigger of a custom event. The caller makes sure that no table is played.
+   *
+   * @param game the table of the server event, used for the ROM name if the event has none
+   */
+  @NonNull
+  public ReturnMessage fireCustomEvent(@NonNull DOFCustomEvent event, @Nullable Game game) {
+    String setupError = getSetupError();
+    if (setupError != null) {
+      return ReturnMessage.error(setupError);
+    }
+    DOFTrigger trigger = DOFTrigger.parseElements(event.getTrigger());
+    if (trigger == null) {
+      return error("dof.tester.error.invalid_trigger", StringUtils.defaultString(event.getTrigger()));
+    }
+    String romName = StringUtils.trimToNull(event.getRomName());
+    if (romName == null && game != null) {
+      DOFTesterIniParser parser = getParser();
+      romName = parser != null ? StringUtils.trimToNull(getDofRomName(game, parser)) : null;
+    }
+    if (romName == null) {
+      return error("dof.tester.error.no_rom");
+    }
+    return fire(romName, trigger, event.getDurationMs(), "custom event '" + event.getName() + "'");
+  }
+
+  /**
+   * Fires the trigger of a custom event from the UI, refused while a table is played.
+   */
+  @NonNull
+  public ReturnMessage testCustomEvent(@NonNull DOFCustomEvent event) {
+    if (gameStatusService.isActive()) {
+      return error("dof.tester.error.game_running");
+    }
+    Game game = event.getEffectiveGameId() > 0 ? gameService.getGame(event.getEffectiveGameId()) : null;
+    return fireCustomEvent(event, game);
+  }
+
+  @NonNull
+  private ReturnMessage fire(@NonNull String romName, @NonNull DOFTrigger trigger, int durationMs, @NonNull String label) {
     int duration = Math.clamp(durationMs, DOFTesterSettings.MIN_DURATION, DOFTesterSettings.MAX_DURATION);
     synchronized (sessionLock) {
       try {
-        LOG.info("DOF test: firing {} for toy '{}' of ROM '{}' ({}ms)", toy.trigger(), toy.name(), romName, duration);
-        getOrCreateSession(new File(dofService.getBinariesFolder(), DOFService.COM_OBJECT_DLL), romName).fire(toy.trigger(), duration);
+        LOG.info("DOF test: firing {} for {} of ROM '{}' ({}ms)", trigger, label, romName, duration);
+        getOrCreateSession(new File(dofService.getBinariesFolder(), DOFService.COM_OBJECT_DLL), romName).fire(trigger, duration);
         startIdleTimeout();
         return ReturnMessage.OK();
       }
       catch (IOException e) {
-        LOG.error("DOF test of toy '{}' for ROM '{}' failed: {}", toy.name(), romName, e.getMessage());
+        LOG.error("DOF test of {} for ROM '{}' failed: {}", label, romName, e.getMessage());
         closeSession();
         return error("dof.tester.error.failed", e.getMessage());
       }
     }
+  }
+
+  /**
+   * Returns the ROM names of the table configs in the DOF config files.
+   */
+  @NonNull
+  public List<String> getRomNames() {
+    DOFTesterIniParser parser = getParser();
+    return parser != null ? parser.getRomNames() : Collections.emptyList();
+  }
+
+  /**
+   * Returns the toys of a ROM of the DOF config, the event of each toy is a trigger of a custom event.
+   */
+  @NonNull
+  public List<DOFToy> getRomToys(@NonNull String romName) {
+    DOFTesterIniParser parser = getParser();
+    if (parser == null) {
+      return Collections.emptyList();
+    }
+    return parser.getToys(romName).stream()
+        .map(toy -> new DOFToy(toy.name(), toTriggerText(toy.trigger()), toy.alsoTriggered()))
+        .toList();
+  }
+
+  /**
+   * The trigger in the format of {@link DOFTrigger#parseElements(String)}.
+   */
+  @NonNull
+  static String toTriggerText(@NonNull DOFTrigger trigger) {
+    return trigger.elements().entrySet().stream()
+        .map(e -> e.getValue() == 255 ? e.getKey() : e.getKey() + "=" + e.getValue())
+        .collect(java.util.stream.Collectors.joining(" + "));
   }
 
   private static ReturnMessage error(@NonNull String key, Object... args) {

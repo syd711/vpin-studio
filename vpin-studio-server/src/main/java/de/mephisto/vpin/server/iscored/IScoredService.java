@@ -1,5 +1,8 @@
 package de.mephisto.vpin.server.iscored;
 
+import de.mephisto.vpin.restclient.doftester.ServerEventType;
+import de.mephisto.vpin.server.listeners.ServerEvent;
+
 import de.mephisto.vpin.commons.fx.notifications.Notification;
 import de.mephisto.vpin.commons.fx.notifications.NotificationFactory;
 import de.mephisto.vpin.connectors.iscored.GameRoom;
@@ -30,6 +33,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -48,6 +52,9 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class IScoredService implements PreferenceChangedListener, InitializingBean, DisposableBean {
   private final static Logger LOG = LoggerFactory.getLogger(IScoredService.class);
+
+  @Autowired
+  private ApplicationEventPublisher eventPublisher;
 
   @Autowired
   private NotificationService notificationService;
@@ -117,6 +124,9 @@ public class IScoredService implements PreferenceChangedListener, InitializingBe
       IScoredResult result = IScored.submitScore(gameRoom, iScoredGame, playerName, newScore.getPlayerInitials(), newScore.getScore());
       SLOG.info(result.toString());
 
+      if (result.isSent()) {
+        eventPublisher.publishEvent(new ServerEvent(ServerEventType.ISCORED_SCORE_POSTED, gameService.getGame(newScore.getGameId())));
+      }
       if (result.isSent() && notificationService.isEnabled(NotificationSettings::isIscoredNotification)) {
         Game game = gameService.getGame(newScore.getGameId());
         if (game != null) {

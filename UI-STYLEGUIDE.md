@@ -553,6 +553,11 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - Dismissable "experimental" `sm-alert` like the risk alert of the Updates overview, below it the split view of the backglass manager.
 - Toys `sm-panel`: one `sm-row` per toy (name + `sm-small` side effects, event pill, "Test"), selected while the test runs.
   Events that can not be tested are plain `sm-pill-unknown` pills below an `sm-empty-state`.
+- The view is a `primary-tabs, tile-tabs` section: "Table Toys" (alert + split view) and "Custom Events"
+  (`dof-custom-events.fxml`): setup `sm-alert`, an `InfoTileRow` with three rules, an `sm-actionbar-flush` (add,
+  edit / duplicate / `sm-danger-button` delete, test, `sm-hint` count) and the table (active check box, trigger as
+  `sm-pill-info`, disabled events muted with `sm-pill-unknown`). Editing = small form dialog
+  `dialog-dof-custom-event.fxml` with the `sm-field-error` below the trigger and a `default-button` Test left in the footer.
 
 ### Designer (`cards/scene-highscore-cards.fxml`, `cards/panels/template-editor.fxml`)
 - Three borderless `sm-tile`s (like the Achievements and Players tiles) in an `sm-split`: table list (search field `designer-search` with a 18px `mdi2m-magnify` icon,

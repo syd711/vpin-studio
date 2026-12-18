@@ -12,6 +12,8 @@ public class TableAssetSource {
   private TableAssetSourceType type;
   private AssetLookupStrategy lookupStrategy = AssetLookupStrategy.autoDetect;
 
+  private String apiKey;
+
   private String assetSearchLabel;
   private String assetSearchIcon;
   private boolean provided;
@@ -119,6 +121,17 @@ public class TableAssetSource {
     this.enabled = enabled;
   }
 
+  /**
+   * @return the key of sources that require an account, null for all others
+   */
+  public String getApiKey() {
+    return apiKey;
+  }
+
+  public void setApiKey(String apiKey) {
+    this.apiKey = apiKey;
+  }
+
   public String getAssetSearchLabel() {
     return assetSearchLabel;
   }
@@ -139,12 +152,12 @@ public class TableAssetSource {
   public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
     TableAssetSource that = (TableAssetSource) o;
-    return enabled == that.enabled && Objects.equals(id, that.id) && Objects.equals(name, that.name) && Objects.equals(location, that.location) && type == that.type && Objects.equals(assetSearchLabel, that.assetSearchLabel) && Objects.equals(assetSearchIcon, that.assetSearchIcon);
+    return enabled == that.enabled && Objects.equals(id, that.id) && Objects.equals(name, that.name) && Objects.equals(location, that.location) && type == that.type && Objects.equals(apiKey, that.apiKey) && Objects.equals(assetSearchLabel, that.assetSearchLabel) && Objects.equals(assetSearchIcon, that.assetSearchIcon);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(id, name, location, enabled, type, assetSearchLabel, assetSearchIcon);
+    return Objects.hash(id, name, location, enabled, type, apiKey, assetSearchLabel, assetSearchIcon);
   }
 
   @Override

@@ -20,6 +20,19 @@ public class SplashScreenController implements Initializable {
 
   public final static int FACT_COUNT = 62;
 
+  /**
+   * Number of splash pictures in resources/de/mephisto/vpin/ui/splash/ (splash-1.jpg … splash-N.jpg), 800x534 with the
+   * dark top/bottom fade already applied. Photos © Stefan Ulrich.
+   */
+  public final static int IMAGE_COUNT = 16;
+
+  /**
+   * @return the resource path (relative to this class) of a randomly picked splash picture
+   */
+  public static String randomImage() {
+    return "splash/splash-" + ThreadLocalRandom.current().nextInt(1, IMAGE_COUNT + 1) + ".jpg";
+  }
+
   @FXML
   private ImageView splashImage;
 

@@ -90,6 +90,7 @@ public interface PreferenceNames {
   String VR_SETTINGS = "vrSettings";
   String WOVP_SETTINGS = "wovpSettings";
   String DOF_TESTER_SETTINGS = "dofTesterSettings";
+  String DOF_CUSTOM_EVENT_SETTINGS = "dofCustomEventSettings";
   String ACHIEVEMENTS_SETTINGS = "achievementsSettings";
   String MCP_SETTINGS = "mcpSettings";
   String ISCORED_RESET_STATE = "iScoredResetState";
@@ -132,6 +133,7 @@ public interface PreferenceNames {
       case PreferenceNames.VPXZ_SETTINGS -> VPXZSettings.class;
       case PreferenceNames.VR_SETTINGS -> VRSettings.class;
       case PreferenceNames.DOF_TESTER_SETTINGS -> DOFTesterSettings.class;
+      case PreferenceNames.DOF_CUSTOM_EVENT_SETTINGS -> de.mephisto.vpin.restclient.doftester.DOFCustomEventSettings.class;
       case PreferenceNames.ACHIEVEMENTS_SETTINGS -> de.mephisto.vpin.restclient.achievements.AchievementsSettings.class;
       case PreferenceNames.MCP_SETTINGS -> de.mephisto.vpin.restclient.mcp.McpSettings.class;
       case PreferenceNames.ISCORED_RESET_STATE -> de.mephisto.vpin.restclient.iscored.IScoredResetState.class;
