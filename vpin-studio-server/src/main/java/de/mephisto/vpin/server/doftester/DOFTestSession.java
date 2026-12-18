@@ -13,6 +13,8 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -20,7 +22,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
- * A PowerShell process wrapping one DirectOutput COM session.
+ * A PowerShell process wrapping one DOF session: the DirectOutput COM object or libdof, the DOF of the VPX 10.9 plugin.
  * The DOF framework's Finish() call turns off every output on the physical controller (LedWiz/PacLed/etc.),
  * not just the one that was tested, so Init()/Finish() must bracket a whole test session instead of a single toy.
  * <p>
@@ -93,6 +95,108 @@ class DOFTestSession {
       }
       """;
 
+  /**
+   * libdof only has a C++ API: the exported members of DOF::Config and DOF::DOF are called by their decorated names
+   * (64-bit MSVC, "this" is the first argument). The DOF object is allocated here, larger than the class.
+   */
+  private static final String LIBDOF_SCRIPT = """
+      param([string]$DllFolder, [string]$BasePath, [string]$RomName)
+      function Send([string]$msg) {
+        [Console]::Out.WriteLine('VPS:' + $msg)
+        [Console]::Out.Flush()
+      }
+
+      $source = @'
+      using System;
+      using System.Runtime.InteropServices;
+      public static class VpsLibDof {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool SetDllDirectory(string path);
+        [DllImport("kernel32.dll", EntryPoint = "RtlZeroMemory")]
+        public static extern void ZeroMemory(IntPtr dest, IntPtr size);
+        [DllImport("dof64.dll", EntryPoint = "?GetInstance@Config@DOF@@SAPEAV12@XZ", ExactSpelling = true)]
+        public static extern IntPtr ConfigGetInstance();
+        [DllImport("dof64.dll", EntryPoint = "?SetBasePath@Config@DOF@@QEAAXPEBD@Z", CharSet = CharSet.Ansi, ExactSpelling = true)]
+        public static extern void ConfigSetBasePath(IntPtr config, string basePath);
+        [DllImport("dof64.dll", EntryPoint = "??0DOF@0@QEAA@XZ", ExactSpelling = true)]
+        public static extern IntPtr Create(IntPtr dof);
+        [DllImport("dof64.dll", EntryPoint = "?Init@DOF@1@QEAAXPEBD0@Z", CharSet = CharSet.Ansi, ExactSpelling = true)]
+        public static extern void Init(IntPtr dof, string tableFilename, string romName);
+        [DllImport("dof64.dll", EntryPoint = "?DataReceive@DOF@1@QEAAXDHH@Z", ExactSpelling = true)]
+        public static extern void DataReceive(IntPtr dof, sbyte type, int number, int value);
+        [DllImport("dof64.dll", EntryPoint = "?Finish@DOF@1@QEAAXXZ", ExactSpelling = true)]
+        public static extern void Finish(IntPtr dof);
+        [DllImport("dof64.dll", EntryPoint = "??1DOF@0@QEAA@XZ", ExactSpelling = true)]
+        public static extern void Destroy(IntPtr dof);
+      }
+      '@
+
+      # libdof appends "directoutputconfig" to the base path without a separator, a trailing backslash can't be passed
+      # as argument because it would escape the closing quote
+      if (-not $BasePath.EndsWith('\\')) {
+        $BasePath += '\\'
+      }
+
+      $dof = [IntPtr]::Zero
+      try {
+        Add-Type -TypeDefinition $source
+        # the dependencies (hidapi, libusb, ...) are next to libdof
+        [VpsLibDof]::SetDllDirectory($DllFolder) | Out-Null
+        [VpsLibDof]::ConfigSetBasePath([VpsLibDof]::ConfigGetInstance(), $BasePath)
+        $dof = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(4096)
+        [VpsLibDof]::ZeroMemory($dof, [IntPtr]4096)
+        [VpsLibDof]::Create($dof) | Out-Null
+        [VpsLibDof]::Init($dof, '', $RomName)
+        Send 'READY'
+      }
+      catch {
+        Send ('ERR:' + $_.Exception.Message)
+        exit 1
+      }
+
+      function Receive([string]$element, [int]$value) {
+        $type = [sbyte][char]::ToUpper($element[0])
+        [VpsLibDof]::DataReceive($dof, $type, [int]$element.Substring(1), $value)
+      }
+
+      try {
+        while ($true) {
+          $line = [Console]::In.ReadLine()
+          if ($null -eq $line) {
+            break
+          }
+          $duration, $elements = $line.Split(' ')
+          $result = 'OK'
+          try {
+            foreach ($element in $elements) {
+              $name, $value = $element.Split('=')
+              Receive $name ([int]$value)
+            }
+            Start-Sleep -Milliseconds ([int]$duration)
+          }
+          catch {
+            $result = 'ERR:' + $_.Exception.Message
+          }
+          finally {
+            foreach ($element in $elements) {
+              try {
+                Receive $element.Split('=')[0] 0
+              }
+              catch {
+                $result = 'ERR:' + $_.Exception.Message
+              }
+            }
+          }
+          Send $result
+        }
+      }
+      finally {
+        [VpsLibDof]::Finish($dof)
+        [VpsLibDof]::Destroy($dof)
+        [System.Runtime.InteropServices.Marshal]::FreeHGlobal($dof)
+      }
+      """;
+
   private final Process process;
   private final BlockingQueue<String> responses = new LinkedBlockingQueue<>();
 
@@ -100,16 +204,35 @@ class DOFTestSession {
     this.process = process;
   }
 
+  /**
+   * A session of the DirectOutput Framework, the same as the B2S server starts.
+   */
   @NonNull
   static DOFTestSession start(@NonNull String powershell, @NonNull File dllFile, @NonNull String romName) throws IOException {
-    File scriptFile = new File(System.getProperty("java.io.tmpdir"), "vpin-studio-dof-test.ps1");
-    Files.writeString(scriptFile.toPath(), SCRIPT);
+    return start(powershell, "vpin-studio-dof-test.ps1", SCRIPT, List.of("-DllPath", dllFile.getAbsolutePath(), "-RomName", romName));
+  }
 
-    Process process = new ProcessBuilder(
-        powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptFile.getAbsolutePath(),
-        "-DllPath", dllFile.getAbsolutePath(),
-        "-RomName", romName
-    ).start();
+  /**
+   * A session of libdof, the same as the DOF plugin of VPX starts.
+   *
+   * @param basePath the folder with the "directoutputconfig" folder
+   */
+  @NonNull
+  static DOFTestSession startLibDof(@NonNull String powershell, @NonNull File dllFile, @NonNull File basePath, @NonNull String romName) throws IOException {
+    return start(powershell, "vpin-studio-libdof-test.ps1", LIBDOF_SCRIPT, List.of(
+        "-DllFolder", dllFile.getAbsoluteFile().getParentFile().getAbsolutePath(),
+        "-BasePath", basePath.getAbsolutePath(),
+        "-RomName", romName));
+  }
+
+  @NonNull
+  private static DOFTestSession start(@NonNull String powershell, @NonNull String scriptName, @NonNull String script, @NonNull List<String> args) throws IOException {
+    File scriptFile = new File(System.getProperty("java.io.tmpdir"), scriptName);
+    Files.writeString(scriptFile.toPath(), script);
+
+    List<String> command = new ArrayList<>(List.of(powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptFile.getAbsolutePath()));
+    command.addAll(args);
+    Process process = new ProcessBuilder(command).start();
     DOFTestSession session = new DOFTestSession(process);
     readLines(process.getInputStream(), session::onOutput, () -> session.responses.offer(EXITED));
     readLines(process.getErrorStream(), line -> LOG.warn("DOF test session stderr: {}", line), () -> {

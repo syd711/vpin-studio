@@ -48,6 +48,9 @@ public class DOFToysController implements Initializable {
   private Label romLabel;
 
   @FXML
+  private Label engineLabel;
+
+  @FXML
   private HBox settingsError;
 
   @FXML
@@ -95,6 +98,7 @@ public class DOFToysController implements Initializable {
     selectedGame = game;
     titleLabel.setText(game != null ? game.getGameDisplayName() : "-");
     romLabel.setText(game != null && !StringUtils.isEmpty(game.getRom()) ? game.getRom() : "-");
+    AchievementsUI.show(engineLabel, false);
 
     AchievementsUI.show(settingsError, setupError != null);
     AchievementsUI.show(toysSection, false);
@@ -107,10 +111,29 @@ public class DOFToysController implements Initializable {
       JFXFuture.supplyAsync(() -> client.getDofTesterService().getToys(game.getId())).thenAcceptLater(toys -> {
         // the selection may have changed in the meantime
         if (game == selectedGame && setupError == null) {
-          showToys(game, toys);
+          showEngine(toys);
+          if (toys.getError() != null) {
+            // the DOF of this table can't be used, e.g. the libdof of its VPX emulator is missing
+            settingsErrorText.setText(toys.getError());
+            AchievementsUI.show(settingsError, true);
+            AchievementsUI.show(emptyState, false);
+          }
+          else {
+            showToys(game, toys);
+          }
         }
       });
     }
+  }
+
+  /**
+   * The table is tested with the DOF it is played with: the DOF plugin of its VPX emulator or the DirectOutput Framework.
+   */
+  private void showEngine(@NonNull ToySummary toys) {
+    engineLabel.setText(toys.getLibDofEmulator() != null
+        ? Messages.get("components.doftester.dof_toys.engine_libdof", toys.getLibDofEmulator())
+        : Messages.get("components.doftester.dof_toys.engine_directoutput"));
+    AchievementsUI.show(engineLabel, true);
   }
 
   private void showToys(@NonNull GameRepresentation game, @NonNull ToySummary toys) {

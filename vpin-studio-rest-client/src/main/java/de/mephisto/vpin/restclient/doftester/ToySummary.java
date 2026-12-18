@@ -7,6 +7,16 @@ public class ToySummary {
   private List<DOFToy> toys = new ArrayList<>();
   private String error;
   private boolean dofMapped;
+  /** the VPX emulator whose DOF plugin (libdof) is tested, null for the DirectOutput Framework */
+  private String libDofEmulator;
+
+  public String getLibDofEmulator() {
+    return libDofEmulator;
+  }
+
+  public void setLibDofEmulator(String libDofEmulator) {
+    this.libDofEmulator = libDofEmulator;
+  }
 
   public boolean isDofMapped() {
     return dofMapped;

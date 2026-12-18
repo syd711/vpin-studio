@@ -21,6 +21,7 @@
                   <Label styleClass="sm-caption" text="%components.doftester.dof_toys.panel_caption" />
                   <Label fx:id="titleLabel" styleClass="vps-sidebar-title" text="-" wrapText="true" />
                   <Label fx:id="romLabel" styleClass="sm-hint" text="-" />
+                  <Label fx:id="engineLabel" styleClass="sm-hint" wrapText="true" />
                </children>
             </VBox>
             <HBox alignment="CENTER_LEFT" maxHeight="-Infinity" minWidth="-Infinity" spacing="8.0">

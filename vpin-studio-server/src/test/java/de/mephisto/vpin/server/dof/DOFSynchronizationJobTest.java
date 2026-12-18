@@ -18,6 +18,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -106,6 +107,38 @@ public class DOFSynchronizationJobTest {
     assertNotNull(result.getError());
   }
 
+  @Test
+  void copiesConfigToVpxFolders() throws Exception {
+    Path vpxBase = Files.createDirectories(folder.resolve("VPinballX/10.9"));
+    Path vpxConfig = vpxBase.resolve("directoutputconfig");
+    JobDescriptor result = run(List.of(vpxConfig.toFile()), 200, "application/zip", zip("directoutputconfig51.ini", "new"));
+
+    assertNull(result.getError());
+    assertEquals("new", Files.readString(ini));
+    assertEquals("new", Files.readString(vpxConfig.resolve("directoutputconfig51.ini")));
+  }
+
+  @Test
+  void syncsVpxFoldersWithoutDofInstallation() throws Exception {
+    settings.setInstallationPath("");
+    Path vpxConfig = Files.createDirectories(folder.resolve("VPinballX/10.9/directoutputconfig"));
+    JobDescriptor result = run(List.of(vpxConfig.toFile()), 200, "application/zip", zip("directoutputconfig51.ini", "new"));
+
+    assertNull(result.getError());
+    assertEquals("new", Files.readString(vpxConfig.resolve("directoutputconfig51.ini")));
+  }
+
+  @Test
+  void reportsFailedVpxFolderButKeepsInstallationConfig() throws Exception {
+    // a file where the folder should be
+    Path blocked = Files.writeString(folder.resolve("directoutputconfig"), "file");
+    JobDescriptor result = run(List.of(blocked.toFile()), 200, "application/zip", zip("directoutputconfig51.ini", "new"));
+
+    assertNotNull(result.getError());
+    assertTrue(result.getError().contains(blocked.toString()), result.getError());
+    assertEquals("new", Files.readString(ini));
+  }
+
   private void assertFailed(JobDescriptor result) throws IOException {
     assertNotNull(result.getError());
     assertFalse(result.getError().contains(API_KEY), result.getError());
@@ -113,6 +146,10 @@ public class DOFSynchronizationJobTest {
   }
 
   private JobDescriptor run(int status, String contentType, byte[] body) throws Exception {
+    return run(List.of(), status, contentType, body);
+  }
+
+  private JobDescriptor run(List<File> vpxConfigFolders, int status, String contentType, byte[] body) throws Exception {
     HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
     server.createContext("/", exchange -> {
       exchange.getResponseHeaders().add("Content-Type", contentType);
@@ -123,7 +160,7 @@ public class DOFSynchronizationJobTest {
     server.start();
     try {
       JobDescriptor result = new JobDescriptor();
-      new DOFSynchronizationJob(settings) {
+      new DOFSynchronizationJob(settings, vpxConfigFolders) {
         @Override
         protected int download(String downloadUrl, File targetFile) throws Exception {
           return super.download("http://127.0.0.1:" + server.getAddress().getPort() + "/api.php?apikey=" + API_KEY, targetFile);

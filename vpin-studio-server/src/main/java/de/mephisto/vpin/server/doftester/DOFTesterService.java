@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.doftester.ToySummary;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.ReturnMessage;
 import de.mephisto.vpin.server.dof.DOFService;
+import de.mephisto.vpin.server.dof.VpxDofTarget;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
 import de.mephisto.vpin.server.games.Game;
@@ -63,8 +64,11 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
 
   private final ScheduledExecutorService idleExecutor = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("dof-test-idle").factory());
 
-  private DOFTesterIniParser cachedParser;
-  private String cachedParserKey;
+  /** per config folder, the DirectOutput Framework and the DOF plugins of VPX each have their own */
+  private final Map<String, CachedParser> parsers = new HashMap<>();
+
+  private record CachedParser(@NonNull String key, @NonNull DOFTesterIniParser parser) {
+  }
 
   private final Object sessionLock = new Object();
   private volatile DOFTestSession activeSession;
@@ -79,7 +83,15 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
       return result;
     }
 
-    DOFTesterIniParser parser = getParser();
+    DOFEngine engine = getEngine(game, null);
+    if (engine.isLibDof()) {
+      result.setLibDofEmulator(engine.vpx().emulator().getName());
+    }
+    result.setError(getSetupError(engine));
+    if (result.getError() != null) {
+      return result;
+    }
+    DOFTesterIniParser parser = getParser(engine);
     if (parser != null) {
       result.setToys(parser.getToys(getDofRomName(game, parser)).stream()
           .map(toy -> new DOFToy(toy.name(), toy.trigger().toString(), toy.alsoTriggered()))
@@ -97,8 +109,10 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
   @NonNull
   public ToySummaries getGamesDofStatus() {
     Map<Integer, ToySummary> result = new LinkedHashMap<>();
-    DOFTesterIniParser parser = getParser();
+    Map<Integer, VpxDofTarget> vpxTargets = getVpxTargets();
     for (Game game : gameService.getGames()) {
+      DOFEngine engine = getEngine(game, vpxTargets);
+      DOFTesterIniParser parser = getParser(engine);
       ToySummary summary = new ToySummary();
       summary.setDofMapped(parser != null && parser.isMapped(getDofRomName(game, parser)));
       result.put(game.getId(), summary);
@@ -109,11 +123,90 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
     return toySummaries;
   }
 
+  //------------------------------------------- engines ---------------------------------------------------------------
+
+  @NonNull
+  private Map<Integer, VpxDofTarget> getVpxTargets() {
+    Map<Integer, VpxDofTarget> result = new HashMap<>();
+    for (VpxDofTarget target : dofService.getVpxDofTargets()) {
+      result.put(target.emulator().getId(), target);
+    }
+    return result;
+  }
+
+  /**
+   * The DOF the table is played with: the DOF plugin of VPX if its emulator has it enabled, the default otherwise.
+   *
+   * @param vpxTargets the DOF plugins of the emulators by emulator id, null to look them up
+   */
+  @NonNull
+  DOFEngine getEngine(@NonNull Game game, @Nullable Map<Integer, VpxDofTarget> vpxTargets) {
+    VpxDofTarget target = null;
+    if (vpxTargets != null) {
+      target = vpxTargets.get(game.getEmulatorId());
+    }
+    else if (game.getEmulator() != null) {
+      target = dofService.getVpxDofTarget(game.getEmulator());
+    }
+    return target != null ? libDofEngine(target) : getDefaultEngine();
+  }
+
+  /**
+   * The DOF for everything that does not belong to a table (custom events, the ROM list): the DirectOutput Framework
+   * if it is installed, otherwise the first DOF plugin of VPX that can be used.
+   */
+  @NonNull
+  DOFEngine getDefaultEngine() {
+    DOFEngine directOutput = directOutputEngine();
+    if (getSetupError(directOutput) == null) {
+      return directOutput;
+    }
+    for (VpxDofTarget target : dofService.getVpxDofTargets()) {
+      DOFEngine libDof = libDofEngine(target);
+      if (getSetupError(libDof) == null) {
+        return libDof;
+      }
+    }
+    return directOutput;
+  }
+
+  @NonNull
+  private DOFEngine directOutputEngine() {
+    File installationFolder = dofService.getInstallationFolder();
+    File binariesFolder = dofService.getBinariesFolder();
+    return new DOFEngine(installationFolder != null ? getConfigFolder(installationFolder) : null,
+        binariesFolder != null ? new File(binariesFolder, DOFService.COM_OBJECT_DLL) : null, null);
+  }
+
+  @NonNull
+  private static DOFEngine libDofEngine(@NonNull VpxDofTarget target) {
+    return new DOFEngine(target.configFolder(), target.libDofDll(), target);
+  }
+
   /**
    * Returns the reason why no toy of any table can be tested or null if DOF is set up.
    */
   @Nullable
   String getSetupError() {
+    return getSetupError(getDefaultEngine());
+  }
+
+  /**
+   * Returns the reason why the engine can't be used or null if it is set up.
+   */
+  @Nullable
+  String getSetupError(@NonNull DOFEngine engine) {
+    if (engine.isLibDof()) {
+      if (!OSUtil.isWindows() || engine.dllFile() == null || !engine.dllFile().isFile()) {
+        return ServerMessages.msg("dof.tester.error.libdof_missing", engine.vpx().emulator().getName(),
+            engine.dllFile() != null ? engine.dllFile().getAbsolutePath() : "-");
+      }
+      if (findIniFiles(engine.configFolder()).isEmpty()) {
+        return ServerMessages.msg("dof.tester.error.no_config", engine.configFolder().getAbsolutePath());
+      }
+      return null;
+    }
+
     File installationFolder = dofService.getInstallationFolder();
     if (installationFolder == null) {
       return ServerMessages.msg("dof.tester.error.not_configured");
@@ -121,7 +214,7 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
     if (dofService.getBinariesFolder() == null || !OSUtil.isWindows()) {
       return ServerMessages.msg("dof.tester.error.not_installed");
     }
-    if (findIniFiles().isEmpty()) {
+    if (engine.configFolder() == null || findIniFiles(engine.configFolder()).isEmpty()) {
       return ServerMessages.msg("dof.tester.error.no_config", getConfigFolder(installationFolder).getAbsolutePath());
     }
     return null;
@@ -182,17 +275,21 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
 
   @NonNull
   public ReturnMessage testToy(int gameId, @Nullable String toyName, int durationMs) {
-    String setupError = getSetupError();
-    if (setupError != null) {
-      return ReturnMessage.error(setupError);
-    }
     if (gameStatusService.isActive()) {
       return error("dof.tester.error.game_running");
     }
-
     Game game = gameService.getGame(gameId);
-    DOFTesterIniParser parser = getParser();
-    if (game == null || parser == null) {
+    if (game == null) {
+      return error("dof.tester.error.not_mapped");
+    }
+    DOFEngine engine = getEngine(game, null);
+    String setupError = getSetupError(engine);
+    if (setupError != null) {
+      return ReturnMessage.error(setupError);
+    }
+
+    DOFTesterIniParser parser = getParser(engine);
+    if (parser == null) {
       return error("dof.tester.error.not_mapped");
     }
     String romName = getDofRomName(game, parser);
@@ -201,7 +298,7 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
       return error("dof.tester.error.not_mapped");
     }
 
-    return fire(romName, toy.trigger(), durationMs, "toy '" + toy.name() + "'");
+    return fire(engine, romName, toy.trigger(), durationMs, "toy '" + toy.name() + "'");
   }
 
   /**
@@ -211,7 +308,8 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
    */
   @NonNull
   public ReturnMessage fireCustomEvent(@NonNull DOFCustomEvent event, @Nullable Game game) {
-    String setupError = getSetupError();
+    DOFEngine engine = game != null ? getEngine(game, null) : getDefaultEngine();
+    String setupError = getSetupError(engine);
     if (setupError != null) {
       return ReturnMessage.error(setupError);
     }
@@ -221,13 +319,13 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
     }
     String romName = StringUtils.trimToNull(event.getRomName());
     if (romName == null && game != null) {
-      DOFTesterIniParser parser = getParser();
+      DOFTesterIniParser parser = getParser(engine);
       romName = parser != null ? StringUtils.trimToNull(getDofRomName(game, parser)) : null;
     }
     if (romName == null) {
       return error("dof.tester.error.no_rom");
     }
-    return fire(romName, trigger, event.getDurationMs(), "custom event '" + event.getName() + "'");
+    return fire(engine, romName, trigger, event.getDurationMs(), "custom event '" + event.getName() + "'");
   }
 
   /**
@@ -243,12 +341,16 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
   }
 
   @NonNull
-  private ReturnMessage fire(@NonNull String romName, @NonNull DOFTrigger trigger, int durationMs, @NonNull String label) {
+  private ReturnMessage fire(@NonNull DOFEngine engine, @NonNull String romName, @NonNull DOFTrigger trigger, int durationMs, @NonNull String label) {
     int duration = Math.clamp(durationMs, DOFTesterSettings.MIN_DURATION, DOFTesterSettings.MAX_DURATION);
+    // the DOF class of libdof only takes the type letter and number of an element
+    if (engine.isLibDof() && trigger.elements().keySet().stream().anyMatch(element -> element.startsWith("$"))) {
+      return error("dof.tester.error.named_element_unsupported", trigger.toString());
+    }
     synchronized (sessionLock) {
       try {
-        LOG.info("DOF test: firing {} for {} of ROM '{}' ({}ms)", trigger, label, romName, duration);
-        getOrCreateSession(new File(dofService.getBinariesFolder(), DOFService.COM_OBJECT_DLL), romName).fire(trigger, duration);
+        LOG.info("DOF test: firing {} for {} of ROM '{}' with {} ({}ms)", trigger, label, romName, engine, duration);
+        getOrCreateSession(engine, romName).fire(trigger, duration);
         startIdleTimeout();
         return ReturnMessage.OK();
       }
@@ -265,7 +367,7 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
    */
   @NonNull
   public List<String> getRomNames() {
-    DOFTesterIniParser parser = getParser();
+    DOFTesterIniParser parser = getParser(getDefaultEngine());
     return parser != null ? parser.getRomNames() : Collections.emptyList();
   }
 
@@ -274,7 +376,7 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
    */
   @NonNull
   public List<DOFToy> getRomToys(@NonNull String romName) {
-    DOFTesterIniParser parser = getParser();
+    DOFTesterIniParser parser = getParser(getDefaultEngine());
     if (parser == null) {
       return Collections.emptyList();
     }
@@ -301,18 +403,29 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
    * The session is kept between the tests, so that the "turn off every output" of DOF's Finish() isn't triggered per click.
    */
   @NonNull
-  private DOFTestSession getOrCreateSession(@NonNull File dllFile, @NonNull String romName) throws IOException {
-    String key = dllFile.getAbsolutePath() + "|" + romName + "|" + getKey(findIniFiles());
+  private DOFTestSession getOrCreateSession(@NonNull DOFEngine engine, @NonNull String romName) throws IOException {
+    File dllFile = Objects.requireNonNull(engine.dllFile());
+    File configFolder = Objects.requireNonNull(engine.configFolder());
+    String key = engine.key() + "|" + romName + "|" + getKey(findIniFiles(configFolder));
     if (activeSession != null && activeSession.isAlive() && key.equals(activeSessionKey)) {
       return activeSession;
     }
     closeSession();
 
     String windir = StringUtils.defaultIfEmpty(System.getenv("WINDIR"), "C:\\Windows");
-    String powershell = windir + (isDll64Bit(dllFile) ? "\\System32" : "\\SysWOW64") + "\\WindowsPowerShell\\v1.0\\powershell.exe";
-    activeSession = DOFTestSession.start(powershell, dllFile, romName);
+    boolean is64Bit = isDll64Bit(dllFile);
+    String powershell = windir + (is64Bit ? "\\System32" : "\\SysWOW64") + "\\WindowsPowerShell\\v1.0\\powershell.exe";
+    if (engine.isLibDof()) {
+      if (!is64Bit) {
+        throw new IOException("only the 64-bit libdof is supported: " + dllFile.getAbsolutePath());
+      }
+      activeSession = DOFTestSession.startLibDof(powershell, dllFile, engine.vpx().basePath(), romName);
+    }
+    else {
+      activeSession = DOFTestSession.start(powershell, dllFile, romName);
+    }
     activeSessionKey = key;
-    LOG.info("Started DOF test session for ROM '{}' with {}", romName, dllFile.getAbsolutePath());
+    LOG.info("Started DOF test session for ROM '{}' with {} ({})", romName, engine, dllFile.getAbsolutePath());
     return activeSession;
   }
 
@@ -370,34 +483,30 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
    * The config is parsed again when the files have changed, e.g. after a DOF synchronization.
    */
   @Nullable
-  private synchronized DOFTesterIniParser getParser() {
-    List<File> iniFiles = findIniFiles();
+  private synchronized DOFTesterIniParser getParser(@NonNull DOFEngine engine) {
+    File configFolder = engine.configFolder();
+    List<File> iniFiles = configFolder != null ? findIniFiles(configFolder) : Collections.emptyList();
     if (iniFiles.isEmpty()) {
-      LOG.warn("No DOF config files found");
+      LOG.debug("No DOF config files found for {}", engine);
       return null;
     }
     String key = getKey(iniFiles);
-    if (!key.equals(cachedParserKey)) {
+    CachedParser cached = parsers.get(configFolder.getAbsolutePath());
+    if (cached == null || !key.equals(cached.key())) {
       try {
-        cachedParser = new DOFTesterIniParser(iniFiles);
-        cachedParserKey = key;
+        cached = new CachedParser(key, new DOFTesterIniParser(iniFiles));
+        parsers.put(configFolder.getAbsolutePath(), cached);
       }
       catch (IOException e) {
-        LOG.error("Failed to parse the DOF config files: {}", e.getMessage(), e);
+        LOG.error("Failed to parse the DOF config files of {}: {}", engine, e.getMessage(), e);
         return null;
       }
     }
-    return cachedParser;
+    return cached.parser();
   }
 
   private static String getKey(@NonNull List<File> files) {
     return files.stream().map(f -> f.getAbsolutePath() + ":" + f.lastModified() + ":" + f.length()).toList().toString();
-  }
-
-  @NonNull
-  private List<File> findIniFiles() {
-    File installationFolder = dofService.getInstallationFolder();
-    return installationFolder == null ? Collections.emptyList() : findIniFiles(getConfigFolder(installationFolder));
   }
 
   @NonNull

@@ -40,6 +40,15 @@ public class DOFServiceClient extends VPinStudioClientService {
     return getRestClient().get(API + "dof/sync/" + wait, JobDescriptor.class);
   }
 
+  /**
+   * The "directoutputconfig" folders of the VPX emulators with the DOF plugin (VPX 10.9, libdof) enabled and whether
+   * the B2S server drives DOF too.
+   */
+  public DOFVpxStatus getVpxStatus() {
+    DOFVpxStatus status = getRestClient().get(API + "dof/vpx", DOFVpxStatus.class);
+    return status != null ? status : new DOFVpxStatus();
+  }
+
   public ComponentSummary getDOFSummary() {
     return getRestClient().get(API + "dof/summary", ComponentSummary.class);
   }

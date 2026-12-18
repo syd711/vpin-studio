@@ -17,7 +17,9 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -35,12 +37,21 @@ public class DOFSynchronizationJob implements Job {
   @NonNull
   private final DOFSettings settings;
 
+  /** the "directoutputconfig" folders of the VPX 10.9 emulators (libdof), see {@link DOFService#getVpxConfigFolders()} */
+  @NonNull
+  private final List<File> vpxConfigFolders;
+
   // Resolved eagerly in the constructor, which usually runs on the HTTP request thread.
   // execute() runs later on the async job-worker thread, where RequestContextHolder is empty.
   private final Locale locale;
 
   public DOFSynchronizationJob(@NonNull DOFSettings dofSettings) {
+    this(dofSettings, List.of());
+  }
+
+  public DOFSynchronizationJob(@NonNull DOFSettings dofSettings, @NonNull List<File> vpxConfigFolders) {
     this.settings = dofSettings;
+    this.vpxConfigFolders = List.copyOf(vpxConfigFolders);
     this.locale = resolveLocale();
   }
 
@@ -51,7 +62,8 @@ public class DOFSynchronizationJob implements Job {
       try {
         String installationPath = settings.getInstallationPath();
         File targetFolder = StringUtils.isEmpty(installationPath) ? null : new File(installationPath, "Config");
-        if (targetFolder == null || !targetFolder.exists()) {
+        boolean installationValid = targetFolder != null && targetFolder.exists();
+        if (!installationValid && vpxConfigFolders.isEmpty()) {
           result.setError(ServerMessages.get("dof.sync.error.invalid_folder", locale, targetFolder == null ? "-" : targetFolder.getAbsolutePath()));
           return;
         }
@@ -77,9 +89,6 @@ public class DOFSynchronizationJob implements Job {
           return;
         }
 
-        LOG.info("Extracting DOF config folder {}", targetFolder.getAbsolutePath());
-        result.setStatus(ServerMessages.get("dof.sync.status", locale, installationPath));
-
         // the existing config is only replaced once the archive has been extracted completely
         File extracted = new File(tempFolder, "config");
         if (!RarUtil.unrar(zipFile, extracted) || !containsConfig(extracted)) {
@@ -87,7 +96,28 @@ public class DOFSynchronizationJob implements Job {
           result.setError(ServerMessages.get("dof.sync.error.extract_failed", locale));
           return;
         }
-        FileUtils.copyDirectory(extracted, targetFolder, null, false);
+        if (installationValid) {
+          LOG.info("Extracting DOF config folder {}", targetFolder.getAbsolutePath());
+          result.setStatus(ServerMessages.get("dof.sync.status", locale, installationPath));
+          FileUtils.copyDirectory(extracted, targetFolder, null, false);
+        }
+
+        // VPX 10.9 (libdof) reads its own copy, a failure there keeps the config of the DOF installation
+        List<String> failed = new ArrayList<>();
+        for (File vpxConfigFolder : vpxConfigFolders) {
+          try {
+            LOG.info("Copying DOF config to VPX folder {}", vpxConfigFolder.getAbsolutePath());
+            result.setStatus(ServerMessages.get("dof.sync.status", locale, vpxConfigFolder.getAbsolutePath()));
+            FileUtils.copyDirectory(extracted, vpxConfigFolder, null, false);
+          }
+          catch (Exception e) {
+            LOG.error("Failed to copy the DOF config to {}: {}", vpxConfigFolder.getAbsolutePath(), e.getMessage(), e);
+            failed.add(vpxConfigFolder.getAbsolutePath());
+          }
+        }
+        if (!failed.isEmpty()) {
+          result.setError(ServerMessages.get("dof.sync.error.vpx_copy_failed", locale, String.join(", ", failed)));
+        }
         result.setProgress(1);
       }
       catch (Exception e) {

@@ -78,6 +78,28 @@
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                      </padding>
                   </VBox>
+                  <VBox fx:id="vpxFoldersCard" managed="false" spacing="6.0" styleClass="sm-tile" visible="false">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.dof.vpx_folders" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.dof.vpx_folders_description" wrapText="true" />
+                        <Label fx:id="b2sDofWarning" managed="false" styleClass="sm-text, sm-version-warn" visible="false" wrapText="true">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="c-icon-warn" />
+                           </graphic>
+                           <VBox.margin>
+                              <Insets top="8.0" />
+                           </VBox.margin>
+                        </Label>
+                        <VBox fx:id="vpxFoldersBox" spacing="10.0">
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </VBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
                   <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
                         <Label styleClass="preference-subtitle" text="%pref.dof.account_settings" wrapText="true" />

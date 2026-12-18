@@ -49,6 +49,22 @@ knocker for a new highscore.
   after it has been exited.
 - Events can be added, duplicated, switched off and fired right away to test them.
 
+### DOF for VPX 10.9
+
+VPX 10.9 drives DOF with its own plugin (libdof). It reads the DOF config from the `directoutputconfig` folder next to its
+`VPinballX.ini` (or in `[Plugin.DOF] DOFPath`), not from the `Config` folder of the DOF installation.
+
+- **DOF Config Synchronization**: The synchronization with the DOF Config Tool also copies the config into the
+  `directoutputconfig` folder of every VPX emulator with the DOF plugin enabled. Cabinets without a DOF installation
+  can be synchronized too. The automatic synchronization also runs when one of these folders has no config yet or
+  differs from the DOF installation.
+- **DOF Preferences**: The new **VPX 10.9 Config Folders** section lists these folders and shows whether their config
+  is up to date, missing or outdated. It warns when DirectOutput is also installed as B2S plugin while the B2S plugins
+  are activated: tables that start the B2S server then drive the output controllers twice.
+- **DOF Tester**: Tables of a VPX emulator with the DOF plugin enabled are tested with libdof and the config of that
+  emulator, like VPX plays them. The tester shows which DOF a table is tested with. Named table elements like `$Name`
+  can't be tested with libdof.
+
 ### Media
 
   <img src="https://github.com/syd711/vpin-studio/blob/main/documentation/preferences/vpinplay.png?raw=true" width="600" />

@@ -4,6 +4,8 @@ import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.dof.DOFSettings;
+import de.mephisto.vpin.restclient.dof.DOFVpxConfigFolder;
+import de.mephisto.vpin.restclient.dof.DOFVpxStatus;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
 import de.mephisto.vpin.ui.PreferencesController;
@@ -11,11 +13,18 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.FolderChooserDialog;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
+import javafx.application.Platform;
 import javafx.event.ActionEvent;
+import javafx.geometry.Pos;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,6 +61,15 @@ public class DOFPreferencesController implements Initializable {
   @FXML
   private CheckBox syncCheckbox;
 
+  @FXML
+  private VBox vpxFoldersCard;
+
+  @FXML
+  private VBox vpxFoldersBox;
+
+  @FXML
+  private Label b2sDofWarning;
+
   private DOFSettings settings;
 
   @FXML
@@ -86,6 +104,7 @@ public class DOFPreferencesController implements Initializable {
             PreferencesController.markDirty(PreferenceType.dofSettings);
             WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.dof_configuration_download_finished_successfully"), null);
           }
+          refresh();
         }
       }
     }
@@ -94,12 +113,99 @@ public class DOFPreferencesController implements Initializable {
     }
   }
 
+  /**
+   * Called from the debouncer thread too: the server is read here, the controls are updated on the FX thread.
+   */
   private void refresh() {
-    settings = client.getDofService().getSettings();
-    downloadBtn.setDisable(StringUtils.isEmpty(apiKeyText.getText()) || StringUtils.isEmpty(settings.getInstallationPath()) || !settings.isValidDOFFolder());
-    dofFolderErrorLabel.setVisible(!settings.isValidDOFFolder());
+    DOFSettings loaded = client.getDofService().getSettings();
+    DOFVpxStatus vpxStatus = loadVpxStatus();
+    List<DOFVpxConfigFolder> vpxFolders = vpxStatus.getFolders();
+    Runnable update = () -> {
+      settings = loaded;
+      boolean installationValid = !StringUtils.isEmpty(settings.getInstallationPath()) && settings.isValidDOFFolder();
+      // VPX 10.9 reads its own config copy, so a cabinet without a DOF installation can be synchronized too
+      downloadBtn.setDisable(StringUtils.isEmpty(apiKeyText.getText()) || (!installationValid && vpxFolders.isEmpty()));
+      dofFolderErrorLabel.setVisible(!settings.isValidDOFFolder());
+      showVpxFolders(vpxFolders);
+      showB2SDofWarning(vpxStatus.getB2sDofPlugin());
+    };
+    if (Platform.isFxApplicationThread()) {
+      update.run();
+    }
+    else {
+      Platform.runLater(update);
+    }
 
     client.getPreferenceService().notifyPreferenceChange(PreferenceNames.DOF_SETTINGS, null);
+  }
+
+  private static DOFVpxStatus loadVpxStatus() {
+    try {
+      return client.getDofService().getVpxStatus();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to load the VPX DOF config folders: {}", e.getMessage(), e);
+      return new DOFVpxStatus();
+    }
+  }
+
+  /**
+   * VPX drives DOF with its plugin and the B2S server with its DirectOutput plugin: both open the same controllers.
+   */
+  private void showB2SDofWarning(@Nullable String b2sDofPlugin) {
+    boolean show = b2sDofPlugin != null;
+    if (show) {
+      b2sDofWarning.setText(Messages.get("pref.dof.vpx_b2s_dof_warning", b2sDofPlugin));
+    }
+    b2sDofWarning.setVisible(show);
+    b2sDofWarning.setManaged(show);
+  }
+
+  /**
+   * One row per VPX emulator with the DOF plugin enabled, the card is hidden without one.
+   */
+  private void showVpxFolders(List<DOFVpxConfigFolder> folders) {
+    vpxFoldersBox.getChildren().clear();
+    for (DOFVpxConfigFolder folder : folders) {
+      Label name = new Label(folder.getEmulatorName());
+      name.getStyleClass().add("sm-text-bold");
+
+      Label path = new Label(folder.getFolder());
+      path.getStyleClass().addAll("sm-small", "sm-mono");
+      path.setTextOverrun(OverrunStyle.LEADING_ELLIPSIS);
+      path.setTooltip(new Tooltip(folder.getFolder()));
+
+      Label source = new Label(Messages.get(folder.isDofPathSet() ? "pref.dof.vpx_set_by_dofpath" : "pref.dof.vpx_set_by_settings_folder"));
+      source.getStyleClass().add("sm-small");
+
+      VBox text = new VBox(2, name, path, source);
+      HBox.setHgrow(text, Priority.ALWAYS);
+      text.setMinWidth(0);
+
+      DOFVpxConfigFolder.Status status = folder.getStatus() != null ? folder.getStatus() : DOFVpxConfigFolder.Status.MISSING;
+      String statusKey = status.name().toLowerCase();
+      Label pill = new Label(Messages.get("pref.dof.vpx_status." + statusKey));
+      pill.getStyleClass().addAll("sm-pill", switch (status) {
+        case OK -> "sm-pill-ok";
+        case BASE_FOLDER_MISSING -> "sm-pill-error";
+        default -> "sm-pill-warn";
+      });
+      pill.setMinWidth(Region.USE_PREF_SIZE);
+
+      HBox header = new HBox(12, text, pill);
+      header.setAlignment(Pos.TOP_LEFT);
+
+      VBox row = new VBox(4, header);
+      if (status != DOFVpxConfigFolder.Status.OK) {
+        Label hint = new Label(Messages.get("pref.dof.vpx_hint." + statusKey));
+        hint.getStyleClass().addAll("sm-text", "sm-version-warn");
+        hint.setWrapText(true);
+        row.getChildren().add(hint);
+      }
+      vpxFoldersBox.getChildren().add(row);
+    }
+    vpxFoldersCard.setVisible(!folders.isEmpty());
+    vpxFoldersCard.setManaged(!folders.isEmpty());
   }
 
   @Override

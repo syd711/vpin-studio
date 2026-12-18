@@ -4,11 +4,22 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.components.ComponentSummary;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.dof.DOFSettings;
+import de.mephisto.vpin.restclient.dof.DOFVpxConfigFolder;
+import de.mephisto.vpin.restclient.dof.DOFVpxConfigFolder.Status;
+import de.mephisto.vpin.restclient.dof.DOFVpxStatus;
+import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
+import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.restclient.util.DateUtil;
+import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.vpx.VpxPluginFolders;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -20,7 +31,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
+import java.io.IOException;
 import java.time.*;
+import java.util.*;
 import java.util.stream.Stream;
 
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
@@ -36,11 +49,26 @@ public class DOFService implements InitializingBean {
 
   public static final String COM_OBJECT_DLL = "DirectOutputComObject.dll";
 
+  /**
+   * The folder libdof (the DOF plugin of VPX 10.9) reads the config from, inside [Plugin.DOF] DOFPath or the folder
+   * of the VPinballX.ini.
+   */
+  public static final String VPX_CONFIG_FOLDER = "directoutputconfig";
+
   @Autowired
   private PreferencesService preferencesService;
 
   @Autowired
   private JobService jobService;
+
+  @Autowired
+  private EmulatorService emulatorService;
+
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
+
+  @Autowired
+  private BackglassService backglassService;
 
   public DOFSettings saveSettings(DOFSettings settings) {
     try {
@@ -66,7 +94,7 @@ public class DOFService implements InitializingBean {
   }
 
   public JobDescriptor asyncSync() {
-    DOFSynchronizationJob job = new DOFSynchronizationJob(getSettings());
+    DOFSynchronizationJob job = new DOFSynchronizationJob(getSettings(), getVpxSyncTargets());
     JobDescriptor jobDescriptor = new JobDescriptor(JobType.DOF_SYNC);
     jobDescriptor.setTitle(ServerMessages.get("dof.sync.title", resolveLocale()));
     jobDescriptor.setJob(job);
@@ -78,7 +106,7 @@ public class DOFService implements InitializingBean {
 
   public JobDescriptor sync(boolean wait) {
     if (wait) {
-      DOFSynchronizationJob job = new DOFSynchronizationJob(getSettings());
+      DOFSynchronizationJob job = new DOFSynchronizationJob(getSettings(), getVpxSyncTargets());
       JobDescriptor result = new JobDescriptor();
       result.setTitle(ServerMessages.get("dof.sync.title", resolveLocale()));
       result.setJob(job);
@@ -144,6 +172,198 @@ public class DOFService implements InitializingBean {
     return new File(folder, COM_OBJECT_DLL).exists();
   }
 
+  //------------------------------------------- VPX 10.9 (libdof) ---------------------------------------------------
+
+  /**
+   * The VPX emulators with the DOF plugin enabled (VPX 10.8.1+ plugins, DOF needs {@code [Plugin.DOF] Enable = 1}).
+   * Only reads the VPinballX.ini files, nothing is compared.
+   */
+  @NonNull
+  public List<VpxDofTarget> getVpxDofTargets() {
+    List<VpxDofTarget> result = new ArrayList<>();
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      try {
+        VpxDofTarget target = getVpxDofTarget(emulator);
+        if (target != null) {
+          result.add(target);
+        }
+      }
+      catch (Exception e) {
+        LOG.error("Failed to resolve the DOF config folder of \"{}\": {}", emulator.getName(), e.getMessage(), e);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * @return the libdof setup of the emulator, null if VPX does not use its DOF plugin
+   */
+  @Nullable
+  public VpxDofTarget getVpxDofTarget(@NonNull GameEmulator emulator) {
+    String version = emulator.getEmulatorVersion();
+    if (!emulator.isVpxEmulator() || !EmulatorVersion.isVpxPerTableFileLayoutSupported(version)) {
+      return null;
+    }
+    Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
+    if (!VpxPluginFolders.isPluginEnabled(values, "DOF", version)) {
+      return null;
+    }
+    File baseFolder = VpxPluginFolders.folderValue(values, "plugin.DOF", "DOFPath", emulator.getInstallationFolder());
+    boolean dofPathSet = baseFolder != null;
+    if (baseFolder == null) {
+      File ini = vpxSettingsService.findIniFile(emulator);
+      baseFolder = ini != null ? ini.getAbsoluteFile().getParentFile() : null;
+    }
+    return baseFolder != null ? new VpxDofTarget(emulator, new File(baseFolder, VPX_CONFIG_FOLDER), dofPathSet) : null;
+  }
+
+  /**
+   * The "directoutputconfig" folders of the VPX emulators with the DOF plugin enabled and whether the B2S server
+   * drives DOF too. Emulators that share a folder are listed each.
+   */
+  @NonNull
+  public DOFVpxStatus getVpxStatus() {
+    DOFVpxStatus status = new DOFVpxStatus();
+    status.setFolders(getVpxConfigFolders());
+    if (!status.getFolders().isEmpty()) {
+      status.setB2sDofPlugin(getActiveB2SDofPlugin());
+    }
+    return status;
+  }
+
+  @NonNull
+  public List<DOFVpxConfigFolder> getVpxConfigFolders() {
+    List<DOFVpxConfigFolder> result = new ArrayList<>();
+    File legacyConfigFolder = getLegacyConfigFolder();
+    for (VpxDofTarget target : getVpxDofTargets()) {
+      DOFVpxConfigFolder folder = new DOFVpxConfigFolder();
+      folder.setEmulatorId(target.emulator().getId());
+      folder.setEmulatorName(target.emulator().getName());
+      folder.setDofPathSet(target.dofPathSet());
+      folder.setFolder(target.configFolder().getAbsolutePath());
+      folder.setStatus(getVpxConfigStatus(target.configFolder(), legacyConfigFolder));
+      result.add(folder);
+    }
+    return result;
+  }
+
+  /**
+   * B2S loads its plugins, DOF among them, if "ArePluginsOn" is set. A table that starts the B2S server then drives
+   * the output controllers through DOF and through the DOF plugin of VPX at the same time.
+   *
+   * @return the DirectOutput plugin of the B2S server if the B2S plugins are switched on, null otherwise
+   */
+  @Nullable
+  private String getActiveB2SDofPlugin() {
+    try {
+      DirectB2ServerSettings b2sSettings = backglassService.getServerSettings();
+      if (b2sSettings == null || !b2sSettings.isPluginsOn()) {
+        return null;
+      }
+      File b2sFolder = backglassService.getBackglassServerFolder();
+      File plugin = b2sFolder != null ? findB2SDofPlugin(b2sFolder) : null;
+      return plugin != null ? plugin.getAbsolutePath() : null;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to check the B2S plugins: {}", e.getMessage(), e);
+      return null;
+    }
+  }
+
+  /**
+   * The DOF installer links DirectOutput into the "Plugins" (32-bit) or "Plugins64" folder of the B2S server, as
+   * folder or as shortcut.
+   */
+  @Nullable
+  static File findB2SDofPlugin(@NonNull File b2sFolder) {
+    for (String pluginsFolder : List.of("Plugins64", "Plugins")) {
+      File[] entries = new File(b2sFolder, pluginsFolder).listFiles();
+      if (entries == null) {
+        continue;
+      }
+      Arrays.sort(entries);
+      for (File entry : entries) {
+        if (entry.getName().toLowerCase().contains("directoutput")
+            || (entry.isDirectory() && (new File(entry, "DirectOutput.dll").isFile() || new File(entry, COM_OBJECT_DLL).isFile()))) {
+          return entry;
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The folders the synchronization writes to: one per folder, only if the folder or the one it is in exists.
+   */
+  @NonNull
+  List<File> getVpxSyncTargets() {
+    Set<File> targets = new LinkedHashSet<>();
+    for (VpxDofTarget target : getVpxDofTargets()) {
+      if (getVpxConfigStatus(target.configFolder(), null) != Status.BASE_FOLDER_MISSING) {
+        targets.add(target.configFolder().getAbsoluteFile());
+      }
+    }
+    return new ArrayList<>(targets);
+  }
+
+  private static boolean isSyncTarget(@NonNull DOFVpxConfigFolder folder) {
+    return folder.getStatus() != Status.BASE_FOLDER_MISSING;
+  }
+
+  /**
+   * @return the "Config" folder of the DOF installation, null if not set or missing
+   */
+  @Nullable
+  private File getLegacyConfigFolder() {
+    File installationFolder = getInstallationFolder();
+    if (installationFolder == null) {
+      return null;
+    }
+    File config = new File(installationFolder, "Config");
+    return config.isDirectory() ? config : null;
+  }
+
+  /**
+   * @param legacyConfigFolder the "Config" folder of the DOF installation to compare with, null if there is none
+   */
+  @NonNull
+  static Status getVpxConfigStatus(@NonNull File configFolder, @Nullable File legacyConfigFolder) {
+    if (!configFolder.isDirectory() && !configFolder.getAbsoluteFile().getParentFile().isDirectory()) {
+      return Status.BASE_FOLDER_MISSING;
+    }
+    List<File> configFiles = findConfigFiles(configFolder);
+    if (configFiles.isEmpty()) {
+      return Status.MISSING;
+    }
+    if (legacyConfigFolder != null) {
+      for (File legacyFile : findConfigFiles(legacyConfigFolder)) {
+        File copy = new File(configFolder, legacyFile.getName());
+        try {
+          if (!copy.isFile() || !FileUtils.contentEquals(legacyFile, copy)) {
+            return Status.OUTDATED;
+          }
+        }
+        catch (IOException e) {
+          LOG.warn("Failed to compare {} with {}: {}", legacyFile.getAbsolutePath(), copy.getAbsolutePath(), e.getMessage());
+          return Status.OUTDATED;
+        }
+      }
+    }
+    return Status.OK;
+  }
+
+  /**
+   * The table config files, matched like libdof does (GlobalConfig::GetIniFilesDictionary).
+   */
+  @NonNull
+  static List<File> findConfigFiles(@NonNull File folder) {
+    File[] files = folder.listFiles((dir, name) -> {
+      String lower = name.toLowerCase();
+      return (lower.startsWith("directoutputconfig") || lower.startsWith("ledcontrol")) && lower.endsWith(".ini");
+    });
+    return files != null ? Arrays.asList(files) : List.of();
+  }
+
   public ComponentSummary getComponentSummary() {
     ComponentSummary summary = new ComponentSummary();
     summary.setType(ComponentType.dof);
@@ -178,11 +398,19 @@ public class DOFService implements InitializingBean {
         String key = settings.getApiKey();
         if (interval > 0 && !StringUtils.isEmpty(key)) {
           boolean doSync = false;
+          List<DOFVpxConfigFolder> vpxFolders = getVpxConfigFolders();
           if (isValidInstallation(settings)) {
             doSync = isSyncDue(new File(settings.getInstallationPath(), "Config/tablemappings.xml"), interval, Instant.now());
           }
-          else {
+          else if (vpxFolders.isEmpty()) {
             LOG.info("Skipped DOF sync, because the config is not valid or set.");
+          }
+          for (DOFVpxConfigFolder vpxFolder : vpxFolders) {
+            File mappings = new File(vpxFolder.getFolder(), "tablemappings.xml");
+            if (isSyncTarget(vpxFolder) && (isSyncDue(mappings, interval, Instant.now()) || vpxFolder.getStatus() != Status.OK)) {
+              LOG.info("DOF config of VPX emulator \"{}\" is due: {}", vpxFolder.getEmulatorName(), vpxFolder.getStatus());
+              doSync = true;
+            }
           }
 
           if (doSync) {

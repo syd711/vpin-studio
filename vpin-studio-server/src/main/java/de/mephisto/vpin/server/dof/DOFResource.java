@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.dof;
 
 import de.mephisto.vpin.restclient.components.ComponentSummary;
 import de.mephisto.vpin.restclient.dof.DOFSettings;
+import de.mephisto.vpin.restclient.dof.DOFVpxStatus;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,11 @@ public class DOFResource {
   @GetMapping("/valid")
   public boolean isValid() {
     return dofService.isValid();
+  }
+
+  @GetMapping("/vpx")
+  public DOFVpxStatus getVpxStatus() {
+    return dofService.getVpxStatus();
   }
 
   @GetMapping("/summary")
