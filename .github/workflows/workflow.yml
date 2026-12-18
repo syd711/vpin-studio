@@ -37,13 +37,6 @@ jobs:
           path: ./vpin-studio-popper-client
           token: ${{ secrets.ACCESS_TOKEN }}
 
-      - name: Checkout Mania Rest Client Repo
-        uses: actions/checkout@v6
-        with:
-          repository: syd711/vpin-mania-rest-client
-          path: ./vpin-mania-rest-client
-          token: ${{ secrets.ACCESS_TOKEN }}
-
       - name: Checkout java-pinmame-nvmaps Repo
         uses: actions/checkout@v6
         with:
@@ -68,7 +61,6 @@ jobs:
 
       - name: Build Java 25 sub-modules and popper client
         run: |
-          mvn -f vpin-mania-rest-client/pom.xml clean install -DskipTests
           mvn -f java-pinmame-nvmaps/pom.xml clean install -DskipTests
           mvn -f vpin-connector-assets/pom.xml clean install -DskipTests
           mvn -f vpin-studio-popper-client/pom.xml clean install -DskipTests
@@ -196,13 +188,6 @@ jobs:
           path: ./vpin-studio-popper-client
           token: ${{ secrets.ACCESS_TOKEN }}
 
-      - name: Checkout Mania Rest Client Repo
-        uses: actions/checkout@v6
-        with:
-          repository: syd711/vpin-mania-rest-client
-          path: ./vpin-mania-rest-client
-          token: ${{ secrets.ACCESS_TOKEN }}
-
       - name: Checkout java-pinmame-nvmaps Repo
         uses: actions/checkout@v6
         with:
@@ -224,7 +209,6 @@ jobs:
 
       - name: Build Java 25 sub-modules
         run: |
-          mvn -f vpin-mania-rest-client/pom.xml clean install -DskipTests
           mvn -f java-pinmame-nvmaps/pom.xml clean install -DskipTests
           mvn -f vpin-connector-assets/pom.xml clean install -DskipTests
           mvn -f vpin-studio-popper-client/pom.xml clean install -DskipTests
@@ -286,13 +270,6 @@ jobs:
           path: ./vpin-studio-popper-client
           token: ${{ secrets.ACCESS_TOKEN }}
 
-      - name: Checkout Mania Rest Client Repo
-        uses: actions/checkout@v6
-        with:
-          repository: syd711/vpin-mania-rest-client
-          path: ./vpin-mania-rest-client
-          token: ${{ secrets.ACCESS_TOKEN }}
-
       - name: Checkout java-pinmame-nvmaps Repo
         uses: actions/checkout@v6
         with:
@@ -316,7 +293,6 @@ jobs:
       - name: Build Java 25 Sub-Modules
         shell: bash
         run: |
-          mvn -f vpin-mania-rest-client/pom.xml clean install -DskipTests
           mvn -f java-pinmame-nvmaps/pom.xml clean install -DskipTests
           mvn -f vpin-connector-assets/pom.xml clean install -DskipTests
           mvn -f vpin-studio-popper-client/pom.xml clean install -DskipTests

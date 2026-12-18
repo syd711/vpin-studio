@@ -386,7 +386,7 @@ User docs: wiki page `Achievements` (clone at `C:\workspace\vpin-studio.wiki`).
 - UI `ui/achievements/` (Overview/Tables/Badges/Leaderboards tabs, Played games + migration dialogs),
   prefs `preferences/preference-achievements.fxml`; pause menu entry `commons/fx/pausemenu/AchievementsMenuItemController`
 - Mania backend: `C:\workspace-php\vpin-mania` (`AchievementService.php`, `AchievementController.php`, schema at
-  the end of `server/sql/create_schema.sql`); client `vpin-mania-rest-client` `AchievementClient` (≥ 2.1.0).
+  the end of `server/sql/create_schema.sql`); client module `vpin-connector-vpinmania` `AchievementClient`.
   The UI reads Mania leaderboards directly via `Studio.maniaClient`; all writes go through the Studio server.
 - Plugin build: `.github/workflows/build-vpx-plugins.yml` + `.github/vpx-plugins/*.py` (pre-releases
   `vpx-plugins-*`, never "latest" because the Studio updater uses releases/latest).

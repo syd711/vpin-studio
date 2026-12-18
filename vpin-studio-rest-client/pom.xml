@@ -5,7 +5,7 @@
     <parent>
         <artifactId>studio</artifactId>
         <groupId>de.mephisto.vpin</groupId>
-        <version>6.0.5</version>
+        <version>6.1.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
     <modelVersion>4.0.0</modelVersion>
@@ -69,8 +69,8 @@
         </dependency>
         <dependency>
             <groupId>de.mephisto.vpin</groupId>
-            <artifactId>vpin-mania-rest-client</artifactId>
-            <version>${vpin-mania-rest-client.version}</version>
+            <artifactId>vpin-connector-vpinmania</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>net.sf.sevenzipjbinding</groupId>

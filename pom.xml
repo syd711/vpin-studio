@@ -6,7 +6,7 @@
 
     <groupId>de.mephisto.vpin</groupId>
     <artifactId>studio</artifactId>
-    <version>6.0.5</version>
+    <version>6.1.0</version>
     <packaging>pom</packaging>
 
     <properties>
@@ -58,7 +58,6 @@
         <georegression.version>0.28.2</georegression.version>
         <vpin-studio-popper-client.version>2.0.0</vpin-studio-popper-client.version>
         <vpin-connector-assets.version>1.1.0</vpin-connector-assets.version>
-        <vpin-mania-rest-client.version>3.0.0</vpin-mania-rest-client.version>
         <poi.version>5.4.0</poi.version>
         <commons-configuration2.version>2.11.0</commons-configuration2.version>
         <commons-net.version>3.11.1</commons-net.version>
@@ -94,6 +93,7 @@
         <module>vpin-connector-github</module>
         <module>vpin-connector-iscored</module>
         <module>vpin-connector-vps</module>
+        <module>vpin-connector-vpinmania</module>
         <module>vpin-connector-wovp</module>
         <module>vpin-studio-commons</module>
         <module>vpin-studio-app</module>

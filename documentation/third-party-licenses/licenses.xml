@@ -213,7 +213,7 @@
     <dependency>
       <groupId>de.mephisto.vpin</groupId>
       <artifactId>vpin-connector-discord</artifactId>
-      <version>5.5.0</version>
+      <version>6.0.5</version>
       <licenses>
         <!-- No license information available. -->
       </licenses>
@@ -221,7 +221,7 @@
     <dependency>
       <groupId>de.mephisto.vpin</groupId>
       <artifactId>vpin-connector-github</artifactId>
-      <version>5.5.0</version>
+      <version>6.0.5</version>
       <licenses>
         <!-- No license information available. -->
       </licenses>
@@ -229,7 +229,15 @@
     <dependency>
       <groupId>de.mephisto.vpin</groupId>
       <artifactId>vpin-connector-iscored</artifactId>
-      <version>5.5.0</version>
+      <version>6.0.5</version>
+      <licenses>
+        <!-- No license information available. -->
+      </licenses>
+    </dependency>
+    <dependency>
+      <groupId>de.mephisto.vpin</groupId>
+      <artifactId>vpin-connector-vpinmania</artifactId>
+      <version>6.0.5</version>
       <licenses>
         <!-- No license information available. -->
       </licenses>
@@ -237,7 +245,7 @@
     <dependency>
       <groupId>de.mephisto.vpin</groupId>
       <artifactId>vpin-connector-vps</artifactId>
-      <version>5.5.0</version>
+      <version>6.0.5</version>
       <licenses>
         <!-- No license information available. -->
       </licenses>
@@ -245,15 +253,7 @@
     <dependency>
       <groupId>de.mephisto.vpin</groupId>
       <artifactId>vpin-connector-wovp</artifactId>
-      <version>5.5.0</version>
-      <licenses>
-        <!-- No license information available. -->
-      </licenses>
-    </dependency>
-    <dependency>
-      <groupId>de.mephisto.vpin</groupId>
-      <artifactId>vpin-mania-rest-client</artifactId>
-      <version>2.0.0</version>
+      <version>6.0.5</version>
       <licenses>
         <!-- No license information available. -->
       </licenses>
@@ -261,7 +261,7 @@
     <dependency>
       <groupId>de.mephisto.vpin</groupId>
       <artifactId>vpin-studio-commons</artifactId>
-      <version>5.5.0</version>
+      <version>6.0.5</version>
       <licenses>
         <!-- No license information available. -->
       </licenses>
@@ -277,7 +277,7 @@
     <dependency>
       <groupId>de.mephisto.vpin</groupId>
       <artifactId>vpin-studio-rest-client</artifactId>
-      <version>5.5.0</version>
+      <version>6.0.5</version>
       <licenses>
         <!-- No license information available. -->
       </licenses>
@@ -355,19 +355,6 @@
           <url>http://www.eclipse.org/org/documents/edl-v10.php</url>
           <distribution>repo</distribution>
           <file>eclipse distribution license v. 1.0 - edl-v10.html</file>
-        </license>
-      </licenses>
-    </dependency>
-    <dependency>
-      <groupId>junit</groupId>
-      <artifactId>junit</artifactId>
-      <version>4.13.2</version>
-      <licenses>
-        <license>
-          <name>Eclipse Public License 1.0</name>
-          <url>http://www.eclipse.org/legal/epl-v10.html</url>
-          <distribution>repo</distribution>
-          <file>eclipse public license 1.0 - epl-v10.html</file>
         </license>
       </licenses>
     </dependency>
