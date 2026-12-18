@@ -38,7 +38,7 @@
 The new **Custom Events** tab of the **DOF Tester** fires a DOF trigger when something happens on the cabinet, e.g. the
 knocker for a new highscore.
 
-  <img src="https://github.com/syd711/vpin-studio/blob/main/documentation/doftester/custom-events.png?raw=true" width="600" />
+  <img src="https://github.com/syd711/vpin-studio/blob/main/documentation/dof-tester/custom-events.png?raw=true" width="600" />
 
 - **Server Events**: Server start, frontend launch, table exit, new highscore or first place, score posted to Discord or
   iScored, competition started or finished, achievement unlocked, badge earned, level-up and active player switch.
