@@ -18,6 +18,8 @@
 
 ### B2S Pro
 
+  <img src="https://github.com/syd711/vpin-studio/blob/main/documentation/components/b2s-pro.png?raw=true" width="600" />
+
 - **B2S Pro Server**: The **B2S Server** tab of the **System Manager** supports the
   [B2S Pro](https://github.com/KWildman69/B2S-Pro) server, which loads `.B2SPro` files:
   - The tab and the overview show which server variant (standard or B2S Pro) and version is installed.
@@ -49,6 +51,8 @@ knocker for a new highscore.
 
 ### Media
 
+  <img src="https://github.com/syd711/vpin-studio/blob/main/documentation/preferences/vpinplay.png?raw=true" width="600" />
+
 - **VPinPlay Media Source**: The media library of [media.vpinplay.com](https://media.vpinplay.com) can be searched in the
   **Asset Manager** (wheels, logos, info, help, audio, topper and loading media). Enter your personal API key under
   **Preferences → Media Sources → VPinPlay Media** to enable it.
@@ -66,7 +70,6 @@ knocker for a new highscore.
 
 - Media download: a failed download deleted the existing media file and was not reported.
 - Media download: an interrupted FTP transfer of PinballX media was installed as an incomplete file.
-
 - Table upload: audio files of a `medias` folder were installed as music, `.webp` and `.f4v` files were ignored.
 - Table upload: cloning a table located in a subfolder without creating a new one lost the folder in the game file name.
 - Standalone mode: media captured with the built-in frontend of VPX was not found if the table file and its folder have
