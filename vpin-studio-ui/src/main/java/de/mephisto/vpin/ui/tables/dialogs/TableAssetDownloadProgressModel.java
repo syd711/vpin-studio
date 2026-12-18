@@ -17,12 +17,25 @@ import java.lang.invoke.MethodHandles;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class TableAssetDownloadProgressModel extends ProgressModel<TableAsset> {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  private static final long PROGRESS_POLL_INTERVAL_MS = 500;
+
+  private static final ScheduledExecutorService PROGRESS_POLLER = Executors.newSingleThreadScheduledExecutor(r -> {
+    Thread thread = new Thread(r, "Asset Download Progress");
+    thread.setDaemon(true);
+    return thread;
+  });
 
   private final Stage stage;
   private final VPinScreen screen;
@@ -87,11 +100,20 @@ public class TableAssetDownloadProgressModel extends ProgressModel<TableAsset> {
         VPinScreen loading = loadingScreenId != null ? loadingScreenId : VPinScreen.Loading;
         client.getGameMediaService().uploadMedia(file, objectId, playlistMode, this.screen, append, loading, progressResultModel::setProgress);
       }
-      else if (game != null) {
-        client.getGameMediaService().downloadTableAsset(tableAsset, this.screen, this.game, append, loadingScreenId);
-      }
       else {
-        client.getGameMediaService().downloadPlaylistAsset(tableAsset, this.screen, this.playlist, append);
+        String downloadId = UUID.randomUUID().toString();
+        ScheduledFuture<?> poller = startProgressPolling(progressResultModel, downloadId);
+        try {
+          if (game != null) {
+            client.getGameMediaService().downloadTableAsset(tableAsset, this.screen, this.game, append, loadingScreenId, downloadId);
+          }
+          else {
+            client.getGameMediaService().downloadPlaylistAsset(tableAsset, this.screen, this.playlist, append, downloadId);
+          }
+        }
+        finally {
+          poller.cancel(false);
+        }
       }
     }
     catch (Exception e) {
@@ -100,6 +122,19 @@ public class TableAssetDownloadProgressModel extends ProgressModel<TableAsset> {
         WidgetFactory.showAlert(stage, Messages.get("dialog.download_failed"), Messages.get("msg.table_asset_download_failed", e.getMessage()));
       });
     }
+  }
+
+  /**
+   * The download request blocks until the server is done, so the progress of the server side download is polled meanwhile.
+   * The bar stays indeterminate until the server knows the size of the asset.
+   */
+  private static ScheduledFuture<?> startProgressPolling(ProgressResultModel progressResultModel, String downloadId) {
+    return PROGRESS_POLLER.scheduleWithFixedDelay(() -> {
+      double progress = client.getGameMediaService().getAssetDownloadProgress(downloadId);
+      if (progress >= 0) {
+        progressResultModel.setProgress(progress);
+      }
+    }, PROGRESS_POLL_INTERVAL_MS, PROGRESS_POLL_INTERVAL_MS, TimeUnit.MILLISECONDS);
   }
 
   @Override

@@ -212,7 +212,7 @@ public class McpMediaTools implements McpToolProvider {
     }
     boolean append = args.getBoolean("append", false);
     try {
-      gameMediaResource.downloadTableAsset(game.getId(), screen, append, VPinScreen.Loading, asset);
+      gameMediaResource.downloadTableAsset(game.getId(), screen, append, VPinScreen.Loading, null, asset);
     }
     catch (Exception e) {
       throw new McpToolException("The download failed: " + e.getMessage());

@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.assets;
 
+import de.mephisto.vpin.connectors.assets.AssetDownloadListener;
+import de.mephisto.vpin.connectors.assets.TableAsset;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
 import de.mephisto.vpin.connectors.assets.TableAssetsAdapter;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -7,10 +9,13 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.vps.VpsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.File;
+import java.io.OutputStream;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,6 +36,45 @@ public class TableAssetsServiceTest {
 
   @InjectMocks
   private TableAssetsService tableAssetsService;
+
+  // ---- download progress ----
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void download_reportsProgressWhileRunning(@TempDir File tempDir) throws Exception {
+    TableAssetsAdapter<Game> adapter = mock(TableAssetsAdapter.class);
+    TableAssetSource source = mock(TableAssetSource.class);
+    when(source.getId()).thenReturn("my-source");
+    when(adapter.getAssetSource()).thenReturn(source);
+    when(frontendService.getTableAssetAdapter()).thenReturn(adapter);
+
+    double[] progressDuringDownload = new double[2];
+    doAnswer(invocation -> {
+      AssetDownloadListener listener = invocation.getArgument(4);
+      progressDuringDownload[0] = tableAssetsService.getDownloadProgress("download-1");
+      listener.onProgress(50, 200);
+      progressDuringDownload[1] = tableAssetsService.getDownloadProgress("download-1");
+      ((OutputStream) invocation.getArgument(0)).write(new byte[200]);
+      return null;
+    }).when(adapter).writeAsset(any(OutputStream.class), any(TableAsset.class), eq(-1L), eq(-1L), any(AssetDownloadListener.class));
+
+    TableAsset asset = new TableAsset();
+    asset.setSourceId("my-source");
+    asset.setName("asset.mp4");
+    File target = new File(tempDir, "asset.mp4");
+
+    tableAssetsService.download(asset, target, "download-1");
+
+    assertEquals(-1, progressDuringDownload[0], "size unknown before the adapter reports it");
+    assertEquals(0.25, progressDuringDownload[1], 0.0001);
+    assertEquals(-1, tableAssetsService.getDownloadProgress("download-1"), "finished downloads are no longer tracked");
+    assertEquals(200, target.length());
+  }
+
+  @Test
+  void getDownloadProgress_unknownId() {
+    assertEquals(-1, tableAssetsService.getDownloadProgress("unknown"));
+  }
 
   // ---- testConnection ----
 

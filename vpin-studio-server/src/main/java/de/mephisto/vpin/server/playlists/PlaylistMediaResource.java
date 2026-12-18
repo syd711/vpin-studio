@@ -63,11 +63,12 @@ public class PlaylistMediaResource {
   public boolean downloadPlaylistAsset(@PathVariable("playlistId") int playlistId,
                                        @PathVariable("screen") VPinScreen screen,
                                        @PathVariable("append") boolean append,
+                                       @RequestParam(value = "downloadId", required = false) String downloadId,
                                        @RequestBody TableAsset asset) throws Exception {
     LOG.info("Starting download of {}(appending: {})", asset.getName(), append);
     Playlist playlist = frontendService.getPlayList(playlistId);
     File target = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(playlist, screen, asset.getFileSuffix(), append);
-    tableAssetsService.download(asset, target);
+    tableAssetsService.download(asset, target, downloadId);
     return true;
   }
 

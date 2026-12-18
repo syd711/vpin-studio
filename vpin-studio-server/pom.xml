@@ -51,9 +51,9 @@
         <jna.version>5.16.0</jna.version>
         <jinput.version>2.0.10</jinput.version>
         <evalex.version>3.3.0</evalex.version>
-        <vpin-studio-popper-client.version>2.0.0</vpin-studio-popper-client.version>
+        <vpin-studio-popper-client.version>2.1.0</vpin-studio-popper-client.version>
         <jda.version>6.4.1</jda.version>
-        <vpin-connector-assets.version>1.1.0</vpin-connector-assets.version>
+        <vpin-connector-assets.version>1.2.0</vpin-connector-assets.version>
         <poi.version>5.4.0</poi.version>
         <commons-configuration2.version>2.11.0</commons-configuration2.version>
         <commons-net.version>3.11.1</commons-net.version>

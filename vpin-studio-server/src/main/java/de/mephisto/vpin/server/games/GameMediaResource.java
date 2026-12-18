@@ -128,12 +128,13 @@ public class GameMediaResource {
                                     @PathVariable("screen") VPinScreen screen,
                                     @PathVariable("append") boolean append,
                                     @PathVariable("loadingScreenId") VPinScreen loadingScreenId,
+                                    @RequestParam(value = "downloadId", required = false) String downloadId,
                                     @RequestBody TableAsset asset) throws Exception {
     try {
       LOG.info("Starting download of {}(appending: {})", asset.getName(), append);
       Game game = frontendService.getOriginalGame(gameId);
       File target = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, asset.getFileSuffix(), append);
-      tableAssetsService.download(asset, target);
+      tableAssetsService.download(asset, target, downloadId);
 
       // for PLayfield, if the tableAsset is in a different orientation than frontend, rotate the asset
       if (VPinScreen.PlayField.equals(screen) && frontendService.getFrontend().isPlayfieldMediaInverted() ^ asset.isPlayfieldMediaInverted()) {
@@ -152,6 +153,14 @@ public class GameMediaResource {
     finally {
       gameLifecycleService.notifyGameAssetsChanged(gameId, AssetType.FRONTEND_MEDIA, null);
     }
+  }
+
+  /**
+   * The progress of a running asset download started with a downloadId, between 0 and 1, or -1 if unknown.
+   */
+  @GetMapping("/assets/download/progress/{downloadId}")
+  public double getDownloadProgress(@PathVariable("downloadId") String downloadId) {
+    return tableAssetsService.getDownloadProgress(downloadId);
   }
 
   private static File runScreenRenamingCheck(VPinScreen screen, VPinScreen loadingScreenId, File target) {

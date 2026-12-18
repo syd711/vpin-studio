@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.frontend;
 
+import de.mephisto.vpin.connectors.assets.AssetDownloadListener;
 import de.mephisto.vpin.connectors.assets.TableAsset;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
 import de.mephisto.vpin.connectors.assets.TableAssetsAdapter;
@@ -78,6 +79,13 @@ public class CacheTableAssetsAdapter implements TableAssetsAdapter<Game> {
   @Override
   public void writeAsset(@NonNull OutputStream out, @NonNull TableAsset tableAsset, long start, long end) throws Exception {
     delegate.writeAsset(out, tableAsset, start, end);
+  }
+
+  @Override
+  public void writeAsset(@NonNull OutputStream out, @NonNull TableAsset tableAsset, long start, long length,
+                         @Nullable AssetDownloadListener listener) throws Exception {
+    // forward explicitly so that the delegate can report its own progress, e.g. from a Content-Length header
+    delegate.writeAsset(out, tableAsset, start, length, listener);
   }
 
   @Override

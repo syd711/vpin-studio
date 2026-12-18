@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.assets;
 
 import de.mephisto.vpin.commons.utils.CommonImageUtil;
+import de.mephisto.vpin.connectors.assets.AssetDownloadListener;
 import de.mephisto.vpin.connectors.assets.AssetLookupStrategy;
 import de.mephisto.vpin.connectors.assets.TableAsset;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
@@ -99,7 +100,21 @@ public class TableAssetsService {
     return Optional.empty();
   }
 
+  /**
+   * Progress of the running downloads, by the download id the client passed, see {@link #getDownloadProgress(String)}.
+   */
+  private final Map<String, DownloadProgress> downloadProgress = new ConcurrentHashMap<>();
+
   public void download(@NonNull TableAsset asset, @NonNull File target) {
+    download(asset, target, null);
+  }
+
+  /**
+   * Downloads the asset into the target file.
+   *
+   * @param downloadId optional id chosen by the client to poll the progress of this download with {@link #getDownloadProgress(String)}
+   */
+  public void download(@NonNull TableAsset asset, @NonNull File target, @Nullable String downloadId) {
     String assetSourceId = asset.getSourceId();
     Optional<TableAssetsAdapter<Game>> adapter = getAllAdapters().stream().filter(a -> a.getAssetSource().getId().equalsIgnoreCase(assetSourceId)).findFirst();
     if (adapter.isPresent()) {
@@ -110,15 +125,35 @@ public class TableAssetsService {
           return;
         }
       }
+      AssetDownloadListener listener = null;
+      if (downloadId != null) {
+        DownloadProgress progress = new DownloadProgress();
+        downloadProgress.put(downloadId, progress);
+        listener = progress::update;
+      }
       try (FileOutputStream fileOutputStream = new FileOutputStream(target)) {
-        adapter.get().writeAsset(fileOutputStream, asset, -1, -1);
+        adapter.get().writeAsset(fileOutputStream, asset, -1, -1, listener);
         LOG.info("Downloaded file {}", target.getAbsolutePath());
       }
       catch (Exception e) {
         LOG.error("Failed to execute download: {}", e.getMessage(), e);
       }
+      finally {
+        if (downloadId != null) {
+          downloadProgress.remove(downloadId);
+        }
+      }
       target = CommonImageUtil.convertWebPToPngIfNeeded(target);
     }
+  }
+
+  /**
+   * @return the progress of the running download between 0 and 1, or -1 when its size is unknown
+   * or no download with this id is running (not yet started or already finished)
+   */
+  public double getDownloadProgress(@NonNull String downloadId) {
+    DownloadProgress progress = downloadProgress.get(downloadId);
+    return progress != null ? progress.getProgress() : -1;
   }
 
   public void download(@NonNull OutputStream out, @NonNull TableAsset tableAsset, long start, long length) throws Exception {
@@ -159,5 +194,20 @@ public class TableAssetsService {
     }
     result.addAll(tableAssetsAdapters);
     return result;
+  }
+
+  private static class DownloadProgress {
+    private volatile long bytesWritten;
+    private volatile long totalBytes = -1;
+
+    void update(long bytesWritten, long totalBytes) {
+      this.totalBytes = totalBytes;
+      this.bytesWritten = bytesWritten;
+    }
+
+    double getProgress() {
+      long total = totalBytes;
+      return total > 0 ? Math.min(1d, (double) bytesWritten / total) : -1;
+    }
   }
 }

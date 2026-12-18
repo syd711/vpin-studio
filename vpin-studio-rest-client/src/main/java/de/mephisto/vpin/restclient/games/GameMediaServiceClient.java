@@ -192,8 +192,15 @@ public class GameMediaServiceClient extends VPinStudioClientService {
   }
 
   public boolean downloadTableAsset(TableAsset tableAsset, VPinScreen screen, GameRepresentation game, boolean append, VPinScreen loadingScreenId) throws Exception {
+    return downloadTableAsset(tableAsset, screen, game, append, loadingScreenId, null);
+  }
+
+  /**
+   * @param downloadId optional id to poll the progress of this download with {@link #getAssetDownloadProgress(String)}
+   */
+  public boolean downloadTableAsset(TableAsset tableAsset, VPinScreen screen, GameRepresentation game, boolean append, VPinScreen loadingScreenId, @Nullable String downloadId) throws Exception {
     try {
-      return getRestClient().post(API + API_SEGMENT_MEDIA + "/assets/download/" + game.getId() + "/" + screen + "/" + append + "/" + loadingScreenId, tableAsset, Boolean.class);
+      return getRestClient().post(API + API_SEGMENT_MEDIA + "/assets/download/" + game.getId() + "/" + screen + "/" + append + "/" + loadingScreenId + downloadIdParam(downloadId), tableAsset, Boolean.class);
     }
     catch (Exception e) {
       LOG.error("Failed to download table asset: " + e.getMessage(), e);
@@ -202,13 +209,39 @@ public class GameMediaServiceClient extends VPinStudioClientService {
   }
 
   public boolean downloadPlaylistAsset(TableAsset tableAsset, VPinScreen screen, PlaylistRepresentation playlist, boolean append) throws Exception {
+    return downloadPlaylistAsset(tableAsset, screen, playlist, append, null);
+  }
+
+  /**
+   * @param downloadId optional id to poll the progress of this download with {@link #getAssetDownloadProgress(String)}
+   */
+  public boolean downloadPlaylistAsset(TableAsset tableAsset, VPinScreen screen, PlaylistRepresentation playlist, boolean append, @Nullable String downloadId) throws Exception {
     try {
-      return getRestClient().post(API + API_SEGMENT_PLAYLISTMEDIA + "/" + playlist.getId() + "/" + screen.name() + "/" + append, tableAsset, Boolean.class);
+      return getRestClient().post(API + API_SEGMENT_PLAYLISTMEDIA + "/" + playlist.getId() + "/" + screen.name() + "/" + append + downloadIdParam(downloadId), tableAsset, Boolean.class);
     }
     catch (Exception e) {
         LOG.error("Failed to download playlist asset: " + e.getMessage(), e);
       throw e;
     }
+  }
+
+  /**
+   * @return the progress of the server side download started with this id, between 0 and 1,
+   * or -1 if its size is unknown or it is not running (yet)
+   */
+  public double getAssetDownloadProgress(String downloadId) {
+    try {
+      Double progress = getRestClient().get(API + API_SEGMENT_MEDIA + "/assets/download/progress/" + downloadId, Double.class);
+      return progress != null ? progress : -1;
+    }
+    catch (Exception e) {
+      LOG.debug("Failed to read asset download progress: {}", e.getMessage());
+      return -1;
+    }
+  }
+
+  private static String downloadIdParam(@Nullable String downloadId) {
+    return downloadId != null ? "?downloadId=" + URLEncoder.encode(downloadId, StandardCharsets.UTF_8) : "";
   }
 
   /**
