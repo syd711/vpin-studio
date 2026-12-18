@@ -20,6 +20,7 @@ import de.mephisto.vpin.server.recorder.RecorderService;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
+import org.springframework.web.server.ResponseStatusException;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -213,6 +214,9 @@ public class McpMediaTools implements McpToolProvider {
     boolean append = args.getBoolean("append", false);
     try {
       gameMediaResource.downloadTableAsset(game.getId(), screen, append, VPinScreen.Loading, null, asset);
+    }
+    catch (ResponseStatusException e) {
+      throw new McpToolException(e.getReason() != null ? e.getReason() : "The download failed: " + e.getMessage());
     }
     catch (Exception e) {
       throw new McpToolException("The download failed: " + e.getMessage());

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.frontend.pinballx;
 
+import de.mephisto.vpin.connectors.assets.AssetDownloadListener;
 import de.mephisto.vpin.connectors.assets.TableAsset;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
 import de.mephisto.vpin.connectors.assets.TableAssetSourceType;
@@ -8,11 +9,7 @@ import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.util.ServerMessages;
-import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
-import org.apache.commons.net.io.CopyStreamException;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -24,11 +21,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ConnectException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 @Service
@@ -140,37 +134,14 @@ public class PinballXAssetsIndexAdapter extends PinballXFtpClient implements Tab
 
   @Override
   public void writeAsset(@NonNull OutputStream outputStream, @NonNull TableAsset tableAsset, long start, long length) throws Exception {
-    FTPClient ftp = null;
-    try {
-      ftp = open();
+    writeFtpAsset(outputStream, tableAsset, start, length, null);
+  }
 
-      String url = tableAsset.getUrl();
-      String decodeUrl = URLDecoder.decode(url, StandardCharsets.UTF_8);
-      decodeUrl = decodeUrl.substring(1);
-      LOG.info("downloading {}", decodeUrl);
-
-      String folder = StringUtils.substringBeforeLast(decodeUrl, "/");
-      String name = StringUtils.substringAfterLast(decodeUrl, "/");
-
-      ftp.changeWorkingDirectory(rootfolder + folder);
-      ftp.setFileType(FTP.BINARY_FILE_TYPE);
-
-      try (InputStream in = ftp.retrieveFileStream(name)) {
-        LOG.info("Read FTP file \"{}\", {}", decodeUrl, ftp.getReplyString());
-        if (start < 0) {
-          IOUtils.copy(in, outputStream);
-        }
-        else {
-          IOUtils.copyLarge(in, outputStream, start, length);
-        }
-      }
-    }
-    catch (CopyStreamException cse) {
-      LOG.error("Error while downloading asset: {}", cse.getMessage());
-    }
-    finally {
-      close(ftp);
-    }
+  @Override
+  public void writeAsset(@NonNull OutputStream outputStream, @NonNull TableAsset tableAsset, long start, long length,
+                         @Nullable AssetDownloadListener listener) throws Exception {
+    // the index has no file sizes, so the size is read from the FTP server
+    writeFtpAsset(outputStream, tableAsset, start, length, listener);
   }
 
   //-----------------------------------

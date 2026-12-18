@@ -72,6 +72,39 @@ public class TableAssetsServiceTest {
   }
 
   @Test
+  @SuppressWarnings("unchecked")
+  void download_failure_deletesIncompleteFileAndRethrows(@TempDir File tempDir) throws Exception {
+    TableAssetsAdapter<Game> adapter = mock(TableAssetsAdapter.class);
+    TableAssetSource source = mock(TableAssetSource.class);
+    when(source.getId()).thenReturn("my-source");
+    when(adapter.getAssetSource()).thenReturn(source);
+    when(frontendService.getTableAssetAdapter()).thenReturn(adapter);
+    doAnswer(invocation -> {
+      ((OutputStream) invocation.getArgument(0)).write(new byte[100]);
+      throw new java.io.IOException("connection reset");
+    }).when(adapter).writeAsset(any(OutputStream.class), any(TableAsset.class), eq(-1L), eq(-1L), any(AssetDownloadListener.class));
+
+    TableAsset asset = new TableAsset();
+    asset.setSourceId("my-source");
+    asset.setName("asset.mp4");
+    File target = new File(tempDir, "asset.mp4");
+
+    java.io.IOException e = assertThrows(java.io.IOException.class, () -> tableAssetsService.download(asset, target, "download-2"));
+    assertEquals("connection reset", e.getMessage());
+    assertFalse(target.exists(), "the incomplete file must be removed");
+    assertEquals(-1, tableAssetsService.getDownloadProgress("download-2"));
+  }
+
+  @Test
+  void download_unknownSource_throws(@TempDir File tempDir) {
+    when(frontendService.getTableAssetAdapter()).thenReturn(null);
+    TableAsset asset = new TableAsset();
+    asset.setSourceId("unknown");
+
+    assertThrows(IllegalStateException.class, () -> tableAssetsService.download(asset, new File(tempDir, "x.png")));
+  }
+
+  @Test
   void getDownloadProgress_unknownId() {
     assertEquals(-1, tableAssetsService.getDownloadProgress("unknown"));
   }

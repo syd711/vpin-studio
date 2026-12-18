@@ -1,12 +1,16 @@
 package de.mephisto.vpin.server.assets;
 
+import de.mephisto.vpin.connectors.assets.AssetDownloadListener;
+import de.mephisto.vpin.connectors.assets.ProgressOutputStream;
 import de.mephisto.vpin.connectors.assets.TableAsset;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
 import de.mephisto.vpin.connectors.assets.TableAssetsAdapter;
 import de.mephisto.vpin.server.games.Game;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedInputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -54,17 +58,41 @@ abstract public class DefaultTableAssetAdapter implements TableAssetsAdapter<Gam
   }
 
   protected void writeUrlAsset(@NonNull OutputStream outputStream, @NonNull TableAsset tableAsset, long start, long length) throws Exception {
+    writeUrlAsset(outputStream, tableAsset, start, length, null);
+  }
+
+  /**
+   * Downloads an asset from its http(s) url.
+   *
+   * @param listener receives the progress, may be null; the total comes from the Content-Length of the response,
+   *                 as the url based sources do not know the size of their assets
+   */
+  protected void writeUrlAsset(@NonNull OutputStream outputStream, @NonNull TableAsset tableAsset, long start, long length,
+                               @Nullable AssetDownloadListener listener) throws Exception {
     String urlString = tableAsset.getUrl();
     URL url = URI.create(urlString.replaceAll(" ", "%20")).toURL();
     HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-    connection.setDoOutput(true);
-    try (BufferedInputStream in = new BufferedInputStream(url.openStream())) {
-      if (start < 0) {
-        IOUtils.copy(in, outputStream);
+    try {
+      int status = connection.getResponseCode();
+      if (status >= 400) {
+        throw new IOException("Download of " + urlString + " failed with HTTP status " + status);
       }
-      else {
-        IOUtils.copyLarge(in, outputStream, start, length);
+      OutputStream out = outputStream;
+      if (listener != null) {
+        long total = start >= 0 ? length : connection.getContentLengthLong();
+        out = new ProgressOutputStream(outputStream, total, listener);
       }
+      try (BufferedInputStream in = new BufferedInputStream(connection.getInputStream())) {
+        if (start < 0) {
+          IOUtils.copyLarge(in, out);
+        }
+        else {
+          IOUtils.copyLarge(in, out, start, length);
+        }
+      }
+    }
+    finally {
+      connection.disconnect();
     }
   }
 }

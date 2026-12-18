@@ -68,7 +68,12 @@ public class PlaylistMediaResource {
     LOG.info("Starting download of {}(appending: {})", asset.getName(), append);
     Playlist playlist = frontendService.getPlayList(playlistId);
     File target = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(playlist, screen, asset.getFileSuffix(), append);
-    tableAssetsService.download(asset, target, downloadId);
+    try {
+      tableAssetsService.download(asset, target, downloadId);
+    }
+    catch (Exception e) {
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Download of " + asset.getName() + " failed: " + e.getMessage());
+    }
     return true;
   }
 

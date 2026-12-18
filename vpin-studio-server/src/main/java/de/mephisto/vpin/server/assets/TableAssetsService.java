@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.invoke.MethodHandles;
 import java.util.*;
@@ -105,46 +106,54 @@ public class TableAssetsService {
    */
   private final Map<String, DownloadProgress> downloadProgress = new ConcurrentHashMap<>();
 
-  public void download(@NonNull TableAsset asset, @NonNull File target) {
-    download(asset, target, null);
+  public File download(@NonNull TableAsset asset, @NonNull File target) throws Exception {
+    return download(asset, target, null);
   }
 
   /**
-   * Downloads the asset into the target file.
+   * Downloads the asset into the target file. A partially written file is deleted when the download fails.
    *
    * @param downloadId optional id chosen by the client to poll the progress of this download with {@link #getDownloadProgress(String)}
+   * @return the downloaded file, which differs from the target when a WebP image has been converted to PNG
+   * @throws Exception when the asset source is unknown or the download failed
    */
-  public void download(@NonNull TableAsset asset, @NonNull File target, @Nullable String downloadId) {
+  public File download(@NonNull TableAsset asset, @NonNull File target, @Nullable String downloadId) throws Exception {
     String assetSourceId = asset.getSourceId();
-    Optional<TableAssetsAdapter<Game>> adapter = getAllAdapters().stream().filter(a -> a.getAssetSource().getId().equalsIgnoreCase(assetSourceId)).findFirst();
-    if (adapter.isPresent()) {
-      if (target.exists()) {
-        LOG.info("Asset \"{}\" already exists and will be replaced.", target.getName());
-        if (!target.delete()) {
-          LOG.error("Failed to delete existing asset {}", target.getAbsolutePath());
-          return;
-        }
+    TableAssetsAdapter<Game> adapter = getAllAdapters().stream()
+        .filter(a -> a.getAssetSource().getId().equalsIgnoreCase(assetSourceId))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("Unknown asset source \"" + assetSourceId + "\""));
+
+    if (target.exists()) {
+      LOG.info("Asset \"{}\" already exists and will be replaced.", target.getName());
+      if (!target.delete()) {
+        throw new IOException("Failed to replace the existing asset " + target.getName() + ", it may be in use.");
       }
-      AssetDownloadListener listener = null;
-      if (downloadId != null) {
-        DownloadProgress progress = new DownloadProgress();
-        downloadProgress.put(downloadId, progress);
-        listener = progress::update;
-      }
-      try (FileOutputStream fileOutputStream = new FileOutputStream(target)) {
-        adapter.get().writeAsset(fileOutputStream, asset, -1, -1, listener);
-        LOG.info("Downloaded file {}", target.getAbsolutePath());
-      }
-      catch (Exception e) {
-        LOG.error("Failed to execute download: {}", e.getMessage(), e);
-      }
-      finally {
-        if (downloadId != null) {
-          downloadProgress.remove(downloadId);
-        }
-      }
-      target = CommonImageUtil.convertWebPToPngIfNeeded(target);
     }
+    AssetDownloadListener listener = null;
+    if (downloadId != null) {
+      DownloadProgress progress = new DownloadProgress();
+      downloadProgress.put(downloadId, progress);
+      listener = progress::update;
+    }
+    try (FileOutputStream fileOutputStream = new FileOutputStream(target)) {
+      adapter.writeAsset(fileOutputStream, asset, -1, -1, listener);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to download {}: {}", asset.getName(), e.getMessage(), e);
+      // the stream is closed here already, so the incomplete file can be removed
+      if (target.exists() && !target.delete()) {
+        LOG.warn("Failed to delete incomplete download {}", target.getAbsolutePath());
+      }
+      throw e;
+    }
+    finally {
+      if (downloadId != null) {
+        downloadProgress.remove(downloadId);
+      }
+    }
+    LOG.info("Downloaded file {}", target.getAbsolutePath());
+    return CommonImageUtil.convertWebPToPngIfNeeded(target);
   }
 
   /**

@@ -134,7 +134,13 @@ public class GameMediaResource {
       LOG.info("Starting download of {}(appending: {})", asset.getName(), append);
       Game game = frontendService.getOriginalGame(gameId);
       File target = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, asset.getFileSuffix(), append);
-      tableAssetsService.download(asset, target, downloadId);
+      try {
+        // a WebP image is converted, so the following steps must use the resulting file
+        target = tableAssetsService.download(asset, target, downloadId);
+      }
+      catch (Exception e) {
+        throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Download of " + asset.getName() + " failed: " + e.getMessage());
+      }
 
       // for PLayfield, if the tableAsset is in a different orientation than frontend, rotate the asset
       if (VPinScreen.PlayField.equals(screen) && frontendService.getFrontend().isPlayfieldMediaInverted() ^ asset.isPlayfieldMediaInverted()) {
@@ -161,6 +167,47 @@ public class GameMediaResource {
   @GetMapping("/assets/download/progress/{downloadId}")
   public double getDownloadProgress(@PathVariable("downloadId") String downloadId) {
     return tableAssetsService.getDownloadProgress(downloadId);
+  }
+
+  /**
+   * Applies an optional single "Range" request header and sets the length and range response headers.
+   * Ranges are only served when the length is known (&gt;= 0), else the whole content is sent without a length.
+   *
+   * @return {start, end, length to send} with start -1 for the whole content,
+   * or null when the range cannot be satisfied and the error has been sent
+   */
+  private static long[] applyRange(HttpServletRequest request, HttpServletResponse response, long contentLength) throws IOException {
+    long start = -1, end = -1;
+    String rangeHeader = request.getHeader("Range");
+    if (rangeHeader != null && contentLength >= 0) {
+      List<HttpRange> ranges = HttpRange.parseRanges(rangeHeader);
+      if (ranges.size() == 1) {
+        HttpRange range = ranges.getFirst();
+        try {
+          start = range.getRangeStart(contentLength);
+          end = range.getRangeEnd(contentLength);
+        }
+        catch (IllegalArgumentException e) {
+          response.setHeader("Content-Range", "bytes */" + contentLength);
+          response.sendError(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE.value());
+          return null;
+        }
+
+        if (start > 0 || end > 0) {
+          response.setHeader("Content-Range", "bytes " + start + "-" + end + "/" + contentLength);
+          contentLength = end - start + 1;
+        }
+        else {
+          start = -1;
+        }
+      }
+    }
+
+    if (contentLength >= 0) {
+      response.setContentLengthLong(contentLength);
+      response.setHeader("Accept-Ranges", "bytes");
+    }
+    return new long[]{start, end, contentLength};
   }
 
   private static File runScreenRenamingCheck(VPinScreen screen, VPinScreen loadingScreenId, File target) {
@@ -217,34 +264,17 @@ public class GameMediaResource {
 
     response.setContentType(mimeType);
 
-    HttpStatus status = HttpStatus.OK;
-
-    // optional range
-    long start = -1, end = -1;
-    String rangeHeader = request.getHeader("Range");
-    if (rangeHeader != null) {
-      List<HttpRange> ranges = HttpRange.parseRanges(rangeHeader);
-      if (ranges.size() == 1) {
-        HttpRange range = ranges.getFirst();
-        start = range.getRangeStart(contentLength);
-        end = range.getRangeEnd(contentLength);
-
-        if (start > 0 || end > 0) {
-          status = HttpStatus.PARTIAL_CONTENT;
-          response.setHeader("Content-Range", "bytes " + start + "-" + end + "/" + contentLength);
-          contentLength = end - start + 1;
-        }
-        else {
-          start = -1;
-        }
-      }
+    long[] range = applyRange(request, response, contentLength);
+    if (range == null) {
+      return;
     }
+    long start = range[0], end = range[1];
+    contentLength = range[2];
+    HttpStatus status = start >= 0 ? HttpStatus.PARTIAL_CONTENT : HttpStatus.OK;
 
-    response.setContentLength((int) contentLength);
     response.setHeader("Access-Control-Allow-Origin", "*");
     response.setHeader("Access-Control-Expose-Headers", "origin, range");
     response.setHeader("Cache-Control", "public, max-age=36000");
-    response.setHeader("Accept-Ranges", "bytes");
 
 //    if (start >= 0) {
 //      LOG.info("Processing {} method, Length={}, range {}-{}", request.getMethod(), contentLength, start, end);
@@ -343,34 +373,17 @@ public class GameMediaResource {
 
     response.setContentType(mimeType);
 
-    HttpStatus status = HttpStatus.OK;
-
-    // optional range
-    long start = -1, end = -1;
-    String rangeHeader = request.getHeader("Range");
-    if (rangeHeader != null) {
-      List<HttpRange> ranges = HttpRange.parseRanges(rangeHeader);
-      if (ranges.size() == 1) {
-        HttpRange range = ranges.getFirst();
-        start = range.getRangeStart(contentLength);
-        end = range.getRangeEnd(contentLength);
-
-        if (start > 0 || end > 0) {
-          status = HttpStatus.PARTIAL_CONTENT;
-          response.setHeader("Content-Range", "bytes " + start + "-" + end + "/" + contentLength);
-          contentLength = end - start + 1;
-        }
-        else {
-          start = -1;
-        }
-      }
+    long[] range = applyRange(request, response, contentLength);
+    if (range == null) {
+      return;
     }
+    long start = range[0], end = range[1];
+    contentLength = range[2];
+    HttpStatus status = start >= 0 ? HttpStatus.PARTIAL_CONTENT : HttpStatus.OK;
 
-    response.setContentLength((int) contentLength);
     response.setHeader("Access-Control-Allow-Origin", "*");
     response.setHeader("Access-Control-Expose-Headers", "origin, range");
     response.setHeader("Cache-Control", "public, max-age=36000");
-    response.setHeader("Accept-Ranges", "bytes");
 
     if (start >= 0) {
       LOG.info("Processing {} method, Length={}, range {}-{}", request.getMethod(), contentLength, start, end);

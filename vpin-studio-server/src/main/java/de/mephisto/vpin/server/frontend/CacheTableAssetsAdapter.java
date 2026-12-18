@@ -67,12 +67,7 @@ public class CacheTableAssetsAdapter implements TableAssetsAdapter<Game> {
     cached.term = term;
     cached.screen = screenSegment;
     cached.result = delegate.search(emulatorName, screenSegment, game, term);
-
-    cache.add(cached);
-    if (cache.size() > CACHE_SIZE) {
-      cache.removeFirst();
-    }
-
+    addCached(cached);
     return cached.result;
   }
 
@@ -96,7 +91,19 @@ public class CacheTableAssetsAdapter implements TableAssetsAdapter<Game> {
   @Override
   public void invalidateMediaCache() {
     delegate.invalidateMediaCache();
-    this.cache.clear();
+    synchronized (this) {
+      this.cache.clear();
+    }
+  }
+
+  /**
+   * The cache is accessed by parallel searches, the lock is not held during the search itself.
+   */
+  private synchronized void addCached(TableAssetCacheResult cached) {
+    cache.add(cached);
+    if (cache.size() > CACHE_SIZE) {
+      cache.removeFirst();
+    }
   }
 
 

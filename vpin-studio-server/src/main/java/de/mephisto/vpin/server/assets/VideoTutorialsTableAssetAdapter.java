@@ -91,6 +91,12 @@ public class VideoTutorialsTableAssetAdapter extends DefaultTableAssetAdapter {
   }
 
   @Override
+  public void writeAsset(@NonNull OutputStream outputStream, @NonNull TableAsset tableAsset, long start, long length,
+                         @Nullable AssetDownloadListener listener) throws Exception {
+    writeUrlAsset(outputStream, tableAsset, start, length, listener);
+  }
+
+  @Override
   public boolean testConnection() {
     return true;
   }

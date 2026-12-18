@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.assets;
 
+import de.mephisto.vpin.connectors.assets.AssetDownloadListener;
 import de.mephisto.vpin.connectors.assets.AssetLookupStrategy;
 import de.mephisto.vpin.connectors.assets.TableAsset;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
@@ -90,6 +91,12 @@ public class ManiaLogosAssetAdapter extends DefaultTableAssetAdapter {
   @Override
   public void writeAsset(@NonNull OutputStream outputStream, @NonNull TableAsset tableAsset, long start, long length) throws Exception {
     writeUrlAsset(outputStream, tableAsset, start, length);
+  }
+
+  @Override
+  public void writeAsset(@NonNull OutputStream outputStream, @NonNull TableAsset tableAsset, long start, long length,
+                         @Nullable AssetDownloadListener listener) throws Exception {
+    writeUrlAsset(outputStream, tableAsset, start, length, listener);
   }
 
   @Override
