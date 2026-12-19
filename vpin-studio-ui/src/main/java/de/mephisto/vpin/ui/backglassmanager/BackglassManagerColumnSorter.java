@@ -25,6 +25,10 @@ public class BackglassManagerColumnSorter implements BaseColumnSorter<DirectB2SM
       if (column.equals(backglassManagerController.displayNameColumn)) {
         comp = Comparator.comparing(o -> o.getName());
       }
+      else if (column.equals(backglassManagerController.gameNameColumn)) {
+        // rows without a matching table last
+        comp = Comparator.comparing(DirectB2SModel::getGameDisplayName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+      }
       else if (column.equals(backglassManagerController.statusColumn)) {
         comp = Comparator.comparing(o -> String.valueOf(o.getValidationCode()));
       }

@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -28,9 +29,7 @@ import de.mephisto.vpin.ui.util.FilterPills;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.SystemUtil;
 import de.mephisto.vpin.ui.util.WaitProgressModel;
-import javafx.geometry.Insets;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
 import javafx.scene.Node;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -95,6 +94,9 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
 
   @FXML
   TableColumn<DirectB2SModel, DirectB2SModel> displayNameColumn;
+
+  @FXML
+  TableColumn<DirectB2SModel, DirectB2SModel> gameNameColumn;
 
   @FXML
   TableColumn<DirectB2SModel, DirectB2SModel> numberDirectB2SColumn;
@@ -572,18 +574,8 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
       typeIcon.setIconSize(18);
       label.setGraphic(typeIcon);
 
-      // second row: display name of the matching table, aligned with the file name (icon 18px + graphic gap).
-      // Kept (empty) without a match so that all rows have the same height.
+      // tooltip: backglass type + file, matching table file + display name (once known)
       String gameDisplayName = model.getGameDisplayName();
-      Label gameLabel = new Label(gameDisplayName != null ? gameDisplayName : "");
-      gameLabel.getStyleClass().add("sm-small");
-      gameLabel.setStyle(getLabelCss(value));
-      gameLabel.setPadding(new Insets(0, 0, 0, 22));
-
-      VBox box = new VBox(label, gameLabel);
-      box.setSpacing(1);
-
-      // one tooltip for both rows: backglass type + file, matching table file + display name (once known)
       String tooltip = BackglassManagerControllerUtils.getBackglassTypeLabel(value.getFileName())
           + "\n" + Messages.get("dialog.b2s_backglass_file_tooltip", value.getFileName());
       if (gameDisplayName != null) {
@@ -596,8 +588,21 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
       else if (model.loaded) {
         tooltip += "\n" + Messages.get("dialog.b2s_no_matching_table_tooltip");
       }
-      Tooltip.install(box, new Tooltip(tooltip));
-      return box;
+      label.setTooltip(new Tooltip(tooltip));
+      return label;
+    }, this, true);
+
+    // display name of the matching table, empty without a match (resolved when the row is loaded)
+    BaseLoadingColumn.configureColumn(gameNameColumn, (value, model) -> {
+      String gameDisplayName = model.getGameDisplayName();
+      Label label = new Label(gameDisplayName != null ? gameDisplayName : "");
+      label.getStyleClass().add("sm-text");
+      label.setStyle(getLabelCss(value));
+      if (gameDisplayName != null) {
+        String gameFileName = model.getGameFileName();
+        label.setTooltip(new Tooltip(gameFileName != null ? gameDisplayName + "\n" + Messages.get("dialog.b2s_table_file_tooltip", gameFileName) : gameDisplayName));
+      }
+      return label;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(tableColumn, (value, model) -> {
@@ -817,6 +822,15 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
               }
             }
           });
+    }
+  }
+
+  @Override
+  public void tableUploaded(UploadDescriptor uploadDescriptor) {
+    // a table upload (e.g. an archive from the Tables screen) may install a new backglass that is not
+    // announced by a table change event, so add/refresh its row the same way (fired from a worker thread)
+    if (uploadDescriptor != null && uploadDescriptor.getGameId() > 0) {
+      Platform.runLater(() -> tableChanged(uploadDescriptor.getGameId(), null, null));
     }
   }
 

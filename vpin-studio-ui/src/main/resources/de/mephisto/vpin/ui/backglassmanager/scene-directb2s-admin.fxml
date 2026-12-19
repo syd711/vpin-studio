@@ -135,6 +135,7 @@
                                  <columns>
                                     <TableColumn fx:id="statusColumn" minWidth="33" prefWidth="55.0" style="-fx-alignment: CENTER;" text="%backglass.directb2s_admin.status" />
                                     <TableColumn fx:id="displayNameColumn" prefWidth="300.0" style="-fx-alignment: BASELINE_LEFT;" text="%backglass.directb2s_admin.backglass" />
+                                    <TableColumn fx:id="gameNameColumn" prefWidth="250.0" style="-fx-alignment: BASELINE_LEFT;" text="%backglass.directb2s_admin.table" />
                                     <TableColumn fx:id="numberDirectB2SColumn" minWidth="50" prefWidth="90.0" style="-fx-alignment: CENTER;" text="%backglass.directb2s_admin.directb2s" />
                                     <TableColumn fx:id="tableColumn" minWidth="70" prefWidth="90.0" style="-fx-alignment: CENTER;" text="%backglass.directb2s_admin.table_match" />
                                     <TableColumn fx:id="fullDmdColumn" minWidth="50" style="-fx-alignment: CENTER;" text="%backglass.directb2s_admin.fulldmd" />
