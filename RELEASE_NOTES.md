@@ -1,5 +1,9 @@
 ## Release Notes 6.1.1
 
+- **Animated Wheels and Logos**: WebM videos downloaded for the wheel or logo screen are converted into animated PNGs
+  (`.apng`), as the frontends only support images there. The transparency is kept, larger videos are scaled down to
+  512 pixels and 30 frames per second.
+
 --- 
 
 ## Release Notes 6.1.0

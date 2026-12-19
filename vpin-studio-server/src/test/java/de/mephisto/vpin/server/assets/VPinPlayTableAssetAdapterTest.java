@@ -91,9 +91,10 @@ public class VPinPlayTableAssetAdapterTest {
     }
 
     String t2 = table("T/Terminator 2 (Williams 1991)", "BunvWvh9", """
-        "Wheel": [%s, %s], "Audio": [%s], "Topper": [%s]
+        "Wheel": [%s, %s], "Audio": [%s], "Topper": [%s], "Logo": [%s]
         """.formatted(file("(Wheel) Terminator 2.webp", "image"), file("(Wheel) Terminator 2 ALT1.png", "image"),
-        file("(Audio) Terminator 2.mp3", "audio"), file("(Topper) Terminator 2.webm", "video")));
+        file("(Audio) Terminator 2.mp3", "audio"), file("(Topper) Terminator 2.webm", "video"),
+        file("(Logo) Terminator 2.webm", "video")));
     String jps = table("J/JPs Terminator 2 (Original 2020)", "", """
         "Wheel": [%s, {"name": "(Wheel) evil.png", "kind": "image", "size": 1, "sha1": "", "url": "https://example.com/evil.png"}]
         """.formatted(file("(Wheel) JPs Terminator 2.png", "image")));
@@ -163,6 +164,17 @@ public class VPinPlayTableAssetAdapterTest {
     adapter.invalidateMediaCache();
     search(VPinScreen.Wheel, game("BunvWvh9"), "");
     assertEquals(2, apiCalls.size());
+  }
+
+  @Test
+  void search_offersWheelAndLogoVideosWithTheConvertedApngSuffix() throws Exception {
+    TableAsset logo = search(VPinScreen.Logo, game("BunvWvh9"), "").getFirst();
+    // the download converts the video, the preview still uses the original video
+    assertEquals("(Logo) Terminator 2.apng", logo.getName());
+    assertEquals("video/webm", logo.getMimeType());
+    assertEquals(baseUrl + "/media/(Logo)%20Terminator%202.webm", logo.getUrl());
+
+    assertEquals("(Topper) Terminator 2.webm", search(VPinScreen.Topper, game("BunvWvh9"), "").getFirst().getName());
   }
 
   @Test

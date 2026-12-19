@@ -221,6 +221,10 @@ public class VPinPlayTableAssetAdapter extends DefaultTableAssetAdapter {
     TableAsset asset = new TableAsset();
     asset.setEmulator(null);
     asset.setScreen(screenSegment);
+    if (suffix.equals("webm") && TableAssetsService.isApngScreen(asset)) {
+      // Wheel and logo videos are converted to APNG, the mime type stays for the preview of the original video
+      name = FilenameUtils.removeExtension(name) + ".apng";
+    }
     asset.setMimeType(mimeType);
     asset.setUrl(uri.toASCIIString());
     asset.setSourceId(source.getId());

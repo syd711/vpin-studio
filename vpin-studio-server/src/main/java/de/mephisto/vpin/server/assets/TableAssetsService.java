@@ -7,10 +7,13 @@ import de.mephisto.vpin.connectors.assets.TableAsset;
 import de.mephisto.vpin.connectors.assets.TableAssetSource;
 import de.mephisto.vpin.connectors.assets.TableAssetsAdapter;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.server.converter.WebmToApngConverter;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.vps.VpsService;
 import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -116,7 +119,8 @@ public class TableAssetsService {
    * so an existing target file is only replaced once the download was successful.
    *
    * @param downloadId optional id chosen by the client to poll the progress of this download with {@link #getDownloadProgress(String)}
-   * @return the downloaded file, which differs from the target when a WebP image has been converted to PNG
+   * @return the downloaded file, which differs from the target when a WebP image has been converted to PNG or a WebM
+   * video for the wheel or logo screen to APNG
    * @throws Exception when the asset source is unknown or the download failed
    */
   public File download(@NonNull TableAsset asset, @NonNull File target, @Nullable String downloadId) throws Exception {
@@ -133,9 +137,20 @@ public class TableAssetsService {
       listener = progress::update;
     }
     File tempFile = new File(FileUtils.getTempDirectory(), "vpin-studio-asset-" + UUID.randomUUID() + ".tmp");
+    File apngFile = null;
     try {
       try (FileOutputStream fileOutputStream = new FileOutputStream(tempFile)) {
         adapter.writeAsset(fileOutputStream, asset, -1, -1, listener);
+      }
+      // converted before the existing target is replaced, so it is kept when the conversion fails
+      if (isApngScreen(asset) && WebmToApngConverter.isWebm(tempFile)) {
+        apngFile = new File(FileUtils.getTempDirectory(), "vpin-studio-asset-" + UUID.randomUUID() + ".apng");
+        WebmToApngConverter.convert(tempFile, apngFile);
+        FileUtils.deleteQuietly(tempFile);
+        tempFile = apngFile;
+        if (!"apng".equalsIgnoreCase(FilenameUtils.getExtension(target.getName()))) {
+          target = new File(target.getParentFile(), FilenameUtils.getBaseName(target.getName()) + ".apng");
+        }
       }
       if (target.exists()) {
         LOG.info("Asset \"{}\" already exists and will be replaced.", target.getName());
@@ -151,12 +166,23 @@ public class TableAssetsService {
     }
     finally {
       FileUtils.deleteQuietly(tempFile);
+      if (apngFile != null) {
+        FileUtils.deleteQuietly(apngFile);
+      }
       if (downloadId != null) {
         downloadProgress.remove(downloadId);
       }
     }
     LOG.info("Downloaded file {}", target.getAbsolutePath());
     return CommonImageUtil.convertWebPToPngIfNeeded(target);
+  }
+
+  /**
+   * The frontends only support images for the wheel and logo, so WebM videos for these screens are converted to APNG.
+   */
+  public static boolean isApngScreen(@NonNull TableAsset asset) {
+    VPinScreen screen = asset.getScreen() != null ? VPinScreen.valueOfSegment(asset.getScreen()) : null;
+    return VPinScreen.Wheel.equals(screen) || VPinScreen.Logo.equals(screen);
   }
 
   /**
