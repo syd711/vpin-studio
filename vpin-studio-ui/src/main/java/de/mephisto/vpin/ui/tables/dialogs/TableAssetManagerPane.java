@@ -61,18 +61,18 @@ public class TableAssetManagerPane<P extends TableAssetManagerPane.MediaPane> ex
 
   public void createPanes(MediaPaneItemFactory<P> factory, boolean embeddedMode) {
     audioLaunch = factory.createPane(this, getScreenLabel(VPinScreen.AudioLaunch, embeddedMode), VPinScreen.AudioLaunch, "mp3");
-    fullDmd = factory.createPane(this, getScreenLabel(VPinScreen.Menu, embeddedMode), VPinScreen.Menu, "mp4", "png", "jpg");
-    gameInfo = factory.createPane(this, getScreenLabel(VPinScreen.GameInfo, embeddedMode), VPinScreen.GameInfo, "mp4", "png", "jpg");
-    help = factory.createPane(this, getScreenLabel(VPinScreen.GameHelp, embeddedMode), VPinScreen.GameHelp, "mp4", "png", "jpg");
-    topper = factory.createPane(this, getScreenLabel(VPinScreen.Topper, embeddedMode), VPinScreen.Topper, "mp4", "png", "jpg");
-    backglass = factory.createPane(this, getScreenLabel(VPinScreen.BackGlass, embeddedMode), VPinScreen.BackGlass, "mp4", "png", "jpg");
-    dmd = factory.createPane(this, getScreenLabel(VPinScreen.DMD, embeddedMode), VPinScreen.DMD, "mp4", "png", "jpg");
-    playfield = factory.createPane(this, getScreenLabel(VPinScreen.PlayField, embeddedMode), VPinScreen.PlayField, "mp4", "png", "jpg");
+    fullDmd = factory.createPane(this, getScreenLabel(VPinScreen.Menu, embeddedMode), VPinScreen.Menu, "mp4", "png", "jpg", "webp");
+    gameInfo = factory.createPane(this, getScreenLabel(VPinScreen.GameInfo, embeddedMode), VPinScreen.GameInfo, "mp4", "png", "jpg", "webp");
+    help = factory.createPane(this, getScreenLabel(VPinScreen.GameHelp, embeddedMode), VPinScreen.GameHelp, "mp4", "png", "jpg", "webp");
+    topper = factory.createPane(this, getScreenLabel(VPinScreen.Topper, embeddedMode), VPinScreen.Topper, "mp4", "png", "jpg", "webp");
+    backglass = factory.createPane(this, getScreenLabel(VPinScreen.BackGlass, embeddedMode), VPinScreen.BackGlass, "mp4", "png", "jpg", "webp");
+    dmd = factory.createPane(this, getScreenLabel(VPinScreen.DMD, embeddedMode), VPinScreen.DMD, "mp4", "png", "jpg", "webp");
+    playfield = factory.createPane(this, getScreenLabel(VPinScreen.PlayField, embeddedMode), VPinScreen.PlayField, "mp4", "png", "jpg", "webp");
     audio = factory.createPane(this, getScreenLabel(VPinScreen.Audio, embeddedMode), VPinScreen.Audio, "mp3");
     loading = factory.createPane(this, getScreenLabel(VPinScreen.Loading, embeddedMode), VPinScreen.Loading, "mp4");
-    other2 = factory.createPane(this, getScreenLabel(VPinScreen.Other2, embeddedMode), VPinScreen.Other2, "mp4", "png", "jpg");
+    other2 = factory.createPane(this, getScreenLabel(VPinScreen.Other2, embeddedMode), VPinScreen.Other2, "mp4", "png", "jpg", "webp");
     wheel = factory.createPane(this, getScreenLabel(VPinScreen.Wheel, embeddedMode), VPinScreen.Wheel, "apng", "png", "jpg", "webp");
-    logo = factory.createPane(this, getScreenLabel(VPinScreen.Logo, embeddedMode), VPinScreen.Logo, "png", "jpg");
+    logo = factory.createPane(this, getScreenLabel(VPinScreen.Logo, embeddedMode), VPinScreen.Logo, "png", "jpg","webp");
 
     allpanes = Arrays.asList(
       audioLaunch, fullDmd, gameInfo, help, topper, backglass, dmd, playfield, audio, loading, other2, wheel, logo
