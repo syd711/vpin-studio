@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.backglassmanager;
 
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SDetail;
+import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.validation.BackglassValidationCode;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.ui.tables.panels.BaseGameModel;
@@ -20,6 +21,10 @@ public class DirectB2SModel extends BaseLoadingModel<DirectB2S, DirectB2SModel> 
   // not null when loaded
   private DirectB2SDetail backglassDetail;
 
+  // display name of the matching table, null when no table matches (resolved in load())
+  private String gameDisplayName;
+  private String gameFileName;
+
   public DirectB2SModel(DirectB2S backglass) {
     super(backglass);
   }
@@ -27,6 +32,23 @@ public class DirectB2SModel extends BaseLoadingModel<DirectB2S, DirectB2SModel> 
   @Override
   public void load() {
     this.backglassDetail = client.getBackglassServiceClient().getDirectB2SDetail(bean.getEmulatorId(), bean.getVersion(0), bean.getGameId());
+    GameRepresentation game = bean.getGameId() > 0 ? client.getGameService().getGameCached(bean.getGameId()) : null;
+    this.gameDisplayName = game != null ? game.getGameDisplayName() : null;
+    this.gameFileName = game != null ? game.getGameFileName() : null;
+  }
+
+  /**
+   * The (vpx) file name of the matching table, null if no table matches or the model is not loaded yet.
+   */
+  public String getGameFileName() {
+    return bean.getGameId() > 0 ? gameFileName : null;
+  }
+
+  /**
+   * The display name of the matching table, null if no table matches or the model is not loaded yet.
+   */
+  public String getGameDisplayName() {
+    return bean.getGameId() > 0 ? gameDisplayName : null;
   }
 
   public DirectB2S getBacklass() {

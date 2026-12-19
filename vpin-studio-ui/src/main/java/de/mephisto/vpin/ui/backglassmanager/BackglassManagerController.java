@@ -28,7 +28,9 @@ import de.mephisto.vpin.ui.util.FilterPills;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.SystemUtil;
 import de.mephisto.vpin.ui.util.WaitProgressModel;
+import javafx.geometry.Insets;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.scene.Node;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -569,8 +571,33 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
       FontIcon typeIcon = WidgetFactory.createIcon(BackglassManagerControllerUtils.getBackglassIconLiteral(value.getFileName(), 1), getIconColor(value));
       typeIcon.setIconSize(18);
       label.setGraphic(typeIcon);
-      label.setTooltip(new Tooltip(BackglassManagerControllerUtils.getBackglassTypeLabel(value.getFileName())));
-      return label;
+
+      // second row: display name of the matching table, aligned with the file name (icon 18px + graphic gap).
+      // Kept (empty) without a match so that all rows have the same height.
+      String gameDisplayName = model.getGameDisplayName();
+      Label gameLabel = new Label(gameDisplayName != null ? gameDisplayName : "");
+      gameLabel.getStyleClass().add("sm-small");
+      gameLabel.setStyle(getLabelCss(value));
+      gameLabel.setPadding(new Insets(0, 0, 0, 22));
+
+      VBox box = new VBox(label, gameLabel);
+      box.setSpacing(1);
+
+      // one tooltip for both rows: backglass type + file, matching table file + display name (once known)
+      String tooltip = BackglassManagerControllerUtils.getBackglassTypeLabel(value.getFileName())
+          + "\n" + Messages.get("dialog.b2s_backglass_file_tooltip", value.getFileName());
+      if (gameDisplayName != null) {
+        String gameFileName = model.getGameFileName();
+        if (gameFileName != null) {
+          tooltip += "\n" + Messages.get("dialog.b2s_table_file_tooltip", gameFileName);
+        }
+        tooltip += "\n" + Messages.get("dialog.b2s_matching_table_tooltip", gameDisplayName);
+      }
+      else if (model.loaded) {
+        tooltip += "\n" + Messages.get("dialog.b2s_no_matching_table_tooltip");
+      }
+      Tooltip.install(box, new Tooltip(tooltip));
+      return box;
     }, this, true);
 
     BaseLoadingColumn.configureColumn(tableColumn, (value, model) -> {
@@ -772,7 +799,12 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     if (id > 0 && loaded) {
       // When a game is updated or added, the associated backglass in table + view should be updated
       // If it is a new game, this backglass sis discovered and added into the table as a new row
-      JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getDirectB2S(id))
+      JFXFuture.supplyAsync(() -> {
+            // fetch the game first: this refreshes the client game cache, so the model reload below
+            // picks up a renamed table display name (DirectB2SModel#load reads the cache)
+            client.getGameService().getGame(id);
+            return client.getBackglassServiceClient().getDirectB2S(id);
+          })
           .thenAcceptLater(b2s -> {
             if (b2s != null) {
               updateItem(b2s.getEmulatorId(), b2s.getFileName(), b2s);
