@@ -181,7 +181,8 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
   private void onUpload(ActionEvent e) {
     GameRepresentation game = getGameFromSelection();
     if (game != null) {
-      TableDialogs.openDirectb2sUploads(game, null, this::reloadSelection);
+      // the upload adds a version, so the backglass has to be fetched again
+      TableDialogs.openDirectb2sUploads(game, null, () -> tableChanged(game.getId(), null, null));
     }
   }
 
@@ -774,7 +775,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
       JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getDirectB2S(id))
           .thenAcceptLater(b2s -> {
             if (b2s != null) {
-              reloadItem(b2s);
+              updateItem(b2s.getEmulatorId(), b2s.getFileName(), b2s);
             }
             else {
               // detection of deletion for a table
@@ -789,10 +790,32 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
 
   @Override
   public void backglassChanged(int emulatorId, String b2sFileName) {
-    Optional<DirectB2SModel> model = models.stream().filter(m -> m.getEmulatorId() == emulatorId && Strings.CI.equals(m.getFileName(), b2sFileName)).findFirst();
-    if (model.isPresent()) {
-      reloadItem(model.get().getBean());
+    if (!loaded || b2sFileName == null) {
+      return;
     }
+    // the cached bean is outdated (versions, enabled state), so fetch the backglass again;
+    // the server resolves the backglass from any of its version file names
+    JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().reloadDirectB2S(emulatorId, b2sFileName))
+        .thenAcceptLater(b2s -> updateItem(emulatorId, b2sFileName, b2s));
+  }
+
+  /**
+   * Replaces the row of a backglass with its current server state, removes it when the backglass is gone.
+   * Rows are matched by base name: setting a version of the other type (.directb2s / .B2SPro) as default changes
+   * the file name of the backglass, and the given file name may be the one of a version.
+   */
+  private void updateItem(int emulatorId, String b2sFileName, @Nullable DirectB2S b2s) {
+    if (models == null) {
+      return;
+    }
+    String baseName = FileUtils.baseUniqueFile(b2sFileName);
+    models.removeIf(m -> m.getEmulatorId() == emulatorId
+        && Strings.CI.equals(FileUtils.baseUniqueFile(m.getFileName()), baseName)
+        && (b2s == null || !m.sameBean(b2s)));
+    if (b2s != null) {
+      reloadItem(b2s);
+    }
+    applyFilter();
   }
 
   //------------------------------------------------
