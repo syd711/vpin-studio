@@ -61,7 +61,11 @@ public class VpxSettingsCheck {
     SHARED_ALTCOLOR_UNUSED(Severity.WARN, false),
     SHARED_PUP_UNUSED(Severity.WARN, false),
     TABLE_FOLDERS_MISMATCH(Severity.INFO, false),
-    DOF_PATH_MISSING(Severity.WARN, false);
+    DOF_PATH_MISSING(Severity.WARN, false),
+    /** two renderers of a display window have the same priority, the plugin load order decides then */
+    RENDERER_PRIORITY_TIE(Severity.WARN, false),
+    /** the ScoreView window is borderless fullscreen */
+    SCOREVIEW_FULLSCREEN(Severity.INFO, false);
 
     private final Severity severity;
     private final boolean emulatorValidation;
@@ -244,6 +248,165 @@ public class VpxSettingsCheck {
     }
   }
 
+  /**
+   * The display windows of VPX 10.9 that are filled by renderer plugins, the name is the section of VPinballX.ini.
+   */
+  public enum DisplayWindow {
+    ScoreView("ScoreViewOutput", "ScoreViewFullScreen"),
+    Backglass("BackglassOutput", "BackglassFullScreen"),
+    Topper("TopperOutput", "TopperFullScreen");
+
+    private final String outputKey;
+    private final String fullScreenKey;
+
+    DisplayWindow(String outputKey, String fullScreenKey) {
+      this.outputKey = outputKey;
+      this.fullScreenKey = fullScreenKey;
+    }
+
+    /** 0 = disabled, 1 = floating window, 2 = embedded in the playfield */
+    public String getOutputKey() {
+      return outputKey;
+    }
+
+    /** 0 = windowed, 1 = borderless fullscreen, 2 = exclusive fullscreen */
+    public String getFullScreenKey() {
+      return fullScreenKey;
+    }
+  }
+
+  /** the priority of one renderer in a display window, {@code Priority.<id>} in the section of the window */
+  public static class RendererPriority {
+    private String id;
+    private boolean pluginEnabled;
+    /** null if not set (VPX uses 0) */
+    private Integer priority;
+    private int recommended;
+
+    public RendererPriority() {
+    }
+
+    public RendererPriority(String id, boolean pluginEnabled, Integer priority, int recommended) {
+      this.id = id;
+      this.pluginEnabled = pluginEnabled;
+      this.priority = priority;
+      this.recommended = recommended;
+    }
+
+    public String getId() {
+      return id;
+    }
+
+    public void setId(String id) {
+      this.id = id;
+    }
+
+    public boolean isPluginEnabled() {
+      return pluginEnabled;
+    }
+
+    public void setPluginEnabled(boolean pluginEnabled) {
+      this.pluginEnabled = pluginEnabled;
+    }
+
+    @Nullable
+    public Integer getPriority() {
+      return priority;
+    }
+
+    public void setPriority(Integer priority) {
+      this.priority = priority;
+    }
+
+    public int getRecommended() {
+      return recommended;
+    }
+
+    public void setRecommended(int recommended) {
+      this.recommended = recommended;
+    }
+
+    /** the priority VPX uses */
+    @JsonIgnore
+    public int getEffectivePriority() {
+      return priority != null ? priority : 0;
+    }
+  }
+
+  /** one display window of VPX 10.9 and which renderer fills it */
+  public static class DisplayCheck {
+    private DisplayWindow window;
+    private int outputMode;
+    private int fullScreenMode;
+    private List<RendererPriority> renderers = new ArrayList<>();
+    private Severity status = Severity.OK;
+    private List<Finding> findings = new ArrayList<>();
+
+    public DisplayWindow getWindow() {
+      return window;
+    }
+
+    public void setWindow(DisplayWindow window) {
+      this.window = window;
+    }
+
+    /** 0 = disabled, 1 = floating window, 2 = embedded in the playfield */
+    public int getOutputMode() {
+      return outputMode;
+    }
+
+    public void setOutputMode(int outputMode) {
+      this.outputMode = outputMode;
+    }
+
+    @JsonIgnore
+    public boolean isEnabled() {
+      return outputMode != 0;
+    }
+
+    /** 0 = windowed, 1 = borderless fullscreen, 2 = exclusive fullscreen */
+    public int getFullScreenMode() {
+      return fullScreenMode;
+    }
+
+    public void setFullScreenMode(int fullScreenMode) {
+      this.fullScreenMode = fullScreenMode;
+    }
+
+    /** sorted by the recommended priority, the first one is shown when it has content */
+    public List<RendererPriority> getRenderers() {
+      return renderers;
+    }
+
+    public void setRenderers(List<RendererPriority> renderers) {
+      this.renderers = renderers;
+    }
+
+    public Severity getStatus() {
+      return status;
+    }
+
+    public void setStatus(Severity status) {
+      this.status = status;
+    }
+
+    public List<Finding> getFindings() {
+      return findings;
+    }
+
+    public void setFindings(List<Finding> findings) {
+      this.findings = findings;
+    }
+
+    /**
+     * @return true if the priorities of this window can be set to the recommended ones
+     */
+    @JsonIgnore
+    public boolean hasPriorityTie() {
+      return findings.stream().anyMatch(f -> f.getCode() == Code.RENDERER_PRIORITY_TIE);
+    }
+  }
+
   /** tables whose files VPX will not find */
   public static class TableFinding {
     private Code code;
@@ -351,6 +514,7 @@ public class VpxSettingsCheck {
   private boolean defaultsEnabled;
   private IniInfo ini = new IniInfo();
   private List<FolderCheck> folders = new ArrayList<>();
+  private List<DisplayCheck> displays = new ArrayList<>();
   private Tables tables;
   private List<Finding> findings = new ArrayList<>();
 
@@ -403,6 +567,15 @@ public class VpxSettingsCheck {
 
   public void setFolders(List<FolderCheck> folders) {
     this.folders = folders;
+  }
+
+  /** the display windows of VPX 10.9, empty for older versions */
+  public List<DisplayCheck> getDisplays() {
+    return displays;
+  }
+
+  public void setDisplays(List<DisplayCheck> displays) {
+    this.displays = displays;
   }
 
   /** null if the tables have not been checked */

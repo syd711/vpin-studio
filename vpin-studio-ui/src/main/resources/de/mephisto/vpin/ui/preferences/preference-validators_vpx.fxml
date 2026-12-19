@@ -22,6 +22,8 @@
                         <Label styleClass="preference-description" text="%pref.validators_vpx.if_enabled_the_validation_is_executed_for_every" wrapText="true" />
                         <CheckBox fx:id="pref_82" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.alt_color_files_missing" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_files_for_alt_color_folders_are" wrapText="true" />
+                        <CheckBox fx:id="pref_83" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.serum_cromc_required" />
+                        <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_serum_colorizations_have_a_cromc" wrapText="true" />
                         <CheckBox fx:id="pref_5" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.nvoffset_check" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.if_a_table_has_set_an_nvoffset_all" wrapText="true" />
                         <CheckBox fx:id="pref_3" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.rom_file_check" />

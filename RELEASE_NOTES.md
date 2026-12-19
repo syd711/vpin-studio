@@ -15,6 +15,15 @@
     with VPX, or copies the frontend media into the table folder.
   - **Emulators**: The new option **Also copy the media into the medias folder of the tables** keeps these copies up to date.
     Files that were not created by the Studio are never changed.
+- **Move/Copy Table**: Backglasses parked next to the table by other tools (e.g. `Table.BG`, `Table.directb2s.bak`,
+  recognized by their content) are copied too. For a VPX 10.9 emulator the first one becomes the backglass of the table,
+  or a disabled version if it already has one.
+- **Display Windows**: The **Settings & folders** view of the VPX emulator in the **System Manager** shows which renderer
+  (B2S, PUP, Nixie, frontend) fills the ScoreView, backglass and topper windows of VPX 10.9. It warns when renderers have
+  the same priority, as the load order of the plugins decides then, and writes the recommended priorities on request. A
+  borderless fullscreen ScoreView is reported too, it covers the overlays of the frontend.
+- **Serum `.cROMc` Validation**: VPX 10.9 only loads Serum colorizations from `.cROMc` files. Tables of a VPX 10.9 emulator
+  with only a `.cRZ` file get a validation warning (can be disabled in the preferences).
 
 ### B2S Pro
 
@@ -84,6 +93,10 @@ VPX 10.9 drives DOF with its own plugin (libdof). It reads the DOF config from t
 
 ### Fixes
 
+- Move/Copy table: the parent ROM of a clone ROM (e.g. `afm_113.zip` for `afm_113b.zip`) was not copied into
+  `pinmame/roms`, so the table did not start. The same applies when the shared ROM is copied next to a table.
+- Move/Copy table: the shared `VPReg.stg` with the scores of all tables was copied into the `user` folder of the table.
+  Only the entries of the table are copied now, also for tables that only save settings with the script.
 - Media download: a failed download deleted the existing media file and was not reported.
 - Media download: an interrupted FTP transfer of PinballX media was installed as an incomplete file.
 - Table upload: audio files of a `medias` folder were installed as music, `.webp` and `.f4v` files were ignored.

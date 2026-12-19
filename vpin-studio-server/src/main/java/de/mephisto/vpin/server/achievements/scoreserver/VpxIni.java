@@ -23,8 +23,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Minimal text edits of the plugin sections in VPinballX.ini, the rest of the file (comments, order, line endings) is
- * left as it is.
+ * Minimal text edits of VPinballX.ini (plugin sections, display renderer priorities), the rest of the file (comments,
+ * order, line endings) is left as it is.
  */
 public class VpxIni {
   public static final String INI = "VPinballX.ini";
@@ -203,6 +203,105 @@ public class VpxIni {
     if (updated.equals(content.text)) {
       return false;
     }
+    write(ini, content, updated);
+    return true;
+  }
+
+  /**
+   * Sets the given values in the given section, the keys are matched case-insensitively and keep their spelling,
+   * missing keys are added at the end of the section, a missing section at the end of the file. A backup
+   * {@code VPinballX.ini.studio.bak} is written before the first change.
+   *
+   * @return true if the file was changed
+   */
+  public static boolean setValues(@NonNull File ini, @NonNull String section, @NonNull Map<String, String> values) throws IOException {
+    Content content = read(ini);
+    String updated = setValues(content.text, section, values);
+    if (updated.equals(content.text)) {
+      return false;
+    }
+    write(ini, content, updated);
+    return true;
+  }
+
+  @NonNull
+  static String setValues(@NonNull String text, @NonNull String section, @NonNull Map<String, String> values) {
+    String nl = text.contains("\r\n") ? "\r\n" : "\n";
+    List<String> lines = new ArrayList<>(Arrays.asList(text.split("\\r?\\n", -1)));
+    boolean endsWithNl = !lines.isEmpty() && lines.get(lines.size() - 1).isEmpty();
+    if (endsWithNl) {
+      lines.remove(lines.size() - 1);
+    }
+    String header = ("[" + section + "]").toLowerCase(Locale.ROOT);
+
+    int start = -1;
+    for (int i = 0; i < lines.size(); i++) {
+      if (lines.get(i).strip().toLowerCase(Locale.ROOT).equals(header)) {
+        start = i;
+        break;
+      }
+    }
+    boolean changed = false;
+    if (start < 0) {
+      if (!lines.isEmpty() && !lines.get(lines.size() - 1).isBlank()) {
+        lines.add("");
+      }
+      lines.add("[" + section + "]");
+      for (Map.Entry<String, String> value : values.entrySet()) {
+        lines.add(value.getKey() + " = " + value.getValue());
+      }
+      changed = true;
+    }
+    else {
+      int end = lines.size();
+      for (int j = start + 1; j < lines.size(); j++) {
+        if (lines.get(j).strip().startsWith("[")) {
+          end = j;
+          break;
+        }
+      }
+      // the last non-blank line of the section, new keys go below it
+      int insertAt = start + 1;
+      for (int j = start + 1; j < end; j++) {
+        if (!lines.get(j).isBlank()) {
+          insertAt = j + 1;
+        }
+      }
+      for (Map.Entry<String, String> value : values.entrySet()) {
+        boolean found = false;
+        for (int j = start + 1; j < end; j++) {
+          String line = lines.get(j);
+          String s = line.strip();
+          int eq = s.indexOf('=');
+          if (s.startsWith(";") || s.startsWith("#") || eq <= 0) {
+            continue;
+          }
+          String key = s.substring(0, eq).strip();
+          if (key.equalsIgnoreCase(value.getKey())) {
+            found = true;
+            if (!s.substring(eq + 1).strip().equals(value.getValue())) {
+              String separator = line.contains(" = ") ? " = " : "=";
+              lines.set(j, key + separator + value.getValue());
+              changed = true;
+            }
+            break;
+          }
+        }
+        if (!found) {
+          lines.add(insertAt, value.getKey() + " = " + value.getValue());
+          insertAt++;
+          end++;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) {
+      return text;
+    }
+    return String.join(nl, lines) + (endsWithNl || start < 0 ? nl : "");
+  }
+
+  private static void write(@NonNull File ini, @NonNull Content content, @NonNull String updated) throws IOException {
     File backup = new File(ini.getParentFile(), ini.getName() + ".studio.bak");
     if (!backup.exists()) {
       Files.copy(ini.toPath(), backup.toPath());
@@ -217,7 +316,6 @@ public class VpxIni {
     File tmp = new File(ini.getParentFile(), ini.getName() + ".studio.tmp");
     Files.write(tmp.toPath(), data);
     Files.move(tmp.toPath(), ini.toPath(), StandardCopyOption.REPLACE_EXISTING);
-    return true;
   }
 
   @NonNull

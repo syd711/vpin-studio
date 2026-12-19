@@ -61,6 +61,9 @@ public class VPinMameService implements InitializingBean {
 
   private final Map<String, Boolean> romValidationCache = new ConcurrentHashMap<>();
 
+  /** see {@link #getCloneParents()} */
+  private volatile Map<String, String> cloneParents;
+
   @Autowired
   protected SystemService systemService;
 
@@ -327,6 +330,58 @@ public class VPinMameService implements InitializingBean {
 
   public Map<String, String> getClones(@NonNull File mameFolder) {
     return listroms(mameFolder, "-listclones");
+  }
+
+  /**
+   * The clones of PinMAME with their parent ROM, both lowercase, from {@code PinMAME.exe -listclones}. Loaded once,
+   * empty if there is no PinMAME.exe in the VPinMAME folder.
+   */
+  @NonNull
+  public Map<String, String> getCloneParents() {
+    Map<String, String> result = cloneParents;
+    if (result == null) {
+      synchronized (this) {
+        result = cloneParents;
+        if (result == null) {
+          result = loadCloneParents();
+          cloneParents = result;
+        }
+      }
+    }
+    return result;
+  }
+
+  @NonNull
+  private Map<String, String> loadCloneParents() {
+    File folder = getMameFolder();
+    if (folder == null || getMameExe(folder) == null) {
+      return Map.of();
+    }
+    Map<String, String> result = new HashMap<>();
+    for (Map.Entry<String, String> entry : getClones(folder).entrySet()) {
+      String clone = entry.getKey().trim().toLowerCase(Locale.ROOT);
+      String parent = entry.getValue().trim().toLowerCase(Locale.ROOT);
+      // header line "Name: Clone of:"
+      if (clone.endsWith(":") || parent.isEmpty() || parent.contains(" ") || parent.endsWith(":")) {
+        continue;
+      }
+      result.put(clone, parent);
+    }
+    LOG.info("Loaded {} PinMAME clones", result.size());
+    return Collections.unmodifiableMap(result);
+  }
+
+  /**
+   * The parent ROM zip a split clone ROM needs next to it, see {@link ParentRomResolver}.
+   *
+   * @return the parent zip in the folder of the given ROM, null if there is none
+   */
+  @Nullable
+  public File getParentRomFile(@Nullable File romFile) {
+    if (romFile == null || !romFile.isFile()) {
+      return null;
+    }
+    return ParentRomResolver.findParentRom(romFile, getCloneParents());
   }
 
   private Map<String, String> listroms(@NonNull File mameFolder, String option) {

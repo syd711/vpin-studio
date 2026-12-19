@@ -281,4 +281,89 @@ public class VpxSettingsCheckServiceTest {
     assertThat(check.getTables().getFindings()).isEmpty();
     assertThat(folder(check, FolderKind.PUP).isPluginEnabled()).isFalse();
   }
+
+  // ---- display windows (VPX 10.9) ----
+
+  private static VpxSettingsCheck.DisplayCheck display(VpxSettingsCheck check, VpxSettingsCheck.DisplayWindow window) {
+    return check.getDisplays().stream().filter(d -> d.getWindow() == window).findFirst().orElseThrow();
+  }
+
+  @Test
+  void displays_onlyForVpx109() throws Exception {
+    writeIni("appdata/VPinballX/10.8/VPinballX.ini", "[Backglass]\nBackglassOutput = 1\n");
+    assertThat(service.check(emulator("10.8.1.3788", "")).getDisplays()).isEmpty();
+  }
+
+  @Test
+  void displays_closedWindowsAreNotChecked() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "");
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+
+    assertThat(check.getDisplays()).hasSize(3);
+    assertThat(check.getDisplays()).allMatch(d -> !d.isEnabled() && d.getStatus() == Severity.INFO && d.getFindings().isEmpty());
+    assertThat(codes(check)).doesNotContain(Code.RENDERER_PRIORITY_TIE);
+  }
+
+  @Test
+  void displays_defaultPrioritiesTie() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Backglass]\nBackglassOutput = 1\n\n[Topper]\nTopperOutput = 1\n");
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+
+    VpxSettingsCheck.DisplayCheck backglass = display(check, VpxSettingsCheck.DisplayWindow.Backglass);
+    assertThat(backglass.getStatus()).isEqualTo(Severity.WARN);
+    assertThat(backglass.hasPriorityTie()).isTrue();
+    assertThat(backglass.getFindings().get(0).getArgs()).containsExactly("Backglass", "PUP, B2S, Nixie");
+    assertThat(backglass.getRenderers()).extracting(VpxSettingsCheck.RendererPriority::getId).containsExactly("PUP", "B2S", "Nixie", "VPX.Frontend");
+    assertThat(backglass.getRenderers()).allMatch(r -> r.getPriority() == null);
+
+    // B2S does not render on the topper
+    assertThat(display(check, VpxSettingsCheck.DisplayWindow.Topper).getFindings().get(0).getArgs()).containsExactly("Topper", "PUP, Nixie");
+    assertThat(display(check, VpxSettingsCheck.DisplayWindow.ScoreView).isEnabled()).isFalse();
+  }
+
+  @Test
+  void displays_distinctPrioritiesAreFine_disabledAndRemovedRenderersDoNotTie() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Backglass]\nBackglassOutput = 1\nPriority.PUP = 5\nPriority.B2S = 10\n\n"
+        + "[Topper]\nTopperOutput = 1\nPriority.Nixie = -1\n\n"
+        + "[ScoreView]\nScoreViewOutput = 1\n\n[Plugin.PUP]\nEnable = 0\n");
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+
+    // B2S 10 before Nixie 0 (PUP is off): an order other than the recommended one is left alone
+    assertThat(display(check, VpxSettingsCheck.DisplayWindow.Backglass).getFindings()).isEmpty();
+    assertThat(display(check, VpxSettingsCheck.DisplayWindow.Backglass).getStatus()).isEqualTo(Severity.OK);
+    // PUP is off, Nixie removed by its negative priority
+    assertThat(display(check, VpxSettingsCheck.DisplayWindow.Topper).getFindings()).isEmpty();
+    // Nixie and B2S tie, PUP is off
+    assertThat(display(check, VpxSettingsCheck.DisplayWindow.ScoreView).getFindings().get(0).getArgs()).containsExactly("ScoreView", "Nixie, B2S");
+  }
+
+  @Test
+  void displays_fullscreenScoreView() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[ScoreView]\nScoreViewOutput = 1\nScoreViewFullScreen = 1\n"
+        + "Priority.Nixie = 30\nPriority.B2S = 20\nPriority.PUP = 10\n");
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+
+    VpxSettingsCheck.DisplayCheck scoreView = display(check, VpxSettingsCheck.DisplayWindow.ScoreView);
+    assertThat(scoreView.getFindings()).extracting(VpxSettingsCheck.Finding::getCode).containsExactly(Code.SCOREVIEW_FULLSCREEN);
+    assertThat(scoreView.getStatus()).isEqualTo(Severity.INFO);
+    assertThat(codes(check)).contains(Code.SCOREVIEW_FULLSCREEN);
+  }
+
+  @Test
+  void applyRecommendedPriorities_onlyTiedWindows() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Backglass]\r\nBackglassOutput = 1\r\n\r\n"
+        + "[ScoreView]\r\nScoreViewOutput = 1\r\nPriority.B2S = 40\r\nPriority.Nixie = 30\r\nPriority.PUP = 10\r\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+
+    assertThat(service.applyRecommendedPriorities(emulator)).containsExactly(VpxSettingsCheck.DisplayWindow.Backglass);
+
+    String text = Files.readString(ini.toPath());
+    assertThat(text).contains("[Backglass]\r\nBackglassOutput = 1\r\nPriority.PUP = 30\r\nPriority.B2S = 20\r\nPriority.Nixie = 10\r\nPriority.VPX.Frontend = 0\r\n");
+    // the own order of the ScoreView is kept
+    assertThat(text).contains("Priority.B2S = 40");
+    assertThat(new File(ini.getParentFile(), "VPinballX.ini.studio.bak")).exists();
+    assertThat(display(service.check(emulator), VpxSettingsCheck.DisplayWindow.Backglass).getFindings()).isEmpty();
+    // nothing left to do
+    assertThat(service.applyRecommendedPriorities(emulator)).isEmpty();
+  }
 }

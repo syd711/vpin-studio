@@ -91,6 +91,25 @@ public class VPXResource {
     return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
   }
 
+  /**
+   * Writes the recommended renderer priorities of the display windows whose priorities tie into the VPinballX.ini
+   * (VPX 10.9) and returns the new check.
+   */
+  @PostMapping("/settingscheck/{emulatorId}/priorities")
+  public VpxSettingsCheck applyRecommendedPriorities(@PathVariable("emulatorId") int emulatorId) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+    }
+    try {
+      vpxSettingsCheckService.applyRecommendedPriorities(emulator);
+    }
+    catch (Exception e) {
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
+    }
+    return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
+  }
+
   @GetMapping("/checksum/{id}")
   public String checksum(@PathVariable("id") int id) {
     return vpxService.getChecksum(gameService.getGame(id));

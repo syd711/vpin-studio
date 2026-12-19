@@ -57,6 +57,16 @@ public class VpxServiceClient extends VPinStudioClientService {
     return getRestClient().get(API + "vpx/settingscheck/" + emulatorId, VpxSettingsCheck.class);
   }
 
+  /**
+   * Writes the recommended renderer priorities of the display windows whose priorities tie into the VPinballX.ini
+   * (VPX 10.9, the ini is backed up before the first change of the Studio).
+   *
+   * @return the new check
+   */
+  public VpxSettingsCheck applyRecommendedPriorities(int emulatorId) {
+    return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/priorities", new HashMap<>(), VpxSettingsCheck.class);
+  }
+
   public POVRepresentation getPOV(int gameId) {
     Map<String, Object> povData = getRestClient().get(API + "vpx/pov/" + gameId, Map.class);
     return new POVRepresentation(povData);

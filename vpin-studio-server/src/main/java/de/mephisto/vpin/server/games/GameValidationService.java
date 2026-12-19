@@ -24,6 +24,7 @@ import de.mephisto.vpin.restclient.validation.*;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.highscores.HighscoreResolver;
 import de.mephisto.vpin.server.highscores.HighscoreService;
@@ -38,6 +39,7 @@ import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vps.VpsService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.apache.commons.lang3.StringUtils;
@@ -115,6 +117,9 @@ public class GameValidationService implements InitializingBean, PreferenceChange
 
     @Autowired
     private DOFLinxService dofLinxService;
+
+    @Autowired
+    private VpxSettingsService vpxSettingsService;
 
     private ValidationSettings validationSettings;
     private IgnoredValidationSettings ignoredValidationSettings;
@@ -591,6 +596,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             }
             case serum: {
                 validateSerumFile(game, altColor, UploaderAnalysis.SERUM_SUFFIX, result);
+                validateSerumCROMc(game, result);
                 break;
             }
             case cROMc: {
@@ -653,6 +659,27 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (!names.isEmpty() && names.stream().noneMatch(altColor::contains)) {
             result.add(ValidationStateFactory.create(CODE_ALT_COLOR_FILES_MISSING, names.get(0)));
         }
+    }
+
+    /**
+     * The colorization type "serum" means a .cRZ without a .cROMc (a .cROMc wins, see {@link AltColorService}). The
+     * Serum plugin of VPX 10.9 only loads &lt;rom&gt;.cROMc, a .cRZ is skipped (vpinball plugins/serum
+     * GetColorization), so the table runs without colors unless the Serum plugin is off and the colorization runs
+     * through the DMD device of VPinMAME.
+     */
+    private void validateSerumCROMc(Game game, List<ValidationState> result) {
+        if (!isValidationEnabled(game, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED)) {
+            return;
+        }
+        GameEmulator emulator = game.getEmulator();
+        if (emulator == null || !emulator.isVpxEmulator() || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+            return;
+        }
+        if (!vpxSettingsService.isPluginEnabled(emulator, "PinMAME") || !vpxSettingsService.isPluginEnabled(emulator, "Serum")) {
+            return;
+        }
+        String name = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
+        result.add(ValidationStateFactory.create(CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, StringUtils.defaultString(name) + "." + UploaderAnalysis.CROMC_SUFFIX));
     }
 
     public List<ValidationState> validateAltSound(Game game) {

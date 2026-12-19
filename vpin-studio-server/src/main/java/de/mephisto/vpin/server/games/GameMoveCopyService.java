@@ -15,7 +15,11 @@ import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.pinemhi.PINemHiService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
+import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vpx.VPXUtil;
+import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegSplitter;
+import de.mephisto.vpin.restclient.system.ScoringDBMapping;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -55,8 +59,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Moves or copies a VPX table between VPX emulators, see {@link #moveOrCopyGame(int, int, boolean, boolean, SubfolderNaming, boolean)}.
@@ -153,6 +159,9 @@ public class GameMoveCopyService {
 
   @Autowired
   private VPinMameRomAliasService romAliasService;
+
+  @Autowired
+  private VPinMameService vPinMameService;
 
   @Autowired
   private VPXService vpxService;
@@ -346,7 +355,8 @@ public class GameMoveCopyService {
     }
     File targetParent = target.getParentFile();
     //all versions of the backglass, the move deletes all of them at the source
-    List<File> copiedBackglasses = copyBackglassVersions(original, targetParent, target.getName());
+    List<File> copiedBackglasses = copyBackglassVersions(original, targetParent, target.getName(),
+        EmulatorVersion.isVpx109CommandLine(targetEmulator.getEmulatorVersion()));
     FileUtils.cloneFile(original.getPOVFile(), targetParent, target.getName());
     FileUtils.cloneFile(original.getIniFile(), targetParent, target.getName());
     FileUtils.cloneFile(original.getResFile(), targetParent, target.getName());
@@ -524,6 +534,12 @@ public class GameMoveCopyService {
           targetRomFolder.mkdirs();
           org.apache.commons.io.FileUtils.copyFile(sourceRom, targetRom);
           LOG.info("Copied ROM \"{}\" to \"{}\"", sourceRom.getAbsolutePath(), targetRom.getAbsolutePath());
+
+          //a split clone ROM does not start without its parent, which must be next to it in pinmame/roms
+          File parentRom = vPinMameService.getParentRomFile(sourceRom);
+          if (parentRom != null) {
+            copyAssetFile(parentRom, new File(targetRomFolder, parentRom.getName()), "parent ROM", false);
+          }
         }
       }
 
@@ -560,9 +576,9 @@ public class GameMoveCopyService {
   }
 
   /**
-   * Copies the highscore files kept in the user folder: the highscore text file of EM tables, or the
-   * VPReg.stg file of tables saving their highscores via the script. The VPReg.stg file holds the entries of
-   * all tables, so an existing one of the target is never overwritten.
+   * Copies the highscore files kept in the user folder: the highscore text file of EM tables, and the entries of the
+   * table in the VPReg.stg file (VPReg.ini of VPX 10.9) for tables saving values via the script, see
+   * {@link #copyVPRegEntries(Game, File)}.
    */
   private void copyHighscoreFiles(Game original, Game importedGame) {
     try {
@@ -573,15 +589,62 @@ public class GameMoveCopyService {
         copyAssetFile(sourceHsFile, new File(targetUserFolder, sourceHsFile.getName()), "highscore text file", true);
       }
 
-      if (HighscoreType.VPReg.equals(original.getHighscoreType())) {
-        File sourceStg = folderLookupService.getVPRegFileForGame(original).getFile();
-        if (sourceStg != null && sourceStg.exists()) {
-          copyAssetFile(sourceStg, new File(targetUserFolder, sourceStg.getName()), "VPReg.stg file", false);
-        }
-      }
+      copyVPRegEntries(original, targetUserFolder);
     }
     catch (Exception e) {
       LOG.error("Failed to copy highscore files for \"{}\": {}", original.getGameDisplayName(), e.getMessage(), e);
+    }
+  }
+
+  /**
+   * The VPReg.stg of the source holds the entries of all tables (one storage per name the scripts pass to
+   * SaveValue), so only the storages of this table are copied into the VPReg file of the target user folder, which is
+   * created if needed. Storages that already exist in the target are kept. The storage names are taken from the
+   * script, the ROM and the table name of the highscore mapping. If none of them is found in the source although the
+   * table keeps its highscores there, the whole file is copied as before, unless the target already has one.
+   */
+  private void copyVPRegEntries(Game original, File targetUserFolder) throws Exception {
+    boolean vpRegHighscores = HighscoreType.VPReg.equals(original.getHighscoreType());
+    String script = original.getGameFile().isFile() ? VPXUtil.readScript(original.getGameFile()) : null;
+    if (!vpRegHighscores && !VPRegSplitter.usesVPReg(script)) {
+      return;
+    }
+
+    File source = folderLookupService.getVPRegFileForGame(original).getFile();
+    if (source == null || !source.isFile()) {
+      //tables saving settings only (no highscores) are not found by the highscore lookup
+      source = new File(folderLookupService.getUserFolder(original), "VPReg.stg");
+      if (!source.isFile()) {
+        return;
+      }
+    }
+    File target = new File(targetUserFolder, source.getName());
+    if (source.getAbsoluteFile().equals(target.getAbsoluteFile())) {
+      return;
+    }
+
+    Set<String> names = new LinkedHashSet<>(VPRegSplitter.getStorageNames(script));
+    for (String rom : new String[]{original.getRom(), original.getScannedRom()}) {
+      if (!StringUtils.isEmpty(rom)) {
+        names.add(rom);
+        names.add(rom + "_VPX");
+      }
+    }
+    if (!StringUtils.isEmpty(original.getTableName())) {
+      names.add(original.getTableName());
+    }
+    ScoringDBMapping mapping = !StringUtils.isEmpty(original.getRom()) ? systemService.getScoringDatabase().getHighscoreMapping(original.getRom()) : null;
+    if (mapping != null && !StringUtils.isEmpty(mapping.getTableName())) {
+      names.add(mapping.getTableName());
+    }
+
+    List<String> copied = VPRegSplitter.copyStorages(source, target, names);
+    if (!copied.isEmpty()) {
+      LOG.info("VPReg entries {} of \"{}\" are in \"{}\"", copied, original.getGameDisplayName(), target.getAbsolutePath());
+    }
+    else if (vpRegHighscores) {
+      LOG.warn("No VPReg entry of \"{}\" found in \"{}\" (tried {}), copying the whole file", original.getGameDisplayName(), source.getAbsolutePath(), names);
+      copyAssetFile(source, target, "VPReg file", false);
     }
   }
 
@@ -999,11 +1062,13 @@ public class GameMoveCopyService {
 
   /**
    * Copies all versions of the backglass of a table, of all types ("Table.directb2s", "Table.B2SPro",
-   * "Table (1).directb2s", ...), named after the target table and keeping their version marker.
+   * "Table (1).directb2s", ...), named after the target table and keeping their version marker, and the parked
+   * backglasses, see {@link #copyParkedBackglasses(Game, File, File, String, boolean, List)}.
    *
+   * @param restoreParked true to restore parked backglasses as backglass of the target table (VPX 10.9 targets)
    * @return the copied source files, including the {@link BackglassDisplaysFile}s
    */
-  List<File> copyBackglassVersions(Game original, File targetFolder, String targetFileName) throws IOException {
+  List<File> copyBackglassVersions(Game original, File targetFolder, String targetFileName, boolean restoreParked) throws IOException {
     File active = original.getDirectB2SFile();
     File backglassFolder = active.getParentFile();
     List<File> sources = new ArrayList<>();
@@ -1035,7 +1100,101 @@ public class GameMoveCopyService {
         copied.add(BackglassDisplaysFile.of(source));
       }
     }
+
+    copyParkedBackglasses(original, backglassFolder, targetFolder, targetBaseName, restoreParked, copied);
     return copied;
+  }
+
+  /**
+   * Copies the backglasses that were "parked" next to the table by other tools or by hand, usually to let a PUP pack
+   * show the backglass instead: "Table.BG", "Table.directb2s.bak", "Table.directb2s.disabled", ... They are recognized
+   * by their content, see {@link #findParkedBackglasses(File, String...)}.
+   * <p>
+   * With {@code restore} (VPX 10.9 target, where the renderer priorities decide between PUP and B2S), the first one
+   * becomes the backglass of the table if the target has none, the others become disabled versions
+   * ("Table (1).directb2s"). Otherwise they keep their name suffix, so that nothing changes for the target.
+   */
+  private void copyParkedBackglasses(Game original, @Nullable File backglassFolder, File targetFolder, String targetBaseName,
+                                     boolean restore, List<File> copied) throws IOException {
+    if (backglassFolder == null) {
+      return;
+    }
+    String tableBaseName = FilenameUtils.getBaseName(original.getGameFile().getName());
+    String backglassBaseName = FilenameUtils.getBaseName(original.getDirectB2SFile().getName());
+    for (ParkedBackglass parked : findParkedBackglasses(backglassFolder, tableBaseName, backglassBaseName)) {
+      if (copied.contains(parked.file())) {
+        continue;
+      }
+      File target;
+      if (restore) {
+        File activeTarget = new File(targetFolder, targetBaseName + parked.type().getSuffix());
+        boolean hasActive = BackglassNamingHelper.findExistingBackglassFileName(targetFolder, targetBaseName) != null;
+        target = hasActive ? BackglassNamingHelper.uniqueBackglassFile(activeTarget) : activeTarget;
+      }
+      else {
+        target = new File(targetFolder, targetBaseName + parked.suffix());
+      }
+      if (!parked.file().getAbsoluteFile().equals(target.getAbsoluteFile())) {
+        org.apache.commons.io.FileUtils.copyFile(parked.file(), target);
+        LOG.info("Copied parked backglass \"{}\" to \"{}\"", parked.file().getAbsolutePath(), target.getAbsolutePath());
+      }
+      copied.add(parked.file());
+    }
+  }
+
+  /**
+   * A backglass file next to the table that is not named like one.
+   *
+   * @param suffix the part of the file name after the base name, e.g. ".directb2s.bak"
+   */
+  record ParkedBackglass(File file, String suffix, BackglassFileType type) {
+  }
+
+  /**
+   * @return the files "&lt;base name&gt;.&lt;anything&gt;" in the folder that are no backglass file by their name but by
+   * their content (the DirectB2SData XML root), e.g. "Table.BG" or "Table.directb2s.bak"
+   */
+  static List<ParkedBackglass> findParkedBackglasses(File folder, String... baseNames) {
+    List<ParkedBackglass> result = new ArrayList<>();
+    String[] names = folder.list();
+    if (names == null) {
+      return result;
+    }
+    java.util.Arrays.sort(names, String.CASE_INSENSITIVE_ORDER);
+    for (String name : names) {
+      String extension = FilenameUtils.getExtension(name);
+      if (BackglassFileType.isBackglassExtension(extension) || "vpx".equalsIgnoreCase(extension)) {
+        continue;
+      }
+      for (String baseName : baseNames) {
+        if (StringUtils.isEmpty(baseName) || name.length() <= baseName.length() + 1
+            || !name.regionMatches(true, 0, baseName + ".", 0, baseName.length() + 1)) {
+          continue;
+        }
+        File file = new File(folder, name);
+        if (file.isFile() && isBackglassContent(file) && result.stream().noneMatch(p -> p.file().equals(file))) {
+          String suffix = name.substring(baseName.length());
+          BackglassFileType type = suffix.toLowerCase().startsWith(BackglassFileType.B2SPRO.getSuffix().toLowerCase() + ".")
+              ? BackglassFileType.B2SPRO : BackglassFileType.DIRECTB2S;
+          result.add(new ParkedBackglass(file, suffix, type));
+        }
+        break;
+      }
+    }
+    return result;
+  }
+
+  /**
+   * @return true if the file starts with the DirectB2SData XML root of .directb2s / .B2SPro files
+   */
+  static boolean isBackglassContent(File file) {
+    try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+      byte[] head = in.readNBytes(1024);
+      return new String(head, java.nio.charset.StandardCharsets.ISO_8859_1).toLowerCase().contains("<directb2sdata");
+    }
+    catch (IOException e) {
+      return false;
+    }
   }
 
   private void copyRemainingTableFiles(File sourceFile, File targetFolder, boolean skipPinMAME, List<File> alreadyCopied, boolean overwrite) {

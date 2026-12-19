@@ -1,12 +1,16 @@
 package de.mephisto.vpin.ui.components;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.RendererPriority;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
+import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.SystemUtil;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -14,6 +18,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
@@ -38,16 +43,19 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
 /**
- * Read-only view of the VPX settings check (#1135): which VPinballX.ini VPX reads, where it looks for each kind of
- * file and the tables whose files VPX will not find. Shown in the right panel of the VPX tab, see
+ * View of the VPX settings check (#1135): which VPinballX.ini VPX reads, where it looks for each kind of file, which
+ * renderer fills the display windows of VPX 10.9 and the tables whose files VPX will not find. The only change it
+ * offers is writing the recommended renderer priorities. Shown in the right panel of the VPX tab, see
  * {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
  */
 public class VpxSettingsCheckController implements Initializable {
@@ -177,6 +185,9 @@ public class VpxSettingsCheckController implements Initializable {
       return;
     }
     content.getChildren().add(foldersSection(check));
+    if (!check.getDisplays().isEmpty()) {
+      content.getChildren().add(displaysSection(check));
+    }
     if (check.getTables() != null) {
       content.getChildren().add(tablesSection(check.getTables()));
     }
@@ -300,6 +311,123 @@ public class VpxSettingsCheckController implements Initializable {
       row.getChildren().add(findingRow(folder.getCode().getSeverity(), findingText(folder.getCode(), folder.getArgs())));
     }
     return row;
+  }
+
+  /**
+   * The display windows of VPX 10.9 and the order of their renderers, with the action to write the recommended
+   * priorities when renderers tie.
+   */
+  private Node displaysSection(VpxSettingsCheck check) {
+    VBox box = new VBox(10);
+    box.getChildren().add(hint(Messages.get(KEY + "displays_hint")));
+    VBox rows = new VBox();
+    rows.getStyleClass().add("sm-inset");
+    for (DisplayCheck display : check.getDisplays()) {
+      rows.getChildren().add(displayRow(display));
+    }
+    box.getChildren().add(rows);
+
+    List<DisplayCheck> tied = check.getDisplays().stream().filter(DisplayCheck::hasPriorityTie).toList();
+    if (!tied.isEmpty()) {
+      Button apply = new Button(Messages.get(KEY + "apply_priorities"));
+      apply.getStyleClass().add("sm-button");
+      FontIcon icon = new FontIcon("mdi2a-auto-fix");
+      icon.setIconSize(16);
+      icon.getStyleClass().add("c-icon-white");
+      apply.setGraphic(icon);
+      apply.setMnemonicParsing(false);
+      apply.setOnAction(e -> onApplyPriorities(check, tied));
+      box.getChildren().add(apply);
+    }
+    return section(Messages.get(KEY + "section_displays"), box);
+  }
+
+  private Node displayRow(DisplayCheck display) {
+    String window = display.getWindow().name();
+    VBox row = new VBox(4);
+    row.getStyleClass().add("sm-row");
+    row.setPadding(new Insets(8, 10, 8, 10));
+
+    Label name = new Label(Messages.get(KEY + "window." + window));
+    name.getStyleClass().add("sm-text-bold");
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    HBox header = new HBox(10, name, spacer);
+    header.setAlignment(Pos.CENTER_LEFT);
+    if (!display.isEnabled()) {
+      header.getChildren().add(pill(Messages.get(KEY + "window_off"), "sm-pill-unknown"));
+      row.getChildren().add(header);
+      row.getChildren().add(small(Messages.get(KEY + "window_off_hint", window, display.getWindow().getOutputKey())));
+      return row;
+    }
+    String mode = Messages.get(KEY + "output." + Math.min(display.getOutputMode(), 2));
+    if (display.getOutputMode() == 1) {
+      mode = mode + ", " + Messages.get(KEY + "fullscreen." + Math.min(display.getFullScreenMode(), 2));
+    }
+    header.getChildren().addAll(small(mode), statusPill(display.getStatus()));
+    row.getChildren().add(header);
+
+    // the renderers in the order VPX asks them, renderers of disabled plugins and negative priorities are left out
+    List<String> order = display.getRenderers().stream()
+        .filter(r -> r.isPluginEnabled() && r.getEffectivePriority() >= 0)
+        .sorted(Comparator.comparingInt(RendererPriority::getEffectivePriority).reversed())
+        .map(r -> Messages.get(KEY + "renderer." + r.getId()) + " (" + (r.getPriority() != null ? r.getPriority() : Messages.get(KEY + "not_set")) + ")")
+        .toList();
+    row.getChildren().add(mono(String.join("  →  ", order)));
+
+    for (VpxSettingsCheck.Finding finding : display.getFindings()) {
+      row.getChildren().add(findingRow(finding.getSeverity(), findingText(finding.getCode(), localizedArgs(finding))));
+    }
+    return row;
+  }
+
+  /**
+   * The tie finding names the window and the renderer ids, both are shown with their display names.
+   */
+  private static List<String> localizedArgs(VpxSettingsCheck.Finding finding) {
+    if (finding.getCode() != Code.RENDERER_PRIORITY_TIE || finding.getArgs().size() < 2) {
+      return finding.getArgs();
+    }
+    String window = Messages.get(KEY + "window." + finding.getArgs().get(0));
+    String renderers = java.util.Arrays.stream(finding.getArgs().get(1).split(",\\s*"))
+        .map(id -> Messages.get(KEY + "renderer." + id))
+        .collect(java.util.stream.Collectors.joining(", "));
+    return List.of(window, renderers);
+  }
+
+  private void onApplyPriorities(VpxSettingsCheck check, List<DisplayCheck> tied) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null || target.getId() != check.getEmulatorId()) {
+      return;
+    }
+    StringBuilder values = new StringBuilder();
+    for (DisplayCheck display : tied) {
+      String priorities = display.getRenderers().stream()
+          .map(r -> Messages.get(KEY + "renderer." + r.getId()) + " = " + r.getRecommended())
+          .collect(java.util.stream.Collectors.joining(", "));
+      values.append(Messages.get(KEY + "window." + display.getWindow().name())).append(": ").append(priorities).append("\n");
+    }
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get(KEY + "apply_priorities_title"),
+        values.toString().trim(), Messages.get(KEY + "apply_priorities_text"), Messages.get("common.apply"));
+    if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+      return;
+    }
+    int id = ++loadId;
+    refreshBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getVpxService().applyRecommendedPriorities(target.getId()))
+        .thenAcceptLater(updated -> {
+          if (id != loadId) {
+            return;
+          }
+          refreshBtn.setDisable(false);
+          show(updated);
+          notifySummary(updated);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to apply the renderer priorities: {}", e.getMessage(), e);
+          refreshBtn.setDisable(false);
+          WidgetFactory.showAlert(Studio.stage, Messages.get(KEY + "apply_priorities_failed", e.getMessage()));
+        });
   }
 
   private Node tablesSection(VpxSettingsCheck.Tables tables) {

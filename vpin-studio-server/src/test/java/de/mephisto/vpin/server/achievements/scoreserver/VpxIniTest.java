@@ -159,4 +159,24 @@ public class VpxIniTest {
     assertThat(VpxIni.isPluginCompatible("10.8.1", "10.8.1.5436")).isFalse();
     assertThat(VpxIni.isPluginCompatible(null, "10.8.1.5436")).isFalse();
   }
+
+  @Test
+  void setValues_replacesKeepingSpellingAndAddsMissingKeysAtTheEndOfTheSection() {
+    String ini = "[Player]\r\nX = 1\r\n\r\n[backglass]\r\nBackglassOutput = 1\r\npriority.b2s=5\r\n\r\n[Topper]\r\nTopperOutput = 0\r\n";
+    java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+    values.put("Priority.PUP", "30");
+    values.put("Priority.B2S", "20");
+
+    String result = VpxIni.setValues(ini, "Backglass", values);
+
+    assertThat(result).isEqualTo("[Player]\r\nX = 1\r\n\r\n[backglass]\r\nBackglassOutput = 1\r\npriority.b2s=20\r\nPriority.PUP = 30\r\n\r\n[Topper]\r\nTopperOutput = 0\r\n");
+    assertThat(VpxIni.setValues(result, "Backglass", values)).isSameAs(result);
+  }
+
+  @Test
+  void setValues_addsMissingSection() {
+    String result = VpxIni.setValues("[Player]\nX = 1\n", "Topper", java.util.Map.of("Priority.PUP", "20"));
+
+    assertThat(result).isEqualTo("[Player]\nX = 1\n\n[Topper]\nPriority.PUP = 20\n");
+  }
 }

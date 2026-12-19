@@ -3,7 +3,10 @@ package de.mephisto.vpin.server.vpx;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayWindow;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.RendererPriority;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderKind;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.SetBy;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
@@ -27,15 +30,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
- * Read-only check of the settings of a VPX emulator (#1135): which VPinballX.ini VPX reads, where VPX 10.9 looks for
- * each kind of file (see {@link VpxPluginFolders}) and where this differs from what the Studio or the frontend
- * expects. Nothing is written.
+ * Check of the settings of a VPX emulator (#1135): which VPinballX.ini VPX reads, where VPX 10.9 looks for each kind
+ * of file (see {@link VpxPluginFolders}), which renderer fills its display windows, and where this differs from what
+ * the Studio or the frontend expects. The check writes nothing, only
+ * {@link #applyRecommendedPriorities(GameEmulator)} changes the ini on request.
  * <p>
  * The lookup order of the plugins (vpinball sources, plugins/pinmame, altsound, serum, vni, pup, dof): the files next
  * to the table first, then the folder set in VPinballX.ini. Without such a folder, VPX 10.9 does not read the shared
@@ -80,6 +87,9 @@ public class VpxSettingsCheckService {
       Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
       Context context = new Context(emulator, values, ini);
       checkFolders(context, check);
+      if (context.enabledByDefault()) {
+        checkDisplays(context, check);
+      }
       if (games != null) {
         checkTables(context, games, check);
       }
@@ -89,6 +99,9 @@ public class VpxSettingsCheckService {
       if (folder.getCode() != null) {
         check.getFindings().add(new VpxSettingsCheck.Finding(folder.getCode(), folder.getArgs()));
       }
+    }
+    for (DisplayCheck display : check.getDisplays()) {
+      check.getFindings().addAll(display.getFindings());
     }
     if (check.getTables() != null) {
       for (VpxSettingsCheck.TableFinding finding : check.getTables().getFindings()) {
@@ -324,7 +337,145 @@ public class VpxSettingsCheckService {
     return row;
   }
 
-  //------------------------------------------- C. tables -------------------------------------------------------------
+  //------------------------------------------- C. displays -----------------------------------------------------------
+
+  /** the renderer of the frontend of VPX, only active in its mini frontend */
+  static final String RENDERER_FRONTEND = "VPX.Frontend";
+
+  /**
+   * The renderers VPX 10.9 asks for each display window ({@code Priority.<id>} in the section of the window) with the
+   * recommended priority, highest first. VPX shows the first renderer (highest priority) that has content, ties are
+   * decided by the load order of the plugins. The recommendation of the vpx109-migrator: the PinMAME/FlexDMD DMD
+   * (Nixie) on the ScoreView, PUP before the directb2s on the backglass and topper, the static media of the frontend
+   * last.
+   */
+  static final Map<DisplayWindow, Map<String, Integer>> RECOMMENDED_PRIORITIES = new EnumMap<>(DisplayWindow.class);
+
+  /** the plugin of a renderer, enabled by default in VPX 10.9 */
+  private static final Map<String, String> RENDERER_PLUGINS = Map.of("B2S", "B2S", "PUP", "PUP", "Nixie", "Nixie");
+
+  static {
+    Map<String, Integer> scoreView = new LinkedHashMap<>();
+    scoreView.put("Nixie", 30);
+    scoreView.put("B2S", 20);
+    scoreView.put("PUP", 10);
+    scoreView.put(RENDERER_FRONTEND, 0);
+    RECOMMENDED_PRIORITIES.put(DisplayWindow.ScoreView, scoreView);
+
+    Map<String, Integer> backglass = new LinkedHashMap<>();
+    backglass.put("PUP", 30);
+    backglass.put("B2S", 20);
+    backglass.put("Nixie", 10);
+    backglass.put(RENDERER_FRONTEND, 0);
+    RECOMMENDED_PRIORITIES.put(DisplayWindow.Backglass, backglass);
+
+    // B2S does not render on the topper
+    Map<String, Integer> topper = new LinkedHashMap<>();
+    topper.put("PUP", 20);
+    topper.put("Nixie", 10);
+    topper.put(RENDERER_FRONTEND, 0);
+    RECOMMENDED_PRIORITIES.put(DisplayWindow.Topper, topper);
+  }
+
+  private void checkDisplays(@NonNull Context c, @NonNull VpxSettingsCheck check) {
+    for (DisplayWindow window : DisplayWindow.values()) {
+      check.getDisplays().add(checkDisplay(c.values, c.version, window));
+    }
+  }
+
+  @NonNull
+  static DisplayCheck checkDisplay(@NonNull Map<String, Map<String, String>> values, @Nullable String version, @NonNull DisplayWindow window) {
+    Map<String, String> section = values.getOrDefault(window.name().toLowerCase(Locale.ROOT), Map.of());
+    DisplayCheck display = new DisplayCheck();
+    display.setWindow(window);
+    display.setOutputMode(intValue(section.get(window.getOutputKey().toLowerCase(Locale.ROOT)), 0));
+    display.setFullScreenMode(intValue(section.get(window.getFullScreenKey().toLowerCase(Locale.ROOT)), 0));
+
+    for (Map.Entry<String, Integer> recommended : RECOMMENDED_PRIORITIES.get(window).entrySet()) {
+      String id = recommended.getKey();
+      String plugin = RENDERER_PLUGINS.get(id);
+      boolean enabled = plugin == null || VpxPluginFolders.isPluginEnabled(values, plugin, version);
+      String raw = section.get(("Priority." + id).toLowerCase(Locale.ROOT));
+      Integer priority = raw != null ? intValue(raw, 0) : null;
+      display.getRenderers().add(new RendererPriority(id, enabled, priority, recommended.getValue()));
+    }
+
+    if (!display.isEnabled()) {
+      display.setStatus(Severity.INFO);
+      return display;
+    }
+
+    // renderers with a negative priority are removed by VPX, the frontend only competes in the mini frontend
+    Map<Integer, List<String>> byPriority = new TreeMap<>();
+    for (RendererPriority renderer : display.getRenderers()) {
+      if (renderer.isPluginEnabled() && !RENDERER_FRONTEND.equals(renderer.getId()) && renderer.getEffectivePriority() >= 0) {
+        byPriority.computeIfAbsent(renderer.getEffectivePriority(), p -> new ArrayList<>()).add(renderer.getId());
+      }
+    }
+    List<String> tied = byPriority.values().stream().filter(ids -> ids.size() > 1).flatMap(List::stream).toList();
+    if (!tied.isEmpty()) {
+      display.getFindings().add(new VpxSettingsCheck.Finding(Code.RENDERER_PRIORITY_TIE, List.of(window.name(), String.join(", ", tied))));
+    }
+
+    if (window == DisplayWindow.ScoreView && display.getOutputMode() == 1 && display.getFullScreenMode() != 0) {
+      display.getFindings().add(new VpxSettingsCheck.Finding(Code.SCOREVIEW_FULLSCREEN, List.of()));
+    }
+
+    display.setStatus(display.getFindings().stream().map(VpxSettingsCheck.Finding::getSeverity)
+        .max(Comparator.naturalOrder()).orElse(Severity.OK));
+    return display;
+  }
+
+  /**
+   * Writes the recommended renderer priorities into the VPinballX.ini of the emulator, for the display windows whose
+   * priorities tie (see {@link Code#RENDERER_PRIORITY_TIE}). VPX writes the ini when it exits, so it must not run.
+   *
+   * @return the windows that have been changed
+   */
+  @NonNull
+  public List<DisplayWindow> applyRecommendedPriorities(@NonNull GameEmulator emulator) throws Exception {
+    if (!EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      throw new IllegalStateException("The renderer priorities need VPX 10.9 or newer.");
+    }
+    File ini = vpxSettingsService.findIniFile(emulator);
+    if (ini == null || !ini.isFile()) {
+      throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\".");
+    }
+    Map<String, Map<String, String>> values = VpxIni.readValues(ini);
+    List<DisplayWindow> changed = new ArrayList<>();
+    for (DisplayWindow window : DisplayWindow.values()) {
+      DisplayCheck display = checkDisplay(values, emulator.getEmulatorVersion(), window);
+      if (!display.hasPriorityTie()) {
+        continue;
+      }
+      Map<String, String> priorities = new LinkedHashMap<>();
+      RECOMMENDED_PRIORITIES.get(window).forEach((id, priority) -> priorities.put("Priority." + id, String.valueOf(priority)));
+      if (VpxIni.setValues(ini, window.name(), priorities)) {
+        changed.add(window);
+      }
+    }
+    LOG.info("Applied the recommended renderer priorities to {} of {}", changed, ini.getAbsolutePath());
+    return changed;
+  }
+
+  private static int intValue(@Nullable String raw, int defaultValue) {
+    if (raw == null) {
+      return defaultValue;
+    }
+    try {
+      return Integer.parseInt(raw.strip());
+    }
+    catch (NumberFormatException e) {
+      try {
+        return (int) Math.round(Double.parseDouble(raw.strip()));
+      }
+      catch (NumberFormatException e2) {
+        return defaultValue;
+      }
+    }
+  }
+
+  //------------------------------------------- D. tables -------------------------------------------------------------
 
   private enum TableIssue {
     ALTSOUND(Code.SHARED_ALTSOUND_UNUSED), ALTCOLOR(Code.SHARED_ALTCOLOR_UNUSED), PUP(Code.SHARED_PUP_UNUSED);

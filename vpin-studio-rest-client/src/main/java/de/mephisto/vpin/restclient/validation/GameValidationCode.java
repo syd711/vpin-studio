@@ -49,6 +49,8 @@ public interface GameValidationCode {
   int CODE_ALT_COLOR_COLORIZE_DMD_ENABLED = 80;
   int CODE_ALT_COLOR_EXTERNAL_DMD_NOT_ENABLED = 81;
   int CODE_ALT_COLOR_FILES_MISSING = 82;
+  /** VPX 10.9: the Serum plugin only loads a .cROMc, not a .cRZ */
+  int CODE_ALT_COLOR_SERUM_CROMC_REQUIRED = 83;
   int CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING = 84;
 
   int CODE_SCRIPT_CONTROLLER_STOP_MISSING = 90;
@@ -92,6 +94,7 @@ public interface GameValidationCode {
           case CODE_ALT_COLOR_COLORIZE_DMD_ENABLED -> "Colorize DMD not enabled";
           case CODE_ALT_COLOR_EXTERNAL_DMD_NOT_ENABLED -> "External DMD not enabled";
           case CODE_ALT_COLOR_FILES_MISSING -> "ALT color files are missing in the installation";
+          case CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> "Serum colorization needs a .cROMc file for VPX 10.9";
           case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> "DMD device files missing";
           case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "Controller.stop call missing";
           case CODE_SCRIPT_FILES_MISSING -> "Included script missing";

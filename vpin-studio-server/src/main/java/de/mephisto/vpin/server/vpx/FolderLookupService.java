@@ -576,6 +576,16 @@ public class FolderLookupService {
       }
       org.apache.commons.io.FileUtils.copyFile(sharedRom, target);
       LOG.info("Copied ROM \"{}\" next to table \"{}\": {}", sharedRom.getAbsolutePath(), game.getGameDisplayName(), target.getAbsolutePath());
+
+      //a split clone ROM does not start without its parent
+      File parentRom = vPinMameService.getParentRomFile(sharedRom);
+      if (parentRom != null) {
+        File parentTarget = new File(romFolder, parentRom.getName());
+        if (!parentTarget.exists()) {
+          org.apache.commons.io.FileUtils.copyFile(parentRom, parentTarget);
+          LOG.info("Copied parent ROM \"{}\" next to table \"{}\": {}", parentRom.getAbsolutePath(), game.getGameDisplayName(), parentTarget.getAbsolutePath());
+        }
+      }
       return target;
     }
     catch (Exception e) {

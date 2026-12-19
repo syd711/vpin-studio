@@ -25,6 +25,7 @@ import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vps.VpsService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,8 @@ public class GameValidationServiceTest {
   private FolderLookupService folderLookupService;
   @Mock
   private DOFLinxService dofLinxService;
+  @Mock
+  private VpxSettingsService vpxSettingsService;
 
   @InjectMocks
   private GameValidationService service;
@@ -237,6 +240,55 @@ public class GameValidationServiceTest {
 
     assertTrue(hasCode(service.validateAltSound(game), CODE_ALT_SOUND_FILE_MISSING));
     assertTrue(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_FILES_MISSING));
+  }
+
+  // ---- Serum .cROMc for VPX 10.9 ----
+
+  private Game serumGameOn(String vpxVersion) {
+    Game game = vpinMameGame();
+    GameEmulator emulator = mock(GameEmulator.class);
+    lenient().when(emulator.isVpxEmulator()).thenReturn(true);
+    lenient().when(emulator.getEmulatorVersion()).thenReturn(vpxVersion);
+    lenient().when(game.getEmulator()).thenReturn(emulator);
+    lenient().when(vpxSettingsService.isPluginEnabled(eq(emulator), anyString())).thenReturn(true);
+    return game;
+  }
+
+  @Test
+  void serumCRZ_onVpx109_needsCROMc() {
+    Game game = serumGameOn("10.9.0.1234");
+
+    List<ValidationState> result = service.validateAltColor(game);
+
+    assertTrue(hasCode(result, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED));
+    assertEquals("rom.cROMc", result.stream().filter(s -> s.getCode() == CODE_ALT_COLOR_SERUM_CROMC_REQUIRED).findFirst().orElseThrow().getOption());
+  }
+
+  @Test
+  void serumCRZ_onVpx108_isFine() {
+    Game game = serumGameOn("10.8.1.3000");
+
+    assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_CROMC_REQUIRED));
+  }
+
+  @Test
+  void serumCRZ_withSerumPluginOff_isFine() {
+    Game game = serumGameOn("10.9.0");
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "Serum")).thenReturn(false);
+
+    assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_CROMC_REQUIRED));
+  }
+
+  @Test
+  void cROMc_onVpx109_isFine() {
+    Game game = serumGameOn("10.9.0");
+    when(game.getAltColorType()).thenReturn(AltColorTypes.cROMc);
+    AltColor altColor = new AltColor();
+    altColor.setAltColorType(AltColorTypes.cROMc);
+    altColor.setFiles(List.of("rom.cROMc"));
+    when(altColorService.getAltColor(game)).thenReturn(altColor);
+
+    assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_CROMC_REQUIRED));
   }
 
   private static IgnoredValidationSettings noIgnoredValidations() {

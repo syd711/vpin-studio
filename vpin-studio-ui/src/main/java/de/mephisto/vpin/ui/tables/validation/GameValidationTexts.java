@@ -171,6 +171,11 @@ public class GameValidationTexts {
         text = Messages.get("validation.game.alt_color_files_missing.text", state.getOption());
         break;
       }
+      case CODE_ALT_COLOR_SERUM_CROMC_REQUIRED: {
+        label = Messages.get("validation.game.alt_color_serum_cromc_required.label");
+        text = Messages.get("validation.game.alt_color_serum_cromc_required.text", state.getOption());
+        break;
+      }
       case CODE_ALT_COLOR_EXTERNAL_DMD_NOT_ENABLED: {
         label = Messages.get("validation.game.alt_color_external_dmd_not_enabled.label");
         text = Messages.get("validation.game.alt_color_external_dmd_not_enabled.text");

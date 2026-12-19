@@ -25,6 +25,7 @@ public class VpxSettingsService {
   private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsService.class);
 
   private final Map<String, CachedFolders> folderCache = new ConcurrentHashMap<>();
+  private final Map<String, CachedValues> valuesCache = new ConcurrentHashMap<>();
 
   @NonNull
   public VpxLaunchOptions getLaunchOptions(@Nullable GameEmulator emulator) {
@@ -145,6 +146,34 @@ public class VpxSettingsService {
     return folders;
   }
 
+  /**
+   * @return true if the given plugin is enabled in the VPinballX.ini of the emulator, see
+   * {@link VpxPluginFolders#isPluginEnabled(Map, String, String)} (VPX 10.9 enables its core plugins by default, also
+   * without an ini). The values are cached until the ini changes.
+   */
+  public boolean isPluginEnabled(@NonNull GameEmulator emulator, @NonNull String pluginId) {
+    Map<String, Map<String, String>> values = Map.of();
+    File ini = findIniFile(emulator);
+    if (ini != null) {
+      String key = ini.getAbsolutePath();
+      long lastModified = ini.lastModified();
+      CachedValues cached = valuesCache.get(key);
+      if (cached != null && cached.lastModified == lastModified) {
+        values = cached.values;
+      }
+      else {
+        try {
+          values = VpxIni.readValues(ini);
+        }
+        catch (Exception e) {
+          LOG.error("Failed to read {}: {}", ini.getAbsolutePath(), e.getMessage(), e);
+        }
+        valuesCache.put(key, new CachedValues(lastModified, values));
+      }
+    }
+    return VpxPluginFolders.isPluginEnabled(values, pluginId, emulator.getEmulatorVersion());
+  }
+
   @NonNull
   File appData() {
     String appData = System.getenv("APPDATA");
@@ -152,5 +181,8 @@ public class VpxSettingsService {
   }
 
   private record CachedFolders(long lastModified, @Nullable String version, @NonNull VpxPluginFolders folders) {
+  }
+
+  private record CachedValues(long lastModified, @NonNull Map<String, Map<String, String>> values) {
   }
 }

@@ -559,7 +559,7 @@ public class TableValidationPopover {
         addSection(actions, Section.Mame);
         addSection(actions, Section.AltColor);
       }
-      case CODE_ALT_COLOR_FILES_MISSING -> addSection(actions, Section.AltColor);
+      case CODE_ALT_COLOR_FILES_MISSING, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> addSection(actions, Section.AltColor);
       case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> {
         addSection(actions, Section.AltColor);
         addPreferences(actions, "mame", "preferences.nav.mame");
@@ -708,6 +708,7 @@ public class TableValidationPopover {
       case CODE_ALT_COLOR_COLORIZE_DMD_ENABLED -> "alt_color_colorize_dmd_enabled";
       case CODE_ALT_COLOR_EXTERNAL_DMD_NOT_ENABLED -> "alt_color_external_dmd_not_enabled";
       case CODE_ALT_COLOR_FILES_MISSING -> "alt_color_files_missing";
+      case CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> "alt_color_serum_cromc_required";
       case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> "alt_color_dmddevice_files_missing";
       case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "script_controller_stop_missing";
       case CODE_SCRIPT_FILES_MISSING -> "script_files_missing";
