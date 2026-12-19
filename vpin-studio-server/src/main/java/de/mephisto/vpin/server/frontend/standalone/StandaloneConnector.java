@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.server.frontend.BaseConnector;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -22,6 +23,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * USes a table per structure folder :
@@ -68,6 +71,9 @@ public class StandaloneConnector extends BaseConnector {
 
   @Autowired
   private SystemService systemService;
+
+  /** The information files of the tables by the path of their table file, see {@link #readInfo(File)} */
+  private final Map<String, CachedInfo> infoCache = new ConcurrentHashMap<>();
 
   /** The resolved execution file, cannot be null but can be dummy ! */
   private File vpxExe;
@@ -236,6 +242,10 @@ public class StandaloneConnector extends BaseConnector {
 
   //------------------------------------------------------------
 
+  /**
+   * Standalone mode has no database: the table data comes from the information file next to the table (see
+   * {@link VpxTableInfoFile}), which is also the one the frontend of VPX 10.9 reads and edits.
+   */
   @Override
   protected TableDetails getGameFromDb(int emuId, String filename) {
     TableDetails details = new TableDetails();
@@ -245,12 +255,84 @@ public class StandaloneConnector extends BaseConnector {
     String basename = FilenameUtils.getBaseName(filename);
     details.setGameDisplayName(basename);
     details.setGameName(basename);
+
+    File tableFile = getTableFile(emuId, filename);
+    VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
+    if (info != null) {
+      info.applyTo(details);
+      details.setWebGameId(info.getVpsId());
+    }
     return details;
   }
 
+  /**
+   * Writes the table data into the information file of the table. No file is created for a table that has none and
+   * whose data is only the default one derived from the file name, e.g. when a table is imported.
+   */
   @Override
   protected void updateGameInDb(int emuId, String filename, TableDetails details) {
-    // do nothing
+    File tableFile = getTableFile(emuId, filename);
+    if (tableFile == null || details == null) {
+      return;
+    }
+    if (VpxTableInfoFile.find(tableFile) == null && !hasOwnTableData(details, FilenameUtils.getBaseName(filename))) {
+      return;
+    }
+    try {
+      GameEmulator emulator = getEmulator(emuId);
+      VpxTableInfoFile.write(tableFile, emulator != null ? emulator.getGamesFolder() : null, details, details.getWebGameId());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to write the table information file of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);
+    }
+    finally {
+      infoCache.remove(tableFile.getAbsolutePath());
+    }
+  }
+
+  /**
+   * @return true if the table data holds more than the defaults of {@link #getGameFromDb(int, String)}
+   */
+  static boolean hasOwnTableData(@NonNull TableDetails details, @NonNull String basename) {
+    return (StringUtils.isNotBlank(details.getGameDisplayName()) && !details.getGameDisplayName().trim().equals(basename))
+        || StringUtils.isNotBlank(details.getManufacturer())
+        || StringUtils.isNotBlank(details.getAuthor())
+        || StringUtils.isNotBlank(details.getIPDBNum())
+        || StringUtils.isNotBlank(details.getWebGameId())
+        || (details.getGameYear() != null && details.getGameYear() > 0);
+  }
+
+  @Nullable
+  private File getTableFile(int emuId, String filename) {
+    GameEmulator emulator = getEmulator(emuId);
+    if (emulator == null || StringUtils.isEmpty(filename)) {
+      return null;
+    }
+    return new File(emulator.getGamesDirectory(), filename);
+  }
+
+  /**
+   * The information files are read for every table on each game listing, so they are cached as long as neither the
+   * table folder (a new or deleted information file) nor the information file changes.
+   */
+  @Nullable
+  private VpxTableInfoFile readInfo(@NonNull File tableFile) {
+    String key = tableFile.getAbsolutePath();
+    File folder = tableFile.getAbsoluteFile().getParentFile();
+    long folderStamp = folder != null ? folder.lastModified() : 0;
+    CachedInfo cached = infoCache.get(key);
+    if (cached != null && cached.folderStamp() == folderStamp
+        && (cached.infoFile() == null || cached.infoFile().lastModified() == cached.infoStamp())) {
+      return cached.info();
+    }
+
+    File infoFile = VpxTableInfoFile.find(tableFile);
+    VpxTableInfoFile info = infoFile != null ? VpxTableInfoFile.readInfoFile(infoFile) : null;
+    infoCache.put(key, new CachedInfo(folderStamp, infoFile, infoFile != null ? infoFile.lastModified() : 0, info));
+    return info;
+  }
+
+  private record CachedInfo(long folderStamp, @Nullable File infoFile, long infoStamp, @Nullable VpxTableInfoFile info) {
   }
 
   @Override

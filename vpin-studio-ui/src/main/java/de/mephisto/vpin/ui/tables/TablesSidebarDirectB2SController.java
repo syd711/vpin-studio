@@ -17,6 +17,7 @@ import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
 import de.mephisto.vpin.ui.tables.models.*;
+import de.mephisto.vpin.ui.util.GridRows;
 import de.mephisto.vpin.ui.util.JFXHelper;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -29,6 +30,7 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -152,6 +154,9 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
   @FXML
   private Pane b2sSettings;
+
+  @FXML
+  private Label b2sPluginHint;
 
   @FXML
   private Pane versionSelectorPane;
@@ -598,6 +603,22 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     this.refreshView(game);
   }
 
+  /**
+   * VPX 10.9 shows the backglass with its B2S plugin, which only uses the grill, dual mode and LED type settings.
+   */
+  private void showB2SPluginSettings(boolean b2sPlugin) {
+    b2sPluginHint.setVisible(b2sPlugin);
+    b2sPluginHint.setManaged(b2sPlugin);
+    if (b2sSettings instanceof GridPane grid) {
+      if (b2sPlugin) {
+        GridRows.showOnly(grid, List.of(hideGrill, dualModes, usedLEDType));
+      }
+      else {
+        GridRows.showAll(grid);
+      }
+    }
+  }
+
   public void refreshView(Optional<GameRepresentation> g) {
     setSaveEnabled(false);
     // block the combo listener while we (re-)populate the version selector below
@@ -678,6 +699,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
         GameRepresentation game = g.get();
         GameEmulatorRepresentation emulatorRepresentation = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
         dmdPositionBtn.setVisible(emulatorRepresentation.isVpxEmulator());
+        showB2SPluginSettings(emulatorRepresentation.isB2SPluginEmulator());
         nameLabel.setText(tableData.getName());
         typeLabel.setText(DirectB2SData.getTableType(tableData.getTableType()));
         authorLabel.setText(tableData.getAuthor());

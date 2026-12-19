@@ -525,23 +525,8 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
    */
   private void applyTableInfoFile(@NonNull File file, @NonNull TableDetails tableDetails) {
     VpxTableInfoFile info = VpxTableInfoFile.read(file);
-    if (info == null) {
-      return;
-    }
-    if (!StringUtils.isEmpty(info.getTitle())) {
-      tableDetails.setGameDisplayName(info.getTitle());
-    }
-    if (!StringUtils.isEmpty(info.getManufacturer())) {
-      tableDetails.setManufacturer(info.getManufacturer());
-    }
-    if (info.getYear() != null) {
-      tableDetails.setGameYear(info.getYear());
-    }
-    if (!info.getAuthors().isEmpty()) {
-      tableDetails.setAuthor(String.join(", ", info.getAuthors()));
-    }
-    if (!StringUtils.isEmpty(info.getIpdbId())) {
-      tableDetails.setIPDBNum(info.getIpdbId());
+    if (info != null) {
+      info.applyTo(tableDetails);
     }
   }
 

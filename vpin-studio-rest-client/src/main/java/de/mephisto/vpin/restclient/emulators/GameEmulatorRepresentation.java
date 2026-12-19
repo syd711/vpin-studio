@@ -1,5 +1,6 @@
 package de.mephisto.vpin.restclient.emulators;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 
@@ -149,6 +150,32 @@ public class GameEmulatorRepresentation {
 
   public boolean isVpxEmulator() {
     return type.isVpxEmulator();
+  }
+
+  /**
+   * VPX 10.9 shows the backglasses with its B2S plugin instead of the B2S server, which only knows a few of the
+   * B2S settings (grill, dual mode, LED type).
+   *
+   * @return true for a VPX emulator of version 10.9 or newer
+   */
+  @JsonIgnore
+  public boolean isB2SPluginEmulator() {
+    return isVpxEmulator() && isVersionAtLeast(emulatorVersion, 10, 9);
+  }
+
+  static boolean isVersionAtLeast(String version, int major, int minor) {
+    if (version == null || version.isBlank()) {
+      return false;
+    }
+    String[] segments = version.trim().split("\\.");
+    try {
+      int vMajor = Integer.parseInt(segments[0].replaceAll("\\D.*", ""));
+      int vMinor = segments.length > 1 ? Integer.parseInt(segments[1].replaceAll("\\D.*", "")) : 0;
+      return vMajor > major || (vMajor == major && vMinor >= minor);
+    }
+    catch (NumberFormatException e) {
+      return false;
+    }
   }
   public boolean isMameEmulator() {
     return type.isMameEmulator();

@@ -254,6 +254,10 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
         CardSettings cardSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.HIGHSCORE_CARD_SETTINGS, CardSettings.class);
         String popperScreen = cardSettings.getPopperScreen();
         screen = StringUtils.isNotEmpty(popperScreen) ? VPinScreen.valueOfScreen(popperScreen) : null;
+        if (screen == null) {
+          WidgetFactory.showAlert(stage, Messages.get("dialog.no_target_screen_selected"), Messages.get("dialog.select_a_target_screen_in_the_preferences"));
+          return;
+        }
         break;
       case INSTRUCTIONS_CARD:
         screen = VPinScreen.GameHelp;
@@ -263,7 +267,13 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
         break;
     }
     if (screen != null) {
-      File screenDir = client.getFrontendService().getMediaDirectory(-1, screen);
+      // the media folder of the selected table: the cards are written there, and Standalone has no emulator
+      // media folder (game id -1 returns null)
+      int gameId = gameRepresentation.map(GameRepresentation::getId).orElse(-1);
+      File screenDir = client.getFrontendService().getMediaDirectory(gameId, screen);
+      if (screenDir == null && gameId >= 0) {
+        screenDir = client.getFrontendService().getMediaDirectory(-1, screen);
+      }
       SystemUtil.openFolder(screenDir);
     }
   }

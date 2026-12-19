@@ -238,7 +238,7 @@
                         </Button>
                      </children>
                   </StackPane>
-                  <Separator orientation="VERTICAL" />
+                  <Separator fx:id="emulatorSeparator" orientation="VERTICAL" />
                   <ComboBox fx:id="emulatorCombo" prefWidth="190.0" promptText="%recorder.recorder.all_vpx_tables" />
                   <Button fx:id="emulatorBtn" layoutX="704.0" layoutY="11.0" mnemonicParsing="false" onAction="#onEmulatorManager" styleClass="sm-button, sm-button-icon, c-text-white">
                      <graphic>

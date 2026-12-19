@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.backglassmanager;
 
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.NavigationItem;
@@ -29,6 +30,7 @@ import de.mephisto.vpin.ui.tables.panels.BaseSideBarController;
 import de.mephisto.vpin.ui.tables.panels.PlayButtonController;
 import de.mephisto.vpin.ui.tables.validation.BackglassValidationTexts;
 import de.mephisto.vpin.ui.util.FileDragEventHandler;
+import de.mephisto.vpin.ui.util.GridRows;
 import de.mephisto.vpin.ui.util.JFXHelper;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
 import de.mephisto.vpin.ui.util.ProgressDialog;
@@ -48,7 +50,9 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.Node;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
@@ -274,6 +278,15 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
   @FXML
   private CheckBox formNoFocus;
+
+  @FXML
+  private Label b2sPluginHint;
+
+  @FXML
+  private VBox frameSkippingTile;
+
+  @FXML
+  private VBox launchTile;
 
   @FXML
   private Button reloadBtn;
@@ -1032,6 +1045,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     this.tableSettings = null;
     this.requestedSettingsGameId = gameId;
 
+    GameEmulatorRepresentation emulator = directb2s != null ? client.getEmulatorService().getGameEmulator(directb2s.getEmulatorId()) : null;
+    showB2SPluginSettings(emulator != null && emulator.isB2SPluginEmulator());
+
     dualModes.setDisable(true);
     usedLEDType.setDisable(true);
     glowing.setDisable(true);
@@ -1117,6 +1133,26 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
               this.refreshingCounter--;
             }
           });
+    }
+  }
+
+  /**
+   * VPX 10.9 shows the backglass with its B2S plugin, which only uses the grill, dual mode and LED type settings.
+   */
+  private void showB2SPluginSettings(boolean b2sPlugin) {
+    b2sPluginHint.setVisible(b2sPlugin);
+    b2sPluginHint.setManaged(b2sPlugin);
+    for (Node node : List.of(frameSkippingTile, launchTile)) {
+      node.setVisible(!b2sPlugin);
+      node.setManaged(!b2sPlugin);
+    }
+    for (GridPane grid : List.of((GridPane) hideGrill.getParent(), (GridPane) usedLEDType.getParent())) {
+      if (b2sPlugin) {
+        GridRows.showOnly(grid, List.of(hideGrill, dualModes, usedLEDType));
+      }
+      else {
+        GridRows.showAll(grid);
+      }
     }
   }
 

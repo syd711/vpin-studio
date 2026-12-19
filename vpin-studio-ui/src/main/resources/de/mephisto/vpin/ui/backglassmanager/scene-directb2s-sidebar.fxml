@@ -256,6 +256,7 @@
                            <content>
                               <VBox spacing="14.0">
                                  <children>
+                                    <Label fx:id="b2sPluginHint" managed="false" styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_plugin_hint" visible="false" wrapText="true" />
                                     <!-- Visibility -->
                                     <VBox styleClass="sm-tile">
                                        <children>
@@ -294,7 +295,7 @@
                                     </VBox>
 
                                     <!-- Frame skipping -->
-                                    <VBox styleClass="sm-tile">
+                                    <VBox fx:id="frameSkippingTile" styleClass="sm-tile">
                                        <children>
                                           <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-divider">
                                              <children>
@@ -370,7 +371,7 @@
                                     </VBox>
 
                                     <!-- Launch -->
-                                    <VBox styleClass="sm-tile">
+                                    <VBox fx:id="launchTile" styleClass="sm-tile">
                                        <children>
                                           <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-divider">
                                              <children>

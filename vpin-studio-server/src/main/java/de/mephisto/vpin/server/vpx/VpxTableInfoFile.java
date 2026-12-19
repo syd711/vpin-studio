@@ -151,17 +151,45 @@ public class VpxTableInfoFile {
   @Nullable
   public static VpxTableInfoFile read(@NonNull File tableFile) {
     File infoFile = find(tableFile);
-    if (infoFile == null) {
-      return null;
-    }
+    return infoFile != null ? readInfoFile(infoFile) : null;
+  }
+
+  /**
+   * @param infoFile the information file itself, see {@link #find(File)}
+   * @return its information, or null if it can't be read
+   */
+  @Nullable
+  public static VpxTableInfoFile readInfoFile(@NonNull File infoFile) {
     try {
       VpxTableInfoFile info = parse(MAPPER.readTree(infoFile));
-      LOG.info("Read table information file \"{}\"", infoFile.getAbsolutePath());
+      LOG.debug("Read table information file \"{}\"", infoFile.getAbsolutePath());
       return info;
     }
     catch (Exception e) {
       LOG.warn("Failed to read table information file \"{}\": {}", infoFile.getAbsolutePath(), e.getMessage());
       return null;
+    }
+  }
+
+  /**
+   * Copies the values of the "Info" part into the given table details: title, manufacturer, year, authors and IPDB
+   * number. Missing values keep the ones of the table details. The VPS id is not copied, see {@link #getVpsId()}.
+   */
+  public void applyTo(@NonNull TableDetails tableDetails) {
+    if (!StringUtils.isEmpty(title)) {
+      tableDetails.setGameDisplayName(title);
+    }
+    if (!StringUtils.isEmpty(manufacturer)) {
+      tableDetails.setManufacturer(manufacturer);
+    }
+    if (year != null) {
+      tableDetails.setGameYear(year);
+    }
+    if (!authors.isEmpty()) {
+      tableDetails.setAuthor(String.join(", ", authors));
+    }
+    if (!StringUtils.isEmpty(ipdbId)) {
+      tableDetails.setIPDBNum(ipdbId);
     }
   }
 

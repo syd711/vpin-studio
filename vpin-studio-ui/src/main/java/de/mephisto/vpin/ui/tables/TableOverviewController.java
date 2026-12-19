@@ -341,6 +341,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private Separator importSeparator;
 
   @FXML
+  private Separator emulatorSeparator;
+
+  @FXML
   private Separator mappingSeparator;
 
   @FXML
@@ -2217,6 +2220,13 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     this.assetManagerViewBtn.managedProperty().bindBidirectional(this.assetManagerViewBtn.visibleProperty());
     this.tableEditBtn.managedProperty().bindBidirectional(this.tableEditBtn.visibleProperty());
     this.importSeparator.managedProperty().bindBidirectional(this.importSeparator.visibleProperty());
+    // Standalone mode has exactly one emulator and no emulator manager
+    for (Node node : List.of(emulatorSeparator, emulatorCombo, emulatorBtn)) {
+      node.managedProperty().bindBidirectional(node.visibleProperty());
+    }
+    this.emulatorSeparator.setVisible(!Features.IS_STANDALONE);
+    this.emulatorCombo.setVisible(!Features.IS_STANDALONE);
+    this.emulatorBtn.setVisible(Features.EMULATORS_ENABLED);
     this.importBtn.managedProperty().bindBidirectional(this.importBtn.visibleProperty());
     this.exportBtn.managedProperty().bindBidirectional(this.exportBtn.visibleProperty());
     this.secondaryToolbar.managedProperty().bindBidirectional(this.secondaryToolbar.visibleProperty());

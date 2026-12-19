@@ -20,6 +20,7 @@ import de.mephisto.vpin.server.frontend.VPinScreenService;
 import de.mephisto.vpin.server.games.BackglassNamingHelper;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.server.system.VidUtil;
 import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.io.FilenameUtils;
@@ -74,6 +75,9 @@ public class BackglassService implements InitializingBean {
 
   @Autowired
   private BackglassValidationService backglassValidationService;
+
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
 
   /**
    * The default filename ScreenRes.txt can be altered by setting the registry key
@@ -492,10 +496,14 @@ public class BackglassService implements InitializingBean {
   private void reloadTableSettings() {
     if (Features.IS_STANDALONE) {
       // try from VPinballX.ini
-      File ini = systemService.getStandaloneConfigFile();
+      File ini = getStandaloneIniFile();
       if (ini != null && ini.exists()) {
         B2STableSettingsParser parser = new B2STableSettingsParser();
-        this.serverSettings = parser.parseServerSettingsIni(ini);
+        DirectB2ServerSettings settings = parser.parseServerSettingsIni(ini);
+        if (isB2SPluginEmulator(getStandaloneEmulator())) {
+          B2SPluginSettings.read(ini, settings, true);
+        }
+        this.serverSettings = settings;
         this.cacheB2STableSettings.clear();
       }
     }
@@ -554,6 +562,11 @@ public class BackglassService implements InitializingBean {
         tableSettingsSerializer.serializeXml(settings, settingsXml, true);
         // recreate tableSettings cache
         reloadTableSettings();
+      }
+
+      // VPX 10.9 shows the backglass with its B2S plugin, which ignores the settings above
+      if (isB2SPluginEmulator(game.getEmulator())) {
+        writePluginSettings(game.getIniFile(), settings, false);
       }
       return settings;
     }
@@ -618,11 +631,21 @@ public class BackglassService implements InitializingBean {
 
       // still null, create an empty one
       if (entry == null) {
-        entry = serverSettings != null ? new DirectB2STableSettings(serverSettings) : new DirectB2STableSettings();
+        DirectB2ServerSettings server = getServerSettings();
+        entry = server != null ? new DirectB2STableSettings(server) : new DirectB2STableSettings();
         // the server has no "standard" value for these, a new table entry must follow the server settings
         entry.setHideGrill(2);
         entry.setHideDMD(2);
         entry.setRom(rom);
+      }
+
+      // VPX 10.9 shows the backglass with its B2S plugin, which reads its settings from the table ini; a copy, as the
+      // cached entries are shared by all tables of a ROM
+      if (isB2SPluginEmulator(game.getEmulator())) {
+        DirectB2STableSettings pluginEntry = new DirectB2STableSettings(entry);
+        pluginEntry.setRom(entry.getRom());
+        B2SPluginSettings.read(game.getIniFile(), pluginEntry, false);
+        return pluginEntry;
       }
       return entry;
     }
@@ -630,7 +653,50 @@ public class BackglassService implements InitializingBean {
   }
 
   public DirectB2ServerSettings getServerSettings() {
+    if (this.serverSettings == null && Features.IS_STANDALONE) {
+      // the emulators may not have been loaded when the cache was initialized
+      reloadTableSettings();
+    }
     return this.serverSettings;
+  }
+
+  private static void writePluginSettings(@NonNull File ini, @NonNull DirectB2STableSettings settings, boolean global) throws VPinStudioException {
+    try {
+      B2SPluginSettings.write(ini, settings, global);
+    }
+    catch (IOException e) {
+      throw new VPinStudioException("Cannot write the B2S plugin settings to " + ini.getAbsolutePath() + ": " + e.getMessage(), e);
+    }
+  }
+
+  /**
+   * @return true if the emulator shows the backglasses with the B2S plugin of VPX 10.9 instead of the B2S server
+   */
+  private static boolean isB2SPluginEmulator(@Nullable GameEmulator emulator) {
+    return emulator != null && emulator.isVpxEmulator() && EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion());
+  }
+
+  /**
+   * The emulator of the Standalone mode, which has exactly one VPX emulator.
+   */
+  @Nullable
+  private GameEmulator getStandaloneEmulator() {
+    List<GameEmulator> emulators = emulatorService.getVpxGameEmulators();
+    return emulators.isEmpty() ? null : emulators.getFirst();
+  }
+
+  /**
+   * The VPinballX.ini of the Standalone mode: the one set in the system properties ({@code visualPinball.configFile}),
+   * otherwise the one the VPX emulator reads, e.g. %APPDATA%\VPinballX\10.9\VPinballX.ini.
+   */
+  @Nullable
+  private File getStandaloneIniFile() {
+    File configured = systemService.getStandaloneConfigFile();
+    if (configured != null) {
+      return configured;
+    }
+    GameEmulator emulator = getStandaloneEmulator();
+    return emulator != null ? vpxSettingsService.findIniFile(emulator) : null;
   }
 
   public DirectB2ServerSettings saveServerSettings(DirectB2ServerSettings settings) throws VPinStudioException {
@@ -643,10 +709,13 @@ public class BackglassService implements InitializingBean {
       }
 
       if (Features.IS_STANDALONE) {
-        File ini = systemService.getStandaloneConfigFile();
+        File ini = getStandaloneIniFile();
         if (ini != null && ini.exists()) {
           B2STableSettingsSerializer serverSettingsSerializer = new B2STableSettingsSerializer();
           serverSettingsSerializer.serializeIni(settings, new DirectB2ServerSettings(), ini);
+          if (isB2SPluginEmulator(getStandaloneEmulator())) {
+            writePluginSettings(ini, settings, true);
+          }
 
           // cache
           this.serverSettings = settings;
