@@ -15,6 +15,7 @@ public class MediaTypesSelector {
     else if (screen.equals(VPinScreen.Logo)) {
       fileSelection.add("*.jpg");
       fileSelection.add("*.png");
+      fileSelection.add("*.webp");
     }
     else if (screen.equals(VPinScreen.Wheel)) {
       fileSelection.add("*.jpg");
@@ -27,6 +28,7 @@ public class MediaTypesSelector {
       fileSelection.add("*.jpg");
       fileSelection.add("*.png");
       fileSelection.add("*.apng");
+      fileSelection.add("*.webp");
       fileSelection.add("*.mp4");
     }
     return fileSelection;
