@@ -309,6 +309,7 @@ public class UpdateDialogController implements Initializable, DialogController {
         return new Task<>() {
           @Override
           protected Object call() throws Exception {
+            Updater.clearDownload(winUpdate ? Updater.UI_ZIP : Updater.UI_JAR_ZIP);
             new Thread(() -> {
               if (winUpdate) {
                 Updater.downloadUpdate(newVersion, Updater.UI_ZIP);

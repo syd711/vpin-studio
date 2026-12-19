@@ -174,7 +174,8 @@ public class GameMediaService extends MediaService {
   /**
    * Imports a table file that already exists in the games folder of the emulator (Table Importer). A table in the
    * VPX 10.8.1 file layout gets the values of its information file and the ROM from the shared VPinMAME folder if it
-   * has none next to it, see {@link #completePerTableInstallation(Game)}.
+   * has none next to it, see {@link #completePerTableInstallation(Game)}. A table that is not linked with VPS by its
+   * information file is matched with VPS by its file name and script.
    *
    * @param importMedias true to copy the media of the medias folder next to the table into the frontend
    * @return the id of the new game, or -1 if the import failed
@@ -189,6 +190,16 @@ public class GameMediaService extends MediaService {
       Game game = gameService.scanGame(gameId, true);
       if (game != null) {
         completePerTableInstallation(game);
+        if (StringUtils.isEmpty(game.getExtTableId())) {
+          try {
+            VpsMatch match = autoMatch(game, false, false);
+            LOG.info("Auto-matched imported table \"{}\" with VPS: {}", game.getGameDisplayName(),
+                match != null && StringUtils.isNotEmpty(match.getExtTableId()) ? match.getExtTableId() : "no match");
+          }
+          catch (Exception e) {
+            LOG.error("VPS auto-match of imported table \"{}\" failed: {}", game.getGameDisplayName(), e.getMessage(), e);
+          }
+        }
         if (importMedias) {
           importMediasFolder(game, false);
         }
@@ -329,6 +340,30 @@ public class GameMediaService extends MediaService {
   }
 
   /**
+   * Links the game with the VPS table of its information file (see {@link VpxTableInfoFile}), if it has one with a VPS
+   * id that exists in the VPS database. The table version is left empty, an auto-match without overwrite finds it.
+   *
+   * @return true if the game was linked
+   */
+  private boolean linkTableInfoVpsId(@NonNull Game game) {
+    File gameFile = game.getGameFile();
+    if (!game.isVpxGame() || gameFile == null) {
+      return false;
+    }
+    VpxTableInfoFile info = VpxTableInfoFile.read(gameFile);
+    if (info == null || StringUtils.isEmpty(info.getVpsId()) || vpsService.getTableById(info.getVpsId()) == null) {
+      return false;
+    }
+    if (!info.getVpsId().equals(game.getExtTableId())) {
+      gameService.vpsLink(game.getId(), info.getVpsId(), null);
+      game.setExtTableId(info.getVpsId());
+      game.setExtTableVersionId(null);
+    }
+    LOG.info("Linked \"{}\" with VPS table {} of its information file.", game.getGameDisplayName(), info.getVpsId());
+    return true;
+  }
+
+  /**
    * Finishes the installation of a new table: when it uses the VPX 10.8.1 file layout, the VPS id of its information
    * file is linked and a missing ROM, ALT sound and ALT color is copied from the shared VPinMAME folder next to it.
    */
@@ -338,11 +373,7 @@ public class GameMediaService extends MediaService {
     }
 
     if (StringUtils.isEmpty(game.getExtTableId())) {
-      VpxTableInfoFile info = VpxTableInfoFile.read(game.getGameFile());
-      if (info != null && !StringUtils.isEmpty(info.getVpsId()) && vpsService.getTableById(info.getVpsId()) != null) {
-        gameService.vpsLink(game.getId(), info.getVpsId(), null);
-        LOG.info("Linked \"{}\" with VPS table {} of its information file.", game.getGameDisplayName(), info.getVpsId());
-      }
+      linkTableInfoVpsId(game);
     }
 
     File rom = folderLookupService.copySharedRomToTableFolder(game);
@@ -759,7 +790,9 @@ public class GameMediaService extends MediaService {
       if (game != null) {
         if (!uploadDescriptor.isBackupRestoreMode()) {
           if (uploadDescriptor.isAutoFill()) {
-            autoMatch(game, true, false);
+            // the VPS id of the information file of the archive wins, the auto-match only adds the table version then
+            boolean linkedByInfo = perTableArchive && linkTableInfoVpsId(game);
+            autoMatch(game, !linkedByInfo, false);
           }
 
           TableDetails tableDetails = getTableDetails(game.getId());

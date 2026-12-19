@@ -327,6 +327,8 @@ public class SystemResource {
 
   @GetMapping("/update/{version}/download/start")
   public boolean downloadUpdate(@PathVariable("version") String version) {
+    // before the thread: the client polls the progress right away, a leftover archive would report 100%
+    Updater.clearDownload(Updater.SERVER_ZIP);
     new Thread(() -> {
       Thread.currentThread().setName("Server Update Downloader");
       downloadedUpdateVersion = version;
@@ -392,6 +394,7 @@ public class SystemResource {
 
   @GetMapping("/clientupdate/{version}/download/start")
   public boolean downloadClientUpdate(@PathVariable("version") String version) {
+    Updater.clearDownload(Updater.UI_ZIP);
     new Thread(() -> {
       Thread.currentThread().setName("Client Update Downloader");
       Updater.downloadUpdate(version, Updater.UI_ZIP);

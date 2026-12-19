@@ -3,8 +3,12 @@ package de.mephisto.vpin.ui.tables.dialogs.bulk;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -149,5 +153,45 @@ public class BulkImportMatcherTest {
     // the same author alone is no match
     result = matcher.suggest(new File("C:/in/Wheel/24 (Stern 2009) RobbyKingPin 2.3.1.png"), root, BulkImportMatcher.MatchMode.FILENAME_AND_FOLDER, 3);
     assertTrue(result.stream().noneMatch(m -> m.game.getId() == 5));
+  }
+
+  private static File tableFolder(Path root, String folder, String infoName, String json) throws Exception {
+    Path medias = Files.createDirectories(root.resolve(folder).resolve("medias"));
+    Files.writeString(root.resolve(folder).resolve(infoName), json, StandardCharsets.UTF_8);
+    return medias.toFile();
+  }
+
+  @Test
+  public void matchesByInfoFileVpsId(@TempDir Path root) throws Exception {
+    tz.setExtTableId("fVjpuc-H");
+    // the folder name says nothing, the information file names the table
+    File medias = tableFolder(root, "TZ_VPW", "TZ_VPW.info", "{\"Info\": {\"Title\": \"Something else\", \"VPSId\": \"fVjpuc-H\"}}");
+    BulkImportMatcher matcher = new BulkImportMatcher(Arrays.asList(addams, tz));
+    List<BulkImportMatcher.Match> result = matcher.suggest(new File(medias, "bg.png"), root.toFile(), BulkImportMatcher.MatchMode.FILENAME_AND_FOLDER, 3);
+    assertEquals(2, result.get(0).game.getId());
+    assertEquals("info", result.get(0).source);
+    assertEquals(1.0, result.get(0).score);
+  }
+
+  @Test
+  public void matchesByInfoFileTitle(@TempDir Path root) throws Exception {
+    // no VPS id, the title is matched like a name; the only .info of the folder counts even when named after the table
+    File medias = tableFolder(root, "Table1", "AFM_v2.info", "{\"Info\": {\"Title\": \"The Addams Family\", \"Manufacturer\": \"Bally\"}}");
+    BulkImportMatcher matcher = new BulkImportMatcher(Arrays.asList(addams, tz));
+    List<BulkImportMatcher.Match> result = matcher.suggest(new File(medias, "wheel.png"), root.toFile(), BulkImportMatcher.MatchMode.FILENAME_AND_FOLDER, 3);
+    assertEquals(1, result.get(0).game.getId());
+    assertEquals("info", result.get(0).source);
+
+    // the file name mode ignores folders and their information files
+    assertTrue(matcher.suggest(new File(medias, "wheel.png"), root.toFile(), BulkImportMatcher.MatchMode.FILENAME, 3).isEmpty());
+  }
+
+  @Test
+  public void ignoresInfoFilesAboveRootAndBrokenOnes(@TempDir Path root) throws Exception {
+    Files.writeString(root.resolve("Twilight Zone.info"), "{\"Info\": {\"Title\": \"Twilight Zone\"}}");
+    File source = Files.createDirectories(root.resolve("source").resolve("Table1")).toFile();
+    Files.writeString(source.toPath().resolve("Table1.info"), "not json");
+    BulkImportMatcher matcher = new BulkImportMatcher(Arrays.asList(addams, tz));
+    assertTrue(matcher.suggest(new File(source, "bg.png"), source.getParentFile(), BulkImportMatcher.MatchMode.FOLDER, 3).isEmpty());
   }
 }

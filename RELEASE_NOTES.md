@@ -3,6 +3,10 @@
 - **Animated Wheels and Logos**: WebM videos downloaded for the wheel or logo screen are converted into animated PNGs
   (`.apng`), as the frontends only support images there. The transparency is kept, larger videos are scaled down to
   512 pixels and 30 frames per second.
+- **Fixes**:
+  - **Server Update**: The update failed with "Server update failed, restart the server and client and try again." when
+    the archive of an earlier update attempt was still in the installation folder.
+  - **VPS Updates**: Every VPS database update reported all tutorials of the tables as "Tutorial Added" again.
 
 --- 
 

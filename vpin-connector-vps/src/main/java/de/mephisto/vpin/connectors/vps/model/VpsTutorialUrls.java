@@ -22,23 +22,32 @@ public class VpsTutorialUrls extends VpsAuthoredUrls {
     this.url = url;
   }
 
+  /**
+   * The stored urls plus the ones derived from youtubeId and url. Always a new list: appending to the stored one
+   * grew it with every call (each REST serialization), so the in-memory table never equaled the freshly loaded
+   * one and every VPS update reported all tutorials as "Tutorial Added" again.
+   */
   public List<VpsUrl> getUrls() {
-    List<VpsUrl> urls = super.getUrls();
-    if (urls == null) {
-      urls = new ArrayList<>();
+    List<VpsUrl> urls = new ArrayList<>();
+    if (super.getUrls() != null) {
+      urls.addAll(super.getUrls());
     }
     if (youtubeId != null) {
       VpsUrl url = new VpsUrl();
       url.setUrl("https://www.youtube.com/watch?v=" + youtubeId);
       url.setBroken(false);
-      urls.add(url);
+      if (!urls.contains(url)) {
+        urls.add(url);
+      }
     }
 
-    if(this.url != null) {
+    if (this.url != null) {
       VpsUrl vpsUrl = new VpsUrl();
       vpsUrl.setBroken(false);
       vpsUrl.setUrl(this.url);
-      urls.add(vpsUrl);
+      if (!urls.contains(vpsUrl)) {
+        urls.add(vpsUrl);
+      }
     }
 
     return urls;

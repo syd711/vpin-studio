@@ -46,18 +46,35 @@ public class Updater {
   private final static String DOWNLOAD_SUFFIX = ".bak";
 
   public static boolean downloadUpdate(String versionSegment, String targetZip) {
+    clearDownload(targetZip);
     File out = new File(getWriteableBaseFolder(), targetZip);
-    if (out.exists()) {
-      out.delete();
-    }
     String url = String.format(BASE_URL, versionSegment) + targetZip;
     return download(url, out);
+  }
+
+  /**
+   * Deletes a leftover archive of an earlier download. Call it before the download thread is started:
+   * {@link #getDownloadProgress(String, long)} reports 100% for an existing archive, so a stale one from a
+   * failed or aborted update was installed (or deleted under the installer's feet) before the new download began.
+   */
+  public static void clearDownload(String targetZip) {
+    File zip = new File(getWriteableBaseFolder(), targetZip);
+    if (ACTIVE_DOWNLOADS.contains(zip.getAbsolutePath())) {
+      return;
+    }
+    if (zip.exists() && !zip.delete()) {
+      LOG.warn("Failed to delete stale download {}", zip.getAbsolutePath());
+    }
+    File tmp = new File(getWriteableBaseFolder(), targetZip + DOWNLOAD_SUFFIX);
+    if (tmp.exists() && !tmp.delete()) {
+      LOG.warn("Failed to delete stale download {}", tmp.getAbsolutePath());
+    }
   }
 
   public static int getDownloadProgress(String targetZip, long estimatedSize) {
     File tmp = new File(getWriteableBaseFolder(), targetZip + DOWNLOAD_SUFFIX);
     File zip = new File(getWriteableBaseFolder(), targetZip);
-    if (zip.exists()) {
+    if (zip.exists() && !ACTIVE_DOWNLOADS.contains(zip.getAbsolutePath())) {
       return 100;
     }
 

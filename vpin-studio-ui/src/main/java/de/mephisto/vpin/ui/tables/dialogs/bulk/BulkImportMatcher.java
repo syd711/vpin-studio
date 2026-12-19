@@ -80,6 +80,7 @@ public class BulkImportMatcher {
   private final List<GameRepresentation> games;
   private final Map<GameRepresentation, List<Set<String>>> gameTokens = new HashMap<>();
   private final Map<GameRepresentation, List<Set<String>>> gameTitleTokens = new HashMap<>();
+  private final BulkImportInfoFile.Cache infoFiles = new BulkImportInfoFile.Cache();
 
   public BulkImportMatcher(List<GameRepresentation> games) {
     this.games = games;
@@ -218,8 +219,11 @@ public class BulkImportMatcher {
     Set<String> folderTokens = new LinkedHashSet<>();
     Set<String> fileTitleTokens = new LinkedHashSet<>();
     Set<String> folderTitleTokens = new LinkedHashSet<>();
+    Set<String> infoTokens = new LinkedHashSet<>();
+    Set<String> infoTitleTokens = new LinkedHashSet<>();
     String fileName = null;
     String folderName = null;
+    BulkImportInfoFile info = null;
     if (mode != MatchMode.FOLDER) {
       fileName = FilenameUtils.getBaseName(file.getName());
       fileTokens.addAll(nameTokens(fileName));
@@ -233,6 +237,12 @@ public class BulkImportMatcher {
         folderTokens.addAll(nameTokens(folderName));
         folderTitleTokens.addAll(tokenize(title(folderName)));
       }
+      // a table folder in the VPX 10.8.1/10.9 layout names its table in the information file, e.g. for "<table>/medias/bg.png"
+      info = infoFiles.find(file, root);
+      if (info != null && info.getTitle() != null) {
+        infoTokens.addAll(nameTokens(info.getTitle()));
+        infoTitleTokens.addAll(tokenize(title(info.getTitle())));
+      }
     }
 
     List<Match> matches = new ArrayList<>();
@@ -244,14 +254,20 @@ public class BulkImportMatcher {
         matches.add(new Match(game, 1, "vps"));
         continue;
       }
+      // as is the VPS id of the information file
+      if (info != null && StringUtils.isNotBlank(vpsTableId) && vpsTableId.equalsIgnoreCase(info.getVpsId())) {
+        matches.add(new Match(game, 1, "info"));
+        continue;
+      }
 
       double fileScore = score(game, fileTokens, fileTitleTokens);
       double folderScore = score(game, folderTokens, folderTitleTokens);
-      double best = Math.max(fileScore, folderScore);
+      double infoScore = score(game, infoTokens, infoTitleTokens);
+      double best = Math.max(Math.max(fileScore, folderScore), infoScore);
       if (best <= 0) {
         continue;
       }
-      String source = folderScore > fileScore ? "folder" : "filename";
+      String source = infoScore >= best ? "info" : folderScore > fileScore ? "folder" : "filename";
       matches.add(new Match(game, best, source));
     }
     matches.sort((a, b) -> Double.compare(b.score, a.score));
