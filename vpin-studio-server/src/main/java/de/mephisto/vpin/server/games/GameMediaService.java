@@ -1168,6 +1168,25 @@ public class GameMediaService extends MediaService {
     LOG.info("Finished asset renaming for \"{}\" to \"{}\", renamed {} assets.", oldBaseName, newBaseName, assetRenameCounter);
   }
 
+  /**
+   * Standalone mode has no FullDMD screen, the DMD screen is the score view of VPX. The FullDMD media of a backup or
+   * media pack of another frontend is the one for the score view (the third monitor), the DMD media is only used if
+   * there is none: both would be written as "(ScoreView)" media and only one of them is shown by VPX. The backup of a
+   * Standalone cabinet has all its score view media in "Screens/DMD", also "(FullDMD)" files, which match both screens.
+   */
+  static List<String> getStandaloneMediaPackFiles(@NonNull UploaderAnalysis analysis, @NonNull VPinScreen screen) {
+    if (VPinScreen.DMD.equals(screen)) {
+      List<String> dmdFiles = analysis.getPopperMediaFiles(VPinScreen.DMD);
+      List<String> fullDmdFiles = analysis.getPopperMediaFiles(VPinScreen.Menu);
+      if (!dmdFiles.containsAll(fullDmdFiles)) {
+        LOG.info("Using the FullDMD media of the archive for the ScoreView, skipped {} DMD media file(s).", dmdFiles.size());
+        return fullDmdFiles;
+      }
+      return dmdFiles;
+    }
+    return analysis.getPopperMediaFiles(screen);
+  }
+
   public void installMediaPack(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis) throws Exception {
     File tempFile = new File(uploadDescriptor.getTempFilename());
 
@@ -1175,8 +1194,9 @@ public class GameMediaService extends MediaService {
     List<VPinScreen> values = frontendService.getFrontend().getSupportedScreens();
     // the medias folder of a table archive is installed next to the table, the copy for the frontend is optional
     List<String> mediasFiles = uploadDescriptor.isImportMedias() ? List.of() : analysis.getTableMediasFiles();
+    boolean standalone = frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy;
     for (VPinScreen screen : values) {
-      List<String> filesForScreen = analysis.getPopperMediaFiles(screen);
+      List<String> filesForScreen = standalone ? getStandaloneMediaPackFiles(analysis, screen) : analysis.getPopperMediaFiles(screen);
 
       int maxAssets = 3;
       for (String mediaFile : filesForScreen) {

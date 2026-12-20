@@ -12,6 +12,10 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
+import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayWindow;
 import org.apache.commons.configuration2.Configuration;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -31,6 +35,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Objects;
 
 import static de.mephisto.vpin.server.directb2s.BackglassService.parseIntSafe;
@@ -52,6 +59,9 @@ public class VPinScreenService implements InitializingBean {
 
   @Autowired
   private VPXService vpxService;
+
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
 
   @Autowired
   private BackglassService backglassService;
@@ -84,10 +94,215 @@ public class VPinScreenService implements InitializingBean {
 
   public FrontendPlayerDisplay getRecordingScreenDisplay(VPinScreen screen) {
     if (FrontendType.Standalone.equals(systemService.getFrontendType())) {
-      // no frontend displays in Standalone mode: playfield, backglass and full DMD from the screenres.txt of B2S
-      return firstDefined(screen, getScreenResDisplays());
+      // no frontend displays in Standalone mode: the windows of VPX 10.9, otherwise (VPX 10.8, other emulators)
+      // playfield, backglass and full DMD from the screenres.txt of B2S
+      FrontendPlayerDisplay vpxWindow = getVpxWindowDisplay(screen);
+      return vpxWindow != null ? vpxWindow : getStandaloneRecordingDisplay(screen, getScreenResDisplays());
     }
     return firstDefined(screen, Collections.emptyList(), getFrontendDisplays(false));
+  }
+
+  /**
+   * @return the playfield window or the floating backglass, score view (DMD) or topper window of VPX 10.9 from the
+   * VPinballX.ini of the VPX emulator, null for other screens, if the window is disabled or embedded in the playfield,
+   * or for older VPX versions
+   */
+  @Nullable
+  private FrontendPlayerDisplay getVpxWindowDisplay(@NonNull VPinScreen screen) {
+    DisplayWindow window = getDisplayWindow(screen);
+    if (window == null && !VPinScreen.PlayField.equals(screen)) {
+      return null;
+    }
+    GameEmulator emulator = frontendService.getFrontendConnector().getEmulators().stream()
+        .filter(GameEmulator::isVpxEmulator).findFirst().orElse(null);
+    if (emulator == null) {
+      return null;
+    }
+    Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
+    List<MonitorInfo> monitors = systemService.getMonitorInfos();
+    FrontendPlayerDisplay display = window != null
+        ? toVpxWindowDisplay(screen, window, emulator.getEmulatorVersion(), values.getOrDefault(window.name().toLowerCase(Locale.ROOT), Map.of()), monitors)
+        : toVpxPlayfieldDisplay(emulator.getEmulatorVersion(), values.getOrDefault("player", Map.of()), monitors);
+    if (display != null) {
+      LOG.info("Using the {} window of VPinballX.ini for the recording of {}: {}", window != null ? window : "Playfield", screen, display);
+    }
+    return display;
+  }
+
+  /**
+   * The window settings of VPX changed several times with the same key names, only the current format is placed here:
+   * <ul>
+   *   <li>VPX 10.8.0: [Player] "Display" (an index), "FullScreen", "WindowPosX", "WindowPosY", "Width", "Height"</li>
+   *   <li>VPX 10.8.1 until 11/2025: "PlayfieldDisplay" (an index), "PlayfieldWndX/Y" on the desktop, "&lt;Window&gt;Output"
+   *   1 = embedded, 2 = window</li>
+   *   <li>later VPX 10.8.1 builds and 10.9 (vpinball commit bd8c77206): "&lt;Window&gt;Display" = "name [x, y]",
+   *   "&lt;Window&gt;WndX/Y" inside the display, "&lt;Window&gt;Output" 1 = window, 2 = embedded</li>
+   * </ul>
+   *
+   * @return true for the current format: VPX 10.9 or a "name [x, y]" display, otherwise the screenres.txt is used
+   */
+  static boolean isVpxWindowFormat(@Nullable String version, @NonNull Map<String, String> section, @NonNull String prefix) {
+    return EmulatorVersion.isVpx109CommandLine(version)
+        || VPX_DISPLAY_ID.matcher(StringUtils.strip(StringUtils.defaultString(section.get(prefix + "display")), "\" \t")).matches();
+  }
+
+  /**
+   * @param version the version of the VPX emulator, may be empty
+   * @param section the lower case keys and values of the [Player] section
+   * @return the playfield window, or null for older settings formats, see {@link #isVpxWindowFormat(String, Map, String)}
+   */
+  @Nullable
+  static FrontendPlayerDisplay toVpxPlayfieldDisplay(@Nullable String version, @NonNull Map<String, String> section,
+                                                     @NonNull List<MonitorInfo> monitors) {
+    return isVpxWindowFormat(version, section, "playfield") ? placeVpxWindow(VPinScreen.PlayField, "playfield", section, monitors) : null;
+  }
+
+  @Nullable
+  static DisplayWindow getDisplayWindow(@NonNull VPinScreen screen) {
+    return switch (screen) {
+      case BackGlass -> DisplayWindow.Backglass;
+      // VPX 10.9 has a single score window, its media is the "(ScoreView)" media of the DMD screen
+      case DMD -> DisplayWindow.ScoreView;
+      case Topper -> DisplayWindow.Topper;
+      default -> null;
+    };
+  }
+
+  private static final Pattern VPX_DISPLAY_ID = Pattern.compile(".*\\[\\s*(-?\\d+)\\s*,\\s*(-?\\d+)\\s*]\\s*");
+
+  /**
+   * @param version the version of the VPX emulator, may be empty
+   * @param section the lower case keys and values of the section of the window
+   * @return null if the window is disabled ({@code <Window>Output} 0) or embedded in the playfield (2), it is recorded
+   * with the playfield then, or for older settings formats, see {@link #isVpxWindowFormat(String, Map, String)}
+   */
+  @Nullable
+  static FrontendPlayerDisplay toVpxWindowDisplay(@NonNull VPinScreen screen, @NonNull DisplayWindow window, @Nullable String version,
+                                                  @NonNull Map<String, String> section, @NonNull List<MonitorInfo> monitors) {
+    String prefix = window.name().toLowerCase(Locale.ROOT);
+    if (!isVpxWindowFormat(version, section, prefix) || vpxIniInt(section, window.getOutputKey().toLowerCase(Locale.ROOT), 0) != 1) {
+      return null;
+    }
+    return placeVpxWindow(screen, prefix, section, monitors);
+  }
+
+  /**
+   * Places the window like VPX 10.9 does (vpinball {@code Window::Window}): on the configured display
+   * ({@code <Window>Display}, "name [x, y]" with the position of the display, the primary display if it is not
+   * available), covering it in fullscreen mode, otherwise {@code <Window>Width} x {@code <Window>Height} pixels, scaled
+   * down to fit the display, at {@code <Window>WndX}, {@code <Window>WndY} inside the display or centered if the window
+   * would not fit there.
+   *
+   * @param prefix the lower case prefix of the keys, e.g. "scoreview" for "ScoreViewDisplay"
+   */
+  @Nullable
+  private static FrontendPlayerDisplay placeVpxWindow(@NonNull VPinScreen screen, @NonNull String prefix,
+                                                      @NonNull Map<String, String> section, @NonNull List<MonitorInfo> monitors) {
+    MonitorInfo monitor = findVpxDisplay(section.get(prefix + "display"), monitors);
+    if (monitor == null) {
+      return null;
+    }
+    int displayX = (int) monitor.getX();
+    int displayY = (int) monitor.getY();
+    int displayWidth = monitor.getWidth();
+    int displayHeight = monitor.getHeight();
+
+    FrontendPlayerDisplay display = new FrontendPlayerDisplay(screen);
+    display.setMonitor(monitor.getId());
+    if (vpxIniInt(section, prefix + "fullscreen", 0) != 0) {
+      display.setX(displayX);
+      display.setY(displayY);
+      display.setWidth(displayWidth);
+      display.setHeight(displayHeight);
+      return display;
+    }
+
+    int width = vpxIniInt(section, prefix + "width", 16384);
+    int height = vpxIniInt(section, prefix + "height", 16384);
+    if (width <= 0 || height <= 0) {
+      return null;
+    }
+    if (width > displayWidth) {
+      height = height * displayWidth / width;
+      width = displayWidth;
+    }
+    if (height > displayHeight) {
+      width = width * displayHeight / height;
+      height = displayHeight;
+    }
+    int x = (displayWidth - width) / 2;
+    int y = (displayHeight - height) / 2;
+    int wndX = vpxIniInt(section, prefix + "wndx", x);
+    int wndY = vpxIniInt(section, prefix + "wndy", y);
+    if (width != displayWidth || height != displayHeight) {
+      if (wndX >= 0 && wndX + width <= displayWidth) {
+        x = wndX;
+      }
+      if (wndY >= 0 && wndY + height <= displayHeight) {
+        y = wndY;
+      }
+    }
+    display.setX(displayX + x);
+    display.setY(displayY + y);
+    display.setWidth(width);
+    display.setHeight(height);
+    return display;
+  }
+
+  /**
+   * VPX identifies a display by "name [x, y]" (SDL name and position), the position is compared with the monitors, with
+   * and without their scaling. Like VPX, the primary display is used if it is not available or not configured.
+   */
+  @Nullable
+  static MonitorInfo findVpxDisplay(@Nullable String displayId, @NonNull List<MonitorInfo> monitors) {
+    Matcher matcher = VPX_DISPLAY_ID.matcher(StringUtils.strip(StringUtils.defaultString(displayId), "\" \t"));
+    if (matcher.matches()) {
+      int x = Integer.parseInt(matcher.group(1));
+      int y = Integer.parseInt(matcher.group(2));
+      for (MonitorInfo monitor : monitors) {
+        double scaling = monitor.getScaling() > 0 ? monitor.getScaling() : 1;
+        if (((int) monitor.getX() == x && (int) monitor.getY() == y)
+            || ((int) Math.round(monitor.getX() * scaling) == x && (int) Math.round(monitor.getY() * scaling) == y)) {
+          return monitor;
+        }
+      }
+      LOG.warn("The display \"{}\" of VPinballX.ini is not available, using the primary display.", displayId);
+    }
+    return monitors.stream().filter(MonitorInfo::isPrimary).findFirst().orElse(monitors.isEmpty() ? null : monitors.getFirst());
+  }
+
+  private static int vpxIniInt(Map<String, String> section, String key, int defaultValue) {
+    String value = StringUtils.strip(section.get(key), "\" \t");
+    if (StringUtils.isBlank(value)) {
+      return defaultValue;
+    }
+    try {
+      return (int) Math.round(Double.parseDouble(value));
+    }
+    catch (NumberFormatException e) {
+      LOG.warn("Invalid number \"{}\" for {} in VPinballX.ini, using {}.", value, key, defaultValue);
+      return defaultValue;
+    }
+  }
+
+  /**
+   * The fallback without a VPX 10.9 window. VPX 10.9 has a single score window, its media is the "(ScoreView)" media of
+   * the DMD screen in Standalone mode (see StandaloneMediaAccessStrategy). So the full DMD of the screenres.txt is
+   * recorded as DMD and there is no FullDMD recording screen, it would write the same files.
+   */
+  static FrontendPlayerDisplay getStandaloneRecordingDisplay(VPinScreen screen, List<FrontendPlayerDisplay> screenResDisplays) {
+    if (VPinScreen.Menu.equals(screen)) {
+      return null;
+    }
+    if (VPinScreen.DMD.equals(screen)) {
+      FrontendPlayerDisplay fullDmd = FrontendPlayerDisplay.valueOfScreen(screenResDisplays, VPinScreen.Menu);
+      if (fullDmd != null) {
+        fullDmd.setScreen(VPinScreen.DMD);
+        fullDmd.setName(VPinScreen.DMD.name());
+      }
+      return fullDmd;
+    }
+    return FrontendPlayerDisplay.valueOfScreen(screenResDisplays, screen);
   }
 
   private FrontendPlayerDisplay firstDefined(VPinScreen screen,

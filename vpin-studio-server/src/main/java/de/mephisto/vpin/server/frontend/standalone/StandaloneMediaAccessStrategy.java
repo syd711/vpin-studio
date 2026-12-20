@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.frontend.standalone;
 
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.server.frontend.DefaultMediaAccessStrategy;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -41,16 +42,16 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
   public static final String MEDIAS_FOLDER = "medias";
 
   /**
-   * The media types per screen. The first one is written, all of them are read. "ScoreView" is the type
-   * GameMoveCopyService writes for the DMD, "DMD" the one the VPX file layout proposes.
+   * The media types per screen. The first one is written, all of them are read. VPX 10.9 has a single score window and
+   * shows only "(ScoreView)" media there, so the DMD screen is the score view: it also reads the "(DMD)" and "(FullDMD)"
+   * types of the 10.8.1 layout, which VPX ignores. There is no FullDMD screen, see {@link #getMediaScreen(VPinScreen)}.
    */
   static final Map<VPinScreen, String[]> MEDIA_TYPES = new LinkedHashMap<>();
 
   static {
     MEDIA_TYPES.put(VPinScreen.PlayField, new String[]{"Playfield"});
     MEDIA_TYPES.put(VPinScreen.BackGlass, new String[]{"Backglass"});
-    MEDIA_TYPES.put(VPinScreen.DMD, new String[]{"ScoreView", "DMD"});
-    MEDIA_TYPES.put(VPinScreen.Menu, new String[]{"FullDMD"});
+    MEDIA_TYPES.put(VPinScreen.DMD, new String[]{VpxMediaFiles.TYPE_SCORE_VIEW, VpxMediaFiles.TYPE_FULL_DMD, VpxMediaFiles.TYPE_DMD});
     MEDIA_TYPES.put(VPinScreen.Topper, new String[]{"Topper"});
     MEDIA_TYPES.put(VPinScreen.Other2, new String[]{"Other"});
     MEDIA_TYPES.put(VPinScreen.Wheel, new String[]{"Wheel"});
@@ -63,6 +64,16 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
 
   public static List<VPinScreen> getSupportedScreens() {
     return new ArrayList<>(MEDIA_TYPES.keySet());
+  }
+
+  /**
+   * @return the screen the media of the given screen is written to: the FullDMD screen of the other frontends (e.g. of a
+   * backup or a screenres.txt recording) is the score view of VPX, so its media becomes "(ScoreView)" media of the DMD
+   * screen. The FullDMD screen itself lists no media, otherwise the same files would show up twice.
+   */
+  @NonNull
+  public static VPinScreen getMediaScreen(@NonNull VPinScreen screen) {
+    return VPinScreen.Menu.equals(screen) ? VPinScreen.DMD : screen;
   }
 
   @Override
@@ -135,7 +146,7 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
 
   @Override
   public File createMedia(@NonNull Game game, @NonNull VPinScreen screen, String suffix, boolean append) {
-    String[] types = MEDIA_TYPES.get(screen);
+    String[] types = MEDIA_TYPES.get(getMediaScreen(screen));
     if (types == null) {
       throw new UnsupportedOperationException("Screen " + screen + " has no media type in Standalone mode");
     }

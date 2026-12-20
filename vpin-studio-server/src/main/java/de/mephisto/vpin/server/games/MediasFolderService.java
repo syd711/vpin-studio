@@ -162,7 +162,7 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
 
     int count = 0;
     Set<String> used = new HashSet<>();
-    for (Map.Entry<VPinScreen, String> type : GameMoveCopyService.MEDIA_TYPES.entrySet()) {
+    for (Map.Entry<VPinScreen, String> type : GameMoveCopyService.getMediaTypes(media).entrySet()) {
       //sorted, so that "Table.mp4" gets the name without a number and not "Table01.mp4"
       List<File> files = media.getMediaItems(type.getKey()).stream()
           .map(FrontendMediaItem::getFile)
@@ -171,7 +171,7 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
           .toList();
       int index = 0;
       for (File file : files) {
-        if (containsMedia(foreignFiles, type.getKey(), file)) {
+        if (containsMedia(foreignFiles, type.getValue(), file)) {
           continue;
         }
         String suffix = "." + FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT);
@@ -215,10 +215,14 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
     return count;
   }
 
-  private static boolean containsMedia(List<File> files, VPinScreen screen, File media) throws IOException {
+  /**
+   * Compares the type, not the screen: "(ScoreView)" media is read for the DMD screen, but may be the copy of the
+   * FullDMD media.
+   */
+  private static boolean containsMedia(List<File> files, String type, File media) throws IOException {
     for (File file : files) {
       VpxMediaFiles.MediaFile parsed = VpxMediaFiles.parse(file.getName());
-      if (parsed != null && parsed.screen() == screen && FileUtils.contentEquals(file, media)) {
+      if (parsed != null && parsed.type().equalsIgnoreCase(type) && FileUtils.contentEquals(file, media)) {
         return true;
       }
     }

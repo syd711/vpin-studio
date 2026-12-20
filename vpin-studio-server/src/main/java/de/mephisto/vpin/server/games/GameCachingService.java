@@ -881,7 +881,12 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     //run validations at the end!!!
     Game game = gameDetailsInfo.game;
     List<ValidationState> validationStates = gameValidationService.validate(gameDetailsInfo.game, findFirstIssueOnly);
-    game.setHasMissingAssets(gameValidationService.hasMissingAssets(validationStates));
+    boolean hasMissingAssets = gameValidationService.hasMissingAssets(validationStates);
+    if (!hasMissingAssets && findFirstIssueOnly && !validationStates.isEmpty()) {
+      // the validation stopped at a non-media issue, the screen assets have not been checked yet
+      hasMissingAssets = gameValidationService.hasMissingScreenAssets(game);
+    }
+    game.setHasMissingAssets(hasMissingAssets);
     game.setIssueTypes(validationStates.stream().map(ValidationState::getCode).collect(Collectors.toList()));
 
     if (validationStates.isEmpty()) {

@@ -77,13 +77,25 @@ public class GameMoveCopyServiceMediasFolderTest {
     item(media, VPinScreen.Logo, file(popper, "Logo/mm.png", "logo"));
 
     assertThat(GameMoveCopyService.exportMedias(media, target, "MM")).isTrue();
-    assertThat(target.list()).containsExactlyInAnyOrder("(Playfield) MM.mp4", "(Playfield) MM01.mp4", "(ScoreView) MM.mp4",
-        "(FullDMD) MM.png", "(Other) MM.png", "(Logo) MM.png");
+    // VPX 10.9 shows only "(ScoreView)" media on its score window: the FullDMD media, the DMD media keeps its legacy type
+    assertThat(target.list()).containsExactlyInAnyOrder("(Playfield) MM.mp4", "(Playfield) MM01.mp4", "(DMD) MM.mp4",
+        "(ScoreView) MM.png", "(Other) MM.png", "(Logo) MM.png");
     assertThat(new File(target, "(Playfield) MM01.mp4")).hasContent("pf1");
+    assertThat(new File(target, "(ScoreView) MM.png")).hasContent("fulldmd");
 
     //exporting the same media again adds nothing
     assertThat(GameMoveCopyService.exportMedias(media, target, "MM")).isTrue();
     assertThat(target.list()).hasSize(6);
+  }
+
+  @Test
+  void exportMedias_dmdIsTheScoreViewWithoutFullDmdMedia() throws IOException {
+    File target = new File(tablesFolder, "MM/medias");
+    FrontendMedia media = new FrontendMedia();
+    item(media, VPinScreen.DMD, file(new File(tablesFolder, "POPMedia"), "DMD/mm.mp4", "dmd"));
+
+    assertThat(GameMoveCopyService.exportMedias(media, target, "MM")).isTrue();
+    assertThat(target.list()).containsExactly("(ScoreView) MM.mp4");
   }
 
   @Test

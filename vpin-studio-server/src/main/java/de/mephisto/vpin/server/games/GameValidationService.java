@@ -739,6 +739,14 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         return true;
     }
 
+    /**
+     * Checks the screen assets only, independent of other validation issues: validate(game, true) stops at the
+     * first issue, so a table with e.g. a missing ROM is never checked for missing media.
+     */
+    public boolean hasMissingScreenAssets(@NonNull Game game) {
+        return validateScreenAssets(game, true, new ArrayList<>()) != null;
+    }
+
     public boolean hasMissingAssets(List<ValidationState> states) {
         List<Integer> codes = states.stream().map(s -> s.getCode()).toList();
         if (codes.isEmpty()) {

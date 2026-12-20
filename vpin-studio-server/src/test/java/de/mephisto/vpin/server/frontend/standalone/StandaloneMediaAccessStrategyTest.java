@@ -88,11 +88,25 @@ public class StandaloneMediaAccessStrategyTest {
   }
 
   @Test
-  void getScreenMediaFiles_readsBothDmdTypes() throws IOException {
+  void getScreenMediaFiles_dmdIsTheScoreViewAndReadsTheLegacyTypes() throws IOException {
     File scoreView = media("(ScoreView) " + TABLE + ".mp4");
     File dmd = media("(DMD) " + TABLE + ".png");
+    File fullDmd = media("(FullDMD) " + TABLE + ".mp4");
 
-    assertThat(strategy.getScreenMediaFiles(game, VPinScreen.DMD, null)).containsExactlyInAnyOrder(scoreView, dmd);
+    assertThat(strategy.getScreenMediaFiles(game, VPinScreen.DMD, null)).containsExactlyInAnyOrder(scoreView, dmd, fullDmd);
+    // no FullDMD screen, the files would be listed twice
+    assertThat(strategy.getScreenMediaFiles(game, VPinScreen.Menu, null)).isEmpty();
+  }
+
+  @Test
+  void createMedia_writesScoreViewForDmdAndFullDmd() throws IOException {
+    // VPX 10.9 shows only "(ScoreView)" media on its score window
+    assertThat(strategy.createMedia(game, VPinScreen.DMD, "mp4", false)).hasName("(ScoreView) " + TABLE + ".mp4");
+    // e.g. the FullDMD media of a Popper backup or a recording of the full DMD of the screenres.txt
+    assertThat(strategy.createMedia(game, VPinScreen.Menu, "mp4", false)).hasName("(ScoreView) " + TABLE + ".mp4");
+
+    media("(ScoreView) " + TABLE + ".mp4");
+    assertThat(strategy.createMedia(game, VPinScreen.Menu, "mp4", true)).hasName("(ScoreView) " + TABLE + "01.mp4");
   }
 
   @Test
@@ -152,7 +166,7 @@ public class StandaloneMediaAccessStrategyTest {
     List<VPinScreen> screens = StandaloneMediaAccessStrategy.getSupportedScreens();
 
     assertThat(screens).contains(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Wheel);
-    assertThat(screens).doesNotContain(VPinScreen.Logo);
+    assertThat(screens).doesNotContain(VPinScreen.Logo, VPinScreen.Menu);
   }
 
   @Test

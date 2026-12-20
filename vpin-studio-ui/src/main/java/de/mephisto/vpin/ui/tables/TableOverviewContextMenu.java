@@ -221,6 +221,17 @@ public class TableOverviewContextMenu {
     povItem.setDisable(noSelection);
     MenuItem vbsItem = item(Messages.get("tables.uploads_btn.upload_vbs_file"), icon, uploads::onVbsUpload);
     vbsItem.setDisable(noSelection);
+    //Nixie and ScoreView plugin layouts
+    GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
+    boolean vpx109 = emulator != null && emulator.isVpx109Emulator();
+    MenuItem nixItem = null;
+    MenuItem scvItem = null;
+    if (vpx109) {
+      nixItem = item(Messages.get("tables.uploads_btn.upload_nix_file"), icon, uploads::onNixUpload);
+      nixItem.setDisable(noSelection);
+      scvItem = item(Messages.get("tables.uploads_btn.upload_scv_file"), icon, uploads::onScvUpload);
+      scvItem.setDisable(noSelection);
+    }
 
     return menu(Messages.get("tables.context_menu.upload"), icon,
         importItem, replaceItem, cloneItem,
@@ -234,11 +245,13 @@ public class TableOverviewContextMenu {
         item(Messages.get("tables.uploads_btn.upload_ini_file"), icon, uploads::onIniUpload),
         Features.MEDIA_ENABLED ? item(Messages.get("tables.uploads_btn.upload_media_pack"), icon, uploads::onMediaUpload) : null,
         item(Messages.get("tables.uploads_btn.upload_music_pack"), icon, uploads::onMusicUpload),
+        nixItem,
         item(Messages.get("tables.uploads_btn.upload_nv_file"), icon, uploads::onNvRamUpload),
         povItem,
         Features.PUPPACKS_ENABLED ? item(Messages.get("tables.uploads_btn.upload_pup_pack"), icon, uploads::onPupPackUpload) : null,
         item(Messages.get("tables.uploads_btn.upload_res_file"), icon, uploads::onResUpload),
         item(Messages.get("tables.uploads_btn.upload_roms"), icon, uploads::onRomsUpload),
+        scvItem,
         vbsItem);
   }
 

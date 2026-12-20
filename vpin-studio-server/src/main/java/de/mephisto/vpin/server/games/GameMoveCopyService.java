@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.FrontendMedia;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
@@ -91,15 +92,16 @@ public class GameMoveCopyService {
 
   /**
    * The media types of the medias folder ("(Type) name.ext") for the frontend screens, see the VPX file layout.
-   * "ScoreView" replaced the "DMD" type of the 10.8.1 Beta layout, it is the one the built-in frontend of VPX reads.
+   * VPX 10.9 shows only "(ScoreView)" media on its single score window, the type of the DMD and FullDMD screen depends
+   * on the media of the game, see {@link #getMediaTypes(FrontendMedia)}.
    */
   static final Map<VPinScreen, String> MEDIA_TYPES = new LinkedHashMap<>();
 
   static {
     MEDIA_TYPES.put(VPinScreen.PlayField, "Playfield");
     MEDIA_TYPES.put(VPinScreen.BackGlass, "Backglass");
-    MEDIA_TYPES.put(VPinScreen.DMD, "ScoreView");
-    MEDIA_TYPES.put(VPinScreen.Menu, "FullDMD");
+    MEDIA_TYPES.put(VPinScreen.DMD, VpxMediaFiles.TYPE_SCORE_VIEW);
+    MEDIA_TYPES.put(VPinScreen.Menu, VpxMediaFiles.TYPE_FULL_DMD);
     MEDIA_TYPES.put(VPinScreen.Topper, "Topper");
     MEDIA_TYPES.put(VPinScreen.Other2, "Other");
     MEDIA_TYPES.put(VPinScreen.Wheel, "Wheel");
@@ -109,6 +111,24 @@ public class GameMoveCopyService {
     MEDIA_TYPES.put(VPinScreen.Logo, "Logo");
     MEDIA_TYPES.put(VPinScreen.Audio, "Audio");
     MEDIA_TYPES.put(VPinScreen.AudioLaunch, "AudioLaunch");
+  }
+
+  /**
+   * The media types for the media of a game: the media of the screen shown on the score view of VPX
+   * ({@link VpxMediaFiles#getScoreViewScreen(boolean)}, the FullDMD screen if it has media) is written as "(ScoreView)",
+   * the media of the other one keeps its legacy type ("(DMD)"), VPX ignores it, but nothing is lost.
+   */
+  static Map<VPinScreen, String> getMediaTypes(FrontendMedia media) {
+    Map<VPinScreen, String> types = new LinkedHashMap<>(MEDIA_TYPES);
+    if (VpxMediaFiles.getScoreViewScreen(hasMediaFiles(media, VPinScreen.Menu)) == VPinScreen.Menu) {
+      types.put(VPinScreen.Menu, VpxMediaFiles.TYPE_SCORE_VIEW);
+      types.put(VPinScreen.DMD, VpxMediaFiles.TYPE_DMD);
+    }
+    return types;
+  }
+
+  private static boolean hasMediaFiles(FrontendMedia media, VPinScreen screen) {
+    return media.getMediaItems(screen).stream().map(FrontendMediaItem::getFile).anyMatch(file -> file != null && file.isFile());
   }
 
   @Autowired
@@ -1321,6 +1341,7 @@ public class GameMoveCopyService {
   static boolean exportMedias(FrontendMedia media, File mediasFolder, String name) {
     boolean complete = true;
     int count = 0;
+    Map<VPinScreen, String> mediaTypes = getMediaTypes(media);
     for (VPinScreen screen : VPinScreen.values()) {
       //sorted, so that "Table.mp4" gets the name without a number and not "Table01.mp4"
       List<File> files = media.getMediaItems(screen).stream()
@@ -1330,7 +1351,7 @@ public class GameMoveCopyService {
           .toList();
       int index = 0;
       for (File file : files) {
-        String type = MEDIA_TYPES.get(screen);
+        String type = mediaTypes.get(screen);
         if (type == null) {
           complete = false;
           continue;

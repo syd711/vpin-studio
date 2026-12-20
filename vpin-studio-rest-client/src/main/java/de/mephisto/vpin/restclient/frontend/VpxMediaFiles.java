@@ -18,6 +18,16 @@ import java.util.regex.Pattern;
 public class VpxMediaFiles {
   public static final String FOLDER = "medias";
 
+  /**
+   * The media type of the single score window of VPX 10.9 ("Visual Pinball Score View"). The built-in frontend of VPX
+   * shows only this type there: the "(DMD)" and "(FullDMD)" types of the 10.8.1 layout were replaced by it
+   * (vpinball commit 2501b8a18) and are ignored by VPX since. In the Studio the score view is the DMD screen,
+   * the frontends with a FullDMD screen copy its media to the score view first, see {@link #getScoreViewScreen(boolean)}.
+   */
+  public static final String TYPE_SCORE_VIEW = "ScoreView";
+  public static final String TYPE_DMD = "DMD";
+  public static final String TYPE_FULL_DMD = "FullDMD";
+
   private static final Pattern FILE_PATTERN = Pattern.compile("\\(([^)]+)\\)\\s*(.*)");
 
   private static final Set<String> MEDIA_SUFFIXES = Set.of(
@@ -26,7 +36,7 @@ public class VpxMediaFiles {
       "mp3", "ogg", "opus", "wav", "flac");
 
   /**
-   * The screens of the media types. "ScoreView" replaced the "DMD" type of the 10.8.1 Beta layout, both are read.
+   * The screens of the media types. "ScoreView" replaced the "DMD" and "FullDMD" types of the 10.8.1 layout, all are read.
    */
   private static final Map<String, VPinScreen> SCREENS = new HashMap<>();
 
@@ -51,9 +61,21 @@ public class VpxMediaFiles {
   }
 
   /**
+   * The frontend screen whose media is shown on the score view of VPX: the FullDMD screen (the third monitor of a
+   * cabinet) if it has media, otherwise the DMD screen.
+   *
+   * @param hasFullDmdMedia true if the FullDMD screen ({@link VPinScreen#Menu}) of the frontend has media
+   */
+  @NonNull
+  public static VPinScreen getScoreViewScreen(boolean hasFullDmdMedia) {
+    return hasFullDmdMedia ? VPinScreen.Menu : VPinScreen.DMD;
+  }
+
+  /**
+   * @param type the media type as written in the file name, e.g. "ScoreView"
    * @param name the name behind the type, e.g. of the table or its folder, may be empty
    */
-  public record MediaFile(@NonNull VPinScreen screen, @NonNull String name) {
+  public record MediaFile(@NonNull VPinScreen screen, @NonNull String type, @NonNull String name) {
   }
 
   /**
@@ -69,8 +91,9 @@ public class VpxMediaFiles {
     if (!matcher.matches()) {
       return null;
     }
-    VPinScreen screen = SCREENS.get(matcher.group(1).trim().toLowerCase(Locale.ROOT));
-    return screen != null ? new MediaFile(screen, matcher.group(2).trim()) : null;
+    String type = matcher.group(1).trim();
+    VPinScreen screen = SCREENS.get(type.toLowerCase(Locale.ROOT));
+    return screen != null ? new MediaFile(screen, type, matcher.group(2).trim()) : null;
   }
 
   /**

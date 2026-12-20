@@ -163,6 +163,14 @@ public class GameEmulatorRepresentation {
     return isVpxEmulator() && isVersionAtLeast(emulatorVersion, 10, 9);
   }
 
+  /**
+   * @return true for a VPX emulator of version 10.9 or newer
+   */
+  @JsonIgnore
+  public boolean isVpx109Emulator() {
+    return isVpxEmulator() && isVersionAtLeast(emulatorVersion, 10, 9);
+  }
+
   static boolean isVersionAtLeast(String version, int major, int minor) {
     if (version == null || version.isBlank()) {
       return false;

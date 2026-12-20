@@ -12,8 +12,18 @@
   the `.info` file of the folder: its VPS id is an exact match, otherwise its title is compared like a file name.
 - **Nixie and ScoreView Layouts**: The `.nix` and `.scv` layout files of the VPX 10.8.1/10.9 Nixie and ScoreView plugins
   are installed from table archives (named after the table file) and included in table backups. They are restored with
-  the table file. They can also be uploaded on their own: drag and drop or the new **Upload .nix File** and
-  **Upload .scv File** entries of the upload menu.
+  the table file. They can also be uploaded on their own: by drag and drop or, for VPX 10.9 emulators, with the new
+  **Upload .nix File** and **Upload .scv File** entries of the upload menu.
+- **ScoreView Media**: VPX 10.9 has a single score window and its frontend only shows `(ScoreView)` media there, the
+  `(DMD)` and `(FullDMD)` types are ignored. Copies into the `medias` folder of a table write the FullDMD media as
+  `(ScoreView)` (the DMD media if there is no FullDMD media). In Standalone mode the DMD screen is the score view: it
+  also lists the `(FullDMD)` and `(DMD)` files, recordings of the full DMD and the FullDMD media of restored backups are
+  saved as `(ScoreView)` media.
+- **Standalone Recordings**: The playfield, backglass, DMD and topper are recorded at the position of the Playfield and
+  the floating Backglass, ScoreView and Topper windows of VPX 10.9 (display, fullscreen mode, position and size of
+  `VPinballX.ini`). The `screenres.txt` of B2S is still used for VPX 10.8 and the older settings of VPX 10.8.1 builds,
+  and for windows that are disabled or embedded in the playfield. The topper can be recorded in Standalone mode now.
+  The full DMD is recorded as DMD screen, its recorder settings have to be set again for this screen.
 - **Fixes**:
   - **Server Update**: The update failed with "Server update failed, restart the server and client and try again." when
     the archive of an earlier update attempt was still in the installation folder.
@@ -22,6 +32,8 @@
     preferences (e.g. tutorials) and for tables with "Ignore VPS Updates". It also showed the asset columns of these
     preferences instead of the "Visible Table Columns" selection. Sorting the VPS column of the table overview only counts
     the updates that are shown.
+  - **Missing Assets Filter**: The filter of the table overview and the media recorder did not list tables with missing
+    media if they had another validation issue first (e.g. a missing ROM or backglass).
 
 --- 
 

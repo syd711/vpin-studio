@@ -324,8 +324,9 @@ public class UploadsButtonController implements Initializable {
     nvUploadMenuItem.setVisible(vpxEmulator);
     resItem.setVisible(vpxEmulator);
     vbsItem.setVisible(vpxEmulator);
-    nixItem.setVisible(vpxEmulator);
-    scvItem.setVisible(vpxEmulator);
+    //Nixie and ScoreView plugin layouts
+    nixItem.setVisible(emulator.isVpx109Emulator());
+    scvItem.setVisible(emulator.isVpx109Emulator());
     mediaUploadItem.setVisible(vpxOrFpEmulator);
     musicUploadItem.setVisible(vpxEmulator);
     cfgUploadItem.setVisible(vpxEmulator);

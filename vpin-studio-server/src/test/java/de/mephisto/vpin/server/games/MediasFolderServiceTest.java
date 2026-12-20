@@ -123,4 +123,29 @@ public class MediasFolderServiceTest {
     MediasFolderService.updateCopies(media(), tableFolder, "Twister");
     assertThat(medias).doesNotExist();
   }
+
+  @Test
+  void fullDmdMediaIsTheScoreView() throws IOException {
+    File dmd = write(new File(tempDir, "POPMedia/DMD/Twister.mp4"), "dmd");
+    File fullDmd = write(new File(tempDir, "POPMedia/Menu/Twister.mp4"), "fulldmd");
+    FrontendMedia media = new FrontendMedia();
+    media.getMedia().put(VPinScreen.DMD.name(), new ArrayList<>(List.of(FrontendMediaItem.forGame(1, VPinScreen.DMD, dmd))));
+    media.getMedia().put(VPinScreen.Menu.name(), new ArrayList<>(List.of(FrontendMediaItem.forGame(1, VPinScreen.Menu, fullDmd))));
+
+    assertThat(MediasFolderService.updateCopies(media, tableFolder, "Twister")).isEqualTo(2);
+    assertThat(names()).containsExactly("(DMD) Twister.mp4", "(ScoreView) Twister.mp4");
+    assertThat(content("(ScoreView) Twister.mp4")).isEqualTo("fulldmd");
+  }
+
+  @Test
+  void fullDmdMediaCapturedByVpxIsNotCopiedAgain() throws IOException {
+    // read for the DMD screen, but the same content as the FullDMD media
+    write(new File(medias, "(ScoreView) Twister.mp4"), "fulldmd");
+    File fullDmd = write(new File(tempDir, "POPMedia/Menu/Twister.mp4"), "fulldmd");
+    FrontendMedia media = new FrontendMedia();
+    media.getMedia().put(VPinScreen.Menu.name(), new ArrayList<>(List.of(FrontendMediaItem.forGame(1, VPinScreen.Menu, fullDmd))));
+
+    assertThat(MediasFolderService.updateCopies(media, tableFolder, "Twister")).isZero();
+    assertThat(names()).containsExactly("(ScoreView) Twister.mp4");
+  }
 }

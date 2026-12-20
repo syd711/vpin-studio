@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayWindow;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.VPXService;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -322,5 +324,106 @@ public class VPinScreenServiceTest {
     d.setWidth(width);
     d.setHeight(height);
     return d;
+  }
+
+  @Test
+  void standaloneRecordingDisplay_fullDmdIsRecordedAsScoreView() {
+    FrontendPlayerDisplay fullDmd = new FrontendPlayerDisplay(VPinScreen.Menu);
+    fullDmd.setWidth(1920);
+    List<FrontendPlayerDisplay> displays = List.of(new FrontendPlayerDisplay(VPinScreen.BackGlass), fullDmd);
+
+    // VPX 10.9 has a single score window, its media is the "(ScoreView)" media of the DMD screen
+    assertThat(VPinScreenService.getStandaloneRecordingDisplay(VPinScreen.Menu, displays)).isNull();
+    FrontendPlayerDisplay dmd = VPinScreenService.getStandaloneRecordingDisplay(VPinScreen.DMD, displays);
+    assertThat(dmd).isNotNull();
+    assertThat(dmd.getScreen()).isEqualTo(VPinScreen.DMD);
+    assertThat(dmd.getWidth()).isEqualTo(1920);
+    assertThat(VPinScreenService.getStandaloneRecordingDisplay(VPinScreen.BackGlass, displays)).isNotNull();
+    assertThat(VPinScreenService.getStandaloneRecordingDisplay(VPinScreen.DMD, List.of())).isNull();
+  }
+
+  private static MonitorInfo vpxMonitor(int id, int x, int y, int width, int height, boolean primary) {
+    MonitorInfo monitor = new MonitorInfo();
+    monitor.setId(id);
+    monitor.setX(x);
+    monitor.setY(y);
+    monitor.setWidth(width);
+    monitor.setHeight(height);
+    monitor.setPrimary(primary);
+    return monitor;
+  }
+
+  private static final List<MonitorInfo> VPX_MONITORS = List.of(
+      vpxMonitor(0, 0, 0, 3840, 2160, true), vpxMonitor(1, 3840, 0, 1920, 1080, false), vpxMonitor(2, -1920, 0, 1920, 1080, false));
+
+  @Test
+  void vpxWindow_fullscreenCoversTheConfiguredDisplay() {
+    Map<String, String> section = Map.of("scoreviewoutput", "1", "scoreviewdisplay", "\"DELL P2419H [-1920, 0]\"", "scoreviewfullscreen", "1");
+
+    FrontendPlayerDisplay display = VPinScreenService.toVpxWindowDisplay(VPinScreen.DMD, DisplayWindow.ScoreView, null, section, VPX_MONITORS);
+    assertThat(display).isNotNull();
+    assertThat(display.getScreen()).isEqualTo(VPinScreen.DMD);
+    assertThat(display.getMonitor()).isEqualTo(2);
+    assertThat(List.of(display.getX(), display.getY(), display.getWidth(), display.getHeight())).containsExactly(-1920, 0, 1920, 1080);
+  }
+
+  @Test
+  void vpxWindow_windowedAtItsPositionInsideTheDisplay() {
+    Map<String, String> section = Map.of("backglassoutput", "1", "backglassdisplay", "Generic PnP Monitor [3840, 0]",
+        "backglasswndx", "100", "backglasswndy", "50", "backglasswidth", "1280", "backglassheight", "720");
+
+    FrontendPlayerDisplay display = VPinScreenService.toVpxWindowDisplay(VPinScreen.BackGlass, DisplayWindow.Backglass, null, section, VPX_MONITORS);
+    assertThat(List.of(display.getX(), display.getY(), display.getWidth(), display.getHeight())).containsExactly(3940, 50, 1280, 720);
+  }
+
+  @Test
+  void vpxWindow_tooLargeIsScaledAndCentered() {
+    // the position does not fit, unknown display: the primary display
+    Map<String, String> section = Map.of("topperoutput", "1", "topperdisplay", "Gone [9999, 0]",
+        "topperwndx", "3000", "topperwidth", "7680", "topperheight", "1080");
+
+    FrontendPlayerDisplay display = VPinScreenService.toVpxWindowDisplay(VPinScreen.Topper, DisplayWindow.Topper, null, section, VPX_MONITORS);
+    assertThat(display.getMonitor()).isZero();
+    assertThat(List.of(display.getX(), display.getY(), display.getWidth(), display.getHeight())).containsExactly(0, 810, 3840, 540);
+  }
+
+  @Test
+  void vpxWindow_disabledOrEmbeddedIsNotRecorded() {
+    assertThat(VPinScreenService.toVpxWindowDisplay(VPinScreen.DMD, DisplayWindow.ScoreView, "10.9.0", Map.of(), VPX_MONITORS)).isNull();
+    assertThat(VPinScreenService.toVpxWindowDisplay(VPinScreen.DMD, DisplayWindow.ScoreView, "10.9.0", Map.of("scoreviewoutput", "2"), VPX_MONITORS)).isNull();
+    assertThat(VPinScreenService.getDisplayWindow(VPinScreen.Menu)).isNull();
+    assertThat(VPinScreenService.getDisplayWindow(VPinScreen.DMD)).isEqualTo(DisplayWindow.ScoreView);
+  }
+
+  @Test
+  void vpxWindow_olderSettingsFormatsUseTheScreenres() {
+    // VPX 10.8.1 until 11/2025: display index and "Output" 1 = embedded, 2 = window
+    Map<String, String> old = Map.of("scoreviewoutput", "1", "scoreviewdisplay", "1", "scoreviewwndx", "4000");
+    assertThat(VPinScreenService.toVpxWindowDisplay(VPinScreen.DMD, DisplayWindow.ScoreView, "10.8.1", old, VPX_MONITORS)).isNull();
+    assertThat(VPinScreenService.toVpxWindowDisplay(VPinScreen.DMD, DisplayWindow.ScoreView, null, Map.of("scoreviewoutput", "1"), VPX_MONITORS)).isNull();
+    // a VPX 10.9 version identifies the format without a display (the primary one)
+    assertThat(VPinScreenService.toVpxWindowDisplay(VPinScreen.DMD, DisplayWindow.ScoreView, "10.9.0", Map.of("scoreviewoutput", "1"), VPX_MONITORS)).isNotNull();
+  }
+
+  @Test
+  void vpxPlayfield_vpx109() {
+    Map<String, String> player = Map.of("playfielddisplay", "Primary [0, 0]", "playfieldfullscreen", "1");
+
+    FrontendPlayerDisplay display = VPinScreenService.toVpxPlayfieldDisplay(null, player, VPX_MONITORS);
+    assertThat(display.getScreen()).isEqualTo(VPinScreen.PlayField);
+    assertThat(List.of(display.getX(), display.getY(), display.getWidth(), display.getHeight())).containsExactly(0, 0, 3840, 2160);
+
+    // the defaults of VPX 10.9: windowed with 16384 x 16384 pixels, scaled down to the primary display
+    display = VPinScreenService.toVpxPlayfieldDisplay("10.9.0", Map.of(), VPX_MONITORS);
+    assertThat(List.of(display.getX(), display.getY(), display.getWidth(), display.getHeight())).containsExactly(840, 0, 2160, 2160);
+  }
+
+  @Test
+  void vpxPlayfield_olderVersionsUseTheScreenres() {
+    // VPX 10.8.0
+    assertThat(VPinScreenService.toVpxPlayfieldDisplay("10.8.0", Map.of("display", "1", "fullscreen", "1", "width", "1920"), VPX_MONITORS)).isNull();
+    // VPX 10.8.1 until 11/2025, display index and desktop coordinates
+    assertThat(VPinScreenService.toVpxPlayfieldDisplay("10.8.1", Map.of("playfielddisplay", "1", "playfieldwndx", "3840"), VPX_MONITORS)).isNull();
+    assertThat(VPinScreenService.toVpxPlayfieldDisplay(null, Map.of(), VPX_MONITORS)).isNull();
   }
 }
