@@ -1,39 +1,60 @@
 ## Release Notes 6.1.1
 
-- **Animated Wheels and Logos**: WebM videos downloaded for the wheel or logo screen are converted into animated PNGs
-  (`.apng`), as the frontends only support images there. The transparency is kept, larger videos are scaled down to
-  512 pixels and 30 frames per second.
-- **Table Importer**: Tables without a table information file (`.info`) or without a known VPS id in it are matched
-  with VPS automatically, like the **Auto-Match** action. Tables with one keep using its values and VPS id.
-- **Table Upload**: The VPS id of the `.info` file of an archive in the VPX 10.8.1/10.9 file layout is no longer
-  replaced by the auto-match of the file name. The table is linked with it, the auto-match only adds the table version
-  and the table data is filled from this VPS table.
-- **Bulk Importer**: Media in table folders of VPX 10.8.1/10.9 (e.g. `Twister (Sega 1996)/medias/bg.png`) is matched by
-  the `.info` file of the folder: its VPS id is an exact match, otherwise its title is compared like a file name.
-- **Nixie and ScoreView Layouts**: The `.nix` and `.scv` layout files of the VPX 10.8.1/10.9 Nixie and ScoreView plugins
-  are installed from table archives (named after the table file) and included in table backups. They are restored with
-  the table file. They can also be uploaded on their own: by drag and drop or, for VPX 10.9 emulators, with the new
-  **Upload .nix File** and **Upload .scv File** entries of the upload menu.
-- **ScoreView Media**: VPX 10.9 has a single score window and its frontend only shows `(ScoreView)` media there, the
-  `(DMD)` and `(FullDMD)` types are ignored. Copies into the `medias` folder of a table write the FullDMD media as
-  `(ScoreView)` (the DMD media if there is no FullDMD media). In Standalone mode the DMD screen is the score view: it
-  also lists the `(FullDMD)` and `(DMD)` files, recordings of the full DMD and the FullDMD media of restored backups are
-  saved as `(ScoreView)` media.
-- **Standalone Recordings**: The playfield, backglass, DMD and topper are recorded at the position of the Playfield and
-  the floating Backglass, ScoreView and Topper windows of VPX 10.9 (display, fullscreen mode, position and size of
-  `VPinballX.ini`). The `screenres.txt` of B2S is still used for VPX 10.8 and the older settings of VPX 10.8.1 builds,
-  and for windows that are disabled or embedded in the playfield. The topper can be recorded in Standalone mode now.
-  The full DMD is recorded as DMD screen, its recorder settings have to be set again for this screen.
-- **Fixes**:
-  - **Server Update**: The update failed with "Server update failed, restart the server and client and try again." when
-    the archive of an earlier update attempt was still in the installation folder.
-  - **VPS Updates**: Every VPS database update reported all tutorials of the tables as "Tutorial Added" again.
-  - **VPS Updates**: The VPS tables view showed the update indicator for asset types that are switched off in the VPS
-    preferences (e.g. tutorials) and for tables with "Ignore VPS Updates". It also showed the asset columns of these
-    preferences instead of the "Visible Table Columns" selection. Sorting the VPS column of the table overview only counts
-    the updates that are shown.
-  - **Missing Assets Filter**: The filter of the table overview and the media recorder did not list tables with missing
-    media if they had another validation issue first (e.g. a missing ROM or backglass).
+### VPX 10.9 Table Folders
+
+VPX 10.9 reads the files of a table from its own folder (`pinmame`, `user`, `pupvideos`, …) instead of the shared
+folders. Uploads, moves, copies and restores now install tables completely in this layout.
+
+- **Table Upload**: Archives in the VPX 10.8.1/10.9 folder layout are installed completely (parent and alternate ROMs,
+  samples, `alias.txt`, scripts, user files, other inis, …). Existing files are kept. A table file uploaded on its own
+  also gets its alias, alternate ROMs, NVRAM, cfg files and samples from the VPinMAME folder.
+- **VPS Id of Uploads**: The VPS id of the `.info` file of an archive is kept instead of being replaced by the auto-match.
+- **Move/Copy Table**: Lists FlexDMD/UltraDMD tables when the FlexDMD plugin is not enabled and copies the PinMAME
+  `default.cfg` along.
+- **User Folder**: Highscore files and `VPReg.ini` are written into the `user` folder of the table, as VPX 10.9 expects.
+- **Table Ini**: The ini editor, B2S settings and cheat option use the ini VPX uses (also the folder-named and profile
+  ini) instead of creating a new one. Backups, moves and restores include the profile ini.
+- **ROM Alias**: Tables without a `pinmame/roms` folder get their alias in the `alias.txt` of the PinMAME plugin folder.
+- **PUP Packs**: Uploaded and restored PUP packs are also copied into the `pupvideos` folder of the table.
+- **File Lookups**: Colorizations, included scripts and script overrides are found in all locations VPX 10.9 searches.
+  The VPX version is also read from renamed executables.
+- **Bulk Importer**: Media in VPX 10.9 table folders is matched by the `.info` file of the folder.
+- **Nixie and ScoreView Layouts**: `.nix` and `.scv` files are installed from archives, backed up, restored and can be
+  uploaded on their own.
+
+### VPX 10.9 Backups
+
+- **Backup Content**: Backups of tables with their own folder contain all files of the folder; the restore keeps the
+  per table layout. All ALT color folders are included.
+- **Restore as New Table**: Restored tables get their own folder and, on VPX 10.9, the per table layout incl. ROM
+  alias, missing VPinMAME files and the cheat setting.
+- **Restore Dialog**: Lists what has to be set up by hand for VPX 10.9, like the move/copy dialog.
+- **Backups of Moved Tables**: Are listed for the moved table again; **Replace existing** replaces it.
+
+### VPX 10.9 ScoreView and Recordings
+
+- **ScoreView Media**: FullDMD media is written as `(ScoreView)` media into the `medias` folder of a table, as the VPX
+  10.9 frontend only shows this type. In Standalone mode the DMD screen is the score view.
+- **Standalone Recordings**: Screens are recorded at the positions of the VPX 10.9 windows (`VPinballX.ini`), the
+  topper can be recorded now. The full DMD is recorded as DMD screen; its recorder settings have to be set again.
+
+### Other Changes
+
+- **Animated Wheels and Logos**: WebM videos for wheel and logo are converted into animated PNGs (`.apng`).
+- **Table Importer**: Tables without `.info` file or VPS id are auto-matched with VPS.
+
+### Fixes
+
+- **Table Upload**: Every `.ini` of a VPX 10.9 archive was installed as table ini and helper scripts became the
+  script override.
+- **Move/Copy Table, Backup Restore**: VPX 10.8 window display settings put windows on the primary display in VPX 10.9.
+- **Backup Restore**: B2S settings were overwritten by the table ini; `[Plugin.B2S]` settings were lost on VPX 10.9.
+- **Backup Restore**: Restored tables were not shown in the table overview until a manual reload.
+- **Server Update**: Failed when the archive of an earlier update attempt was still in the installation folder.
+- **VPS Updates**: Tutorials were reported as "Tutorial Added" on every update.
+- **VPS Updates**: The update indicator ignored switched off asset types and "Ignore VPS Updates"; the VPS tables view
+  ignored the "Visible Table Columns" selection.
+- **Missing Assets Filter**: Tables with another validation issue first were not listed.
 
 --- 
 
@@ -57,6 +78,23 @@
 - **Move/Copy Table**: Backglasses parked next to the table by other tools (e.g. `Table.BG`, `Table.directb2s.bak`,
   recognized by their content) are copied too. For a VPX 10.9 emulator the first one becomes the backglass of the table,
   or a disabled version if it already has one.
+- **Move/Copy Table**: More of the table is carried over to a VPX 10.9 emulator:
+  - PinMAME samples of the ROM and its parent (and `s3250u3.zip` of Gottlieb System 80 tables) are copied into
+    `pinmame/samples`, as the PinMAME plugin no longer finds the shared VPinMAME samples there.
+  - Every ROM the script can choose from (e.g. `Select Case RomSet`) is copied with its NVRAM and `.cfg`, not only the
+    active one.
+  - Scripts loaded with `ExecuteGlobal GetTextFile(..)` that the target installation does not have are copied into the
+    `scripts` folder of the table.
+  - The entry of the table in `B2STableSettings.xml` (grill, dual mode, LED type, animation slow downs) is written into
+    `[Plugin.B2S]` of the table ini, the B2S plugin does not read the `B2STableSettings.xml`.
+  - The VPinMAME cheat option of the ROM becomes `[Plugin.PinMAME] Cheat` of the table ini. Tables that use the
+    PinSound sound mode, which the plugin does not have, are listed in the dialog.
+  - From a folder shared by several tables, the files named after the table (`.pdf`, `.png`, `.jpg`, `.txt`) and
+    the folders named after it (e.g. `Table.UltraDMD`, `Table_assets`) are copied too, as are the files of the `User`
+    folder the script names.
+  - The dialog warns about PUP packs whose `screens.pup` positions screens on each other in a loop, tables using
+    `VPinSPA.Controller`, frontend launch settings (AltRunMode, LaunchCustomVar), B2S `.res` files the B2S plugin does
+    not read, and files that would get paths longer than VPX can open (259 characters).
 - **Display Windows**: The **Settings & folders** view of the VPX emulator in the **System Manager** shows which renderer
   (B2S, PUP, Nixie, frontend) fills the ScoreView, backglass and topper windows of VPX 10.9. It warns when renderers have
   the same priority, as the load order of the plugins decides then, and writes the recommended priorities on request. A
@@ -136,6 +174,9 @@ VPX 10.9 drives DOF with its own plugin (libdof). It reads the DOF config from t
   `pinmame/roms`, so the table did not start. The same applies when the shared ROM is copied next to a table.
 - Move/Copy table: the shared `VPReg.stg` with the scores of all tables was copied into the `user` folder of the table.
   Only the entries of the table are copied now, also for tables that only save settings with the script.
+- Table scan: of several scripts a table loads with `ExecuteGlobal GetTextFile(..)` only the last one was kept, so
+  the validation of missing scripts did not check the others. It now also finds scripts in the `scripts` and `user`
+  folder of VPX 10.8.1/10.9 tables, as VPX does.
 - Media download: a failed download deleted the existing media file and was not reported.
 - Media download: an interrupted FTP transfer of PinballX media was installed as an incomplete file.
 - Table upload: audio files of a `medias` folder were installed as music, `.webp` and `.f4v` files were ignored.

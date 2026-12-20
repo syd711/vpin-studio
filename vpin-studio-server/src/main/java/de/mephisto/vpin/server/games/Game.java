@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 public class Game {
 
@@ -530,6 +531,321 @@ public class Game {
   }
 
   /**
+   * The script override VPX loads for this table, see {@link #findEffectiveVBSFile(File)}.
+   */
+  @NonNull
+  @JsonIgnore
+  public File getEffectiveVBSFile() {
+    return findEffectiveVBSFile(getGameFile());
+  }
+
+  /**
+   * The script override VPX 10.8.1+ loads instead of the table script ({@code PinTable} load, {@code FileLocator::SearchScript}):
+   * {@code <table>.vbs} next to the table, in its user and in its scripts folder, otherwise {@code <folder>.vbs} next to it.
+   * VPX also searches the user and scripts folders of the installation and the preference folder, which are shared by all
+   * tables and not considered here.
+   *
+   * @return the existing override, or {@code <table>.vbs} next to the table if there is none
+   */
+  @NonNull
+  public static File findEffectiveVBSFile(@NonNull File gameFile) {
+    File folder = gameFile.getAbsoluteFile().getParentFile();
+    String name = FilenameUtils.getBaseName(gameFile.getName()) + ".vbs";
+    File tableVbs = new File(folder, name);
+    if (tableVbs.exists() || folder == null) {
+      return tableVbs;
+    }
+    File user = findFileIgnoreCase(new File(folder, "user"), List.of(name));
+    if (user != null) {
+      return user;
+    }
+    File scripts = findFileIgnoreCase(new File(folder, "scripts"), List.of(name));
+    if (scripts != null) {
+      return scripts;
+    }
+    if (!folder.getName().isEmpty()) {
+      File folderVbs = findFileIgnoreCase(folder, List.of(folder.getName() + ".vbs"));
+      if (folderVbs != null) {
+        return folderVbs;
+      }
+    }
+    return tableVbs;
+  }
+
+  /**
+   * The first of the given names that exists as file in the folder, ignoring the case of the name like VPX on Windows.
+   * Checked with {@link File#isFile()} first, as this runs for every game of a game list; on case-sensitive file systems
+   * the cached entries of the folder are searched when none of the names exists as given.
+   */
+  @Nullable
+  static File findFileIgnoreCase(@NonNull File folder, @NonNull List<String> names) {
+    for (String name : names) {
+      File file = new File(folder, name);
+      if (file.isFile()) {
+        return file;
+      }
+    }
+    if (de.mephisto.vpin.restclient.util.OSUtil.isWindows()) {
+      return null;
+    }
+    java.util.Map<String, File> entries = listEntriesIgnoreCase(folder);
+    for (String name : names) {
+      File file = entries.get(name.toLowerCase(java.util.Locale.ROOT));
+      if (file != null && file.isFile()) {
+        return file;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The entries of folders by their lower case name, for {@link #findFileIgnoreCase(File, List)} on case-sensitive file
+   * systems: the lookups run for every game of a game list and tables often share a folder, so each folder is only
+   * listed again when its modification time changes (adding, removing or renaming an entry changes it).
+   */
+  private static final java.util.concurrent.ConcurrentHashMap<File, FolderEntries> FOLDER_ENTRIES = new java.util.concurrent.ConcurrentHashMap<>();
+  private static final int MAX_CACHED_FOLDERS = 10000;
+
+  private record FolderEntries(long modified, java.util.Map<String, File> entries) {
+  }
+
+  private static java.util.@NonNull Map<String, File> listEntriesIgnoreCase(@NonNull File folder) {
+    File key = folder.getAbsoluteFile();
+    long modified = key.lastModified();
+    if (modified == 0L) {
+      // missing folder
+      FOLDER_ENTRIES.remove(key);
+      return java.util.Map.of();
+    }
+    FolderEntries cached = FOLDER_ENTRIES.get(key);
+    if (cached != null && cached.modified() == modified) {
+      return cached.entries();
+    }
+    java.util.Map<String, File> entries = new java.util.HashMap<>();
+    File[] files = key.listFiles();
+    if (files != null) {
+      for (File file : files) {
+        entries.putIfAbsent(file.getName().toLowerCase(java.util.Locale.ROOT), file);
+      }
+    }
+    if (FOLDER_ENTRIES.size() >= MAX_CACHED_FOLDERS) {
+      FOLDER_ENTRIES.clear();
+    }
+    FOLDER_ENTRIES.put(key, new FolderEntries(modified, entries));
+    return entries;
+  }
+
+  /**
+   * Resolves the profile name of the VPinballX.ini of an emulator ({@code [Global] ProfileName}), registered by the
+   * VPX settings service. Null in tests and before it is registered.
+   */
+  @Nullable
+  private static volatile Function<GameEmulator, String> profileNameResolver;
+
+  public static void setProfileNameResolver(@Nullable Function<GameEmulator, String> resolver) {
+    profileNameResolver = resolver;
+  }
+
+  /**
+   * The table ini VPX applies to this table, see {@link #findEffectiveIniFile(File, String)}, with the profile of the
+   * VPinballX.ini of its emulator. May be a {@code <folder>.ini} shared by other tables: settings written for this table
+   * only go into {@link #prepareTableIniFile()}.
+   */
+  @NonNull
+  @JsonIgnore
+  public File getEffectiveIniFile() {
+    if (!isIniFallbackSupported()) {
+      return getIniFile();
+    }
+    return findEffectiveIniFile(getGameFile(), getIniProfile());
+  }
+
+  /**
+   * The ini named after this table that settings written for this table only go into, created from the folder ini if
+   * the table uses one, see
+   * {@link #prepareTableIniFile(File, String)}. Never a {@code <folder>.ini}, which other tables of the folder read too.
+   */
+  @NonNull
+  public File prepareTableIniFile() {
+    if (!isIniFallbackSupported()) {
+      return getIniFile();
+    }
+    return prepareTableIniFile(getGameFile(), getIniProfile());
+  }
+
+  /**
+   * Applies an update to the ini of this table only, see {@link #updateTableIni(File, String, IniUpdate)}.
+   */
+  public boolean updateTableIni(@NonNull IniUpdate update) throws java.io.IOException {
+    if (!isIniFallbackSupported()) {
+      return update.apply(getIniFile());
+    }
+    return updateTableIni(getGameFile(), getIniProfile(), update);
+  }
+
+  /**
+   * A change of a table ini, see {@link #updateTableIni(File, String, IniUpdate)}.
+   */
+  @FunctionalInterface
+  public interface IniUpdate {
+    /**
+     * @return true if the ini has been changed
+     */
+    boolean apply(@NonNull File ini) throws java.io.IOException;
+  }
+
+  /**
+   * Applies an update for one table to its ini named after the table ({@link #findTableIniFile(File, String)}), never
+   * to a {@code <folder>.ini} other tables of the folder read too. If the table has no ini of its own but uses a folder
+   * ini, the update gets a copy of the folder ini as table ini (VPX only reads the first ini it finds, so the table keeps
+   * the settings it had); the copy is removed again if the update changes nothing.
+   *
+   * @return the result of the update
+   */
+  public static boolean updateTableIni(@NonNull File gameFile, @Nullable String profile, @NonNull IniUpdate update) throws java.io.IOException {
+    File tableIni = findTableIniFile(gameFile, profile);
+    boolean copied = false;
+    if (!tableIni.exists()) {
+      File effective = findEffectiveIniFile(gameFile, profile);
+      if (effective.isFile() && isFolderIni(effective, gameFile, profile)) {
+        org.apache.commons.io.FileUtils.copyFile(effective, tableIni);
+        copied = true;
+      }
+    }
+    boolean updated = false;
+    try {
+      updated = update.apply(tableIni);
+    }
+    finally {
+      if (copied && !updated) {
+        org.apache.commons.io.FileUtils.deleteQuietly(tableIni);
+      }
+    }
+    return updated;
+  }
+
+  @Nullable
+  @JsonIgnore
+  public String getIniProfile() {
+    Function<GameEmulator, String> resolver = profileNameResolver;
+    return resolver != null && emulator != null ? resolver.apply(emulator) : null;
+  }
+
+  /**
+   * The profile and folder inis and the script overrides outside of {@code <table>.vbs} are a VPX 10.8.1 feature, older
+   * versions only read {@code <table>.ini}. Without a known version (other platforms, tests) the VPX 10.8.1+ lookup is used.
+   */
+  @JsonIgnore
+  public boolean isIniFallbackSupported() {
+    if (emulator == null || !emulator.isVpxEmulator() || StringUtils.isEmpty(emulator.getEmulatorVersion())) {
+      return true;
+    }
+    return de.mephisto.vpin.server.emulators.EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion());
+  }
+
+  /**
+   * See {@link #findEffectiveIniFile(File, String)}, without a profile.
+   */
+  @NonNull
+  public static File findEffectiveIniFile(@NonNull File gameFile) {
+    return findEffectiveIniFile(gameFile, null);
+  }
+
+  /**
+   * The table ini VPX 10.8.1+ uses for the given table file ({@code PinTable::GetCompanionFileName}):
+   * {@code <table><profile>.ini}, {@code <table>.ini}, {@code <folder><profile>.ini}, {@code <folder>.ini} (several table
+   * versions in a folder may share the folder ini), the first one that exists. The profile is {@code [Global] ProfileName}
+   * of the VPinballX.ini, e.g. a VR or desktop profile.
+   *
+   * @param profile the profile name, null or empty for none
+   * @return the existing ini, or the one VPX creates if there is none: {@code <table><profile>.ini} with a profile,
+   * {@code <table>.ini} otherwise
+   */
+  @NonNull
+  public static File findEffectiveIniFile(@NonNull File gameFile, @Nullable String profile) {
+    File folder = gameFile.getAbsoluteFile().getParentFile();
+    String tableName = FilenameUtils.getBaseName(gameFile.getName());
+    boolean hasProfile = profile != null && !profile.isEmpty();
+    File tableIni = new File(folder, tableName + ".ini");
+    File defaultIni = hasProfile ? new File(folder, tableName + profile + ".ini") : tableIni;
+    if (folder == null) {
+      return defaultIni;
+    }
+    List<String> names = new ArrayList<>();
+    if (hasProfile) {
+      names.add(tableName + profile + ".ini");
+    }
+    names.add(tableName + ".ini");
+    if (!folder.getName().isEmpty()) {
+      if (hasProfile) {
+        names.add(folder.getName() + profile + ".ini");
+      }
+      names.add(folder.getName() + ".ini");
+    }
+    File match = findFileIgnoreCase(folder, names);
+    return match != null ? match : defaultIni;
+  }
+
+  /**
+   * The ini named after the table ({@code <table><profile>.ini} or {@code <table>.ini}, the first that exists, otherwise
+   * the one {@link #findEffectiveIniFile(File, String)} would create). Unlike that one never a {@code <folder>.ini}.
+   */
+  @NonNull
+  public static File findTableIniFile(@NonNull File gameFile, @Nullable String profile) {
+    File folder = gameFile.getAbsoluteFile().getParentFile();
+    String tableName = FilenameUtils.getBaseName(gameFile.getName());
+    boolean hasProfile = profile != null && !profile.isEmpty();
+    File tableIni = new File(folder, tableName + ".ini");
+    File defaultIni = hasProfile ? new File(folder, tableName + profile + ".ini") : tableIni;
+    if (folder == null) {
+      return defaultIni;
+    }
+    List<String> names = new ArrayList<>();
+    if (hasProfile) {
+      names.add(tableName + profile + ".ini");
+    }
+    names.add(tableName + ".ini");
+    File match = findFileIgnoreCase(folder, names);
+    return match != null ? match : defaultIni;
+  }
+
+  /**
+   * @return true if the given ini is not named after the table ({@code <table>.ini}, {@code <table><profile>.ini}), i.e.
+   * a folder ini ({@code <folder>.ini}, {@code <folder><profile>.ini}) other tables of the folder may read too
+   */
+  public static boolean isFolderIni(@NonNull File iniFile, @NonNull File gameFile, @Nullable String profile) {
+    String tableName = FilenameUtils.getBaseName(gameFile.getName());
+    String name = iniFile.getName();
+    if (name.equalsIgnoreCase(tableName + ".ini")) {
+      return false;
+    }
+    return profile == null || profile.isEmpty() || !name.equalsIgnoreCase(tableName + profile + ".ini");
+  }
+
+  /**
+   * The ini settings written for this one table go into: {@link #findTableIniFile(File, String)}. If the table has none
+   * but uses a folder ini, the folder ini is copied to the table ini first, so the table keeps all settings it had (VPX
+   * only reads the first ini it finds) and the other tables of the folder are not changed.
+   */
+  @NonNull
+  public static File prepareTableIniFile(@NonNull File gameFile, @Nullable String profile) {
+    File tableIni = findTableIniFile(gameFile, profile);
+    if (tableIni.exists()) {
+      return tableIni;
+    }
+    File effective = findEffectiveIniFile(gameFile, profile);
+    if (effective.isFile() && isFolderIni(effective, gameFile, profile)) {
+      try {
+        org.apache.commons.io.FileUtils.copyFile(effective, tableIni);
+      }
+      catch (java.io.IOException e) {
+        org.slf4j.LoggerFactory.getLogger(Game.class).error("Failed to copy folder ini \"{}\" to \"{}\": {}", effective.getAbsolutePath(), tableIni.getAbsolutePath(), e.getMessage(), e);
+      }
+    }
+    return tableIni;
+  }
+
+  /**
    * The VR variant of the table ini, swapped in place of the table ini when the table is launched in VR mode.
    */
   @NonNull
@@ -582,8 +898,9 @@ public class Game {
   }
 
   public String getIniPath() {
-    if (this.getIniFile().exists()) {
-      return this.getIniFile().getAbsolutePath();
+    File iniFile = this.getEffectiveIniFile();
+    if (iniFile.exists()) {
+      return iniFile.getAbsolutePath();
     }
     return null;
   }
@@ -596,8 +913,9 @@ public class Game {
   }
 
   public String getVbsPath() {
-    if (this.getVBSFile().exists()) {
-      return this.getVBSFile().getAbsolutePath();
+    File vbsFile = getEffectiveVBSFile();
+    if (vbsFile.exists()) {
+      return vbsFile.getAbsolutePath();
     }
     return null;
   }

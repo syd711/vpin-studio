@@ -13,7 +13,9 @@ import java.io.FileReader;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ScreensPub {
   private final static Logger LOG = LoggerFactory.getLogger(ScreensPub.class);
@@ -82,5 +84,37 @@ public class ScreensPub {
   @NonNull
   public List<ScreenEntry> getEntries() {
     return entries;
+  }
+
+  /**
+   * Screens that are positioned on each other in a loop with {@code CustomPos}, e.g. screen 5 on screen 2 and screen 2
+   * on screen 5. The PUP plugin of VPX 10.9 refuses to position the screen that closes the loop
+   * ("Screen x is not positioned on screen y"), so it is shown at the wrong place or not at all. A later line of a
+   * screen replaces an earlier one, as in the plugin.
+   *
+   * @return the screen numbers of the first loop, the first one repeated at the end, empty if there is none
+   */
+  @NonNull
+  public List<Integer> findCustomPosLoop() {
+    Map<Integer, Integer> sources = new LinkedHashMap<>();
+    for (ScreenEntry entry : entries) {
+      if (entry.getScreenNum() >= 0) {
+        sources.put(entry.getScreenNum(), entry.getCustomPosSource());
+      }
+    }
+    for (Integer start : sources.keySet()) {
+      List<Integer> path = new ArrayList<>();
+      Integer current = start;
+      while (current != null && !path.contains(current)) {
+        path.add(current);
+        current = sources.get(current);
+      }
+      if (current != null) {
+        List<Integer> loop = new ArrayList<>(path.subList(path.indexOf(current), path.size()));
+        loop.add(current);
+        return loop;
+      }
+    }
+    return List.of();
   }
 }

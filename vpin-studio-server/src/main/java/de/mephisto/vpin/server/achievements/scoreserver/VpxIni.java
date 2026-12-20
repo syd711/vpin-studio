@@ -184,11 +184,38 @@ public class VpxIni {
       if (inSection) {
         Matcher m = ENABLE.matcher(s);
         if (m.matches()) {
-          return m.group(1).strip().equals("1");
+          return Boolean.TRUE.equals(parseBool(m.group(1)));
         }
       }
     }
     return false;
+  }
+
+  /**
+   * Parses a boolean ini value like VPX does ({@code LayeredINIPropertyStore}): a number (not 0 = true),
+   * {@code true/on/enable} or {@code false/off/disable}, case ignored.
+   *
+   * @return null for an empty or invalid value, VPX then keeps the default of the setting
+   */
+  @Nullable
+  public static Boolean parseBool(@Nullable String value) {
+    if (value == null) {
+      return null;
+    }
+    String v = value.strip();
+    try {
+      return Integer.parseInt(v) != 0;
+    }
+    catch (NumberFormatException e) {
+      // not a number
+    }
+    if (v.equalsIgnoreCase("true") || v.equalsIgnoreCase("on") || v.equalsIgnoreCase("enable")) {
+      return true;
+    }
+    if (v.equalsIgnoreCase("false") || v.equalsIgnoreCase("off") || v.equalsIgnoreCase("disable")) {
+      return false;
+    }
+    return null;
   }
 
   /**

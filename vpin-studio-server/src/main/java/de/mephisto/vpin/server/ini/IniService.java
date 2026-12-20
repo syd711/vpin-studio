@@ -37,7 +37,12 @@ public class IniService {
   public boolean delete(int gameId) {
     Game game = gameService.getGame(gameId);
     if (game != null) {
-      File iniFile = game.getIniFile();
+      File iniFile = game.getEffectiveIniFile();
+      if (Game.isFolderIni(iniFile, game.getGameFile(), game.getIniProfile())) {
+        // other tables of the folder read it too
+        LOG.warn("Skipped deletion of \"{}\", it is the folder ini of \"{}\", not its table ini.", iniFile.getAbsolutePath(), game.getGameDisplayName());
+        return false;
+      }
       if (iniFile.exists() && iniFile.delete()) {
         gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.INI, null);
         return true;
@@ -49,7 +54,7 @@ public class IniService {
   public IniRepresentation getIniFile(int gameId) throws Exception {
     IniRepresentation iniRepresentation = new IniRepresentation();
     Game game = gameService.getGame(gameId);
-    File iniFile = game.getIniFile();
+    File iniFile = game.getEffectiveIniFile();
     if (iniFile.exists()) {
       iniRepresentation.setFileName(iniFile.getName());
 
@@ -93,8 +98,10 @@ public class IniService {
 
   public boolean save(int gameId, IniRepresentation iniRepresentation) throws Exception {
     Game game = gameService.getGame(gameId);
-    File iniFile = game.getIniFile();
+    File iniFile = game.getEffectiveIniFile();
     if (iniFile.exists()) {
+      // changes of one table never go into a folder ini other tables read too, the table gets its own copy of it
+      iniFile = game.prepareTableIniFile();
       INIConfiguration iniConfiguration = readIniConfiguration(iniFile);
 
       List<IniSectionRepresentation> sections = iniRepresentation.getSections();

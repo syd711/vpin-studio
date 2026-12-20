@@ -38,6 +38,44 @@ public class VpxSettingsServiceTest {
   }
 
   @Test
+  void appOnlyFileLayout_onlyWithAnIniNextToTheExeAndNoneInThePreferenceFolder() throws Exception {
+    GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
+    File installFolder = tempDir.resolve("vPinball").toFile();
+    installFolder.mkdirs();
+    assertThat(service.isAppOnlyFileLayout(emulator)).isFalse();
+
+    Files.writeString(new File(installFolder, "VPinballX.ini").toPath(), "[Player]\n");
+    assertThat(service.isAppOnlyFileLayout(emulator)).isTrue();
+
+    File prefIni = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini").toFile();
+    prefIni.getParentFile().mkdirs();
+    Files.writeString(prefIni.toPath(), "[Player]\n");
+    assertThat(service.isAppOnlyFileLayout(emulator)).isFalse();
+
+    // -PrefPath without an ini there
+    File pref = tempDir.resolve("vPinball/Settings").toFile();
+    GameEmulator prefPathEmulator = emulator("START VPinballX64.exe -PrefPath \"" + pref.getAbsolutePath() + "\" -play \"[GAMEFULLNAME]\"");
+    assertThat(service.isAppOnlyFileLayout(prefPathEmulator)).isTrue();
+  }
+
+  @Test
+  void profileName_ofTheGlobalSection() throws Exception {
+    GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
+    org.mockito.Mockito.lenient().when(emulator.getName()).thenReturn("VPX");
+    assertThat(service.getProfileName(emulator)).isNull();
+
+    File ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini").toFile();
+    ini.getParentFile().mkdirs();
+    Files.writeString(ini.toPath(), "[Global]\nProfileName = VR\n");
+    assertThat(service.getProfileName(emulator)).isEqualTo("VR");
+
+    // read again once the ini changes
+    Files.writeString(ini.toPath(), "[Global]\nProfileName =\n");
+    ini.setLastModified(ini.lastModified() + 2000);
+    assertThat(service.getProfileName(emulator)).isNull();
+  }
+
+  @Test
   void prefPathOfLaunchScript_pointsToIniAndItsPluginFolders() throws Exception {
     File pref = tempDir.resolve("vPinball/Settings/10.9").toFile();
     GameEmulator emulator = emulator("START /min \"\" VPinballX64.exe -PrefPath \"" + pref.getAbsolutePath() + "\" -play \"[GAMEFULLNAME]\"");

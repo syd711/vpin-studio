@@ -6,6 +6,12 @@ public class BackupPackageInfo {
   public static final int TARGET_WHEEL_SIZE_WIDTH = 100;
   public final static String PACKAGE_INFO_JSON_FILENAME = "package-info.json";
   public final static String REGISTRY_FILENAME = "registry.json";
+  /**
+   * Nested archive with the other files of a table folder in the VPX 10.8.1/10.9 layout (parent and alternate ROMs,
+   * samples, scripts, user files, folder ini, ...). An unknown suffix, so that the upload analysis of the backup does
+   * not take its content for assets of the table.
+   */
+  public final static String TABLE_FOLDER_ARCHIVE = "table-folder.tfz";
 
   private BackupFileInfo directb2s;
   private BackupFileInfo pupPack;

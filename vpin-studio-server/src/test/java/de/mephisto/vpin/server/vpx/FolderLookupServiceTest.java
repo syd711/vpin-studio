@@ -728,6 +728,84 @@ public class FolderLookupServiceTest {
     assertThat(folderLookupService.getRomFolder(game)).isEqualTo(new File(tableFolder, "pinmame/roms/"));
   }
 
+  // ---- user folder of VPX 10.9 (FileLocator::GetTablePath, AppPrefData layout) ----
+
+  @Test
+  void vpx109_userFolderIsNextToTheTableWithoutPinmameFolder() throws Exception {
+    File installFolder = tempDir.resolve("vpx").toFile();
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    GameEmulator emulator = vpxEmulator("10.9.0.7267", installFolder);
+    Game game = tableGame(emulator, tableFolder);
+
+    assertThat(folderLookupService.getUserFolder(game)).isEqualTo(new File(tableFolder, "user"));
+    // read by VPX as long as the table has no user folder of its own
+    assertThat(folderLookupService.getLegacyUserFolder(game)).isEqualTo(new File(installFolder, "User"));
+
+    // an EM highscore file of 10.8 that has not been migrated yet
+    when(game.getHsFileName()).thenReturn("Twister.txt");
+    File legacyFile = new File(installFolder, "User/Twister.txt");
+    legacyFile.getParentFile().mkdirs();
+    java.nio.file.Files.writeString(legacyFile.toPath(), "1000");
+    assertThat(folderLookupService.getHighscoreTextFile(game)).isEqualTo(legacyFile);
+
+    // once VPX created the user folder of the table, it no longer reads the one of the installation
+    new File(tableFolder, "user").mkdirs();
+    assertThat(folderLookupService.getLegacyUserFolder(game)).isNull();
+  }
+
+  @Test
+  void vpx109_appOnlyLayoutKeepsTheUserFolderOfTheInstallation() {
+    File installFolder = tempDir.resolve("vpx").toFile();
+    GameEmulator emulator = vpxEmulator("10.9.0.7267", installFolder);
+    when(vpxSettingsService.isAppOnlyFileLayout(emulator)).thenReturn(true);
+    Game game = tableGame(emulator, tempDir.resolve("Tables/Twister").toFile());
+
+    assertThat(folderLookupService.getUserFolder(game)).isEqualTo(new File(installFolder, "User"));
+    assertThat(folderLookupService.getLegacyUserFolder(game)).isNull();
+  }
+
+  @Test
+  void vpx1081_sharedLayoutUsesTheUserFolderOfTheInstallation() {
+    File installFolder = tempDir.resolve("vpx").toFile();
+    GameEmulator emulator = vpxEmulator("10.8.1.3788", installFolder);
+    Game game = tableGame(emulator, tempDir.resolve("Tables/Twister").toFile());
+
+    assertThat(folderLookupService.getUserFolder(game)).isEqualTo(new File(installFolder, "User"));
+    assertThat(folderLookupService.getLegacyUserFolder(game)).isNull();
+  }
+
+  @Test
+  void vpx109_scriptsAreAlsoSearchedInThePreferenceFolder() throws Exception {
+    File installFolder = tempDir.resolve("vpx").toFile();
+    GameEmulator emulator = vpxEmulator("10.9.0.7267", installFolder);
+    when(emulator.isPerTableFileStructureSupported()).thenReturn(true);
+    File prefFolder = tempDir.resolve("AppData/VPinballX/10.9").toFile();
+    when(vpxSettingsService.getPrefFolder(emulator)).thenReturn(prefFolder);
+    Game game = tableGame(emulator, tempDir.resolve("Tables/Twister").toFile());
+    assertThat(folderLookupService.findScriptFile(game, "core.vbs")).isNull();
+
+    File script = new File(prefFolder, "scripts/core.vbs");
+    script.getParentFile().mkdirs();
+    java.nio.file.Files.writeString(script.toPath(), "x");
+    assertThat(folderLookupService.findScriptFile(game, "core.vbs")).isEqualTo(script);
+  }
+
+  private GameEmulator vpxEmulator(String version, File installFolder) {
+    GameEmulator emulator = legacyEmulator();
+    lenient().when(emulator.isVpxEmulator()).thenReturn(true);
+    lenient().when(emulator.getEmulatorVersion()).thenReturn(version);
+    lenient().when(emulator.getInstallationFolder()).thenReturn(installFolder);
+    lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    return emulator;
+  }
+
+  private Game tableGame(GameEmulator emulator, File tableFolder) {
+    Game game = mockGame(emulator);
+    lenient().when(game.getGameFile()).thenReturn(new File(tableFolder, "Twister.vpx"));
+    lenient().when(game.getGameFolder()).thenReturn(tableFolder);
+    return game;
+  }
+
   private GameEmulator legacyEmulator() {
     GameEmulator emulator = mock(GameEmulator.class);
     // not consulted on Windows, where the legacy layout is always used

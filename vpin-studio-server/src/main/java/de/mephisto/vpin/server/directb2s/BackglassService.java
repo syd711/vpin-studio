@@ -537,7 +537,8 @@ public class BackglassService implements InitializingBean {
   public DirectB2STableSettings saveTableSettings(Game game, DirectB2STableSettings settings) throws VPinStudioException {
     try {
       if (Features.IS_STANDALONE) {
-        File ini = game.getIniFile();
+        // the ini of this table, never a folder ini the other tables of the folder read too
+        File ini = game.prepareTableIniFile();
         if (ini == null) {
           throw new VPinStudioException("No ini file found for table \"" + game.getGameDisplayName() + "\"");
         }
@@ -566,7 +567,8 @@ public class BackglassService implements InitializingBean {
 
       // VPX 10.9 shows the backglass with its B2S plugin, which ignores the settings above
       if (isB2SPluginEmulator(game.getEmulator())) {
-        writePluginSettings(game.getIniFile(), settings, false);
+        // the settings of this table only, never into a folder ini the other tables of the folder read too
+        writePluginSettings(game.prepareTableIniFile(), settings, false);
       }
       return settings;
     }
@@ -621,7 +623,7 @@ public class BackglassService implements InitializingBean {
 
       // for Standalone, load and cache on the fly
       if (Features.IS_STANDALONE && entry == null) {
-        File ini = game.getIniFile();
+        File ini = game.getEffectiveIniFile();
         if (ini != null && ini.exists()) {
           B2STableSettingsParser parser = new B2STableSettingsParser();
           entry = parser.parseTableSettingsIni(ini, rom);
@@ -644,12 +646,70 @@ public class BackglassService implements InitializingBean {
       if (isB2SPluginEmulator(game.getEmulator())) {
         DirectB2STableSettings pluginEntry = new DirectB2STableSettings(entry);
         pluginEntry.setRom(entry.getRom());
-        B2SPluginSettings.read(game.getIniFile(), pluginEntry, false);
+        B2SPluginSettings.read(game.getEffectiveIniFile(), pluginEntry, false);
         return pluginEntry;
       }
       return entry;
     }
     return null;
+  }
+
+  /**
+   * A table moved from the B2S server to the B2S plugin of VPX 10.9: the plugin does not read the B2STableSettings.xml,
+   * so the entry of the table (by ROM alias, ROM or table name, as {@link #getTableSettings(Game)} finds it) is written
+   * into the {@code [Plugin.B2S]} section of its table ini, see {@link B2SPluginSettings#migrate}. Nothing is done if
+   * the source already uses the plugin (its table ini has been copied), in Standalone mode (no B2STableSettings.xml)
+   * or if there is no entry.
+   *
+   * @return true if the table ini has been written
+   */
+  public boolean migrateTableSettingsToPlugin(@NonNull Game original, @Nullable GameEmulator targetEmulator, @NonNull File targetIni) {
+    if (Features.IS_STANDALONE || !isB2SPluginEmulator(targetEmulator) || isB2SPluginEmulator(original.getEmulator())) {
+      return false;
+    }
+    DirectB2STableSettings entry = null;
+    for (String name : new String[]{original.getRomAlias(), original.getRom(), original.getTableName()}) {
+      if (entry == null && !StringUtils.isEmpty(name)) {
+        entry = cacheB2STableSettings.get(StringUtils.deleteWhitespace(name));
+      }
+    }
+    if (entry == null) {
+      return false;
+    }
+    try {
+      File settingsXml = getB2STableSettingsXml();
+      Map<String, String> animations = settingsXml != null && !StringUtils.isEmpty(entry.getRom())
+          ? B2STableSettingsParser.readAnimationSlowDowns(settingsXml, entry.getRom()) : Map.of();
+      return B2SPluginSettings.migrate(targetIni, entry, animations);
+    }
+    catch (IOException e) {
+      LOG.error("Failed to migrate the B2S table settings of \"{}\" to {}: {}", original.getGameDisplayName(), targetIni.getAbsolutePath(), e.getMessage(), e);
+      return false;
+    }
+  }
+
+  /**
+   * A restored backup on VPX 10.9: the animation slowdowns of its B2STableSettings.xml entry are written into the
+   * {@code [Plugin.B2S]} section of the table ini, like {@link #migrateTableSettingsToPlugin} does for a move. Nothing
+   * is done if the table ini already has them (backup of a VPX 10.9 table).
+   *
+   * @param settingsXml the B2STableSettings.xml of the backup
+   * @param rom         the name of the entry, see {@link DirectB2STableSettings#getRom()}
+   * @return true if the table ini has been written
+   */
+  public boolean restoreAnimationSlowDowns(@NonNull Game game, @NonNull File settingsXml, @Nullable String rom) {
+    if (Features.IS_STANDALONE || !isB2SPluginEmulator(game.getEmulator()) || StringUtils.isEmpty(rom)) {
+      return false;
+    }
+    try {
+      Map<String, String> slowDowns = B2STableSettingsParser.readAnimationSlowDowns(settingsXml, rom);
+      // only into the ini of this table, a folder ini is read by the other tables of the folder too
+      return game.updateTableIni(ini -> B2SPluginSettings.addAnimationSlowDowns(ini, slowDowns));
+    }
+    catch (IOException e) {
+      LOG.error("Failed to restore the B2S animation slowdowns of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      return false;
+    }
   }
 
   public DirectB2ServerSettings getServerSettings() {

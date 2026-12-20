@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni.Location;
 import de.mephisto.vpin.server.vpx.VpxLaunchOptions.LaunchLine;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -21,10 +22,55 @@ import java.util.concurrent.ConcurrentHashMap;
  * its launch line) and the plugin folders set in it, see {@link VpxLaunchOptions} and {@link VpxPluginFolders}.
  */
 @Service
-public class VpxSettingsService {
+public class VpxSettingsService implements org.springframework.beans.factory.InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsService.class);
 
+  @Override
+  public void afterPropertiesSet() {
+    // the effective table ini of a game depends on the profile of its emulator
+    de.mephisto.vpin.server.games.Game.setProfileNameResolver(this::getProfileName);
+  }
+
+  /**
+   * The profile of the VPinballX.ini of the emulator, {@code [Global] ProfileName}: VPX 10.9 prefers the table ini
+   * {@code <table><profile>.ini} then, see {@link de.mephisto.vpin.server.games.Game#findEffectiveIniFile(File, String)}.
+   *
+   * @return null if none is set or the emulator is no VPX 10.8.1+ emulator
+   */
+  @Nullable
+  public String getProfileName(@Nullable GameEmulator emulator) {
+    if (emulator == null || !emulator.isVpxEmulator() || !EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion())) {
+      return null;
+    }
+    try {
+      File ini = findIniFile(emulator);
+      if (ini == null) {
+        return null;
+      }
+      // read for every game of a list (see Game#getIniPath), so cached until the ini changes
+      String key = ini.getAbsolutePath();
+      long lastModified = ini.lastModified();
+      CachedProfile cached = profileCache.get(key);
+      if (cached != null && cached.lastModified() == lastModified) {
+        return cached.profile();
+      }
+      String profile = VpxIni.readValues(ini).getOrDefault("global", Map.of()).get("profilename");
+      profile = profile != null && !profile.trim().isEmpty() ? profile.trim() : null;
+      profileCache.put(key, new CachedProfile(lastModified, profile));
+      return profile;
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to read the profile of \"{}\": {}", emulator.getName(), e.getMessage());
+      return null;
+    }
+  }
+
   private final Map<String, CachedFolders> folderCache = new ConcurrentHashMap<>();
+
+  private record CachedProfile(long lastModified, @Nullable String profile) {
+  }
+
+  private final Map<String, CachedProfile> profileCache = new ConcurrentHashMap<>();
   private final Map<String, CachedValues> valuesCache = new ConcurrentHashMap<>();
 
   @NonNull
@@ -70,6 +116,51 @@ public class VpxSettingsService {
   @Nullable
   public Location locateIniFile(@NonNull GameEmulator emulator) {
     return VpxIni.locate(appData(), emulator.getInstallationFolder(), emulator.getEmulatorVersion(), getLaunchOptions(emulator));
+  }
+
+  /**
+   * The preference folder of VPX 10.8.1+ ({@code FileLocator::m_prefPath}): the {@code -PrefPath} folder of the launch line,
+   * otherwise {@code %APPDATA%/VPinballX/<major.minor>}. VPX also searches scripts in it, its user and its scripts folder.
+   *
+   * @return null for older or unknown versions
+   */
+  @Nullable
+  public File getPrefFolder(@NonNull GameEmulator emulator) {
+    if (!EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion())) {
+      return null;
+    }
+    VpxLaunchOptions options = getLaunchOptions(emulator);
+    if (options.prefPath() != null) {
+      return options.prefPath();
+    }
+    Location expected = VpxIni.expected(appData(), emulator.getEmulatorVersion(), VpxLaunchOptions.NONE);
+    return expected != null ? expected.file().getParentFile() : null;
+  }
+
+  /**
+   * The "AppOnly" file layout of VPX 10.8.1+ (vpinball {@code FileLocator::UpdateFileLayoutMode}): there is no
+   * VPinballX.ini in the preference folder ({@code -PrefPath} or {@code %APPDATA%/VPinballX/<major.minor>}), but one
+   * next to the executable. VPX then keeps the user files in the user folder of the installation like before 10.9;
+   * otherwise ("AppPrefData") in the user folder next to each table.
+   */
+  public boolean isAppOnlyFileLayout(@NonNull GameEmulator emulator) {
+    File installationFolder = emulator.getInstallationFolder();
+    if (installationFolder == null || !new File(installationFolder, VpxIni.INI).isFile()) {
+      return false;
+    }
+    VpxLaunchOptions options = getLaunchOptions(emulator);
+    File prefIni;
+    if (options.prefPath() != null) {
+      prefIni = new File(options.prefPath(), VpxIni.INI);
+    }
+    else {
+      VpxIni.Location expected = VpxIni.expected(appData(), emulator.getEmulatorVersion(), VpxLaunchOptions.NONE);
+      if (expected == null) {
+        return false;
+      }
+      prefIni = expected.file();
+    }
+    return !prefIni.isFile();
   }
 
   /**

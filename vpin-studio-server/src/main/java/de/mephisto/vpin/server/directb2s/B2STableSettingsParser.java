@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.helpers.DefaultHandler;
@@ -22,6 +23,9 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.File;
 import java.io.FileReader;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -85,6 +89,91 @@ public class B2STableSettingsParser extends DefaultHandler {
     } catch (Exception e) {
       String msg = "Failed to parse B2STableSettings file '" + xmlFile.getAbsolutePath() + "': " + e.getMessage();
       LOG.error(msg, e);
+    }
+  }
+
+  /**
+   * Reads the animation slow downs of a table entry of the B2STableSettings.xml
+   * ({@code <Animations><AllAnimations SlowDown="2"/><Animation Name="..." SlowDown="3"/></Animations>}) as values of the
+   * B2S plugin of VPX 10.9: {@code AllAnimationSlowDown} (1-100) and {@code AnimationSlowDowns}
+   * ({@code name=factor;...}). Factors of 1 or less are no slow down and left out.
+   *
+   * @param tableName the element name of the table entry, the ROM name, compared case-insensitively
+   * @return the values by key, empty if there are none
+   */
+  @NonNull
+  public static Map<String, String> readAnimationSlowDowns(@NonNull File xmlFile, @NonNull String tableName) {
+    Map<String, String> values = new LinkedHashMap<>();
+    if (!xmlFile.isFile()) {
+      return values;
+    }
+    try {
+      DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+      dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      Element root = dbf.newDocumentBuilder().parse(xmlFile).getDocumentElement();
+      Element entry = childElement(root, tableName);
+      Element animations = entry != null ? childElement(entry, "Animations") : null;
+      if (animations == null) {
+        return values;
+      }
+      List<String> slowDowns = new ArrayList<>();
+      NodeList children = animations.getChildNodes();
+      for (int i = 0; i < children.getLength(); i++) {
+        if (!(children.item(i) instanceof Element animation)) {
+          continue;
+        }
+        int slowDown = parseSlowDown(attribute(animation, "SlowDown"));
+        if (slowDown <= 1) {
+          continue;
+        }
+        if (animation.getTagName().equalsIgnoreCase("AllAnimations")) {
+          values.put(B2SPluginSettings.ALL_ANIMATION_SLOW_DOWN, String.valueOf(Math.min(slowDown, 100)));
+        }
+        else if (animation.getTagName().equalsIgnoreCase("Animation")) {
+          String name = attribute(animation, "Name");
+          if (name != null && !name.isBlank()) {
+            slowDowns.add(name.trim() + "=" + slowDown);
+          }
+        }
+      }
+      if (!slowDowns.isEmpty()) {
+        values.put(B2SPluginSettings.ANIMATION_SLOW_DOWNS, String.join(";", slowDowns));
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to read the animations of {} from {}: {}", tableName, xmlFile.getAbsolutePath(), e.getMessage());
+    }
+    return values;
+  }
+
+  @Nullable
+  private static Element childElement(@NonNull Element parent, @NonNull String name) {
+    NodeList children = parent.getChildNodes();
+    for (int i = 0; i < children.getLength(); i++) {
+      if (children.item(i) instanceof Element child && child.getTagName().equalsIgnoreCase(name)) {
+        return child;
+      }
+    }
+    return null;
+  }
+
+  @Nullable
+  private static String attribute(@NonNull Element element, @NonNull String name) {
+    NamedNodeMap attributes = element.getAttributes();
+    for (int i = 0; i < attributes.getLength(); i++) {
+      if (attributes.item(i).getNodeName().equalsIgnoreCase(name)) {
+        return attributes.item(i).getNodeValue();
+      }
+    }
+    return null;
+  }
+
+  private static int parseSlowDown(@Nullable String value) {
+    try {
+      return value != null ? Integer.parseInt(value.trim()) : 0;
+    }
+    catch (NumberFormatException e) {
+      return 0;
     }
   }
 

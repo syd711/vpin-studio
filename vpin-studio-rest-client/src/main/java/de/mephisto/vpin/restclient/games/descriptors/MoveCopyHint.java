@@ -33,6 +33,30 @@ public class MoveCopyHint {
    */
   public static final String DMDDEVICE_INI = "dmddevice_ini";
   /**
+   * The tables use the VPinMAME sound mode PinSound, which the PinMAME plugin of VPX 10.9 does not have, args: tables.
+   */
+  public static final String PINSOUND = "pinsound";
+  /**
+   * The screens.pup of the PUP packs positions screens on each other in a loop, args: tables with the loop.
+   */
+  public static final String PUP_CUSTOMPOS_LOOP = "pup_custompos_loop";
+  /**
+   * The tables use VPinSPA.Controller, which the PinMAME plugin of VPX 10.9 does not replace, args: tables.
+   */
+  public static final String VPINSPA = "vpinspa";
+  /**
+   * The tables have their own launch settings in the frontend (AltRunMode, LaunchCustomVar), args: tables.
+   */
+  public static final String LAUNCH_SETTINGS = "launch_settings";
+  /**
+   * The tables have a B2S screen res file (.res), which the B2S plugin of VPX 10.9 does not read, args: tables.
+   */
+  public static final String RES_FILE = "res_file";
+  /**
+   * Files of the tables get paths that are too long for VPX at the target, args: max length, tables with their longest.
+   */
+  public static final String PATH_TOO_LONG = "path_too_long";
+  /**
    * The PINemHi leaderboard does not support the VPX 10.9 plugins, no args.
    */
   public static final String PINEMHI_UNSUPPORTED = "pinemhi_unsupported";
@@ -44,6 +68,11 @@ public class MoveCopyHint {
    * The target emulator has no media folder in the frontend, the frontend media is not copied, no args.
    */
   public static final String NO_MEDIA_FOLDER = "no_media_folder";
+  /**
+   * With "skip VPinMAME files", the ALT sound / colorization stays in the VPinMAME folder, which the plugins of VPX 10.9
+   * only read if their folder is set in the VPinballX.ini, args: tables.
+   */
+  public static final String SKIP_PINMAME_PLUGIN_FOLDERS = "skip_pinmame_plugin_folders";
 
   private String code;
   private List<String> args = new ArrayList<>();

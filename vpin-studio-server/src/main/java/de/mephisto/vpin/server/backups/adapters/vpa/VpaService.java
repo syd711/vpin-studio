@@ -73,6 +73,12 @@ public class VpaService implements InitializingBean {
 
   private final static String MAME_FOLDER = "VPinMAME";
 
+  /**
+   * The folder of the backup with the table ini of the VPX profile ({@code <table><profile>.ini}). It is not next to the
+   * table file in the archive, so that the restore does not take it for the table ini.
+   */
+  public final static String PROFILE_INI_FOLDER = "ProfileIni";
+
   private final static JsonMapper objectMapper;
 
   static {
@@ -140,10 +146,16 @@ public class VpaService implements InitializingBean {
 
   private void backup(BackupPackageInfo packageInfo,
                       JobDescriptor jobDescriptor,
-                      BiConsumer<File, String> zipOut,
+                      BiConsumer<File, String> archiveOut,
                       Game game, TableDetails tableDetails,
                       BackupSettings backupSettings) throws IOException {
     File gameFolder = game.getGameFile().getParentFile();
+    //the files and folders in the archive, the other files of a table folder are packed apart, see zipTableFolderFiles
+    Set<Path> archived = new HashSet<>();
+    BiConsumer<File, String> zipOut = (file, name) -> {
+      archived.add(file.toPath().toAbsolutePath().normalize());
+      archiveOut.accept(file, name);
+    };
 
     File romFile = folderLookupService.getRomFile(game);
     if (romFile != null && backupSettings.isRom() && romFile.exists()) {
@@ -175,16 +187,20 @@ public class VpaService implements InitializingBean {
       }
     }
 
-    File vbsFile = game.getVBSFile();
+    //the override VPX loads, also one in the user or scripts folder of the table or named after its folder; it is restored
+    //as the override of the table
+    File vbsFile = game.getEffectiveVBSFile();
     if (backupSettings.isVbs() && vbsFile.exists()) {
       packageInfo.setVbs(BackupFileInfoFactory.create(vbsFile));
-      if (!zipFile(jobDescriptor, vbsFile, vbsFile.getName(), zipOut)) {
+      if (!zipFile(jobDescriptor, vbsFile, game.getVBSFile().getName(), zipOut)) {
         return;
       }
     }
 
     //while the table is played in VR, the VR ini is in place of the table ini and the desktop ini is parked
-    File iniFile = game.getIniFile();
+    //the ini VPX uses without a profile, also a <folder>.ini; it is restored as the ini of the table. A profile ini is
+    //packed apart, see PROFILE_INI_FOLDER
+    File iniFile = Game.findEffectiveIniFile(game.getGameFile());
     File vrIniFile = game.getVRIniFile();
     if (vrService.isTableIniSwapped(game)) {
       iniFile = VRTableIniSwapper.getParkedDesktopIniFile(game.getIniFile());
@@ -196,6 +212,14 @@ public class VpaService implements InitializingBean {
       if (!zipFile(jobDescriptor, iniFile, game.getIniFile().getName(), zipOut)) {
         return;
       }
+    }
+
+    //the ini of the profile of the VPinballX.ini (<table><profile>.ini), restored named after the restored table
+    File profileIni = game.getEffectiveIniFile();
+    if (backupSettings.isIni() && profileIni.isFile() && !profileIni.getAbsoluteFile().equals(iniFile.getAbsoluteFile())
+        && !profileIni.getAbsoluteFile().equals(game.getIniFile().getAbsoluteFile())
+        && !zipFile(jobDescriptor, profileIni, PROFILE_INI_FOLDER + "/" + profileIni.getName(), zipOut)) {
+      return;
     }
 
     if (backupSettings.isIni() && vrIniFile.exists()) {
@@ -327,17 +351,21 @@ public class VpaService implements InitializingBean {
     }
 
     //colored DMD
-    File altColorFolder = altColorService.getAltColorFolder(game);
-    if (backupSettings.isAltColor() && altColorFolder != null && altColorFolder.exists()) {
-      // zipped recursively, this includes the "backups" subfolder
-      if (!zipFile(jobDescriptor, altColorFolder, MAME_FOLDER + "/altcolor/" + altColorFolder.getName(), zipOut)) {
-        return;
+    //all folders: VPX 10.8.1+ keeps Serum (serum/<rom>) and VNI (vni/<rom>) files apart, the restore sorts them by type
+    if (backupSettings.isAltColor()) {
+      for (File altColorFolder : altColorService.getAltColorFolders(game).stream().filter(File::isDirectory).distinct().toList()) {
+        // zipped recursively, this includes the "backups" subfolder
+        if (!zipFile(jobDescriptor, altColorFolder, MAME_FOLDER + "/altcolor/" + altColorFolder.getName(), zipOut)) {
+          return;
+        }
+        if (packageInfo.getAltColor() == null) {
+          packageInfo.setAltColor(BackupFileInfoFactory.create(altColorFolder));
+        }
       }
-      packageInfo.setAltColor(BackupFileInfoFactory.create(altColorFolder));
     }
 
     if (backupSettings.isPupPack()) {
-      if (!zipPupPack(jobDescriptor, packageInfo, game, zipOut)) {
+      if (!zipPupPack(jobDescriptor, packageInfo, game, zipOut, archived)) {
         return;
       }
     }
@@ -383,9 +411,143 @@ public class VpaService implements InitializingBean {
       }
     }
 
+    if (!zipTableFolderFiles(jobDescriptor, game, backupSettings, archived, zipOut)) {
+      return;
+    }
+
     if (!jobDescriptor.isCancelled()) {
       writeWheelToPackageInfo(packageInfo, game);
     }
+  }
+
+  /**
+   * A table in the VPX 10.8.1/10.9 layout keeps everything in its folder, also files the backup does not know as an
+   * asset: parent and alternate ROMs, samples, memory maps, the alias file, scripts, user files, the folder ini, rule
+   * sheets, ... These are packed into the nested archive {@link BackupPackageInfo#TABLE_FOLDER_ARCHIVE} with their path
+   * in the table folder. Files already in the backup, other table files, the VPX cache and autosaves and the medias
+   * folder (the frontend media is in the backup) are left out, folders of asset types that are not backed up too, see
+   * {@link #isTableFolderFileEnabled(String, BackupSettings)}.
+   *
+   * @return false if the backup has been cancelled
+   */
+  private boolean zipTableFolderFiles(@NonNull JobDescriptor jobDescriptor, @NonNull Game game, @NonNull BackupSettings backupSettings,
+                                      @NonNull Set<Path> archived, @NonNull BiConsumer<File, String> zipOut) {
+    File tableFolder = game.getGameFile().getParentFile();
+    if (!folderLookupService.isPerTableFileStructure(game) || game.getEmulator() == null
+        || !FolderLookupService.isOwnTableFolder(tableFolder, game.getEmulator().getGamesFolder())) {
+      return true;
+    }
+    File temp = null;
+    try {
+      List<Path> files = collectTableFolderFiles(tableFolder.toPath(), backupSettings, archived);
+      if (files.isEmpty()) {
+        return true;
+      }
+      temp = File.createTempFile("table-folder", ".zip");
+      try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(temp))) {
+        for (Path file : files) {
+          out.putNextEntry(new java.util.zip.ZipEntry(toEntryName(tableFolder.toPath(), file)));
+          Files.copy(file, out);
+          out.closeEntry();
+        }
+      }
+      LOG.info("Packing {} other file(s) of the table folder \"{}\"", files.size(), tableFolder.getAbsolutePath());
+      return zipFile(jobDescriptor, temp, BackupPackageInfo.TABLE_FOLDER_ARCHIVE, zipOut);
+    }
+    catch (IOException e) {
+      LOG.error("Failed to pack the table folder files of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      return true;
+    }
+    finally {
+      if (temp != null && !temp.delete()) {
+        temp.deleteOnExit();
+      }
+    }
+  }
+
+  /**
+   * @return the files of the table folder for the nested archive, see {@link #zipTableFolderFiles}
+   */
+  @NonNull
+  public static List<Path> collectTableFolderFiles(@NonNull Path tableFolder, @NonNull BackupSettings backupSettings, @NonNull Set<Path> archived) throws IOException {
+    Path root = tableFolder.toAbsolutePath().normalize();
+    List<Path> result = new ArrayList<>();
+    try (java.util.stream.Stream<Path> paths = Files.walk(root)) {
+      for (Path path : (Iterable<Path>) paths::iterator) {
+        if (!Files.isRegularFile(path)) {
+          continue;
+        }
+        Path normalized = path.toAbsolutePath().normalize();
+        if (archived.stream().anyMatch(normalized::startsWith)) {
+          continue;
+        }
+        String relative = toEntryName(root, normalized);
+        if (isTableFolderFileEnabled(relative, backupSettings)) {
+          result.add(normalized);
+        }
+      }
+    }
+    return result;
+  }
+
+  @NonNull
+  public static String toEntryName(@NonNull Path root, @NonNull Path file) {
+    return root.toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
+  }
+
+  /**
+   * Whether a file of a table folder (path relative to it, with '/') is backed up and restored with the table folder
+   * files: never the table files, the VPX cache, autosaves and the medias folder; the folders of an asset type only if
+   * that type is selected (pinmame/roms, samples, memmaps, gamedefs and alias.txt with the ROM, pinmame/nvram and user
+   * with the highscores, pinmame/cfg with the registry data, altsound, serum, vni, pinmame/altcolor, music,
+   * pupvideos), the files of the folder root of an asset type only with it (ini, vbs, backglass, POV, res). Everything
+   * else (scripts folder, rule sheets, ...) belongs to the table.
+   */
+  public static boolean isTableFolderFileEnabled(@NonNull String relativePath, @NonNull BackupSettings settings) {
+    String[] parts = relativePath.replace('\\', '/').toLowerCase(Locale.ROOT).split("/");
+    if (parts.length == 0 || Arrays.asList(parts).contains("..")) {
+      return false;
+    }
+    if (parts.length == 1) {
+      return isTableFolderRootFileEnabled(parts[0], settings);
+    }
+    return switch (parts[0]) {
+      case "cache", "autosave", "medias" -> false;
+      case "pinmame" -> switch (parts.length > 2 ? parts[1] : "") {
+        case "nvram" -> settings.isNvRam() || settings.isHighscore();
+        case "cfg" -> settings.isRegistryData();
+        case "altsound" -> settings.isAltSound();
+        case "altcolor" -> settings.isAltColor();
+        default -> settings.isRom();
+      };
+      case "user" -> settings.isHighscore();
+      case "altsound" -> settings.isAltSound();
+      case "serum", "vni" -> settings.isAltColor();
+      case "music" -> settings.isMusic();
+      case "pupvideos" -> settings.isPupPack();
+      default -> true;
+    };
+  }
+
+  /**
+   * The files of the table folder root that belong to an asset type follow its setting, also the ones not named after
+   * the table (folder ini/vbs, other backglass versions): ini files with the ini, scripts with the vbs, backglasses with
+   * the backglass, POV and res files with theirs. Never the table files.
+   */
+  private static boolean isTableFolderRootFileEnabled(@NonNull String lowerCaseName, @NonNull BackupSettings settings) {
+    if (FilenameUtils.isExtension(lowerCaseName, "vpx")) {
+      return false;
+    }
+    if (lowerCaseName.contains(".directb2s") || lowerCaseName.contains(".b2spro")) {
+      return settings.isDirectb2s();
+    }
+    return switch (FilenameUtils.getExtension(lowerCaseName)) {
+      case "ini" -> settings.isIni();
+      case "vbs" -> settings.isVbs();
+      case "pov" -> settings.isPov();
+      case "res" -> settings.isRes();
+      default -> true;
+    };
   }
 
   public long calculateTotalSize(Game game) {
@@ -494,7 +656,8 @@ public class VpaService implements InitializingBean {
   /**
    * Archives the PUP pack
    */
-  private boolean zipPupPack(@NonNull JobDescriptor jobDescriptor, BackupPackageInfo packageInfo, Game game, BiConsumer<File, String> zipOut) {
+  private boolean zipPupPack(@NonNull JobDescriptor jobDescriptor, BackupPackageInfo packageInfo, Game game, BiConsumer<File, String> zipOut,
+                             @NonNull Set<Path> archived) {
     PupPack pupPack = pupPacksService.getPupPack(game);
     if (pupPack != null) {
       File pupackFolder = pupPack.getPupPackFolder();
@@ -503,6 +666,17 @@ public class VpaService implements InitializingBean {
         return false;
       }
       packageInfo.setPupPack(BackupFileInfoFactory.create(pupackFolder));
+      //VPX 10.9 may have a copy of the pack in the table folder (pupvideos/<pack>), the restore installs the pack where
+      //the target needs it, so the copy is not packed a second time with the table folder files
+      File gameFolder = game.getGameFile().getParentFile();
+      if (gameFolder != null) {
+        File[] copies = new File(gameFolder, "pupvideos").listFiles((dir, name) -> name.equalsIgnoreCase(pupackFolder.getName()));
+        if (copies != null) {
+          for (File copy : copies) {
+            archived.add(copy.toPath().toAbsolutePath().normalize());
+          }
+        }
+      }
     }
     return true;
   }

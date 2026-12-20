@@ -57,6 +57,11 @@ public class BackupResource {
     return true;
   }
 
+  @PostMapping("/restore/check")
+  public de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck checkRestore(@RequestBody de.mephisto.vpin.restclient.games.descriptors.BackupRestoreCheckDescriptor descriptor) {
+    return backupService.checkRestore(descriptor);
+  }
+
   @PostMapping("/restore")
   public Boolean restoreBackup(@RequestBody BackupRestoreDescriptor descriptor) {
     return backupService.restoreBackup(descriptor, ServerMessages.requestLocale());

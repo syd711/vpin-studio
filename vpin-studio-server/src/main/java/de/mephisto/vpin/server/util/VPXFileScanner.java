@@ -6,6 +6,7 @@ import de.mephisto.vpin.server.roms.ScanResult;
 import de.mephisto.vpin.server.scripteval.EvaluationContext;
 import de.mephisto.vpin.server.vpx.VPXUtil;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
@@ -69,6 +70,8 @@ public class VPXFileScanner {
       "^\\s*(?:Dim\\s+)?\\w*music\\w*(?:dir|folder|path)\\w*\\s*=\\s*(?:[\\w.()]+\\s*&\\s*)?\"([^\"]+)\"\\s*(?:'.*)?$",
       Pattern.CASE_INSENSITIVE);
 
+  private static final Pattern STRING_LITERAL_PATTERN = Pattern.compile("\"((?:[^\"]|\"\")*)\"");
+  private static final Pattern ROM_CANDIDATE_PATTERN = Pattern.compile("(?<![\\w])c?GameName\\s*=\\s*\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
   private static final Pattern SINGLE_LINE_IF_PATTERN = Pattern.compile("If\\s+(.+?)\\s+Then\\s+(.+)", Pattern.CASE_INSENSITIVE);
   private static final Pattern END_IF_SUFFIX_PATTERN = Pattern.compile("(?:^|\\s)End\\s+If$", Pattern.CASE_INSENSITIVE);
   private static final Pattern CONDITION_PATTERN = Pattern.compile("\\(?\\s*(\\w+)\\s*(=|<>)\\s*([^()]+?)\\s*\\)?");
@@ -440,7 +443,6 @@ public class VPXFileScanner {
         if (includedFile.exists()) {
           try (InputStream in = new FileInputStream(includedFile)) {
             String includedScript = IOUtils.toString(in, StandardCharsets.UTF_8);
-            result.getScripts().clear();
             scanLines(evalctxt, gameFile, scriptFolder, result, includedScript);
           }
           catch (IOException ioe) {
@@ -448,7 +450,10 @@ public class VPXFileScanner {
           }
         }
       }
-      result.getScripts().add(included);
+      // a script may be included by several scripts, every table includes core.vbs
+      if (result.getScripts().stream().noneMatch(included::equalsIgnoreCase)) {
+        result.getScripts().add(included);
+      }
     }
 
     //-------------------
@@ -746,6 +751,77 @@ public class VPXFileScanner {
     catch (Exception e) {
       LOG.error("error on line {}", nbline, e);
     }
+  }
+
+  /**
+   * All ROM names the script assigns as string literals to {@code cGameName}, {@code GameName} or
+   * {@code Controller.GameName}, in every branch: tables that let the player choose the ROM version
+   * ({@code Select Case RomSet}, {@code If .. Then cGameName = ..}) need all of them. Commented out assignments are
+   * ignored.
+   *
+   * @return the distinct names (case-insensitive), in the order of the script
+   */
+  @NonNull
+  public static List<String> findRomCandidates(@Nullable String script) {
+    List<String> roms = new ArrayList<>();
+    if (StringUtils.isEmpty(script)) {
+      return roms;
+    }
+    for (String line : script.split("\\r?\\n|\\r")) {
+      for (String statement : stripComments(line)) {
+        Matcher matcher = ROM_CANDIDATE_PATTERN.matcher(statement);
+        while (matcher.find()) {
+          String rom = matcher.group(1).trim();
+          if (!rom.isEmpty() && !rom.contains(" ") && roms.stream().noneMatch(rom::equalsIgnoreCase)) {
+            roms.add(rom);
+          }
+        }
+      }
+    }
+    return roms;
+  }
+
+  /**
+   * The string literals of the script outside comments, e.g. to find the files a table reads or writes by name.
+   * Doubled quotes ({@code ""}) are an escaped quote.
+   *
+   * @return the distinct literals, in the order of the script, empty ones left out
+   */
+  @NonNull
+  public static List<String> findStringLiterals(@Nullable String script) {
+    Set<String> literals = new LinkedHashSet<>();
+    if (StringUtils.isEmpty(script)) {
+      return new ArrayList<>();
+    }
+    for (String line : script.split("\\r?\\n|\\r")) {
+      for (String statement : stripComments(line)) {
+        Matcher matcher = STRING_LITERAL_PATTERN.matcher(statement);
+        while (matcher.find()) {
+          String literal = matcher.group(1).replace("\"\"", "\"");
+          if (!literal.isBlank()) {
+            literals.add(literal);
+          }
+        }
+      }
+    }
+    return new ArrayList<>(literals);
+  }
+
+  /**
+   * @return true if the script, outside comments, contains the given text (case-insensitive), e.g. a COM object name
+   */
+  public static boolean containsCode(@Nullable String script, @NonNull String text) {
+    if (StringUtils.isEmpty(script) || !Strings.CI.contains(script, text)) {
+      return false;
+    }
+    for (String line : script.split("\\r?\\n|\\r")) {
+      for (String statement : stripComments(line)) {
+        if (Strings.CI.contains(statement, text)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**

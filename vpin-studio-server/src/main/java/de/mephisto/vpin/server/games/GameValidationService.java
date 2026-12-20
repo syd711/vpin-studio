@@ -208,13 +208,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
 
         if (isVPX && isValidationEnabled(game, GameValidationCode.CODE_SCRIPT_FILES_MISSING)) {
             if (game.getScripts() != null) {
-                File scriptFolder = folderLookupService.getScriptsFolder(game);
                 for (String script : game.getScripts()) {
-                    File scriptFile = new File(game.getGameFile().getParentFile(), script);
-                    if (!scriptFile.exists()) {
-                        scriptFile = new File(scriptFolder, script);
-                    }
-                    if (!scriptFile.exists()) {
+                    if (folderLookupService.findScriptFile(game, script) == null) {
                         result.add(ValidationStateFactory.create(GameValidationCode.CODE_SCRIPT_FILES_MISSING, script));
                         if (findFirst) {
                             return result;

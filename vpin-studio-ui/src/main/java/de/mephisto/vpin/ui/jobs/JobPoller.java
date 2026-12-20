@@ -57,6 +57,11 @@ public class JobPoller implements StudioEventListener {
 
   private final Queue<JobDescriptor> finishedJobs = new ConcurrentLinkedQueue<>();
 
+  /**
+   * The server jobs that were still running at the last poll, set before the finished jobs are announced.
+   */
+  private volatile List<JobDescriptor> activeJobs = Collections.emptyList();
+
   public static void destroy() {
     if (instance != null) {
       instance.service.cancel();
@@ -132,6 +137,7 @@ public class JobPoller implements StudioEventListener {
   }
 
   private void notifyListeners(List<JobDescriptor> activeJobs, List<JobDescriptor> allJobs) {
+    this.activeJobs = activeJobs;
     for (JobUpdatesListener listener : listeners) {
       listener.jobsRefreshed(activeJobs);
     }
@@ -154,6 +160,13 @@ public class JobPoller implements StudioEventListener {
       finishedJobs.add(jobDescriptor);
       EventManager.getInstance().notifyJobFinished(jobDescriptor.getJobType(), jobDescriptor.getGameId(), jobDescriptor.isCancelled(), jobDescriptor.isFinished());
     }
+  }
+
+  /**
+   * True if a server job of this type was still running at the last poll, e.g. to react only once to a batch of jobs.
+   */
+  public boolean hasActiveJobs(@NonNull JobType jobType) {
+    return activeJobs.stream().anyMatch(j -> j.getJobType() == jobType);
   }
 
   public static JobPoller getInstance() {

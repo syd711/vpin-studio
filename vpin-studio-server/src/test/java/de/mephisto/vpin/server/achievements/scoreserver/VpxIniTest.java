@@ -24,6 +24,23 @@ public class VpxIniTest {
   }
 
   @Test
+  public void parsesBooleansLikeVpx() {
+    assertThat(VpxIni.parseBool("1")).isTrue();
+    assertThat(VpxIni.parseBool(" 2 ")).isTrue();
+    assertThat(VpxIni.parseBool("0")).isFalse();
+    assertThat(VpxIni.parseBool("TRUE")).isTrue();
+    assertThat(VpxIni.parseBool("on")).isTrue();
+    assertThat(VpxIni.parseBool("Enable")).isTrue();
+    assertThat(VpxIni.parseBool("false")).isFalse();
+    assertThat(VpxIni.parseBool("off")).isFalse();
+    assertThat(VpxIni.parseBool("disable")).isFalse();
+    assertThat(VpxIni.parseBool("")).isNull();
+    assertThat(VpxIni.parseBool("yes")).isNull();
+    assertThat(VpxIni.parseBool(null)).isNull();
+    assertThat(VpxIni.isPluginEnabled("[Plugin.PUP]\nEnable = true\n", "PUP")).isTrue();
+  }
+
+  @Test
   public void changesExistingValueOnly() {
     String ini = "; comment\n[Plugin.PinMAME]\nEnable = 0\nPath = x\n[Player]\nEnable = 0\n";
     String result = VpxIni.setPluginEnabled(ini, "PinMAME", true);

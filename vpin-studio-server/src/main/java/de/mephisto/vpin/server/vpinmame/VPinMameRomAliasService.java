@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -41,6 +43,10 @@ public class VPinMameRomAliasService implements InitializingBean {
   @Autowired
   private EmulatorService emulatorService;
 
+  @Lazy
+  @Autowired
+  private FolderLookupService folderLookupService;
+
   @NonNull
   @JsonIgnore
   public File getVPMAliasFile(@NonNull GameEmulator emulator) {
@@ -54,7 +60,13 @@ public class VPinMameRomAliasService implements InitializingBean {
   public static final String TABLE_ALIAS_FILE = "pinmame/alias.txt";
 
   /**
-   * Resolves the alias with the alias file of the table folder (VPX 10.8.1 layout) first, VPMAlias.txt next.
+   * The alias file libpinmame reads from the PinMAME folder of the plugin, see {@link #getPluginAliasFile(GameEmulator)}.
+   */
+  public static final String PLUGIN_ALIAS_FILE = "alias.txt";
+
+  /**
+   * Resolves the alias with the alias file of the table folder (VPX 10.8.1 layout) first, the alias.txt of the PinMAME
+   * plugin folder of VPX 10.9 next, VPMAlias.txt last.
    */
   @Nullable
   public String getRomForAlias(@NonNull GameEmulator emulator, @Nullable File gameFolder, @Nullable String romAlias) {
@@ -64,7 +76,65 @@ public class VPinMameRomAliasService implements InitializingBean {
         return rom.trim();
       }
     }
+    File pluginAliasFile = romAlias != null ? getPluginAliasFile(emulator) : null;
+    if (pluginAliasFile != null) {
+      String rom = getAliasMapping(pluginAliasFile).get(romAlias.trim());
+      if (!StringUtils.isEmpty(rom)) {
+        return rom.trim();
+      }
+    }
     return getRomForAlias(emulator, romAlias);
+  }
+
+  /**
+   * The alias file the PinMAME plugin of VPX 10.9 reads for tables without a pinmame/roms folder next to them:
+   * {@code alias.txt} in its PinMAME folder ({@code PinMAMEPath} or the VPinMAME installation), libpinmame
+   * {@code CheckGameAlias}. VPMAlias.txt is not read there.
+   *
+   * @return null for other VPX versions or if there is no PinMAME folder
+   */
+  @Nullable
+  public File getPluginAliasFile(@NonNull GameEmulator emulator) {
+    File folder = folderLookupService != null ? folderLookupService.getPinMamePluginFolder(emulator) : null;
+    return folder != null ? new File(folder, PLUGIN_ALIAS_FILE) : null;
+  }
+
+  /**
+   * Adds the alias line to the alias.txt of the PinMAME plugin folder of a VPX 10.9 emulator, see
+   * {@link #getPluginAliasFile(GameEmulator)}. The file is shared by all tables and may be edited by hand: the line is
+   * appended, the file is otherwise kept as it is. An existing mapping of the alias is never changed. Nothing is done
+   * for other emulators.
+   *
+   * @return true if the line was added
+   */
+  public boolean writePluginAlias(@NonNull GameEmulator emulator, @Nullable String rom, @Nullable String alias) throws IOException {
+    File aliasFile = getPluginAliasFile(emulator);
+    return aliasFile != null && appendAliasLine(aliasFile, rom, alias);
+  }
+
+  /**
+   * Appends the line {@code alias,rom} to the alias file, unless it already maps the alias.
+   *
+   * @return true if the line was added
+   */
+  public static boolean appendAliasLine(@NonNull File aliasFile, @Nullable String rom, @Nullable String alias) throws IOException {
+    if (StringUtils.isEmpty(rom) || StringUtils.isEmpty(alias)) {
+      return false;
+    }
+    String existing = getAliasMapping(aliasFile).get(alias.trim());
+    if (existing != null) {
+      if (!existing.trim().equalsIgnoreCase(rom.trim())) {
+        LOG.warn("{} maps the alias {} to {}, not to {}, it has not been changed", aliasFile.getAbsolutePath(), alias, existing, rom);
+      }
+      return false;
+    }
+    // byte preserving, the file may use any encoding, the names are ASCII
+    String content = aliasFile.isFile() ? Files.readString(aliasFile.toPath(), StandardCharsets.ISO_8859_1) : "";
+    String separator = content.isEmpty() || content.endsWith("\n") ? "" : "\r\n";
+    aliasFile.getParentFile().mkdirs();
+    Files.writeString(aliasFile.toPath(), content + separator + alias.trim() + "," + rom.trim() + "\r\n", StandardCharsets.ISO_8859_1);
+    LOG.info("Added alias mapping {},{} to {}", alias, rom, aliasFile.getAbsolutePath());
+    return true;
   }
 
   /**
@@ -72,7 +142,14 @@ public class VPinMameRomAliasService implements InitializingBean {
    */
   @NonNull
   public static Map<String, String> getTableAliasMapping(@NonNull File tableFolder) {
-    File aliasFile = new File(tableFolder, TABLE_ALIAS_FILE);
+    return getAliasMapping(new File(tableFolder, TABLE_ALIAS_FILE));
+  }
+
+  /**
+   * @return alias name to ROM name of the given alias file (alias.txt, same format as VPMAlias.txt), empty if there is none
+   */
+  @NonNull
+  public static Map<String, String> getAliasMapping(@NonNull File aliasFile) {
     if (!aliasFile.isFile()) {
       return Map.of();
     }
@@ -90,11 +167,17 @@ public class VPinMameRomAliasService implements InitializingBean {
    * VPX 10.9 looks for it.
    */
   public static void writeTableAlias(@NonNull File tableFolder, @Nullable String rom, @Nullable String alias) throws IOException {
+    writeAliasLine(new File(tableFolder, TABLE_ALIAS_FILE), rom, alias);
+  }
+
+  /**
+   * Adds (or replaces) an alias line of the given alias file (alias.txt), the other lines are kept.
+   */
+  public static void writeAliasLine(@NonNull File aliasFile, @Nullable String rom, @Nullable String alias) throws IOException {
     if (StringUtils.isEmpty(rom) || StringUtils.isEmpty(alias)) {
       return;
     }
-    File aliasFile = new File(tableFolder, TABLE_ALIAS_FILE);
-    Map<String, String> mapping = new LinkedHashMap<>(getTableAliasMapping(tableFolder));
+    Map<String, String> mapping = new LinkedHashMap<>(getAliasMapping(aliasFile));
     mapping.put(alias.trim(), rom.trim());
     StringBuilder builder = new StringBuilder();
     for (Map.Entry<String, String> entry : mapping.entrySet()) {

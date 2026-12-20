@@ -1,12 +1,16 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -34,6 +38,8 @@ public record VpxPluginFolders(@Nullable File pinMamePath,
                                @Nullable File pupFolder,
                                @Nullable File dofPath,
                                @NonNull List<File> tableFolders) {
+
+  private static final Logger LOG = LoggerFactory.getLogger(VpxPluginFolders.class);
 
   public static final VpxPluginFolders NONE = new VpxPluginFolders(null, null, null, null, null, null, List.of());
 
@@ -77,11 +83,12 @@ public record VpxPluginFolders(@Nullable File pinMamePath,
   }
 
   /**
-   * @return whether the plugin is enabled: {@code Enable} of its section, the given default without one
+   * @return whether the plugin is enabled: {@code Enable} of its section, the given default without one or for an
+   * invalid value
    */
   public static boolean isPluginEnabled(@NonNull Map<String, Map<String, String>> values, @NonNull String pluginId, boolean enabledByDefault) {
-    String enable = value(values, "plugin." + pluginId.toLowerCase(), "enable");
-    return enable != null ? enable.strip().equals("1") : enabledByDefault;
+    Boolean enable = VpxIni.parseBool(value(values, "plugin." + pluginId.toLowerCase(), "enable"));
+    return enable != null ? enable : enabledByDefault;
   }
 
   /**
@@ -91,6 +98,42 @@ public record VpxPluginFolders(@Nullable File pinMamePath,
   public static boolean isPluginEnabled(@NonNull Map<String, Map<String, String>> values, @NonNull String pluginId, @Nullable String vpxVersion) {
     boolean byDefault = !"DOF".equalsIgnoreCase(pluginId) && EmulatorVersion.isVpx109CommandLine(vpxVersion);
     return isPluginEnabled(values, pluginId, byDefault);
+  }
+
+  /**
+   * Checks the plugins tables need against the VPinballX.ini of a VPX installation, see
+   * {@link #isPluginEnabled(Map, String, String)}. Without an ini VPX 10.9 uses the defaults of its plugins.
+   *
+   * @param ini        the VPinballX.ini, may not exist yet
+   * @param neededPlugins plugin id → what needs it
+   * @return the entries of the disabled plugins, null if there are needed plugins but no ini and the installation
+   * needs {@code Enable = 1} for them (cannot be checked)
+   */
+  @Nullable
+  public static <T> Map<String, T> findDisabledPlugins(@Nullable File ini, @Nullable String vpxVersion, @NonNull Map<String, T> neededPlugins) {
+    Map<String, T> disabled = new LinkedHashMap<>();
+    if (neededPlugins.isEmpty()) {
+      return disabled;
+    }
+    Map<String, Map<String, String>> values = Map.of();
+    if (ini != null && ini.isFile()) {
+      try {
+        values = VpxIni.readValues(ini);
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to read {}: {}", ini.getAbsolutePath(), e.getMessage());
+        return disabled;
+      }
+    }
+    else if (!EmulatorVersion.isVpx109CommandLine(vpxVersion)) {
+      return null;
+    }
+    for (Map.Entry<String, T> entry : neededPlugins.entrySet()) {
+      if (!isPluginEnabled(values, entry.getKey(), vpxVersion)) {
+        disabled.put(entry.getKey(), entry.getValue());
+      }
+    }
+    return disabled;
   }
 
   /**

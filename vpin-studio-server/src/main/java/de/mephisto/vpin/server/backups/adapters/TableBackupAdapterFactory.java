@@ -32,6 +32,18 @@ public class TableBackupAdapterFactory {
   private PreferencesService preferencesService;
 
   /**
+   * @return true if the table a backup manifest was made of is still installed (its emulator and game file name)
+   */
+  public boolean isSourceTableInstalled(@Nullable TableDetails manifest) {
+    if (manifest == null || manifest.getEmulatorId() <= 0 || manifest.getGameFileName() == null) {
+      return false;
+    }
+    String fileName = manifest.getGameFileName();
+    return frontendService.getGameByFilename(manifest.getEmulatorId(), fileName) != null
+        || (fileName.contains("/") && frontendService.getGameByFilename(manifest.getEmulatorId(), fileName.replace('/', '\\')) != null);
+  }
+
+  /**
    * @param locale the locale of the job messages, resolved by the caller since the backup runs on a worker thread
    */
   @Nullable
@@ -43,7 +55,7 @@ public class TableBackupAdapterFactory {
         tableDetails = new TableDetails();
       }
       BackupSettings backupSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_SETTINGS, BackupSettings.class);
-      return new TableBackupAdapterVpa(vpaService, sourceAdapter, game, tableDetails, backupSettings, locale);
+      return new TableBackupAdapterVpa(vpaService, sourceAdapter, game, tableDetails, backupSettings, locale, this::isSourceTableInstalled);
     }
     catch (Exception e) {
       LOG.error("Failed to create backup adapter: {}", e.getMessage(), e);

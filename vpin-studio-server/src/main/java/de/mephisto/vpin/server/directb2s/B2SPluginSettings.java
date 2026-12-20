@@ -36,6 +36,8 @@ public class B2SPluginSettings {
   static final String SHOW_GRILL = "ShowGrill";
   static final String DUAL_MODE = "DualMode";
   static final String USED_LED_TYPE = "UsedLEDType";
+  static final String ALL_ANIMATION_SLOW_DOWN = "AllAnimationSlowDown";
+  static final String ANIMATION_SLOW_DOWNS = "AnimationSlowDowns";
 
   /**
    * Applies the {@code [Plugin.B2S]} values of the given ini to the settings.
@@ -97,6 +99,68 @@ public class B2SPluginSettings {
     }
     writer.write(ini.toPath());
     LOG.info("Wrote B2S plugin settings {} to {}", values, ini.getAbsolutePath());
+    return true;
+  }
+
+  /**
+   * Writes the B2STableSettings.xml entry of a table into the {@code [Plugin.B2S]} section of its table ini, for a table
+   * that is moved from the B2S server to the B2S plugin of VPX 10.9. Only the values that differ from the "standard"
+   * are written, other keys of the section are kept.
+   *
+   * @param animationValues the animation slow downs of the entry, see
+   *                        {@link B2STableSettingsParser#readAnimationSlowDowns(File, String)}
+   * @return true if the file was written
+   */
+  public static boolean migrate(@NonNull File ini, @NonNull DirectB2STableSettings settings, @NonNull Map<String, String> animationValues) throws IOException {
+    Map<String, String> values = new LinkedHashMap<>();
+    toValues(settings, false).forEach((key, value) -> {
+      if (value != null) {
+        values.put(key, value);
+      }
+    });
+    values.putAll(animationValues);
+    if (values.isEmpty()) {
+      return false;
+    }
+
+    FileUpdateWriter writer = new FileUpdateWriter();
+    if (ini.exists()) {
+      writer.read(ini.toPath());
+    }
+    if (!writer.updateLines(values, SECTION)) {
+      return false;
+    }
+    writer.write(ini.toPath());
+    LOG.info("Migrated the B2STableSettings.xml entry {} of {} to {}", values, settings.getRom(), ini.getAbsolutePath());
+    return true;
+  }
+
+  /**
+   * Writes the animation slowdowns of a B2STableSettings.xml entry into the {@code [Plugin.B2S]} section of a table ini,
+   * unless the section already has one of them (the ini comes from a VPX 10.9 table then and wins).
+   *
+   * @param animationValues see {@link B2STableSettingsParser#readAnimationSlowDowns(File, String)}
+   * @return true if the file was written
+   */
+  public static boolean addAnimationSlowDowns(@NonNull File ini, @NonNull Map<String, String> animationValues) throws IOException {
+    if (animationValues.isEmpty()) {
+      return false;
+    }
+    if (ini.isFile()) {
+      Map<String, String> existing = VpxIni.readValues(ini).getOrDefault(SECTION.toLowerCase(Locale.ROOT), Map.of());
+      if (existing.containsKey(ALL_ANIMATION_SLOW_DOWN.toLowerCase(Locale.ROOT)) || existing.containsKey(ANIMATION_SLOW_DOWNS.toLowerCase(Locale.ROOT))) {
+        return false;
+      }
+    }
+    FileUpdateWriter writer = new FileUpdateWriter();
+    if (ini.exists()) {
+      writer.read(ini.toPath());
+    }
+    if (!writer.updateLines(animationValues, SECTION)) {
+      return false;
+    }
+    writer.write(ini.toPath());
+    LOG.info("Wrote the B2S animation slowdowns {} to {}", animationValues, ini.getAbsolutePath());
     return true;
   }
 

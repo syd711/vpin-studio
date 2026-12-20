@@ -241,6 +241,53 @@ public class VPinMameService implements InitializingBean {
   }
 
 
+  /**
+   * @return true if the cheat option (skip the startup test) is set in the registry key of the first given ROM name
+   * that has one, there is no fallback to the default key
+   */
+  public boolean isCheat(String... roms) {
+    Map<String, Object> values = getFirstRegistryValues(roms);
+    return getBoolean(values, KEY_SKIP_STARTUP_TEST);
+  }
+
+  /**
+   * @param values the registry values of a ROM, e.g. of a backup ({@code BackupMameData#getRegistryData()})
+   * @return the sound mode in them (0 = standard, 1 = ALT sound, 2/3 = PinSound)
+   */
+  public static int getSoundMode(@Nullable Map<String, Object> values) {
+    return values != null && values.get(KEY_SOUND_MODE) instanceof Number number ? number.intValue() : 0;
+  }
+
+  /**
+   * @param values the registry values of a ROM, e.g. of a backup ({@code BackupMameData#getRegistryData()})
+   * @return true if the cheat option (skip the startup test) is set in them
+   */
+  public static boolean isCheatEnabled(@Nullable Map<String, Object> values) {
+    return values != null && values.get(KEY_SKIP_STARTUP_TEST) instanceof Number number && number.intValue() == 1;
+  }
+
+  /**
+   * @return the sound mode (0 = standard, 1 = ALT sound, 2/3 = PinSound) of the registry key of the first given ROM
+   * name that has one, 0 if none has; there is no fallback to the default key
+   */
+  public int getSoundMode(String... roms) {
+    Map<String, Object> values = getFirstRegistryValues(roms);
+    return getInteger(values, KEY_SOUND_MODE);
+  }
+
+  @NonNull
+  private Map<String, Object> getFirstRegistryValues(String... roms) {
+    for (String rom : roms) {
+      if (!StringUtils.isEmpty(rom)) {
+        Map<String, Object> values = getRegistryValues(rom.trim());
+        if (!values.isEmpty()) {
+          return values;
+        }
+      }
+    }
+    return Collections.emptyMap();
+  }
+
   private boolean getBoolean(Map<String, Object> values, String key) {
     return values.containsKey(key) && values.get(key) instanceof Integer && (((Integer) values.get(key)) == 1);
   }
@@ -298,12 +345,12 @@ public class VPinMameService implements InitializingBean {
 
   public void installRom(UploadDescriptor uploadDescriptor, Game game, GameEmulator emulator, File tempFile, UploaderAnalysis analysis) throws IOException {
     File romFolder = game != null ? folderLookupService.getRomFolder(game) : getSharedFolder(emulator, getRomsFolder(), "roms");
-    installMameFile(uploadDescriptor, tempFile, analysis, AssetType.ZIP, romFolder);
+    installMameFile(uploadDescriptor, tempFile, analysis, AssetType.ZIP, romFolder, game);
   }
 
   public void installNvRam(UploadDescriptor uploadDescriptor, Game game, GameEmulator emulator, File tempFile, UploaderAnalysis analysis) throws IOException {
     File nvramFolder = game != null ? folderLookupService.getNvRamFolder(game) : getSharedFolder(emulator, getNvRamFolder(), "nvram");
-    installMameFile(uploadDescriptor, tempFile, analysis, AssetType.NV, nvramFolder);
+    installMameFile(uploadDescriptor, tempFile, analysis, AssetType.NV, nvramFolder, game);
   }
 
   public boolean isRomExists(@NonNull Game game) {
@@ -447,7 +494,7 @@ public class VPinMameService implements InitializingBean {
 
   public void installCfg(UploadDescriptor uploadDescriptor, Game game, GameEmulator emulator, File tempFile, UploaderAnalysis analysis) throws IOException {
     File cfgFolder = game != null ? folderLookupService.getCfgFolder(game) : getSharedFolder(emulator, getCfgFolder(), "cfg");
-    installMameFile(uploadDescriptor, tempFile, analysis, AssetType.CFG, cfgFolder);
+    installMameFile(uploadDescriptor, tempFile, analysis, AssetType.CFG, cfgFolder, game);
   }
 
   /**
@@ -464,9 +511,12 @@ public class VPinMameService implements InitializingBean {
     throw new IOException("Cannot install into the \"" + name + "\" folder without a table, there is no shared VPinMAME folder. Select a table for this upload.");
   }
 
-  private void installMameFile(UploadDescriptor uploadDescriptor, File tempFile, UploaderAnalysis analysis, AssetType assetType, File folder) throws IOException {
+  private void installMameFile(UploadDescriptor uploadDescriptor, File tempFile, UploaderAnalysis analysis, AssetType assetType, File folder,
+                               @Nullable Game game) throws IOException {
     File out = new File(folder, uploadDescriptor.getOriginalUploadFileName());
-    String nvFileName = analysis.getFileNameForAssetType(assetType);
+    // the file of the ROM of the table first, an archive may hold several (parent and alternate ROMs, their nvram/cfg)
+    String rom = game != null ? (StringUtils.isNotEmpty(game.getRom()) ? game.getRom() : game.getScannedRom()) : null;
+    String nvFileName = analysis.getFileNameForAssetType(assetType, rom);
     if (nvFileName != null) {
       out = new File(folder, nvFileName);
       if (out.exists() && !out.delete()) {
@@ -541,10 +591,12 @@ public class VPinMameService implements InitializingBean {
   public static final String NVRAM_DIRECTORY = "nvram_directory";
   public static final String ROMS_DIRECTORY = "rompath";
   public static final String CFG_DIRECTORY = "cfg_directory";
+  public static final String SAMPLES_DIRECTORY = "samplepath";
 
   private File nvRamFolder = null;
   private File romsFolder = null;
   private File cfgFolder = null;
+  private File samplesFolder = null;
 
   @Nullable
   private File getVpinMameSetupFolder(String directoryType) {
@@ -568,6 +620,15 @@ public class VPinMameService implements InitializingBean {
       LOG.info("Resolved registry PinMAME cfg folder: {}", cfgFolder);
     }
     return cfgFolder;
+  }
+
+  @Nullable
+  public File getSamplesFolder() {
+    if (samplesFolder == null) {
+      samplesFolder = getVpinMameSetupFolder(SAMPLES_DIRECTORY);
+      LOG.info("Resolved registry PinMAME samples folder: {}", samplesFolder);
+    }
+    return samplesFolder;
   }
 
   public File getAltColorFolder() {

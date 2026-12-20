@@ -39,4 +39,16 @@ public class EmulatorVersionTest {
     assertThat(EmulatorVersion.isVpx109CommandLine("10.8.0.2058")).isFalse();
     assertThat(EmulatorVersion.isVpx109CommandLine(null)).isFalse();
   }
+
+  @Test
+  void compare_numerically() {
+    assertThat(EmulatorVersion.compare("10.9.0.1", "10.8.1.3788")).isPositive();
+    assertThat(EmulatorVersion.compare("10.10", "10.9")).isPositive();
+    assertThat(EmulatorVersion.compare("10.8.1", "10.8.1.0")).isZero();
+  }
+
+  @Test
+  void newestVersion_noneReadable() {
+    assertThat(EmulatorVersion.newestVersion(java.util.List.of(new java.io.File("missing.exe")))).isNull();
+  }
 }

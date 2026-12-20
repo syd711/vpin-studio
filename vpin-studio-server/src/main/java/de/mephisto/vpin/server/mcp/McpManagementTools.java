@@ -218,7 +218,7 @@ public class McpManagementTools implements McpToolProvider {
           }
           yield vpxService.getScript(game);
         }
-        case "INI" -> readText(game.getIniFile());
+        case "INI" -> readText(game.getEffectiveIniFile());
         case "POV" -> readText(game.getPOVFile());
         default -> throw new McpToolException("Unknown file \"" + file + "\", use SCRIPT, INI or POV.");
       };

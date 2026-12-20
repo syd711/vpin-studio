@@ -31,6 +31,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 public class TableBackupAdapterVpa implements TableBackupAdapter {
   private final static Logger LOG = LoggerFactory.getLogger(TableBackupAdapterVpa.class);
@@ -46,6 +47,7 @@ public class TableBackupAdapterVpa implements TableBackupAdapter {
   private final TableDetails tableDetails;
   private final BackupSettings backupSettings;
   private final Locale locale;
+  private final Predicate<TableDetails> sourceTableExists;
   private volatile boolean cancelled = false;
 
   public TableBackupAdapterVpa(@NonNull VpaService vpaService,
@@ -53,7 +55,9 @@ public class TableBackupAdapterVpa implements TableBackupAdapter {
                                @NonNull Game game,
                                @NonNull TableDetails tableDetails,
                                @NonNull BackupSettings backupSettings,
-                               @NonNull Locale locale) {
+                               @NonNull Locale locale,
+                               @NonNull Predicate<TableDetails> sourceTableExists) {
+    this.sourceTableExists = sourceTableExists;
     this.vpaService = vpaService;
     this.sourceAdapter = sourceAdapter;
     this.game = game;
@@ -74,10 +78,11 @@ public class TableBackupAdapterVpa implements TableBackupAdapter {
 
     jobDescriptor.setStatus(ServerMessages.get("backup.job.running", locale, game.getGameDisplayName()));
 
-    // the existing backups of this table, identified by the manifest, not by the file name
+    // the existing backups of this table, identified by the manifest, not by the file name; the backup of a table with
+    // the same name on another emulator only if that one has been moved here, never one of a table still installed
     List<File> ownBackups = new ArrayList<>();
     for (BackupDescriptor descriptor : sourceAdapter.getBackupDescriptors()) {
-      if (BackupMatcher.isBackupOf(descriptor.getTableDetails(), game)) {
+      if (BackupMatcher.isBackupOf(descriptor.getTableDetails(), game, sourceTableExists)) {
         ownBackups.add(new File(targetFolder, descriptor.getFilename()));
       }
     }

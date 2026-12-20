@@ -503,6 +503,23 @@ public class UploaderAnalysis {
     }
   }
 
+  /**
+   * Like {@link #getFileNameForAssetType(AssetType)}, the file named after the given base name (e.g. the ROM of the table)
+   * is preferred: an archive of a VPX 10.9 table folder may hold several ROMs (parent, alternate ROMs) in pinmame/roms.
+   */
+  public String getFileNameForAssetType(AssetType assetType, String preferredBaseName) {
+    if (!StringUtils.isEmpty(preferredBaseName)) {
+      String preferred = preferredBaseName.trim() + "." + assetType.name().toLowerCase();
+      for (String file : getFilteredFilenamesWithPath()) {
+        String fileName = getFileName(file);
+        if (fileName.equalsIgnoreCase(preferred)) {
+          return fileName;
+        }
+      }
+    }
+    return getFileNameForAssetType(assetType);
+  }
+
   public String getFileNameForAssetType(AssetType assetType) {
     for (String file : getFilteredFilenamesWithPath()) {
       String fileName = getFileName(file);
@@ -521,8 +538,32 @@ public class UploaderAnalysis {
       return getFpModelPacks();
     }
 
+    // the files of a table are the ones next to its table file: a table folder of VPX 10.9 also holds user/VPReg.ini,
+    // altsound/<rom>/altsound.ini, scripts/<helper>.vbs, ... which must never become the ini or script of the table
+    // the other companion files (backglass, POV, res, ...) are taken from the whole archive if there are none next to the
+    // table file, bundles often keep them in folders of their own ("Tables/x.vpx", "Backglasses/x.directb2s")
+    String tableFile = TABLE_COMPANION_TYPES.contains(assetType) ? getTableFileWithPath() : null;
+    String tableParent = tableFile != null ? getParentPath(tableFile) : null;
+    boolean scriptOrIni = AssetType.INI.equals(assetType) || AssetType.VBS.equals(assetType);
+    List<String> result = collectFileNamesForAssetType(assetType, tableParent);
+    if (tableParent != null && result.isEmpty() && !scriptOrIni) {
+      result = collectFileNamesForAssetType(assetType, null);
+    }
+    if (tableFile != null && scriptOrIni) {
+      return selectCompanionFiles(result, assetType, tableFile);
+    }
+    return result;
+  }
+
+  /**
+   * @param parent only the files of this folder of the archive (with trailing '/', empty for the root), null for all
+   */
+  private List<String> collectFileNamesForAssetType(AssetType assetType, String parent) {
     List<String> result = new ArrayList<>();
     for (String file : getFilteredFilenamesWithPath()) {
+      if (parent != null && !getParentPath(file).equalsIgnoreCase(parent)) {
+        continue;
+      }
       String fileName = getFileName(file);
       if (fileName.toLowerCase().endsWith("." + assetType.name().toLowerCase())) {
         result.add(fileName);
@@ -532,6 +573,52 @@ public class UploaderAnalysis {
       }
     }
     return result;
+  }
+
+  /**
+   * The files next to the table file that are uploaded as table files.
+   */
+  private static final Set<AssetType> TABLE_COMPANION_TYPES = EnumSet.of(AssetType.INI, AssetType.VBS, AssetType.POV, AssetType.RES,
+      AssetType.NIX, AssetType.SCV, AssetType.DIRECTB2S);
+
+  /**
+   * VPX reads the ini and the script override of a table named after the table file, otherwise named after its folder
+   * ({@code PinTable::GetCompanionFileName}). Only that one is installed as the ini / script of the table, the VR ini
+   * ({@code .vr.ini}) too. If an ini has none of these names (e.g. "Table.ini" for "Table v1.1.vpx"), the first one is
+   * taken as before; a script with another name is never the script of the table (it is a helper script).
+   *
+   * @param fileNames the files next to the table file
+   */
+  static List<String> selectCompanionFiles(List<String> fileNames, AssetType assetType, String tableFileWithPath) {
+    String suffix = "." + (AssetType.INI.equals(assetType) ? "ini" : "vbs");
+    String tableName = FilenameUtils.getBaseName(fileNameOf(tableFileWithPath)) + suffix;
+    String parent = StringUtils.removeEnd(getParentPath(tableFileWithPath), "/");
+    String folderName = parent.isEmpty() ? null : fileNameOf(parent) + suffix;
+
+    List<String> result = new ArrayList<>();
+    List<String> others = new ArrayList<>();
+    for (String fileName : fileNames) {
+      if (fileName.toLowerCase().endsWith(".vr.ini")) {
+        result.add(fileName);
+      }
+      else {
+        others.add(fileName);
+      }
+    }
+    String selected = others.stream().filter(tableName::equalsIgnoreCase).findFirst()
+        .orElse(folderName != null ? others.stream().filter(folderName::equalsIgnoreCase).findFirst().orElse(null) : null);
+    if (selected == null && AssetType.INI.equals(assetType) && !others.isEmpty()) {
+      selected = others.getFirst();
+    }
+    if (selected != null) {
+      result.addFirst(selected);
+    }
+    return result;
+  }
+
+  private static String fileNameOf(String fileNameWithPath) {
+    int index = fileNameWithPath.lastIndexOf('/');
+    return index >= 0 ? fileNameWithPath.substring(index + 1) : fileNameWithPath;
   }
 
   public List<String> getFileNamesForExtension(String extension) {
@@ -798,6 +885,34 @@ public class UploaderAnalysis {
       }
     }
     return null;
+  }
+
+  /**
+   * @return the files of the folder of the table file in the archive with their path, the table folder of an archive in
+   * the VPX 10.8.1 layout; empty if there is no table file
+   */
+  public List<String> getTableFolderFiles() {
+    String tableFile = getTableFileWithPath();
+    if (tableFile == null) {
+      return Collections.emptyList();
+    }
+    String parent = getParentPath(tableFile).toLowerCase();
+    List<String> result = new ArrayList<>();
+    for (String fileName : getFilteredFilenamesWithPath()) {
+      if (fileName.toLowerCase().startsWith(parent) && !fileName.endsWith("/")) {
+        result.add(fileName);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * @return the path of the folder of the table file in the archive, with a trailing '/', empty for the archive root,
+   * null if there is no table file
+   */
+  public String getTableFolderPath() {
+    String tableFile = getTableFileWithPath();
+    return tableFile != null ? getParentPath(tableFile) : null;
   }
 
   /**

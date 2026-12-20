@@ -5,7 +5,6 @@ import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.backups.BackupDataStudio;
 import de.mephisto.vpin.restclient.backups.VpaArchiveUtil;
-import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.restclient.dmd.DMDBackupData;
 import de.mephisto.vpin.restclient.dmd.DMDPackage;
 import de.mephisto.vpin.restclient.frontend.FrontendMedia;
@@ -40,6 +39,7 @@ import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.MediaService;
 import de.mephisto.vpin.server.frontend.WheelAugmenter;
 import de.mephisto.vpin.server.frontend.WheelIconDelete;
@@ -51,6 +51,7 @@ import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VpxMediasFolder;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.server.pinvol.PinVolService;
@@ -170,6 +171,10 @@ public class GameMediaService extends MediaService {
   @Lazy
   @Autowired
   private VRService vrService;
+
+  @Lazy
+  @Autowired
+  private GameMoveCopyService gameMoveCopyService;
 
   /**
    * Imports a table file that already exists in the games folder of the emulator (Table Importer). A table in the
@@ -365,7 +370,8 @@ public class GameMediaService extends MediaService {
 
   /**
    * Finishes the installation of a new table: when it uses the VPX 10.8.1 file layout, the VPS id of its information
-   * file is linked and a missing ROM, ALT sound and ALT color is copied from the shared VPinMAME folder next to it.
+   * file is linked and a missing ROM, ALT sound and ALT color is copied from the shared VPinMAME folder next to it, also
+   * its alias, alternate ROMs, NVRAM, .cfg files and samples, see {@link GameMoveCopyService#copySharedPinMameFiles(Game)}.
    */
   public void completePerTableInstallation(@NonNull Game game) {
     if (!game.isVpxGame() || !folderLookupService.isPerTableFileStructure(game)) {
@@ -390,6 +396,8 @@ public class GameMediaService extends MediaService {
     if (!altColor.isEmpty()) {
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_COLOR, altColor.get(0).getName());
     }
+
+    gameMoveCopyService.copySharedPinMameFiles(game);
   }
 
   public VpsMatch autoMatch(int gameId, boolean overwrite) {
@@ -531,6 +539,27 @@ public class GameMediaService extends MediaService {
 
           if (game.getVBSFile().exists()) {
             de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(game.getVBSFile(), name);
+          }
+
+          //VPX 10.8.1+: the ini of the VPX profile (<table><profile>.ini) and the script overrides of the user and
+          //scripts folder are found by the table name too
+          if (game.isIniFallbackSupported()) {
+            File gameFolder = game.getGameFile().getParentFile();
+            String profile = game.getIniProfile();
+            if (StringUtils.isNotEmpty(profile)) {
+              File profileIni = new File(gameFolder, existingName + profile + ".ini");
+              File renamedProfileIni = new File(gameFolder, name + profile + ".ini");
+              if (profileIni.isFile() && !renamedProfileIni.exists()) {
+                de.mephisto.vpin.restclient.util.FileUtils.rename(profileIni, renamedProfileIni);
+              }
+            }
+            for (String overrideFolder : new String[]{"user", "scripts"}) {
+              File overrideVbs = new File(new File(gameFolder, overrideFolder), existingName + ".vbs");
+              File renamedVbs = new File(overrideVbs.getParentFile(), name + ".vbs");
+              if (overrideVbs.isFile() && !renamedVbs.exists()) {
+                de.mephisto.vpin.restclient.util.FileUtils.rename(overrideVbs, renamedVbs);
+              }
+            }
           }
 
           //an information file named after the table file (VPX 10.8.1), one named after the folder keeps its name
@@ -775,10 +804,17 @@ public class GameMediaService extends MediaService {
     // a table in its own folder of a VPX 10.8.1+ emulator uses the per table layout, like a moved table: otherwise
     // its ROM, NVRAM, ... would go into the shared VPinMAME folders, which VPX 10.9 does not read by default.
     // Must exist before the table is scanned, so that the ROM, NVRAM, ALT sound, ... of the upload go next to it.
+    // A restored backup only gets it on VPX 10.9, where the plugins do not read the shared folders; on VPX 10.8.1 it
+    // goes back where it came from (BackupInstallerJob gives a backup of a 10.9 target its own folder).
     File tableFolder = targetVPXFile.getParentFile();
-    if (perTableArchive || (!uploadDescriptor.isBackupRestoreMode() && gameEmulator.isVpxEmulator() && gameEmulator.isPerTableFileStructureSupported()
-        && FolderLookupService.isOwnTableFolder(tableFolder, gameEmulator.getGamesFolder()))) {
+    boolean restore = uploadDescriptor.isBackupRestoreMode();
+    if (perTableArchive || (gameEmulator.isVpxEmulator() && gameEmulator.isPerTableFileStructureSupported()
+        && FolderLookupService.isOwnTableFolder(tableFolder, gameEmulator.getGamesFolder())
+        && (!restore || EmulatorVersion.isVpx109CommandLine(gameEmulator.getEmulatorVersion()) || isPerTableBackup(analysis)))) {
       folderLookupService.createPerTableFileStructure(tableFolder);
+      if (restore && analysis != null) {
+        restoreTableAlias(analysis.getFile(), tableFolder);
+      }
     }
     if (perTableArchive) {
       extractTableInfoFile(uploadDescriptor, analysis, targetVPXFile);
@@ -853,15 +889,8 @@ public class GameMediaService extends MediaService {
       LOG.warn("No table details found in backup \"{}\", keeping the current ones.", analysis.getFile().getName());
     }
 
+    //the B2S settings are restored after the table ini, see UniversalUploadService#restoreTableIniSettings
     BackupSettings restoreSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
-    if (restoreSettings.isB2sSettings()) {
-      DirectB2STableSettings tableSettings = VpaArchiveUtil.readB2STableSettings(analysis.getFile());
-      if (tableSettings != null) {
-        backglassService.saveTableSettings(game, tableSettings);
-        LOG.info("Restored updated table details for {}", game.getGameDisplayName());
-      }
-    }
-
     if (restoreSettings.isStudioData()) {
       BackupDataStudio backupDataStudio = VpaArchiveUtil.readStudioDetails(analysis.getFile());
       if (backupDataStudio != null) {
@@ -878,6 +907,32 @@ public class GameMediaService extends MediaService {
       if (dmdBackupData != null) {
         dmdDeviceIniService.restore(game, dmdBackupData);
       }
+    }
+  }
+
+  /**
+   * @return true if the backup is of a table in the VPX 10.8.1 layout, it contains the files of its table folder then
+   */
+  static boolean isPerTableBackup(@Nullable UploaderAnalysis analysis) {
+    return analysis != null && analysis.getFileNamesWithPath().stream()
+        .anyMatch(name -> name.equalsIgnoreCase(de.mephisto.vpin.restclient.backups.BackupPackageInfo.TABLE_FOLDER_ARCHIVE));
+  }
+
+  /**
+   * Writes the ROM alias of a backup into pinmame/alias.txt of the table folder, the only alias file the PinMAME plugin
+   * of VPX 10.9 reads for a table in the per table layout. Done before the table is scanned, otherwise its ROM would be
+   * the alias name. It belongs to the table, so it is written whether or not the registry data is restored.
+   */
+  private void restoreTableAlias(@NonNull File archive, @NonNull File tableFolder) {
+    try (net.lingala.zip4j.ZipFile zipFile = VpaArchiveUtil.createZipFile(archive)) {
+      de.mephisto.vpin.restclient.backups.BackupMameData mameData = VpaArchiveUtil.readMameData(zipFile);
+      if (mameData != null && StringUtils.isNotEmpty(mameData.getRom()) && StringUtils.isNotEmpty(mameData.getAlias())) {
+        VPinMameRomAliasService.writeTableAlias(tableFolder, mameData.getRom(), mameData.getAlias());
+        LOG.info("Restored the ROM alias {} → {} into \"{}\"", mameData.getAlias(), mameData.getRom(), tableFolder.getAbsolutePath());
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to restore the ROM alias of \"{}\": {}", archive.getName(), e.getMessage(), e);
     }
   }
 
@@ -1274,8 +1329,7 @@ public class GameMediaService extends MediaService {
     List<Game> knownGames = gameService.getKnownGames(-1);
 
     //collected here, so that the folder is judged when all tables of the folder have been processed
-    Map<File, GameEmulator> tableFolders = new LinkedHashMap<>();
-    Map<File, Boolean> tableFolderContent = new LinkedHashMap<>();
+    Map<File, TableFolderDeletion> tableFolders = new LinkedHashMap<>();
 
     //resources that are still referenced by games which are not deleted must be kept
     List<Game> otherGames = knownGames.stream().filter(g -> !deletedTogether.contains(g.getId())).toList();
@@ -1295,8 +1349,7 @@ public class GameMediaService extends MediaService {
         GameEmulator emulator = game.getEmulator();
         if (emulator != null && (emulator.isVpxEmulator() || emulator.isFpEmulator())) {
           File tableFolder = game.getGameFile().getParentFile();
-          tableFolders.put(tableFolder, emulator);
-          tableFolderContent.merge(tableFolder, gameDescriptor.isDeleteTableFolder(), Boolean::logicalAnd);
+          tableFolders.computeIfAbsent(tableFolder, f -> new TableFolderDeletion(emulator)).add(gameDescriptor);
         }
         success &= deleteGameData(gameDescriptor, game, otherGames);
       }
@@ -1306,9 +1359,9 @@ public class GameMediaService extends MediaService {
       }
     }
 
-    for (Map.Entry<File, GameEmulator> entry : tableFolders.entrySet()) {
+    for (Map.Entry<File, TableFolderDeletion> entry : tableFolders.entrySet()) {
       try {
-        success &= deleteTableFolder(entry.getKey(), entry.getValue(), tableFolderContent.get(entry.getKey()), otherGames);
+        success &= deleteTableFolder(entry.getKey(), entry.getValue(), otherGames);
       }
       catch (Exception e) {
         LOG.error("Deletion of table folder \"{}\" failed: {}", entry.getKey(), e.getMessage(), e);
@@ -1708,9 +1761,73 @@ public class GameMediaService extends MediaService {
 
     if (descriptor.isDeleteFromFrontend()) {
       success &= deleteFromFrontend(descriptor, game);
+      if (!descriptor.isKeepAssets()) {
+        success &= step(game, "medias folder", () -> deleteTableMedias(game, otherGames));
+      }
     }
 
     return success;
+  }
+
+  /**
+   * Deletes the media in the {@value VpxMediasFolder#NAME} folder next to a VPX table (VPX 10.8.1 / 10.9 layout), used
+   * by the built-in frontend of VPX. PinUP Popper and the other frontends have media folders of their own, which
+   * {@link #deleteScreenAssets(Game)} handles; in Standalone mode the medias folder is the frontend media folder, so it
+   * has been handled there already.
+   * While another table remains in the folder, only the media named after the table file is deleted, the media named
+   * after the folder or with another name may belong to the remaining table. Otherwise the whole folder content goes,
+   * including the manifest of the copies written by {@link MediasFolderService}.
+   */
+  boolean deleteTableMedias(@NonNull Game game, @NonNull List<Game> otherGames) {
+    GameEmulator emulator = game.getEmulator();
+    File gameFile = game.getGameFile();
+    if (!game.isVpxGame() || emulator == null || gameFile == null
+        || frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
+      return true;
+    }
+    File tableFolder = gameFile.getParentFile();
+    if (!FolderLookupService.isOwnTableFolder(tableFolder, emulator.getGamesFolder())) {
+      return true;
+    }
+    File mediasFolder = new File(tableFolder, VpxMediasFolder.NAME);
+    File[] files = mediasFolder.listFiles(File::isFile);
+    if (files == null) {
+      return true;
+    }
+
+    boolean tablesRemaining = otherGames.stream().anyMatch(other -> other.getGameFile() != null && isSameFolder(game, other));
+    String tableName = FilenameUtils.getBaseName(gameFile.getName());
+    boolean success = true;
+    int deleted = 0;
+    for (File file : files) {
+      if (tablesRemaining) {
+        VpxMediaFiles.MediaFile media = VpxMediaFiles.parse(file.getName());
+        if (media == null || tableName.equalsIgnoreCase(tableFolder.getName()) || !isNamedAfter(media.name(), tableName)) {
+          continue;
+        }
+      }
+      if (file.delete()) {
+        deleted++;
+      }
+      else {
+        LOG.warn("Failed to delete media file {}", file.getAbsolutePath());
+        success = false;
+      }
+    }
+
+    String[] remaining = mediasFolder.list();
+    if (remaining != null && remaining.length == 0 && !mediasFolder.delete()) {
+      LOG.warn("Failed to delete the empty medias folder {}", mediasFolder.getAbsolutePath());
+    }
+    LOG.info("Deleted {} file(s) of the medias folder of \"{}\"", deleted, game.getGameDisplayName());
+    return success;
+  }
+
+  /**
+   * True for "name" and its numbered variants "name01", "name02", …, see {@link StandaloneMediaAccessStrategy#createMedia}.
+   */
+  private static boolean isNamedAfter(@NonNull String mediaName, @NonNull String name) {
+    return mediaName.regionMatches(true, 0, name, 0, name.length()) && mediaName.substring(name.length()).matches("(\\d{2,})?");
   }
 
   //------------------------------------------- shared resources
@@ -1930,12 +2047,15 @@ public class GameMediaService extends MediaService {
    * Deletes the folder of a table that has been deleted. An empty folder is always removed.
    * With the per table file structure (VPX 10.8.1/10.9), the folder also holds the ROM, NVRAM, config, music and so
    * on, so it is removed with all its content if nothing of it should be kept. Otherwise it is still removed when only
-   * empty folders are left in it (e.g. pinmame/roms after the ROM has been kept in the shared VPinMAME folder).
-   * The games folder itself and folders that still hold another table are never removed.
+   * empty folders are left in it (e.g. pinmame/roms after the ROM has been kept in the shared VPinMAME folder) or the
+   * folders VPX writes on its own ({@link #VPX_GENERATED_FOLDERS}).
+   * The games folder itself and folders that still hold another table are never removed, neither are folders with
+   * media or a PUP pack that should be kept.
    *
    * @return false if the folder should have been deleted, but that failed
    */
-  private boolean deleteTableFolder(@Nullable File tableFolder, @Nullable GameEmulator emulator, boolean deleteContent, @NonNull List<Game> otherGames) {
+  private boolean deleteTableFolder(@Nullable File tableFolder, @NonNull TableFolderDeletion deletion, @NonNull List<Game> otherGames) {
+    GameEmulator emulator = deletion.emulator;
     if (tableFolder == null || emulator == null || !tableFolder.exists()) {
       return true;
     }
@@ -1950,12 +2070,23 @@ public class GameMediaService extends MediaService {
     boolean empty = content == null || content.length == 0;
     boolean perTableLayout = emulator.isPerTableFileStructureSupported() || emulator.isPerTableFileStructure()
         || FolderLookupService.isPerTableFolder(tableFolder, gamesFolder);
-    if (!empty && perTableLayout && containsNoFiles(tableFolder)) {
-      LOG.info("Table folder \"{}\" contains empty folders only", tableFolder.getAbsolutePath());
-      empty = true;
+    if (!empty && perTableLayout) {
+      Set<String> ignored = emulator.isVpxEmulator() ? VPX_GENERATED_FOLDERS : Set.of();
+      if (containsNoFiles(tableFolder, ignored)) {
+        LOG.info("Table folder \"{}\" contains empty or VPX generated folders only", tableFolder.getAbsolutePath());
+        empty = true;
+      }
     }
     if (!empty) {
-      if (!deleteContent || (!emulator.isPerTableFileStructure() && !FolderLookupService.isPerTableFolder(tableFolder, gamesFolder))) {
+      if (!deletion.deleteContent || (!emulator.isPerTableFileStructure() && !FolderLookupService.isPerTableFolder(tableFolder, gamesFolder))) {
+        return true;
+      }
+      if (deletion.keepMedias && hasFiles(new File(tableFolder, VpxMediasFolder.NAME))) {
+        LOG.info("Kept table folder \"{}\", its media has not been selected for deletion", tableFolder.getAbsolutePath());
+        return true;
+      }
+      if (deletion.keepPupPacks && hasFiles(new File(tableFolder, PUPVIDEOS_FOLDER))) {
+        LOG.info("Kept table folder \"{}\", its PUP pack has not been selected for deletion", tableFolder.getAbsolutePath());
         return true;
       }
 
@@ -1998,12 +2129,56 @@ public class GameMediaService extends MediaService {
    * @return true if the folder and all its subfolders contain no file, false if one is found or the check failed
    */
   static boolean containsNoFiles(@NonNull File folder) {
-    try (Stream<Path> walk = Files.walk(folder.toPath())) {
-      return walk.noneMatch(p -> !Files.isDirectory(p));
+    return containsNoFiles(folder, Set.of());
+  }
+
+  /**
+   * @param ignoredFolders names of direct subfolders whose content is not counted, lowercase
+   * @return true if the folder and all its subfolders contain no file, false if one is found or the check failed
+   */
+  static boolean containsNoFiles(@NonNull File folder, @NonNull Set<String> ignoredFolders) {
+    Path root = folder.toPath();
+    try (Stream<Path> walk = Files.walk(root)) {
+      return walk.filter(p -> !Files.isDirectory(p))
+          .noneMatch(p -> ignoredFolders.isEmpty() || root.relativize(p).getNameCount() < 2
+              || !ignoredFolders.contains(root.relativize(p).getName(0).toString().toLowerCase(Locale.ROOT)));
     }
     catch (IOException | UncheckedIOException e) {
       LOG.warn("Failed to check the content of \"{}\": {}", folder.getAbsolutePath(), e.getMessage());
       return false;
+    }
+  }
+
+  private static boolean hasFiles(@NonNull File folder) {
+    return folder.isDirectory() && !containsNoFiles(folder);
+  }
+
+  /**
+   * The folders VPX writes next to a table on its own: the texture/shader cache and the autosave of the editor. They
+   * hold nothing of the user, so they don't keep a table folder whose content has been deleted otherwise.
+   */
+  static final Set<String> VPX_GENERATED_FOLDERS = Set.of("cache", "autosave");
+
+  private static final String PUPVIDEOS_FOLDER = "pupvideos";
+
+  /**
+   * What the tables deleted from one folder ask for, collected over all of them: the content of the folder is only
+   * deleted if every table deletes it, media and PUP packs next to the tables are kept if one table keeps them.
+   */
+  private static final class TableFolderDeletion {
+    private final GameEmulator emulator;
+    private boolean deleteContent = true;
+    private boolean keepMedias = false;
+    private boolean keepPupPacks = false;
+
+    private TableFolderDeletion(GameEmulator emulator) {
+      this.emulator = emulator;
+    }
+
+    private void add(@NonNull DeleteDescriptor descriptor) {
+      deleteContent &= descriptor.isDeleteTableFolder();
+      keepMedias |= !descriptor.isDeleteFromFrontend() || descriptor.isKeepAssets();
+      keepPupPacks |= !descriptor.isDeletePupPack();
     }
   }
 

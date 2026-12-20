@@ -71,4 +71,24 @@ public class ScreenEntry {
   public String getPlayFile() {
     return record.get(3);
   }
+
+  /**
+   * The screen this one is positioned on ({@code CustomPos} "source screen, x, y, w, h", column 8), as the PUP plugin of
+   * VPX 10.9 reads it: sources from 99 on (overlay, absolute placement) and the screen itself position nothing.
+   *
+   * @return the source screen number, null if the screen has no position on another screen
+   */
+  @Nullable
+  public Integer getCustomPosSource() {
+    if (record.size() <= 7 || StringUtils.isBlank(record.get(7))) {
+      return null;
+    }
+    try {
+      int source = (int) Math.round(Double.parseDouble(StringUtils.substringBefore(record.get(7), ",").trim()));
+      return source >= 0 && source < 99 && source != getScreenNum() ? source : null;
+    }
+    catch (NumberFormatException e) {
+      return null;
+    }
+  }
 }

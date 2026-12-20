@@ -48,7 +48,8 @@ public class IniServiceTest {
   @Test
   void delete_returnsFalse_whenIniFileDoesNotExist(@TempDir Path tempDir) {
     Game game = mock(Game.class);
-    when(game.getIniFile()).thenReturn(tempDir.resolve("nonexistent.ini").toFile());
+    when(game.getEffectiveIniFile()).thenReturn(tempDir.resolve("nonexistent.ini").toFile());
+    when(game.getGameFile()).thenReturn(tempDir.resolve("nonexistent.vpx").toFile());
     when(gameService.getGame(1)).thenReturn(game);
 
     boolean result = iniService.delete(1);
@@ -64,7 +65,8 @@ public class IniServiceTest {
 
     Game game = mock(Game.class);
     when(game.getId()).thenReturn(1);
-    when(game.getIniFile()).thenReturn(iniPath.toFile());
+    when(game.getEffectiveIniFile()).thenReturn(iniPath.toFile());
+    when(game.getGameFile()).thenReturn(tempDir.resolve("table.vpx").toFile());
     when(gameService.getGame(1)).thenReturn(game);
 
     boolean result = iniService.delete(1);
@@ -75,9 +77,24 @@ public class IniServiceTest {
   }
 
   @Test
+  void delete_keepsTheFolderIni_otherTablesReadItToo(@TempDir Path tempDir) throws IOException {
+    Path folderIni = tempDir.resolve("Tables.ini");
+    Files.createFile(folderIni);
+
+    Game game = mock(Game.class);
+    when(game.getEffectiveIniFile()).thenReturn(folderIni.toFile());
+    when(game.getGameFile()).thenReturn(tempDir.resolve("Twister.vpx").toFile());
+    when(gameService.getGame(1)).thenReturn(game);
+
+    assertFalse(iniService.delete(1));
+    assertTrue(folderIni.toFile().exists());
+    verifyNoInteractions(gameLifecycleService);
+  }
+
+  @Test
   void getIniFile_returnsRepresentationWithNoSections_whenIniFileDoesNotExist(@TempDir Path tempDir) throws Exception {
     Game game = mock(Game.class);
-    when(game.getIniFile()).thenReturn(tempDir.resolve("missing.ini").toFile());
+    when(game.getEffectiveIniFile()).thenReturn(tempDir.resolve("missing.ini").toFile());
     when(gameService.getGame(2)).thenReturn(game);
 
     IniRepresentation result = iniService.getIniFile(2);
@@ -94,7 +111,7 @@ public class IniServiceTest {
     Files.write(iniPath, iniContent.getBytes(StandardCharsets.UTF_8));
 
     Game game = mock(Game.class);
-    when(game.getIniFile()).thenReturn(iniPath.toFile());
+    when(game.getEffectiveIniFile()).thenReturn(iniPath.toFile());
     when(gameService.getGame(3)).thenReturn(game);
 
     IniRepresentation result = iniService.getIniFile(3);
@@ -113,7 +130,7 @@ public class IniServiceTest {
   @Test
   void save_returnsFalse_whenIniFileDoesNotExist(@TempDir Path tempDir) throws Exception {
     Game game = mock(Game.class);
-    when(game.getIniFile()).thenReturn(tempDir.resolve("missing.ini").toFile());
+    when(game.getEffectiveIniFile()).thenReturn(tempDir.resolve("missing.ini").toFile());
     when(gameService.getGame(4)).thenReturn(game);
 
     boolean result = iniService.save(4, new IniRepresentation());

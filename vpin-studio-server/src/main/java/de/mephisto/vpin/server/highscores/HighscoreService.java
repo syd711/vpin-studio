@@ -98,6 +98,10 @@ public class HighscoreService implements InitializingBean {
     }
 
     File userFolder = folderLookupService.getUserFolder(game);
+    // VPX 10.9 still reads the user folder of the installation while the table has none
+    if (!userFolder.exists() && folderLookupService.getLegacyUserFolder(game) != null) {
+      userFolder = folderLookupService.getLegacyUserFolder(game);
+    }
     if (userFolder != null && userFolder.exists()) {
       File[] files = userFolder.listFiles((dir, name) -> name.endsWith(".txt"));
       if (files != null) {

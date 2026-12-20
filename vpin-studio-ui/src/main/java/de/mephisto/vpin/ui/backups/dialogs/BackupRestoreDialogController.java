@@ -5,7 +5,10 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.backups.BackupDescriptorRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint;
 import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
@@ -114,6 +117,12 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   @FXML
   private CheckBox replaceExistingCheckBox;
 
+  @FXML
+  private VBox hintsBox;
+
+  @FXML
+  private VBox hintsList;
+
   private List<BackupDescriptorRepresentation> backupDescriptors;
 
 
@@ -156,6 +165,55 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
 
   }
 
+  /**
+   * Shows what has to be set up by hand when the backups are restored onto the selected emulator (VPX 10.9), see
+   * {@code BackupService#checkRestore}. The check runs off the FX thread.
+   */
+  private void refreshHints() {
+    GameEmulatorRepresentation emulator = emulatorCombo.getValue();
+    List<BackupDescriptorRepresentation> descriptors = this.backupDescriptors;
+    if (emulator == null || descriptors == null || descriptors.isEmpty()) {
+      setHints(null);
+      return;
+    }
+    BackupRestoreCheckDescriptor checkDescriptor = new BackupRestoreCheckDescriptor();
+    checkDescriptor.setEmulatorId(emulator.getId());
+    for (BackupDescriptorRepresentation descriptor : descriptors) {
+      BackupRestoreDescriptor backup = new BackupRestoreDescriptor();
+      backup.setFilename(descriptor.getFilename());
+      backup.setArchiveSourceId(descriptor.getSource().getId());
+      checkDescriptor.getBackups().add(backup);
+    }
+    new Thread(() -> {
+      MoveCopyCheck check = client.getBackupService().checkRestore(checkDescriptor);
+      Platform.runLater(() -> {
+        // the emulator may have been changed in the meantime
+        if (emulatorCombo.getValue() == emulator) {
+          setHints(check);
+        }
+      });
+    }, "Backup Restore Check").start();
+  }
+
+  private void setHints(MoveCopyCheck check) {
+    hintsList.getChildren().clear();
+    if (check != null) {
+      for (MoveCopyHint hint : check.getHints()) {
+        Label label = new Label("• " + Messages.get("tables.table_move_copy.hint." + hint.getCode(), hint.getArgs().toArray()));
+        label.getStyleClass().add("sm-small");
+        label.setWrapText(true);
+        label.setMaxWidth(Double.MAX_VALUE);
+        hintsList.getChildren().add(label);
+      }
+    }
+    boolean visible = !hintsList.getChildren().isEmpty();
+    hintsBox.setVisible(visible);
+    hintsBox.setManaged(visible);
+    if (hintsBox.getScene() != null && hintsBox.getScene().getWindow() != null) {
+      hintsBox.getScene().getWindow().sizeToScene();
+    }
+  }
+
   public void setData(List<BackupDescriptorRepresentation> archiveDescriptors) {
     this.backupDescriptors = archiveDescriptors;
 
@@ -167,6 +225,7 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
     }
 
     emuGrid.setVisible(true);
+    refreshHints();
   }
 
   private void refreshImportsSelection(BackupSettings backupSettings) {
@@ -221,6 +280,7 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
       public void changed(ObservableValue<? extends GameEmulatorRepresentation> observable, GameEmulatorRepresentation oldValue, GameEmulatorRepresentation newValue) {
         if (newValue != null) {
           backupSettings.setEmulatorId(newValue.getId());
+          refreshHints();
           client.getPreferenceService().setJsonPreference(backupSettings);
         }
       }

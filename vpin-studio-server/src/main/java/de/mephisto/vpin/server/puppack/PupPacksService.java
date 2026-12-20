@@ -266,6 +266,18 @@ public class PupPacksService implements InitializingBean {
   }
 
   public void installPupPack(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis, boolean async) throws IOException {
+    installPupPack(uploadDescriptor, analysis, async, null);
+  }
+
+  /**
+   * Installs the PUP pack into the PUPVideos folder of the PinUP system, PinUP Popper and the PinUP Player of older VPX
+   * versions use it there.
+   *
+   * @param tablePupVideosFolder the pupvideos folder next to the table the pack is also copied into (VPX 10.9, see
+   *                             UniversalUploadService#getTablePupVideosFolder), null for none
+   */
+  public void installPupPack(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis, boolean async,
+                             @Nullable File tablePupVideosFolder) throws IOException {
     if (!Features.PUPPACKS_ENABLED) {
       return;
     }
@@ -299,7 +311,7 @@ public class PupPacksService implements InitializingBean {
     }
 
     LOG.info("Starting PUP pack extraction for ROM '{}'", rom);
-    PupPackInstallerJob job = new PupPackInstallerJob(this, tempFile, pupVideosFolder, analysis.getPupPackRootDirectory(), rom, async);
+    PupPackInstallerJob job = new PupPackInstallerJob(this, tempFile, pupVideosFolder, analysis.getPupPackRootDirectory(), rom, async, tablePupVideosFolder);
     if (!async) {
       JobDescriptor jobDescriptor = new JobDescriptor(JobType.PUP_INSTALL);
       job.execute(jobDescriptor);

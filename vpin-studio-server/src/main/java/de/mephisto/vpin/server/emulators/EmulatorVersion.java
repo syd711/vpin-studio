@@ -41,24 +41,82 @@ public class EmulatorVersion {
     }
 
     for (File exe : getCandidates(emulator)) {
-      try {
-        if (exe.isFile()) {
-          String version = FileVersion.fetch(exe);
-          if (!StringUtils.isEmpty(version) && !version.startsWith("0.")) {
-            return version;
-          }
-        }
+      String version = readVersion(exe);
+      if (version != null) {
+        return version;
       }
-      catch (Throwable e) {
-        LOG.warn("Failed to read the version of \"{}\": {}", exe.getAbsolutePath(), e.getMessage());
-      }
+    }
+
+    // renamed executables only: several VPX versions may be installed side by side (e.g. "VPinballX64_10.8.1.exe" and
+    // "VPinballX64_10.9.exe"), the name order says nothing about the one in use, so the newest one wins
+    if (emulator.isVpxEmulator()) {
+      return newestVersion(getRenamedVpxExes(emulator.getInstallationFolder()));
     }
     return null;
   }
 
   /**
+   * @return the highest file version of the given executables, null if none can be read
+   */
+  @Nullable
+  static String newestVersion(@NonNull List<File> exes) {
+    String newest = null;
+    for (File exe : exes) {
+      String version = readVersion(exe);
+      if (version != null && (newest == null || compare(version, newest) > 0)) {
+        newest = version;
+      }
+    }
+    return newest;
+  }
+
+  @Nullable
+  private static String readVersion(@NonNull File exe) {
+    try {
+      if (exe.isFile()) {
+        String version = FileVersion.fetch(exe);
+        if (!StringUtils.isEmpty(version) && !version.startsWith("0.")) {
+          return version;
+        }
+      }
+    }
+    catch (Throwable e) {
+      LOG.warn("Failed to read the version of \"{}\": {}", exe.getAbsolutePath(), e.getMessage());
+    }
+    return null;
+  }
+
+  /**
+   * Compares dotted version strings numerically ("10.9.0.1" &gt; "10.8.1.3788"), missing segments are 0.
+   */
+  static int compare(@NonNull String a, @NonNull String b) {
+    String[] x = a.trim().split("\\.");
+    String[] y = b.trim().split("\\.");
+    for (int i = 0; i < Math.max(x.length, y.length); i++) {
+      int c = Integer.compare(segment(x, i), segment(y, i));
+      if (c != 0) {
+        return c;
+      }
+    }
+    return 0;
+  }
+
+  private static int segment(String[] segments, int index) {
+    if (index >= segments.length) {
+      return 0;
+    }
+    try {
+      return Integer.parseInt(segments[index].replaceAll("\\D.*", ""));
+    }
+    catch (NumberFormatException e) {
+      return 0;
+    }
+  }
+
+  /**
    * The executable configured for the emulator first, it may be a launcher script though.
-   * For VPX, the default executables of the installation folder are checked next.
+   * For VPX, the default executables of the installation folder are checked next, renamed ones are checked by
+   * {@link #resolve(GameEmulator)} afterwards.
    */
   private static List<File> getCandidates(@NonNull GameEmulator emulator) {
     List<File> candidates = new ArrayList<>();
@@ -72,6 +130,23 @@ public class EmulatorVersion {
       }
     }
     return candidates;
+  }
+
+  /**
+   * Executables of VPX with another name than the default ones (e.g. "VPinballX64_10.9.exe" next to an older one), the
+   * 64 bit ones first. Without them, all VPX 10.9 handling would be off when the emulator starts a launcher script.
+   */
+  static List<File> getRenamedVpxExes(@Nullable File installationFolder) {
+    File[] exes = installationFolder != null ? installationFolder.listFiles((dir, name) -> {
+      String lower = name.toLowerCase();
+      return lower.startsWith("vpinballx") && lower.endsWith(".exe") && java.util.Arrays.stream(VPX_EXES).noneMatch(name::equalsIgnoreCase);
+    }) : null;
+    if (exes == null) {
+      return List.of();
+    }
+    return java.util.Arrays.stream(exes)
+        .sorted(java.util.Comparator.comparing((File f) -> !f.getName().contains("64")).thenComparing(File::getName, String.CASE_INSENSITIVE_ORDER))
+        .toList();
   }
 
   /**

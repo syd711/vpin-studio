@@ -122,4 +122,17 @@ public class BackupServiceClient extends VPinStudioClientService {
     return getRestClient().post(API + "backups/restore", descriptor, Boolean.class);
   }
 
+  /**
+   * What has to be set up by hand when the backups are restored onto the emulator (VPX 10.9), null if the check failed.
+   */
+  public MoveCopyCheck checkRestore(BackupRestoreCheckDescriptor descriptor) {
+    try {
+      return getRestClient().post(API + "backups/restore/check", descriptor, MoveCopyCheck.class);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to check the restore: {}", e.getMessage(), e);
+      return null;
+    }
+  }
+
 }

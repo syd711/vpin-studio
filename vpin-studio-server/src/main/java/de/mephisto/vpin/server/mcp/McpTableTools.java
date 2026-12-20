@@ -231,10 +231,10 @@ public class McpTableTools implements McpToolProvider {
 
     Map<String, Object> files = new LinkedHashMap<>();
     files.put("pov", safe(() -> file(game.getPOVFile())));
-    files.put("ini", safe(() -> file(game.getIniFile())));
+    files.put("ini", safe(() -> file(game.getEffectiveIniFile())));
     files.put("vrIni", safe(() -> file(game.getVRIniFile())));
     files.put("res", safe(() -> file(game.getResFile())));
-    files.put("vbs", safe(() -> file(game.getVBSFile())));
+    files.put("vbs", safe(() -> file(game.getEffectiveVBSFile())));
     a.put("tableFiles", files);
 
     Map<String, Object> rom = new LinkedHashMap<>();

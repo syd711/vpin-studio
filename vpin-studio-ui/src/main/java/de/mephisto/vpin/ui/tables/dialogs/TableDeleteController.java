@@ -188,7 +188,8 @@ public class TableDeleteController implements Initializable, DialogController {
       //without frontend, the table is only listed as long as its file exists
       descriptor.setDeleteFromFrontend(descriptor.isDeleteTable());
     }
-    descriptor.setKeepAssets(keepAssetsCheckbox.isSelected());
+    //disabled while the frontend entry is kept (or in Standalone mode), then its saved value must not keep the media
+    descriptor.setKeepAssets(!keepAssetsCheckbox.isDisabled() && keepAssetsCheckbox.isSelected());
     List<Integer> ids = games.stream().map(GameRepresentation::getId).collect(Collectors.toList());
     descriptor.setGameIds(ids);
     descriptor.setSelectionIds(new ArrayList<>(ids));

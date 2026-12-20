@@ -494,6 +494,129 @@ public class GameMediaServiceDeleteTest {
     return wheel;
   }
 
+  // ---- medias folder next to the table (VPX 10.9 with a frontend) ----
+
+  /**
+   * VPX 10.9 on Windows: the emulator uses the shared VPinMAME folder, the table folder has no pinmame folder.
+   */
+  private void givenVpx109WithSharedVPinMame() {
+    emulator.setPerTableFileStructure(false);
+    emulator.setPerTableFileStructureSupported(true);
+    emulator.setMameDirectory(tempDir.resolve("VPinMAME").toFile().getAbsolutePath());
+    doReturn(tempDir.resolve("VPinMAME/roms").toFile()).when(vPinMameService).getRomsFolder();
+    doReturn(tempDir.resolve("VPinMAME/cfg").toFile()).when(vPinMameService).getCfgFolder();
+  }
+
+  @Test
+  void deleteEverything_vpx109_deletesMediasAndTableFolder() throws IOException {
+    givenVpx109WithSharedVPinMame();
+    touch(tableFolder, "medias/(Playfield) Twister.mp4");
+    touch(tableFolder, "medias/(Wheel) Twister.png");
+    touch(tableFolder, "medias/" + MediasFolderService.MANIFEST);
+    touch(tableFolder, "cache/Twister/textures.bin");
+
+    assertThat(service.deleteGame(everything())).isTrue();
+
+    assertThat(tableFolder).doesNotExist();
+    assertThat(gamesFolder).exists();
+  }
+
+  @Test
+  void deleteEverything_keepAssets_keepsMedias() throws IOException {
+    givenVpx109WithSharedVPinMame();
+    File playfield = touch(tableFolder, "medias/(Playfield) Twister.mp4");
+
+    DeleteDescriptor descriptor = everything();
+    descriptor.setKeepAssets(true);
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(playfield).exists();
+    assertThat(new File(tableFolder, "Twister.vpx")).doesNotExist();
+  }
+
+  @Test
+  void deleteEverything_perTableLayout_keepAssets_keepsTableFolderWithMedias() throws IOException {
+    touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    File playfield = touch(tableFolder, "medias/(Playfield) Twister.mp4");
+
+    DeleteDescriptor descriptor = everything();
+    descriptor.setKeepAssets(true);
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(playfield).exists();
+  }
+
+  @Test
+  void deleteEverything_perTableLayout_pupPackNotSelected_keepsTableFolder() throws IOException {
+    touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    File pupPack = touch(tableFolder, "pupvideos/" + ROM + "/screens.pup");
+
+    DeleteDescriptor descriptor = everything();
+    descriptor.setDeletePupPack(false);
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(pupPack).exists();
+  }
+
+  @Test
+  void deleteFromFrontend_tableRemainingInFolder_deletesOnlyItsOwnMedia() throws IOException {
+    givenVpx109WithSharedVPinMame();
+    Game remake = createGame(2, tableFolder, "Twister Remake.vpx");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, remake));
+    File folderMedia = touch(tableFolder, "medias/(Playfield) Twister.mp4");
+    File remakeMedia = touch(tableFolder, "medias/(Playfield) Twister Remake.mp4");
+    File ownMedia = touch(tableFolder, "medias/(Wheel) Twister01.png");
+    // named after the table file "Twister.vpx", which is also the folder name: shared with the remake
+    assertThat(service.deleteGame(everything())).isTrue();
+
+    assertThat(folderMedia).exists();
+    assertThat(ownMedia).exists();
+    assertThat(remakeMedia).exists();
+    assertThat(tableFolder).exists();
+  }
+
+  @Test
+  void deleteFromFrontend_tableRemainingInFolder_deletesMediaNamedAfterTableFile() throws IOException {
+    givenVpx109WithSharedVPinMame();
+    Game remake = createGame(2, tableFolder, "Twister Remake.vpx");
+    when(gameService.getGame(2)).thenReturn(remake);
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, remake));
+    File folderMedia = touch(tableFolder, "medias/(Playfield) Twister.mp4");
+    File remakeMedia = touch(tableFolder, "medias/(Playfield) Twister Remake.mp4");
+    File remakeMedia2 = touch(tableFolder, "medias/(Wheel) Twister Remake01.png");
+
+    DeleteDescriptor descriptor = everything();
+    descriptor.setGameIds(List.of(2));
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(remakeMedia).doesNotExist();
+    assertThat(remakeMedia2).doesNotExist();
+    assertThat(folderMedia).exists();
+  }
+
+  @Test
+  void deleteSelection_vpx109_keepsFolderWithFilesBesideGeneratedFolders() throws IOException {
+    givenVpx109WithSharedVPinMame();
+    touch(tableFolder, "cache/Twister/textures.bin");
+    File notes = touch(tableFolder, "notes.txt");
+
+    service.deleteGame(everything());
+
+    assertThat(notes).exists();
+    assertThat(tableFolder).exists();
+  }
+
+  @Test
+  void containsNoFiles_ignoresOnlyTheGivenTopLevelFolders() throws IOException {
+    touch(tableFolder, "cache/a/b.bin");
+    assertThat(GameMediaService.containsNoFiles(tableFolder, GameMediaService.VPX_GENERATED_FOLDERS)).isFalse(); // Twister.vpx
+    assertThat(new File(tableFolder, "Twister.vpx").delete()).isTrue();
+    assertThat(GameMediaService.containsNoFiles(tableFolder, GameMediaService.VPX_GENERATED_FOLDERS)).isTrue();
+    assertThat(GameMediaService.containsNoFiles(tableFolder)).isFalse();
+    touch(tableFolder, "music/cache/x.mp3");
+    assertThat(GameMediaService.containsNoFiles(tableFolder, GameMediaService.VPX_GENERATED_FOLDERS)).isFalse();
+  }
+
   // ---- legacy layout ----
 
   @Test

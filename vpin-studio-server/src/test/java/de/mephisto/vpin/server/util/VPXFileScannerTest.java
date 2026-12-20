@@ -165,6 +165,55 @@ public class VPXFileScannerTest {
   }
 
   @Test
+  public void testFindRomCandidates() {
+    String script = """
+        Const UseVPMDMD = True
+        Select Case RomSet
+          Case 0: cGameName = "tz_94ch"
+          Case 1: cGameName = "tz_94h"
+        End Select
+        If RomSet = 2 Then cGameName="TZ_92" : DisplayTimer.Enabled = True
+        'cGameName = "tz_l4"
+        Controller.GameName = "tz_94ch"
+        pGameName = "tzpup"
+        B2SGameName = "nope"
+        .GameName = cGameName
+        """;
+    assertEquals(List.of("tz_94ch", "tz_94h", "TZ_92"), VPXFileScanner.findRomCandidates(script));
+    assertTrue(VPXFileScanner.findRomCandidates(null).isEmpty());
+  }
+
+  @Test
+  public void testFindStringLiterals() {
+    String script = """
+        Const HSFile = "AFM_settings.txt" ' "commented.txt"
+        x = "say ""hi""\" : y = ""
+        LoadValue "AFM_settings.txt", "x"
+        """;
+    assertEquals(List.of("AFM_settings.txt", "say \"hi\"", "x"), VPXFileScanner.findStringLiterals(script));
+  }
+
+  @Test
+  public void testContainsCode() {
+    assertTrue(VPXFileScanner.containsCode("Set Controller = CreateObject(\"VPinSPA.Controller\")", "vpinspa.controller"));
+    assertFalse(VPXFileScanner.containsCode("'Set Controller = CreateObject(\"VPinSPA.Controller\")", "VPinSPA.Controller"));
+    assertFalse(VPXFileScanner.containsCode(null, "VPinSPA.Controller"));
+  }
+
+  @Test
+  public void testScriptsKeepsAllIncludes() {
+    String script = """
+        ExecuteGlobal GetTextFile("controller.vbs")
+        ExecuteGlobal GetTextFile("sys80.vbs")
+        ExecuteGlobal GetTextFile("myhelpers.vbs")
+        ExecuteGlobal GetTextFile("Controller.vbs")
+        """;
+    ScanResult result = new ScanResult();
+    VPXFileScanner.scanLines(new File("test.vpx"), new File("does-not-exist"), result, script);
+    assertEquals(List.of("controller.vbs", "sys80.vbs", "myhelpers.vbs"), result.getScripts());
+  }
+
+  @Test
   public void testMusicIgnoresLogOutput() throws IOException {
     String script = """
         debug.print "Setting BG Music:" & TmpStr & ".mp3"

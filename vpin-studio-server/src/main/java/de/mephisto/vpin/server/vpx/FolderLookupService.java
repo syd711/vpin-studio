@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -99,9 +100,12 @@ public class FolderLookupService {
   public File getSerumFolder(@NonNull Game game, String subfolder) {
     if (!isPerTableFileStructure(game)) {
       File serumPath = getPluginFolders(game.getEmulator()).serumPath();
-      return serumPath != null ? new File(serumPath, subfolder) : getLegacyAltColorFolder(game.getEmulator(), subfolder);
+      return serumPath != null ? findColorizationFolder(new File(serumPath, subfolder), new File(serumPath, "pinmame/" + subfolder))
+          : getLegacyAltColorFolder(game.getEmulator(), subfolder);
     }
-    return new File(game.getGameFolder(), "serum/" + subfolder);
+    return findColorizationFolder(new File(game.getGameFolder(), "serum/" + subfolder),
+        new File(game.getGameFolder(), "serum/pinmame/" + subfolder),
+        new File(game.getGameFolder(), PINMAME_FOLDER + "/altcolor/" + subfolder));
   }
 
   /**
@@ -111,9 +115,40 @@ public class FolderLookupService {
   public File getVniFolder(@NonNull Game game, String subfolder) {
     if (!isPerTableFileStructure(game)) {
       File vniPath = getPluginFolders(game.getEmulator()).vniPath();
-      return vniPath != null ? new File(vniPath, subfolder) : getLegacyAltColorFolder(game.getEmulator(), subfolder);
+      return vniPath != null ? findColorizationFolder(new File(vniPath, subfolder), new File(vniPath, "pinmame/" + subfolder))
+          : getLegacyAltColorFolder(game.getEmulator(), subfolder);
     }
-    return new File(game.getGameFolder(), "vni/" + subfolder);
+    return findColorizationFolder(new File(game.getGameFolder(), "vni/" + subfolder),
+        new File(game.getGameFolder(), "vni/pinmame/" + subfolder),
+        new File(game.getGameFolder(), PINMAME_FOLDER + "/altcolor/" + subfolder));
+  }
+
+  /**
+   * The Serum and VNI plugins of VPX 10.9 search a namespace folder first (serum/pinmame/&lt;rom&gt;), then the folder of
+   * the ROM (serum/&lt;rom&gt;), then the legacy pinmame/altcolor/&lt;rom&gt; next to the table (vpinball
+   * {@code serum.cpp GetColorization}, {@code vni.cpp}).
+   *
+   * @param defaultFolder the folder used when none of them exists, e.g. for a new colorization
+   * @param others        the other folders in the order VPX searches them after the namespace folder
+   * @return the first existing folder in the order of VPX, the default folder if none exists
+   */
+  @NonNull
+  static File findColorizationFolder(@NonNull File defaultFolder, @NonNull File... others) {
+    // the namespace folder (first of the others) comes before the default folder
+    List<File> order = new ArrayList<>();
+    if (others.length > 0) {
+      order.add(others[0]);
+    }
+    order.add(defaultFolder);
+    for (int i = 1; i < others.length; i++) {
+      order.add(others[i]);
+    }
+    for (File folder : order) {
+      if (containsFiles(folder)) {
+        return folder;
+      }
+    }
+    return defaultFolder;
   }
 
   /**
@@ -230,6 +265,103 @@ public class FolderLookupService {
     return new File(game.getGameFolder(), "pinmame/cfg/");
   }
 
+  /**
+   * The samples folder of PinMAME (the sample zips of a ROM, e.g. s3250u3.zip of the Gottlieb System 80 tables). In
+   * the per table layout the PinMAME plugin of VPX 10.9 uses the pinmame folder next to the table for all its files,
+   * the shared VPinMAME samples folder is not searched then.
+   */
+  @Nullable
+  public File getSamplesFolder(@NonNull Game game) {
+    if (isPerTableFileStructure(game)) {
+      return new File(game.getGameFolder(), PINMAME_FOLDER + "/samples/");
+    }
+    GameEmulator emulator = game.getEmulator();
+    return emulator != null ? getLegacySamplesFolder(emulator) : null;
+  }
+
+  /**
+   * Finds a PinMAME file of the table by its name, in the pinmame folder next to the table (per table layout) first,
+   * in the shared VPinMAME folder next.
+   *
+   * @param subfolder roms, nvram, cfg or samples
+   * @return the existing file, or null if there is none
+   */
+  @Nullable
+  public File findPinMameFile(@NonNull Game game, @NonNull String subfolder, @NonNull String fileName) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null) {
+      return null;
+    }
+    List<File> folders = new ArrayList<>();
+    if (isPerTableFileStructure(game)) {
+      folders.add(new File(game.getGameFolder(), PINMAME_FOLDER + "/" + subfolder));
+    }
+    File legacyFolder = switch (subfolder) {
+      case "roms" -> getLegacyRomFolder(emulator);
+      case "nvram" -> getLegacyNvRamFolder(emulator);
+      case "cfg" -> getLegacyCfgFolder(emulator);
+      case "samples" -> getLegacySamplesFolder(emulator);
+      default -> null;
+    };
+    if (legacyFolder != null) {
+      folders.add(legacyFolder);
+    }
+    for (File folder : folders) {
+      if (folder.isDirectory()) {
+        File file = findIgnoreCase(folder, fileName);
+        if (file.isFile()) {
+          return file;
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Finds a script the table loads with {@code ExecuteGlobal GetTextFile(..)} the way VPX searches it
+   * (FileLocator::SearchScript): next to the table, for VPX 10.8.1+ also in its user and scripts folder, then in the
+   * installation folder and its user, scripts and tables folder, last in the preference folder of VPX 10.8.1+ and its
+   * user and scripts folder.
+   *
+   * @return the existing file, or null if VPX would not find it
+   */
+  @Nullable
+  public File findScriptFile(@NonNull Game game, @NonNull String script) {
+    String name = script.trim().replace('\\', '/');
+    if (name.isEmpty() || game.getGameFile() == null) {
+      return null;
+    }
+    List<File> folders = new ArrayList<>();
+    File tableFolder = game.getGameFile().getParentFile();
+    folders.add(tableFolder);
+    GameEmulator emulator = game.getEmulator();
+    if (emulator != null && emulator.isPerTableFileStructureSupported()) {
+      folders.add(new File(tableFolder, "user"));
+      folders.add(new File(tableFolder, "scripts"));
+    }
+    File installationFolder = emulator != null ? emulator.getInstallationFolder() : null;
+    if (installationFolder != null) {
+      folders.add(installationFolder);
+      folders.add(getUserFolder(emulator));
+      folders.add(new File(installationFolder, "scripts"));
+      folders.add(new File(installationFolder, "tables"));
+    }
+    // then the preference folder of VPX 10.8.1+, e.g. %APPDATA%/VPinballX/10.9
+    File prefFolder = emulator != null && vpxSettingsService != null ? vpxSettingsService.getPrefFolder(emulator) : null;
+    if (prefFolder != null) {
+      folders.add(prefFolder);
+      folders.add(new File(prefFolder, "user"));
+      folders.add(new File(prefFolder, "scripts"));
+    }
+    for (File folder : folders) {
+      File file = findIgnoreCase(folder, name);
+      if (file.isFile()) {
+        return file;
+      }
+    }
+    return null;
+  }
+
   @Nullable
   public File getGameMusicFolder(@NonNull Game game) {
     File musicRoot = getMusicFolder(game);
@@ -304,14 +436,58 @@ public class FolderLookupService {
     return new File(emulator.getGamesFolder(), "music/");
   }
 
+  /**
+   * The user folder VPX writes the files of the table into (highscore text files via {@code UserDirectory}, VPReg):
+   * <ul>
+   *   <li>the user folder next to the table for the per table layout, and for every table of VPX 10.9 (vpinball
+   *   {@code FileLocator::GetTablePath}, "AppPrefData" layout): it does not depend on the pinmame folder, a table in the
+   *   tables folder itself uses {@code <tables>/user}</li>
+   *   <li>the user folder of the installation otherwise, also for VPX 10.9 in its "AppOnly" layout, see
+   *   {@link VpxSettingsService#isAppOnlyFileLayout(GameEmulator)}</li>
+   * </ul>
+   * VPX 10.9 still reads the user folder of the installation as long as the table has none, see
+   * {@link #getLegacyUserFolder(Game)}.
+   */
   @NonNull
   public File getUserFolder(@NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
-    if (!isPerTableFileStructure(game)) {
-      return new File(emulator.getInstallationFolder(), "User");
+    if (isPerTableFileStructure(game) || isVpx109TableUserFolder(game)) {
+      return new File(game.getGameFolder(), "user/");
     }
+    return new File(emulator.getInstallationFolder(), "User");
+  }
 
-    return new File(game.getGameFolder(), "user/");
+  /**
+   * The user folder of the installation, if VPX 10.9 still reads it for the given table: only as long as the table has
+   * no user folder of its own (vpinball {@code FileLocator::GetTablePath}, read access).
+   *
+   * @return null if the table uses its own user folder only
+   */
+  @Nullable
+  public File getLegacyUserFolder(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !isVpx109TableUserFolder(game) || isPerTableFileStructure(game)) {
+      return null;
+    }
+    File tableUserFolder = getUserFolder(game);
+    // VPX only falls back to the installation folder while the table folder has no user folder (FileLocator::GetTablePath)
+    if (tableUserFolder.isDirectory()) {
+      return null;
+    }
+    File installationUserFolder = getUserFolder(emulator);
+    return installationUserFolder.getAbsoluteFile().equals(tableUserFolder.getAbsoluteFile()) ? null : installationUserFolder;
+  }
+
+  /**
+   * @return true if VPX 10.9 keeps the user files of this table next to it, although it is not in the per table layout
+   */
+  private boolean isVpx109TableUserFolder(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || game.getGameFile() == null || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())
+        || !emulator.isVpxEmulator()) {
+      return false;
+    }
+    return vpxSettingsService == null || !vpxSettingsService.isAppOnlyFileLayout(emulator);
   }
 
   public File getHighscoreTextFile(Game game) {
@@ -322,8 +498,9 @@ public class FolderLookupService {
         return f;
       }
 
-      // tables in the per table layout may still be played by a VPX that writes into the shared user folder
-      if (isPerTableFileStructure(game) && game.getEmulator() != null) {
+      // tables in the per table layout may still be played by a VPX that writes into the shared user folder, VPX 10.9
+      // reads it as long as the table has no user folder (files of 10.8 that were not migrated)
+      if ((isPerTableFileStructure(game) || getLegacyUserFolder(game) != null) && game.getEmulator() != null) {
         f = findHighscoreTextFile(game, getUserFolder(game.getEmulator()));
         if (f != null) {
           return f;
@@ -698,6 +875,26 @@ public class FolderLookupService {
   }
 
   /**
+   * The folder the PinMAME plugin of VPX 10.9 uses for the tables without a pinmame/roms folder next to them (vpinball
+   * {@code PinMAMEPlugin.cpp}): {@code [Plugin.PinMAME] PinMAMEPath}, otherwise the VPinMAME installation. libpinmame
+   * reads the alias file {@code alias.txt} from it, not VPMAlias.txt.
+   *
+   * @return null for other VPX versions or if there is no such folder
+   */
+  @Nullable
+  public File getPinMamePluginFolder(@Nullable GameEmulator emulator) {
+    if (emulator == null || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion()) || !emulator.isVpxEmulator()) {
+      return null;
+    }
+    File pinMamePath = getPluginFolders(emulator).pinMamePath();
+    if (pinMamePath != null) {
+      return pinMamePath;
+    }
+    File mameFolder = getConfiguredMameFolder(emulator);
+    return mameFolder != null && mameFolder.isDirectory() ? mameFolder : null;
+  }
+
+  /**
    * The folders set in the VPinballX.ini of the emulator for its plugins, see {@link VpxPluginFolders}.
    */
   @NonNull
@@ -725,6 +922,39 @@ public class FolderLookupService {
 
   private static boolean isSameFolder(@NonNull File a, @NonNull File b) {
     return a.getAbsoluteFile().equals(b.getAbsoluteFile());
+  }
+
+  /**
+   * The shared cfg folder of VPinMAME, or null if there is none, e.g. for a standalone installation.
+   */
+  @Nullable
+  private File getLegacyCfgFolder(@NonNull GameEmulator emulator) {
+    File pluginFolder = getPluginPinMameFolder(emulator, "cfg");
+    if (pluginFolder != null) {
+      return pluginFolder;
+    }
+    File folder = vPinMameService.getCfgFolder();
+    if (folder == null && !StringUtils.isEmpty(emulator.getMameDirectory())) {
+      folder = new File(emulator.getMameFolder(), "cfg");
+    }
+    return folder;
+  }
+
+  /**
+   * The shared samples folder of VPinMAME, or null if there is none.
+   */
+  @Nullable
+  private File getLegacySamplesFolder(@NonNull GameEmulator emulator) {
+    File pluginFolder = getPluginPinMameFolder(emulator, "samples");
+    if (pluginFolder != null) {
+      return pluginFolder;
+    }
+    File folder = vPinMameService.getSamplesFolder();
+    if (folder == null) {
+      File mameFolder = getConfiguredMameFolder(emulator);
+      folder = mameFolder != null ? new File(mameFolder, "samples") : null;
+    }
+    return folder;
   }
 
   /**

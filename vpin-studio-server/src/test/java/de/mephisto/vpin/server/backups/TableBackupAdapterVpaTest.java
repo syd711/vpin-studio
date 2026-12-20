@@ -174,7 +174,7 @@ public class TableBackupAdapterVpaTest {
   }
 
   private TableBackupAdapterVpa adapter(Game game, BackupSettings settings) {
-    return new TableBackupAdapterVpa(vpaService, sourceAdapter, game, new TableDetails(), settings, Locale.ENGLISH);
+    return new TableBackupAdapterVpa(vpaService, sourceAdapter, game, new TableDetails(), settings, Locale.ENGLISH, manifest -> false);
   }
 
   private void zipsFile(Game game, String content) throws Exception {

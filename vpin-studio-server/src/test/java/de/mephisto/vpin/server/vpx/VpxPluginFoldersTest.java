@@ -73,4 +73,43 @@ public class VpxPluginFoldersTest {
   void emptyIni_isNone() {
     assertThat(VpxPluginFolders.of(Map.of(), "10.9.0", tempDir.toFile()).isEmpty()).isTrue();
   }
+
+  @Test
+  void enableValue_isParsedLikeVpx() {
+    assertThat(VpxPluginFolders.isPluginEnabled(Map.of("plugin.dof", Map.of("enable", "true")), "DOF", "10.9.0")).isTrue();
+    assertThat(VpxPluginFolders.isPluginEnabled(Map.of("plugin.dof", Map.of("enable", " On ")), "DOF", "10.9.0")).isTrue();
+    assertThat(VpxPluginFolders.isPluginEnabled(Map.of("plugin.pup", Map.of("enable", "off")), "PUP", "10.9.0")).isFalse();
+    // invalid values keep the default
+    assertThat(VpxPluginFolders.isPluginEnabled(Map.of("plugin.pup", Map.of("enable", "")), "PUP", "10.9.0")).isTrue();
+    assertThat(VpxPluginFolders.isPluginEnabled(Map.of("plugin.pup", Map.of("enable", "yes")), "PUP", "10.8.1")).isFalse();
+  }
+
+  @Test
+  void findDisabledPlugins_vpx109UsesDefaults() throws Exception {
+    Map<String, String> needed = new java.util.LinkedHashMap<>();
+    needed.put("PinMAME", "Table A");
+    needed.put("B2S", "Table B");
+    needed.put("DOF", "Table C");
+
+    // no ini: the core plugins are on, DOF is off
+    File missing = tempDir.resolve("missing.ini").toFile();
+    assertThat(VpxPluginFolders.findDisabledPlugins(missing, "10.9.0", needed)).containsOnlyKeys("DOF");
+    assertThat(VpxPluginFolders.findDisabledPlugins(null, "10.9.0", needed)).containsOnlyKeys("DOF");
+
+    // an ini without plugin sections, B2S explicitly disabled
+    File ini = tempDir.resolve("VPinballX.ini").toFile();
+    java.nio.file.Files.writeString(ini.toPath(), "[Player]\nBallSize = 50\n[Plugin.B2S]\nEnable = 0\n[Plugin.DOF]\nEnable = true\n");
+    assertThat(VpxPluginFolders.findDisabledPlugins(ini, "10.9.0", needed)).containsOnlyKeys("B2S");
+  }
+
+  @Test
+  void findDisabledPlugins_olderVersionsNeedTheIni() throws Exception {
+    Map<String, String> needed = Map.of("PinMAME", "Table A");
+    assertThat(VpxPluginFolders.findDisabledPlugins(null, "10.8.1.3788", needed)).isNull();
+    assertThat(VpxPluginFolders.findDisabledPlugins(null, "10.8.1.3788", Map.of())).isEmpty();
+
+    File ini = tempDir.resolve("VPinballX.ini").toFile();
+    java.nio.file.Files.writeString(ini.toPath(), "[Player]\nBallSize = 50\n");
+    assertThat(VpxPluginFolders.findDisabledPlugins(ini, "10.8.1.3788", needed)).containsOnlyKeys("PinMAME");
+  }
 }

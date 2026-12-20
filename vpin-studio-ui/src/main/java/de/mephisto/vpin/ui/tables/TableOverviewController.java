@@ -27,6 +27,7 @@ import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.iscored.IScoredSettings;
 import de.mephisto.vpin.restclient.jobs.JobType;
+import de.mephisto.vpin.ui.jobs.JobPoller;
 import de.mephisto.vpin.restclient.pinvol.PinVolPreferences;
 import de.mephisto.vpin.restclient.pinvol.PinVolTableEntry;
 import de.mephisto.vpin.restclient.playlists.PlaylistRepresentation;
@@ -2580,6 +2581,13 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         client.getBackupService().invalidateBackupCache();
       }).start();
       EventManager.getInstance().notifyTableChange(event.getGameId(), null);
+    }
+    else if (jobType.equals(JobType.BACKUP_INSTALL) && !event.isJobCancelled()) {
+      // restored tables are new or replaced ones: reload the list once, after the last restore of a batch
+      JobPoller jobPoller = JobPoller.getInstance();
+      if (jobPoller == null || !jobPoller.hasActiveJobs(JobType.BACKUP_INSTALL)) {
+        Platform.runLater(this::doReload);
+      }
     }
   }
 

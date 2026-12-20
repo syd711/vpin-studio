@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.util.UnpackProgress;
 import de.mephisto.vpin.restclient.util.UnzipChangeListener;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,11 +31,24 @@ public class PupPackInstallerJob implements Job {
 
   private final boolean async;
 
+  /**
+   * The pupvideos folder next to the table the pack is also copied into, see
+   * {@link PupPacksService#installPupPack(de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor, de.mephisto.vpin.restclient.util.UploaderAnalysis, boolean, File)}
+   */
+  @Nullable
+  private final File tablePupVideosFolder;
+
   // Resolved eagerly in the constructor, which always runs on the HTTP request thread.
   // execute() runs later on the async job-worker thread, where RequestContextHolder is empty.
   private final Locale locale;
 
   public PupPackInstallerJob(@NonNull PupPacksService pupPacksService, @NonNull File pupTmpArchive, @NonNull File pupVideosFolder, @NonNull String pupPackFolderInArchive, @NonNull String rom, boolean async) {
+    this(pupPacksService, pupTmpArchive, pupVideosFolder, pupPackFolderInArchive, rom, async, null);
+  }
+
+  public PupPackInstallerJob(@NonNull PupPacksService pupPacksService, @NonNull File pupTmpArchive, @NonNull File pupVideosFolder, @NonNull String pupPackFolderInArchive, @NonNull String rom, boolean async,
+                             @Nullable File tablePupVideosFolder) {
+    this.tablePupVideosFolder = tablePupVideosFolder;
     this.pupPacksService = pupPacksService;
     this.pupTmpArchive = pupTmpArchive;
     this.pupVideosFolder = pupVideosFolder;
@@ -66,6 +80,10 @@ public class PupPackInstallerJob implements Job {
       });
     }
 
+    if (!result.isCancelled() && tablePupVideosFolder != null && result.getError() == null) {
+      copyToTableFolder(pupFolder, new File(tablePupVideosFolder, rom));
+    }
+
     if (!result.isCancelled()) {
       result.setProgress(1);
     }
@@ -75,6 +93,26 @@ public class PupPackInstallerJob implements Job {
     }
 
     pupPacksService.loadPupPack(rom);
+  }
+
+  /**
+   * The PinUP Player plugin of VPX 10.9 reads the pack from the pupvideos folder next to the table, an existing copy is
+   * replaced by the new one.
+   */
+  static void copyToTableFolder(@NonNull File pupFolder, @NonNull File target) {
+    try {
+      if (!pupFolder.isDirectory() || pupFolder.getAbsoluteFile().equals(target.getAbsoluteFile())) {
+        return;
+      }
+      if (target.exists()) {
+        org.apache.commons.io.FileUtils.deleteDirectory(target);
+      }
+      org.apache.commons.io.FileUtils.copyDirectory(pupFolder, target);
+      LOG.info("Copied the PUP pack \"{}\" next to the table: {}", pupFolder.getAbsolutePath(), target.getAbsolutePath());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy the PUP pack \"{}\" to {}: {}", pupFolder.getAbsolutePath(), target.getAbsolutePath(), e.getMessage(), e);
+    }
   }
 
   private Locale resolveLocale() {

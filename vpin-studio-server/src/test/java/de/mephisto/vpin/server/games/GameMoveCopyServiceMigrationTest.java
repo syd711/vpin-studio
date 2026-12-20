@@ -1,0 +1,271 @@
+package de.mephisto.vpin.server.games;
+
+import de.mephisto.vpin.server.vpinmame.VPinMameService;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.when;
+
+/**
+ * What a move/copy to VPX 10.9 has to carry over besides the table files: samples, included scripts and the per ROM
+ * VPinMAME settings.
+ */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+public class GameMoveCopyServiceMigrationTest {
+
+  @Spy
+  private FolderLookupService folderLookupService = new FolderLookupService();
+  @Mock
+  private VPinMameService vPinMameService;
+
+  @InjectMocks
+  private GameMoveCopyService service;
+
+  @TempDir
+  File root;
+
+  private GameEmulator source;
+  private GameEmulator target;
+  private Game original;
+  private Game imported;
+
+  @BeforeEach
+  void setup() throws IOException {
+    source = emulator("VPX 10.8", "10.8.0", false);
+    target = emulator("VPX 10.9", "10.9.0", true);
+
+    original = game(source, new File(source.getGamesFolder(), "Twilight Zone.vpx"));
+    original.setId(1);
+    original.setRom("tz_94h");
+    imported = game(target, new File(target.getGamesFolder(), "Twilight Zone/Twilight Zone.vpx"));
+    imported.setId(2);
+    imported.setRom("tz_94h");
+  }
+
+  private GameEmulator emulator(String name, String version, boolean perTable) {
+    GameEmulator emulator = new GameEmulator();
+    File installation = new File(root, name);
+    emulator.setInstallationDirectory(installation.getAbsolutePath());
+    emulator.setGamesDirectory(new File(installation, "Tables").getAbsolutePath());
+    emulator.setEmulatorVersion(version);
+    emulator.setPerTableFileStructureSupported(perTable);
+    return emulator;
+  }
+
+  private Game game(GameEmulator emulator, File gameFile) throws IOException {
+    write(gameFile, "vpx");
+    Game game = new Game();
+    game.setEmulator(emulator);
+    game.setGameFile(gameFile);
+    game.setGameDisplayName("Twilight Zone");
+    return game;
+  }
+
+  private static File write(File file, String content) throws IOException {
+    file.getParentFile().mkdirs();
+    Files.writeString(file.toPath(), content);
+    return file;
+  }
+
+  @Test
+  void copySamples_romParentAndSystem80Speech() throws IOException {
+    File sharedSamples = new File(root, "VPinMAME/samples");
+    write(new File(sharedSamples, "tz_92.zip"), "parent");
+    write(new File(sharedSamples, "s3250u3.zip"), "speech");
+    write(new File(sharedSamples, "other.zip"), "other");
+    File targetSamples = new File(imported.getGameFolder(), "pinmame/samples");
+    original.setScripts(new String[]{"Sys80.vbs"});
+
+    doReturn(targetSamples).when(folderLookupService).getSamplesFolder(imported);
+    doAnswer(invocation -> {
+      File file = new File(sharedSamples, invocation.getArgument(2, String.class));
+      return file.isFile() ? file : null;
+    }).when(folderLookupService).findPinMameFile(any(Game.class), any(String.class), any(String.class));
+    when(vPinMameService.getCloneParents()).thenReturn(Map.of("tz_94h", "tz_92"));
+
+    service.copySamples(original, imported, List.of());
+
+    assertThat(new File(targetSamples, "tz_92.zip")).hasContent("parent");
+    assertThat(new File(targetSamples, "s3250u3.zip")).hasContent("speech");
+    assertThat(new File(targetSamples, "other.zip")).doesNotExist();
+  }
+
+  @Test
+  void copyIncludedScripts_onlyScriptsMissingAtTheTarget() throws IOException {
+    // own helper script of the 10.8 installation, a core script both installations have, one next to the table
+    write(new File(source.getInstallationFolder(), "scripts/myhelpers.vbs"), "helpers");
+    write(new File(source.getInstallationFolder(), "scripts/core.vbs"), "core 10.8");
+    write(new File(target.getInstallationFolder(), "scripts/core.vbs"), "core 10.9");
+    write(new File(source.getGamesFolder(), "TZ_options.vbs"), "options");
+    original.setScripts(new String[]{"core.vbs", "myhelpers.vbs", "TZ_options.vbs", "missing.vbs"});
+
+    service.copyIncludedScripts(original, imported, target);
+
+    File tableScripts = new File(imported.getGameFolder(), "scripts");
+    assertThat(new File(tableScripts, "myhelpers.vbs")).hasContent("helpers");
+    assertThat(new File(tableScripts, "TZ_options.vbs")).hasContent("options");
+    assertThat(new File(tableScripts, "core.vbs")).doesNotExist();
+    assertThat(new File(tableScripts, "missing.vbs")).doesNotExist();
+    assertThat(new File(target.getInstallationFolder(), "scripts/core.vbs")).hasContent("core 10.9");
+  }
+
+  @Test
+  void copyIncludedScripts_neverOutsideOfTheTableFolder() throws IOException {
+    write(new File(source.getInstallationFolder(), "scripts/core.vbs"), "core 10.8");
+    original.setScripts(new String[]{"..\\scripts\\core.vbs"});
+
+    service.copyIncludedScripts(original, imported, target);
+
+    assertThat(new File(target.getInstallationFolder(), "scripts/core.vbs")).doesNotExist();
+    assertThat(new File(imported.getGameFolder(), "core.vbs")).doesNotExist();
+  }
+
+  @Test
+  void copyIncludedScripts_nextToTheTableForOlderVersions() throws IOException {
+    GameEmulator older = emulator("VPX 10.7", "10.7.0", false);
+    Game olderGame = game(older, new File(older.getGamesFolder(), "Twilight Zone.vpx"));
+    write(new File(source.getInstallationFolder(), "scripts/myhelpers.vbs"), "helpers");
+    original.setScripts(new String[]{"myhelpers.vbs"});
+
+    service.copyIncludedScripts(original, olderGame, older);
+
+    assertThat(new File(older.getGamesFolder(), "myhelpers.vbs")).hasContent("helpers");
+  }
+
+  @Test
+  void migratePinMameSettings_cheatIntoTheTableIni() throws IOException {
+    File ini = write(new File(imported.getGameFolder(), "Twilight Zone.ini"), "[TableOverride]\nBallTrail = 0\n");
+    when(vPinMameService.isCheat(null, "tz_94h", null)).thenReturn(true);
+
+    service.migratePinMameSettings(original, target, ini);
+
+    assertThat(Files.readString(ini.toPath())).contains("BallTrail = 0", "[Plugin.PinMAME]", "Cheat = 1");
+  }
+
+  @Test
+  void migratePinMameSettings_nothingWithoutCheatOrFromVpx109() throws IOException {
+    File ini = new File(imported.getGameFolder(), "Twilight Zone.ini");
+
+    service.migratePinMameSettings(original, target, ini);
+    assertThat(ini).doesNotExist();
+
+    when(vPinMameService.isCheat(null, "tz_94h", null)).thenReturn(true);
+    original.setEmulator(emulator("Other 10.9", "10.9.1", true));
+    service.migratePinMameSettings(original, target, ini);
+    assertThat(ini).doesNotExist();
+  }
+
+  @Test
+  void copyTableNamedFiles_ruleSheetsRenamedForTheTarget() throws IOException {
+    File tables = source.getGamesFolder();
+    write(new File(tables, "Twilight Zone.PDF"), "rules");
+    write(new File(tables, "Twilight Zone.txt"), "notes");
+    write(new File(tables, "Twilight Zone.exe"), "exe");
+    write(new File(tables, "Twilight Zone 2.pdf"), "other table");
+    File targetFolder = imported.getGameFolder();
+
+    assertThat(GameMoveCopyService.copyTableNamedFiles(original.getGameFile(), targetFolder, "TZ.vpx")).isEqualTo(2);
+
+    assertThat(new File(targetFolder, "TZ.PDF")).hasContent("rules");
+    assertThat(new File(targetFolder, "TZ.txt")).hasContent("notes");
+    assertThat(targetFolder.list()).doesNotContain("TZ.exe", "Twilight Zone 2.pdf");
+  }
+
+  @Test
+  void copyTableNamedFolders_onlyFoldersOfTheTable() throws IOException {
+    File tables = source.getGamesFolder();
+    write(new File(tables, "Twilight Zone.UltraDMD/intro.gif"), "dmd");
+    write(new File(tables, "twilight zone_assets/sub/a.png"), "asset");
+    write(new File(tables, "Twilight Zone 2/b.png"), "other");
+    write(new File(tables, "Twilight Zone_old/Twilight Zone_old.vpx"), "table");
+    write(new File(tables, "music/c.mp3"), "music");
+    File targetFolder = imported.getGameFolder();
+
+    assertThat(GameMoveCopyService.copyTableNamedFolders(original.getGameFile(), targetFolder)).isEqualTo(2);
+
+    assertThat(new File(targetFolder, "Twilight Zone.UltraDMD/intro.gif")).hasContent("dmd");
+    assertThat(new File(targetFolder, "twilight zone_assets/sub/a.png")).hasContent("asset");
+    assertThat(new File(targetFolder, "Twilight Zone 2")).doesNotExist();
+    assertThat(new File(targetFolder, "Twilight Zone_old")).doesNotExist();
+    assertThat(new File(targetFolder, "music")).doesNotExist();
+  }
+
+  @Test
+  void copySharedPinMameFiles_tableFileUploadedOnItsOwn() throws IOException {
+    File shared = new File(root, "VPinMAME");
+    write(new File(shared, "nvram/tz_94h.nv"), "nvram");
+    write(new File(shared, "cfg/tz_94h.cfg"), "cfg");
+    write(new File(shared, "cfg/default.cfg"), "default");
+    write(new File(shared, "samples/tz_94h.zip"), "samples");
+    File table = imported.getGameFolder();
+    write(new File(table, "pinmame/nvram/other.nv"), "x");
+    imported.setRomAlias("tz_alias");
+    target.setType(de.mephisto.vpin.restclient.frontend.EmulatorType.VisualPinball);
+
+    doReturn(true).when(folderLookupService).isPerTableFileStructure(imported);
+    doReturn(new File(table, "pinmame/nvram")).when(folderLookupService).getNvRamFolder(imported);
+    doReturn(new File(table, "pinmame/cfg")).when(folderLookupService).getCfgFolder(imported);
+    doReturn(new File(table, "pinmame/samples")).when(folderLookupService).getSamplesFolder(imported);
+    doReturn(new File(table, "pinmame/roms")).when(folderLookupService).getRomFolder(imported);
+    doAnswer(invocation -> {
+      File file = new File(new File(shared, invocation.getArgument(1, String.class)), invocation.getArgument(2, String.class));
+      return file.isFile() ? file : null;
+    }).when(folderLookupService).findPinMameFile(any(Game.class), any(String.class), any(String.class));
+    when(vPinMameService.getCloneParents()).thenReturn(Map.of());
+
+    service.copySharedPinMameFiles(imported);
+
+    assertThat(new File(table, "pinmame/nvram/tz_94h.nv")).hasContent("nvram");
+    assertThat(new File(table, "pinmame/cfg/tz_94h.cfg")).hasContent("cfg");
+    assertThat(new File(table, "pinmame/cfg/default.cfg")).hasContent("default");
+    assertThat(new File(table, "pinmame/samples/tz_94h.zip")).hasContent("samples");
+    assertThat(de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService.getTableAliasMapping(table)).containsEntry("tz_alias", "tz_94h");
+  }
+
+  @Test
+  void copyUserFiles_filesTheScriptNames() throws IOException {
+    File sourceUser = new File(source.getInstallationFolder(), "User");
+    write(new File(sourceUser, "TZ_settings.txt"), "settings");
+    write(new File(sourceUser, "VPReg.stg"), "registry");
+    write(new File(sourceUser, "other.txt"), "other");
+    File targetUser = new File(imported.getGameFolder(), "user");
+    doReturn(sourceUser).when(folderLookupService).getUserFolder(original);
+    doReturn(targetUser).when(folderLookupService).getUserFolder(imported);
+
+    service.copyUserFiles(original, imported, "Const F = \"User\\TZ_settings.txt\"\nx = \"VPReg.stg\"");
+
+    assertThat(new File(targetUser, "TZ_settings.txt")).hasContent("settings");
+    assertThat(new File(targetUser, "VPReg.stg")).doesNotExist();
+    assertThat(new File(targetUser, "other.txt")).doesNotExist();
+  }
+
+  @Test
+  void getLongestPath_relativeToTheTargetFolder() throws IOException {
+    File pack = new File(root, "PUPVideos/tz");
+    write(new File(pack, "Backglass/intro.mp4"), "v");
+    write(new File(pack, "a.pup"), "p");
+
+    String target = "C:\\Tables\\TZ\\pupvideos\\tz";
+    assertThat(GameMoveCopyService.getLongestPath(pack, target)).isEqualTo(target.length() + 1 + "Backglass/intro.mp4".length());
+  }
+}

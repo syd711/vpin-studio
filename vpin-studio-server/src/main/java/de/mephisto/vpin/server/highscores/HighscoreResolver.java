@@ -80,7 +80,13 @@ public class HighscoreResolver implements InitializingBean {
       if (!name.endsWith(".txt")) {
         name = name + ".txt";
       }
-      return new File(folderLookupService.getUserFolder(game), name);
+      File file = new File(folderLookupService.getUserFolder(game), name);
+      // VPX 10.9 still reads the user folder of the installation while the table has none
+      File legacyUserFolder = folderLookupService.getLegacyUserFolder(game);
+      if (!file.exists() && legacyUserFolder != null && new File(legacyUserFolder, name).exists()) {
+        return new File(legacyUserFolder, name);
+      }
+      return file;
     }
     return null;
   }
