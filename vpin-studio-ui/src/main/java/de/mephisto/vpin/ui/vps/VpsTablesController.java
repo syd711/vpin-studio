@@ -256,7 +256,11 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
     }, this, true);
 
     BaseLoadingColumn.configureLoadingColumn(statusColumn, "Loading...", (value, model) -> {
-      return model.isInstalled() ? new VpsTableColumn(value.getId(), model.getVersionId(), false, false, model.getUpdates(), null) : null;
+      if (!model.isInstalled()) {
+        return null;
+      }
+      VpsSettings vpsSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPS_SETTINGS, VpsSettings.class);
+      return new VpsTableColumn(value.getId(), model.getVersionId(), false, model.isIgnoreUpdates(), model.getUpdates(), vpsSettings);
     });
 
     BaseLoadingColumn.configureLoadingColumn(commentColumn, "Loading...", (value, model) -> {
@@ -352,15 +356,7 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
     ((VpsTablesFilterController) filterController).bindEmulatorCombo(emulatorCombo);
 
     VpsSettings vpsSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPS_SETTINGS, VpsSettings.class);
-    directB2SColumn.setVisible(vpsSettings.isVpsBackglass());
-    pupPackColumn.setVisible(vpsSettings.isVpsPUPPack());
-    romColumn.setVisible(vpsSettings.isVpsRom());
-    topperColumn.setVisible(vpsSettings.isVpsToppper());
-    povColumn.setVisible(vpsSettings.isVpsPOV());
-    soundColumn.setVisible(vpsSettings.isVpsSound());
-    altSoundColumn.setVisible(vpsSettings.isVpsAltSound());
-    altColorColumn.setVisible(vpsSettings.isVpsAltColor());
-    tutorialColumn.setVisible(vpsSettings.isVpsTutorial());
+    applyColumnVisibility(vpsSettings);
 
     EventManager.getInstance().addListener(this);
   }
@@ -406,17 +402,23 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
     if (PreferenceType.vpsSettings.equals(preferenceType)) {
       Platform.runLater(() -> {
         VpsSettings vpsSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VPS_SETTINGS, VpsSettings.class);
-        directB2SColumn.setVisible(vpsSettings.isVpsColumnBackglass());
-        pupPackColumn.setVisible(vpsSettings.isVpsColumnPUPPack());
-        romColumn.setVisible(vpsSettings.isVpsColumnRom());
-        topperColumn.setVisible(vpsSettings.isVpsColumnToppper());
-        povColumn.setVisible(vpsSettings.isVpsColumnPOV());
-        soundColumn.setVisible(vpsSettings.isVpsColumnSound());
-        altSoundColumn.setVisible(vpsSettings.isVpsColumnAltSound());
-        altColorColumn.setVisible(vpsSettings.isVpsColumnAltColor());
-        tutorialColumn.setVisible(vpsSettings.isVpsColumnTutorial());
+        applyColumnVisibility(vpsSettings);
+        // the status column filters the update indicators by the asset types enabled in the settings
+        tableView.refresh();
       });
     }
+  }
+
+  private void applyColumnVisibility(VpsSettings vpsSettings) {
+    directB2SColumn.setVisible(vpsSettings.isVpsColumnBackglass());
+    pupPackColumn.setVisible(vpsSettings.isVpsColumnPUPPack());
+    romColumn.setVisible(vpsSettings.isVpsColumnRom());
+    topperColumn.setVisible(vpsSettings.isVpsColumnToppper());
+    povColumn.setVisible(vpsSettings.isVpsColumnPOV());
+    soundColumn.setVisible(vpsSettings.isVpsColumnSound());
+    altSoundColumn.setVisible(vpsSettings.isVpsColumnAltSound());
+    altColorColumn.setVisible(vpsSettings.isVpsColumnAltColor());
+    tutorialColumn.setVisible(vpsSettings.isVpsColumnTutorial());
   }
 
   static class VpsTableFormat {
@@ -456,6 +458,8 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
 
     private VPSChanges updates = null;
 
+    private boolean ignoreUpdates = false;
+
     public VpsTableModel(VpsTable table) {
       super(table);
     }
@@ -484,6 +488,10 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
       return updates;
     }
 
+    public boolean isIgnoreUpdates() {
+      return ignoreUpdates;
+    }
+
     @Override
     public String getName() {
       return bean.getDisplayName();
@@ -495,6 +503,7 @@ public class VpsTablesController extends BaseTableController<VpsTable, VpsTableM
       installed = (gameByVpsTable != null);
       versionId = (gameByVpsTable != null) ? gameByVpsTable.getExtTableVersionId() : null;
       updates = (gameByVpsTable != null) ? gameByVpsTable.getVpsUpdates() : null;
+      ignoreUpdates = gameByVpsTable != null && gameByVpsTable.isIgnoreUpdates();
     }
   }
 

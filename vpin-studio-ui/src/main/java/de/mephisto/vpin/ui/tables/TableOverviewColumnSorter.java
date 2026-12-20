@@ -4,6 +4,8 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.pinvol.PinVolPreferences;
 import de.mephisto.vpin.restclient.validation.ValidationSettings;
+import de.mephisto.vpin.restclient.vps.VpsChangeFilter;
+import de.mephisto.vpin.restclient.vps.VpsSettings;
 import de.mephisto.vpin.ui.tables.panels.BaseColumnSorter;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -76,7 +78,10 @@ public class TableOverviewColumnSorter implements BaseColumnSorter<GameRepresent
         comp = Comparator.comparing(o -> o.getGame().getDirectB2SPath() != null);
       }
       else if (column.equals(tableOverviewController.columnVPS)) {
-        comp = Comparator.comparing(o -> !o.getGame().getVpsUpdates().isEmpty());
+        // only the changes shown by the VPS column count, the hidden asset types (VPS preferences) do not
+        VpsSettings vpsSettings = tableOverviewController.getVpsSettings();
+        comp = Comparator.comparing(o -> o.getGame().getVpsUpdates().getChanges().stream()
+            .anyMatch(change -> !VpsChangeFilter.isFiltered(vpsSettings, change)));
       }
       else if (column.equals(tableOverviewController.columnPUPPack)) {
         comp = Comparator.comparing(o -> String.valueOf(o.getGame().getPupPackName()));

@@ -2604,6 +2604,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     return this.serverSettings;
   }
 
+  public VpsSettings getVpsSettings() {
+    return this.vpsSettings;
+  }
+
   public UISettings getUISettings() {
     return this.uiSettings;
   }

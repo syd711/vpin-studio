@@ -3,10 +3,21 @@
 - **Animated Wheels and Logos**: WebM videos downloaded for the wheel or logo screen are converted into animated PNGs
   (`.apng`), as the frontends only support images there. The transparency is kept, larger videos are scaled down to
   512 pixels and 30 frames per second.
+- **Table Importer**: Tables without a table information file (`.info`) or without a known VPS id in it are matched
+  with VPS automatically, like the **Auto-Match** action. Tables with one keep using its values and VPS id.
+- **Table Upload**: The VPS id of the `.info` file of an archive in the VPX 10.8.1/10.9 file layout is no longer
+  replaced by the auto-match of the file name. The table is linked with it, the auto-match only adds the table version
+  and the table data is filled from this VPS table.
+- **Bulk Importer**: Media in table folders of VPX 10.8.1/10.9 (e.g. `Twister (Sega 1996)/medias/bg.png`) is matched by
+  the `.info` file of the folder: its VPS id is an exact match, otherwise its title is compared like a file name.
 - **Fixes**:
   - **Server Update**: The update failed with "Server update failed, restart the server and client and try again." when
     the archive of an earlier update attempt was still in the installation folder.
   - **VPS Updates**: Every VPS database update reported all tutorials of the tables as "Tutorial Added" again.
+  - **VPS Updates**: The VPS tables view showed the update indicator for asset types that are switched off in the VPS
+    preferences (e.g. tutorials) and for tables with "Ignore VPS Updates". It also showed the asset columns of these
+    preferences instead of the "Visible Table Columns" selection. Sorting the VPS column of the table overview only counts
+    the updates that are shown.
 
 --- 
 
