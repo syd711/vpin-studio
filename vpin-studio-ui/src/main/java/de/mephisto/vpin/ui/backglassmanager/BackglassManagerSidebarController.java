@@ -122,6 +122,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private Button validationUploadDmdBtn;
   @FXML
   private Button validationServerBtn;
+  @FXML
+  private Button validationPlaceDmdBtn;
 
   @FXML
   private Label nameLabel;
@@ -384,6 +386,46 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     }
   }
 
+  /**
+   * VPX 10.9: places the DMD on the DMD image for the B2S plugin, for this backglass or for all backglasses of the
+   * emulator that need one
+   */
+  @FXML
+  void onPlaceScoreViewDmd() {
+    String selectedVersion = getSelectedVersion();
+    if (directb2s == null || selectedVersion == null) {
+      return;
+    }
+    Optional<ButtonType> result = WidgetFactory.showConfirmationWithOption(Studio.stage, Messages.get("backglass.place_dmd.title"),
+        Messages.get("backglass.place_dmd.help1"), Messages.get("backglass.place_dmd.help2"),
+        Messages.get("backglass.place_dmd.this_backglass"), Messages.get("backglass.place_dmd.all_backglasses"));
+    if (result.isEmpty() || !(result.get().equals(ButtonType.OK) || result.get().equals(ButtonType.APPLY))) {
+      return;
+    }
+    int emulatorId = getEmulatorId();
+    GameRepresentation targetGame = game;
+    if (result.get().equals(ButtonType.OK)) {
+      JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().placeScoreViewDmd(emulatorId, selectedVersion))
+          .thenAcceptLater(placed -> {
+            if (placed) {
+              BackglassManagerControllerUtils.notifyChange(emulatorId, selectedVersion, targetGame);
+            }
+            else {
+              WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("backglass.place_dmd.failed"));
+            }
+          })
+          .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+    }
+    else {
+      JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().placeScoreViewDmds(emulatorId))
+          .thenAcceptLater(count -> {
+            WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.place_dmd.title"), Messages.get("backglass.place_dmd.done", String.valueOf(count)));
+            getBackglassManagerController().doReload();
+          })
+          .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+    }
+  }
+
   @FXML
   void onDMDDownload() {
     if (tableData != null && tableData.isDmdImageAvailable()) {
@@ -616,6 +658,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     validationError.managedProperty().bindBidirectional(validationError.visibleProperty());
     validationUploadDmdBtn.managedProperty().bindBidirectional(validationUploadDmdBtn.visibleProperty());
     validationServerBtn.managedProperty().bindBidirectional(validationServerBtn.visibleProperty());
+    validationPlaceDmdBtn.managedProperty().bindBidirectional(validationPlaceDmdBtn.visibleProperty());
     openBtn.managedProperty().bindBidirectional(openBtn.visibleProperty());
     activateCheckbox.managedProperty().bindBidirectional(activateCheckbox.visibleProperty());
     openBtn.setVisible(client.getSystemService().isLocal());
@@ -1264,6 +1307,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       validationUploadDmdBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_FULLDMD
           || validationCode == BackglassValidationCode.CODE_WRONG_FULLDMD_RATIO);
       validationServerBtn.setVisible(validationCode == BackglassValidationCode.CODE_B2SPRO_UNSUPPORTED);
+      validationPlaceDmdBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_SCOREVIEW_DMD);
       validationError.setVisible(true);
     }
     else {

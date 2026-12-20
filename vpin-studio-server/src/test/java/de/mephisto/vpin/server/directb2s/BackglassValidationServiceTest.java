@@ -254,4 +254,46 @@ public class BackglassValidationServiceTest {
 
     assertThat(result).noneMatch(v -> v.getCode() == BackglassValidationCode.CODE_NO_GAME);
   }
+
+  // ---- CODE_NO_SCOREVIEW_DMD ----
+
+  @Test
+  void validate_reportsNoScoreViewDmd_whenB2SPluginShowsDmdImageWithoutDmd() {
+    when(emulatorService.getGameEmulator(1)).thenReturn(vpxEmulator);
+    DirectB2SDetail d = detail(1, "game.directb2s");
+    d.setDmdImageAvailable(true);
+    d.setFullDmd(true);
+    d.setB2sScoreView(true);
+
+    List<ValidationState> result = backglassValidationService.validate(d, null, null, new DirectB2ServerSettings(), false);
+
+    assertThat(result).anyMatch(v -> v.getCode() == CODE_NO_SCOREVIEW_DMD);
+  }
+
+  @Test
+  void validate_noNoScoreViewDmd_whenPlacedOrNotNeeded() {
+    DirectB2SDetail d = detail(1, "game.directb2s");
+    d.setDmdImageAvailable(true);
+    d.setB2sScoreView(true);
+    d.setDmdDisplays(1);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();
+
+    d.setDmdDisplays(0);
+    d.setB2sScoreView(false);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();
+
+    d.setB2sScoreView(true);
+    d.setDmdImageAvailable(false);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();
+
+    // EM and alphanumeric games: the DMD image is a score panel or artwork
+    d.setDmdImageAvailable(true);
+    d.setNbScores(4);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();
+
+    DirectB2SDetail pro = detail(1, "game.B2SPro");
+    pro.setDmdImageAvailable(true);
+    pro.setB2sScoreView(true);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(pro)).isFalse();
+  }
 }

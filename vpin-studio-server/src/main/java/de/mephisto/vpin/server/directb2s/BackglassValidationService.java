@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.directb2s;
 
 import de.mephisto.vpin.restclient.PreferenceNames;
+import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SDetail;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
@@ -91,6 +92,15 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
       }
     }
 
+    if (isValidationEnabled(directb2s, CODE_NO_SCOREVIEW_DMD)) {
+      if (isScoreViewDmdMissing(directb2s)) {
+        result.add(ValidationStateFactory.create(CODE_NO_SCOREVIEW_DMD));
+        if (findFirst) {
+          return result;
+        }
+      }
+    }
+
     if (isValidationEnabled(directb2s, CODE_NO_FULLDMD)) {
       if (!directb2s.isDmdImageAvailable()) {
         result.add(ValidationStateFactory.create(CODE_NO_FULLDMD));
@@ -113,6 +123,17 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
   }
 
   //---------------------------------------
+
+  /**
+   * @return true if the B2S plugin of VPX 10.9 shows the DMD image of the backglass on the score view, but no DMD has
+   * been placed on it, so the score view shows the image only. .B2SPro files are shown by the B2S Pro plugin, which
+   * keeps its DMD positions in another file. Backglasses with score displays are for games without DMD (EM and
+   * alphanumeric games), their DMD image is a score panel or artwork.
+   */
+  public static boolean isScoreViewDmdMissing(@NonNull DirectB2SDetail directb2s) {
+    return directb2s.isB2sScoreView() && directb2s.isDmdImageAvailable() && directb2s.getDmdDisplays() == 0
+        && directb2s.getNbScores() == 0 && !BackglassFileType.isB2SPro(directb2s.getFilename());
+  }
 
   private boolean isValidationEnabled(@NonNull DirectB2SDetail directb2s, int code) {
     if (frontend.getIgnoredValidations().contains(code)) {

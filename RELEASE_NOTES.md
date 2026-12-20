@@ -1,3 +1,12 @@
+## Release Notes 6.1.2
+
+- **VPX 10.9 Backglass DMD**: New backglass validation for VPX 10.9: the B2S plugin shows the DMD image of a backglass on
+  the ScoreView, but the DMD only if one has been placed on it. **Place DMD** finds the DMD area on the image, like
+  "Detect position" of the B2S plugin, and saves it in the backglass, for this backglass or all backglasses of the
+  emulator. Backglasses of EM and alphanumeric games (with score displays) are skipped.
+
+---
+
 ## Release Notes 6.1.1
 
 ### VPX 10.9 Table Folders

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.directb2s;
 
+import java.awt.Rectangle;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -85,6 +86,64 @@ public class DirectB2SDataUpdater extends DefaultHandler {
     };
 
     // Now update the backglass
+    updateBackglass(directB2SFile, filter, backupOrigin);
+  }
+
+  //------------------------------------
+
+  /**
+   * The root element of a backglass file
+   */
+  private static final String ROOT = "DirectB2SData";
+
+  /**
+   * Adds a DMD on the score view to the backglass, as the B2S plugin of VPX 10.9 does when the DMD is added in its
+   * in-game editor: a {@code <DMD>} child of the {@code <Displays>} element of the root (created if missing, other
+   * B2S tools ignore it), see vpinball {@code plugins/b2s/B2SServer.cpp WriteDisplays}. Existing DMD displays are kept.
+   *
+   * @param area the DMD area on the DMD image, in image pixels from the top left
+   */
+  public void addScoreViewDmdDisplay(File directB2SFile, Rectangle area, boolean backupOrigin) throws Exception {
+    XMLFilterImpl filter = new XMLFilterImpl() {
+      private int depth = 0;
+      private boolean displaysFound = false;
+
+      @Override
+      public void startElement(String uri, String localName, String qName, Attributes atts) throws SAXException {
+        depth++;
+        if (depth == 2 && "Displays".equals(qName)) {
+          displaysFound = true;
+        }
+        super.startElement(uri, localName, qName, atts);
+      }
+
+      @Override
+      public void endElement(String namespaceURI, String localName, String qName) throws SAXException {
+        depth--;
+        if (depth == 1 && "Displays".equals(qName)) {
+          writeDmd();
+        }
+        else if (depth == 0 && ROOT.equals(qName) && !displaysFound) {
+          super.startElement("", "Displays", "Displays", new AttributesImpl());
+          writeDmd();
+          super.endElement("", "Displays", "Displays");
+        }
+        super.endElement(namespaceURI, localName, qName);
+      }
+
+      private void writeDmd() throws SAXException {
+        AttributesImpl atts = new AttributesImpl();
+        setAttribute(atts, "Target", "ScoreView");
+        setAttribute(atts, "X", String.valueOf(area.x));
+        setAttribute(atts, "Y", String.valueOf(area.y));
+        setAttribute(atts, "W", String.valueOf(area.width));
+        setAttribute(atts, "H", String.valueOf(area.height));
+        // the default of a DMD added in the plugin editor
+        setAttribute(atts, "GlassRoughness", "0.1");
+        super.startElement("", "DMD", "DMD", atts);
+        super.endElement("", "DMD", "DMD");
+      }
+    };
     updateBackglass(directB2SFile, filter, backupOrigin);
   }
 

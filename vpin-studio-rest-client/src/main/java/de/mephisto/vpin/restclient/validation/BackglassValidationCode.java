@@ -7,4 +7,6 @@ public interface BackglassValidationCode {
 
   int CODE_NO_FULLDMD = 1010;
   int CODE_WRONG_FULLDMD_RATIO = 1011;
+  /** VPX 10.9: the B2S plugin shows the DMD image on the score view, but no DMD has been placed on it */
+  int CODE_NO_SCOREVIEW_DMD = 1012;
 }

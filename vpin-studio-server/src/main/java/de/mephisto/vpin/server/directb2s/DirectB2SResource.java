@@ -430,6 +430,41 @@ public class DirectB2SResource {
     return updateDmdImage(emulatorId, fileName, null, null);
   }
 
+  /**
+   * VPX 10.9: places the DMD on the DMD image of the backglass for the B2S plugin
+   */
+  @PostMapping("/placeScoreViewDmd")
+  public Boolean placeScoreViewDmd(@JsonArg("emulatorId") int emulatorId, @JsonArg("fileName") String fileName) {
+    boolean success = backglassService.placeScoreViewDmd(emulatorId, fileName) != null;
+    if (success) {
+      notifyScoreViewDmdPlaced(emulatorId, fileName);
+    }
+    return success;
+  }
+
+  /**
+   * VPX 10.9: places the DMD on all backglasses of the emulator that need one
+   *
+   * @return the number of changed backglasses
+   */
+  @PostMapping("/placeScoreViewDmds")
+  public Integer placeScoreViewDmds(@JsonArg("emulatorId") int emulatorId) {
+    List<String> changed = backglassService.placeScoreViewDmds(emulatorId);
+    for (String fileName : changed) {
+      notifyScoreViewDmdPlaced(emulatorId, fileName);
+    }
+    return changed.size();
+  }
+
+  private void notifyScoreViewDmdPlaced(int emulatorId, String fileName) {
+    if (FileUtils.isMainFilename(fileName)) {
+      Game game = gameService.getGameByDirectB2S(emulatorId, fileName);
+      if (game != null) {
+        notifyBackglassChanged(game.getId(), fileName);
+      }
+    }
+  }
+
   private boolean updateDmdImage(int emulatorId, String fileName, String originalFileName, String base64) {
     boolean success = backglassService.setDmdImage(emulatorId, fileName, originalFileName, base64);
     if (success && FileUtils.isMainFilename(fileName)) {

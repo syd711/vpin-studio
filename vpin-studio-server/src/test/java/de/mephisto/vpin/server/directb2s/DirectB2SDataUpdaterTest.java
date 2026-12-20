@@ -177,4 +177,50 @@ public class DirectB2SDataUpdaterTest {
 
     assertThat(new DirectB2SDataExtractor().extractData(file, 1, file.getName()).getDmdDisplays()).isEqualTo(1);
   }
+
+  @Test
+  void scoreViewDmdIsAddedInNewDisplaysElement() throws Exception {
+    File file = tempDir.resolve("new.directb2s").toFile();
+    Files.writeString(file.toPath(), """
+        <DirectB2SData Version="1.27">
+          <Name Value="Test" />
+          <Images><DMDImage Value="abc" /></Images>
+        </DirectB2SData>
+        """, StandardCharsets.UTF_8);
+
+    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(10, 20, 400, 100), false);
+
+    Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getDocumentElement();
+    NodeList displays = root.getElementsByTagName("Displays");
+    assertThat(displays.getLength()).isEqualTo(1);
+    assertThat(displays.item(0).getParentNode()).isEqualTo(root);
+    Element dmd = (Element) ((Element) displays.item(0)).getElementsByTagName("DMD").item(0);
+    assertThat(dmd.getAttribute("Target")).isEqualTo("ScoreView");
+    assertThat(dmd.getAttribute("X")).isEqualTo("10");
+    assertThat(dmd.getAttribute("Y")).isEqualTo("20");
+    assertThat(dmd.getAttribute("W")).isEqualTo("400");
+    assertThat(dmd.getAttribute("H")).isEqualTo("100");
+    // the other content is kept
+    assertThat(((Element) root.getElementsByTagName("DMDImage").item(0)).getAttribute("Value")).isEqualTo("abc");
+    assertThat(new DirectB2SDataExtractor().extractData(file, 1, file.getName()).getDmdDisplays()).isEqualTo(1);
+  }
+
+  @Test
+  void scoreViewDmdIsAppendedToExistingDisplaysElement() throws Exception {
+    File file = tempDir.resolve("existing.directb2s").toFile();
+    Files.writeString(file.toPath(), """
+        <DirectB2SData Version="1.27">
+          <Displays><DMD Target="Backglass" X="1" Y="2" W="3" H="4"/></Displays>
+        </DirectB2SData>
+        """, StandardCharsets.UTF_8);
+
+    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(0, 0, 128, 32), false);
+
+    Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getDocumentElement();
+    assertThat(root.getElementsByTagName("Displays").getLength()).isEqualTo(1);
+    NodeList dmds = root.getElementsByTagName("DMD");
+    assertThat(dmds.getLength()).isEqualTo(2);
+    assertThat(((Element) dmds.item(0)).getAttribute("Target")).isEqualTo("Backglass");
+    assertThat(((Element) dmds.item(1)).getAttribute("Target")).isEqualTo("ScoreView");
+  }
 }

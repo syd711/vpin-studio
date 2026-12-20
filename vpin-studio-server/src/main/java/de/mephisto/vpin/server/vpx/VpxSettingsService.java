@@ -243,6 +243,15 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
    * without an ini). The values are cached until the ini changes.
    */
   public boolean isPluginEnabled(@NonNull GameEmulator emulator, @NonNull String pluginId) {
+    return VpxPluginFolders.isPluginEnabled(getCachedIniValues(emulator), pluginId, emulator.getEmulatorVersion());
+  }
+
+  /**
+   * Like {@link #getIniValues(GameEmulator)}, but the values are cached until the ini changes: for checks that run for
+   * many tables or backglasses.
+   */
+  @NonNull
+  public Map<String, Map<String, String>> getCachedIniValues(@NonNull GameEmulator emulator) {
     Map<String, Map<String, String>> values = Map.of();
     File ini = findIniFile(emulator);
     if (ini != null) {
@@ -262,7 +271,7 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
         valuesCache.put(key, new CachedValues(lastModified, values));
       }
     }
-    return VpxPluginFolders.isPluginEnabled(values, pluginId, emulator.getEmulatorVersion());
+    return values;
   }
 
   @NonNull

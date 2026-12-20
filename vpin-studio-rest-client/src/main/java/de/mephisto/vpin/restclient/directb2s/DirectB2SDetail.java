@@ -33,9 +33,31 @@ public class DirectB2SDetail {
   /** a .B2SPro file, but the installed B2S server can't load it */
   private boolean b2sProUnsupported;
 
+  /** the number of DMDs placed with the B2S plugin of VPX 10.9 (<Displays><DMD> elements) */
+  private int dmdDisplays;
+
+  /** the B2S plugin of VPX 10.9 draws the score view: a DMD image only shows a DMD if one is placed on it */
+  private boolean b2sScoreView;
+
   private List<ValidationState> validations;
 
   //--------------------------------------------------
+
+  public int getDmdDisplays() {
+    return dmdDisplays;
+  }
+
+  public void setDmdDisplays(int dmdDisplays) {
+    this.dmdDisplays = dmdDisplays;
+  }
+
+  public boolean isB2sScoreView() {
+    return b2sScoreView;
+  }
+
+  public void setB2sScoreView(boolean b2sScoreView) {
+    this.b2sScoreView = b2sScoreView;
+  }
 
   public boolean isB2sProUnsupported() {
     return b2sProUnsupported;

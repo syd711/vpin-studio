@@ -406,6 +406,86 @@ public class BackglassService implements InitializingBean {
   }
 
 
+  /**
+   * @return true if the B2S plugin of VPX 10.9 draws the score view of the emulator, so a DMD image of a backglass
+   * shows a DMD only if one is placed on it, see {@link B2SScoreViewSettings}
+   */
+  public boolean isB2SScoreView(@Nullable GameEmulator emulator) {
+    if (!isB2SPluginEmulator(emulator) || !vpxSettingsService.isPluginEnabled(emulator, "B2S")) {
+      return false;
+    }
+    return B2SScoreViewSettings.isB2SScoreView(vpxSettingsService.getCachedIniValues(emulator));
+  }
+
+  /**
+   * Places a DMD on the DMD image of the backglass for the B2S plugin of VPX 10.9, like "Detect position" of the
+   * in-game editor of the plugin does. If no DMD area is found, a 4:1 area is centered on the image.
+   * Nothing is changed if a DMD has been placed already, for .B2SPro files, for backglasses without DMD image and for
+   * backglasses with score displays (games without DMD).
+   *
+   * @return the placed DMD area, null if nothing was changed
+   */
+  @Nullable
+  public Rectangle placeScoreViewDmd(int emuId, String filename) {
+    File b2sFile = getB2sFile(emuId, filename);
+    if (b2sFile == null || !b2sFile.isFile() || BackglassFileType.isB2SPro(b2sFile.getName())) {
+      return null;
+    }
+    DirectB2SData data = getDirectB2SData(b2sFile, emuId, filename);
+    if (data == null || !data.isDmdImageAvailable() || data.getDmdDisplays() > 0 || data.getNbScores() > 0) {
+      return null;
+    }
+    String dmdBase64 = getImagesBase64(b2sFile, emuId, filename)[1];
+    if (dmdBase64 == null) {
+      return null;
+    }
+    try {
+      BufferedImage image = ImageIO.read(new ByteArrayInputStream(Base64.getMimeDecoder().decode(sanitizeBase64(dmdBase64))));
+      if (image == null) {
+        LOG.warn("Cannot place a DMD on {}, the DMD image cannot be read", b2sFile.getAbsolutePath());
+        return null;
+      }
+      Rectangle area = B2SDmdAreaDetector.detect(image, B2SDmdAreaDetector.DEFAULT_ASPECT_RATIO);
+      if (area == null) {
+        area = B2SDmdAreaDetector.centered(image.getWidth(), image.getHeight(), B2SDmdAreaDetector.DEFAULT_ASPECT_RATIO);
+        LOG.info("No DMD area found on the DMD image of {}, centered on the image", b2sFile.getAbsolutePath());
+      }
+      new DirectB2SDataUpdater().addScoreViewDmdDisplay(b2sFile, area, false);
+      cacheRemove(emuId, b2sFile);
+      LOG.info("Placed the score view DMD of {} at {},{} {}x{}", b2sFile.getAbsolutePath(), area.x, area.y, area.width, area.height);
+      return area;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to place the score view DMD of {}: {}", b2sFile.getAbsolutePath(), e.getMessage(), e);
+      return null;
+    }
+  }
+
+  /**
+   * Places the DMD on all backglasses of the emulator that need one, see {@link #placeScoreViewDmd(int, String)}.
+   * Only the active backglass of a table is changed, not its other versions.
+   *
+   * @return the file names of the changed backglasses
+   */
+  @NonNull
+  public List<String> placeScoreViewDmds(int emuId) {
+    List<String> changed = new ArrayList<>();
+    GameEmulator emulator = emulatorService.getGameEmulator(emuId);
+    if (!isB2SPluginEmulator(emulator)) {
+      return changed;
+    }
+    for (DirectB2S b2s : getBackglasses()) {
+      if (b2s.getEmulatorId() != emuId || !b2s.isEnabled()) {
+        continue;
+      }
+      String filename = b2s.getVersion(0);
+      if (filename != null && placeScoreViewDmd(emuId, filename) != null) {
+        changed.add(filename);
+      }
+    }
+    return changed;
+  }
+
   public void upddateScoresDisplayState(Game game, boolean state) {
     if (game != null && game.getDirectB2SPath() != null) {
       File directB2SFile = game.getDirectB2SFile();
@@ -455,6 +535,8 @@ public class BackglassService implements InitializingBean {
       detail.setDmdHeight(data.getDmdHeight());
       detail.setGrillHeight(data.getGrillHeight());
       detail.setNbScores(data.getNbScores());
+      detail.setDmdDisplays(data.getDmdDisplays());
+      detail.setB2sScoreView(isB2SScoreView(emulatorService.getGameEmulator(emuId)));
 
       DirectB2sScreenRes screenres = getScreenRes(b2sFile, true);
       if (screenres != null) {

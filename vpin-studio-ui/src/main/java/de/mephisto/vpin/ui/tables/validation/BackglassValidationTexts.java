@@ -35,6 +35,11 @@ public class BackglassValidationTexts {
         text = Messages.get("validation.backglass.b2spro_unsupported.text");
         break;
       }
+      case CODE_NO_SCOREVIEW_DMD: {
+        label = Messages.get("validation.backglass.no_scoreview_dmd.label");
+        text = Messages.get("validation.backglass.no_scoreview_dmd.text");
+        break;
+      }
       case CODE_NO_FULLDMD: {
         label = Messages.get("validation.backglass.no_fulldmd.label");
         text = Messages.get("validation.backglass.no_fulldmd.text");

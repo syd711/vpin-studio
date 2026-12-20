@@ -35,6 +35,9 @@
 
                         <CheckBox fx:id="pref_1011" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_backglass.full_dmd_aspect_ratio" />
                         <Label styleClass="checkbox-description" text="%pref.validators_backglass.checks_if_the_full_dmd_b2s_has_an" wrapText="true" />
+
+                        <CheckBox fx:id="pref_1012" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_backglass.no_scoreview_dmd" />
+                        <Label styleClass="checkbox-description" text="%pref.validators_backglass.no_scoreview_dmd_description" wrapText="true" />
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
