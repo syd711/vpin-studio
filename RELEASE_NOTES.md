@@ -10,6 +10,10 @@
   and the table data is filled from this VPS table.
 - **Bulk Importer**: Media in table folders of VPX 10.8.1/10.9 (e.g. `Twister (Sega 1996)/medias/bg.png`) is matched by
   the `.info` file of the folder: its VPS id is an exact match, otherwise its title is compared like a file name.
+- **Nixie and ScoreView Layouts**: The `.nix` and `.scv` layout files of the VPX 10.8.1/10.9 Nixie and ScoreView plugins
+  are installed from table archives (named after the table file) and included in table backups. They are restored with
+  the table file. They can also be uploaded on their own: drag and drop or the new **Upload .nix File** and
+  **Upload .scv File** entries of the upload menu.
 - **Fixes**:
   - **Server Update**: The update failed with "Server update failed, restart the server and client and try again." when
     the archive of an earlier update attempt was still in the installation folder.

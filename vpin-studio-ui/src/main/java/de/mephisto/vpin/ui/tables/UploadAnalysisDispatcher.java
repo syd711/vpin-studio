@@ -136,6 +136,11 @@ public class UploadAnalysisDispatcher {
         TableDialogs.directPovUpload(Studio.stage, game, file, finalizer);
         break;
       }
+      case NIX:
+      case SCV: {
+        TableDialogs.directTableLayoutUpload(Studio.stage, game, assetType, file, finalizer);
+        break;
+      }
       case ALT_COLOR:
       case PAC:
       case PAL:

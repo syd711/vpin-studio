@@ -42,7 +42,8 @@ public class BackupSettings extends JsonSettings {
           case ALT_SOUND -> altSound;
           case ALT_COLOR -> altColor;
           case DMD_PACK -> dmd;
-          case VPX -> vpx;
+          // the Nixie and ScoreView plugin layouts belong to the table file
+          case VPX, NIX, SCV -> vpx;
           case ROM -> rom;
           // the VPinMAME / Future Pinball machine settings, packed together with the registry entries
           case CFG, BAM_CFG -> registryData;

@@ -25,6 +25,10 @@ public enum AssetType {
   VNI,
   VPA,
   VBS,
+  /** Nixie plugin layout of VPX 10.8.1+, named after the table file */
+  NIX,
+  /** ScoreView plugin layout of VPX 10.8.1+, named after the table file */
+  SCV,
   ALT_COLOR,
   ALT_SOUND,
   PUP_PACK,
@@ -47,7 +51,7 @@ public enum AssetType {
   CARD_ASSET;
 
   static final AssetType[] INSTALLABLE_ASSET_TYPES = {
-      ZIP, RAR, SEVENZIP, RES, DIF, INI, POV, DIRECTB2S, VBS, VNI, VPA, VPX, VPT, FPT, PAL, PAC, CROMC, CRZ, CFG, BAM_CFG, NV, FPL
+      ZIP, RAR, SEVENZIP, RES, DIF, INI, POV, DIRECTB2S, VBS, NIX, SCV, VNI, VPA, VPX, VPT, FPT, PAL, PAC, CROMC, CRZ, CFG, BAM_CFG, NV, FPL
   };
 
   public static AssetType fromExtension(@Nullable EmulatorType emulatorType, String extension) {
@@ -88,6 +92,8 @@ public enum AssetType {
           case RES -> ".res File";
           case POV -> ".pov File";
           case INI -> ".ini File";
+          case NIX -> ".nix File";
+          case SCV -> ".scv File";
           case BAM_CFG -> "BAM .cfg File";
           case DIRECTB2S -> "Backglass";
           case ALT_SOUND -> "ALT Sound Bundle";
@@ -129,6 +135,8 @@ public enum AssetType {
           case POV -> "*.pov";
           case INI -> "*.ini";
           case VBS -> "*.vbs";
+          case NIX -> "*.nix";
+          case SCV -> "*.scv";
           case DIRECTB2S -> "*.directb2s";
           case NV -> "*.nv";
           case ALT_SOUND -> "*.zip";

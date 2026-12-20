@@ -496,6 +496,26 @@ public class UploaderAnalysisTest {
   }
 
   @Test
+  public void testNixieAndScoreViewLayoutsAreTableAssets() {
+    UploaderAnalysis analysis = newAnalysis(
+        "Card Whiz/Card Whiz.vpx",
+        "Card Whiz/Card Whiz.nix",
+        "Card Whiz/Card Whiz.scv",
+        "Card Whiz/Card Whiz.vbs");
+
+    assertEquals(List.of("Card Whiz.nix"), analysis.getFileNamesForAssetType(AssetType.NIX));
+    assertEquals(List.of("Card Whiz.scv"), analysis.getFileNamesForAssetType(AssetType.SCV));
+    assertEquals("nix", AssetType.NIX.getExtension());
+    assertEquals("scv", AssetType.SCV.getExtension());
+    // restored with the table file
+    de.mephisto.vpin.restclient.preferences.BackupSettings settings = new de.mephisto.vpin.restclient.preferences.BackupSettings();
+    assertTrue(settings.isAssetEnabled(AssetType.SCV));
+    settings.setVpx(false);
+    assertFalse(settings.isAssetEnabled(AssetType.NIX));
+    assertFalse(settings.isAssetEnabled(AssetType.SCV));
+  }
+
+  @Test
   public void testMediasFolderUsesTheMediaType() {
     UploaderAnalysis analysis = newAnalysis(
         "Card Whiz/Card Whiz.vpx",

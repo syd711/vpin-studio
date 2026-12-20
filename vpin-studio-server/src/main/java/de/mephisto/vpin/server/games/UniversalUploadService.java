@@ -608,6 +608,9 @@ public class UniversalUploadService {
       importFileBasedAssets(uploadDescriptor, analysis, AssetType.INI);
       importFileBasedAssets(uploadDescriptor, analysis, AssetType.RES);
       importFileBasedAssets(uploadDescriptor, analysis, AssetType.VBS);
+      //Nixie and ScoreView plugin layouts of VPX 10.8.1+, named after the table file
+      importFileBasedAssets(uploadDescriptor, analysis, AssetType.NIX);
+      importFileBasedAssets(uploadDescriptor, analysis, AssetType.SCV);
       importFileBasedAssets(uploadDescriptor, analysis, AssetType.FP_MODEL_PACK);
     }
     else {

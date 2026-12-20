@@ -89,6 +89,12 @@ public class UploadsButtonController implements Initializable {
   @FXML
   private MenuItem vbsItem;
 
+  @FXML
+  private MenuItem nixItem;
+
+  @FXML
+  private MenuItem scvItem;
+
   private List<GameRepresentation> games = new ArrayList<>();
   private GameEmulatorRepresentation gameEmulator;
   private TablesController tablesController;
@@ -237,6 +243,22 @@ public class UploadsButtonController implements Initializable {
   }
 
   @FXML
+  public void onNixUpload() {
+    List<GameRepresentation> selectedItems = getSelections();
+    if (selectedItems != null && !selectedItems.isEmpty()) {
+      TableDialogs.directUpload(stage, AssetType.NIX, selectedItems.getFirst(), null);
+    }
+  }
+
+  @FXML
+  public void onScvUpload() {
+    List<GameRepresentation> selectedItems = getSelections();
+    if (selectedItems != null && !selectedItems.isEmpty()) {
+      TableDialogs.directUpload(stage, AssetType.SCV, selectedItems.getFirst(), null);
+    }
+  }
+
+  @FXML
   public void onTableUpload() {
     openUploadDialogWithCheck(null);
   }
@@ -302,6 +324,8 @@ public class UploadsButtonController implements Initializable {
     nvUploadMenuItem.setVisible(vpxEmulator);
     resItem.setVisible(vpxEmulator);
     vbsItem.setVisible(vpxEmulator);
+    nixItem.setVisible(vpxEmulator);
+    scvItem.setVisible(vpxEmulator);
     mediaUploadItem.setVisible(vpxOrFpEmulator);
     musicUploadItem.setVisible(vpxEmulator);
     cfgUploadItem.setVisible(vpxEmulator);
@@ -325,6 +349,8 @@ public class UploadsButtonController implements Initializable {
     povItem.setDisable(disable);
     resItem.setDisable(disable);
     vbsItem.setDisable(disable);
+    nixItem.setDisable(disable);
+    scvItem.setDisable(disable);
     backglassUploadItem.setDisable(disable);
     iniUploadMenuItem.setDisable(disable);
     musicUploadItem.setDisable(disable);

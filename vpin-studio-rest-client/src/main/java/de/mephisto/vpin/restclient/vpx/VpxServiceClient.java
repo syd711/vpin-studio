@@ -51,6 +51,23 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Uploads a Nixie (.nix) or ScoreView (.scv) plugin layout, installed next to the table and named after the table file.
+   */
+  public UploadDescriptor uploadTableLayoutFile(File file, AssetType assetType, int gameId, FileUploadProgressListener listener) throws Exception {
+    try {
+      String url = getRestClient().getBaseUrl() + API + "vpx/layout/upload";
+      HttpEntity upload = createUpload(file, gameId, null, assetType, listener);
+      ResponseEntity<UploadDescriptor> exchange = createUploadTemplate().exchange(url, HttpMethod.POST, upload, UploadDescriptor.class);
+      finalizeUpload(upload);
+      return exchange.getBody();
+    }
+    catch (Exception e) {
+      LOG.error("Table layout upload failed: " + e.getMessage(), e);
+      throw e;
+    }
+  }
+
+  /**
    * Read-only check of the VPinballX.ini and the folders of a VPX emulator, takes a few seconds on big installations.
    */
   public VpxSettingsCheck getSettingsCheck(int emulatorId) {

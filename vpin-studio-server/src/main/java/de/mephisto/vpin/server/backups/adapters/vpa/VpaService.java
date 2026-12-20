@@ -27,6 +27,7 @@ import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.WheelAugmenter;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameMoveCopyService;
 import de.mephisto.vpin.server.highscores.HighscoreBackupService;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -208,6 +209,13 @@ public class VpaService implements InitializingBean {
     if (gameFile.exists()) {
       packageInfo.setVpx(BackupFileInfoFactory.create(gameFile));
       if (!zipFile(jobDescriptor, gameFile, gameFile.getName(), zipOut)) {
+        return;
+      }
+    }
+
+    //Nixie and ScoreView plugin layouts of VPX 10.8.1+, they belong to the table file and are restored with it
+    for (File sidecarFile : getTableSidecarFiles(game)) {
+      if (!zipFile(jobDescriptor, sidecarFile, sidecarFile.getName(), zipOut)) {
         return;
       }
     }
@@ -433,6 +441,9 @@ public class VpaService implements InitializingBean {
         totalSizeExpected += file.length();
       }
     }
+    for (File sidecarFile : getTableSidecarFiles(game)) {
+      totalSizeExpected += sidecarFile.length();
+    }
 
     if (game.isAltSoundAvailable()) {
       File altSoundFolder = altSoundService.getAltSoundFolder(game);
@@ -607,6 +618,24 @@ public class VpaService implements InitializingBean {
     if (!tableDetailsTmpFile.delete()) {
       LOG.warn("Failed to delete temporary B2STableSettings file {}", tableDetailsTmpFile.getName());
     }
+  }
+
+  /**
+   * The existing Nixie (.nix) and ScoreView (.scv) plugin layouts next to the table, named after the table file.
+   */
+  private static List<File> getTableSidecarFiles(@NonNull Game game) {
+    List<File> result = new ArrayList<>();
+    File gameFile = game.getGameFile();
+    if (gameFile == null) {
+      return result;
+    }
+    for (String suffix : GameMoveCopyService.TABLE_SIDECAR_SUFFIXES) {
+      File sidecarFile = new File(gameFile.getParentFile(), FilenameUtils.getBaseName(gameFile.getName()) + "." + suffix);
+      if (sidecarFile.isFile()) {
+        result.add(sidecarFile);
+      }
+    }
+    return result;
   }
 
   @Nullable

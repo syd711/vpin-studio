@@ -65,6 +65,11 @@
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
                </graphic>
             </MenuItem>
+            <MenuItem fx:id="nixItem" mnemonicParsing="false" onAction="#onNixUpload" text="%tables.uploads_btn.upload_nix_file">
+               <graphic>
+                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
+               </graphic>
+            </MenuItem>
             <MenuItem fx:id="nvUploadMenuItem" mnemonicParsing="false" onAction="#onNvRamUpload" text="%tables.uploads_btn.upload_nv_file">
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
@@ -76,6 +81,11 @@
                </graphic>
             </MenuItem>
             <MenuItem fx:id="resItem" mnemonicParsing="false" onAction="#onResUpload" text="%tables.uploads_btn.upload_res_file">
+               <graphic>
+                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
+               </graphic>
+            </MenuItem>
+            <MenuItem fx:id="scvItem" mnemonicParsing="false" onAction="#onScvUpload" text="%tables.uploads_btn.upload_scv_file">
                <graphic>
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
                </graphic>

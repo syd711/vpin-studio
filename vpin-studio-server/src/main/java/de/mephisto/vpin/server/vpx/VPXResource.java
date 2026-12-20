@@ -16,6 +16,7 @@ import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.UniversalUploadService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.resources.ResourceLoader;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -248,6 +249,34 @@ public class VPXResource {
     catch (Exception e) {
       LOG.error("vbs upload failed: {}", e.getMessage(), e);
       throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "vbs upload failed: " + e.getMessage());
+    }
+    finally {
+      descriptor.finalizeUpload();
+    }
+  }
+
+  /**
+   * Nixie (.nix) or ScoreView (.scv) plugin layout of VPX 10.8.1+, installed next to the table and named after the table
+   * file. The file itself or an archive containing it.
+   */
+  @PostMapping("/layout/upload")
+  public UploadDescriptor tableLayoutUpload(@RequestParam(value = "file", required = false) MultipartFile file,
+                                            @RequestParam("objectId") Integer gameId,
+                                            @RequestParam(value = "assetType", required = false) String assetTypeName) {
+    UploadDescriptor descriptor = universalUploadService.create(file, gameId);
+    try {
+      descriptor.upload();
+      AssetType assetType = assetTypeName != null ? AssetType.fromExtension(null, assetTypeName)
+          : AssetType.fromExtension(null, FilenameUtils.getExtension(descriptor.getOriginalUploadFileName()));
+      if (!AssetType.NIX.equals(assetType) && !AssetType.SCV.equals(assetType)) {
+        throw new IllegalArgumentException("Not a .nix or .scv upload: " + descriptor.getOriginalUploadFileName());
+      }
+      universalUploadService.importFileBasedAssets(descriptor, assetType);
+      return descriptor;
+    }
+    catch (Exception e) {
+      LOG.error("Table layout upload failed: {}", e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Table layout upload failed: " + e.getMessage());
     }
     finally {
       descriptor.finalizeUpload();

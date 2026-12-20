@@ -340,6 +340,30 @@ public class TableDialogs {
     return false;
   }
 
+  /**
+   * Nixie (.nix) or ScoreView (.scv) plugin layout of VPX 10.8.1+, installed next to the table and named after the table file.
+   */
+  public static boolean directTableLayoutUpload(Stage stage, GameRepresentation game, AssetType assetType, File file, Runnable finalizer) {
+    if (file != null && file.exists()) {
+      Platform.runLater(() -> {
+        String suffix = "." + assetType.getExtension();
+        Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.upload"),
+            Messages.get("msg.upload_table_layout_file_for", suffix, game.getGameDisplayName()),
+            Messages.get("dialog.an_existing_table_layout_file_will_be_overwritten", suffix));
+        if (result.get().equals(ButtonType.OK)) {
+          TableLayoutUploadProgressModel model = new TableLayoutUploadProgressModel(game.getId(), assetType,
+              Messages.get("dialog.table_layout_upload", suffix), file);
+          ProgressDialog.createProgressDialog(model);
+          if (finalizer != null) {
+            finalizer.run();
+          }
+        }
+      });
+      return true;
+    }
+    return false;
+  }
+
   public static boolean _directBamCfgUpload(Stage stage, GameRepresentation game, File file, Runnable finalizer) {
     if (file != null && file.exists()) {
       Platform.runLater(() -> {
