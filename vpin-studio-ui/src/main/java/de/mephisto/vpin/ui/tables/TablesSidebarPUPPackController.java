@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
 
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
@@ -304,7 +305,8 @@ public class TablesSidebarPUPPackController implements Initializable {
     emptyDataBox.setVisible(true);
 
     pupPackEditorBtn.setDisable(!client.getSystemService().isLocal());
-    pupPackEditorBtn.setVisible(true);
+    //the PinUP tools and the option to disable a pack belong to the frontends
+    pupPackEditorBtn.setVisible(!Features.IS_STANDALONE);
 
     optionsCombo.valueProperty().addListener((observable, oldValue, newValue) -> {
       optionEditBtn.setDisable(StringUtils.isEmpty(newValue));
@@ -372,7 +374,7 @@ public class TablesSidebarPUPPackController implements Initializable {
       scriptOnlyCheckbox.setSelected(pupPackAvailable && pupPack.isScriptOnly());
       screensPanel.setVisible(pupPackAvailable && !pupPack.isScriptOnly());
       enabledCheckbox.setSelected(false);
-      enabledCheckbox.setDisable(!pupPackAvailable || StringUtils.isEmpty(game.getRom()));
+      enabledCheckbox.setDisable(!pupPackAvailable || Features.IS_STANDALONE || StringUtils.isEmpty(game.getRom()));
 
       dataBox.setVisible(pupPackAvailable);
       dataScrollPane.setVisible(pupPackAvailable);

@@ -33,21 +33,20 @@ public class PupPackInstallerJob implements Job {
 
   /**
    * The pupvideos folder next to the table the pack is also copied into, see
-   * {@link PupPacksService#installPupPack(de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor, de.mephisto.vpin.restclient.util.UploaderAnalysis, boolean, File)}
+   * {@link PupPacksService#installPupPack(de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor, de.mephisto.vpin.restclient.util.UploaderAnalysis, boolean, de.mephisto.vpin.server.games.Game, File)}
    */
   @Nullable
   private final File tablePupVideosFolder;
+
+  private final int gameId;
 
   // Resolved eagerly in the constructor, which always runs on the HTTP request thread.
   // execute() runs later on the async job-worker thread, where RequestContextHolder is empty.
   private final Locale locale;
 
-  public PupPackInstallerJob(@NonNull PupPacksService pupPacksService, @NonNull File pupTmpArchive, @NonNull File pupVideosFolder, @NonNull String pupPackFolderInArchive, @NonNull String rom, boolean async) {
-    this(pupPacksService, pupTmpArchive, pupVideosFolder, pupPackFolderInArchive, rom, async, null);
-  }
-
   public PupPackInstallerJob(@NonNull PupPacksService pupPacksService, @NonNull File pupTmpArchive, @NonNull File pupVideosFolder, @NonNull String pupPackFolderInArchive, @NonNull String rom, boolean async,
-                             @Nullable File tablePupVideosFolder) {
+                             @Nullable File tablePupVideosFolder, int gameId) {
+    this.gameId = gameId;
     this.tablePupVideosFolder = tablePupVideosFolder;
     this.pupPacksService = pupPacksService;
     this.pupTmpArchive = pupTmpArchive;
@@ -92,7 +91,7 @@ public class PupPackInstallerJob implements Job {
       LOG.error("Delete temporary PUP pack archive {}", pupTmpArchive.getAbsolutePath());
     }
 
-    pupPacksService.loadPupPack(rom);
+    pupPacksService.pupPackInstalled(pupVideosFolder, rom, gameId);
   }
 
   /**

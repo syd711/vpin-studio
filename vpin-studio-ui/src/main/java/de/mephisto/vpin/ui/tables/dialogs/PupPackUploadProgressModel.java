@@ -19,17 +19,19 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 public class PupPackUploadProgressModel extends UploadProgressModel {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+  private final int gameId;
   private final String rom;
 
-  public PupPackUploadProgressModel(String rom, String title, File file) {
+  public PupPackUploadProgressModel(int gameId, String rom, String title, File file) {
     super(file, title);
+    this.gameId = gameId;
     this.rom = rom;
   }
 
   @Override
   public void processNext(ProgressResultModel progressResultModel, File next) {
     try {
-      UploadDescriptor result = Studio.client.getPupPackService().uploadPupPack(next, createInstallListener(progressResultModel, next));
+      UploadDescriptor result = Studio.client.getPupPackService().uploadPupPack(next, gameId, createInstallListener(progressResultModel, next));
       if (!StringUtils.isEmpty(result.getError())) {
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());

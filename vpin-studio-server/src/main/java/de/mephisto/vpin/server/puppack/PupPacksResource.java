@@ -113,7 +113,8 @@ public class PupPacksResource {
   }
 
   @PostMapping("/upload")
-  public UploadDescriptor upload(@RequestParam(value = "file", required = false) MultipartFile file) {
+  public UploadDescriptor upload(@RequestParam(value = "file", required = false) MultipartFile file,
+                                 @RequestParam(value = "objectId", required = false, defaultValue = "-1") int gameId) {
     UploadDescriptor descriptor = universalUploadService.create(file);
     try {
       descriptor.upload();
@@ -122,12 +123,17 @@ public class PupPacksResource {
       UploaderAnalysis analysis = new UploaderAnalysis(Features.PUPPACKS_ENABLED, tempFile);
       analysis.analyze();
 
+      List<Game> gamesByRom = gameService.getKnownGames(-1);
+      String romFromPupPack = analysis.getRomFromPupPack();
+      Game game = findGame(gameId, romFromPupPack, gamesByRom);
+      if (game != null) {
+        descriptor.setGameId(game.getId());
+      }
+
       descriptor.setAsync(true);
       universalUploadService.importArchiveBasedAssets(descriptor, analysis, AssetType.PUP_PACK);
 
       //these ROM names can differ, see PinBlob which uses a different ROM than PUP Pack
-      List<Game> gamesByRom = gameService.getKnownGames(-1);
-      String romFromPupPack = analysis.getRomFromPupPack();
       String romFromZip = analysis.getRomFromArchive();
       for (Game gameByRom : gamesByRom) {
         if (!StringUtils.isEmpty(gameByRom.getRom())) {
@@ -147,6 +153,23 @@ public class PupPacksResource {
     finally {
       descriptor.finalizeUpload();
     }
+  }
+
+  /**
+   * The table a PUP pack is installed for: the selected one, unless the pack belongs to another table.
+   */
+  @Nullable
+  private Game findGame(int gameId, @Nullable String pupPackName, @NonNull List<Game> games) {
+    Game selected = gameId > 0 ? gameService.getGame(gameId) : null;
+    if (selected != null && isPupPackOf(selected, pupPackName)) {
+      return selected;
+    }
+    return games.stream().filter(g -> isPupPackOf(g, pupPackName)).findFirst().orElse(selected);
+  }
+
+  private static boolean isPupPackOf(@NonNull Game game, @Nullable String pupPackName) {
+    return !StringUtils.isEmpty(pupPackName)
+        && (pupPackName.equalsIgnoreCase(game.getScannedPupPackName()) || pupPackName.equalsIgnoreCase(game.getRomAlias()) || pupPackName.equalsIgnoreCase(game.getRom()));
   }
 
   private PupPackRepresentation toPupPackRepresentation(@Nullable Game game, @NonNull PupPack pupPack) {

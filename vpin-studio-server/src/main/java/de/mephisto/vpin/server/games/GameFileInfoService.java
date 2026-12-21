@@ -6,7 +6,6 @@ import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.puppack.PupPack;
 import de.mephisto.vpin.server.puppack.PupPacksService;
-import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -41,9 +40,6 @@ public class GameFileInfoService {
   @Autowired
   private FolderLookupService folderLookupService;
 
-  @Autowired
-  private SystemService systemService;
-
   @Nullable
   public FileInfo getFileInfo(@NonNull Game game, @NonNull GameFileType type) {
     File gameFolder = game.getGameFolder();
@@ -53,7 +49,7 @@ public class GameFileInfoService {
       case DIRECTB2S -> file(game.getDirectB2SFile(), null);
       case POV -> file(game.getPOVFile(), gameFolder);
       case DMD -> StringUtils.isEmpty(game.getDMDProjectFolder()) ? null : folder(dmdService.getDmdFolder(game), gameFolder);
-      case PUPPACK -> folder(getPupPackFolder(game), getPupVideosFolder());
+      case PUPPACK -> folder(getPupPackFolder(game), getPupVideosFolder(game));
       case HIGHSCORE -> getHighscoreFileInfo(game);
     };
   }
@@ -101,7 +97,7 @@ public class GameFileInfoService {
       return pupPack.getPupPackFolder();
     }
 
-    File pupVideosFolder = getPupVideosFolder();
+    File pupVideosFolder = getPupVideosFolder(game);
     File pupFolder = findFolder(pupVideosFolder, names);
     return pupFolder != null ? pupFolder : pupVideosFolder;
   }
@@ -118,8 +114,9 @@ public class GameFileInfoService {
   }
 
   @NonNull
-  private File getPupVideosFolder() {
-    return new File(systemService.getPinupInstallationFolder(), "PUPVideos");
+  private File getPupVideosFolder(@NonNull Game game) {
+    File folder = pupPacksService.getPupVideosFolder(game.getEmulator());
+    return folder != null ? folder : new File(game.getGameFolder(), "pupvideos");
   }
 
   //-------------------------------- FileInfo factories --------------------------------

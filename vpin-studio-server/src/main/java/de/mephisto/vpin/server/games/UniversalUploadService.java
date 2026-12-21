@@ -324,6 +324,10 @@ public class UniversalUploadService {
 
     if (AssetType.PUP_PACK.equals(assetType) && analysis != null && uploadDescriptor.isExcluded(analysis.getPUPPackFolder())) {
       LOG.info("Skipped import of asset type \"{}\", excluded path: {}", assetType.name(), analysis.getPUPPackFolder());
+      // the upload of a PUP pack must not end as success without one, unlike other archives where it is optional
+      if (!validateAssetType && analysis.getPUPPackFolder() == null) {
+        uploadDescriptor.setError(ServerMessages.msg("puppack.error.no_pup_pack"));
+      }
       return;
     }
 
@@ -410,7 +414,7 @@ public class UniversalUploadService {
       }
       case PUP_PACK: {
         if (!validateAssetType || analysis.validateAssetTypeInArchive(AssetType.PUP_PACK) == null) {
-          pupPacksService.installPupPack(uploadDescriptor, analysis, uploadDescriptor.isAsync(), game != null ? getTablePupVideosFolder(game) : null);
+          pupPacksService.installPupPack(uploadDescriptor, analysis, uploadDescriptor.isAsync(), game, game != null ? getTablePupVideosFolder(game) : null);
           gameLifecycleService.notifyGameAssetsChanged(assetType, updatedAssetName);
         }
         break;
@@ -999,14 +1003,17 @@ public class UniversalUploadService {
    * The PinUP Player plugin of VPX 10.9 reads the PUP pack from the pupvideos folder next to the table, the PUPVideos
    * folder of the PinUP system only when {@code [Plugin.PUP] PUPFolder} points to it. An uploaded or restored PUP pack is
    * installed into the PinUP system (PinUP Popper still uses it there) and also copied next to a table that has its own
-   * folder on VPX 10.9 if that setting is empty, like the move does.
+   * folder on VPX 10.9 if that setting is empty, like the move does. VPX 10.8.1 reads this folder too, it is only used if
+   * there is no shared folder (Standalone mode).
    *
    * @return the pupvideos folder next to the table, null if the pack is not copied there
    */
   @Nullable
   File getTablePupVideosFolder(@NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
-    if (!isVpx109(emulator) || game.getGameFile() == null
+    boolean supported = isVpx109(emulator)
+        || (emulator != null && emulator.isVpxEmulator() && emulator.isPerTableFileStructureSupported() && pupPacksService.getPupVideosFolder(emulator) == null);
+    if (!supported || game.getGameFile() == null
         || !FolderLookupService.isOwnTableFolder(game.getGameFile().getParentFile(), emulator.getGamesFolder())
         || vpxSettingsService.getPluginFolders(emulator).pupFolder() != null) {
       return null;

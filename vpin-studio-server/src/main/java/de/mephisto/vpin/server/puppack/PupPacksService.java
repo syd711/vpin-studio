@@ -7,12 +7,16 @@ import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
+import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameLifecycleService;
 import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.system.VidUtil;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -22,12 +26,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -59,7 +67,24 @@ public class PupPacksService implements InitializingBean {
   @Autowired
   private GameLifecycleService gameLifecycleService;
 
+  @Lazy
+  @Autowired
+  private EmulatorService emulatorService;
+
+  @Lazy
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
+
+  @Lazy
+  @Autowired
+  private FolderLookupService folderLookupService;
+
   private final Map<String, PupPack> pupPackCache = new ConcurrentHashMap<>();
+
+  /**
+   * Standalone mode only: the packs in the pupvideos folders next to the tables by folder, empty for folders without media.
+   */
+  private final Map<File, Optional<PupPack>> tablePupPackCache = new ConcurrentHashMap<>();
 
   private final AtomicBoolean pupPackScanActive = new AtomicBoolean(false);
 
@@ -73,18 +98,55 @@ public class PupPacksService implements InitializingBean {
   }
 
   /**
-   * Return where pinup player is installed, read it today from installation directory,
-   * independently of the frontend, could be usefull to support standalone installation with
-   * pinup player only
+   * The shared folder of the PUP packs: the PUPVideos folder of the PinUP Player installation. There may be none in
+   * Standalone mode, where VPX reads the packs from the "pupvideos" folder in {@code [Plugin.PUP] PUPFolder} instead.
    *
-   * @return The PupVideos folder of a Pinup Plyer installation
+   * @param emulator the emulator whose VPinballX.ini is used in Standalone mode, null for the first one with a folder
+   * @return the folder, may not exist, null if there is no shared folder (Standalone mode only)
    */
-  private File getPupPackFolder() {
-    return new File(systemService.getPinupInstallationFolder(), "PUPVideos");
+  @Nullable
+  public File getPupVideosFolder(@Nullable GameEmulator emulator) {
+    if (!Features.IS_STANDALONE) {
+      return new File(systemService.getPinupInstallationFolder(), "PUPVideos");
+    }
+
+    List<GameEmulator> emulators = emulator != null ? List.of(emulator) : emulatorService.getVpxGameEmulators();
+    for (GameEmulator e : emulators) {
+      File pupFolder = vpxSettingsService.getPluginFolders(e).pupFolder();
+      if (pupFolder != null) {
+        return findPupVideosFolder(pupFolder);
+      }
+    }
+
+    File pinupFolder = systemService.getPinupInstallationFolder();
+    File pupVideosFolder = pinupFolder != null ? new File(pinupFolder, "PUPVideos") : null;
+    return pupVideosFolder != null && pupVideosFolder.isDirectory() ? pupVideosFolder : null;
+  }
+
+  @NonNull
+  private static File findPupVideosFolder(@NonNull File pupFolder) {
+    File[] folders = pupFolder.listFiles((dir, name) -> name.equalsIgnoreCase("pupvideos") && new File(dir, name).isDirectory());
+    return folders != null && folders.length > 0 ? folders[0] : new File(pupFolder, "pupvideos");
+  }
+
+  @NonNull
+  private Set<File> getAllPupVideosFolders() {
+    Set<File> folders = new LinkedHashSet<>();
+    if (Features.IS_STANDALONE) {
+      for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+        folders.add(getPupVideosFolder(emulator));
+      }
+    }
+    folders.add(getPupVideosFolder(null));
+    folders.remove(null);
+    return folders;
   }
 
   public PupPack getMenuPupPack() {
-    File pupPackFolder = getPupPackFolder();
+    File pupPackFolder = getPupVideosFolder(null);
+    if (pupPackFolder == null) {
+      return null;
+    }
     File menuPupPackFolder = new File(pupPackFolder, "PinUpMenu");
     return menuPupPackFolder.exists() ? loadPupPack(menuPupPackFolder) : null;
   }
@@ -119,6 +181,18 @@ public class PupPacksService implements InitializingBean {
 
   @Nullable
   private PupPack getCachedPupPack(@NonNull Game game) {
+    if (Features.IS_STANDALONE) {
+      //VPX prefers the pack next to the table over the shared one
+      File tablePupPackFolder = folderLookupService.getTablePupPackFolder(game);
+      if (tablePupPackFolder != null) {
+        Optional<PupPack> tablePupPack = tablePupPackCache.computeIfAbsent(tablePupPackFolder,
+            folder -> Optional.ofNullable(createPupPack(folder)).filter(PupPacksService::isValidPupPack));
+        if (tablePupPack.isPresent()) {
+          return tablePupPack.get();
+        }
+      }
+    }
+
     if (!StringUtils.isEmpty(game.getScannedPupPackName()) && pupPackCache.containsKey(game.getScannedPupPackName().toLowerCase())) {
       return pupPackCache.get(game.getScannedPupPackName().toLowerCase());
     }
@@ -141,7 +215,9 @@ public class PupPacksService implements InitializingBean {
 
   private void invalidate(PupPack cachedPupPack) {
     File pupPackFolder = cachedPupPack.getPupPackFolder();
-    loadPupPack(pupPackFolder);
+    if (tablePupPackCache.remove(pupPackFolder) == null) {
+      loadPupPack(pupPackFolder);
+    }
     LOG.info("Invalidated PUP Pack \"{}\"", pupPackFolder.getAbsolutePath());
   }
 
@@ -152,19 +228,21 @@ public class PupPacksService implements InitializingBean {
 
     pupPackScanActive.set(true);
     this.pupPackCache.clear();
+    this.tablePupPackCache.clear();
     long start = System.currentTimeMillis();
-    File pupPackFolder = getPupPackFolder();
-    LOG.info("Refreshing PUP pack info from \"{}\"", pupPackFolder.getAbsolutePath());
-    if (pupPackFolder.exists()) {
-      File[] pupPacks = pupPackFolder.listFiles((dir, name) -> new File(dir, name).isDirectory());
-      if (pupPacks != null) {
-        for (File packFolder : pupPacks) {
-          loadPupPack(packFolder);
+    for (File pupPackFolder : getAllPupVideosFolders()) {
+      LOG.info("Refreshing PUP pack info from \"{}\"", pupPackFolder.getAbsolutePath());
+      if (pupPackFolder.exists()) {
+        File[] pupPacks = pupPackFolder.listFiles((dir, name) -> new File(dir, name).isDirectory());
+        if (pupPacks != null) {
+          for (File packFolder : pupPacks) {
+            loadPupPack(packFolder);
+          }
         }
       }
-    }
-    else {
-      LOG.error("PUP pack folder {} does not exist.", pupPackFolder.getAbsolutePath());
+      else {
+        LOG.error("PUP pack folder {} does not exist.", pupPackFolder.getAbsolutePath());
+      }
     }
     long end = System.currentTimeMillis();
     LOG.info("Finished PUP pack scan, found {} packs ({}ms)", pupPackCache.size(), (end - start));
@@ -181,24 +259,23 @@ public class PupPacksService implements InitializingBean {
   }
 
   public PupPack loadPupPack(File packFolder) {
+    PupPack pupPack = createPupPack(packFolder);
+    if (pupPack != null && isValidPupPack(pupPack)) {
+      pupPackCache.put(packFolder.getName().toLowerCase(), pupPack);
+    }
+    return pupPack;
+  }
+
+  private static boolean isValidPupPack(@NonNull PupPack pupPack) {
+    return OrbitalPins.isOrbitalPin(pupPack.getName()) || pupPack.containsFileWithSuffixes("mp4", "mkv", "png");
+  }
+
+  @Nullable
+  private static PupPack createPupPack(@NonNull File packFolder) {
     try {
       PupPack pupPack = new PupPack(packFolder);
       if (new File(packFolder, "scriptonly.txt").exists()) {
         pupPack.setScriptOnly(true);
-      }
-
-      boolean orbitalPin = OrbitalPins.isOrbitalPin(packFolder.getName());
-      boolean containsMedia = pupPack.containsFileWithSuffixes("mp4", "mkv", "png");
-      if ((orbitalPin || containsMedia)) {
-        pupPackCache.put(packFolder.getName().toLowerCase(), pupPack);
-        String msg = "Loaded PUP Pack " + packFolder.getName();
-        if (orbitalPin) {
-          msg += " (orbitalPin: " + orbitalPin + ")";
-        }
-//        LOG.info(msg);
-      }
-      else {
-//        LOG.info("Skipped PUP pack folder \"" + packFolder.getName() + "\", no media found.");
       }
       return pupPack;
     }
@@ -266,40 +343,50 @@ public class PupPacksService implements InitializingBean {
   }
 
   public void installPupPack(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis, boolean async) throws IOException {
-    installPupPack(uploadDescriptor, analysis, async, null);
+    installPupPack(uploadDescriptor, analysis, async, null, null);
   }
 
   /**
    * Installs the PUP pack into the PUPVideos folder of the PinUP system, PinUP Popper and the PinUP Player of older VPX
-   * versions use it there.
+   * versions use it there. In Standalone mode, the folder set in the VPinballX.ini is used, without a shared folder the
+   * pack is only installed next to the table.
    *
+   * @param game                 the table the pack is installed for, null if unknown
    * @param tablePupVideosFolder the pupvideos folder next to the table the pack is also copied into (VPX 10.9, see
    *                             UniversalUploadService#getTablePupVideosFolder), null for none
    */
   public void installPupPack(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis, boolean async,
-                             @Nullable File tablePupVideosFolder) throws IOException {
+                             @Nullable Game game, @Nullable File tablePupVideosFolder) throws IOException {
     if (!Features.PUPPACKS_ENABLED) {
       return;
     }
 
     File tempFile = new File(uploadDescriptor.getTempFilename());
-    File pupVideosFolder = getPupPackFolder();
-    if (!pupVideosFolder.exists()) {
+    String rom = analysis.getRomFromPupPack();
+    if (StringUtils.isEmpty(rom)) {
+      LOG.info("PUP pack extraction has been cancelled, no ROM could be resolved");
+      uploadDescriptor.setError(ServerMessages.msg("puppack.error.no_pup_pack"));
+      return;
+    }
+
+    File pupVideosFolder = getPupVideosFolder(game != null ? game.getEmulator() : null);
+    if (pupVideosFolder == null) {
+      if (tablePupVideosFolder == null) {
+        LOG.error("PUP pack \"{}\" not installed, there is no shared PUP pack folder and no table folder.", rom);
+        uploadDescriptor.setError(ServerMessages.msg("puppack.error.no_folder"));
+        return;
+      }
+      pupVideosFolder = tablePupVideosFolder;
+      tablePupVideosFolder = null;
+    }
+    else if (!pupVideosFolder.exists() && !(Features.IS_STANDALONE && pupVideosFolder.getParentFile().isDirectory())) {
       uploadDescriptor.setError(ServerMessages.msg("puppack.error.invalid_folder", pupVideosFolder.getAbsolutePath()));
       return;
     }
 
     LOG.info("Extracting PUP pack to {}", pupVideosFolder.getAbsolutePath());
-    if (!pupVideosFolder.exists()) {
-      if (!pupVideosFolder.mkdirs()) {
-        uploadDescriptor.setError(ServerMessages.msg("puppack.error.create_folder", pupVideosFolder.getAbsolutePath()));
-        return;
-      }
-    }
-
-    String rom = analysis.getRomFromPupPack();
-    if (StringUtils.isEmpty(rom)) {
-      LOG.info("PUP pack extraction has been cancelled, no ROM could be resolved");
+    if (!pupVideosFolder.exists() && !pupVideosFolder.mkdirs()) {
+      uploadDescriptor.setError(ServerMessages.msg("puppack.error.create_folder", pupVideosFolder.getAbsolutePath()));
       return;
     }
 
@@ -311,7 +398,7 @@ public class PupPacksService implements InitializingBean {
     }
 
     LOG.info("Starting PUP pack extraction for ROM '{}'", rom);
-    PupPackInstallerJob job = new PupPackInstallerJob(this, tempFile, pupVideosFolder, analysis.getPupPackRootDirectory(), rom, async, tablePupVideosFolder);
+    PupPackInstallerJob job = new PupPackInstallerJob(this, tempFile, pupVideosFolder, analysis.getPupPackRootDirectory(), rom, async, tablePupVideosFolder, game != null ? game.getId() : -1);
     if (!async) {
       JobDescriptor jobDescriptor = new JobDescriptor(JobType.PUP_INSTALL);
       job.execute(jobDescriptor);
@@ -363,15 +450,22 @@ public class PupPacksService implements InitializingBean {
     }
   }
 
-  public void loadPupPack(String rom) {
-    if (!StringUtils.isEmpty(rom)) {
-      File pupVideosFolder = getPupPackFolder();
-      if (pupVideosFolder.exists()) {
-        File pupPackFolder = new File(pupVideosFolder, rom);
-        if (pupPackFolder.exists()) {
-          loadPupPack(pupPackFolder);
-        }
-      }
+  /**
+   * @param pupVideosFolder the folder the pack has been installed into, the shared one or the one next to the table
+   * @param gameId          the table the pack has been installed for, -1 if unknown
+   */
+  void pupPackInstalled(@NonNull File pupVideosFolder, @NonNull String rom, int gameId) {
+    tablePupPackCache.clear();
+    File pupPackFolder = new File(pupVideosFolder, rom);
+    // a pack next to a table belongs to this table only
+    if (pupPackFolder.exists() && getAllPupVideosFolders().contains(pupVideosFolder)) {
+      loadPupPack(pupPackFolder);
+    }
+    // the pack name may differ from the ROM of the table
+    if (gameId > 0) {
+      gameLifecycleService.notifyGameAssetsChanged(gameId, AssetType.PUP_PACK, rom);
+    }
+    else {
       gameLifecycleService.notifyGameAssetsChanged(AssetType.PUP_PACK, rom);
     }
   }
@@ -387,9 +481,12 @@ public class PupPacksService implements InitializingBean {
       return;
     }
 
-    File sourceExe = new File(SystemService.RESOURCES, "puppacktweaker/" + PUP_PACK_TWEAKER_EXE);
-    File targetExe = new File(systemService.getPinupInstallationFolder(), PUP_PACK_TWEAKER_EXE);
-    de.mephisto.vpin.restclient.util.FileUtils.checkedCopy(sourceExe, targetExe);
+    // the PinUP Player is optional in Standalone mode
+    if (!Features.IS_STANDALONE) {
+      File sourceExe = new File(SystemService.RESOURCES, "puppacktweaker/" + PUP_PACK_TWEAKER_EXE);
+      File targetExe = new File(systemService.getPinupInstallationFolder(), PUP_PACK_TWEAKER_EXE);
+      de.mephisto.vpin.restclient.util.FileUtils.checkedCopy(sourceExe, targetExe);
+    }
 
     new Thread(() -> {
       try {

@@ -19,13 +19,19 @@ public class PupPackUploadController extends BaseUploadController {
 
   private String rom;
 
+  private int gameId = -1;
+
   public PupPackUploadController() {
     super(AssetType.PUP_PACK, false, false, "zip", "rar", "7z");
   } 
 
   @Override 
   protected UploadProgressModel createUploadModel() {
-    return new PupPackUploadProgressModel(null, Messages.get("dialog.upload_pup_pack"), getSelection());
+    return new PupPackUploadProgressModel(gameId, null, Messages.get("dialog.upload_pup_pack"), getSelection());
+  }
+
+  public void setGame(GameRepresentation game) {
+    this.gameId = game.getId();
   }
 
   @Override

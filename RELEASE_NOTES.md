@@ -4,6 +4,11 @@
   the ScoreView, but the DMD only if one has been placed on it. **Place DMD** finds the DMD area on the image, like
   "Detect position" of the B2S plugin, and saves it in the backglass, for this backglass or all backglasses of the
   emulator. Backglasses of EM and alphanumeric games (with score displays) are skipped.
+- **PUP Packs in Standalone Mode**: PUP packs can be uploaded, viewed and deleted. They are installed into the
+  `pupvideos` folder in the `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
+- **Fixes**:
+  - PUP pack uploads in Standalone mode were reported as successful, but nothing was installed.
+  - PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
 
 ---
 

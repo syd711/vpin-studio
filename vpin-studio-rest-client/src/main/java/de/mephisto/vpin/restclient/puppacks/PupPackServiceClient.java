@@ -56,10 +56,10 @@ public class PupPackServiceClient extends VPinStudioClientService {
     return getRestClient().post(API + "puppacks/option/" + gameId, o, JobDescriptor.class);
   }
 
-  public UploadDescriptor uploadPupPack(File file, FileUploadProgressListener listener) throws Exception {
+  public UploadDescriptor uploadPupPack(File file, int gameId, FileUploadProgressListener listener) throws Exception {
     try {
       String url = getRestClient().getBaseUrl() + API + "puppacks/upload";
-      HttpEntity upload = createUpload(file, -1, null, AssetType.PUP_PACK, listener);
+      HttpEntity upload = createUpload(file, gameId, null, AssetType.PUP_PACK, listener);
       ResponseEntity<UploadDescriptor> exchange = createUploadTemplate().exchange(url, HttpMethod.POST, upload, UploadDescriptor.class);
       finalizeUpload(upload);
       return exchange.getBody();

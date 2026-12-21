@@ -20,7 +20,7 @@ public enum FrontendType {
       features.STATUS_EXTENDED &= false;
       features.MEDIA_ENABLED &= true; // the medias folder of each table, see StandaloneMediaAccessStrategy
       features.MEDIA_CACHE &= false;
-      features.PUPPACKS_ENABLED &= false;
+      features.PUPPACKS_ENABLED &= true; // see PupPacksService#getPupVideosFolder
       features.STATISTICS_ENABLED &= false;
       features.BACKUPS_ENABLED &= true;
       features.CONTROLS_ENABLED &= false;

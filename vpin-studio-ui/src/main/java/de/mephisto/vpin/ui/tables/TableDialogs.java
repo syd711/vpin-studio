@@ -639,6 +639,7 @@ public class TableDialogs {
 
     Stage stage = Dialogs.createStudioDialogStage(PupPackUploadController.class, "dialog-puppack-upload.fxml", Messages.get("dialog.pup_pack_upload"));
     PupPackUploadController controller = (PupPackUploadController) stage.getUserData();
+    controller.setGame(game);
     controller.setFile(stage, file, analysis, finalizer);
     stage.showAndWait();
   }
