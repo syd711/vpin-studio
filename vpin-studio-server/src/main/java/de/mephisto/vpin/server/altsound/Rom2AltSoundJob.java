@@ -303,8 +303,11 @@ public class Rom2AltSoundJob implements Job {
     cmd.add("--no-html");
     cmd.add("--progress");
     cmd.add("json");
-    cmd.add("--volume");
-    cmd.add(Rom2AltSoundOptions.VOLUME_REFERENCE.equalsIgnoreCase(options.getVolume()) ? Rom2AltSoundOptions.VOLUME_REFERENCE : Rom2AltSoundOptions.VOLUME_FACTORY);
+    // rom2altsound rejects --volume together with --no-factory
+    if (!options.isNoFactory()) {
+      cmd.add("--volume");
+      cmd.add(Rom2AltSoundOptions.VOLUME_REFERENCE.equalsIgnoreCase(options.getVolume()) ? Rom2AltSoundOptions.VOLUME_REFERENCE : Rom2AltSoundOptions.VOLUME_FACTORY);
+    }
     if (options.getMaxSecs() > 0) {
       cmd.add("--max-secs");
       cmd.add(String.valueOf(options.getMaxSecs()));

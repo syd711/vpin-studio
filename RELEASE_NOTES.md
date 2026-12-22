@@ -11,6 +11,7 @@
 - **Fixes**:
   - PUP pack uploads in Standalone mode were reported as successful, but nothing was installed.
   - PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
+  - The ALT sound generation with rom2altsound always failed when the factory settings were skipped.
 
 ---
 
