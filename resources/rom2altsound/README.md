@@ -30,7 +30,8 @@ Give it a ROM zip (`afm_113b.zip`) and it:
    that was measured.
 
 Stern SAM machines have no sound board to drive: their sounds are read straight from the
-ROM image instead (see [Stern SAM](#stern-sam)).
+ROM image instead (see [Stern SAM](#stern-sam)). So are those of Stern SPIKE 1
+(see [Stern SPIKE 1](#stern-spike-1)).
 
 ### Why not PinMAME's own sound dump?
 
@@ -100,6 +101,33 @@ The window follows the system language (English or French) and has a switch for 
 It runs the very same extraction as the command line (each ROM in a process of its
 own); given arguments, `rom2altsound-gui` *is* the command line.
 
+### As a library
+
+The extraction engine is the [`rom2altsound`](https://crates.io/crates/rom2altsound) crate
+(the programs stay here). Building it compiles PinMAME from the sources shipped in the
+crate: a C and C++ compiler and CMake are needed.
+
+```rust
+fn main() -> Result<(), String> {
+    // PinMAME runs one machine per process: the extraction runs in copies of this
+    // program, so this check comes first in main.
+    if rom2altsound::run_worker_if_requested() {
+        return Ok(());
+    }
+    let pack = rom2altsound::extract("afm_113b.zip", "packs".as_ref(), &Default::default())?;
+    for s in &pack.sounds {
+        let pcm = s.samples()?; // interleaved 16-bit samples, rate, channels
+        println!("{} {} {:.1} s loop {:?}", s.id, s.name, s.duration, s.loop_points);
+    }
+    Ok(())
+}
+```
+
+The pack folder is the same as the command line's (an AltSound pack). The audio tagger
+that names and types the sounds nobody named is not in the crate (its model is too large
+for crates.io): install one with `rom2altsound::tags::set_tagger`, or the types come from
+the sounds' names alone. `examples/pack.rs` is a complete program.
+
 ### Usage
 
 ```
@@ -139,7 +167,7 @@ at a time; everything else goes to stderr, and each ROM's log to its `rom2altsou
 ```
 
 Every line but the last has the ROM's `rom` and every line a `stage`: `start` (its folder,
-`out`), `cold-boot` (the factory settings), `boot`, `sam` (Stern SAM's static decode),
+`out`), `cold-boot` (the factory settings), `boot`, `sam` (Stern SAM's static decode), `spike1` (Stern SPIKE 1's),
 `record` (the command being recorded: `done` of `total` in its `pass`, which is `main`,
 then possibly `retry`, `volume-check`, `factory-offset`, `chips`, `duck-check`, `last`, each
 counted from 1), `pack`, and `done`, the ROM's last line: `status` is `ok`, `failed` (with
@@ -194,6 +222,18 @@ Then copy the ROM's folder next to your table, as `<table folder>/altsound/<rom>
 example `Tables/Attack from Mars/altsound/afm_113b/`), and turn on the AltSound plugin in
 VPinball.
 
+**`new_sound_commands = 1`.** The `[system]` section of the pack's `altsound.ini` carries
+this key, and rom2altsound always writes it: the pack is keyed on the real one-byte sound
+commands, the clean stream of VPX 10.8.1 / PinMAME 3.7 and later. When the key is absent
+or 0 (the default), the engine reads the old, noisy command stream and pairs bytes, which
+is what packs made before this key expect. So an old pack keeps working unchanged, and
+unknown keys are ignored by engines that predate it. If you hand-edit a pack, or convert
+an old one so that its ids are the real commands, set `new_sound_commands = 1` yourself;
+leave it out for a legacy pack. If an `altsound.ini` already sits in the ROM's folder,
+rom2altsound keeps it (your values, comments and extra sections), adds the keys it lacks
+and sets this one to 1. `record_sound_cmds` stays 0: it only makes the engine record the
+commands it receives, for debugging, and a pack does not need it.
+
 ### What you get
 
 ```
@@ -206,11 +246,12 @@ afm_113b/
 ├── ...
 ├── altsound.csv                AltSound format (selected in altsound.ini)
 ├── g-sound.csv                 G-Sound format (set format = g-sound in altsound.ini to use it)
-├── altsound.ini                format, and the ROM's volume control turned off
+├── altsound.ini                format, new_sound_commands = 1, and the ROM's volume control turned off
 ├── manifest.json               every measure: names, lengths, loudness, loops, twins...
 ├── index.html                  a page to listen to every sound in a browser (see below)
 ├── replace/                    your own sound files, when you replace some (see below)
 ├── replacements.csv            which sound plays which of your files, at which volume
+├── lines.csv                   lines turned off, and lines added to a sound (see below)
 ├── cold-boot.json              how the factory boot went
 └── factory-nvram/afm_113b.nv   the factory settings the ROM was played with
 ```
@@ -303,8 +344,9 @@ later from the page. A file that is louder is used as it is, lowered by GAIN. If
 its maximum a file stays quieter than the ROM's sound, the page says so.
 
 Your files go in the pack's `replace/` folder (`replace/0x000A-<your file>`), and
-`replacements.csv` lists them: the sound, the file, its GAIN and the name of the file you
-picked. In `altsound.csv` and `g-sound.csv`, only the FNAME and GAIN of that sound's rows
+`replacements.csv` lists them: the sound, the file, its GAIN, the name of the file you
+picked, the file's loudness (LUFS) and how much louder or quieter than the ROM's sound you
+set it (OFFSET, in dB). In `altsound.csv` and `g-sound.csv`, only the FNAME and GAIN of that sound's rows
 change (its copies under other ids included: the Whitestar `0xFDxx` rows, the System 11
 board 1 rows); the channels, ducking and types stay the ROM's. The ROM's files are never
 touched.
@@ -336,10 +378,22 @@ rom2altsound replace altsound/taf_l5                            # after editing 
 
 Building the pack again (a new rom2altsound, a new PinMAME) keeps `replace/` and
 `replacements.csv` and applies them to the new pack; a sound the new pack no longer has is
-reported and kept in `replacements.csv`. AltSound plays WAV, MP3, FLAC and Ogg Vorbis, not
+reported and kept in `replacements.csv`. If the ROM's sound comes out at another level (a
+new PinMAME can change a board's output), GAIN is set again so that your file stays where
+you put it against the ROM's sound (its OFFSET). The command line measures WAV files for
+that; for another format given with `--file`, GAIN stays as it is. AltSound plays WAV, MP3, FLAC and Ogg Vorbis, not
 Ogg Opus: the page saves an Opus file (and any other format the browser reads) as WAV. To
 share your replacements, share `replace/` and `replacements.csv`: they hold none of the
 ROM's sounds.
+
+**Lines of a sound.** The **≡** button of a row (or `l`) lists the lines the sound has in
+`altsound.csv`. Turn a line off and it leaves the CSV, so the ROM's own sound plays if every
+line is off: an easy way to get a sound back without deleting a pack. **⧉** duplicates a
+line and **Add a line with a file...** adds one of your files: with several lines on, AltSound
+picks one at random each time the sound starts. A line has its own GAIN; **✕** deletes an added
+line. The sound's own line carries the id, so it can only be turned off. `lines.csv` records
+this (`lines-base.csv` keeps the rows it was made from); a new extraction applies it again, and
+`rom2altsound replace <folder>` applies it after you edited it by hand.
 
 **On DCS boards (Williams/Bally 1993-1999), the mix comes from the ROM itself.** Each DCS
 sound command is a small program that says which of the board's channels it plays on and
@@ -391,6 +445,7 @@ What rom2altsound gets out of each sound board family:
 | Data East (BSMT) ⁹ | ✅ | ⚠️ ³ | ✅ ⁴ ⁶ | ❌ | ❌ | ❌ |
 | Sega / Stern Whitestar (BSMT) ⁹ | ✅ | ⚠️ ³ | ✅ | ❌ | ❌ | ❌ |
 | Stern SAM | ✅ ⁷ | ✅ ⁷ | ✅ ⁷ | ❌ | ❌ | ❌ |
+| [Stern SPIKE 1](#stern-spike-1) | ⚠️ | ⚠️ | ⚠️ | ❌ | ❌ | ❌ |
 | Bally Cheap Squeak / Turbo Cheap Squeak | ✅ ¹⁰ | ⚠️ ⁵ ¹⁰ | ✅ ⁴ | ❌ | ❌ | ❌ |
 | Bally Sounds Plus -51 (1979-1983) ¹² | ✅ ¹³ | ⚠️ ¹³ | ✅ ⁴ | ❌ | ❌ | ❌ |
 | Bally Sounds Plus -56, with speech (1980-1981) ¹² | ✅ ¹³ | ⚠️ ¹³ | ✅ ⁴ | ❌ | ❌ | ❌ |
@@ -443,8 +498,9 @@ STOP 0, music (loops and "Music:" names) on the music channel, the rest polyphon
    looped where the game loops it. The files are at the factory volume, read in the
    DAC, where the game writes the operator's volume setting (AC/DC: `E8`, played by
    PinMAME at -1.8 dB; -11.5 dB by the DAC's datasheet) (verified: the coin door's volume buttons move it 1 dB per press, and the game
-   writes the new value at its next power-up). **The pack does not play in VPinball
-   today**: SAM sends no sound command, so PinMAME has nothing to hand to AltSound.
+   writes the new value at its next power-up). **The pack plays in VPinball
+   with the PinMAME change [0014](docs/pinmame-patches/README.md)** (not upstream): SAM sends no sound command,
+   so PinMAME logs the number the game passes to its sound-call routine, which is the pack's id.
 8. Recorded at `79 0C F3`, level 12, the game's own factory volume (the master volume runs
    from `00` to `1F`, the board ignores `20` and above), the loudest level at which no
    file of The Addams Family or Twilight Zone clips. The board's DAC is AC-coupled, as on
@@ -518,9 +574,10 @@ STOP 0, music (loops and "Music:" names) on the music channel, the rest polyphon
     the game's boot does not (Revenge From Mars 1.20). Factory volume: level 12 (`55AA
     609F`), recorded at level 20 and scaled by the measured -10.6 dB. No sounds.dat
     section: the files are named by track number. The ducking, stops and channels are
-    not read: the game picks a sound's board channel itself. **The pack does not play in
-    VPinball today**: the game's requests do not go through PinMAME's sound command path,
-    so AltSound receives none. A version's zip holds only its update files:
+    not read: the game picks a sound's board channel itself. **The pack plays in VPinball
+    with the PinMAME change [0015](docs/pinmame-patches/README.md)** (not upstream): the
+    game's requests do not go through PinMAME's sound command path, so the change logs the
+    track of each request, which is the pack's id. A version's zip holds only its update files:
     `rom2altsound roms --fix-names` builds a complete set with MAME's `rfmpb.zip` /
     `swe1pb.zip` (see [ROM verification](docs/how-it-works.md#rom-verification)).
 17. **No sound command: the game's own sounds.** On these boards the game's CPU plays every
@@ -559,6 +616,7 @@ board family, whatever the table:
 | WPCS | `79 0C F3`, level 12/31 (Twilight Zone, The Addams Family) | unchanged: it was already the reference |
 | Whitestar | `FE 2C FD`, level 3/31 (Apollo 13, Monopoly) | 25 to 33 dB below the old reference (Monopoly -24.6 dB, Apollo 13 -32.6 dB) |
 | Stern SAM | DAC attenuation `E8` (AC/DC), played by PinMAME at 81 % | 1.8 dB below full scale (see [Stern SAM](#stern-sam)) |
+| Stern SPIKE 1 | potentiometer 14/128 (Ghostbusters) | 19.2 dB below full scale (see [Stern SPIKE 1](#stern-spike-1)) |
 | System 11, Data East, Bally | no volume stage: full scale, the only level | unchanged |
 
 **How**: the sounds are recorded at the reference volume (below), the loudest that does
@@ -646,6 +704,44 @@ acd_168h/
   are sound effects.
 - Not read: the scripts' own volume ramps and how the game mixes sounds together (no
   ducking, no stops).
+
+### Stern SPIKE 1
+
+Stern SPIKE machines of 2014 to 2018 mix their sounds in the game program, as SAM does, and
+rom2altsound reads them without emulation: give it the set's `game` and `image.bin`, in the
+PinMAME zip or in a folder named after the set (the node boards' files are not needed).
+Compared with the game on **Ghostbusters Pro 1.17.0** (24 s; 1605 streams, 2 hours of sound).
+Also read, by the same rules, on Game of Thrones Pro 1.37 (1925 sounds, 37 loops), KISS LE 1.41
+(855 sounds) and Whoa Nellie! Big Juicy Melons 1.55 (1526 sounds, at 24 kHz); their
+`manifest.json` lists what nobody has compared with the game (`spike1.unverified`): please
+report how they sound. **Not read**: the later releases, Primus, Pabst Blue Ribbon and Heavy
+Metal, whose sound data looks encrypted; rom2altsound says so and stops.
+
+```
+gbust_117/
+├── s019C-gbust_117.wav         one file per distinct sound, named after its script id, mono or
+│                               stereo at its own rate (44.1 kHz, a few at 22.05 kHz)
+├── s062E-gbust_117.wav         a song: intro + one cycle, with its loop points (smpl)
+├── s062E-gbust_117-loop.wav    ...the cycle alone, s062E-gbust_117-extended.wav the intro + 5 min
+├── altsound.csv, g-sound.csv   keyed by the game's sound calls, with the game's own names
+├── altsound.ini                (tune_main_play, fx_coin_full_credit...)
+└── manifest.json               scripts, calls, streams, lengths, loudness, what is unverified
+```
+
+- **Disk**: sound takes a lot of room there. The Ghostbusters pack is 2.6 GB, 1.3 GB with
+  `--intro-loop-secs 0`. Prefer a folder or a zip that stores its files: an `image.bin`
+  compressed in its zip is inflated to a temporary file first (up to 1.9 GB more).
+- **Volume**: the files are at the level the game's scripts give them (1/3 dB steps) and at
+  the factory position of the volume potentiometer, read in the program: 14 of 128 on
+  Ghostbusters, -19.2 dB, as PinMAME plays it. `--volume reference` leaves the potentiometer
+  at full scale. The game's tone control is the owner's setting and is not applied: at its
+  default it takes 2 to 4 dB off all but the bass.
+- **AltSound**: one row per variant a call picks from. **VPinball cannot play the pack today**:
+  as for SAM, PinMAME would have to report the game's sound calls, and none does for SPIKE 1.
+  The files are there to edit and measure.
+- **Not verified on any game**: ADPCM streams, programs without symbols, several spoken
+  languages. Not read: Transformers The Pin and Avengers The Pin (plain WAV files in the set)
+  and encrypted sounds; rom2altsound says so and stops.
 
 ### The BSMT2000 program
 
@@ -740,12 +836,13 @@ it); the window program offers it as a tick box when it sees both zips. Details:
   (Stern SB-300, Atari, Astro, Romstar) send no command at all. The site's catalog marks
   each family. Whitestar and two-board System 11 packs carry extra rows for the ids
   AltSound looks up. Family by family: [In VPinball](docs/families/common.md#in-vpinball).
-- **Pinball 2000** packs do not play in VPinball yet: the game's sound requests do not go
-  through PinMAME's sound command path (see note 16 under
-  [Supported boards](#supported-boards)).
-- **Stern SAM** packs do not play in VPinball yet (see [Stern SAM](#stern-sam)). Only
-  AC/DC LE 1.68 was checked: other SAM games may differ (a ROM in which no sample
-  directory is found stops with an error).
+- **Pinball 2000** packs play in VPinball with the PinMAME change 0015 (not upstream): the
+  game's sound requests do not go through PinMAME's sound command path, so the change logs
+  the track of each request (see note 16 under [Supported boards](#supported-boards)).
+- **Stern SAM** packs play in VPinball with the PinMAME change 0014 (not upstream), checked on
+  ten real tables (see [Stern SAM](#stern-sam)). A ROM in which no sample directory is found
+  stops with an error.
+- **Stern SPIKE 1** packs do not play in VPinball yet (see [Stern SPIKE 1](#stern-spike-1)).
 
 How it all works, measured ROM by ROM: [docs/how-it-works.md](docs/how-it-works.md).
 
@@ -797,7 +894,8 @@ Donnez-lui une ROM (`afm_113b.zip`), et il :
    `altsound.csv`, `g-sound.csv`, `altsound.ini`, et `manifest.json` avec toutes les mesures.
 
 Les Stern SAM n'ont pas de carte son à piloter : leurs sons sont lus directement dans
-l'image de la ROM (voir [Stern SAM](#stern-sam-1)).
+l'image de la ROM (voir [Stern SAM](#stern-sam-1)). Ceux des Stern SPIKE 1 aussi (voir
+[Stern SPIKE 1](#stern-spike-1-1)).
 
 ### Pourquoi pas l'enregistrement de PinMAME ?
 
@@ -870,6 +968,34 @@ changer. Elle lance exactement la même extraction que la ligne de commande (cha
 dans un processus à elle) ; avec des arguments, `rom2altsound-gui` *est* la ligne de
 commande.
 
+### Comme bibliothèque
+
+Le moteur d'extraction est la crate [`rom2altsound`](https://crates.io/crates/rom2altsound)
+(les programmes restent ici). Sa compilation construit PinMAME depuis les sources livrées
+dans la crate : il faut un compilateur C et C++ et CMake.
+
+```rust
+fn main() -> Result<(), String> {
+    // PinMAME ne fait tourner qu'une machine par processus : l'extraction tourne dans des
+    // copies de ce programme, ce test vient donc en premier dans main.
+    if rom2altsound::run_worker_if_requested() {
+        return Ok(());
+    }
+    let pack = rom2altsound::extract("afm_113b.zip", "packs".as_ref(), &Default::default())?;
+    for s in &pack.sounds {
+        let pcm = s.samples()?; // échantillons 16 bits entrelacés, fréquence, canaux
+        println!("{} {} {:.1} s boucle {:?}", s.id, s.name, s.duration, s.loop_points);
+    }
+    Ok(())
+}
+```
+
+Le dossier du pack est le même que celui de la ligne de commande (un pack AltSound). Le
+tagger audio qui nomme et classe les sons que personne n'a nommés n'est pas dans la crate
+(son modèle est trop gros pour crates.io) : installez-en un avec
+`rom2altsound::tags::set_tagger`, sinon les types viennent des seuls noms des sons.
+`examples/pack.rs` est un programme complet.
+
 ### Utilisation
 
 ```
@@ -909,7 +1035,7 @@ d'erreur, et le détail de chaque ROM dans son `rom2altsound.log` (aussi avec `-
 
 Chaque ligne sauf la dernière porte la ROM (`rom`), et toutes une étape (`stage`) :
 `start` (son dossier, `out`), `cold-boot` (les réglages d'usine), `boot`, `sam` (le
-décodage statique de Stern SAM), `record` (la commande en cours d'enregistrement : la
+décodage statique de Stern SAM), `spike1` (celui de Stern SPIKE 1), `record` (la commande en cours d'enregistrement : la
 `done`-ième sur `total` de sa passe, `pass`, qui vaut `main`, puis éventuellement `retry`,
 `volume-check`, `factory-offset`, `chips`, `duck-check`, `last`, chacune comptée à partir
 de 1), `pack`, et `done`, la dernière ligne de la ROM : `status` vaut `ok`, `failed` (avec
@@ -969,6 +1095,19 @@ Copiez ensuite le dossier de la ROM à côté de votre table, en
 `<dossier de la table>/altsound/<rom>/` (par exemple
 `Tables/Attack from Mars/altsound/afm_113b/`), et activez le plugin AltSound dans VPinball.
 
+**`new_sound_commands = 1`.** La section `[system]` de l'`altsound.ini` du pack porte cette
+clé, et rom2altsound l'écrit toujours : le pack est indexé sur les vraies commandes son d'un
+octet, le flux propre de VPX 10.8.1 / PinMAME 3.7 et suivants. Absente ou à 0 (le défaut),
+le moteur lit l'ancien flux bruité et apparie les octets, ce qu'attendent les packs faits
+avant cette clé. Un ancien pack continue donc de fonctionner sans changement, et les moteurs
+plus anciens ignorent les clés inconnues. Si vous modifiez un pack à la main, ou convertissez
+un ancien pack pour que ses numéros soient les vraies commandes, mettez
+`new_sound_commands = 1` vous-même ; ne la mettez pas pour un pack hérité. Si un
+`altsound.ini` existe déjà dans le dossier de la ROM, rom2altsound le garde (vos valeurs,
+commentaires et sections), ajoute les clés manquantes et met celle-ci à 1.
+`record_sound_cmds` reste à 0 : elle sert seulement à enregistrer les commandes reçues, pour
+le débogage, et un pack n'en a pas besoin.
+
 ### Ce que vous obtenez
 
 ```
@@ -981,11 +1120,12 @@ afm_113b/
 ├── ...
 ├── altsound.csv                format AltSound (celui choisi dans altsound.ini)
 ├── g-sound.csv                 format G-Sound (mettre format = g-sound dans altsound.ini pour l'utiliser)
-├── altsound.ini                le format, et le contrôle du volume par la ROM désactivé
+├── altsound.ini                le format, new_sound_commands = 1, et le contrôle du volume par la ROM désactivé
 ├── manifest.json               toutes les mesures : noms, durées, niveaux, boucles, jumeaux...
 ├── index.html                  une page pour écouter chaque son dans un navigateur (voir plus bas)
 ├── replace/                    vos propres fichiers de sons, si vous en remplacez (voir plus bas)
 ├── replacements.csv            quel son joue lequel de vos fichiers, à quel volume
+├── lines.csv                   lignes désactivées, et lignes ajoutées à un son (voir plus bas)
 ├── cold-boot.json              le déroulé du démarrage en réglages d'usine
 └── factory-nvram/afm_113b.nv   les réglages d'usine avec lesquels la ROM a été jouée
 ```
@@ -1084,8 +1224,9 @@ baissé par GAIN. Si même à son maximum un fichier reste plus faible que le so
 la page le dit.
 
 Vos fichiers vont dans le dossier `replace/` du pack (`replace/0x000A-<votre fichier>`), et
-`replacements.csv` les liste : le son, le fichier, son GAIN et le nom du fichier que vous
-avez choisi. Dans `altsound.csv` et `g-sound.csv`, seuls FNAME et GAIN des lignes de ce son
+`replacements.csv` les liste : le son, le fichier, son GAIN, le nom du fichier que vous
+avez choisi, le niveau du fichier (LUFS) et de combien vous l'avez réglé plus fort ou plus
+doux que le son de la ROM (OFFSET, en dB). Dans `altsound.csv` et `g-sound.csv`, seuls FNAME et GAIN des lignes de ce son
 changent (y compris ses copies sous d'autres numéros : les lignes `0xFDxx` de Whitestar, les
 lignes de la carte 1 en System 11) ; les voies, le ducking et les types restent ceux de la
 ROM. Les fichiers de la ROM ne sont jamais modifiés.
@@ -1118,10 +1259,24 @@ rom2altsound replace altsound/taf_l5                            # après avoir m
 
 Reconstruire le pack (un nouveau rom2altsound, un nouveau PinMAME) garde `replace/` et
 `replacements.csv` et les applique au nouveau pack ; un son que le nouveau pack n'a plus est
-signalé et reste dans `replacements.csv`. AltSound joue le WAV, le MP3, le FLAC et l'Ogg
+signalé et reste dans `replacements.csv`. Si le son de la ROM sort à un autre niveau (un
+nouveau PinMAME peut changer la sortie d'une carte), GAIN est recalculé pour que votre
+fichier reste là où vous l'avez mis par rapport au son de la ROM (son OFFSET). La ligne de
+commande mesure pour cela les fichiers WAV ; pour un autre format donné avec `--file`, GAIN
+reste tel quel. AltSound joue le WAV, le MP3, le FLAC et l'Ogg
 Vorbis, pas l'Ogg Opus : la page enregistre un fichier Opus (et tout autre format que le
 navigateur sait lire) en WAV. Pour partager vos remplacements, partagez `replace/` et
 `replacements.csv` : ils ne contiennent aucun son de la ROM.
+
+**Les lignes d'un son.** Le bouton **≡** d'une ligne (ou `l`) liste les lignes que le son a dans
+`altsound.csv`. Désactiver une ligne la retire du CSV : si toutes les lignes sont désactivées,
+c'est le son de la ROM qui joue, un moyen simple de récupérer un son sans supprimer le pack.
+**⧉** duplique une ligne et **Add a line with a file...** en ajoute une avec un de vos fichiers :
+avec plusieurs lignes actives, AltSound en tire une au hasard à chaque départ du son. Chaque
+ligne a son GAIN ; **✕** supprime une ligne ajoutée. La ligne propre du son porte l'id : on peut
+seulement la désactiver. `lines.csv` garde tout cela (`lines-base.csv` les lignes d'origine) ;
+une nouvelle extraction le réapplique, et `rom2altsound replace <dossier>` l'applique après une
+modification à la main.
 
 **Sur les cartes DCS (Williams/Bally 1993-1999), le mixage vient de la ROM elle-même.**
 Chaque commande de son DCS est un petit programme qui dit sur quelle voie de la carte elle
@@ -1175,6 +1330,7 @@ Ce que rom2altsound sait tirer de chaque famille de carte son :
 | Data East (BSMT) ⁹ | ✅ | ⚠️ ³ | ✅ ⁴ ⁶ | ❌ | ❌ | ❌ |
 | Sega / Stern Whitestar (BSMT) ⁹ | ✅ | ⚠️ ³ | ✅ | ❌ | ❌ | ❌ |
 | Stern SAM | ✅ ⁷ | ✅ ⁷ | ✅ ⁷ | ❌ | ❌ | ❌ |
+| [Stern SPIKE 1](#stern-spike-1-1) | ⚠️ | ⚠️ | ⚠️ | ❌ | ❌ | ❌ |
 | Bally Cheap Squeak / Turbo Cheap Squeak | ✅ ¹⁰ | ⚠️ ⁵ ¹⁰ | ✅ ⁴ | ❌ | ❌ | ❌ |
 | Bally Sounds Plus -51 (1979-1983) ¹² | ✅ ¹³ | ⚠️ ¹³ | ✅ ⁴ | ❌ | ❌ | ❌ |
 | Bally Sounds Plus -56, avec voix (1980-1981) ¹² | ✅ ¹³ | ⚠️ ¹³ | ✅ ⁴ | ❌ | ❌ | ❌ |
@@ -1362,6 +1518,7 @@ joue en sortie d'usine, pour toutes les familles de cartes, quelle que soit la t
 | WPCS | `79 0C F3`, niveau 12/31 (Twilight Zone, The Addams Family) | inchangés : c'était déjà la référence |
 | Whitestar | `FE 2C FD`, niveau 3/31 (Apollo 13, Monopoly) | 25 à 33 dB sous l'ancienne référence (Monopoly -24,6 dB, Apollo 13 -32,6 dB) |
 | Stern SAM | atténuation du convertisseur `E8` (AC/DC), jouée par PinMAME à 81 % | 1,8 dB sous la pleine échelle (voir [Stern SAM](#stern-sam-1)) |
+| Stern SPIKE 1 | potentiomètre 14/128 (Ghostbusters) | 19,2 dB sous la pleine échelle (voir [Stern SPIKE 1](#stern-spike-1-1)) |
 | System 11, Data East, Bally | aucun étage de volume : pleine échelle, le seul niveau | inchangés |
 
 **Comment** : les sons sont enregistrés au volume de référence (plus bas), le plus fort
@@ -1454,6 +1611,44 @@ acd_168h/
   `g-sound.csv`) ; les autres sont des effets sonores.
 - Non lus : les variations de volume propres aux scripts, et la façon dont le jeu mélange
   les sons entre eux (pas de ducking, pas d'arrêts).
+
+### Stern SPIKE 1
+
+Les Stern SPIKE de 2014 à 2018 mélangent leurs sons dans le programme du jeu, comme les SAM, et
+rom2altsound les lit sans émulation : donnez-lui les fichiers `game` et `image.bin` du jeu de
+ROM, dans le zip de PinMAME ou dans un dossier à son nom (les fichiers des cartes de nœud ne
+servent pas). Comparé au jeu sur **Ghostbusters Pro 1.17.0** (24 s ; 1605 flux, 2 heures de
+son). Lus aussi, par les mêmes règles, sur Game of Thrones Pro 1.37 (1925 sons, 37 boucles),
+KISS LE 1.41 (855 sons) et Whoa Nellie! Big Juicy Melons 1.55 (1526 sons, en 24 kHz) ; leur
+`manifest.json` liste ce que personne n'a comparé au jeu (`spike1.unverified`) : dites-nous
+comment ils sonnent. **Pas lus** : les titres plus récents, Primus, Pabst Blue Ribbon et Heavy
+Metal, dont les données de son semblent chiffrées ; rom2altsound le dit et s'arrête.
+
+```
+gbust_117/
+├── s019C-gbust_117.wav         un fichier par son distinct, nommé d'après son numéro de script, mono
+│                               ou stéréo à sa propre fréquence (44,1 kHz, quelques-uns à 22,05 kHz)
+├── s062E-gbust_117.wav         un morceau : intro + un cycle, avec ses points de boucle (smpl)
+├── s062E-gbust_117-loop.wav    ...le cycle seul, s062E-gbust_117-extended.wav l'intro + 5 min
+├── altsound.csv, g-sound.csv   indexés par les appels de son du jeu, avec ses propres noms
+├── altsound.ini                (tune_main_play, fx_coin_full_credit...)
+└── manifest.json               scripts, appels, flux, durées, sonie, ce qui n'est pas vérifié
+```
+
+- **Disque** : le son y prend beaucoup de place. Le pack de Ghostbusters fait 2,6 Go, 1,3 Go
+  avec `--intro-loop-secs 0`. Préférez un dossier ou un zip sans compression : un `image.bin`
+  compressé est d'abord décompressé dans un fichier temporaire (jusqu'à 1,9 Go de plus).
+- **Volume** : les fichiers sont au niveau que leur donnent les scripts du jeu (pas de 1/3 dB)
+  et à la position d'usine du potentiomètre de volume, lue dans le programme : 14 sur 128 sur
+  Ghostbusters, -19,2 dB, comme PinMAME le joue. `--volume reference` laisse le potentiomètre
+  à pleine échelle. La tonalité est un réglage du propriétaire et n'est pas appliquée : à sa
+  valeur par défaut elle retire 2 à 4 dB à tout sauf aux graves.
+- **AltSound** : une ligne par variante qu'un appel peut choisir. **VPinball ne sait pas jouer
+  le pack aujourd'hui** : comme pour les SAM, PinMAME devrait signaler les appels de son du
+  jeu, et aucun ne le fait pour SPIKE 1. Les fichiers servent à éditer et à mesurer.
+- **Vérifié sur aucun jeu** : les flux ADPCM, les programmes sans symboles, plusieurs langues
+  parlées. Non lus : Transformers The Pin et Avengers The Pin (de simples fichiers WAV dans le
+  jeu de ROM) et les sons chiffrés ; rom2altsound le dit et s'arrête.
 
 ### Le programme du BSMT2000
 
@@ -1558,13 +1753,14 @@ quand il voit les deux zips. Détails :
   Whitestar et System 11 à deux cartes portent des lignes en plus pour les identifiants
   qu'AltSound cherche. Famille par famille :
   [In VPinball](docs/families/common.md#in-vpinball).
-- Les packs **Pinball 2000** ne se jouent pas encore dans VPinball : les requêtes son du
-  jeu ne passent pas par le chemin des commandes son de PinMAME (voir la note 16 sous
+- Les packs **Pinball 2000** se jouent dans VPinball avec le changement 0015 de PinMAME (pas en amont) : les requêtes son du
+  jeu ne passent pas par le chemin des commandes son de PinMAME, le changement journalise la piste de chaque requête (voir la note 16 sous
   [Cartes son prises en charge](#cartes-son-prises-en-charge)).
-- Les packs **Stern SAM** ne se jouent pas encore dans VPinball (voir
-  [Stern SAM](#stern-sam-1)). Seul AC/DC LE 1.68 a été vérifié : les autres jeux SAM
-  peuvent différer (une ROM où aucun répertoire d'échantillons n'est trouvé s'arrête sur
-  une erreur).
+- Les packs **Stern SAM** se jouent dans VPinball avec le changement 0014 de PinMAME (pas en amont), vérifié sur
+  dix vraies tables (voir [Stern SAM](#stern-sam-1)). Une ROM où aucun répertoire d'échantillons n'est trouvé s'arrête sur
+  une erreur.
+- Les packs **Stern SPIKE 1** ne se jouent pas encore dans VPinball (voir
+  [Stern SPIKE 1](#stern-spike-1-1)).
 
 Le fonctionnement détaillé, mesuré ROM par ROM (en anglais) :
 [docs/how-it-works.md](docs/how-it-works.md).

@@ -8,6 +8,9 @@
   `pupvideos` folder in the `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
 - **VPinPlay Media Source**: Uses the library list of the server instead of a request for every search, so searches are
   faster and no longer limited.
+- **rom2altsound 0.9.0**: The ALT sound generation supports the latest rom2altsound version. Generated packs are marked for
+  the sound commands of newer VPX/PinMAME versions, and sounds without a name get a suggested one. Existing installations
+  are updated with the update button in the rom2altsound dialog.
 - **Fixes**:
   - PUP pack uploads in Standalone mode were reported as successful, but nothing was installed.
   - PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
