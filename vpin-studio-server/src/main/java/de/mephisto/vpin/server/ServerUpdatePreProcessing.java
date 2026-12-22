@@ -9,6 +9,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.zip.CRC32;
 
+import de.mephisto.vpin.server.altsound.Rom2AltSoundService;
 import de.mephisto.vpin.commons.utils.Updater;
 import de.mephisto.vpin.restclient.system.NVRamsInfo;
 import de.mephisto.vpin.restclient.util.OSUtil;
@@ -135,6 +136,10 @@ public class ServerUpdatePreProcessing {
             }
             // Validate local file against manifest fields.
             else if (!isUpToDate(entry, localFile)) {
+                if (isNewerVersionInstalled(entry, localFile)) {
+                    LOG.info("[NEWER] {} is newer than version {} of the manifest, keeping it", entry.getName(), entry.getVersion());
+                    continue;
+                }
                 LOG.info("[OUTDATED] {} -> downloading", entry.getName());
                 download = true;
             }
@@ -304,7 +309,7 @@ public class ServerUpdatePreProcessing {
     }
 
     private static final List<String> WINDOWS_ONLY_EXTENSIONS = Arrays.asList("exe", "dll", "pdb", "vbs", "bat");
-    private static final List<String> WINDOWS_ONLY_FOLDERS = Arrays.asList("DOFTest/", "pinemhi/", "jvm/", "puppacktweaker/");
+    private static final List<String> WINDOWS_ONLY_FOLDERS = Arrays.asList("DOFTest/", "pinemhi/", "jvm/", "puppacktweaker/", "rom2altsound/");
 
     /**
      * Manifest entries for Windows tools, which are useless on other platforms.
@@ -443,6 +448,18 @@ public class ServerUpdatePreProcessing {
         }
 
         return true;
+    }
+
+    /**
+     * Returns {@code true} if the manifest entry has a version and the installed executable is newer,
+     * e.g. because the user has updated it in the Studio.
+     */
+    private static boolean isNewerVersionInstalled(ServerUpdateFileEntry entry, File localFile) {
+        if (StringUtils.isEmpty(entry.getVersion())) {
+            return false;
+        }
+        String installedVersion = Rom2AltSoundService.readVersion(localFile);
+        return installedVersion != null && Rom2AltSoundService.isNewer(installedVersion, entry.getVersion());
     }
 
     /**

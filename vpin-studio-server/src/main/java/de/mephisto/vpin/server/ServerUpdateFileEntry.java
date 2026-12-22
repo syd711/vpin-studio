@@ -60,6 +60,12 @@ public class ServerUpdateFileEntry {
   private String crc32;
 
   /**
+   * Version of an executable that users can also update on their own (e.g. rom2altsound).
+   * If set, an installed version that is newer is kept instead of being replaced.
+   */
+  private String version;
+
+  /**
    * Whether the file must be deleted instead of downloaded
    */
   private Boolean delete;
@@ -133,6 +139,14 @@ public class ServerUpdateFileEntry {
 
   public void setCrc32(String crc32) {
     this.crc32 = (crc32 == null) ? null : crc32.toUpperCase();
+  }
+
+  public String getVersion() {
+    return version;
+  }
+
+  public void setVersion(String version) {
+    this.version = version;
   }
 
   public Boolean isDelete() {

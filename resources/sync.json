@@ -233,6 +233,15 @@
   "length" : 890880,
   "crc32" : "#7A69B370"
 }, {
+  "name" : "rom2altsound/LICENSE",
+  "length" : 1515,
+  "crc32" : "#F0D9F312"
+}, {
+  "name" : "rom2altsound/rom2altsound.exe",
+  "length" : 48196544,
+  "crc32" : "#5493CA5B",
+  "version" : "0.9.0"
+}, {
   "name" : "themes/README.txt",
   "length" : 311,
   "crc32" : "#BAC39EB8"

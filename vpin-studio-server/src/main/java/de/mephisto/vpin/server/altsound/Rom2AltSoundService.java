@@ -404,6 +404,19 @@ public class Rom2AltSoundService {
     if (version != null && installedVersionExeModified == exe.lastModified()) {
       return version;
     }
+    version = readVersion(exe);
+    if (version != null) {
+      installedVersion = version;
+      installedVersionExeModified = exe.lastModified();
+    }
+    return version;
+  }
+
+  /**
+   * The version of the given rom2altsound executable, null if it cannot be read.
+   */
+  @Nullable
+  public static String readVersion(@NonNull File exe) {
     try {
       Process process = new ProcessBuilder(exe.getAbsolutePath(), "--version").redirectErrorStream(true).start();
       String output;
@@ -414,10 +427,9 @@ public class Rom2AltSoundService {
         process.destroyForcibly();
         return null;
       }
-      version = StringUtils.removeStart(StringUtils.removeStart(output, "rom2altsound").trim(), "v");
-      installedVersion = version;
-      installedVersionExeModified = exe.lastModified();
-      return version;
+      // anything else than a version (e.g. an error message) must not be compared
+      String version = StringUtils.removeStart(StringUtils.removeStart(output, "rom2altsound").trim(), "v");
+      return version.matches("\\d+(\\.\\d+)+\\S*") ? version : null;
     }
     catch (Exception e) {
       LOG.error("Failed to read the rom2altsound version: {}", e.getMessage(), e);
@@ -428,7 +440,7 @@ public class Rom2AltSoundService {
   /**
    * Compares dotted version numbers, e.g. 0.2.10 is newer than 0.2.6.
    */
-  static boolean isNewer(@NonNull String latest, @NonNull String installed) {
+  public static boolean isNewer(@NonNull String latest, @NonNull String installed) {
     String[] l = latest.split("[.-]");
     String[] i = installed.split("[.-]");
     for (int n = 0; n < Math.max(l.length, i.length); n++) {
