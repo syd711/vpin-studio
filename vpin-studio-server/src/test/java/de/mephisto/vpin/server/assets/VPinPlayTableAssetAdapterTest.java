@@ -24,11 +24,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class VPinPlayTableAssetAdapterTest {
   private final static String KEY = "vpxm_test";
+  private final static String ETAG = "\"c1\"";
   private final static byte[] FILE = "media file".getBytes(StandardCharsets.UTF_8);
 
   private final List<String> apiCalls = Collections.synchronizedList(new ArrayList<>());
@@ -38,14 +40,14 @@ public class VPinPlayTableAssetAdapterTest {
   private String baseUrl;
   private TableAssetSource source;
   private VPinPlayTableAssetAdapter adapter;
-  private int searchStatus = 200;
+  private int libraryStatus = 200;
 
   @BeforeEach
   void setUp() throws Exception {
     server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
     baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
     server.createContext("/api/v1/me", e -> respond(e, isAuthorized(e) ? 200 : 401, "{}".getBytes()));
-    server.createContext("/api/v1/media", this::handleSearch);
+    server.createContext("/api/v1/library", this::handleLibrary);
     server.createContext("/media/", e -> {
       mediaAuthHeaders.add(String.valueOf(e.getRequestHeaders().getFirst("Authorization")));
       respond(e, 200, FILE);
@@ -77,40 +79,44 @@ public class VPinPlayTableAssetAdapterTest {
     e.close();
   }
 
-  private void handleSearch(HttpExchange e) throws IOException {
-    String query = e.getRequestURI().getRawQuery();
-    apiCalls.add(query);
+  private void handleLibrary(HttpExchange e) throws IOException {
+    String etag = e.getRequestHeaders().getFirst("If-None-Match");
+    apiCalls.add(String.valueOf(etag));
     if (!isAuthorized(e)) {
       respond(e, 401, new byte[0]);
       return;
     }
-    if (searchStatus != 200) {
+    if (libraryStatus != 200) {
       e.getResponseHeaders().add("Retry-After", "120");
-      respond(e, searchStatus, new byte[0]);
+      respond(e, libraryStatus, new byte[0]);
+      return;
+    }
+    if (ETAG.equals(etag)) {
+      e.sendResponseHeaders(304, -1);
+      e.close();
       return;
     }
 
-    String t2 = table("T/Terminator 2 (Williams 1991)", "BunvWvh9", """
+    String t2 = table("T/Terminator 2 (Williams 1991)", "BunvWvh9", "\"mergedId\"", """
         "Wheel": [%s, %s], "Audio": [%s], "Topper": [%s], "Logo": [%s]
         """.formatted(file("(Wheel) Terminator 2.webp", "image"), file("(Wheel) Terminator 2 ALT1.png", "image"),
         file("(Audio) Terminator 2.mp3", "audio"), file("(Topper) Terminator 2.webm", "video"),
         file("(Logo) Terminator 2.webm", "video")));
-    String jps = table("J/JPs Terminator 2 (Original 2020)", "", """
+    String jps = table("J/JPs Terminator 2 (Original 2020)", "", "", """
         "Wheel": [%s, {"name": "(Wheel) evil.png", "kind": "image", "size": 1, "sha1": "", "url": "https://example.com/evil.png"}]
         """.formatted(file("(Wheel) JPs Terminator 2.png", "image")));
 
-    String tables = "";
-    if (query.equals("vps_id=BunvWvh9")) {
-      tables = t2;
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    try (GZIPOutputStream gzip = new GZIPOutputStream(out)) {
+      gzip.write(("{\"cursor\": \"c1\", \"full\": true, \"tables\": [" + jps + "," + t2 + "], \"removed\": []}").getBytes(StandardCharsets.UTF_8));
     }
-    else if (query.startsWith("q=terminator")) {
-      tables = jps + "," + t2;
-    }
-    respond(e, 200, ("{\"tables\": [" + tables + "], \"more\": false}").getBytes(StandardCharsets.UTF_8));
+    e.getResponseHeaders().add("ETag", ETAG);
+    e.getResponseHeaders().add("Content-Encoding", "gzip");
+    respond(e, 200, out.toByteArray());
   }
 
-  private static String table(String folder, String vpsId, String media) {
-    return "{\"folder\": \"%s\", \"name\": \"%s\", \"vps_id\": \"%s\", \"media\": {%s}}".formatted(folder, folder.substring(2), vpsId, media);
+  private static String table(String folder, String vpsId, String also, String media) {
+    return "{\"folder\": \"%s\", \"name\": \"%s\", \"vps_id\": \"%s\", \"also\": [%s], \"media\": {%s}}".formatted(folder, folder.substring(2), vpsId, also, media);
   }
 
   private String file(String name, String kind) {
@@ -154,15 +160,27 @@ public class VPinPlayTableAssetAdapterTest {
   }
 
   @Test
-  void search_usesOneCallForAllScreensOfATable() throws Exception {
+  void search_loadsTheLibraryOnce_andChecksItForChangesAfterInvalidate() throws Exception {
     assertEquals(2, search(VPinScreen.Wheel, game("BunvWvh9"), "").size());
     assertEquals("audio/mpeg", search(VPinScreen.Audio, game("BunvWvh9"), "").getFirst().getMimeType());
     assertEquals("video/webm", search(VPinScreen.Topper, game("BunvWvh9"), "").getFirst().getMimeType());
     assertTrue(search(VPinScreen.AudioLaunch, game("BunvWvh9"), "").isEmpty());
-    assertEquals(List.of("vps_id=BunvWvh9"), apiCalls);
+    assertEquals(3, search(VPinScreen.Wheel, null, "terminator").size());
+    assertEquals(List.of("null"), apiCalls);
 
     adapter.invalidateMediaCache();
-    search(VPinScreen.Wheel, game("BunvWvh9"), "");
+    assertEquals(2, search(VPinScreen.Wheel, game("BunvWvh9"), "").size());
+    assertEquals(2, search(VPinScreen.Wheel, game("BunvWvh9"), "").size());
+    assertEquals(List.of("null", ETAG), apiCalls);
+  }
+
+  @Test
+  void search_keepsTheLoadedLibrary_whenTheServerFails() throws Exception {
+    assertEquals(2, search(VPinScreen.Wheel, game("BunvWvh9"), "").size());
+    adapter.invalidateMediaCache();
+    libraryStatus = 503;
+    assertEquals(2, search(VPinScreen.Wheel, game("BunvWvh9"), "").size());
+    assertEquals(2, search(VPinScreen.Wheel, game("BunvWvh9"), "").size());
     assertEquals(2, apiCalls.size());
   }
 
@@ -178,9 +196,18 @@ public class VPinPlayTableAssetAdapterTest {
   }
 
   @Test
-  void search_worksWithoutGame() throws Exception {
-    assertEquals(3, search(VPinScreen.Wheel, null, "terminator 2").size());
-    assertEquals(List.of("q=terminator+2"), apiCalls);
+  void search_findsMergedVpsIds() throws Exception {
+    assertEquals(2, search(VPinScreen.Wheel, game("mergedId"), "").size());
+    assertTrue(search(VPinScreen.Wheel, game("unknown"), "").isEmpty());
+  }
+
+  @Test
+  void search_matchesTheStartOfAllWords() throws Exception {
+    assertEquals(3, search(VPinScreen.Wheel, null, "2 TERMI").size());
+    assertEquals(1, search(VPinScreen.Wheel, null, "JP's Terminator").size());
+    assertEquals(2, search(VPinScreen.Wheel, null, "terminator (Williams)").size());
+    assertTrue(search(VPinScreen.Wheel, null, "minator").isEmpty());
+    assertTrue(search(VPinScreen.Wheel, null, "--").isEmpty());
   }
 
   @Test
@@ -198,9 +225,9 @@ public class VPinPlayTableAssetAdapterTest {
 
   @Test
   void search_pausesAfterRequestLimit() throws Exception {
-    searchStatus = 429;
+    libraryStatus = 429;
     assertTrue(search(VPinScreen.Wheel, game("BunvWvh9"), "terminator").isEmpty());
-    searchStatus = 200;
+    libraryStatus = 200;
     assertTrue(search(VPinScreen.Wheel, game("BunvWvh9"), "terminator").isEmpty());
     assertEquals(1, apiCalls.size());
   }

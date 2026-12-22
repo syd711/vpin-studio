@@ -6,6 +6,8 @@
   emulator. Backglasses of EM and alphanumeric games (with score displays) are skipped.
 - **PUP Packs in Standalone Mode**: PUP packs can be uploaded, viewed and deleted. They are installed into the
   `pupvideos` folder in the `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
+- **VPinPlay Media Source**: Uses the library list of the server instead of a request for every search, so searches are
+  faster and no longer limited.
 - **Fixes**:
   - PUP pack uploads in Standalone mode were reported as successful, but nothing was installed.
   - PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.

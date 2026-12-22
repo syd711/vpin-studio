@@ -21,26 +21,29 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPInputStream;
 
 /**
- * Searches the VPinPlay media library, see https://media.vpinplay.com/api-spec (section 12).
+ * Looks up the media in the library list of VPinPlay, see https://media.vpinplay.com/api-spec. The list of all tables is
+ * loaded with the first search and kept in memory, so the searches themselves don't call the server.
  * The API key is only sent to the API, the media files are public.
  */
 public class VPinPlayTableAssetAdapter extends DefaultTableAssetAdapter {
@@ -64,9 +67,8 @@ public class VPinPlayTableAssetAdapter extends DefaultTableAssetAdapter {
       VPinScreen.Other2, "Other"));
 
   private final static int MIN_TERM_LENGTH = 2;
-  private final static int MAX_TERM_LENGTH = 100;
-  private final static int MAX_CACHE_SIZE = 500;
-  private final static long CACHE_TTL_MS = Duration.ofHours(1).toMillis();
+  private final static long LIBRARY_TTL_MS = Duration.ofHours(24).toMillis();
+  private final static int LIBRARY_TIMEOUT_SECONDS = 12; // less than the search timeout of the TableAssetsService
   private final static int DEFAULT_RETRY_SECONDS = 60;
 
   // redirects are not followed, so neither the key nor a download can end up on another host
@@ -76,8 +78,10 @@ public class VPinPlayTableAssetAdapter extends DefaultTableAssetAdapter {
       .build();
 
   private final URI baseUri;
-  private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
-  private volatile long blockedUntil = 0;
+  @Nullable
+  private Library library;
+  private long libraryCheckedAt = 0;
+  private long blockedUntil = 0;
 
   public VPinPlayTableAssetAdapter(@NonNull TableAssetSource source) {
     this(source, BASE_URL);
@@ -109,14 +113,18 @@ public class VPinPlayTableAssetAdapter extends DefaultTableAssetAdapter {
       return Collections.emptyList();
     }
 
+    Library library = getLibrary();
+    if (library == null) {
+      return Collections.emptyList();
+    }
+
     // the media of the matched VPS table first, followed by the matches of the search term
     Map<String, TableAsset> result = new LinkedHashMap<>();
     if (game != null && !StringUtils.isBlank(game.getExtTableId())) {
-      collectAssets(result, findTables("vps_id", game.getExtTableId().trim()), mediaType, screenSegment);
+      collectAssets(result, library.findByVpsId(game.getExtTableId().trim()), mediaType, screenSegment);
     }
-    String query = StringUtils.left(StringUtils.trimToEmpty(term), MAX_TERM_LENGTH);
-    if (query.length() >= MIN_TERM_LENGTH) {
-      collectAssets(result, findTables("q", query), mediaType, screenSegment);
+    if (StringUtils.trimToEmpty(term).length() >= MIN_TERM_LENGTH) {
+      collectAssets(result, library.findByTerm(term), mediaType, screenSegment);
     }
     return new ArrayList<>(result.values());
   }
@@ -137,55 +145,85 @@ public class VPinPlayTableAssetAdapter extends DefaultTableAssetAdapter {
   }
 
   /**
-   * The search is limited to 300 calls per hour, so all media types of a table are requested and cached at once.
+   * Returns the library list, which is checked for changes once a day. An outdated list is still used if the server is
+   * not available.
    */
-  private List<LibraryTable> findTables(String parameter, String value) throws Exception {
-    String query = parameter + "=" + URLEncoder.encode(value, StandardCharsets.UTF_8);
-    // VPS ids are case-sensitive, search terms are not
-    String cacheKey = parameter.equals("q") ? query.toLowerCase(Locale.ROOT) : query;
+  @Nullable
+  private synchronized Library getLibrary() throws InterruptedException {
+    long now = System.currentTimeMillis();
+    boolean outdated = library == null || now - libraryCheckedAt >= LIBRARY_TTL_MS;
+    if (outdated && now >= blockedUntil) {
+      try {
+        loadLibrary();
+      }
+      catch (InterruptedException e) {
+        throw e;
+      }
+      catch (Exception e) {
+        blockedUntil = System.currentTimeMillis() + DEFAULT_RETRY_SECONDS * 1000L;
+        LOG.error("Failed to load the VPinPlay media library: {}", e.toString());
+      }
+    }
+    return library;
+  }
 
-    CacheEntry entry = cache.get(cacheKey);
-    if (entry != null && System.currentTimeMillis() - entry.created() < CACHE_TTL_MS) {
-      return entry.tables();
+  private void loadLibrary() throws Exception {
+    HttpRequest.Builder builder = newApiRequest("api/v1/library?type=" + String.join(",", MEDIA_TYPES.values()))
+        .header("Accept-Encoding", "gzip");
+    if (library != null && library.etag() != null) {
+      builder.header("If-None-Match", library.etag());
     }
 
-    if (System.currentTimeMillis() < blockedUntil) {
-      LOG.info("Skipped VPinPlay media search, the request limit has been reached.");
-      return Collections.emptyList();
+    // the timeout of the request does not include the body
+    CompletableFuture<HttpResponse<byte[]>> future = HTTP_CLIENT.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+    HttpResponse<byte[]> response;
+    try {
+      response = future.get(LIBRARY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+    finally {
+      future.cancel(true);
     }
 
-    HttpResponse<String> response = get("api/v1/media?" + query);
-    if (response.statusCode() != 200) {
+    if (response.statusCode() == 200) {
+      byte[] body = response.body();
+      if ("gzip".equalsIgnoreCase(response.headers().firstValue("Content-Encoding").orElse(null))) {
+        try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(body))) {
+          body = in.readAllBytes();
+        }
+      }
+      LibraryList list = OBJECT_MAPPER.readValue(body, LibraryList.class);
+      if (list.tables() == null) {
+        throw new IOException("The library list has no tables.");
+      }
+      library = Library.of(response.headers().firstValue("ETag").orElse(null), list.tables());
+      LOG.info("Loaded the VPinPlay media library with {} tables.", list.tables().size());
+    }
+    else if (response.statusCode() != 304) {
       handleError(response);
-      return Collections.emptyList();
+      return;
     }
-
-    SearchResult searchResult = OBJECT_MAPPER.readValue(response.body(), SearchResult.class);
-    List<LibraryTable> tables = searchResult.tables() != null ? searchResult.tables() : Collections.emptyList();
-    if (cache.size() >= MAX_CACHE_SIZE) {
-      cache.clear();
-    }
-    cache.put(cacheKey, new CacheEntry(System.currentTimeMillis(), tables));
-    return tables;
+    libraryCheckedAt = System.currentTimeMillis();
   }
 
   private HttpResponse<String> get(String path) throws IOException, InterruptedException {
-    HttpRequest request = HttpRequest.newBuilder(baseUri.resolve(path))
+    return HTTP_CLIENT.send(newApiRequest(path).build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpRequest.Builder newApiRequest(String path) {
+    return HttpRequest.newBuilder(baseUri.resolve(path))
         .timeout(Duration.ofSeconds(6))
         .header("Authorization", "Bearer " + source.getApiKey().trim())
         .header("User-Agent", getUserAgent())
-        .GET()
-        .build();
-    return HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        .GET();
   }
 
-  private void handleError(HttpResponse<String> response) {
+  private synchronized void handleError(HttpResponse<?> response) {
     int status = response.statusCode();
-    if (status == 429) {
-      int seconds = response.headers().firstValue("Retry-After").filter(StringUtils::isNumeric)
-          .map(s -> Integer.parseInt(StringUtils.left(s, 6))).orElse(DEFAULT_RETRY_SECONDS);
-      blockedUntil = System.currentTimeMillis() + seconds * 1000L;
-      LOG.warn("The VPinPlay media request limit has been reached, the search is paused for {} seconds.", seconds);
+    int seconds = response.headers().firstValue("Retry-After").filter(StringUtils::isNumeric)
+        .map(s -> Integer.parseInt(StringUtils.left(s, 6))).orElse(DEFAULT_RETRY_SECONDS);
+    blockedUntil = System.currentTimeMillis() + seconds * 1000L;
+    if (status == 429 || status == 503) {
+      LOG.warn("The VPinPlay media library is not available (HTTP status {}), next try in {} seconds.", status, seconds);
     }
     else if (status == 401) {
       LOG.error("The VPinPlay media API key has been rejected, check the key in the media source settings.");
@@ -339,9 +377,12 @@ public class VPinPlayTableAssetAdapter extends DefaultTableAssetAdapter {
     return false;
   }
 
+  /**
+   * The next search checks the library for changes.
+   */
   @Override
-  public void invalidateMediaCache() {
-    cache.clear();
+  public synchronized void invalidateMediaCache() {
+    libraryCheckedAt = 0;
   }
 
   private static String getUserAgent() {
@@ -367,13 +408,59 @@ public class VPinPlayTableAssetAdapter extends DefaultTableAssetAdapter {
         '}';
   }
 
-  private record CacheEntry(long created, List<LibraryTable> tables) {
+  /**
+   * @return the lower case words without accents and punctuation
+   */
+  private static List<String> toWords(@Nullable String text) {
+    String normalized = Normalizer.normalize(StringUtils.defaultString(text), Normalizer.Form.NFD)
+        .replaceAll("[\\p{M}'\u2019]", "")
+        .toLowerCase(Locale.ROOT);
+    return Arrays.stream(normalized.split("[^\\p{L}\\p{N}]+")).filter(w -> !w.isEmpty()).toList();
   }
 
-  record SearchResult(List<LibraryTable> tables) {
+  private record IndexedTable(LibraryTable table, List<String> words) {
   }
 
-  record LibraryTable(String name, @JsonProperty("vps_id") String vpsId, Map<String, List<LibraryFile>> media) {
+  private record Library(@Nullable String etag, List<IndexedTable> tables, Map<String, List<LibraryTable>> tablesByVpsId) {
+
+    static Library of(@Nullable String etag, List<LibraryTable> libraryTables) {
+      List<IndexedTable> tables = new ArrayList<>();
+      Map<String, List<LibraryTable>> tablesByVpsId = new HashMap<>();
+      for (LibraryTable table : libraryTables) {
+        tables.add(new IndexedTable(table, toWords(table.name())));
+        // "also" has the other VPS ids of the same game
+        Set<String> vpsIds = new LinkedHashSet<>(table.also() != null ? table.also() : Collections.emptyList());
+        vpsIds.add(table.vpsId());
+        vpsIds.stream().filter(StringUtils::isNotBlank)
+            .forEach(id -> tablesByVpsId.computeIfAbsent(id, k -> new ArrayList<>()).add(table));
+      }
+      return new Library(etag, tables, tablesByVpsId);
+    }
+
+    List<LibraryTable> findByVpsId(String vpsId) {
+      return tablesByVpsId.getOrDefault(vpsId, Collections.emptyList());
+    }
+
+    /**
+     * Like the search of the server, every word of the term must be the start of a word of the name. The server also
+     * compares the VPS name, which is not part of the library list.
+     */
+    List<LibraryTable> findByTerm(String term) {
+      List<String> termWords = toWords(term);
+      if (termWords.isEmpty()) {
+        return Collections.emptyList();
+      }
+      return tables.stream()
+          .filter(t -> termWords.stream().allMatch(termWord -> t.words().stream().anyMatch(word -> word.startsWith(termWord))))
+          .map(IndexedTable::table)
+          .toList();
+    }
+  }
+
+  record LibraryList(List<LibraryTable> tables) {
+  }
+
+  record LibraryTable(String name, @JsonProperty("vps_id") String vpsId, List<String> also, Map<String, List<LibraryFile>> media) {
   }
 
   record LibraryFile(String name, String kind, Long size, String sha1, String url) {
