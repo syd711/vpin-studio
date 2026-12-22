@@ -126,4 +126,30 @@ public class VpxTableInfoFileTest {
   private static void write(File file, String content) throws Exception {
     Files.writeString(file.toPath(), content, StandardCharsets.UTF_8);
   }
+
+  @Test
+  void removeVpsId_keepsOtherFields() throws Exception {
+    File table = createTable("Twister (Sega 1996)", "Twister v1.1.vpx");
+    File existing = new File(table.getParentFile(), "Twister (Sega 1996).info");
+    write(existing, "{\"Info\": {\"Title\": \"Twister\", \"VPSId\": \"abc123\", \"Version\": \"1.1\"}, \"User\": {\"Rating\": 8}, \"VPX\": {\"RunCount\": 3}}");
+
+    assertThat(VpxTableInfoFile.removeVpsId(table)).isTrue();
+
+    assertThat(new ObjectMapper().readTree(existing)).isEqualTo(new ObjectMapper().readTree(
+        "{\"Info\": {\"Title\": \"Twister\", \"Version\": \"1.1\"}, \"User\": {\"Rating\": 8}, \"VPX\": {\"RunCount\": 3}}"));
+  }
+
+  @Test
+  void removeVpsId_withoutVpsId_doesNotWrite() throws Exception {
+    File table = createTable("Twister", "Twister.vpx");
+    File infoFile = new File(table.getParentFile(), "Twister.info");
+    assertThat(VpxTableInfoFile.removeVpsId(table)).isFalse();
+    assertThat(infoFile).doesNotExist();
+
+    for (String content : new String[]{"{\"Info\": {\"Title\": \"Twister\"}}", "{\"User\": {}}", "[]"}) {
+      write(infoFile, content);
+      assertThat(VpxTableInfoFile.removeVpsId(table)).isFalse();
+      assertThat(infoFile).hasContent(content);
+    }
+  }
 }

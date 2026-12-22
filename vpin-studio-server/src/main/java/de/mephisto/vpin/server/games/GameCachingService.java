@@ -1,10 +1,12 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.connectors.vps.matcher.VpsMatch;
 import de.mephisto.vpin.connectors.vps.model.VPSChanges;
 import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.dmd.DMDPackageTypes;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.FilterSettings;
 import de.mephisto.vpin.restclient.games.GameScoreValidation;
@@ -824,6 +826,8 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
       }
     }
 
+    gameDetails = linkByTableInfoVpsId(game, gameDetails);
+
     // Only apply VPS data if the frontend does not provide them
     if (StringUtils.isEmpty(game.getExtTableId())) {
       game.setExtTableId(gameDetails.getExtTableId());
@@ -875,6 +879,68 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     }
 
     return new GameDetailsInfo(game, gameDetails, tableDetails, newGame);
+  }
+
+  /**
+   * Standalone mode has no database with VPS links: a table that is not linked yet is linked with the VPS table of its
+   * information file (see {@link de.mephisto.vpin.server.vpx.VpxTableInfoFile}). The file only has the id of the VPS
+   * table, the table version is searched by the auto-match. This runs once per table, as the link is stored.
+   * <p>
+   * The link is saved without {@link GameService#vpsLink}, its events would build the game again.
+   *
+   * @return the current game details, the given ones may be outdated when the complete game list is fetched
+   */
+  @NonNull
+  private GameDetails linkByTableInfoVpsId(@NonNull Game game, @NonNull GameDetails gameDetails) {
+    if (!StringUtils.isEmpty(gameDetails.getExtTableId()) || !game.isVpxGame()
+        || frontendService.getFrontendType() != FrontendType.Standalone) {
+      return gameDetails;
+    }
+
+    try {
+      String vpsId = frontendService.getTableInfoVpsId(game.getId());
+      if (StringUtils.isEmpty(vpsId) || vpsService.getTableById(vpsId) == null) {
+        return gameDetails;
+      }
+
+      VpsMatch match = findTableVersion(game, vpsId);
+      if (!vpsId.equals(frontendService.getTableInfoVpsId(game.getId()))) {
+        //reset or changed by the user during the auto-match
+        return gameDetails;
+      }
+
+      GameDetails linked = gameDetailsRepositoryService.linkVpsTableIfUnlinked(game.getId(), vpsId,
+          match != null ? match.getExtTableVersionId() : null, match != null ? match.getVersion() : null);
+      if (linked == null) {
+        return gameDetails;
+      }
+      LOG.info("\"{}\" is linked with VPS table {}/{}, its information file has VPS table {}.", game.getGameDisplayName(),
+          linked.getExtTableId(), linked.getExtTableVersionId(), vpsId);
+      return linked;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to link \"{}\" with the VPS table of its information file: {}", game.getGameDisplayName(), e.getMessage(), e);
+      return gameDetails;
+    }
+  }
+
+  /**
+   * An auto-match without overwrite keeps the VPS table of the game and only searches the table version.
+   */
+  @Nullable
+  private VpsMatch findTableVersion(@NonNull Game game, @NonNull String vpsId) {
+    String extTableId = game.getExtTableId();
+    game.setExtTableId(vpsId);
+    try {
+      return vpsService.autoMatch(game, false);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to find the VPS table version of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      return null;
+    }
+    finally {
+      game.setExtTableId(extTableId);
+    }
   }
 
   private void applyGameValidation(@NonNull GameDetailsInfo gameDetailsInfo, boolean findFirstIssueOnly) {

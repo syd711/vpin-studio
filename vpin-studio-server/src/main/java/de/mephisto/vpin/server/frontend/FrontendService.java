@@ -146,6 +146,21 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   }
 
   /**
+   * See {@link FrontendConnector#getTableInfoVpsId(int)}
+   */
+  @Nullable
+  public String getTableInfoVpsId(int gameId) {
+    return getFrontendConnector().getTableInfoVpsId(gameId);
+  }
+
+  /**
+   * See {@link FrontendConnector#removeTableInfoVpsId(int)}
+   */
+  public void removeTableInfoVpsId(int gameId) {
+    getFrontendConnector().removeTableInfoVpsId(gameId);
+  }
+
+  /**
    * Creates or updates the information file (see {@link VpxTableInfoFile}) of a table of a VPX 10.8.1+ emulator from
    * its table details and VPS id, so that it is in sync with the frontend entry.
    *

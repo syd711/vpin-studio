@@ -6,6 +6,9 @@
   emulator. Backglasses of EM and alphanumeric games (with score displays) are skipped.
 - **PUP Packs in Standalone Mode**: PUP packs can be uploaded, viewed and deleted. They are installed into the
   `pupvideos` folder in the `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
+- **VPS Links in Standalone Mode**: Tables are linked with the VPS table of their `.info` file, also tables that have been
+  scanned before. The table version is found by the auto-match. The first table list after the update may take longer.
+  Resetting the VPS link of a table also removes the VPS id from its `.info` file.
 - **VPinPlay Media Source**: Uses the library list of the server instead of a request for every search, so searches are
   faster and no longer limited.
 - **rom2altsound 0.9.0**: The ALT sound generation supports the latest rom2altsound version. Generated packs are marked for

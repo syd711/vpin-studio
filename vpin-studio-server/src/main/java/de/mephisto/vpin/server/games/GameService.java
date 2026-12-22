@@ -5,6 +5,7 @@ import de.mephisto.vpin.connectors.vps.model.VPSChanges;
 import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
 import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.PreferenceNames;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.GameList;
 import de.mephisto.vpin.restclient.games.GameListItem;
@@ -592,6 +593,10 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
 
   public boolean vpsLink(int gameId, String extTableId, String extTableVersionId) {
     GameDetails gameDetails = gameDetailsRepositoryService.findByPupId(gameId);
+    if (StringUtils.isEmpty(extTableId)) {
+      //before the reset is saved, otherwise a concurrent build of the game could link it again
+      resetTableInfoVpsId(gameId, gameDetails);
+    }
     gameDetails.setExtTableId(extTableId);
     gameDetails.setExtTableVersionId(extTableVersionId);
     gameDetailsRepositoryService.saveAndFlush(gameDetails);
@@ -601,6 +606,23 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
 
     gameLifecycleService.notifyGameUpdated(gameId);
     return true;
+  }
+
+  /**
+   * In Standalone mode, tables are linked by the VPS id of their information file (see {@link GameCachingService}), so
+   * it has to be removed with the link. An id that is unknown to the VPS database and was never linked is kept.
+   */
+  private void resetTableInfoVpsId(int gameId, @NonNull GameDetails gameDetails) {
+    if (frontendService.getFrontendType() != FrontendType.Standalone) {
+      return;
+    }
+    String infoVpsId = frontendService.getTableInfoVpsId(gameId);
+    if (StringUtils.isEmpty(infoVpsId)) {
+      return;
+    }
+    if (!StringUtils.isEmpty(gameDetails.getExtTableId()) || vpsService.getTableById(infoVpsId) != null) {
+      frontendService.removeTableInfoVpsId(gameId);
+    }
   }
 
   public boolean fixVersion(int gameId, String version, boolean overwrite) {
