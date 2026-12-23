@@ -104,7 +104,7 @@ public interface FrontendConnector {
    * this, a table whose VPS link has been reset would be linked again.
    */
   default void removeTableInfoVpsId(int id) {
-    //the VPS links of the other frontends do not depend on the information file
+    //the information files of the other frontends are handled by the FrontendService
   }
 
   //----------------------------------

@@ -160,7 +160,7 @@ public class TablesSidebarVpsController implements Initializable, AutoCompleteTe
     if (!games.isEmpty()) {
       try {
         GameRepresentation gameRepresentation = this.games.getFirst();
-        client.getFrontendService().saveVpsMapping(gameRepresentation.getId(), null, null);
+        client.getFrontendService().resetVpsMapping(gameRepresentation.getId());
         EventManager.getInstance().notifyTableChange(gameRepresentation.getId(), null);
       }
       catch (Exception e) {

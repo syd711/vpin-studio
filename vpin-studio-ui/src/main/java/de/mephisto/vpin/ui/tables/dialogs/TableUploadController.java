@@ -139,6 +139,7 @@ public class TableUploadController implements Initializable, DialogController {
    * Whether the medias folder of a table archive is imported into the frontend too, true if not set.
    */
   private static final String IMPORT_MEDIAS = "tableUploadImportMedias";
+  private static final String AUTO_MATCH = "tableUploadAutoMatch";
 
   /**
    * Characters that are not allowed in a folder name on Windows (the subfolder is a single folder, no path).
@@ -988,7 +989,11 @@ public class TableUploadController implements Initializable, DialogController {
       updateSummary();
     });
 
-    autofillCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> updateVpsMatch());
+    autofillCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(AUTO_MATCH)));
+    autofillCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
+      LocalUISettings.saveProperty(AUTO_MATCH, String.valueOf(t1));
+      updateVpsMatch();
+    });
 
     // the whole option card selects its radio button
     uploadImportBox.setOnMouseClicked(e -> selectOption(uploadAndImportRadio));

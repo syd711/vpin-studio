@@ -16,6 +16,11 @@
 - **rom2altsound 0.9.0**: The ALT sound generation supports the latest rom2altsound version. Generated packs are marked for
   the sound commands of newer VPX/PinMAME versions, and sounds without a name get a suggested one. The server installs
   the update on the next start; a newer version installed with the update button of the dialog is kept.
+- **VPS Reset**: Resetting the VPS link also removes the table data and tags that were filled from it. Values you have
+  changed and your own tags are kept. The VPS id is removed from the `.info` file for all frontends, so the next upload
+  does not restore the old link.
+- **Auto-Fill**: With "Overwrite existing values", the VPS feature tags are replaced instead of added to the existing ones.
+- **Table Upload**: The auto-match checkbox keeps its last state.
 - **Fixes**:
   - Linux/macOS: tables launched from the Studio were treated as exited after 90 seconds, so highscores were not
     scanned when the game was actually closed.

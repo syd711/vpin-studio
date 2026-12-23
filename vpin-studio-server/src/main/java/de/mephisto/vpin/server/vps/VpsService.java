@@ -39,6 +39,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.server.VPinStudioServer.Features;
@@ -226,6 +227,20 @@ public class VpsService implements InitializingBean {
     Map<String, VpsDbEntry> entriesById = entries.stream().collect(Collectors.toMap(v -> v.getVpsTableId(), v -> v));
     vpsDatabase.getTables().forEach(v -> augmentTable(v, entriesById.get(v.getId())));
     return vpsDatabase.getTables();
+  }
+
+  /**
+   * @return all features that are used by the table versions of the VPS database
+   */
+  public Set<String> getTableFeatures() {
+    return vpsDatabase.getTables().stream()
+        .filter(t -> t.getTableFiles() != null)
+        .flatMap(t -> t.getTableFiles().stream())
+        .filter(v -> v.getFeatures() != null)
+        .flatMap(v -> v.getFeatures().stream())
+        .filter(f -> !StringUtils.isBlank(f))
+        .map(String::trim)
+        .collect(Collectors.toSet());
   }
 
   public VpsTable getTableById(@Nullable String extTableId) {

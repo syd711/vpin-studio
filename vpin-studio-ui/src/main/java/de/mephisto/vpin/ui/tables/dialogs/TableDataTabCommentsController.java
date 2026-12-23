@@ -81,6 +81,10 @@ public class TableDataTabCommentsController implements Initializable {
     this.textArea.requestFocus();
   }
 
+  public List<String> getTags() {
+    return tagField.getTags();
+  }
+
   public void setTags(List<String> tags) {
     tagField.setTags(tags);
   }

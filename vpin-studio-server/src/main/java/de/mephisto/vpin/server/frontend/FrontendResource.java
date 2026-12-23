@@ -167,6 +167,21 @@ public class FrontendResource {
     return true;
   }
 
+  @PutMapping("/tabledetails/vpsreset/{gameId}")
+  public boolean vpsReset(@PathVariable("gameId") int gameId) {
+    gameMediaService.resetVpsLink(gameId);
+    gameLifecycleService.notifyGameEdited(gameId);
+    return true;
+  }
+
+  @PostMapping("/tabledetails/vpsresetsimulate/{vpsTableId}/{vpsVersionId}/{gameId}")
+  public TableDetails vpsResetSimulate(@PathVariable("gameId") int gameId,
+                                       @PathVariable("vpsTableId") String vpsTableId,
+                                       @PathVariable("vpsVersionId") String vpsVersionId,
+                                       @RequestBody TableDetails tableDetails) {
+    return frontendService.removeVpsData(gameService.getGame(gameId), tableDetails, vpsTableId, vpsVersionId.equals("-") ? null : vpsVersionId);
+  }
+
   @PutMapping("/tabledetails/fixVersion/{gameId}")
   public boolean fixVersion(@PathVariable("gameId") int gameId, @RequestBody Map<String, String> data) throws Exception {
     gameMediaService.fixGameVersion(gameId, data.get("version"), true);

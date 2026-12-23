@@ -10,7 +10,6 @@ import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.preferences.AutoFillSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
-import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.*;
@@ -23,6 +22,7 @@ import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vps.VpsService;
+import de.mephisto.vpin.server.vps.VpsTableDataUtil;
 import de.mephisto.vpin.server.vpx.VPXService;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -146,18 +146,42 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   }
 
   /**
-   * See {@link FrontendConnector#getTableInfoVpsId(int)}
+   * @return the VPS id of the information file of the table, see {@link FrontendConnector#getTableInfoVpsId(int)}
    */
   @Nullable
   public String getTableInfoVpsId(int gameId) {
-    return getFrontendConnector().getTableInfoVpsId(gameId);
+    if (getFrontendType() == FrontendType.Standalone) {
+      return getFrontendConnector().getTableInfoVpsId(gameId);
+    }
+    File tableFile = getVpxTableFile(gameId);
+    VpxTableInfoFile info = tableFile != null ? VpxTableInfoFile.read(tableFile) : null;
+    return info != null ? info.getVpsId() : null;
   }
 
   /**
-   * See {@link FrontendConnector#removeTableInfoVpsId(int)}
+   * Removes the VPS id from the information file of the table, see {@link FrontendConnector#removeTableInfoVpsId(int)}
    */
   public void removeTableInfoVpsId(int gameId) {
-    getFrontendConnector().removeTableInfoVpsId(gameId);
+    if (getFrontendType() == FrontendType.Standalone) {
+      getFrontendConnector().removeTableInfoVpsId(gameId);
+      return;
+    }
+    File tableFile = getVpxTableFile(gameId);
+    if (tableFile == null) {
+      return;
+    }
+    try {
+      VpxTableInfoFile.removeVpsId(tableFile);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to remove the VPS id from the table information file of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);
+    }
+  }
+
+  @Nullable
+  private File getVpxTableFile(int gameId) {
+    Game game = getOriginalGame(gameId);
+    return game != null && game.isVpxGame() ? game.getGameFile() : null;
   }
 
   /**
@@ -324,6 +348,20 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   }
 
   /**
+   * Removes the values that have been filled from the given VPS entry, the table details are not saved.
+   */
+  @NonNull
+  public TableDetails removeVpsData(@NonNull Game game, @NonNull TableDetails tableDetails, @Nullable String vpsTableId, @Nullable String vpsTableVersionId) {
+    VpsTable vpsTable = !StringUtils.isEmpty(vpsTableId) ? vpsService.getTableById(vpsTableId) : null;
+    if (vpsTable != null) {
+      TableInfo tableInfo = vpxService.getTableInfo(game);
+      VpsTableDataUtil.removeVpsData(tableDetails, vpsTable, vpsTable.getTableVersionById(vpsTableVersionId),
+          tableInfo != null ? tableInfo.getTableDescription() : null);
+    }
+    return tableDetails;
+  }
+
+  /**
    * @param forceOverwrite if true, existing table metadata is overwritten regardless of the auto-fill settings
    */
   @NonNull
@@ -423,21 +461,9 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
             }
 
             if (autoFillSettings.isDetails()) {
-              StringBuilder details = new StringBuilder();
-              if (!StringUtils.isEmpty(tableVersion.getComment())) {
-                details.append("VPS Comment:\n");
-                details.append(tableVersion.getComment());
-              }
-              if (tableInfo != null && !StringUtils.isEmpty(tableInfo.getTableDescription())) {
-                String tableDescription = tableInfo.getTableDescription();
-                details.append("\n\n");
-                details.append(tableDescription);
-              }
-
               if (StringUtils.isEmpty(tableDetails.getExtraDetails()) || overwrite) {
-                tableDetails.setExtraDetails(details.toString());
+                tableDetails.setExtraDetails(VpsTableDataUtil.createExtraDetails(tableVersion, tableInfo != null ? tableInfo.getTableDescription() : null));
               }
-
             }
 
             if (autoFillSettings.isNotes()) {
@@ -447,17 +473,12 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
             }
 
             if (autoFillSettings.isTags()) {
-              if (tableVersion.getFeatures() != null && !tableVersion.getFeatures().isEmpty()) {
-                if (StringUtils.isEmpty(tableDetails.getTags()) || overwrite) {
-                  List<String> tagList = TaggingUtil.getTags(tableDetails.getTags());
-                  for (String feature : tableVersion.getFeatures()) {
-                    String tag = feature != null ? feature.trim() : null;
-                    if (!StringUtils.isEmpty(tag) && tagList.stream().noneMatch(tag::equalsIgnoreCase)) {
-                      tagList.add(tag);
-                    }
-                  }
-                  tableDetails.setTags(TaggingUtil.join(tagList));
-                }
+              if (overwrite) {
+                // the features of a previously matched version must not be kept
+                tableDetails.setTags(VpsTableDataUtil.replaceFeatureTags(tableDetails.getTags(), vpsService.getTableFeatures(), tableVersion.getFeatures()));
+              }
+              else if (StringUtils.isEmpty(tableDetails.getTags())) {
+                tableDetails.setTags(VpsTableDataUtil.replaceFeatureTags(null, null, tableVersion.getFeatures()));
               }
             }
 

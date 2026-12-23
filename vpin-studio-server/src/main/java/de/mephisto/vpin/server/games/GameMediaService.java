@@ -436,6 +436,20 @@ public class GameMediaService extends MediaService {
     return vpsMatch;
   }
 
+  /**
+   * Removes the VPS link of the game and the table data that has been filled from it.
+   */
+  public void resetVpsLink(int gameId) {
+    Game game = gameService.getGame(gameId);
+    TableDetails tableDetails = getTableDetails(gameId);
+    if (game != null && tableDetails != null && !StringUtils.isEmpty(game.getExtTableId())) {
+      frontendService.removeVpsData(game, tableDetails, game.getExtTableId(), game.getExtTableVersionId());
+      saveTableDetails(tableDetails, gameId, false);
+    }
+    // must be last, saving the table details writes the VPS ids they still have
+    gameService.vpsLink(gameId, null, null);
+  }
+
   public void fixGameVersion(int gameId, String version, boolean overwrite) {
     // keep track of the version  in the internal database
     if (gameService.fixVersion(gameId, version, overwrite)) {

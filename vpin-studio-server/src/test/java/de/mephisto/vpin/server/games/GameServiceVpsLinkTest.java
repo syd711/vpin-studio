@@ -154,10 +154,23 @@ public class GameServiceVpsLinkTest {
   }
 
   @Test
-  void reset_ofOtherFrontends_doesNotTouchTheInformationFile() {
+  void reset_ofOtherFrontends_removesTheVpsIdOfTheLink() {
+    lenient().when(frontendService.getFrontendType()).thenReturn(FrontendType.Popper);
+    gameDetails.setExtTableId("abc123");
+
+    gameService.vpsLink(GAME_ID, null, null);
+
+    assertThat(infoVpsId()).isNull();
+  }
+
+  /**
+   * The table data dialog also saves the empty VPS link of a table that is not linked.
+   */
+  @Test
+  void reset_ofOtherFrontends_keepsAnIdThatWasNeverLinked() {
+    lenient().when(vpsService.getTableById("abc123")).thenReturn(new VpsTable());
     for (FrontendType type : List.of(FrontendType.Popper, FrontendType.PinballX, FrontendType.PinballY)) {
-      when(frontendService.getFrontendType()).thenReturn(type);
-      gameDetails.setExtTableId("abc123");
+      lenient().when(frontendService.getFrontendType()).thenReturn(type);
 
       gameService.vpsLink(GAME_ID, null, null);
     }

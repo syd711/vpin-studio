@@ -609,18 +609,17 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
   }
 
   /**
-   * In Standalone mode, tables are linked by the VPS id of their information file (see {@link GameCachingService}), so
-   * it has to be removed with the link. An id that is unknown to the VPS database and was never linked is kept.
+   * Tables are linked by the VPS id of their information file (in Standalone mode see {@link GameCachingService}, for
+   * uploads see {@link GameMediaService#completePerTableInstallation(Game)}), so it has to be removed with the link.
+   * An id that was never linked is kept, in Standalone mode only if it is unknown to the VPS database.
    */
   private void resetTableInfoVpsId(int gameId, @NonNull GameDetails gameDetails) {
-    if (frontendService.getFrontendType() != FrontendType.Standalone) {
-      return;
-    }
     String infoVpsId = frontendService.getTableInfoVpsId(gameId);
     if (StringUtils.isEmpty(infoVpsId)) {
       return;
     }
-    if (!StringUtils.isEmpty(gameDetails.getExtTableId()) || vpsService.getTableById(infoVpsId) != null) {
+    if (!StringUtils.isEmpty(gameDetails.getExtTableId())
+        || (frontendService.getFrontendType() == FrontendType.Standalone && vpsService.getTableById(infoVpsId) != null)) {
       frontendService.removeTableInfoVpsId(gameId);
     }
   }

@@ -203,6 +203,23 @@ public class FrontendServiceClient extends VPinStudioClientService {
     getRestClient().post(API + API_SEGMENT_FRONTEND + "/tabledetails/vpsLink/" + gameId, vpsMatch, Boolean.class);
   }
 
+  /**
+   * Removes the VPS link and the table data that has been filled from it.
+   */
+  public void resetVpsMapping(int gameId) throws Exception {
+    getRestClient().put(API + API_SEGMENT_FRONTEND + "/tabledetails/vpsreset/" + gameId, Collections.emptyMap(), Boolean.class);
+  }
+
+  /**
+   * @return the given table details without the data that has been filled from the VPS entry, nothing is saved
+   */
+  public TableDetails removeVpsDataSimulated(int gameId, TableDetails tableDetails, String vpsTableId, String vpsVersionId) throws Exception {
+    if (StringUtils.isEmpty(vpsVersionId)) {
+      vpsVersionId = "-";
+    }
+    return getRestClient().post(API + API_SEGMENT_FRONTEND + "/tabledetails/vpsresetsimulate/" + vpsTableId + "/" + vpsVersionId + "/" + gameId, tableDetails, TableDetails.class);
+  }
+
   public void fixVersion(int gameId, String version) throws Exception {
     Map<String, Object> params = new HashMap<>();
     params.put("version", version);

@@ -348,6 +348,8 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
   @FXML
   private void onVpsReset() {
+    removeVpsData();
+
     this.tableVersionsCombo.valueProperty().removeListener(this);
     game.setExtTableId(null);
     game.setExtTableVersionId(null);
@@ -367,6 +369,27 @@ public class TableDataController extends BasePrevNextController implements AutoC
     fixVersionBtn.setDisable(true);
 
     this.tableVersionsCombo.valueProperty().addListener(this);
+  }
+
+  /**
+   * Must be called before the VPS ids are reset. The changes are saved with the dialog.
+   */
+  private void removeVpsData() {
+    TableDetails tableDetails = tableDetailsBinder.getBean();
+    if (tableDetails == null || StringUtils.isEmpty(game.getExtTableId())) {
+      return;
+    }
+    try {
+      tableDetails.setTags(TaggingUtil.join(tableDataTabCommentsController.getTags()));
+      TableDetails td = client.getFrontendService().removeVpsDataSimulated(game.getId(), tableDetails, game.getExtTableId(), game.getExtTableVersionId());
+      tableDataTabCommentsController.setTags(TaggingUtil.getTags(td.getTags()));
+      tableDetailsBinder.setBean(td, true);
+      setDialogDirty(true);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to remove the VPS data: {}", e.getMessage(), e);
+      WidgetFactory.showAlert(stage, Messages.get("common.error"), e.getMessage());
+    }
   }
 
   @FXML
