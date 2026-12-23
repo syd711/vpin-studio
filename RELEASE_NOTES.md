@@ -23,6 +23,7 @@
   - PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
   - The ALT sound generation with rom2altsound always failed when the factory settings were skipped.
   - Live tracking could install the VPX plugins of an older VPX 10.9 build although newer matching ones were available.
+  - VPX 10.9 could crash when a table was closed with the score-server plugin of the live tracking enabled.
 
 ---
 

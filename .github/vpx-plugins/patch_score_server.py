@@ -9,6 +9,8 @@ score-server targets an older plugin API. Changes made to the checked out source
   * The PinMAME script class is called "PinMAME_Controller".
   * MsgPluginAPI::UnsubscribeMsg has a userData argument.
   * PSC_CLASS_START/PSC_FUNCTIONn/PSC_CLASS_END and SubmitTypeLibrary(endpointId) have new signatures.
+  * The script class is unregistered when the plugin is unloaded, VPX reads its name from the unloaded DLL and crashes
+    on exit otherwise.
   * New messages (VPin Studio):
       round_start     a pinball game starts (current ball changes from 0 to 1+)
       nvram_snapshot  the live NVRAM (base64), sent on every player/ball change and otherwise at most once per
@@ -216,6 +218,12 @@ def main(path: str) -> None:
     p.replace("PSC_CLASS_END(ScoreServerClass)", "PSC_CLASS_END()", "PSC_CLASS_END")
     p.replace("RegisterScoreServerClassSCD(", "RegisterScoreServerClass(", "RegisterScoreServerClassSCD")
     p.replace("scriptApi->SubmitTypeLibrary();", "scriptApi->SubmitTypeLibrary(endpointId);", "SubmitTypeLibrary")
+
+    # upstream never unregisters its class: ~VPXPluginAPIImpl logs the name of every class left in the type library, a
+    # string of the DLL that is unloaded by then (0xC0000005 in strlen, DynamicTypeLibrary::Reset)
+    p.insert_after('        scriptApi->SetCOMObjectOverride("VPinball.ScoreServer", nullptr);\n',
+                   "        UnregisterScoreServerClass([](ScriptClassDef* classDef) { scriptApi->UnregisterScriptClass(classDef); });\n",
+                   "ScoreServerPluginUnload COM override")
 
     # round_start + nvram_snapshot, in the per frame score check (not in the logger, which decodes the ball too)
     function = "void checkAndBroadcastCurrentScores() {"
