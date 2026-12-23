@@ -131,6 +131,26 @@ public class VpxTableInfoFile {
     return infoFile;
   }
 
+  /**
+   * Removes the VPS id from the information file of the given table, all other values are kept. {@link #write} never
+   * does this, it keeps the existing id when no VPS id is given.
+   *
+   * @return true if the file had a VPS id
+   */
+  public static boolean removeVpsId(@NonNull File tableFile) throws Exception {
+    File infoFile = find(tableFile);
+    if (infoFile == null) {
+      return false;
+    }
+    JsonNode root = MAPPER.readTree(infoFile);
+    if (root == null || !(root.get("Info") instanceof ObjectNode info) || info.remove("VPSId") == null) {
+      return false;
+    }
+    Files.writeString(infoFile.toPath(), MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
+    LOG.info("Removed the VPS id from table information file \"{}\"", infoFile.getAbsolutePath());
+    return true;
+  }
+
   private static void putIfNotEmpty(@NonNull ObjectNode node, @NonNull String field, @Nullable String value) {
     if (!StringUtils.isBlank(value)) {
       node.put(field, value.trim());

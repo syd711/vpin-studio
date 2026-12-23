@@ -1,6 +1,8 @@
 package de.mephisto.vpin.server.games;
 
+import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +20,9 @@ public class GameDetailsRepositoryService {
 
   @Autowired
   private GameDetailsRepository gameDetailsRepository;
+
+  @Autowired
+  private EntityManager entityManager;
 
   public GameDetails findByPupId(int pupId) {
     try {
@@ -70,6 +75,25 @@ public class GameDetailsRepositoryService {
 
   public void saveAndFlush(@NonNull GameDetails gameDetails) {
     gameDetailsRepository.saveAndFlush(gameDetails);
+  }
+
+  /**
+   * Links a game that has no VPS link yet, an existing link is kept. This is one conditional update, because an entity
+   * read before may be outdated: all reads of a web request return the same instance. The other columns are not written, also
+   * not the update date, which is shown as the one of the table.
+   *
+   * @param tableVersion only used if the game has no table version
+   * @return the reloaded game details with the current link, null if there are none
+   */
+  @Nullable
+  @Transactional
+  public GameDetails linkVpsTableIfUnlinked(int pupId, @NonNull String extTableId, @Nullable String extTableVersionId, @Nullable String tableVersion) {
+    gameDetailsRepository.linkVpsTableIfUnlinked(pupId, extTableId, extTableVersionId, tableVersion);
+    GameDetails gameDetails = gameDetailsRepository.findByPupId(pupId);
+    if (gameDetails != null) {
+      entityManager.refresh(gameDetails);
+    }
+    return gameDetails;
   }
 
   public void delete(@NonNull GameDetails byPupId) {

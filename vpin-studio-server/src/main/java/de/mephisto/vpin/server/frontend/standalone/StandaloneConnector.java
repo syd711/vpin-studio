@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.server.frontend.BaseConnector;
+import de.mephisto.vpin.server.frontend.GameEntry;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
@@ -284,6 +285,37 @@ public class StandaloneConnector extends BaseConnector {
     }
     catch (Exception e) {
       LOG.error("Failed to write the table information file of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);
+    }
+    finally {
+      infoCache.remove(tableFile.getAbsolutePath());
+    }
+  }
+
+  @Nullable
+  private File getTableFile(int id) {
+    GameEntry entry = getGameEntry(id);
+    return entry != null ? getTableFile(entry.getEmuId(), entry.getFilename()) : null;
+  }
+
+  @Nullable
+  @Override
+  public String getTableInfoVpsId(int id) {
+    File tableFile = getTableFile(id);
+    VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
+    return info != null ? info.getVpsId() : null;
+  }
+
+  @Override
+  public void removeTableInfoVpsId(int id) {
+    File tableFile = getTableFile(id);
+    if (tableFile == null) {
+      return;
+    }
+    try {
+      VpxTableInfoFile.removeVpsId(tableFile);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to remove the VPS id from the table information file of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);
     }
     finally {
       infoCache.remove(tableFile.getAbsolutePath());

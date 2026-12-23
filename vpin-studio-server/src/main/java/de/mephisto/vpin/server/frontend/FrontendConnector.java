@@ -91,6 +91,22 @@ public interface FrontendConnector {
 
   void vpsLink(int id, String extTableId, String extTableVersionId);
 
+  /**
+   * @return the VPS id of the information file of the table, for frontends that link tables by this id
+   */
+  @Nullable
+  default String getTableInfoVpsId(int id) {
+    return null;
+  }
+
+  /**
+   * Removes the VPS id from the information file of the table, for frontends that link tables by this id. Without
+   * this, a table whose VPS link has been reset would be linked again.
+   */
+  default void removeTableInfoVpsId(int id) {
+    //the VPS links of the other frontends do not depend on the information file
+  }
+
   //----------------------------------
   // version and options 
 

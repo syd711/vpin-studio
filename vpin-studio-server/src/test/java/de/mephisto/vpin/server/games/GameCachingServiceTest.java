@@ -1,11 +1,15 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.connectors.vps.matcher.VpsMatch;
+import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.FilterSettings;
 import de.mephisto.vpin.restclient.games.GameScoreValidation;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.system.ScoringDB;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.competitions.CompetitionLifecycleService;
@@ -31,6 +35,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
@@ -300,5 +305,148 @@ public class GameCachingServiceTest {
 
     verify(frontendService).getOriginalGame(1);
     verify(frontendService, never()).getOriginalGame(2);
+  }
+
+  //---------- VPS link by the information file (Standalone) ---------------------
+
+  /**
+   * The stored VPS links by game id. The real conditional update is covered by {@link GameDetailsVpsLinkTest}.
+   */
+  private final Map<Integer, String[]> storedLinks = new ConcurrentHashMap<>();
+  private volatile String infoVpsId = "abc123";
+
+  private void setUpStandalone(FrontendType frontendType) {
+    setUpFrontend(game(1, "Twister", "twst_405"));
+    emulator.setType(EmulatorType.VisualPinball);
+    storedLinks.put(1, new String[]{null, null, null});
+
+    lenient().when(frontendService.getFrontendType()).thenReturn(frontendType);
+    lenient().when(frontendService.getTableInfoVpsId(1)).thenAnswer(i -> infoVpsId);
+    lenient().when(vpsService.getTableById("abc123")).thenReturn(new VpsTable());
+    lenient().when(vpsService.autoMatch(any(Game.class), eq(false))).thenAnswer(i -> match(i.getArgument(0), "v1", "1.1"));
+    lenient().when(highscoreService.getHighscore(any(), anyBoolean(), any())).thenReturn(Optional.empty());
+    lenient().when(systemService.getScoringDatabase()).thenReturn(mock(ScoringDB.class));
+    lenient().when(gameDetailsRepositoryService.findAll()).thenAnswer(i -> List.of(storedDetails()));
+    lenient().when(gameDetailsRepositoryService.findByPupId(1)).thenAnswer(i -> storedDetails());
+    lenient().when(gameDetailsRepositoryService.linkVpsTableIfUnlinked(eq(1), any(), any(), any())).thenAnswer(i -> {
+      if (storedLinks.get(1)[0] == null) {
+        storedLinks.put(1, new String[]{i.getArgument(1), i.getArgument(2), i.getArgument(3)});
+      }
+      return storedDetails();
+    });
+  }
+
+  private GameDetails storedDetails() {
+    GameDetails details = details(1);
+    details.setExtTableId(storedLinks.get(1)[0]);
+    details.setExtTableVersionId(storedLinks.get(1)[1]);
+    details.setTableVersion(storedLinks.get(1)[2]);
+    return details;
+  }
+
+  private static VpsMatch match(Game game, String versionId, String version) {
+    VpsMatch match = new VpsMatch();
+    match.setExtTableId(game.getExtTableId());
+    match.setExtTableVersionId(versionId);
+    match.setVersion(version);
+    return match;
+  }
+
+  private void assertLink(Game game, String tableId, String versionId, String version) {
+    assertEquals(tableId, game.getExtTableId());
+    assertEquals(versionId, game.getExtTableVersionId());
+    assertEquals(version, game.getVersion());
+    assertArrayEquals(new String[]{tableId, versionId, version}, storedLinks.get(1));
+  }
+
+  @Test
+  void tableInfoVpsId_linksAnAlreadyScannedTableOnce() {
+    setUpStandalone(FrontendType.Standalone);
+
+    assertLink(service.getGame(1), "abc123", "v1", "1.1");
+    service.invalidate(1);
+
+    assertLink(service.getKnownGames(EMU_ID).getFirst(), "abc123", "v1", "1.1");
+    verify(vpsService, times(1)).autoMatch(any(Game.class), anyBoolean());
+  }
+
+  @Test
+  void tableInfoVpsId_linksTheTablesOfAFetch() {
+    setUpStandalone(FrontendType.Standalone);
+
+    assertLink(service.getKnownGames(EMU_ID).getFirst(), "abc123", "v1", "1.1");
+  }
+
+  @Test
+  void tableInfoVpsId_withoutVersion_linksTheTable() {
+    setUpStandalone(FrontendType.Standalone);
+    when(vpsService.autoMatch(any(Game.class), eq(false))).thenAnswer(i -> match(i.getArgument(0), null, null));
+
+    assertLink(service.getGame(1), "abc123", null, null);
+  }
+
+  @Test
+  void tableInfoVpsId_failedAutoMatch_linksTheTable() {
+    setUpStandalone(FrontendType.Standalone);
+    when(vpsService.autoMatch(any(Game.class), eq(false))).thenThrow(new IllegalStateException("test"));
+
+    assertLink(service.getGame(1), "abc123", null, null);
+  }
+
+  @Test
+  void tableInfoVpsId_failedSave_returnsTheGameWithoutLink() {
+    setUpStandalone(FrontendType.Standalone);
+    doThrow(new IllegalStateException("test")).when(gameDetailsRepositoryService).linkVpsTableIfUnlinked(anyInt(), any(), any(), any());
+
+    assertLink(service.getGame(1), null, null, null);
+  }
+
+  @Test
+  void tableInfoVpsId_unknownOrMissingId_isNotLinked() {
+    setUpStandalone(FrontendType.Standalone);
+    for (String id : new String[]{"unknown", "", null}) {
+      infoVpsId = id;
+      assertLink(service.invalidate(1), null, null, null);
+    }
+    verify(vpsService, never()).autoMatch(any(Game.class), anyBoolean());
+  }
+
+  @Test
+  void tableInfoVpsId_existingLinkIsKept() {
+    setUpStandalone(FrontendType.Standalone);
+    storedLinks.put(1, new String[]{"def456", null, null});
+
+    assertLink(service.getGame(1), "def456", null, null);
+    verify(vpsService, never()).autoMatch(any(Game.class), anyBoolean());
+  }
+
+  @Test
+  void tableInfoVpsId_otherFrontendsAreNotLinked() {
+    setUpStandalone(FrontendType.Popper);
+
+    assertLink(service.getGame(1), null, null, null);
+    verify(frontendService, never()).getTableInfoVpsId(anyInt());
+  }
+
+  @Test
+  void tableInfoVpsId_linkedByTheUserDuringAFetch_isNotOverwritten() {
+    setUpStandalone(FrontendType.Standalone);
+    when(vpsService.autoMatch(any(Game.class), eq(false))).thenAnswer(i -> {
+      storedLinks.put(1, new String[]{"abc123", "v7", "7.0"});
+      return match(i.getArgument(0), "v1", "1.1");
+    });
+
+    assertLink(service.getKnownGames(EMU_ID).getFirst(), "abc123", "v7", "7.0");
+  }
+
+  @Test
+  void tableInfoVpsId_resetByTheUserDuringABuild_isNotLinkedAgain() {
+    setUpStandalone(FrontendType.Standalone);
+    when(vpsService.autoMatch(any(Game.class), eq(false))).thenAnswer(i -> {
+      infoVpsId = null;
+      return match(i.getArgument(0), "v1", "1.1");
+    });
+
+    assertLink(service.getGame(1), null, null, null);
   }
 }
