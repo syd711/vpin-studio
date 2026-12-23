@@ -116,7 +116,11 @@ public class BackglassService implements InitializingBean {
     }
   });
 
+  /** The settings of the B2S server, not used in Standalone mode */
   private DirectB2ServerSettings serverSettings;
+
+  /** Standalone mode: the settings by emulator, see {@link #getServerSettings(GameEmulator)} */
+  private final Map<String, DirectB2ServerSettings> standaloneServerSettings = new ConcurrentHashMap<>();
 
   private Map<String, DirectB2STableSettings> cacheB2STableSettings = new ConcurrentHashMap<>();
 
@@ -560,7 +564,7 @@ public class BackglassService implements InitializingBean {
       detail.setB2sProUnsupported(isB2SProUnsupported(emulatorService.getGameEmulator(emuId)));
     }
 
-    DirectB2ServerSettings serverSettings = getServerSettings();
+    DirectB2ServerSettings serverSettings = getServerSettings(emulatorService.getGameEmulator(emuId));
 
     //run validations at the end!!!
     // all states are computed, the list keeps the priority order so the first one is the main one
@@ -577,17 +581,9 @@ public class BackglassService implements InitializingBean {
 
   private void reloadTableSettings() {
     if (Features.IS_STANDALONE) {
-      // try from VPinballX.ini
-      File ini = getStandaloneIniFile();
-      if (ini != null && ini.exists()) {
-        B2STableSettingsParser parser = new B2STableSettingsParser();
-        DirectB2ServerSettings settings = parser.parseServerSettingsIni(ini);
-        if (isB2SPluginEmulator(getStandaloneEmulator())) {
-          B2SPluginSettings.read(ini, settings, true);
-        }
-        this.serverSettings = settings;
-        this.cacheB2STableSettings.clear();
-      }
+      // read from the VPinballX.ini files and the table inis when needed
+      this.standaloneServerSettings.clear();
+      this.cacheB2STableSettings.clear();
     }
     else {
       File settingsXml = getB2STableSettingsXml();
@@ -599,14 +595,18 @@ public class BackglassService implements InitializingBean {
       }
     }
 
-    if (this.serverSettings != null) {
-      this.serverSettings.setExtendedSearch(false);
+    readExtendedSearch(this.serverSettings);
+  }
+
+  private void readExtendedSearch(@Nullable DirectB2ServerSettings settings) {
+    if (settings != null) {
+      settings.setExtendedSearch(false);
       Map<String, Object> currentUserValues = systemService.getCurrentUserValues("Software\\B2S");
       if (currentUserValues.containsKey("B2STableSettingsExtendedPath")) {
         Object value = currentUserValues.get("B2STableSettingsExtendedPath");
         try {
           if (Integer.parseInt(String.valueOf(value)) == 1) {
-            this.serverSettings.setExtendedSearch(true);
+            settings.setExtendedSearch(true);
           }
         }
         catch (NumberFormatException e) {
@@ -619,6 +619,7 @@ public class BackglassService implements InitializingBean {
   public DirectB2STableSettings saveTableSettings(Game game, DirectB2STableSettings settings) throws VPinStudioException {
     try {
       if (Features.IS_STANDALONE) {
+        DirectB2ServerSettings server = getServerSettings(game.getEmulator());
         // the ini of this table, never a folder ini the other tables of the folder read too
         File ini = game.prepareTableIniFile();
         if (ini == null) {
@@ -635,9 +636,11 @@ public class BackglassService implements InitializingBean {
           }
         }
         B2STableSettingsSerializer serverSettingsSerializer = new B2STableSettingsSerializer();
-        serverSettingsSerializer.serializeIni(settings, serverSettings != null ? serverSettings : new DirectB2ServerSettings(), ini);
+        serverSettingsSerializer.serializeIni(settings, server != null ? server : new DirectB2ServerSettings(), ini);
         // add in cache
-        tableSettingsCacheAdd(settings);
+        if (StringUtils.isNotEmpty(settings.getRom())) {
+          cacheB2STableSettings.put(standaloneTableSettingsKey(ini, StringUtils.deleteWhitespace(settings.getRom())), settings);
+        }
       }
       else {
         File settingsXml = getB2STableSettingsXml();
@@ -698,24 +701,12 @@ public class BackglassService implements InitializingBean {
 
     if (StringUtils.isNotEmpty(rom)) {
       rom = StringUtils.deleteWhitespace(rom);
-      DirectB2STableSettings entry = cacheB2STableSettings.get(rom);
-      if (entry == null && !StringUtils.isEmpty(game.getTableName())) {
-        entry = cacheB2STableSettings.get(game.getTableName());
-      }
-
       // for Standalone, load and cache on the fly
-      if (Features.IS_STANDALONE && entry == null) {
-        File ini = game.getEffectiveIniFile();
-        if (ini != null && ini.exists()) {
-          B2STableSettingsParser parser = new B2STableSettingsParser();
-          entry = parser.parseTableSettingsIni(ini, rom);
-          tableSettingsCacheAdd(entry);
-        }
-      }
+      DirectB2STableSettings entry = Features.IS_STANDALONE ? getStandaloneTableSettings(game, rom) : tableSettingsCacheGet(rom, game.getTableName());
 
       // still null, create an empty one
       if (entry == null) {
-        DirectB2ServerSettings server = getServerSettings();
+        DirectB2ServerSettings server = getServerSettings(game.getEmulator());
         entry = server != null ? new DirectB2STableSettings(server) : new DirectB2STableSettings();
         // the server has no "standard" value for these, a new table entry must follow the server settings
         entry.setHideGrill(2);
@@ -794,12 +785,52 @@ public class BackglassService implements InitializingBean {
     }
   }
 
+  /**
+   * @return the settings of the B2S server, in Standalone mode the ones of the default emulator
+   */
   public DirectB2ServerSettings getServerSettings() {
-    if (this.serverSettings == null && Features.IS_STANDALONE) {
-      // the emulators may not have been loaded when the cache was initialized
-      reloadTableSettings();
+    return getServerSettings(Features.IS_STANDALONE ? getStandaloneEmulators().stream().findFirst().orElse(null) : null);
+  }
+
+  /**
+   * @return the settings that apply to the tables of the given emulator: in Standalone mode, every VPX installation reads
+   * them from its own VPinballX.ini, null if there is none
+   */
+  @Nullable
+  public DirectB2ServerSettings getServerSettings(@Nullable GameEmulator emulator) {
+    if (!Features.IS_STANDALONE) {
+      return this.serverSettings;
     }
-    return this.serverSettings;
+    if (emulator == null) {
+      return null;
+    }
+    // the emulator may be changed, e.g. by an update of VPX
+    String key = emulator.getId() + "|" + emulator.getInstallationDirectory() + "|" + emulator.getEmulatorVersion();
+    return standaloneServerSettings.computeIfAbsent(key, k -> {
+      StandaloneB2SServerSettings.Target target = getStandaloneTarget(emulator);
+      if (target == null) {
+        return null;
+      }
+      DirectB2ServerSettings settings = StandaloneB2SServerSettings.read(target);
+      readExtendedSearch(settings);
+      return settings;
+    });
+  }
+
+  /**
+   * By table ini: the same table may exist in several VPX installations.
+   */
+  @Nullable
+  private DirectB2STableSettings getStandaloneTableSettings(@NonNull Game game, @NonNull String rom) {
+    File ini = game.getEffectiveIniFile();
+    if (ini == null || !ini.exists()) {
+      return null;
+    }
+    return cacheB2STableSettings.computeIfAbsent(standaloneTableSettingsKey(ini, rom), k -> new B2STableSettingsParser().parseTableSettingsIni(ini, rom));
+  }
+
+  private static String standaloneTableSettingsKey(@NonNull File ini, @NonNull String rom) {
+    return ini.getAbsolutePath() + "|" + rom;
   }
 
   private static void writePluginSettings(@NonNull File ini, @NonNull DirectB2STableSettings settings, boolean global) throws VPinStudioException {
@@ -819,26 +850,21 @@ public class BackglassService implements InitializingBean {
   }
 
   /**
-   * The default emulator of the Standalone mode: the backglass server settings are those of its VPinballX.ini.
+   * @return the VPX emulators of the Standalone mode, the default one first
    */
-  @Nullable
-  private GameEmulator getStandaloneEmulator() {
-    List<GameEmulator> emulators = emulatorService.getVpxGameEmulators();
-    return emulators.stream().min(Comparator.comparingInt(GameEmulator::getId)).orElse(null);
+  @NonNull
+  private List<GameEmulator> getStandaloneEmulators() {
+    return emulatorService.getVpxGameEmulators().stream().sorted(Comparator.comparingInt(GameEmulator::getId)).toList();
   }
 
   /**
-   * The VPinballX.ini of the Standalone mode: the one set in the system properties ({@code visualPinball.configFile}),
-   * otherwise the one the VPX emulator reads, e.g. %APPDATA%\VPinballX\10.9\VPinballX.ini.
+   * The VPinballX.ini of an emulator in Standalone mode: the one set in the system properties
+   * ({@code visualPinball.configFile}), otherwise the one it reads, e.g. %APPDATA%\VPinballX\10.9\VPinballX.ini.
    */
-  @Nullable
-  private File getStandaloneIniFile() {
+  private StandaloneB2SServerSettings.@Nullable Target getStandaloneTarget(@NonNull GameEmulator emulator) {
     File configured = systemService.getStandaloneConfigFile();
-    if (configured != null) {
-      return configured;
-    }
-    GameEmulator emulator = getStandaloneEmulator();
-    return emulator != null ? vpxSettingsService.findIniFile(emulator) : null;
+    File ini = configured != null ? configured : vpxSettingsService.findIniFile(emulator);
+    return ini != null && ini.exists() ? new StandaloneB2SServerSettings.Target(ini, isB2SPluginEmulator(emulator)) : null;
   }
 
   public DirectB2ServerSettings saveServerSettings(DirectB2ServerSettings settings) throws VPinStudioException {
@@ -851,17 +877,8 @@ public class BackglassService implements InitializingBean {
       }
 
       if (Features.IS_STANDALONE) {
-        File ini = getStandaloneIniFile();
-        if (ini != null && ini.exists()) {
-          B2STableSettingsSerializer serverSettingsSerializer = new B2STableSettingsSerializer();
-          serverSettingsSerializer.serializeIni(settings, new DirectB2ServerSettings(), ini);
-          if (isB2SPluginEmulator(getStandaloneEmulator())) {
-            writePluginSettings(ini, settings, true);
-          }
-
-          // cache
-          this.serverSettings = settings;
-        }
+        StandaloneB2SServerSettings.save(getStandaloneEmulators().stream().map(this::getStandaloneTarget).filter(Objects::nonNull).toList(), settings);
+        standaloneServerSettings.clear();
       }
       else {
         File settingsXml = getB2STableSettingsXml();
@@ -2121,7 +2138,7 @@ public class BackglassService implements InitializingBean {
             DirectB2STableSettings tableSettings = game != null ? getTableSettings(game) : null;
             boolean hideGrill = false;
             if (tableSettings != null && tableSettings.getHideGrill() == 2) {
-              DirectB2ServerSettings serverSettings = getServerSettings();
+              DirectB2ServerSettings serverSettings = getServerSettings(game.getEmulator());
               hideGrill = serverSettings != null && serverSettings.isHideGrill();
             }
             else {
@@ -2216,12 +2233,6 @@ public class BackglassService implements InitializingBean {
     return b2sFile.getAbsolutePath() + "|" + b2sFile.length() + "|" + b2sFile.lastModified();
   }
 
-
-  private void tableSettingsCacheAdd(DirectB2STableSettings settings) {
-    if (StringUtils.isNotEmpty(settings.getRom())) {
-      cacheB2STableSettings.put(StringUtils.deleteWhitespace(settings.getRom()), settings);
-    }
-  }
 
   private DirectB2STableSettings tableSettingsCacheGet(String rom, String tableName) {
     DirectB2STableSettings entry = StringUtils.isNotEmpty(rom) ? cacheB2STableSettings.get(rom) : null;

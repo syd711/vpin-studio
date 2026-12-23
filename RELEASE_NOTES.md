@@ -8,6 +8,8 @@
   edited and deleted in the "Emulators" view and are stored in the `system.properties` in the `resources` folder
   (Linux: `system-linux.properties`). The installer still sets up the first installation, which can be changed but not
   deleted. The table overview has the emulator selection and column now.
+  Changed backglass server settings are written into the `VPinballX.ini` of all installations, and tables use the ones of
+  their own installation.
 - **PUP Packs in Standalone Mode**: PUP packs can be uploaded, viewed and deleted. They are installed into the
   `pupvideos` folder in the `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
 - **VPS Links in Standalone Mode**: Tables are linked with the VPS table of their `.info` file, also tables that have been
