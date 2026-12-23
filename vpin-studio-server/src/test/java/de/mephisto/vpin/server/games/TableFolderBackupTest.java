@@ -35,6 +35,8 @@ public class TableFolderBackupTest {
     assertThat(VpaService.isTableFolderFileEnabled("Rules.pdf", settings)).isTrue();
     assertThat(VpaService.isTableFolderFileEnabled("Twister (Sega 1996).ini", settings)).isTrue();
     assertThat(VpaService.isTableFolderFileEnabled("Twister v1.0.vpx", settings)).isFalse();
+    assertThat(VpaService.isTableFolderFileEnabled("Twister (1).directb2s", settings)).isTrue();
+    assertThat(VpaService.isTableFolderFileEnabled("Twister.directb2s.backup", settings)).isFalse();
     assertThat(VpaService.isTableFolderFileEnabled("cache/Twister/used_textures.xml", settings)).isFalse();
     assertThat(VpaService.isTableFolderFileEnabled("medias/(Wheel) Twister.png", settings)).isFalse();
     assertThat(VpaService.isTableFolderFileEnabled("scripts/helper.vbs", settings)).isTrue();

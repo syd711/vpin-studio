@@ -217,12 +217,12 @@ public class DirectB2SDataUpdater extends DefaultHandler {
     // here everything done, so switch files
     if (backupOrigin) {
       File backup = new File(directB2SFile.getAbsolutePath() + ".backup");
-      if (backup.exists()) {
-        backup.delete();
+      try {
+        Files.move(directB2SFile.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
-      if (!directB2SFile.renameTo(backup)) {
+      catch (IOException e) {
         destination.delete();
-        throw new IOException("Cannot rename " + directB2SFile + " to backup, update aborted");
+        throw new IOException("Cannot rename " + directB2SFile + " to backup, update aborted: " + e.getMessage(), e);
       }
       if (!destination.renameTo(directB2SFile)) {
         // original is now at backup — try to restore it before throwing

@@ -335,7 +335,7 @@ public class VpxSettingsCheckServiceTest {
     // PUP is off, Nixie removed by its negative priority
     assertThat(display(check, VpxSettingsCheck.DisplayWindow.Topper).getFindings()).isEmpty();
     // Nixie and B2S tie, PUP is off
-    assertThat(display(check, VpxSettingsCheck.DisplayWindow.ScoreView).getFindings().get(0).getArgs()).containsExactly("ScoreView", "Nixie, B2S");
+    assertThat(display(check, VpxSettingsCheck.DisplayWindow.ScoreView).getFindings().get(0).getArgs()).containsExactly("ScoreView", "B2S, Nixie");
   }
 
   @Test
@@ -366,6 +366,44 @@ public class VpxSettingsCheckServiceTest {
     assertThat(display(service.check(emulator), VpxSettingsCheck.DisplayWindow.Backglass).getFindings()).isEmpty();
     // nothing left to do
     assertThat(service.applyRecommendedPriorities(emulator)).isEmpty();
+  }
+
+  @Test
+  void scoreView_b2sBeforeNixie() {
+    assertThat(scoreView("10", "9").hasB2SBeforeNixie()).isTrue();
+    // Nixie registers first, so it wins ties
+    assertThat(scoreView("0", "0").hasB2SBeforeNixie()).isFalse();
+    assertThat(scoreView("20", "30").hasB2SBeforeNixie()).isFalse();
+    // removed renderers
+    assertThat(scoreView("0", "-1").hasB2SBeforeNixie()).isTrue();
+    assertThat(scoreView("-1", "-1").hasB2SBeforeNixie()).isFalse();
+    // Nixie is off
+    assertThat(VpxSettingsCheckService.checkDisplay(java.util.Map.of("scoreview", java.util.Map.of("scoreviewoutput", "1"),
+        "plugin.nixie", java.util.Map.of("enable", "0")), "10.9.0", VpxSettingsCheck.DisplayWindow.ScoreView).hasB2SBeforeNixie()).isTrue();
+  }
+
+  private static VpxSettingsCheck.DisplayCheck scoreView(String b2s, String nixie) {
+    return VpxSettingsCheckService.checkDisplay(java.util.Map.of("scoreview",
+        java.util.Map.of("scoreviewoutput", "1", "priority.b2s", b2s, "priority.nixie", nixie)), "10.9.0", VpxSettingsCheck.DisplayWindow.ScoreView);
+  }
+
+  @Test
+  void prioritizeB2SOnScoreView_tieGetsRecommendedOrder() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[ScoreView]\nScoreViewOutput = 2\nPriority.Nixie = 0\nPriority.PUP = 0\nPriority.B2S = 0\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+
+    assertThat(service.prioritizeB2SOnScoreView(emulator)).isTrue();
+    assertThat(Files.readString(ini.toPath())).contains("Priority.Nixie = 20\nPriority.PUP = 10\nPriority.B2S = 30\n");
+    assertThat(display(service.check(emulator), VpxSettingsCheck.DisplayWindow.ScoreView).getFindings()).isEmpty();
+    assertThat(service.prioritizeB2SOnScoreView(emulator)).isFalse();
+  }
+
+  @Test
+  void prioritizeB2SOnScoreView_keepsOwnOrder() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[ScoreView]\nScoreViewOutput = 1\nPriority.Nixie = 40\nPriority.PUP = 50\nPriority.B2S = 20\n");
+
+    assertThat(service.prioritizeB2SOnScoreView(emulator("10.9.0", ""))).isTrue();
+    assertThat(Files.readString(ini.toPath())).contains("Priority.Nixie = 40\nPriority.PUP = 50\nPriority.B2S = 51\n");
   }
 
   @Test

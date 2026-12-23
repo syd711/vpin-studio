@@ -206,6 +206,21 @@ public class DirectB2SDataUpdaterTest {
   }
 
   @Test
+  void scoreViewDmdKeepsTheOriginalAsBackup() throws Exception {
+    File file = tempDir.resolve("backup.directb2s").toFile();
+    File backup = tempDir.resolve("backup.directb2s.backup").toFile();
+    String original = "<DirectB2SData Version=\"1.27\"><Name Value=\"Test\"/></DirectB2SData>";
+    Files.writeString(file.toPath(), original, StandardCharsets.UTF_8);
+    Files.writeString(backup.toPath(), "older backup", StandardCharsets.UTF_8);
+
+    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(0, 0, 128, 32), true);
+
+    assertThat(Files.readString(backup.toPath())).isEqualTo(original);
+    assertThat(new DirectB2SDataExtractor().extractData(file, 1, file.getName()).getDmdDisplays()).isEqualTo(1);
+    assertThat(tempDir.resolve("backup.directb2s.tmp")).doesNotExist();
+  }
+
+  @Test
   void scoreViewDmdIsAppendedToExistingDisplaysElement() throws Exception {
     File file = tempDir.resolve("existing.directb2s").toFile();
     Files.writeString(file.toPath(), """

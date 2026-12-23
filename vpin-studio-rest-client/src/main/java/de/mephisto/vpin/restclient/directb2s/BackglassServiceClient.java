@@ -281,25 +281,13 @@ public class BackglassServiceClient extends VPinStudioClientService {
   }
 
   /**
-   * VPX 10.9: places the DMD on the DMD image of the backglass for the B2S plugin
+   * VPX 10.9: places the DMD on the DMD image of the backglass for the B2S plugin, the original file is kept as backup
    */
-  public boolean placeScoreViewDmd(int emulatorId, String fileName) {
+  public ScoreViewDmdResult placeScoreViewDmd(int emulatorId, String fileName) {
     Map<String, Object> params = new HashMap<>();
     params.put("emulatorId", emulatorId);
     params.put("fileName", fileName);
-    return Boolean.TRUE.equals(getRestClient().post(API + "directb2s/placeScoreViewDmd", params, Boolean.class));
-  }
-
-  /**
-   * VPX 10.9: places the DMD on all backglasses of the emulator that need one
-   *
-   * @return the number of changed backglasses
-   */
-  public int placeScoreViewDmds(int emulatorId) {
-    Map<String, Object> params = new HashMap<>();
-    params.put("emulatorId", emulatorId);
-    Integer count = getRestClient().post(API + "directb2s/placeScoreViewDmds", params, Integer.class);
-    return count != null ? count : 0;
+    return getRestClient().post(API + "directb2s/placeScoreViewDmd", params, ScoreViewDmdResult.class);
   }
 
   //--------------------------------

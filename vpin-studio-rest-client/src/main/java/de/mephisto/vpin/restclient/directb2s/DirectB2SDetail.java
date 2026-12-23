@@ -39,6 +39,9 @@ public class DirectB2SDetail {
   /** the B2S plugin of VPX 10.9 draws the score view: a DMD image only shows a DMD if one is placed on it */
   private boolean b2sScoreView;
 
+  /** the score view is enabled, but the Nixie plugin draws it instead of the B2S plugin because of the priorities */
+  private boolean b2sScoreViewHidden;
+
   private List<ValidationState> validations;
 
   //--------------------------------------------------
@@ -57,6 +60,14 @@ public class DirectB2SDetail {
 
   public void setB2sScoreView(boolean b2sScoreView) {
     this.b2sScoreView = b2sScoreView;
+  }
+
+  public boolean isB2sScoreViewHidden() {
+    return b2sScoreViewHidden;
+  }
+
+  public void setB2sScoreViewHidden(boolean b2sScoreViewHidden) {
+    this.b2sScoreViewHidden = b2sScoreViewHidden;
   }
 
   public boolean isB2sProUnsupported() {

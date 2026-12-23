@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.directb2s.DirectB2SFrameType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
+import de.mephisto.vpin.restclient.directb2s.ScoreViewDmdResult;
 import de.mephisto.vpin.restclient.directb2s.ScreenResTarget;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
@@ -434,26 +435,12 @@ public class DirectB2SResource {
    * VPX 10.9: places the DMD on the DMD image of the backglass for the B2S plugin
    */
   @PostMapping("/placeScoreViewDmd")
-  public Boolean placeScoreViewDmd(@JsonArg("emulatorId") int emulatorId, @JsonArg("fileName") String fileName) {
-    boolean success = backglassService.placeScoreViewDmd(emulatorId, fileName) != null;
-    if (success) {
+  public ScoreViewDmdResult placeScoreViewDmd(@JsonArg("emulatorId") int emulatorId, @JsonArg("fileName") String fileName) {
+    ScoreViewDmdResult result = backglassService.placeScoreViewDmd(emulatorId, fileName);
+    if (result == ScoreViewDmdResult.PLACED) {
       notifyScoreViewDmdPlaced(emulatorId, fileName);
     }
-    return success;
-  }
-
-  /**
-   * VPX 10.9: places the DMD on all backglasses of the emulator that need one
-   *
-   * @return the number of changed backglasses
-   */
-  @PostMapping("/placeScoreViewDmds")
-  public Integer placeScoreViewDmds(@JsonArg("emulatorId") int emulatorId) {
-    List<String> changed = backglassService.placeScoreViewDmds(emulatorId);
-    for (String fileName : changed) {
-      notifyScoreViewDmdPlaced(emulatorId, fileName);
-    }
-    return changed.size();
+    return result;
   }
 
   private void notifyScoreViewDmdPlaced(int emulatorId, String fileName) {

@@ -497,7 +497,7 @@ public class VpaService implements InitializingBean {
 
   /**
    * Whether a file of a table folder (path relative to it, with '/') is backed up and restored with the table folder
-   * files: never the table files, the VPX cache, autosaves and the medias folder; the folders of an asset type only if
+   * files: never the table files, the backups of changed backglasses, the VPX cache, autosaves and the medias folder; the folders of an asset type only if
    * that type is selected (pinmame/roms, samples, memmaps, gamedefs and alias.txt with the ROM, pinmame/nvram and user
    * with the highscores, pinmame/cfg with the registry data, altsound, serum, vni, pinmame/altcolor, music,
    * pupvideos), the files of the folder root of an asset type only with it (ini, vbs, backglass, POV, res). Everything
@@ -532,10 +532,11 @@ public class VpaService implements InitializingBean {
   /**
    * The files of the table folder root that belong to an asset type follow its setting, also the ones not named after
    * the table (folder ini/vbs, other backglass versions): ini files with the ini, scripts with the vbs, backglasses with
-   * the backglass, POV and res files with theirs. Never the table files.
+   * the backglass, POV and res files with theirs. Never the table files and the backups of changed backglasses.
    */
   private static boolean isTableFolderRootFileEnabled(@NonNull String lowerCaseName, @NonNull BackupSettings settings) {
-    if (FilenameUtils.isExtension(lowerCaseName, "vpx")) {
+    // the ".directb2s.backup" files are the originals of backglasses changed by the Studio
+    if (FilenameUtils.isExtension(lowerCaseName, "vpx") || lowerCaseName.endsWith(".directb2s.backup")) {
       return false;
     }
     if (lowerCaseName.contains(".directb2s") || lowerCaseName.contains(".b2spro")) {

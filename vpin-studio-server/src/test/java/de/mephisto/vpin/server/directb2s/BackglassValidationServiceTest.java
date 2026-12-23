@@ -278,8 +278,13 @@ public class BackglassValidationServiceTest {
     d.setDmdDisplays(1);
     assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();
 
-    d.setDmdDisplays(0);
+    // placed, but Nixie draws the score view
     d.setB2sScoreView(false);
+    d.setB2sScoreViewHidden(true);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isTrue();
+
+    // nothing placed: the plain DMD of Nixie is fine
+    d.setDmdDisplays(0);
     assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();
 
     d.setB2sScoreView(true);

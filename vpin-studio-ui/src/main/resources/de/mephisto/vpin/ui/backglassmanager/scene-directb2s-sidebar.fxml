@@ -201,6 +201,14 @@
                               <HBox alignment="CENTER_LEFT" spacing="6.0">
                                  <children>
                                     <Label fx:id="dmdResolutionLabel" maxWidth="1.7976931348623157E308" styleClass="sm-small" HBox.hgrow="ALWAYS" />
+                                    <Button fx:id="placeDmdBtn" mnemonicParsing="false" onAction="#onPlaceScoreViewDmd" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2i-image-filter-center-focus" iconSize="16" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="400.0" text="%backglass.place_dmd.tooltip" wrapText="true" />
+                                       </tooltip>
+                                    </Button>
                                     <Button fx:id="uploadDMDBtn" mnemonicParsing="false" onAction="#onDMDUpload" styleClass="sm-button, sm-button-icon">
                                        <graphic>
                                           <FontIcon iconLiteral="mdi2u-upload" iconSize="16" styleClass="c-icon-white" />

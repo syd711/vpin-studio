@@ -9,10 +9,14 @@ import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.commons.fx.ConfirmationResult;
+import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
+import de.mephisto.vpin.restclient.directb2s.ScoreViewDmdResult;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.FrontendMediaRepresentation;
@@ -39,12 +43,14 @@ import de.mephisto.vpin.ui.util.GridRows;
 import de.mephisto.vpin.ui.util.JFXHelper;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
 import de.mephisto.vpin.ui.util.ProgressDialog;
+import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.ui.util.StudioFileChooser;
 import de.mephisto.vpin.ui.util.StudioFolderChooser;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import javafx.application.Platform;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
 import javafx.embed.swing.SwingFXUtils;
@@ -94,6 +100,8 @@ import static de.mephisto.vpin.ui.Studio.stage;
 public class BackglassManagerSidebarController extends BaseSideBarController<DirectB2S> implements Initializable {
 
   private final static Logger LOG = LoggerFactory.getLogger(BackglassManagerController.class);
+
+  private static final int MAX_FAILED_FILES = 10;
 
   private final Debouncer debouncer = new Debouncer();
 
@@ -213,6 +221,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   @FXML
   private SplitMenuButton useAsMediaBackglassBtn;
 
+  @FXML
+  private Button placeDmdBtn;
   @FXML
   private Button uploadDMDBtn;
   @FXML
@@ -407,34 +417,115 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     if (directb2s == null || selectedVersion == null) {
       return;
     }
-    Optional<ButtonType> result = WidgetFactory.showConfirmationWithOption(Studio.stage, Messages.get("backglass.place_dmd.title"),
-        Messages.get("backglass.place_dmd.help1"), Messages.get("backglass.place_dmd.help2"),
-        Messages.get("backglass.place_dmd.this_backglass"), Messages.get("backglass.place_dmd.all_backglasses"));
-    if (result.isEmpty() || !(result.get().equals(ButtonType.OK) || result.get().equals(ButtonType.APPLY))) {
-      return;
-    }
     int emulatorId = getEmulatorId();
-    GameRepresentation targetGame = game;
-    if (result.get().equals(ButtonType.OK)) {
-      JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().placeScoreViewDmd(emulatorId, selectedVersion))
-          .thenAcceptLater(placed -> {
-            if (placed) {
-              BackglassManagerControllerUtils.notifyChange(emulatorId, selectedVersion, targetGame);
-            }
-            else {
-              WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("backglass.place_dmd.failed"));
-            }
-          })
-          .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+    JFXFuture.supplyAsync(() -> client.getVpxService().getScoreViewCheck(emulatorId))
+        .thenAcceptLater(scoreView -> {
+          // another backglass has been selected meanwhile
+          if (directb2s != null && getEmulatorId() == emulatorId && selectedVersion.equals(getSelectedVersion())) {
+            placeScoreViewDmd(emulatorId, selectedVersion, scoreView);
+          }
+        })
+        .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+  }
+
+  /**
+   * The DMD is only visible if B2S draws the ScoreView: offers to change the priorities if Nixie does
+   */
+  private void placeScoreViewDmd(int emulatorId, String selectedVersion, VpxSettingsCheck.@Nullable DisplayCheck scoreView) {
+    boolean hidden = scoreView != null && !scoreView.hasB2SBeforeNixie();
+    String help1 = Messages.get("backglass.place_dmd.help1");
+    if (scoreView != null && !scoreView.isEnabled()) {
+      help1 += " " + Messages.get("backglass.place_dmd.scoreview_disabled");
+    }
+    String title = Messages.get("backglass.place_dmd.title");
+    String help2 = Messages.get("backglass.place_dmd.help2") + "\n" + Messages.get("backglass.place_dmd.backup");
+    String thisBackglass = Messages.get("backglass.place_dmd.this_backglass");
+    String allBackglasses = Messages.get("backglass.place_dmd.all_backglasses");
+
+    boolean all;
+    boolean prioritize = false;
+    if (hidden) {
+      ConfirmationResult result = WidgetFactory.showConfirmationWithCheckboxAndCancel(Studio.stage, title, thisBackglass, allBackglasses,
+          help1, help2 + "\n\n" + Messages.get("backglass.place_dmd.priority_help"), Messages.get("backglass.place_dmd.priority"), true);
+      if (!result.isOkClicked() && !result.isApplyClicked()) {
+        return;
+      }
+      all = result.isApplyClicked();
+      prioritize = result.isChecked();
     }
     else {
-      JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().placeScoreViewDmds(emulatorId))
-          .thenAcceptLater(count -> {
-            WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.place_dmd.title"), Messages.get("backglass.place_dmd.done", String.valueOf(count)));
-            getBackglassManagerController().doReload();
-          })
-          .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+      Optional<ButtonType> result = WidgetFactory.showConfirmationWithOption(Studio.stage, title, help1, help2, thisBackglass, allBackglasses);
+      if (result.isEmpty() || !(result.get().equals(ButtonType.OK) || result.get().equals(ButtonType.APPLY))) {
+        return;
+      }
+      all = result.get().equals(ButtonType.APPLY);
     }
+
+    if (all) {
+      placeAllScoreViewDmds(emulatorId, prioritize);
+      return;
+    }
+
+    boolean changePriority = prioritize;
+    boolean alreadyPlaced = tableData != null && tableData.getDmdDisplays() > 0;
+    GameRepresentation targetGame = game;
+    JFXFuture.supplyAsync(() -> {
+          if (changePriority) {
+            client.getVpxService().prioritizeB2SOnScoreView(emulatorId);
+          }
+          return alreadyPlaced ? ScoreViewDmdResult.SKIPPED : client.getBackglassServiceClient().placeScoreViewDmd(emulatorId, selectedVersion);
+        })
+        .thenAcceptLater(placeResult -> {
+          boolean placed = placeResult == ScoreViewDmdResult.PLACED;
+          if (!placed && !alreadyPlaced) {
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("backglass.place_dmd.failed"));
+          }
+          else if (alreadyPlaced && !changePriority) {
+            WidgetFactory.showInformation(Studio.stage, title, Messages.get("backglass.place_dmd.already_placed"));
+          }
+
+          // the priority changes the validation of all backglasses
+          if (changePriority) {
+            getBackglassManagerController().doReload();
+          }
+          else if (placed) {
+            BackglassManagerControllerUtils.notifyChange(emulatorId, selectedVersion, targetGame);
+          }
+        })
+        .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+  }
+
+  private void placeAllScoreViewDmds(int emulatorId, boolean changePriority) {
+    JFXFuture.supplyAsync(() -> {
+          if (changePriority) {
+            client.getVpxService().prioritizeB2SOnScoreView(emulatorId);
+          }
+          return client.getBackglassServiceClient().getBackglasses().stream()
+              .filter(b -> b.getEmulatorId() == emulatorId && b.isEnabled() && b.getVersion(0) != null)
+              .toList();
+        })
+        .thenAcceptLater(backglasses -> {
+          BackglassManagerPlaceDmdProgressModel model = new BackglassManagerPlaceDmdProgressModel(backglasses);
+          ProgressResultModel progress = ProgressDialog.createProgressDialog(model);
+
+          StringBuilder summary = new StringBuilder(Messages.get("backglass.place_dmd.done", String.valueOf(model.getPlaced())));
+          if (progress.isCancelled()) {
+            summary.append(" ").append(Messages.get("backglass.place_dmd.cancelled"));
+          }
+          if (model.getPlaced() > 0) {
+            summary.append("\n").append(Messages.get("backglass.place_dmd.backup"));
+          }
+          List<DirectB2S> failed = model.getFailed();
+          String failures = null;
+          if (!failed.isEmpty()) {
+            failures = "\n" + Messages.get("backglass.place_dmd.failed_files", String.valueOf(failed.size())) + "\n"
+                + failed.stream().limit(MAX_FAILED_FILES).map(b -> "- " + b.getName()).collect(Collectors.joining("\n"))
+                + (failed.size() > MAX_FAILED_FILES ? "\n…" : "");
+          }
+          WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.sidebar.place_dmd"), summary.toString(), failures);
+          getBackglassManagerController().doReload();
+        })
+        .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
   }
 
   @FXML
@@ -689,6 +780,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     validationUploadDmdBtn.managedProperty().bindBidirectional(validationUploadDmdBtn.visibleProperty());
     validationServerBtn.managedProperty().bindBidirectional(validationServerBtn.visibleProperty());
     validationPlaceDmdBtn.managedProperty().bindBidirectional(validationPlaceDmdBtn.visibleProperty());
+    placeDmdBtn.managedProperty().bindBidirectional(placeDmdBtn.visibleProperty());
+    placeDmdBtn.setVisible(false);
     editIniBtn.managedProperty().bindBidirectional(editIniBtn.visibleProperty());
     openBtn.managedProperty().bindBidirectional(openBtn.visibleProperty());
     activateCheckbox.managedProperty().bindBidirectional(activateCheckbox.visibleProperty());
@@ -930,6 +1023,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     uploadDMDEmptyBtn.setDisable(true);
     downloadDMDBtn.setDisable(true);
     deleteDMDBtn.setDisable(true);
+    placeDmdBtn.setVisible(isScoreViewDmdSupported(directB2SData));
 
     showBackgroundImage(null, false);
     showDmdImage(null, false);
@@ -966,6 +1060,17 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       reloadBtn.setDisable(false);
       deleteBtn.setDisable(false);
     }
+  }
+
+  /**
+   * The B2S plugin of VPX 10.9 shows a DMD on the DMD image, see BackglassService#placeScoreViewDmd
+   */
+  private boolean isScoreViewDmdSupported(@Nullable DirectB2SData data) {
+    if (data == null || !data.isDmdImageAvailable() || data.getNbScores() > 0 || BackglassFileType.isB2SPro(data.getFilename())) {
+      return false;
+    }
+    GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(data.getEmulatorId());
+    return emulator != null && emulator.isB2SPluginEmulator();
   }
 
   public int getEmulatorId() {

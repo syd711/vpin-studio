@@ -125,13 +125,15 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
   //---------------------------------------
 
   /**
-   * @return true if the B2S plugin of VPX 10.9 shows the DMD image of the backglass on the score view, but no DMD has
-   * been placed on it, so the score view shows the image only. .B2SPro files are shown by the B2S Pro plugin, which
+   * @return true if the score view of VPX 10.9 does not show the DMD image together with the DMD: the B2S plugin shows
+   * the image, but no DMD has been placed on it, or a DMD has been placed, but the Nixie plugin draws the score view
+   * because of the renderer priorities. .B2SPro files are shown by the B2S Pro plugin, which
    * keeps its DMD positions in another file. Backglasses with score displays are for games without DMD (EM and
    * alphanumeric games), their DMD image is a score panel or artwork.
    */
   public static boolean isScoreViewDmdMissing(@NonNull DirectB2SDetail directb2s) {
-    return directb2s.isB2sScoreView() && directb2s.isDmdImageAvailable() && directb2s.getDmdDisplays() == 0
+    boolean placed = directb2s.getDmdDisplays() > 0;
+    return (placed ? directb2s.isB2sScoreViewHidden() : directb2s.isB2sScoreView()) && directb2s.isDmdImageAvailable()
         && directb2s.getNbScores() == 0 && !BackglassFileType.isB2SPro(directb2s.getFilename());
   }
 

@@ -14,18 +14,18 @@
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
    <center>
-      <VBox alignment="TOP_LEFT" prefHeight="90.0" BorderPane.alignment="TOP_LEFT">
+      <VBox alignment="TOP_LEFT" minHeight="90.0" BorderPane.alignment="TOP_LEFT">
          <children>
             <Label fx:id="textLabel" text="%competitions.discord_competition_edit.label" style="-fx-font-size: 1.286em;" styleClass="c-text-white">
                <VBox.margin>
                   <Insets />
                </VBox.margin>
             </Label>
-            <Label fx:id="helpLabel1" styleClass="preference-description, c-text-white" text="%competitions.discord_competition_edit.label" wrapText="true">
+            <Label fx:id="helpLabel1" styleClass="preference-description, c-text-white" text="%competitions.discord_competition_edit.label" maxWidth="760.0" minHeight="-Infinity" wrapText="true">
                <VBox.margin>
                   <Insets top="12.0" />
                </VBox.margin></Label>
-            <Label fx:id="helpLabel2" layoutX="10.0" layoutY="43.0" styleClass="preference-description, c-text-white" text="%competitions.discord_competition_edit.label" wrapText="true" />
+            <Label fx:id="helpLabel2" layoutX="10.0" layoutY="43.0" styleClass="preference-description, c-text-white" text="%competitions.discord_competition_edit.label" maxWidth="760.0" minHeight="-Infinity" wrapText="true" />
             <CheckBox fx:id="checkBox" mnemonicParsing="false" text="%competitions.discord_competition_edit.label" styleClass="c-text-white">
                <VBox.margin>
                   <Insets top="24.0" />

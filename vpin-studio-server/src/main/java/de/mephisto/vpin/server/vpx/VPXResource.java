@@ -136,6 +136,36 @@ public class VPXResource {
   }
 
   /**
+   * The ScoreView part of the settings check only, without checking the folders and tables.
+   */
+  @GetMapping("/settingscheck/{emulatorId}/scoreview")
+  public VpxSettingsCheck.DisplayCheck getScoreViewCheck(@PathVariable("emulatorId") int emulatorId) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+    }
+    return vpxSettingsCheckService.checkScoreView(emulator);
+  }
+
+  /**
+   * Gives B2S the highest renderer priority on the ScoreView, see
+   * {@link VpxSettingsCheckService#prioritizeB2SOnScoreView}.
+   */
+  @PostMapping("/settingscheck/{emulatorId}/b2sscoreview")
+  public boolean prioritizeB2SOnScoreView(@PathVariable("emulatorId") int emulatorId) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+    }
+    try {
+      return vpxSettingsCheckService.prioritizeB2SOnScoreView(emulator);
+    }
+    catch (Exception e) {
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
+    }
+  }
+
+  /**
    * Fixes a finding of the settings check in the VPinballX.ini, see {@link VpxSettingsCheckService#fix}.
    */
   @PostMapping("/settingscheck/{emulatorId}/fix/{code}")

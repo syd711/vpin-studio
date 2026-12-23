@@ -352,19 +352,22 @@ public class VpxSettingsCheckService {
   /**
    * The renderers VPX 10.9 asks for each display window ({@code Priority.<id>} in the section of the window) with the
    * recommended priority, highest first. VPX shows the first renderer (highest priority) that has content, ties are
-   * decided by the load order of the plugins. The recommendation of the vpx109-migrator: the PinMAME/FlexDMD DMD
-   * (Nixie) on the ScoreView, PUP before the directb2s on the backglass and topper, the static media of the frontend
-   * last.
+   * decided by the order in which the renderers register (Nixie before B2S, see {@link DisplayCheck#hasB2SBeforeNixie()}).
+   * ScoreView: the DMD image of the directb2s with the DMD placed on it, the plain DMD (Nixie) for tables without DMD
+   * image. Backglass and topper: PUP before the directb2s. The static media of the frontend is always last.
    */
   static final Map<DisplayWindow, Map<String, Integer>> RECOMMENDED_PRIORITIES = new EnumMap<>(DisplayWindow.class);
+
+  /** the highest renderer priority VPX accepts */
+  private static final int MAX_PRIORITY = 100;
 
   /** the plugin of a renderer, enabled by default in VPX 10.9 */
   private static final Map<String, String> RENDERER_PLUGINS = Map.of("B2S", "B2S", "PUP", "PUP", "Nixie", "Nixie");
 
   static {
     Map<String, Integer> scoreView = new LinkedHashMap<>();
-    scoreView.put("Nixie", 30);
-    scoreView.put("B2S", 20);
+    scoreView.put("B2S", 30);
+    scoreView.put("Nixie", 20);
     scoreView.put("PUP", 10);
     scoreView.put(RENDERER_FRONTEND, 0);
     RECOMMENDED_PRIORITIES.put(DisplayWindow.ScoreView, scoreView);
@@ -391,7 +394,7 @@ public class VpxSettingsCheckService {
   }
 
   @NonNull
-  static DisplayCheck checkDisplay(@NonNull Map<String, Map<String, String>> values, @Nullable String version, @NonNull DisplayWindow window) {
+  public static DisplayCheck checkDisplay(@NonNull Map<String, Map<String, String>> values, @Nullable String version, @NonNull DisplayWindow window) {
     Map<String, String> section = values.getOrDefault(window.name().toLowerCase(Locale.ROOT), Map.of());
     DisplayCheck display = new DisplayCheck();
     display.setWindow(window);
@@ -463,6 +466,43 @@ public class VpxSettingsCheckService {
     }
     LOG.info("Applied the recommended renderer priorities to {} of {}", changed, ini.getAbsolutePath());
     return changed;
+  }
+
+  @NonNull
+  public DisplayCheck checkScoreView(@NonNull GameEmulator emulator) {
+    return checkDisplay(vpxSettingsService.getCachedIniValues(emulator), emulator.getEmulatorVersion(), DisplayWindow.ScoreView);
+  }
+
+  /**
+   * Gives B2S the highest priority on the ScoreView, so the DMD images of the backglasses are shown there. The order of
+   * the other renderers is kept if they have one. VPX writes the ini when it exits, so it must not run.
+   *
+   * @return false if B2S is drawn before Nixie already
+   */
+  public boolean prioritizeB2SOnScoreView(@NonNull GameEmulator emulator) throws Exception {
+    if (!EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      throw new IllegalStateException("The renderer priorities need VPX 10.9 or newer.");
+    }
+    File ini = vpxSettingsService.findIniFile(emulator);
+    if (ini == null || !ini.isFile()) {
+      throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\".");
+    }
+    DisplayCheck display = checkDisplay(VpxIni.readValues(ini), emulator.getEmulatorVersion(), DisplayWindow.ScoreView);
+    if (display.hasB2SBeforeNixie()) {
+      return false;
+    }
+    int highest = display.getRenderers().stream().filter(r -> !"B2S".equals(r.getId()))
+        .mapToInt(RendererPriority::getEffectivePriority).max().orElse(0);
+    Map<String, String> priorities = new LinkedHashMap<>();
+    if (display.hasPriorityTie() || highest >= MAX_PRIORITY) {
+      RECOMMENDED_PRIORITIES.get(DisplayWindow.ScoreView).forEach((id, priority) -> priorities.put("Priority." + id, String.valueOf(priority)));
+    }
+    else {
+      priorities.put("Priority.B2S", String.valueOf(Math.max(highest, 0) + 1));
+    }
+    VpxIni.setValues(ini, DisplayWindow.ScoreView.name(), priorities);
+    LOG.info("Set the ScoreView priorities {} in {}", priorities, ini.getAbsolutePath());
+    return true;
   }
 
   /**

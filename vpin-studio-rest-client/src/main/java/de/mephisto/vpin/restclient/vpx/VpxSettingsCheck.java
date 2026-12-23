@@ -425,6 +425,26 @@ public class VpxSettingsCheck {
     public boolean hasPriorityTie() {
       return findings.stream().anyMatch(f -> f.getCode() == Code.RENDERER_PRIORITY_TIE);
     }
+
+    /**
+     * On equal priorities Nixie is asked first: it registers its renderer when the plugin is loaded, B2S when the
+     * script of the table creates the B2S server. Nixie always has content for games with a DMD. PUP is not checked, it
+     * only has content for tables with a PUP pack.
+     *
+     * @return true if B2S fills this window before Nixie does
+     */
+    @JsonIgnore
+    public boolean hasB2SBeforeNixie() {
+      RendererPriority b2s = findActiveRenderer("B2S");
+      RendererPriority nixie = findActiveRenderer("Nixie");
+      return b2s != null && (nixie == null || b2s.getEffectivePriority() > nixie.getEffectivePriority());
+    }
+
+    /** VPX removes renderers with a negative priority */
+    @Nullable
+    private RendererPriority findActiveRenderer(String id) {
+      return renderers.stream().filter(r -> id.equals(r.getId()) && r.isPluginEnabled() && r.getEffectivePriority() >= 0).findFirst().orElse(null);
+    }
   }
 
   /** tables whose files VPX will not find */

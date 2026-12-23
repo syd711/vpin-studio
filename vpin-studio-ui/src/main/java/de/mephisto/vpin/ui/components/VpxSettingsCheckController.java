@@ -447,8 +447,12 @@ public class VpxSettingsCheckController implements Initializable {
           .collect(java.util.stream.Collectors.joining(", "));
       values.append(Messages.get(KEY + "window." + display.getWindow().name())).append(": ").append(priorities).append("\n");
     }
+    String text = Messages.get(KEY + "apply_priorities_text");
+    if (tied.stream().anyMatch(d -> d.getWindow() == VpxSettingsCheck.DisplayWindow.ScoreView)) {
+      text += "\n\n" + Messages.get("backglass.place_dmd.priority_help");
+    }
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get(KEY + "apply_priorities_title"),
-        values.toString().trim(), Messages.get(KEY + "apply_priorities_text"), Messages.get("common.apply"));
+        values.toString().trim(), text, Messages.get("common.apply"));
     if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
       return;
     }

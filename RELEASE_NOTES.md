@@ -26,9 +26,14 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 - **Backglass DMD Validation**: New backglass validation for VPX 10.9: the B2S plugin shows the DMD image of a backglass on
   the ScoreView, but the DMD only if one has been placed on it. Backglasses of EM and alphanumeric games (with score
-  displays) are skipped.
+  displays) are skipped. It also reports placed DMDs that are hidden, because the Nixie plugin has priority on the
+  ScoreView.
 - **Place DMD**: Finds the DMD area on the image, like "Detect position" of the B2S plugin, and saves it in the backglass,
-  for this backglass or all backglasses of the emulator.
+  for this backglass or all backglasses of the emulator. If Nixie would hide the result, the dialog also offers to give
+  B2S the highest priority on the ScoreView. The button is also available below the DMD image.
+  The original backglass file is kept as `.directb2s.backup`.
+- **Recommended Priorities**: The VPX settings check recommends B2S before Nixie on the ScoreView now, so that DMD images
+  are shown together with the DMD.
 
 ### Side-by-Side VPX Installations
 

@@ -93,6 +93,23 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * The ScoreView settings and renderer priorities in the VPinballX.ini of a VPX 10.9 emulator.
+   */
+  public VpxSettingsCheck.DisplayCheck getScoreViewCheck(int emulatorId) {
+    return getRestClient().get(API + "vpx/settingscheck/" + emulatorId + "/scoreview", VpxSettingsCheck.DisplayCheck.class);
+  }
+
+  /**
+   * Gives B2S the highest renderer priority on the ScoreView in the VPinballX.ini (VPX 10.9), so the DMD images of the
+   * backglasses are shown there.
+   *
+   * @return false if B2S has been the first one already
+   */
+  public boolean prioritizeB2SOnScoreView(int emulatorId) {
+    return Boolean.TRUE.equals(getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/b2sscoreview", new HashMap<>(), Boolean.class));
+  }
+
+  /**
    * Writes the recommended value of a finding into the VPinballX.ini of the emulator.
    *
    * @return false if the emulator does not have the finding (anymore)
