@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.emulators.EmulatorValidation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
@@ -36,6 +37,10 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
     @NonNull
     public EmulatorValidation create(@NonNull EmulatorType emulatorType) {
         EmulatorValidation validation = new EmulatorValidation();
+        if (isStandalone()) {
+            validateStandaloneVPX(emulatorType, null, validation);
+            return validation;
+        }
 
         switch (emulatorType) {
             case ZenFX: {
@@ -89,6 +94,10 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
     @NonNull
     public EmulatorValidation create(@NonNull EmulatorTemplate template) {
         EmulatorValidation validation = new EmulatorValidation();
+        if (isStandalone()) {
+            validateStandaloneVPX(template.getEmulatorType(), VPX_109_FOLDER, validation);
+            return validation;
+        }
         switch (template) {
             case VPX_109: {
                 validateVPX109(template.getEmulatorType(), validation);
@@ -96,6 +105,31 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
             }
         }
         return validation;
+    }
+
+    private boolean isStandalone() {
+        return FrontendType.Standalone.equals(getSystemService().getFrontendType());
+    }
+
+    /**
+     * Standalone mode: no launch scripts or media folder. The folders stay empty unless the installation is found next to
+     * the default one, since the tables of the folders are listed without an import.
+     */
+    private void validateStandaloneVPX(EmulatorType emulatorType, @Nullable String folderName, EmulatorValidation validation) {
+        GameEmulatorRepresentation emu = new GameEmulatorRepresentation();
+        emu.setId(-1);
+        emu.setType(emulatorType);
+        emu.setEnabled(true);
+        emu.setGameExt(emulatorType.getExtension());
+
+        File defaultFolder = getSystemService().getStandaloneInstallationFolder();
+        if (folderName != null && defaultFolder != null) {
+            File folder = new File(defaultFolder.getAbsoluteFile().getParentFile(), folderName);
+            if (folder.isDirectory()) {
+                emu.setInstallationDirectory(folder.getAbsolutePath());
+            }
+        }
+        validation.setGameEmulator(emu);
     }
 
     private void validateDefault(EmulatorType emulatorType, EmulatorValidation validation) {

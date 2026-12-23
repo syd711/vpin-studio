@@ -2221,12 +2221,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     this.assetManagerViewBtn.managedProperty().bindBidirectional(this.assetManagerViewBtn.visibleProperty());
     this.tableEditBtn.managedProperty().bindBidirectional(this.tableEditBtn.visibleProperty());
     this.importSeparator.managedProperty().bindBidirectional(this.importSeparator.visibleProperty());
-    // Standalone mode has exactly one emulator and no emulator manager
     for (Node node : List.of(emulatorSeparator, emulatorCombo, emulatorBtn)) {
       node.managedProperty().bindBidirectional(node.visibleProperty());
     }
-    this.emulatorSeparator.setVisible(!Features.IS_STANDALONE);
-    this.emulatorCombo.setVisible(!Features.IS_STANDALONE);
     this.emulatorBtn.setVisible(Features.EMULATORS_ENABLED);
     this.importBtn.managedProperty().bindBidirectional(this.importBtn.visibleProperty());
     this.exportBtn.managedProperty().bindBidirectional(this.exportBtn.visibleProperty());
@@ -2242,7 +2239,6 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
     if (Features.IS_STANDALONE) {
       importBtn.setVisible(false);
-      columnEmulator.setVisible(false);
     }
 
     if (!Features.MEDIA_ENABLED) {
@@ -2466,7 +2462,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     boolean mameMode = newValue == null || newValue.isMameEmulator();
 
     columnVersion.setVisible((vpxMode || fpMode) && !assetManagerMode && uiSettings.isColumnVersion());
-    columnEmulator.setVisible((vpxMode || fpMode) && !assetManagerMode && !Features.IS_STANDALONE && uiSettings.isColumnEmulator());
+    columnEmulator.setVisible((vpxMode || fpMode) && !assetManagerMode && uiSettings.isColumnEmulator());
     columnVPS.setVisible((vpxMode || fpMode || zenEmulator) && !assetManagerMode && uiSettings.isColumnVpsStatus());
     columnPatchVersion.setVisible((vpxMode || fpMode || zenEmulator) && !assetManagerMode && uiSettings.isColumnPatchVersion());
     columnRom.setVisible(mameMode || pinballMMode || fx1Mode || (vpxMode && !assetManagerMode && uiSettings.isColumnRom()));

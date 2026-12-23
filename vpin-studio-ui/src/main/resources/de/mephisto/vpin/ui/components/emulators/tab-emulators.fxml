@@ -145,7 +145,7 @@
                                           <TextField fx:id="nameField" styleClass="sm-text-field" />
                                        </children>
                                     </VBox>
-                                    <VBox spacing="6.0">
+                                    <VBox fx:id="safeNameBox" spacing="6.0">
                                        <children>
                                           <Label styleClass="sm-small" text="%components.emulators.safe_name" />
                                           <TextField fx:id="safeNameField" styleClass="sm-text-field" />

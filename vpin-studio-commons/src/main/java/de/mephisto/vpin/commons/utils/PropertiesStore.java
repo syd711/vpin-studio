@@ -156,6 +156,21 @@ public class PropertiesStore {
     save();
   }
 
+  /**
+   * Sets all given values with a single write of the file, null values are removed.
+   */
+  public void update(Map<String, String> values) {
+    values.forEach((key, value) -> {
+      if (value == null) {
+        properties.remove(key);
+      }
+      else {
+        properties.setProperty(key, value);
+      }
+    });
+    save();
+  }
+
   public void set(String key, String value) {
     properties.setProperty(key, value);
     save();

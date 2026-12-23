@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 
 public class DialogNewEmulatorController implements Initializable, DialogController {
@@ -91,6 +92,9 @@ public class DialogNewEmulatorController implements Initializable, DialogControl
     ArrayList<EmulatorType> emulatorTypes = new ArrayList<>(Arrays.asList(EmulatorType.values()));
     emulatorTypes.remove(EmulatorType.OTHER);
     emulatorTypes.remove(EmulatorType.ZenFX2);
+    if (Features.IS_STANDALONE) {
+      emulatorTypes.removeIf(type -> type != EmulatorType.VisualPinball);
+    }
     List<EmulatorTypeModel> collect = emulatorTypes.stream().map(EmulatorTypeModel::new).collect(Collectors.toList());
     int vpxIndex = emulatorTypes.indexOf(EmulatorType.VisualPinball);
     collect.add(vpxIndex + 1, new EmulatorTypeModel(EmulatorTemplate.VPX_109));

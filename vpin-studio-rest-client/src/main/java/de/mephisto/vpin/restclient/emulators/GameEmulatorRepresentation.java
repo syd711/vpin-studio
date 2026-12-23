@@ -34,6 +34,11 @@ public class GameEmulatorRepresentation {
    * installation). Tables moved to such an emulator get their own folder holding all their files.
    */
   private boolean perTableFileStructureSupported;
+  /**
+   * The id of the emulator the installer creates in Standalone mode, it can't be deleted
+   */
+  public static final int STANDALONE_DEFAULT_ID = 1;
+
   private int id = -1;
   private boolean enabled;
   private String keepDisplays;

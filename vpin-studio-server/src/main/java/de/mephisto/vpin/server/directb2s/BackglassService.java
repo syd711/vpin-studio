@@ -819,12 +819,12 @@ public class BackglassService implements InitializingBean {
   }
 
   /**
-   * The emulator of the Standalone mode, which has exactly one VPX emulator.
+   * The default emulator of the Standalone mode: the backglass server settings are those of its VPinballX.ini.
    */
   @Nullable
   private GameEmulator getStandaloneEmulator() {
     List<GameEmulator> emulators = emulatorService.getVpxGameEmulators();
-    return emulators.isEmpty() ? null : emulators.getFirst();
+    return emulators.stream().min(Comparator.comparingInt(GameEmulator::getId)).orElse(null);
   }
 
   /**

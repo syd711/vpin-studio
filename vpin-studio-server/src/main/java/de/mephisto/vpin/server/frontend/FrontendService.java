@@ -886,7 +886,10 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
   public boolean deleteEmulator(int emulatorId) {
     List<Game> gamesByEmulator = getFrontendConnector().getGamesByEmulator(emulatorId);
-    killFrontend();
+    // Standalone mode has no frontend whose database is locked, a running table must not be killed
+    if (getFrontendType() != FrontendType.Standalone) {
+      killFrontend();
+    }
     boolean result = getFrontendConnector().deleteEmulator(emulatorId);
     if (result) {
       LOG.info("Sucessfully deleted emulator {}, now deleting Studio game details.", emulatorId);

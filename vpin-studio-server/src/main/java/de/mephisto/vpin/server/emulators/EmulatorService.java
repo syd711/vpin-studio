@@ -148,7 +148,10 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
   }
 
   public boolean delete(int emulatorId) {
-    frontendService.deleteEmulator(emulatorId);
+    if (!frontendService.deleteEmulator(emulatorId)) {
+      LOG.warn("Emulator {} was not deleted.", emulatorId);
+      return false;
+    }
     this.emulators.remove(emulatorId);
     notifyEmulatorChange(emulatorId);
     return true;

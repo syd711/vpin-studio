@@ -16,7 +16,9 @@ import org.apache.commons.io.FilenameUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -63,11 +65,6 @@ public class StandaloneConnector extends BaseConnector {
 
   private static final Logger LOG = LoggerFactory.getLogger(StandaloneConnector.class);
 
-  /**
-   * The default emulator id for VPX
-   */
-  private static final int VPX_EMUID = 1;
-
   private static final String VPX_EMUNAME = "Visual Pinball";
 
   @Autowired
@@ -75,9 +72,6 @@ public class StandaloneConnector extends BaseConnector {
 
   /** The information files of the tables by the path of their table file, see {@link #readInfo(File)} */
   private final Map<String, CachedInfo> infoCache = new ConcurrentHashMap<>();
-
-  /** The resolved execution file, cannot be null but can be dummy ! */
-  private File vpxExe;
 
   /** VPX 10.8.1+ may only ship the BGFX or GL build, e.g. "Visual Pinball X 10.8.1" contains just VPinballX_BGFX64.exe */
   static final String[] WINDOWS_EXES = {"VPinballX64.exe", "VPinballX_BGFX64.exe", "VPinballX_GL64.exe",
@@ -88,18 +82,10 @@ public class StandaloneConnector extends BaseConnector {
   @Override
   public void initializeConnector() {
     super.setMediaAccessStrategy(new StandaloneMediaAccessStrategy());
-    File installFolder = getInstallationFolder();
-    vpxExe = resolveExe(installFolder, systemService.getStandaloneExecutable(), OSUtil.isWindows());
-    if (!vpxExe.exists()) {
-      LOG.error("Cannot find a valid standard executable in {}, tables cannot be properly launched !", installFolder);
-    }
-    else {
-      LOG.info("Using VPX executable {}", vpxExe.getAbsolutePath());
-    }
   }
 
   /**
-   * @param configured the value of visualPinball.executable, absolute or relative to the installation folder
+   * @param configured the configured executable, see {@link StandaloneEmulatorConfig}, absolute or relative to the installation folder
    * @return the executable, or a non-existing placeholder file inside the installation folder, never null
    */
   @NonNull
@@ -136,17 +122,14 @@ public class StandaloneConnector extends BaseConnector {
     return systemService.getStandaloneInstallationFolder();
   }
 
+  /**
+   * @return the tables folder of an installation if none is configured
+   */
   @NonNull
-  public File getTablesFolder() {
-    File tablesFolder = systemService.getStandaloneTablesFolder();
-    if (tablesFolder == null) {
-      tablesFolder = new File(getInstallationFolder(), "Tables");
-      File lowerCase = new File(getInstallationFolder(), "tables");
-      if (!tablesFolder.exists() && lowerCase.exists()) {
-        tablesFolder = lowerCase;
-      }
-    }
-    return tablesFolder;
+  static File getDefaultTablesFolder(@NonNull File installFolder) {
+    File tablesFolder = new File(installFolder, "Tables");
+    File lowerCase = new File(installFolder, "tables");
+    return !tablesFolder.exists() && lowerCase.exists() ? lowerCase : tablesFolder;
   }
 
   public Frontend getFrontend() {
@@ -179,43 +162,55 @@ public class StandaloneConnector extends BaseConnector {
   //------------------------------------------------------
   @Override
   protected List<GameEmulator> loadEmulators() {
-    List<GameEmulator> emulators = new ArrayList<>();
-    // so far only VPX is supported in standalone mode
-    File vpxInstallDir = getInstallationFolder();
-    File vpxTableDir = getTablesFolder();
-    if (vpxInstallDir != null && vpxInstallDir.exists() && vpxTableDir != null && vpxTableDir.exists()) {
-      LOG.info("VPX tables folder detected in {}", vpxTableDir.getAbsolutePath());
-      String emuName = vpxInstallDir.getName();
-      GameEmulator vpxemu = createEmulator(vpxInstallDir, vpxTableDir, VPX_EMUID, emuName);
-      vpxemu.setDescription("default");
-      emulators.add(vpxemu);
-    }
-    else {
-      LOG.error("No VPX installation found in folder \"{}\"", vpxInstallDir);
-    }
-    return emulators;
+    return createStore().getEmulators().stream().map(this::createEmulator).toList();
   }
 
-  private GameEmulator createEmulator(File installDir, File tablesDir, int emuId, String emuname) {
+  private StandaloneEmulatorStore createStore() {
+    return new StandaloneEmulatorStore(systemService.getSystemProperties());
+  }
+
+  /**
+   * Emulators whose folders are missing are created too, so that they can be fixed in the emulator management.
+   */
+  private GameEmulator createEmulator(@NonNull StandaloneEmulatorConfig config) {
     EmulatorType type = EmulatorType.VisualPinball;
     GameEmulator e = new GameEmulator();
     e.setType(type);
-    e.setId(emuId);
-    e.setSafeName(emuname);
-    e.setName(emuname);
-    e.setGamesDirectory(tablesDir.getAbsolutePath());
-    // a configured launcher, e.g. a wrapper script, may live outside the installation folder,
-    // which must still point at VPX itself
-    if (vpxExe.getParentFile().equals(installDir)) {
-      e.setInstallationDirectory(vpxExe.getParentFile().getAbsolutePath());
-      e.setExeName(vpxExe.getName());
+    e.setId(config.id());
+    e.setGameExt(type.getExtension());
+    e.setEnabled(config.enabled());
+    e.setDescription(config.description() == null && config.id() == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID ? "default" : config.description());
+
+    String name = config.name();
+    if (config.installationDir() != null) {
+      File installDir = new File(config.installationDir());
+      if (name == null) {
+        name = installDir.getName();
+      }
+      File tablesDir = config.tablesDir() != null ? new File(config.tablesDir()) : getDefaultTablesFolder(installDir);
+      e.setInstallationDirectory(installDir.getAbsolutePath());
+      e.setGamesDirectory(tablesDir.getAbsolutePath());
+
+      File vpxExe = resolveExe(installDir, config.executable(), OSUtil.isWindows());
+      // a configured launcher, e.g. a wrapper script, may live outside the installation folder,
+      // which must still point at VPX itself
+      e.setExeName(installDir.equals(vpxExe.getParentFile()) ? vpxExe.getName() : vpxExe.getAbsolutePath());
+      if (!vpxExe.exists()) {
+        LOG.error("No VPX executable found in \"{}\", the tables of emulator \"{}\" can't be launched.", installDir, name);
+      }
+      else {
+        LOG.info("Emulator \"{}\" uses VPX executable {} and tables folder {}", name, vpxExe.getAbsolutePath(), tablesDir.getAbsolutePath());
+      }
     }
     else {
-      e.setInstallationDirectory(installDir.getAbsolutePath());
-      e.setExeName(vpxExe.getAbsolutePath());
+      LOG.error("Emulator {} has no VPX installation folder.", config.id());
+      e.setGamesDirectory(config.tablesDir());
     }
-    e.setGameExt(type.getExtension());
-    e.setEnabled(true);
+    if (StringUtils.isEmpty(name)) {
+      name = VPX_EMUNAME;
+    }
+    e.setSafeName(name);
+    e.setName(name);
     return e;
   }
 
@@ -225,6 +220,9 @@ public class StandaloneConnector extends BaseConnector {
   @Override
   protected List<String> loadGames(GameEmulator emu) {
     List<String> filenames = new ArrayList<>();
+    if (StringUtils.isEmpty(emu.getGamesDirectory())) {
+      return filenames;
+    }
     File vpxTableDir = new File(emu.getGamesDirectory());
     Path pTables = Path.of(emu.getGamesDirectory());
     if (vpxTableDir.exists()) {
@@ -378,19 +376,109 @@ public class StandaloneConnector extends BaseConnector {
   }
 
   @Override
-  public boolean deleteEmulator(int emulatorId) {
-    return false;
+  public synchronized boolean deleteEmulator(int emulatorId) {
+    if (!createStore().delete(emulatorId)) {
+      LOG.warn("Emulator {} can't be deleted: it is the default emulator or does not exist.", emulatorId);
+      return false;
+    }
+    removeCachedEmulator(emulatorId);
+    LOG.info("Deleted emulator {}", emulatorId);
+    return true;
   }
 
+  /**
+   * Writes the emulator into the system properties. Only values that differ from the defaults of the installation folder
+   * are stored for the tables folder and the executable, so that e.g. an updated VPX build is still detected.
+   */
   @Override
-  public GameEmulator saveEmulator(GameEmulator emulator) {
-    return null;
+  public synchronized GameEmulator saveEmulator(GameEmulator emulator) {
+    if (emulator.getType() != EmulatorType.VisualPinball) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only VPX emulators are supported in Standalone mode.");
+    }
+    StandaloneEmulatorStore store = createStore();
+    boolean isNew = emulator.getId() <= 0;
+    int id = isNew ? store.nextId() : emulator.getId();
+    GameEmulator existing = getEmulator(id);
+    if (!isNew && existing == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No emulator found for id " + id);
+    }
+
+    String installationDir = StringUtils.trimToNull(emulator.getInstallationDirectory());
+    String tablesDir = StringUtils.trimToNull(emulator.getGamesDirectory());
+    if (installationDir == null && id == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The default emulator needs a VPX installation folder.");
+    }
+    // unchanged folders are not checked: they may be on a drive that is currently not available
+    checkFolder(installationDir, existing != null ? existing.getInstallationDirectory() : null);
+    checkFolder(tablesDir, existing != null ? existing.getGamesDirectory() : null);
+
+    String executable = null;
+    if (installationDir != null) {
+      File installFolder = new File(installationDir);
+      if (tablesDir != null && new File(tablesDir).equals(getDefaultTablesFolder(installFolder))) {
+        tablesDir = null;
+      }
+      executable = getCustomExecutable(installFolder, StringUtils.trimToNull(emulator.getExeName()));
+    }
+
+    store.save(new StandaloneEmulatorConfig(id, emulator.getName(), emulator.getDescription(), installationDir, tablesDir, executable, emulator.isEnabled()));
+    if (id == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID) {
+      systemService.setStandaloneInstallationFolder(new File(installationDir));
+    }
+
+    // read again, so that the emulator is the one after the next restart
+    GameEmulator saved = createStore().getEmulators().stream().filter(c -> c.id() == id).findFirst().map(this::createEmulator)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "The system properties could not be written."));
+    updateCachedEmulator(saved);
+    LOG.info("Saved emulator {}", saved);
+    return saved;
+  }
+
+  private static void checkFolder(@Nullable String folder, @Nullable String oldFolder) {
+    if (folder != null && !folder.equals(oldFolder) && !new File(folder).isDirectory()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The folder \"" + folder + "\" does not exist.");
+    }
+  }
+
+  /**
+   * @return the executable to store, or null if it is the detected one or does not exist, e.g. because it is still the
+   * one of the previous installation folder
+   */
+  @Nullable
+  static String getCustomExecutable(@NonNull File installFolder, @Nullable String executable) {
+    if (executable == null) {
+      return null;
+    }
+    File file = new File(executable);
+    if (!file.isAbsolute()) {
+      file = new File(installFolder, executable);
+    }
+    if (!file.isFile()) {
+      LOG.warn("VPX executable {} does not exist, the default one is used.", file.getAbsolutePath());
+      return null;
+    }
+    return file.equals(resolveExe(installFolder, null, OSUtil.isWindows())) ? null : executable;
   }
 
   //----------------------------------
 
   @Override
   protected String getFrontendExe() {
-    return vpxExe.getName();
+    GameEmulator emulator = getEmulator(StandaloneEmulatorStore.DEFAULT_EMULATOR_ID);
+    String name = emulator != null ? getExeFileName(emulator) : null;
+    return name != null ? name : "VPinballX";
+  }
+
+  /**
+   * There is no frontend, any of the VPX installations may be running.
+   */
+  @Override
+  protected boolean isFrontendCommand(String command) {
+    return getEmulators().stream().map(StandaloneConnector::getExeFileName).anyMatch(name -> name != null && command.contains(name));
+  }
+
+  @Nullable
+  private static String getExeFileName(@NonNull GameEmulator emulator) {
+    return StringUtils.isBlank(emulator.getExeName()) ? null : new File(emulator.getExeName()).getName();
   }
 }

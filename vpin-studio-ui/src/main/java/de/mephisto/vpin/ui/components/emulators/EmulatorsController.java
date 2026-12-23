@@ -112,6 +112,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   @FXML
   private TextField safeNameField;
   @FXML
+  private VBox safeNameBox;
+  @FXML
   private TextField nameField;
   @FXML
   private TextField descriptionField;
@@ -301,7 +303,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     if (emulator.isEmpty()) {
       return;
     }
-    if (!FileUtils.isValidFilename(safeNameField.getText())) {
+    // Standalone mode has no folder safe name
+    if (!Features.IS_STANDALONE && !FileUtils.isValidFilename(safeNameField.getText())) {
       WidgetFactory.showAlert(stage, Messages.get("dialog.invalid_name"), Messages.get("dialog.the_specified_name_contains_invalid_characters"));
       return;
     }
@@ -309,6 +312,9 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     FrontendType frontendType = client.getFrontendService().getFrontendType();
 
     GameEmulatorRepresentation emu = emulator.get();
+    if (frontendType.equals(FrontendType.Standalone) && !validateStandaloneFolders(emu)) {
+      return;
+    }
     boolean gamesFolderChanged = !StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(emu.getGamesDirectory()), StringUtils.trimToEmpty(gamesFolderField.getText()));
     emu.setEnabled(enabledCheckbox.isSelected());
     emu.setSafeName(safeNameField.getText());
@@ -325,6 +331,9 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     else if (frontendType.equals(FrontendType.PinballX)) {
       emu.setExeName(customField2.getText());
       emu.setExeParameters(customField1.getText());
+    }
+    else if (frontendType.equals(FrontendType.Standalone)) {
+      emu.setExeName(customField2.getText());
     }
 
     if (startScriptController != null) {
@@ -349,6 +358,30 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
     pendingSelection = emu;
     ProgressDialog.createProgressDialog(new EmulatorSaveProgressModel(emu, this, gamesFolderChanged));
+  }
+
+  /**
+   * The server rejects changed folders that do not exist, the default emulator always needs its VPX installation.
+   */
+  private boolean validateStandaloneFolders(GameEmulatorRepresentation emu) {
+    String launchFolder = StringUtils.trimToEmpty(launchFolderField.getText());
+    String gamesFolder = StringUtils.trimToEmpty(gamesFolderField.getText());
+    String invalid = null;
+    if (launchFolder.isEmpty() ? emu.getId() == GameEmulatorRepresentation.STANDALONE_DEFAULT_ID : isMissingFolder(launchFolder, emu.getInstallationDirectory())) {
+      invalid = launchFolder;
+    }
+    else if (!gamesFolder.isEmpty() && isMissingFolder(gamesFolder, emu.getGamesDirectory())) {
+      invalid = gamesFolder;
+    }
+    if (invalid == null) {
+      return true;
+    }
+    WidgetFactory.showAlert(stage, Messages.get("dialog.invalid_emulator_folder"), Messages.get("msg.emulator_folder_not_found", invalid));
+    return false;
+  }
+
+  private boolean isMissingFolder(String folder, @Nullable String savedFolder) {
+    return !folder.equals(savedFolder) && !folderExists(folder);
   }
 
   private void saveMediasFolderSetting(GameEmulatorRepresentation emu) {
@@ -648,7 +681,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     foldersSection.setDisable(empty);
     safeNameField.setDisable(empty || !Features.EMULATORS_CRUD);
     duplicateBtn.setDisable(empty);
-    deleteBtn.setDisable(empty);
+    deleteBtn.setDisable(empty || (Features.IS_STANDALONE && model.get().getId() == GameEmulatorRepresentation.STANDALONE_DEFAULT_ID));
     saveBtn.setDisable(empty);
 
     boolean vrEnabled = false;
@@ -715,6 +748,9 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       else if (frontendType.equals(FrontendType.PinballX)) {
         customField2.setText(emu.getExeName());
         customField1.setText(emu.getExeParameters());
+      }
+      else if (frontendType.equals(FrontendType.Standalone)) {
+        customField2.setText(emu.getExeName());
       }
 
       if (emu.isVpxEmulator()) {
@@ -783,7 +819,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    for (Node node : List.of(createBtn, duplicateBtn, deleteBtn, statusPill, validationBox, validationText, descriptionBox, romsFolderBox, mediasFolderBox,
+    for (Node node : List.of(createBtn, duplicateBtn, deleteBtn, statusPill, validationBox, validationText, descriptionBox, safeNameBox, romsFolderBox, mediasFolderBox, customField1Box,
         selectFolderButtonMedia, openFolderButtonMedia, scriptsPanel)) {
       node.managedProperty().bind(node.visibleProperty());
     }
@@ -812,6 +848,14 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     }
     else {
       scriptsPanel.setVisible(false);
+    }
+
+    if (frontendType.equals(FrontendType.Standalone)) {
+      // the emulator is started by the Studio, the media is stored next to the tables
+      customField2Label.setText(Messages.get("components.emulators.executable"));
+      safeNameBox.setVisible(false);
+      romsFolderBox.setVisible(false);
+      customField1Box.setVisible(false);
     }
 
     launchFolderField.focusedProperty().addListener((obs, wasFocused, focused) -> {

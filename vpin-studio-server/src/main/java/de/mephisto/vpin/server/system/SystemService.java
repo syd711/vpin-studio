@@ -99,8 +99,8 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
 
   private File standaloneInstallationFolder;
   private File standaloneConfigFile;
-  private File standaloneTablesFolder;
-  private String standaloneExecutable;
+
+  private File systemPropertiesFile;
 
   private File backglassServerFolder;
   private File vpxInstallationFolder;
@@ -143,6 +143,7 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
       }
 
       File propertiesFile = new File(RESOURCES, propertiesName.endsWith(".properties") ? propertiesName : propertiesName + ".properties");
+      this.systemPropertiesFile = propertiesFile;
       PropertiesStore store = PropertiesStore.create(propertiesFile);
 
       if (linuxDefaultProfile) {
@@ -157,12 +158,6 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
 
         if (store.containsNonEmptyKey(STANDALONE_CONFIG_FILE)) {
           this.standaloneConfigFile = new File(store.get(STANDALONE_CONFIG_FILE));
-        }
-        if (store.containsNonEmptyKey(STANDALONE_TABLES_DIR)) {
-          this.standaloneTablesFolder = new File(store.get(STANDALONE_TABLES_DIR));
-        }
-        if (store.containsNonEmptyKey(STANDALONE_EXECUTABLE)) {
-          this.standaloneExecutable = store.get(STANDALONE_EXECUTABLE);
         }
       }
 
@@ -320,7 +315,6 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
     if (standaloneInstallationFolder != null) {
       LOG.info(formatPathLog("Standalone VPX Folder", this.standaloneInstallationFolder));
       LOG.info(formatPathLog("Standalone Config File", this.standaloneConfigFile));
-      LOG.info(formatPathLog("Standalone Tables Folder", this.standaloneTablesFolder));
     }
     LOG.info(formatPathLog("B2S Server", this.getBackglassServerFolder()));
     LOG.info(formatPathLog("Pinemhi Command", this.getPinemhiCommandFile()));
@@ -415,13 +409,19 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
     return standaloneConfigFile;
   }
 
-  public File getStandaloneTablesFolder() {
-    return standaloneTablesFolder;
+  /**
+   * @param standaloneInstallationFolder the new folder of the default emulator, after it has been changed in the system properties
+   */
+  public void setStandaloneInstallationFolder(File standaloneInstallationFolder) {
+    this.standaloneInstallationFolder = standaloneInstallationFolder;
   }
 
-  @Nullable
-  public String getStandaloneExecutable() {
-    return standaloneExecutable;
+  /**
+   * @return the current content of the system properties file this server has been started with
+   */
+  @NonNull
+  public PropertiesStore getSystemProperties() {
+    return PropertiesStore.create(systemPropertiesFile);
   }
 
   public int getServerPort() {

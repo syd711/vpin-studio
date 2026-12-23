@@ -113,19 +113,7 @@ public abstract class BaseConnector implements FrontendConnector {
 
     List<GameEmulator> loaded = loadEmulators();
     for (GameEmulator emu : loaded) {
-      emulators.put(emu.getId(), emu);
-
-      List<String> filenames = loadGames(emu);
-
-      List<GameEntry> games = new ArrayList<>(filenames.size());
-      for (String filename : filenames) {
-        GameEntry e = popGameEntry(entries, emu.getId(), filename);
-        games.add(e);
-        mapFilenames.put(e.getId(), e);
-      }
-      gamesByEmu.put(emu.getId(), games);
-
-      LOG.info("Parsed games for emulator {}, {}: {} games", emu.getId(), emu.getName(), filenames.size());
+      cacheEmulator(emu, entries);
     }
 
     // remaining entries in the List are orphaned, delete them
@@ -153,6 +141,49 @@ public abstract class BaseConnector implements FrontendConnector {
 
     // load and cache favorites
     gameFavs = loadFavorites();
+  }
+
+  /**
+   * Caches the emulator and its games.
+   *
+   * @param entries the existing entries, those of the games of the emulator are removed from the list
+   */
+  private void cacheEmulator(GameEmulator emu, List<GameEntry> entries) {
+    emulators.put(emu.getId(), emu);
+
+    List<String> filenames = loadGames(emu);
+
+    List<GameEntry> games = new ArrayList<>(filenames.size());
+    for (String filename : filenames) {
+      GameEntry e = popGameEntry(entries, emu.getId(), filename);
+      games.add(e);
+      mapFilenames.put(e.getId(), e);
+    }
+    gamesByEmu.put(emu.getId(), games);
+
+    LOG.info("Parsed games for emulator {}, {}: {} games", emu.getId(), emu.getName(), filenames.size());
+  }
+
+  /**
+   * Updates the cache for a single new or changed emulator, the others are not touched.
+   */
+  protected void updateCachedEmulator(GameEmulator emu) {
+    mapFilenames.values().removeIf(e -> e.getEmuId() == emu.getId());
+    List<GameEntry> entries = getStoredEntries(emu.getId());
+    cacheEmulator(emu, entries);
+    // the remaining ones are orphaned
+    gameEntryRepository.deleteAll(entries);
+  }
+
+  protected void removeCachedEmulator(int emulatorId) {
+    emulators.remove(emulatorId);
+    gamesByEmu.remove(emulatorId);
+    mapFilenames.values().removeIf(e -> e.getEmuId() == emulatorId);
+    gameEntryRepository.deleteAll(getStoredEntries(emulatorId));
+  }
+
+  private List<GameEntry> getStoredEntries(int emulatorId) {
+    return gameEntryRepository.findAll().stream().filter(e -> e.getEmuId() == emulatorId).collect(Collectors.toCollection(ArrayList::new));
   }
 
   private GameEntry popGameEntry(List<GameEntry> entries, int emuId, String filename) {
@@ -907,6 +938,13 @@ public abstract class BaseConnector implements FrontendConnector {
 
   protected abstract String getFrontendExe();
 
+  /**
+   * @return true if the given command of a running process is the one of the frontend
+   */
+  protected boolean isFrontendCommand(String command) {
+    return command.contains(getFrontendExe());
+  }
+
   protected File resolveExe(EmulatorType type) {
     switch (type) {
       case VisualPinball: {
@@ -940,7 +978,7 @@ public abstract class BaseConnector implements FrontendConnector {
         .allProcesses()
         .filter(p -> p.info().command().isPresent() &&
             (
-                withFrontend && p.info().command().get().contains(getFrontendExe()) ||
+                withFrontend && isFrontendCommand(p.info().command().get()) ||
                     p.info().command().get().contains("PinUpDisplay") ||
                     p.info().command().get().contains("PinUpPlayer") ||
                     p.info().command().get().contains("VPXStarter") ||
@@ -992,7 +1030,7 @@ public abstract class BaseConnector implements FrontendConnector {
     Optional<ProcessHandle> process = ProcessHandle
         .allProcesses()
         .filter(p -> p.info().command().isPresent() &&
-            p.info().command().get().contains(getFrontendExe()))
+            isFrontendCommand(p.info().command().get()))
         .findFirst();
     return process.isPresent();
   }

@@ -4,6 +4,10 @@
   the ScoreView, but the DMD only if one has been placed on it. **Place DMD** finds the DMD area on the image, like
   "Detect position" of the B2S plugin, and saves it in the backglass, for this backglass or all backglasses of the
   emulator. Backglasses of EM and alphanumeric games (with score displays) are skipped.
+- **Emulator Management in Standalone Mode**: Several VPX installations can be used side by side. Emulators are added,
+  edited and deleted in the "Emulators" view and are stored in the `system.properties` in the `resources` folder
+  (Linux: `system-linux.properties`). The installer still sets up the first installation, which can be changed but not
+  deleted. The table overview has the emulator selection and column now.
 - **PUP Packs in Standalone Mode**: PUP packs can be uploaded, viewed and deleted. They are installed into the
   `pupvideos` folder in the `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
 - **VPS Links in Standalone Mode**: Tables are linked with the VPS table of their `.info` file, also tables that have been
@@ -22,6 +26,7 @@
 - **Auto-Fill**: With "Overwrite existing values", the VPS feature tags are replaced instead of added to the existing ones.
 - **Table Upload**: The auto-match checkbox keeps its last state.
 - **Fixes**:
+  - Linux: a server update replaced the configuration in `resources/system-linux.properties` with the template.
   - Linux/macOS: tables launched from the Studio were treated as exited after 90 seconds, so highscores were not
     scanned when the game was actually closed.
   - PUP pack uploads in Standalone mode were reported as successful, but nothing was installed.
