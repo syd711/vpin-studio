@@ -19,6 +19,7 @@ public class LocalUISettings {
   public static final String LAST_FOLDER_SELECTION = "lastFolderSelection";
   public static final String DROP_IN_FOLDER = "dropInFolder";
   public static final String DROP_IN_FOLDER_ENABLED = "dropInFolderEnabled";
+  public static final String DROP_IN_SORT = "dropInSort";
   public static final String LANGUAGE = "language";
   public static final String ASSET_MANAGER_DESELECTED_SOURCES = "assetManagerDeselectedSources";
 

@@ -68,7 +68,7 @@
                                     <Tooltip text="%backglass.directb2s_admin.open_emulator_manager" />
                                  </tooltip>
                               </Button>
-                              <Separator orientation="VERTICAL" />
+                              <Separator fx:id="playlistSeparator" orientation="VERTICAL" />
                               <ComboBox fx:id="playlistCombo" prefHeight="30.0" prefWidth="170.0" />
                            </children>
                         </HBox>

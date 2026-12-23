@@ -215,6 +215,10 @@ public class RecordingProgressDialogController implements Initializable, DialogC
     int gameId = jobDescriptor.getGameId();
     if (gameId > 0) {
       if (this.game == null || this.game.getId() != gameId) {
+        if (this.game != null) {
+          // the job continues with the next table, so the recording of the previous one is finished
+          refreshRecordedTable(this.game.getId());
+        }
         this.game = client.getGameService().getGame(gameId);
         if (this.game != null) {
           this.pTableLabel.setText(game.getGameDisplayName());
@@ -253,16 +257,7 @@ public class RecordingProgressDialogController implements Initializable, DialogC
 
       stage.close();
       if (game != null) {
-        int gameId = game.getId();
-        //give the server some time to detect the new media files
-        JFXFuture.runAsync(() -> {
-          try {
-            Thread.sleep(2000);
-          }
-          catch (InterruptedException e) {
-            //ignore
-          }
-        }).thenLater(() -> EventManager.getInstance().notifyTableChange(gameId, null));
+        refreshRecordedTable(game.getId());
       }
 
       if (cancelled) {
@@ -272,6 +267,25 @@ public class RecordingProgressDialogController implements Initializable, DialogC
       // the summary is centered on the main window: an iconified window on Windows sits at -32000/-32000,
       // so wait until the restore has finished, otherwise the modal summary opens off-screen and blocks the UI
       whenMainStageRestored(() -> showSummary(cancelled));
+    });
+  }
+
+  /**
+   * Updates the table in all views, the recorder shows the new media in the table row.
+   */
+  private static void refreshRecordedTable(int gameId) {
+    //give the server some time to detect the new media files
+    JFXFuture.runAsync(() -> {
+      try {
+        Thread.sleep(2000);
+      }
+      catch (InterruptedException e) {
+        //ignore
+      }
+    }).thenLater(() -> {
+      // otherwise the views would show the cached media from before the recording
+      client.getFrontendService().clearCache(gameId);
+      EventManager.getInstance().notifyTableChange(gameId, null);
     });
   }
 

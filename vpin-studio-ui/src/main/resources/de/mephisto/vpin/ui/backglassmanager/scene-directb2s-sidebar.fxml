@@ -84,7 +84,7 @@
                               <Label fx:id="validationErrorText" styleClass="sm-alert-text" wrapText="true" />
                            </children>
                         </VBox>
-                        <HBox alignment="TOP_RIGHT" spacing="6.0">
+                        <HBox alignment="TOP_RIGHT" minWidth="-Infinity" spacing="6.0">
                            <children>
                               <Button fx:id="validationUploadDmdBtn" mnemonicParsing="false" onAction="#onDMDUpload" styleClass="sm-alert-button" text="%backglass.sidebar.upload_dmd" />
                               <Button fx:id="validationPlaceDmdBtn" mnemonicParsing="false" onAction="#onPlaceScoreViewDmd" styleClass="sm-alert-button" text="%backglass.sidebar.place_dmd" />
@@ -438,6 +438,11 @@
                                                       <Tooltip text="%backglass.directb2s_sidebar.edit_table_data" />
                                                    </tooltip>
                                                 </Button>
+                                                <Button fx:id="editIniBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onIniEdit" styleClass="sm-button" text="%backglass.sidebar.edit_ini" visible="false">
+                                                   <graphic>
+                                                      <FontIcon iconLiteral="mdi2f-file-document-edit-outline" iconSize="18" styleClass="c-icon-white" />
+                                                   </graphic>
+                                                </Button>
                                                 <Button fx:id="tableNavigateBtn" mnemonicParsing="false" onAction="#onOpenTable" styleClass="sm-button, sm-button-icon">
                                                    <graphic>
                                                       <FontIcon iconLiteral="mdi2t-table-edit" iconSize="18" styleClass="c-icon-white" />
@@ -446,12 +451,20 @@
                                                       <Tooltip text="%backglass.directb2s_sidebar.show_table_in_table_overview" />
                                                    </tooltip>
                                                 </Button>
-                                                <Button fx:id="gameLaunchBtn" mnemonicParsing="false" onAction="#onGameLaunch" styleClass="sm-button, sm-button-icon">
+                                                <Button fx:id="gameLaunchBtn" mnemonicParsing="false" onAction="#onGameLaunch" styleClass="sm-button, sm-button-icon, external-component">
                                                    <graphic>
-                                                      <FontIcon iconLiteral="mdi2p-play" iconSize="18" styleClass="c-icon-ok" />
+                                                      <FontIcon iconLiteral="mdi2p-play" iconSize="18" styleClass="c-icon-white" />
                                                    </graphic>
                                                    <tooltip>
                                                       <Tooltip text="%backglass.directb2s_sidebar.launch_game" />
+                                                   </tooltip>
+                                                </Button>
+                                                <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" styleClass="sm-button, sm-button-icon, sm-stop-button">
+                                                   <graphic>
+                                                      <FontIcon iconLiteral="mdi2s-stop" iconSize="18" styleClass="c-icon-white" />
+                                                   </graphic>
+                                                   <tooltip>
+                                                      <Tooltip text="%competitions.competitions_iscored.kill_all_emulator_and_frontend_processes_ctrl_k" />
                                                    </tooltip>
                                                 </Button>
                                              </children>
@@ -461,8 +474,8 @@
                                           </HBox>
                                           <GridPane hgap="16.0" styleClass="sm-inset" vgap="10.0">
                                              <columnConstraints>
-                                                <ColumnConstraints hgrow="NEVER" />
-                                                <ColumnConstraints hgrow="ALWAYS" />
+                                                <ColumnConstraints hgrow="NEVER" minWidth="200.0" prefWidth="200.0" />
+                                                <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
                                              </columnConstraints>
                                              <children>
                                                 <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.display_name" />
@@ -525,8 +538,8 @@
                                           </HBox>
                                           <GridPane hgap="16.0" styleClass="sm-inset" vgap="10.0">
                                              <columnConstraints>
-                                                <ColumnConstraints hgrow="NEVER" />
-                                                <ColumnConstraints hgrow="ALWAYS" />
+                                                <ColumnConstraints hgrow="NEVER" minWidth="200.0" prefWidth="200.0" />
+                                                <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
                                              </columnConstraints>
                                              <children>
                                                 <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.name" />

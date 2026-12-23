@@ -213,9 +213,12 @@ public class RecorderService {
   }
 
   public void refreshPreview(OutputStream out, VPinScreen screen) {
-    Optional<FrontendPlayerDisplay> recordingScreenOpt = getRecordingScreens().stream().filter(s -> s.getScreen().equals(screen)).findFirst();
-    if (recordingScreenOpt.isPresent()) {
-      FrontendPlayerDisplay recordingScreen = recordingScreenOpt.get();
+    if (!supportedRecodingScreens.contains(screen)) {
+      return;
+    }
+    // called periodically, only resolve the requested screen
+    FrontendPlayerDisplay recordingScreen = screenService.getRecordingScreenDisplay(screen);
+    if (recordingScreen != null) {
       screenPreviewService.capture(out, recordingScreen);
     }
   }

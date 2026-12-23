@@ -14,6 +14,7 @@ import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 
 import java.net.URL;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 
 public class ValidatorsBackglassPreferencesController implements Initializable {
@@ -30,6 +32,12 @@ public class ValidatorsBackglassPreferencesController implements Initializable {
 
   @FXML
   private Pane tagPane;
+
+  @FXML
+  private CheckBox pref_1002;
+
+  @FXML
+  private Label runAsExeDescription;
 
   @FXML
   private CheckBox taggingEnabledCheckbox;
@@ -52,6 +60,11 @@ public class ValidatorsBackglassPreferencesController implements Initializable {
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    // the start mode belongs to the B2S server, the validation is not executed in Standalone mode
+    for (Node node : List.of(pref_1002, runAsExeDescription)) {
+      node.managedProperty().bind(node.visibleProperty());
+      node.setVisible(!Features.IS_STANDALONE);
+    }
 
     ignoredValidationSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.IGNORED_VALIDATION_SETTINGS, IgnoredValidationSettings.class);
 

@@ -100,6 +100,12 @@ public abstract class BaseTableController<T, M extends BaseLoadingModel<T, M>> {
   @FXML
   protected ComboBox<PlaylistRepresentation> playlistCombo;
 
+  /**
+   * Optional, the separator in front of the playlist combo.
+   */
+  @FXML
+  protected Separator playlistSeparator;
+
   //----------------------
   // Key Pressed
 
@@ -234,6 +240,11 @@ public abstract class BaseTableController<T, M extends BaseLoadingModel<T, M>> {
   protected void loadPlaylistCombo() {
     if (this.playlistCombo != null) {
       this.playlistCombo.managedProperty().bindBidirectional(this.playlistCombo.visibleProperty());
+      if (this.playlistSeparator != null) {
+        // no playlists in standalone mode: hide the separator too, otherwise it is left over next to the following one
+        this.playlistSeparator.managedProperty().bind(this.playlistSeparator.visibleProperty());
+        this.playlistSeparator.visibleProperty().bind(this.playlistCombo.visibleProperty());
+      }
 
       if (Features.PLAYLIST_ENABLED) {
         playlistCombo.setCellFactory(c -> new PlaylistBackgroundImageListCell());

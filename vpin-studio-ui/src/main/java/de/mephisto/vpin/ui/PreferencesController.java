@@ -277,7 +277,7 @@ public class PreferencesController extends SettingsSceneController implements In
     PreferencesNavigation.Section validators = navigation.section(Messages.get("preferences.nav.section.validators"));
     validators.item("preference-validators_screens.fxml", Messages.get("preferences.nav.validators_screens"), "mdi2c-checkbox-marked-outline").setEnabled(!Features.IS_STANDALONE);
     validators.item("preference-validators_vpx.fxml", Messages.get("preferences.nav.validators_tables"), "mdi2f-format-list-checks");
-    validators.item("preference-validators_backglass.fxml", Messages.get("preferences.nav.validators_backglasses"), "mdi2i-image-frame").setEnabled(!Features.IS_STANDALONE);
+    validators.item("preference-validators_backglass.fxml", Messages.get("preferences.nav.validators_backglasses"), "mdi2i-image-frame");
 
     PreferencesNavigation.Section highscores = navigation.section(Messages.get("preferences.nav.section.highscores"));
     highscores.item("preference-highscore_cards.fxml", Messages.get("preferences.nav.highscore_cards"), "mdi2c-card-text-outline").setEnabled(Features.MEDIA_ENABLED);

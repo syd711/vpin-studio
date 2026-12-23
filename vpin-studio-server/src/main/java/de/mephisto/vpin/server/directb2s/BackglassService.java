@@ -124,6 +124,17 @@ public class BackglassService implements InitializingBean {
 
   private Map<String, DirectB2STableSettings> cacheB2STableSettings = new ConcurrentHashMap<>();
 
+  /**
+   * The lines of the global screen res file, it is requested for every screen preview in Standalone mode
+   */
+  private volatile @Nullable CachedScreenRes cachedGlobalScreenRes;
+
+  private record CachedScreenRes(@NonNull String path, long lastModified, long length, @NonNull List<String> lines) {
+    boolean isValid(@NonNull File file) {
+      return path.equals(file.getAbsolutePath()) && lastModified == file.lastModified() && length == file.length();
+    }
+  }
+
 
   public boolean clearCache() {
     backglassServerFolder = null;
@@ -1624,6 +1635,17 @@ public class BackglassService implements InitializingBean {
       }
     }
 
+    boolean cacheable = b2sFile == null && !withComment;
+    CachedScreenRes cached = cachedGlobalScreenRes;
+    if (cacheable && cached != null && cached.isValid(target)) {
+      // callers modify the list
+      return new ArrayList<>(cached.lines());
+    }
+
+    // read before the content, so a change in the meantime invalidates the cache
+    long lastModified = target.lastModified();
+    long length = target.length();
+
     LOG.info("Reading screen res file: {}", target.getAbsolutePath());
     try (BufferedReader reader = new BufferedReader(new FileReader(target))) {
       String version = null;
@@ -1653,6 +1675,9 @@ public class BackglassService implements InitializingBean {
       // insert additional information
       lines.addFirst(version);
       lines.addFirst(target.getAbsolutePath());
+      if (cacheable) {
+        cachedGlobalScreenRes = new CachedScreenRes(target.getAbsolutePath(), lastModified, length, List.copyOf(lines));
+      }
       return lines;
     }
     catch (Exception e) {

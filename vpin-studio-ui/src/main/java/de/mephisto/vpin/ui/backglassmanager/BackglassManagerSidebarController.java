@@ -17,19 +17,24 @@ import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.FrontendMediaRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.validation.BackglassValidationCode;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.backglassmanager.dialogs.BackglassBulkImportType;
 import de.mephisto.vpin.ui.backglassmanager.dialogs.BackglassManagerDialogs;
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.TablesSidebarDirectB2SController;
 import de.mephisto.vpin.ui.tables.dialogs.FrontendMediaUploadProgressModel;
 import de.mephisto.vpin.ui.tables.models.*;
 import de.mephisto.vpin.ui.tables.panels.BaseSideBarController;
 import de.mephisto.vpin.ui.tables.panels.PlayButtonController;
 import de.mephisto.vpin.ui.tables.validation.BackglassValidationTexts;
+import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FileDragEventHandler;
+import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.GridRows;
 import de.mephisto.vpin.ui.util.JFXHelper;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
@@ -312,10 +317,16 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private Button dataManagerBtn;
 
   @FXML
+  private Button editIniBtn;
+
+  @FXML
   private Button tableNavigateBtn;
 
   @FXML
   private Button gameLaunchBtn;
+
+  @FXML
+  private Button stopBtn;
 
   //-------------
   private GameRepresentation game;
@@ -520,10 +531,29 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   }
 
   @FXML
+  void onIniEdit() {
+    GameRepresentation targetGame = game;
+    if (targetGame != null && targetGame.getIniPath() != null) {
+      String path = targetGame.getIniPath();
+      TextEditorFile file = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
+      file.setFileId(String.valueOf(targetGame.getId()));
+      file.setPath(path);
+      if (Dialogs.openTextEditor(file, FilenameUtils.getName(path))) {
+        EventManager.getInstance().notifyTableChange(targetGame.getId(), targetGame.getRom());
+      }
+    }
+  }
+
+  @FXML
   void onGameLaunch() {
     if (game != null) {
       PlayButtonController.onPlay(game, null, null);
     }
+  }
+
+  @FXML
+  void onStop() {
+    Dialogs.killFrontend();
   }
 
   private void setDirectB2SDefault() {
@@ -659,10 +689,13 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     validationUploadDmdBtn.managedProperty().bindBidirectional(validationUploadDmdBtn.visibleProperty());
     validationServerBtn.managedProperty().bindBidirectional(validationServerBtn.visibleProperty());
     validationPlaceDmdBtn.managedProperty().bindBidirectional(validationPlaceDmdBtn.visibleProperty());
+    editIniBtn.managedProperty().bindBidirectional(editIniBtn.visibleProperty());
     openBtn.managedProperty().bindBidirectional(openBtn.visibleProperty());
     activateCheckbox.managedProperty().bindBidirectional(activateCheckbox.visibleProperty());
     openBtn.setVisible(client.getSystemService().isLocal());
     validationError.setVisible(false);
+    FrontendUtil.replaceName(stopBtn.getTooltip(), client.getFrontendService().getFrontendCached());
+    PlayButtonController.attachStopButton(stopBtn);
 
     // the images follow the width of their tiles (two tiles share the sidebar width)
     thumbnailImage.fitWidthProperty().bind(thumbnailImagePane.widthProperty().subtract(16));
@@ -967,6 +1000,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       useAsMediaBackglassBtn.setDisable(true);
       useAsMediaDMDBtn.setDisable(true);
   
+      this.game = null;
+      this.editIniBtn.setVisible(false);
       this.dataManagerBtn.setDisable(true);
       this.tableNavigateBtn.setDisable(true);
       this.gameLaunchBtn.setDisable(true);
@@ -980,8 +1015,12 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             return client.getEmulatorService().getGameEmulator(game.getEmulatorId());
           })
           .thenAcceptLater(emu -> {
-            if (emu != null) {
+            // ignore the answer when another backglass has been selected meanwhile
+            if (emu != null && this.game == game) {
               emulatorNameLabel.setText(emu.getName());
+              editIniBtn.setVisible(emu.isVpx109Emulator());
+              editIniBtn.setDisable(game.getIniPath() == null);
+              editIniBtn.setTooltip(game.getIniPath() != null ? new Tooltip(game.getIniPath()) : null);
             }
           });
 

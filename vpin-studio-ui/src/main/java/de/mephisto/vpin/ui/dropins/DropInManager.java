@@ -39,6 +39,7 @@ import javafx.scene.layout.Priority;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,7 +49,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -76,6 +79,8 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
 
   private boolean enabled = false;
   private TextField filter = new TextField();
+  private DropInSort sort = DropInSort.DEFAULT;
+  private final Map<DropInSort.Field, ToggleButton> sortButtons = new EnumMap<>(DropInSort.Field.class);
 
   public static DropInManager getInstance() {
     if (instance == null) {
@@ -197,6 +202,11 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     item.setContent(box);
     this.dropInsBtn.getItems().addFirst(item);
 
+    sort = DropInSort.fromSetting(LocalUISettings.getString(LocalUISettings.DROP_IN_SORT));
+    CustomMenuItem sortItem = new CustomMenuItem(createSortBox(), false);
+    sortItem.setUserData("sort");
+    this.dropInsBtn.getItems().add(1, sortItem);
+
     Label placeholder = new Label(Messages.get("dropins.drop_in_manager.no_drop_in_files_found"));
     placeholder.setStyle("-fx-text-fill: " + ThemeColors.TEXT_PLACEHOLDER + "; -fx-font-size: 0.929em;");
     fileListView = new ListView<>();
@@ -212,6 +222,50 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
 
     this.reload();
     localSettingsChanged(LocalUISettings.DROP_IN_FOLDER_ENABLED, LocalUISettings.getString(LocalUISettings.DROP_IN_FOLDER_ENABLED));
+  }
+
+  private HBox createSortBox() {
+    HBox segments = new HBox();
+    segments.setAlignment(Pos.CENTER_LEFT);
+    segments.getStyleClass().add("sm-segmented");
+    addSortButton(segments, DropInSort.Field.NAME, Messages.get("dropins.drop_in_manager.sort_name"));
+    addSortButton(segments, DropInSort.Field.DATE, Messages.get("dropins.drop_in_manager.sort_date"));
+    addSortButton(segments, DropInSort.Field.SIZE, Messages.get("dropins.drop_in_manager.sort_size"));
+    updateSortButtons();
+
+    Label label = new Label(Messages.get("dropins.drop_in_manager.sort_by"));
+    label.getStyleClass().add("sm-text");
+    HBox sortBox = new HBox(8, label, segments);
+    sortBox.setAlignment(Pos.CENTER_LEFT);
+    sortBox.setPadding(new Insets(0, 3, 6, 3));
+    return sortBox;
+  }
+
+  private void addSortButton(HBox parent, DropInSort.Field field, String text) {
+    ToggleButton button = new ToggleButton(text);
+    button.setContentDisplay(ContentDisplay.RIGHT);
+    button.setFocusTraversable(false);
+    button.setOnAction(event -> {
+      sort = sort.select(field);
+      LocalUISettings.saveProperty(LocalUISettings.DROP_IN_SORT, sort.toSetting());
+      updateSortButtons();
+      reload();
+      fileListView.scrollTo(0);
+      event.consume();
+    });
+    sortButtons.put(field, button);
+    parent.getChildren().add(button);
+  }
+
+  private void updateSortButtons() {
+    sortButtons.forEach((field, button) -> {
+      boolean active = field == sort.field();
+      button.setSelected(active);
+      // the invisible arrow of the other buttons reserves the space, so that the buttons keep their width
+      FontIcon arrow = WidgetFactory.createIcon(sort.ascending() ? "mdi2a-arrow-up" : "mdi2a-arrow-down", 16, null);
+      arrow.setVisible(active);
+      button.setGraphic(arrow);
+    });
   }
 
   public boolean isDropInFile(@NonNull File file) {
@@ -239,7 +293,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
       }
     }
     if (fileListView != null) {
-      fileListView.getItems().setAll(files);
+      fileListView.getItems().setAll(sort.sort(files));
       double maxHeight = 600.0;
       fileListView.setPrefHeight(files.isEmpty() ? 50 : Math.min(files.size() * 90.0, maxHeight));
     }

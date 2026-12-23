@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.frontend.standalone;
 
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.restclient.validation.BackglassValidationCode;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.server.frontend.BaseConnector;
 import de.mephisto.vpin.server.frontend.GameEntry;
@@ -156,7 +157,9 @@ public class StandaloneConnector extends BaseConnector {
         GameValidationCode.CODE_NO_LOADING,
         GameValidationCode.CODE_NO_OTHER2,
         GameValidationCode.CODE_NO_LOGO,
-        GameValidationCode.CODE_NO_WHEEL_IMAGE
+        GameValidationCode.CODE_NO_WHEEL_IMAGE,
+        // the start mode belongs to the B2S server, the preference is hidden in Standalone mode
+        BackglassValidationCode.CODE_NOT_RUN_AS_EXE
     ));
 
     return frontend;

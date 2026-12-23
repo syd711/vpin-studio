@@ -256,7 +256,7 @@
                         <Tooltip text="%tables.tables_overview.reload_selected_emulator" />
                      </tooltip>
                   </Button>
-                  <Separator orientation="VERTICAL" />
+                  <Separator fx:id="playlistSeparator" orientation="VERTICAL" />
       
                   <ComboBox fx:id="playlistCombo" prefHeight="30.0" prefWidth="180.0" promptText="%tables.tables_overview.select_playlist" />
                   <Button fx:id="playlistManagerBtn" layoutX="704.0" layoutY="11.0" mnemonicParsing="false" onAction="#onPlaylistManager" styleClass="sm-button, sm-button-icon, c-text-white">

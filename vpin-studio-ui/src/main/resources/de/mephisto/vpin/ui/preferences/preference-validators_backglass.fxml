@@ -25,7 +25,7 @@
                         <Label styleClass="checkbox-description" text="%pref.validators_backglass.checks_if_a_game_is_installed_for_the" wrapText="true" />
 
                         <CheckBox fx:id="pref_1002" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_backglass.run_as_exe" />
-                        <Label styleClass="checkbox-description" text="%pref.validators_backglass.checks_if_the_backglass_runs_as_exe" wrapText="true" />
+                        <Label fx:id="runAsExeDescription" styleClass="checkbox-description" text="%pref.validators_backglass.checks_if_the_backglass_runs_as_exe" wrapText="true" />
 
                         <CheckBox fx:id="pref_1003" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_backglass.b2spro_unsupported" />
                         <Label styleClass="checkbox-description" text="%pref.validators_backglass.b2spro_unsupported_description" wrapText="true" />

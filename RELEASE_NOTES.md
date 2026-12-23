@@ -17,6 +17,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **VPS Links**: Tables are linked with the VPS table of their `.info` file, the table version is found by the auto-match.
   Tables without a VPS id are auto-matched once, so that they can be used for competitions. This includes tables that have
   been scanned before, so the first table list after the update may take longer. Existing and reset links are kept.
+- **Backglass Validators**: The preferences have the "Backglasses" validators page now. The check for the EXE start mode
+  of the B2S server is not executed in standalone mode.
 - **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like
   with PinUP Popper.
 
@@ -71,11 +73,18 @@ Standalone mode has its own emulator management now and supports several VPX ins
   the sound commands of newer VPX/PinMAME versions, and sounds without a name get a suggested one. The server installs
   the update on the next start; a newer version installed with the update button of the dialog is kept.
 
+### Drop-In Menu
+
+- **Sorting**: The files of the drop-in menu can be sorted by name, date and size, ascending or descending. The newest files
+  are shown first by default, the selected order is kept.
+
 ### Fixes
 
 - **VPX 10.9**: Running tables were not detected with the latest VPX 10.9 builds because the title of the player window has
   changed, so recordings failed with "the table could not be launched".
   The launch script of new VPX 10.9 emulators for PinUP Popper uses the new title too.
+- **Media Recorder**: The table row still showed the old media after a recording. It is refreshed now as soon as the
+  recording of the table has finished, also if several tables are recorded.
 - **Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings of another table could be
   shown.
 - **Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.
