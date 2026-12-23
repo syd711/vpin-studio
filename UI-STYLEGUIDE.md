@@ -501,8 +501,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 
 ### Backglass manager (`backglassmanager/scene-directb2s-admin.fxml`, `scene-directb2s-sidebar.fxml`)
 - Split view as `SplitPane` with `sm-split` (transparent, the divider is the 14px gap) holding two `sm-panel`s.
-- List panel: two `sm-actionbar` HBox rows (filters / search / emulator / playlist, then the backglass actions + `sm-hint`
-  count right-aligned), a row of `sm-filter-pill`s (`FilterPills`: All, Ready `-c-ok`, Needs attention `-c-error`,
+- List panel: two `sm-actionbar` HBox rows (filters / search / emulator / playlist, then the backglass actions, the
+  matching table actions (edit, show, launch, stop; disabled without a match) + `sm-hint` count right-aligned), a row of `sm-filter-pill`s (`FilterPills`: All, Ready `-c-ok`, Needs attention `-c-error`,
   Disabled `-c-disabled` dot; counts over the filter panel result, the selected pill narrows the list), then the table.
 - Sidebar: `sm-divider` header like the VPS sidebar (`sm-caption`, 20px `vps-sidebar-title`, `sm-hint` file name or a version
   combo, "Active" check box in an `sm-button` box + colored icon buttons); then the `sm-alert` of the selected backglass,

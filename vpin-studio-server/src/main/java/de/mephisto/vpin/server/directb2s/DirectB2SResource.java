@@ -481,7 +481,7 @@ public class DirectB2SResource {
   public B2SDmdLayout saveDmdLayout(@RequestBody B2SDmdLayout layout) {
     Game game = requireGame(layout.getGameId());
     try {
-      backglassService.saveDmdLayout(layout);
+      backglassService.saveDmdLayout(game, layout);
     }
     catch (VPinStudioException e) {
       throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);

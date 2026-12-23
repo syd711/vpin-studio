@@ -66,6 +66,9 @@ public class BackglassService implements InitializingBean {
 
   private final static String SCREENRES_V2 = "# V2.0.0";
 
+  /** the output mode of a disabled VPX window */
+  private static final String SCORE_VIEW_DISABLED = "0";
+
   @Autowired
   private SystemService systemService;
 
@@ -428,18 +431,26 @@ public class BackglassService implements InitializingBean {
 
   /**
    * Sets which plugin of VPX 10.9 draws the score view of the emulator: a DMD image of a backglass is only shown if B2S
-   * does, and it shows a DMD only if one is placed on it. A table ini can override the values, this is not checked.
+   * does, and it shows a DMD only if one is placed on it. The ini of the table can enable or disable the score view, its
+   * priorities are not checked.
    */
-  private void setScoreViewState(@NonNull DirectB2SDetail detail, @Nullable GameEmulator emulator) {
+  private void setScoreViewState(@NonNull DirectB2SDetail detail, @Nullable GameEmulator emulator, @Nullable Game game) {
     if (!isB2SPluginEmulator(emulator) || !vpxSettingsService.isPluginEnabled(emulator, "B2S")) {
       return;
     }
     VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkDisplay(vpxSettingsService.getCachedIniValues(emulator),
         emulator.getEmulatorVersion(), VpxSettingsCheck.DisplayWindow.ScoreView);
-    if (scoreView.isEnabled()) {
+    String tableOutput = game != null ? getTableScoreViewOutput(game) : null;
+    if (tableOutput != null ? !SCORE_VIEW_DISABLED.equals(tableOutput) : scoreView.isEnabled()) {
       detail.setB2sScoreView(scoreView.hasB2SBeforeNixie());
       detail.setB2sScoreViewHidden(!scoreView.hasB2SBeforeNixie());
     }
+  }
+
+  @Nullable
+  private String getTableScoreViewOutput(@NonNull Game game) {
+    VpxSettingsCheck.DisplayWindow window = VpxSettingsCheck.DisplayWindow.ScoreView;
+    return vpxSettingsService.getTableIniValue(game, window.name(), window.getOutputKey());
   }
 
   /**
@@ -548,7 +559,9 @@ public class BackglassService implements InitializingBean {
     if (emulator != null) {
       VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkDisplay(vpxSettingsService.getCachedIniValues(emulator),
           emulator.getEmulatorVersion(), VpxSettingsCheck.DisplayWindow.ScoreView);
-      layout.setScoreViewEnabled(scoreView.isEnabled());
+      String tableOutput = getTableScoreViewOutput(game);
+      layout.setScoreViewHidden(SCORE_VIEW_DISABLED.equals(tableOutput));
+      layout.setScoreViewEnabled(scoreView.isEnabled() || (tableOutput != null && !layout.isScoreViewHidden()));
       layout.setB2sBeforeNixie(scoreView.hasB2SBeforeNixie());
     }
 
@@ -592,11 +605,11 @@ public class BackglassService implements InitializingBean {
 
   /**
    * Writes the DMDs into the backglass. The file without any DMD of the plugin is kept as ".backup", further changes
-   * do not overwrite this backup.
+   * do not overwrite this backup. The ScoreView is hidden or shown in the ini of the table.
    *
    * @throws VPinStudioException if the file can't be edited or has been changed since the layout was read
    */
-  public void saveDmdLayout(@NonNull B2SDmdLayout layout) throws VPinStudioException {
+  public void saveDmdLayout(@NonNull Game game, @NonNull B2SDmdLayout layout) throws VPinStudioException {
     File b2sFile = layout.getFileName() != null ? getB2sFile(layout.getEmulatorId(), layout.getFileName()) : null;
     if (b2sFile == null || !b2sFile.isFile() || !BackglassFileType.isBackglassFile(b2sFile.getName())
         || BackglassFileType.isB2SPro(b2sFile.getName())) {
@@ -605,16 +618,34 @@ public class BackglassService implements InitializingBean {
     if (b2sFile.lastModified() != layout.getLastModified()) {
       throw new VPinStudioException(ServerMessages.msg("dmd.error.backglass_changed"));
     }
+    boolean hiddenChanged = layout.isScoreViewHidden() != SCORE_VIEW_DISABLED.equals(getTableScoreViewOutput(game));
+    if (hiddenChanged && vpxSettingsService.isVpxRunning()) {
+      // checked first, so that nothing is saved partially
+      throw new VPinStudioException(ServerMessages.msg("dmd.error.vpx_running"));
+    }
     try {
-      boolean backup = getDirectB2SData(b2sFile, layout.getEmulatorId(), layout.getFileName()).getDmdDisplays() == 0
-          || !DirectB2SDataUpdater.getBackupFile(b2sFile).exists();
-      new DirectB2SDataUpdater().updateDmdDisplays(b2sFile, layout.getDisplays(), backup);
-      cacheRemove(layout.getEmulatorId(), b2sFile);
-      LOG.info("Saved the DMDs of {}: {}", b2sFile.getAbsolutePath(), layout.getDisplays());
+      DirectB2SData data = getDirectB2SData(b2sFile, layout.getEmulatorId(), layout.getFileName());
+      // only the ScoreView checkbox may have been changed
+      if (!data.getDmdDisplayList().toString().equals(layout.getDisplays().toString())) {
+        boolean backup = data.getDmdDisplays() == 0 || !DirectB2SDataUpdater.getBackupFile(b2sFile).exists();
+        new DirectB2SDataUpdater().updateDmdDisplays(b2sFile, layout.getDisplays(), backup);
+        cacheRemove(layout.getEmulatorId(), b2sFile);
+        LOG.info("Saved the DMDs of {}: {}", b2sFile.getAbsolutePath(), layout.getDisplays());
+      }
     }
     catch (Exception e) {
       LOG.error("Failed to save the DMDs of {}: {}", b2sFile.getAbsolutePath(), e.getMessage(), e);
       throw new VPinStudioException(ServerMessages.msg("dmd.error.backglass_not_saved"), e);
+    }
+    if (hiddenChanged) {
+      try {
+        VpxSettingsCheck.DisplayWindow window = VpxSettingsCheck.DisplayWindow.ScoreView;
+        vpxSettingsService.setTableIniValue(game, window.name(), window.getOutputKey(), layout.isScoreViewHidden() ? SCORE_VIEW_DISABLED : null);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to save the ScoreView state of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+        throw new VPinStudioException(ServerMessages.msg("dmd.error.scoreview_not_saved"), e);
+      }
     }
   }
 
@@ -668,7 +699,7 @@ public class BackglassService implements InitializingBean {
       detail.setGrillHeight(data.getGrillHeight());
       detail.setNbScores(data.getNbScores());
       detail.setDmdDisplays(data.getDmdDisplays());
-      setScoreViewState(detail, emulatorService.getGameEmulator(emuId));
+      setScoreViewState(detail, emulatorService.getGameEmulator(emuId), game);
 
       DirectB2sScreenRes screenres = getScreenRes(b2sFile, true);
       if (screenres != null) {

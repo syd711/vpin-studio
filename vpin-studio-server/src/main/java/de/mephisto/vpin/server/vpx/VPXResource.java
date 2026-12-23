@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.vpx.DmdWindows;
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
@@ -73,6 +74,9 @@ public class VPXResource {
 
   @Autowired
   private NixieLayoutService nixieLayoutService;
+
+  @Autowired
+  private DmdWindowsService dmdWindowsService;
 
   @Autowired
   private EmulatorService emulatorService;
@@ -197,10 +201,10 @@ public class VPXResource {
   @GetMapping("/nixie/{emulatorId}")
   public NixieSettings getNixieSettings(@PathVariable("emulatorId") int emulatorId, @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
     try {
-      return nixieLayoutService.getSettings(getVpxEmulator(emulatorId), getNixieGame(emulatorId, gameId));
+      return nixieLayoutService.getSettings(getVpxEmulator(emulatorId), getEmulatorGame(emulatorId, gameId));
     }
     catch (IOException | RuntimeException e) {
-      throw nixieError(e);
+      throw settingsError(e);
     }
   }
 
@@ -211,10 +215,10 @@ public class VPXResource {
   public NixieSettings saveNixieLayout(@PathVariable("emulatorId") int emulatorId, @RequestParam(value = "gameId", defaultValue = "-1") int gameId,
                                        @RequestBody NixieLayout layout) {
     try {
-      nixieLayoutService.save(getVpxEmulator(emulatorId), getNixieGame(emulatorId, gameId), layout);
+      nixieLayoutService.save(getVpxEmulator(emulatorId), getEmulatorGame(emulatorId, gameId), layout);
     }
     catch (IOException | RuntimeException e) {
-      throw nixieError(e);
+      throw settingsError(e);
     }
     return getNixieSettings(emulatorId, gameId);
   }
@@ -222,12 +226,44 @@ public class VPXResource {
   @PostMapping("/nixie/{emulatorId}/reset")
   public NixieSettings resetNixieLayout(@PathVariable("emulatorId") int emulatorId, @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
     try {
-      nixieLayoutService.reset(getVpxEmulator(emulatorId), getNixieGame(emulatorId, gameId));
+      nixieLayoutService.reset(getVpxEmulator(emulatorId), getEmulatorGame(emulatorId, gameId));
     }
     catch (IOException | RuntimeException e) {
-      throw nixieError(e);
+      throw settingsError(e);
     }
     return getNixieSettings(emulatorId, gameId);
+  }
+
+  /**
+   * The windows that can show a DMD (VPX 10.9), for all tables of the emulator and the given table (optional).
+   */
+  @GetMapping("/dmdwindows/{emulatorId}")
+  public DmdWindows getDmdWindows(@PathVariable("emulatorId") int emulatorId, @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
+    try {
+      return dmdWindowsService.getDmdWindows(getVpxEmulator(emulatorId), getEmulatorGame(emulatorId, gameId));
+    }
+    catch (RuntimeException e) {
+      throw settingsError(e);
+    }
+  }
+
+  @PostMapping("/dmdwindows/{emulatorId}/{target}/{value}")
+  public DmdWindows updateDmdWindow(@PathVariable("emulatorId") int emulatorId, @PathVariable("target") DmdWindows.Target target,
+                                    @PathVariable("value") int value, @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
+    try {
+      Game game = getEmulatorGame(emulatorId, gameId);
+      dmdWindowsService.update(getVpxEmulator(emulatorId), game, target, value);
+      if (target == DmdWindows.Target.VPinMame && game != null && game.getRom() != null) {
+        // the registry settings are shared by all tables with this ROM
+        for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+          gameCachingService.invalidateByRom(emulator.getId(), game.getRom());
+        }
+      }
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
+    return getDmdWindows(emulatorId, gameId);
   }
 
   private GameEmulator getVpxEmulator(int emulatorId) {
@@ -239,7 +275,7 @@ public class VPXResource {
   }
 
   /** never falls back to "all tables" if a table was requested */
-  private Game getNixieGame(int emulatorId, int gameId) {
+  private Game getEmulatorGame(int emulatorId, int gameId) {
     if (gameId <= 0) {
       return null;
     }
@@ -250,11 +286,11 @@ public class VPXResource {
     return game;
   }
 
-  private static ResponseStatusException nixieError(Exception e) {
+  private static ResponseStatusException settingsError(Exception e) {
     if (e instanceof ResponseStatusException status) {
       return status;
     }
-    LOG.error("Nixie settings failed: {}", e.getMessage(), e);
+    LOG.error("VPX settings failed: {}", e.getMessage(), e);
     return new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
   }
 

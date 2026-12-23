@@ -16,6 +16,7 @@ import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
 import de.mephisto.vpin.restclient.directb2s.ScoreViewDmdResult;
+import de.mephisto.vpin.restclient.vpx.DmdWindows;
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
@@ -32,6 +33,7 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.backglassmanager.dialogs.BackglassBulkImportType;
 import de.mephisto.vpin.ui.backglassmanager.dialogs.BackglassManagerDialogs;
 import de.mephisto.vpin.ui.events.EventManager;
+import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.TablesSidebarDirectB2SController;
 import de.mephisto.vpin.ui.tables.dialogs.FrontendMediaUploadProgressModel;
 import de.mephisto.vpin.ui.tables.models.*;
@@ -40,7 +42,6 @@ import de.mephisto.vpin.ui.tables.panels.PlayButtonController;
 import de.mephisto.vpin.ui.tables.validation.BackglassValidationTexts;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FileDragEventHandler;
-import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.GridRows;
 import de.mephisto.vpin.ui.util.JFXHelper;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
@@ -70,6 +71,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.util.StringConverter;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.Strings;
@@ -302,6 +304,48 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private Label b2sPluginHint;
 
   @FXML
+  private VBox dmdWindowsTile;
+
+  @FXML
+  private GridPane dmdWindowsGrid;
+
+  @FXML
+  private ComboBox<Integer> scoreViewCombo;
+
+  @FXML
+  private ComboBox<Integer> tableScoreViewCombo;
+
+  @FXML
+  private Label vpinMameWindowLabel;
+
+  @FXML
+  private CheckBox vpinMameWindowCheckbox;
+
+  @FXML
+  private Label virtualDmdLabel;
+
+  @FXML
+  private CheckBox virtualDmdCheckbox;
+
+  @FXML
+  private Label dmdWindowsHint;
+
+  @FXML
+  private MenuItem dmdPositionItem;
+
+  @FXML
+  private MenuItem editTableIniItem;
+
+  @FXML
+  private MenuItem vpinMameSetupItem;
+
+  @FXML
+  private MenuItem editDmdDeviceIniItem;
+
+  @FXML
+  private MenuItem dmdPreferencesItem;
+
+  @FXML
   private VBox nixieTile;
 
   @FXML
@@ -341,19 +385,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private Label emulatorNameLabel;
 
   @FXML
-  private Button dataManagerBtn;
-
-  @FXML
   private Button editIniBtn;
-
-  @FXML
-  private Button tableNavigateBtn;
-
-  @FXML
-  private Button gameLaunchBtn;
-
-  @FXML
-  private Button stopBtn;
 
   //-------------
   private GameRepresentation game;
@@ -648,20 +680,15 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       file.setPath(path);
       if (Dialogs.openTextEditor(file, FilenameUtils.getName(path))) {
         EventManager.getInstance().notifyTableChange(targetGame.getId(), targetGame.getRom());
+        reloadDmdWindows();
       }
     }
   }
 
-  @FXML
   void onGameLaunch() {
     if (game != null) {
       PlayButtonController.onPlay(game, null, null);
     }
-  }
-
-  @FXML
-  void onStop() {
-    Dialogs.killFrontend();
   }
 
   private void setDirectB2SDefault() {
@@ -756,16 +783,6 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   //------------------------------------------------ EVENT CASCADING ---
 
   @FXML
-  private void onOpenTable(ActionEvent e) {
-    getBackglassManagerController().onOpenTable(e);
-  }
-
-  @FXML
-  private void onTableDataManager(ActionEvent e) {
-    getBackglassManagerController().onTableDataManager(e);
-  }
-
-  @FXML
   protected void onReload(ActionEvent e) {
     getBackglassManagerController().onBackglassReload(e);
   }
@@ -804,8 +821,6 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     activateCheckbox.managedProperty().bindBidirectional(activateCheckbox.visibleProperty());
     openBtn.setVisible(client.getSystemService().isLocal());
     validationError.setVisible(false);
-    FrontendUtil.replaceName(stopBtn.getTooltip(), client.getFrontendService().getFrontendCached());
-    PlayButtonController.attachStopButton(stopBtn);
 
     // the images follow the width of their tiles (two tiles share the sidebar width)
     thumbnailImage.fitWidthProperty().bind(thumbnailImagePane.widthProperty().subtract(16));
@@ -960,6 +975,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       }
     });
 
+
+    initDmdWindows();
 
     // add the overlay for DMD image drag    
     FileDragEventHandler.install(loaderStackImages, dmdThumbnailImagePane, true, "png", "jpg", "jpeg")
@@ -1124,13 +1141,14 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   
       this.game = null;
       this.editIniBtn.setVisible(false);
-      this.dataManagerBtn.setDisable(true);
-      this.tableNavigateBtn.setDisable(true);
-      this.gameLaunchBtn.setDisable(true);
+      this.dmdPositionItem.setDisable(true);
+      this.editTableIniItem.setDisable(true);
   }
 
   protected void setGame(@Nullable GameRepresentation game, boolean gameAvailable) {
     this.game = game;
+    dmdPositionItem.setDisable(game == null);
+    editTableIniItem.setDisable(game == null || game.getIniPath() == null);
 
     if (game != null) {
       JFXFuture.supplyAsync(() -> {
@@ -1153,10 +1171,6 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       useAsMediaBackglassBtn.setDisable(false);
       useAsMediaDMDBtn.setDisable(false);
       vpsOpenBtn.setDisable(client.getVpsService().getTableById(game.getExtTableId()) == null);
-
-      dataManagerBtn.setDisable(false);
-      tableNavigateBtn.setDisable(false);
-      gameLaunchBtn.setDisable(false);
     }
     else if (gameAvailable) {
       gameFilenameLabel.setText(Messages.get("backglass.directb2s_sidebar.available_but_not_installed"));
@@ -1253,6 +1267,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     boolean b2sPlugin = emulator != null && emulator.isB2SPluginEmulator();
     showB2SPluginSettings(b2sPlugin);
     refreshNixie(b2sPlugin ? emulator.getId() : -1, gameId);
+    refreshDmdWindows(b2sPlugin ? emulator.getId() : -1, gameId);
 
     dualModes.setDisable(true);
     usedLEDType.setDisable(true);
@@ -1407,6 +1422,186 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     if (directb2s != null && directb2s.getEmulatorId() == emulatorId) {
       refreshNixie(emulatorId, directb2s.getGameId());
     }
+  }
+
+  private int dmdWindowsEmulatorId = -1;
+  private int dmdWindowsGameId = -1;
+  private int dmdWindowsGeneration;
+  private boolean dmdWindowsRefreshing;
+
+  private void initDmdWindows() {
+    scoreViewCombo.setItems(FXCollections.observableArrayList(DmdWindows.OUTPUT_DISABLED, DmdWindows.OUTPUT_FLOATING, DmdWindows.OUTPUT_EMBEDDED));
+    tableScoreViewCombo.setItems(FXCollections.observableArrayList(DmdWindows.INHERITED, DmdWindows.OUTPUT_DISABLED, DmdWindows.OUTPUT_FLOATING, DmdWindows.OUTPUT_EMBEDDED));
+    StringConverter<Integer> converter = new StringConverter<>() {
+      @Override
+      public String toString(Integer output) {
+        return output != null ? Messages.get(switch (output) {
+          case DmdWindows.INHERITED -> "backglass.dmd_windows.output_inherited";
+          case DmdWindows.OUTPUT_FLOATING -> "backglass.dmd_windows.output_floating";
+          case DmdWindows.OUTPUT_EMBEDDED -> "backglass.dmd_windows.output_embedded";
+          default -> "backglass.dmd_windows.output_disabled";
+        }) : "";
+      }
+
+      @Override
+      public Integer fromString(String s) {
+        return null;
+      }
+    };
+    scoreViewCombo.setConverter(converter);
+    tableScoreViewCombo.setConverter(converter);
+    scoreViewCombo.valueProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.ScoreView, n));
+    tableScoreViewCombo.valueProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.TableScoreView, n));
+    vpinMameWindowCheckbox.selectedProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.VPinMame, n ? 1 : 0));
+    virtualDmdCheckbox.selectedProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.VirtualDmd, n ? 1 : 0));
+    vpinMameSetupItem.setVisible(Features.VPINMAME_OPTIONS);
+    editDmdDeviceIniItem.setVisible(Features.DMD_DEVICE_INI);
+    dmdPreferencesItem.setVisible(Features.DMD_DEVICE_INI);
+  }
+
+  /**
+   * The windows that can show a DMD with VPX 10.9
+   *
+   * @param emulatorId -1 for older emulators
+   */
+  private void refreshDmdWindows(int emulatorId, int gameId) {
+    int generation = ++dmdWindowsGeneration;
+    dmdWindowsEmulatorId = emulatorId;
+    dmdWindowsGameId = gameId > 0 ? gameId : -1;
+    dmdWindowsTile.setVisible(emulatorId != -1);
+    dmdWindowsTile.setManaged(emulatorId != -1);
+    showDmdWindows(null);
+    if (emulatorId == -1) {
+      return;
+    }
+    int requestedGameId = dmdWindowsGameId;
+    JFXFuture.supplyAsync(() -> client.getVpxService().getDmdWindows(emulatorId, requestedGameId))
+        .thenAcceptLater(windows -> {
+          // another backglass has been selected meanwhile
+          if (generation == dmdWindowsGeneration) {
+            showDmdWindows(windows);
+          }
+        })
+        .onErrorLater(ex -> LOG.error("Failed to read the DMD windows: {}", ex.getMessage()));
+  }
+
+  private void reloadDmdWindows() {
+    refreshDmdWindows(dmdWindowsEmulatorId, dmdWindowsGameId);
+  }
+
+  private void showDmdWindows(@Nullable DmdWindows windows) {
+    dmdWindowsRefreshing = true;
+    try {
+      dmdWindowsGrid.setDisable(windows == null);
+      scoreViewCombo.setValue(windows != null ? windows.getScoreViewOutput() : null);
+      tableScoreViewCombo.setValue(windows != null ? windows.getTableScoreViewOutput() : null);
+      tableScoreViewCombo.setDisable(windows == null || windows.getTableScoreViewOutput() == null);
+
+      Boolean vpinMame = windows != null ? windows.getVpinMameWindow() : null;
+      Boolean virtualDmd = windows != null ? windows.getVirtualDmd() : null;
+      showDmdWindowRow(vpinMameWindowLabel, vpinMameWindowCheckbox, vpinMame);
+      showDmdWindowRow(virtualDmdLabel, virtualDmdCheckbox, virtualDmd);
+
+      String hint = null;
+      if (windows != null && dmdWindowsGameId != -1) {
+        if (vpinMame != null) {
+          hint = Messages.get("backglass.dmd_windows.legacy_hint", windows.getRom());
+        }
+        else if (virtualDmd != null) {
+          hint = Messages.get("backglass.dmd_windows.flexdmd_hint");
+        }
+        else {
+          hint = Messages.get("backglass.dmd_windows.plugin_hint");
+        }
+      }
+      dmdWindowsHint.setText(hint);
+      dmdWindowsHint.setVisible(hint != null);
+      dmdWindowsHint.setManaged(hint != null);
+    }
+    finally {
+      dmdWindowsRefreshing = false;
+    }
+  }
+
+  private static void showDmdWindowRow(Label label, CheckBox checkBox, @Nullable Boolean value) {
+    for (Node node : List.of(label, checkBox)) {
+      node.setVisible(value != null);
+      node.setManaged(value != null);
+    }
+    checkBox.setSelected(Boolean.TRUE.equals(value));
+  }
+
+  private void saveDmdWindow(DmdWindows.Target target, @Nullable Integer value) {
+    if (dmdWindowsRefreshing || value == null || dmdWindowsEmulatorId == -1) {
+      return;
+    }
+    int emulatorId = dmdWindowsEmulatorId;
+    int gameId = dmdWindowsGameId;
+    int generation = ++dmdWindowsGeneration;
+    GameRepresentation targetGame = game;
+    // no second change until this one is saved
+    dmdWindowsGrid.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getVpxService().updateDmdWindow(emulatorId, gameId, target, value))
+        .thenAcceptLater(windows -> {
+          if (generation == dmdWindowsGeneration) {
+            showDmdWindows(windows);
+          }
+          if (target == DmdWindows.Target.ScoreView) {
+            // changes the validation of all backglasses
+            getBackglassManagerController().doReload();
+          }
+          else if (targetGame != null && targetGame.getId() == gameId) {
+            EventManager.getInstance().notifyTableChange(gameId, targetGame.getRom());
+          }
+        })
+        .onErrorLater(ex -> {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage());
+          if (generation == dmdWindowsGeneration) {
+            reloadDmdWindows();
+          }
+        });
+  }
+
+  @FXML
+  void onDmdPosition() {
+    if (game != null) {
+      TableDialogs.openDMDPositionDialog(game, getBackglassManagerController());
+    }
+  }
+
+  @FXML
+  void onEditVpxIni() {
+    TextEditorFile file = new TextEditorFile(TextEditorFileTypes.VPinballXIni);
+    file.setEmulatorId(dmdWindowsEmulatorId);
+    if (Dialogs.openTextEditor(file, "VPinballX.ini")) {
+      getBackglassManagerController().doReload();
+      reloadDmdWindows();
+    }
+  }
+
+  @FXML
+  void onEditDmdDeviceIni() {
+    TextEditorFile file = new TextEditorFile(TextEditorFileTypes.DmdDeviceIni);
+    file.setEmulatorId(dmdWindowsEmulatorId);
+    if (Dialogs.openTextEditor(file, "DmdDevice.ini")) {
+      reloadDmdWindows();
+    }
+  }
+
+  @FXML
+  void onVPinMameSetup() {
+    JFXFuture.supplyAsync(() -> client.getMameService().runSetup())
+        .thenAcceptLater(started -> {
+          if (!started) {
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("backglass.dmd_windows.vpinmame_setup_missing"));
+          }
+        })
+        .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+  }
+
+  @FXML
+  void onDmdPreferences() {
+    PreferencesController.open("dmd");
   }
 
   /**

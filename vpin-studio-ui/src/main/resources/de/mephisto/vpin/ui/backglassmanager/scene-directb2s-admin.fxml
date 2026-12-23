@@ -114,6 +114,39 @@
                                     <Tooltip text="%backglass.directb2s_admin.adjust_dmd_position" />
                                  </tooltip>
                               </Button>
+                              <Separator orientation="VERTICAL" />
+                              <Button fx:id="dataManagerBtn" mnemonicParsing="false" onAction="#onTableDataManager" styleClass="sm-button, sm-button-icon">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="18" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%backglass.directb2s_sidebar.edit_table_data" />
+                                 </tooltip>
+                              </Button>
+                              <Button fx:id="tableNavigateBtn" mnemonicParsing="false" onAction="#onOpenTable" styleClass="sm-button, sm-button-icon">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2t-table-edit" iconSize="18" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%backglass.directb2s_sidebar.show_table_in_table_overview" />
+                                 </tooltip>
+                              </Button>
+                              <Button fx:id="launchBtn" mnemonicParsing="false" onAction="#onLaunch" styleClass="sm-button, sm-button-icon, external-component">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2p-play" iconSize="18" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%backglass.directb2s_sidebar.launch_game" />
+                                 </tooltip>
+                              </Button>
+                              <Button fx:id="stopBtn" mnemonicParsing="false" onAction="#onStop" styleClass="sm-button, sm-button-icon, sm-stop-button">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2s-stop" iconSize="18" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%competitions.competitions_iscored.kill_all_emulator_and_frontend_processes_ctrl_k" />
+                                 </tooltip>
+                              </Button>
                               <Pane HBox.hgrow="ALWAYS" />
                               <Label fx:id="labelCount" styleClass="sm-hint" />
                            </children>

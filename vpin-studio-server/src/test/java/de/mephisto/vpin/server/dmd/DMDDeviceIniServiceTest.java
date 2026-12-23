@@ -142,4 +142,26 @@ public class DMDDeviceIniServiceTest {
 
     assertThat(result).isNull();
   }
+
+  // ---- virtual DMD of a table ----
+
+  @Test
+  void virtualDmdOfTable() throws Exception {
+    java.nio.file.Path ini = tempDir.resolve(DMDDeviceIniService.DMD_DEVICE_INI);
+    java.nio.file.Files.writeString(ini, "[virtualdmd]\nenabled = true\n\n[afm]\nalphanumeric enabled = true\nvirtualdmd left = 5\n");
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.getMameFolder()).thenReturn(tempDir.toFile());
+    Game game = mock(Game.class);
+    when(game.getRom()).thenReturn("afm");
+    when(game.getEmulator()).thenReturn(emulator);
+
+    assertThat(dmdDeviceIniService.getVirtualDmdEnabled(game)).isTrue();
+    assertThat(dmdDeviceIniService.setVirtualDmdEnabled(game, false)).isTrue();
+    assertThat(dmdDeviceIniService.getVirtualDmdEnabled(game)).isFalse();
+    assertThat(java.nio.file.Files.readString(ini)).contains("[virtualdmd]\nenabled = true", "alphanumeric enabled = true", "virtualdmd left = 5", "virtualdmd enabled = false");
+
+    assertThat(dmdDeviceIniService.setVirtualDmdEnabled(game, true)).isTrue();
+    assertThat(dmdDeviceIniService.getVirtualDmdEnabled(game)).isTrue();
+    assertThat(java.nio.file.Files.readString(ini)).doesNotContain("virtualdmd enabled");
+  }
 }

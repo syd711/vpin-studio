@@ -27,7 +27,7 @@ public class VpxSettingsServiceTest {
     }
 
     @Override
-    boolean isVpxRunning() {
+    public boolean isVpxRunning() {
       return vpxRunning;
     }
   };

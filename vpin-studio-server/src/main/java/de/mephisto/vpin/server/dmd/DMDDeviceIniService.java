@@ -183,6 +183,30 @@ public class DMDDeviceIniService {
   }
 
   /**
+   * @return true if the virtual DMD is shown for the table, null if there is no DmdDevice.ini or the table has no ROM or
+   * DMD name
+   */
+  @Nullable
+  public Boolean getVirtualDmdEnabled(@NonNull Game game) {
+    String section = getStoreName(game);
+    DmdDeviceIni ini = section != null ? load(game.getEmulator()) : null;
+    if (ini == null) {
+      return null;
+    }
+    Boolean enabled = ini.getBoolean(section, "virtualdmd enabled");
+    return enabled != null ? enabled : ini.getBoolean(VIRTUAL_DMD, "enabled", true);
+  }
+
+  /**
+   * Shows or hides the virtual DMD for the table, its other displays and its position are kept.
+   */
+  public boolean setVirtualDmdEnabled(@NonNull Game game, boolean enabled) {
+    String section = getStoreName(game);
+    return section != null && update(game.getEmulator(), ini ->
+        ini.setOrRemove(section, "virtualdmd enabled", enabled == ini.getBoolean(VIRTUAL_DMD, "enabled", true) ? null : enabled));
+  }
+
+  /**
    * Stores the position where dmdext reads it with "useregistry = true". Positions in the ini would win, so they are removed.
    */
   public boolean saveDMDInfoInRegistry(@NonNull Game game, @NonNull DMDInfo info, @NonNull DMDInfoZone zone) {

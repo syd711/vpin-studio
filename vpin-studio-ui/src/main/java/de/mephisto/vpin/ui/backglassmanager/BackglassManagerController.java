@@ -1,5 +1,8 @@
 package de.mephisto.vpin.ui.backglassmanager;
 
+import de.mephisto.vpin.ui.tables.panels.PlayButtonController;
+import de.mephisto.vpin.ui.util.FrontendUtil;
+import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
@@ -85,6 +88,18 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
 
   @FXML
   private Button dmdPositionBtn;
+
+  @FXML
+  private Button dataManagerBtn;
+
+  @FXML
+  private Button tableNavigateBtn;
+
+  @FXML
+  private Button launchBtn;
+
+  @FXML
+  private Button stopBtn;
 
   @FXML
   private SplitPane splitPane;
@@ -216,6 +231,16 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
           }
         })
         .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+  }
+
+  @FXML
+  private void onLaunch() {
+    backglassManagerSideBarController.onGameLaunch();
+  }
+
+  @FXML
+  private void onStop() {
+    Dialogs.killFrontend();
   }
 
   @FXML
@@ -375,6 +400,9 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     backglassManagerSideBarController.setRootController(tablesController);
 
     resBtn.setVisible(Features.RES_EDITOR);
+    setMatchingTableActionsDisabled(true);
+    FrontendUtil.replaceName(stopBtn.getTooltip(), client.getFrontendService().getFrontendCached());
+    PlayButtonController.attachStopButton(stopBtn);
     EventManager.getInstance().addListener(this);
 
     this.clearBtn.setVisible(false);
@@ -718,6 +746,8 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     this.dmdPositionBtn.setDisable(true);
     this.uploadBtn.setDisable(true);
     this.renameBtn.setDisable(true);
+    // only enabled for backglasses with a matching table
+    setMatchingTableActionsDisabled(true);
 
     // load the sidebar
     backglassManagerSideBarController.setData(model != null ? model.getBean() : null);
@@ -746,8 +776,16 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
 
         // Pass Game to sidebar so that it also updates the Game section
         backglassManagerSideBarController.setGame(game, model.isGameAvailable());
+        setMatchingTableActionsDisabled(false);
       });
     }
+  }
+
+  private void setMatchingTableActionsDisabled(boolean disabled) {
+    dataManagerBtn.setDisable(disabled);
+    tableNavigateBtn.setDisable(disabled);
+    launchBtn.setDisable(disabled);
+    stopBtn.setDisable(disabled);
   }
 
   public void selectGame(@Nullable GameRepresentation game) {

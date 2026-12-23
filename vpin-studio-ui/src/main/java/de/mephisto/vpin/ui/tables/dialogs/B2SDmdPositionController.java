@@ -112,6 +112,11 @@ public class B2SDmdPositionController extends BasePrevNextController {
   private Button detectBtn;
 
   @FXML
+  private VBox hideScoreViewPane;
+  @FXML
+  private CheckBox hideScoreViewCheckbox;
+
+  @FXML
   private VBox positionPane;
   @FXML
   private Spinner<Integer> xSpinner;
@@ -267,6 +272,7 @@ public class B2SDmdPositionController extends BasePrevNextController {
     updating = true;
     ratioOff.setSelected(true);
     updating = false;
+    hideScoreViewCheckbox.setSelected(false);
     setVisible(warningBox, false);
     dmdHintLabel.setText("");
     parentpane.setCenter(progressIndicator);
@@ -286,6 +292,7 @@ public class B2SDmdPositionController extends BasePrevNextController {
   private void setLayout(@NonNull B2SDmdLayout layout) {
     this.layout = layout;
     fileLabel.setText(layout.getFileName() != null ? layout.getFileName() : "--");
+    hideScoreViewCheckbox.setSelected(layout.isScoreViewHidden());
     setDialogDirty(false);
   }
 
@@ -417,13 +424,25 @@ public class B2SDmdPositionController extends BasePrevNextController {
   }
 
   /**
-   * The DMD is placed correctly but not visible: ScoreView disabled or drawn by Nixie
+   * The DMD is placed correctly but not visible: ScoreView hidden for the table, disabled or drawn by Nixie. Or the
+   * ScoreView is hidden for the table and there is no DMD on the backglass either.
    */
   private void refreshWarning() {
     boolean relevant = isScoreView() && isEditable();
-    boolean disabled = relevant && !layout.isScoreViewEnabled();
-    boolean hidden = relevant && !disabled && !layout.isB2sBeforeNixie();
-    if (disabled) {
+    boolean hiddenForTable = relevant && layout.isScoreViewHidden();
+    boolean disabled = relevant && !hiddenForTable && !layout.isScoreViewEnabled();
+    boolean hidden = relevant && !hiddenForTable && !disabled && !layout.isB2sBeforeNixie();
+    boolean noDmd = !isScoreView() && isEditable() && layout.isScoreViewHidden() && layout.getNbScores() == 0
+        && layout.getDisplays().stream().allMatch(B2SDmdDisplay::isScoreView);
+    if (hiddenForTable) {
+      warningTitle.setText(Messages.get("tables.b2s_dmd.scoreview_hidden"));
+      warningText.setText(Messages.get("tables.b2s_dmd.scoreview_hidden_text"));
+    }
+    else if (noDmd) {
+      warningTitle.setText(Messages.get("tables.b2s_dmd.no_visible_dmd"));
+      warningText.setText(Messages.get("tables.b2s_dmd.no_visible_dmd_text"));
+    }
+    else if (disabled) {
       warningTitle.setText(Messages.get("tables.b2s_dmd.scoreview_disabled"));
       warningText.setText(Messages.get("tables.b2s_dmd.scoreview_disabled_text"));
     }
@@ -432,7 +451,7 @@ public class B2SDmdPositionController extends BasePrevNextController {
       warningText.setText(Messages.get("tables.b2s_dmd.nixie_text"));
     }
     setVisible(priorityBtn, hidden);
-    setVisible(warningBox, disabled || hidden);
+    setVisible(warningBox, hiddenForTable || noDmd || disabled || hidden);
   }
 
   private static void setVisible(Node node, boolean visible) {
@@ -564,6 +583,8 @@ public class B2SDmdPositionController extends BasePrevNextController {
     prevButton.setDisable(busy);
     nextButton.setDisable(busy);
     priorityBtn.setDisable(busy);
+    setVisible(hideScoreViewPane, !isScoreView());
+    hideScoreViewPane.setDisable(!savable);
 
     if (ready) {
       String key = !dragBoxes.isEmpty() ? "tables.b2s_dmd.dmd_hint"
@@ -595,6 +616,7 @@ public class B2SDmdPositionController extends BasePrevNextController {
       }
       layout.getDisplays().add(display);
       setDialogDirty(true);
+      refreshWarning();
       loadBoxes(display);
     });
   }
@@ -604,6 +626,7 @@ public class B2SDmdPositionController extends BasePrevNextController {
     if (selectedBox != null) {
       layout.getDisplays().remove((B2SDmdDisplay) selectedBox.getUserData());
       setDialogDirty(true);
+      refreshWarning();
       loadBoxes(null);
     }
   }
@@ -654,6 +677,13 @@ public class B2SDmdPositionController extends BasePrevNextController {
   }
 
   @FXML
+  private void onHideScoreView() {
+    layout.setScoreViewHidden(hideScoreViewCheckbox.isSelected());
+    setDialogDirty(true);
+    refreshWarning();
+  }
+
+  @FXML
   private void onCenterX() {
     if (selectedBox != null) {
       selectedBox.centerHorizontally();
@@ -675,7 +705,8 @@ public class B2SDmdPositionController extends BasePrevNextController {
         .thenAcceptLater(check -> {
           if (id == loadId) {
             setBusy(false);
-            layout.setScoreViewEnabled(check.isEnabled());
+            // the table ini may enable it too
+            layout.setScoreViewEnabled(layout.isScoreViewEnabled() || check.isEnabled());
             layout.setB2sBeforeNixie(check.hasB2SBeforeNixie());
             refreshWarning();
           }

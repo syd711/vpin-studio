@@ -158,6 +158,29 @@ public class VpxServiceClient extends VPinStudioClientService {
     }
   }
 
+  /**
+   * The windows that can show a DMD (VPX 10.9).
+   *
+   * @param gameId the table, -1 for the settings of all tables only
+   */
+  public DmdWindows getDmdWindows(int emulatorId, int gameId) {
+    return getRestClient().get(API + "vpx/dmdwindows/" + emulatorId + "?gameId=" + gameId, DmdWindows.class);
+  }
+
+  /**
+   * @param value see {@link DmdWindows.Target}
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public DmdWindows updateDmdWindow(int emulatorId, int gameId, DmdWindows.Target target, int value) {
+    try {
+      return getRestClient().post(API + "vpx/dmdwindows/" + emulatorId + "/" + target.name() + "/" + value + "?gameId=" + gameId,
+          new HashMap<>(), DmdWindows.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
   private static IllegalStateException toException(RestClientResponseException e) {
     String message = null;
     try {

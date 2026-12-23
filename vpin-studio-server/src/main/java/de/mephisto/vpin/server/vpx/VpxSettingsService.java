@@ -4,6 +4,7 @@ import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni.Location;
 import de.mephisto.vpin.server.vpx.VpxLaunchOptions.LaunchLine;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -12,7 +13,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -280,7 +285,7 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
     LOG.info("Enabled the plugins {} in {}", disabled, ini.getAbsolutePath());
   }
 
-  boolean isVpxRunning() {
+  public boolean isVpxRunning() {
     return de.mephisto.vpin.server.system.SystemService.isVPXRunning();
   }
 
@@ -310,6 +315,67 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
       }
     }
     return values;
+  }
+
+  /**
+   * @return the value the ini of the table overrides, null if the one of the VPinballX.ini is used (also for empty values)
+   */
+  @Nullable
+  public String getTableIniValue(@NonNull Game game, @NonNull String section, @NonNull String key) {
+    File ini = game.getEffectiveIniFile();
+    if (!ini.isFile()) {
+      return null;
+    }
+    try {
+      String value = VpxIni.readValues(ini).getOrDefault(section.toLowerCase(Locale.ROOT), Map.of()).get(key.toLowerCase(Locale.ROOT));
+      return value != null && !value.isBlank() ? value.strip() : null;
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to read {}: {}", ini.getAbsolutePath(), e.getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Overrides a value of the VPinballX.ini in the ini of this table only, the ini is created if there is none.
+   *
+   * @param value null to use the value of the VPinballX.ini again
+   */
+  public void setTableIniValue(@NonNull Game game, @NonNull String section, @NonNull String key, @Nullable String value) throws IOException {
+    if (Objects.equals(value, getTableIniValue(game, section, key))) {
+      return;
+    }
+    if (isVpxRunning()) {
+      throw new IllegalStateException("VPX is running and overwrites its settings when it exits. Close it first.");
+    }
+    // VPX uses the VPinballX.ini for empty values
+    String text = value != null ? value : "";
+    game.updateTableIni(ini -> {
+      if (!ini.isFile()) {
+        Files.writeString(ini.toPath(), "[" + section + "]\r\n" + key + " = " + text + "\r\n", StandardCharsets.UTF_8);
+        return true;
+      }
+      return VpxIni.setValues(ini, section, Map.of(key, text));
+    });
+    LOG.info("Set [{}] {} of \"{}\" to \"{}\"", section, key, game.getGameDisplayName(), text);
+  }
+
+  /**
+   * Changes a value of the VPinballX.ini of the emulator.
+   *
+   * @throws IllegalStateException if VPX is running or has not created its ini yet
+   */
+  public void setIniValue(@NonNull GameEmulator emulator, @NonNull String section, @NonNull String key, @NonNull String value) throws IOException {
+    File ini = findIniFile(emulator);
+    if (ini == null || !ini.isFile()) {
+      throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\". Start VPX once to create it.");
+    }
+    if (isVpxRunning()) {
+      throw new IllegalStateException("VPX is running and overwrites its settings when it exits. Close it first.");
+    }
+    if (VpxIni.setValues(ini, section, Map.of(key, value))) {
+      LOG.info("Set [{}] {} to \"{}\" in {}", section, key, value, ini.getAbsolutePath());
+    }
   }
 
   @NonNull

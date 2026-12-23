@@ -738,6 +738,11 @@ public class GameValidationService implements InitializingBean, PreferenceChange
      * The legacy B2S server creates the legacy VPinMAME, so with the B2S plugin off, only tables without a backglass
      * use the PinMAME plugin.
      */
+    public boolean isPinMamePluginUsed(@NonNull Game game, @NonNull GameEmulator emulator) {
+        File backglass = game.getDirectB2SFile();
+        return isPinMamePluginUsed(game, emulator, backglass != null && backglass.isFile());
+    }
+
     private boolean isPinMamePluginUsed(@NonNull Game game, @NonNull GameEmulator emulator, boolean hasBackglass) {
         return isPluginEnabled(game, emulator, "PinMAME") && (!hasBackglass || isPluginEnabled(game, emulator, "B2S"));
     }
@@ -745,7 +750,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     /**
      * VPX reads the enabled state of a plugin from the table ini first.
      */
-    private boolean isPluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator, @NonNull String pluginId) {
+    public boolean isPluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator, @NonNull String pluginId) {
         File ini = game.getEffectiveIniFile();
         if (ini != null && ini.isFile()) {
             try {

@@ -72,20 +72,21 @@ public class NixieLayoutServiceTest {
 
   private boolean vpxRunning;
   private NixieLayoutService service;
+  private VpxSettingsService settingsService;
   private GameEmulator emulator;
   private Game game;
   private File ini;
 
   @BeforeEach
   void setUp() throws Exception {
-    VpxSettingsService settingsService = new VpxSettingsService() {
+    settingsService = new VpxSettingsService() {
       @Override
       File appData() {
         return tempDir.resolve("appdata").toFile();
       }
 
       @Override
-      boolean isVpxRunning() {
+      public boolean isVpxRunning() {
         return vpxRunning;
       }
     };
@@ -127,6 +128,25 @@ public class NixieLayoutServiceTest {
     layout.setGlassImage(glass);
     layout.setRenderer(renderer);
     return layout;
+  }
+
+  @Test
+  void tableIniValues() throws Exception {
+    assertThat(settingsService.getTableIniValue(game, "ScoreView", "ScoreViewOutput")).isNull();
+    settingsService.setTableIniValue(game, "ScoreView", "ScoreViewOutput", null);
+    assertThat(tempDir.resolve("tables/AFM 1.2/AFM.ini")).doesNotExist();
+
+    vpxRunning = true;
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> settingsService.setTableIniValue(game, "ScoreView", "ScoreViewOutput", "0"))
+        .isInstanceOf(IllegalStateException.class);
+    vpxRunning = false;
+
+    settingsService.setTableIniValue(game, "ScoreView", "ScoreViewOutput", "0");
+    assertThat(read("tables/AFM 1.2/AFM.ini")).isEqualTo("[ScoreView]\r\nScoreViewOutput = 0\r\n");
+    assertThat(settingsService.getTableIniValue(game, "ScoreView", "ScoreViewOutput")).isEqualTo("0");
+
+    settingsService.setTableIniValue(game, "ScoreView", "ScoreViewOutput", null);
+    assertThat(settingsService.getTableIniValue(game, "ScoreView", "ScoreViewOutput")).isNull();
   }
 
   @Test

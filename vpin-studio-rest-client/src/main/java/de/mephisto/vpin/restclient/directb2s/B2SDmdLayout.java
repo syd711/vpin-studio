@@ -26,8 +26,10 @@ public class B2SDmdLayout {
   /** score displays of EM and alphanumeric games, these usually have no DMD */
   private int nbScores;
 
-  /** the ScoreView window is enabled in the VPinballX.ini */
+  /** the ScoreView window is enabled in the VPinballX.ini, or by the ini of the table */
   private boolean scoreViewEnabled;
+  /** the ini of the table disables the ScoreView window */
+  private boolean scoreViewHidden;
   /** the B2S plugin draws the ScoreView, not the Nixie plugin */
   private boolean b2sBeforeNixie;
 
@@ -119,6 +121,14 @@ public class B2SDmdLayout {
 
   public void setScoreViewEnabled(boolean scoreViewEnabled) {
     this.scoreViewEnabled = scoreViewEnabled;
+  }
+
+  public boolean isScoreViewHidden() {
+    return scoreViewHidden;
+  }
+
+  public void setScoreViewHidden(boolean scoreViewHidden) {
+    this.scoreViewHidden = scoreViewHidden;
   }
 
   public boolean isB2sBeforeNixie() {

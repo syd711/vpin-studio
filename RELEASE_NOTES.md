@@ -35,8 +35,16 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **DMD Position**: VPX 10.9 emulators with the B2S and PinMAME plugins have their own "DMD Position" dialog now. It moves,
   resizes, adds and removes the DMDs on the DMD image (ScoreView) and the backglass image and saves them in the
   `.directb2s` file. All other emulators keep the existing dialog.
+- **Hide ScoreView**: The "Backglass" tab of the new "DMD Position" dialog has an option to hide the ScoreView for the
+  table, e.g. if the DMD is placed on the backglass. It is saved in the ini file of the table, the backglass DMD validation
+  skips these tables.
+- **Backglass Manager Toolbar**: The buttons to edit the matching table, show it in the table overview, launch it and stop
+  the emulator moved from the "Matching Table" tab into the toolbar. They are disabled if a backglass has no matching table.
 - **.res Editor**: The `.res` editor and "Change Resolution of all .res Files…" show a warning if the B2S plugin of VPX 10.9
   is enabled, because it does not read `.res` files.
+- **DMD Windows**: New card in the settings of the backglass manager for VPX 10.9 backglasses. It enables or disables the
+  ScoreView for all tables or the selected one, and the VPinMAME window and the virtual DMD of freezy if the table still
+  uses them. Its "More Settings" menu opens the DMD position dialog, the VPinMAME setup and the matching ini files.
 - **Score Display (Nixie)**: New card in the settings of the backglass manager for VPX 10.9 backglasses. It sets the style,
   color and glass of the DMD and the segment displays the Nixie plugin draws, and if the ScoreView shows them or the DMD
   image of the backglass, for the selected table or all tables of the emulator.
