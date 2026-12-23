@@ -45,8 +45,13 @@ fi
 
 # App update, skipped for a runtime-only update.
 if [ -f VPin-Studio-Server.zip ]; then
+  # keep the configuration of the server, incl. the emulators: the archive contains the template
+  keep=()
+  if [ -f resources/system-linux.properties ]; then
+    keep=(-x resources/system-linux.properties)
+  fi
   retries=0
-  until unzip -o VPin-Studio-Server.zip; do
+  until unzip -o VPin-Studio-Server.zip "${keep[@]}"; do
     retries=$((retries + 1))
     if [ "$retries" -ge 3 ]; then
       echo "$(date) ERROR: Extraction failed after $retries attempts - the downloaded archive is corrupt, not locked, so retrying extraction cannot fix it." >> "$LOG"
