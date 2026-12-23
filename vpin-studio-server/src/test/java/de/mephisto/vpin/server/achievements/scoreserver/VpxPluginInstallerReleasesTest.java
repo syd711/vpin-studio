@@ -110,4 +110,49 @@ public class VpxPluginInstallerReleasesTest {
     assertThat(installer.releases(false)).isEmpty();
     assertThat(installer.requests).hasSize(1);
   }
+
+  /**
+   * The 10.9.0 releases of December 2026: 7328 was built again after 7447.
+   */
+  private static VpxPluginInstaller pluginBuilds() {
+    Map<String, String> builds = Map.of("r7", "7267", "r8", "7328", "r9", "7442", "r10", "7447", "r11", "7328");
+    List<String> items = new ArrayList<>();
+    builds.forEach((run, build) -> items.add("{\"tag_name\":\"vpx-plugins-10.9.0-" + run + "\",\"draft\":false,"
+        + "\"published_at\":\"2026-12-" + (10 + Integer.parseInt(run.substring(1))) + "T00:00:00Z\","
+        + "\"assets\":[{\"name\":\"vpx-plugins-manifest.json\",\"browser_download_url\":\"manifest:" + run + "\"}]}"));
+    return new VpxPluginInstaller() {
+      @Override
+      byte[] get(String url) {
+        String json = url.startsWith("manifest:")
+            ? "{\"vpx_version\":\"10.9.0\",\"vpx_build\":\"" + builds.get(url.substring("manifest:".length())) + "\"}"
+            : "[" + String.join(",", items) + "]";
+        return json.getBytes(StandardCharsets.UTF_8);
+      }
+    };
+  }
+
+  private static String selectedTag(String vpxVersion) {
+    return pluginBuilds().findRelease(vpxVersion, true).release().path("tag_name").asString("");
+  }
+
+  @Test
+  public void selectsTheHighestCompatibleVpxBuild() {
+    assertThat(selectedTag("10.9.0.7267")).isEqualTo("vpx-plugins-10.9.0-r7");
+    assertThat(selectedTag("10.9.0.7441")).isEqualTo("vpx-plugins-10.9.0-r11");
+    assertThat(selectedTag("10.9.0.7442")).isEqualTo("vpx-plugins-10.9.0-r9");
+    assertThat(selectedTag("10.9.0.7447")).isEqualTo("vpx-plugins-10.9.0-r10");
+    assertThat(selectedTag("10.9.0.7468")).isEqualTo("vpx-plugins-10.9.0-r10");
+  }
+
+  @Test
+  public void selectsTheNewestReleaseOfTheSameVpxBuild() {
+    assertThat(selectedTag("10.9.0.7328")).isEqualTo("vpx-plugins-10.9.0-r11");
+  }
+
+  @Test
+  public void selectsNoReleaseForAnOlderVpx() {
+    VpxPluginInstaller.ReleaseMatch match = pluginBuilds().findRelease("10.9.0.7000", true);
+    assertThat(match.release()).isNull();
+    assertThat(match.newestOther()).isEqualTo("10.9.0.7328");
+  }
 }

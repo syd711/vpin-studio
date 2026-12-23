@@ -9,8 +9,8 @@ name: Build VPX Plugins
 #   * the PinMAME plugin of VPX with superhac's "GetController" change
 #     (https://github.com/vpinball/vpinball/commit/c1ca14346fc30c1ff883a28cf15ec0197a818a94)
 #
-# The Studio server installs the newest vpx-plugins-* release whose VPX version matches the installed VPX
-# (VpxPluginInstaller). Re-run this workflow with the new VPX tag when VPX ships a new PinMAME plugin.
+# The Studio server installs the vpx-plugins-* release with the highest VPX build that is not newer than the installed
+# VPX of the same revision (VpxPluginInstaller). Re-run this workflow with the new VPX tag when VPX ships a new PinMAME plugin.
 # Both plugins are GPLv3+, their sources are the repositories above plus the patch scripts in .github/vpx-plugins.
 
 on:

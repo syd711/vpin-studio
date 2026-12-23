@@ -54,9 +54,9 @@ import java.util.zip.ZipInputStream;
  * and published as pre-releases "vpx-plugins-*" of the VPin Studio repository (port of the Watcher's
  * {@code ensure_vpx_plugins}).
  * <p>
- * The newest build for the installed VPX revision is used. The official PinMAME plugin is backed up and restored when
- * the live tracking is switched off. When a VPX update replaces the PinMAME plugin by a new official version, the
- * live tracking stays off until a new plugin build is released.
+ * The build for the highest VPX build number the installed VPX supports is used. The official PinMAME plugin is backed
+ * up and restored when the live tracking is switched off. When a VPX update replaces the PinMAME plugin by a new
+ * official version, the live tracking stays off until a new plugin build is released.
  * <p>
  * {@link #ensure()} is cheap enough to be called periodically: the release list is cached for an hour, the manifests
  * of the releases are kept (a tag is never rebuilt) and nothing is copied when the hashes match.
@@ -611,26 +611,54 @@ public class VpxPluginInstaller {
   }
 
   /**
-   * Looks up the newest plugin build for the given VPX revision, falls back to the cached package when GitHub is not
+   * @param release     the release to install, null if none is compatible
+   * @param newestOther the VPX version of the newest incompatible build, null if there is none
+   */
+  record ReleaseMatch(@Nullable JsonNode release, @Nullable JsonNode manifest, @Nullable String newestOther) {
+  }
+
+  /**
+   * Selects the compatible release that was built for the highest VPX build, the newest one if there are several for
+   * it. The publication date alone is not sufficient: a rebuild for an older VPX must not replace the newer builds.
+   */
+  ReleaseMatch findRelease(String version, boolean refresh) {
+    JsonNode best = null;
+    JsonNode bestManifest = null;
+    String bestVersion = null;
+    String newestOther = null;
+    for (JsonNode release : releases(refresh)) {
+      JsonNode manifest = fetchManifest(release);
+      if (manifest == null) {
+        continue;
+      }
+      String buildVersion = pluginVpxVersion(manifest);
+      if (VpxIni.isPluginCompatible(version, buildVersion)) {
+        // the releases are sorted newest first, the newer one is kept for the same VPX build
+        if (bestVersion == null || VpxIni.compareVersion(buildVersion, bestVersion) > 0) {
+          best = release;
+          bestManifest = manifest;
+          bestVersion = buildVersion;
+        }
+      }
+      else if (newestOther == null) {
+        newestOther = buildVersion;
+      }
+    }
+    return new ReleaseMatch(best, bestManifest, newestOther);
+  }
+
+  /**
+   * Looks up the best plugin build for the given VPX version, falls back to the cached package when GitHub is not
    * reachable.
    */
   private PackageLookup findPackage(ObjectNode state, String version, boolean refresh) {
     Package pkg = null;
     String newestOther = null;
     try {
-      for (JsonNode release : releases(refresh)) {
-        JsonNode manifest = fetchManifest(release);
-        if (manifest == null) {
-          continue;
-        }
-        String buildVersion = pluginVpxVersion(manifest);
-        if (VpxIni.isPluginCompatible(version, buildVersion)) {
-          pkg = download(release, manifest);
-          break;
-        }
-        if (newestOther == null) {
-          newestOther = buildVersion;
-        }
+      ReleaseMatch match = findRelease(version, refresh);
+      newestOther = match.newestOther();
+      if (match.release() != null) {
+        pkg = download(match.release(), match.manifest());
       }
     }
     catch (Exception e) {
