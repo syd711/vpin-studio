@@ -1,45 +1,61 @@
-## Release Notes 6.1.2
+## Release Notes 6.2.0
 
-- **VPX 10.9 Backglass DMD**: New backglass validation for VPX 10.9: the B2S plugin shows the DMD image of a backglass on
-  the ScoreView, but the DMD only if one has been placed on it. **Place DMD** finds the DMD area on the image, like
-  "Detect position" of the B2S plugin, and saves it in the backglass, for this backglass or all backglasses of the
-  emulator. Backglasses of EM and alphanumeric games (with score displays) are skipped.
-- **Emulator Management in Standalone Mode**: Several VPX installations can be used side by side. Emulators are added,
-  edited and deleted in the "Emulators" view and are stored in the `system.properties` in the `resources` folder
-  (Linux: `system-linux.properties`). The installer still sets up the first installation, which can be changed but not
-  deleted. The table overview has the emulator selection and column now.
-  Changed backglass server settings are written into the `VPinballX.ini` of all installations, and tables use the ones of
-  their own installation.
-- **PUP Packs in Standalone Mode**: PUP packs can be uploaded, viewed and deleted. They are installed into the
-  `pupvideos` folder in the `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
-- **VPS Links in Standalone Mode**: Tables are linked with the VPS table of their `.info` file, also tables that have been
-  scanned before. The table version is found by the auto-match. The first table list after the update may take longer.
-  Resetting the VPS link of a table also removes the VPS id from its `.info` file.
-- **Competitions in Standalone Mode**: Tables of a competition are marked in the table overview and can be found with the
-  iScored filter, like with PinUP Popper.
-- **VPinPlay Media Source**: Uses the library list of the server instead of a request for every search, so searches are
-  faster and no longer limited.
-- **rom2altsound 0.9.0**: The ALT sound generation supports the latest rom2altsound version. Generated packs are marked for
-  the sound commands of newer VPX/PinMAME versions, and sounds without a name get a suggested one. The server installs
-  the update on the next start; a newer version installed with the update button of the dialog is kept.
+### Standalone Mode
+
+Standalone mode has its own emulator management now and supports several VPX installations side by side.
+
+- **Emulator Management**: Emulators are added, edited and deleted in the "Emulators" view and are stored in the
+  `system.properties` in the `resources` folder (Linux: `system-linux.properties`). The installer still sets up the first
+  installation, which can be changed but not deleted.
+- **Table Overview**: Has the emulator selection and the emulator column now.
+- **Backglass Server Settings**: Changed settings are written into the `VPinballX.ini` of all installations, and tables use
+  the ones of their own installation.
+- **PUP Packs**: PUP packs can be uploaded, viewed and deleted. They are installed into the `pupvideos` folder in the
+  `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
+- **VPS Links**: Tables are linked with the VPS table of their `.info` file, also tables that have been scanned before. The
+  table version is found by the auto-match. The first table list after the update may take longer.
+- **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like
+  with PinUP Popper.
+
+### VPX 10.9 Backglasses
+
+- **Backglass DMD Validation**: New backglass validation for VPX 10.9: the B2S plugin shows the DMD image of a backglass on
+  the ScoreView, but the DMD only if one has been placed on it. Backglasses of EM and alphanumeric games (with score
+  displays) are skipped.
+- **Place DMD**: Finds the DMD area on the image, like "Detect position" of the B2S plugin, and saves it in the backglass,
+  for this backglass or all backglasses of the emulator.
+
+### VPS and Table Data
+
 - **VPS Reset**: Resetting the VPS link also removes the table data and tags that were filled from it. Values you have
   changed and your own tags are kept. The VPS id is removed from the `.info` file for all frontends, so the next upload
   does not restore the old link.
 - **Auto-Fill**: With "Overwrite existing values", the VPS feature tags are replaced instead of added to the existing ones.
 - **Table Upload**: The auto-match checkbox keeps its last state.
-- **Fixes**:
-  - Linux: a server update replaced the configuration in `resources/system-linux.properties` with the template.
-  - Standalone mode: tables with the same ROM shared their backglass settings, so the settings of another table could be
-    shown.
-  - Linux/macOS: tables launched from the Studio were treated as exited after 90 seconds, so highscores were not
-    scanned when the game was actually closed.
-  - PUP pack uploads in Standalone mode were reported as successful, but nothing was installed.
-  - PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
-  - The ALT sound generation with rom2altsound always failed when the factory settings were skipped.
-  - Live tracking could install the VPX plugins of an older VPX 10.9 build although newer matching ones were available.
-  - Live tracking enabled the score-server and PinMAME plugins again after they had been disabled in VPX. They stay
-    disabled now, the achievements preferences show it and "Install / Repair" enables them again.
-  - VPX 10.9 could crash when a table was closed with the score-server plugin of the live tracking enabled.
+
+### Media and Sound
+
+- **VPinPlay Media Source**: Uses the library list of the server instead of a request for every search, so searches are
+  faster and no longer limited.
+- **rom2altsound 0.9.0**: The ALT sound generation supports the latest rom2altsound version. Generated packs are marked for
+  the sound commands of newer VPX/PinMAME versions, and sounds without a name get a suggested one. The server installs
+  the update on the next start; a newer version installed with the update button of the dialog is kept.
+
+### Fixes
+
+- **Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings of another table could be
+  shown.
+- **Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.
+- **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
+- **Linux/macOS**: Tables launched from the Studio were treated as exited after 90 seconds, so highscores were not scanned
+  when the game was actually closed.
+- **PUP Packs**: PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
+- **ALT Sound**: The generation with rom2altsound always failed when the factory settings were skipped.
+- **Live Tracking**: The VPX plugins of an older VPX 10.9 build could be installed although newer matching ones were
+  available.
+- **Live Tracking**: The score-server and PinMAME plugins were enabled again after they had been disabled in VPX. They stay
+  disabled now, the achievements preferences show it and "Install / Repair" enables them again.
+- **Live Tracking**: VPX 10.9 could crash when a table was closed with the score-server plugin enabled.
 
 ---
 
