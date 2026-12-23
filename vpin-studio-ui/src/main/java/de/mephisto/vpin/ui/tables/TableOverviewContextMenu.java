@@ -81,11 +81,13 @@ public class TableOverviewContextMenu {
 
     MenuItem assetsItem = null;
     MenuItem assetsViewItem = null;
-    if (Features.MEDIA_ENABLED) {
+    if (MediaSupport.isSupported(game)) {
       assetsItem = item(Messages.get("tables.context_menu.edit_table_assets"), "mdi2i-image-edit-outline",
           key(KeyCode.I, KeyCombination.CONTROL_DOWN), tableOverviewController::onMediaEdit);
       assetsItem.setDisable(multiSelection);
-
+    }
+    // the view shows all tables of the emulator selection, so it can always be left again
+    if (MediaSupport.isSupported(game) || tableOverviewController.isAssetManagerMode()) {
       assetsViewItem = item(Messages.get("tables.context_menu.toggle_asset_management_view"), "mdi2v-view-dashboard-edit-outline",
           key(KeyCode.M, KeyCombination.CONTROL_DOWN), tableOverviewController::onAssetView);
     }
@@ -243,7 +245,7 @@ public class TableOverviewContextMenu {
         item(Messages.get("tables.uploads_btn.upload_dmd_pack"), icon, uploads::onDMDUpload),
         item(Messages.get("tables.uploads_btn.upload_fpl_file"), icon, uploads::onFplUpload),
         item(Messages.get("tables.uploads_btn.upload_ini_file"), icon, uploads::onIniUpload),
-        Features.MEDIA_ENABLED ? item(Messages.get("tables.uploads_btn.upload_media_pack"), icon, uploads::onMediaUpload) : null,
+        MediaSupport.isSupported(game) ? item(Messages.get("tables.uploads_btn.upload_media_pack"), icon, uploads::onMediaUpload) : null,
         item(Messages.get("tables.uploads_btn.upload_music_pack"), icon, uploads::onMusicUpload),
         nixItem,
         item(Messages.get("tables.uploads_btn.upload_nv_file"), icon, uploads::onNvRamUpload),

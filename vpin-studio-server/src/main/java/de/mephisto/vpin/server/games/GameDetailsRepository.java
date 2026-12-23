@@ -29,6 +29,14 @@ public interface GameDetailsRepository extends JpaRepository<GameDetails, Long> 
                              @Param("extTableVersionId") String extTableVersionId, @Param("tableVersion") String tableVersion);
 
   @Modifying
+  @Query("UPDATE GameDetails g SET g.extTableId = :extTableId, g.extTableVersionId = :extTableVersionId, g.vpsAutoMatched = true, "
+      + "g.tableVersion = CASE WHEN g.tableVersion IS NULL OR g.tableVersion = '' THEN :tableVersion ELSE g.tableVersion END "
+      + "WHERE g.pupId = :pupId AND (g.extTableId IS NULL OR g.extTableId = '') "
+      + "AND (g.vpsAutoMatched IS NULL OR g.vpsAutoMatched = false)")
+  int saveVpsAutoMatch(@Param("pupId") int pupId, @Param("extTableId") String extTableId,
+                       @Param("extTableVersionId") String extTableVersionId, @Param("tableVersion") String tableVersion);
+
+  @Modifying
   @Query(value = "DELETE FROM GameDetails WHERE pupId IN (:ids)", nativeQuery = true)
   void deleteByPupId(@Param("ids") List<Long> ids);
 }

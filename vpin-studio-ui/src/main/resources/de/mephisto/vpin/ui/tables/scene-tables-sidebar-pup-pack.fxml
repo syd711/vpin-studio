@@ -121,7 +121,7 @@
                                  <children>
                                     <Label maxWidth="1.7976931348623157E308" styleClass="sm-caption" text="%tables.tables_sidebar_pup_pack.pup_pack_data" HBox.hgrow="ALWAYS" />
                                     <CheckBox fx:id="enabledCheckbox" mnemonicParsing="false" onAction="#onPupPackEnable" styleClass="sm-text" text="%pref.webhook_set.enabled" />
-                                    <Label>
+                                    <Label fx:id="enabledHelp">
                                        <graphic>
                                           <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
                                        </graphic>
@@ -159,6 +159,14 @@
                                     </HBox>
                                  </children>
                               </GridPane>
+                           </children>
+                        </VBox>
+
+                        <!-- installed folders of the PUP pack, rows built in the controller -->
+                        <VBox fx:id="locationsPanel" styleClass="sidebar-section">
+                           <children>
+                              <Label styleClass="sm-caption" text="%tables.tables_sidebar_pup_pack.folders" />
+                              <VBox fx:id="locationsBox" styleClass="sm-inset" />
                            </children>
                         </VBox>
 
@@ -260,7 +268,7 @@
                                                 <Tooltip fx:id="screenBackglassTooltip" />
                                              </tooltip>
                                           </Label>
-                                          <Label styleClass="sm-text" text="%tables.tables_sidebar_pup_pack.backglass" />
+                                          <Label styleClass="sm-text" text="%dialog.screen_backglass" />
                                        </children>
                                     </HBox>
                                     <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="1">
@@ -273,7 +281,7 @@
                                                 <Tooltip fx:id="screenDMDTooltip" />
                                              </tooltip>
                                           </Label>
-                                          <Label styleClass="sm-text" text="%backups.backups_sidebar.dmd" />
+                                          <Label styleClass="sm-text" text="%backups.backups.dmd" />
                                        </children>
                                     </HBox>
                                     <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="2">
@@ -286,7 +294,7 @@
                                                 <Tooltip fx:id="screenFullDMDTooltip" />
                                              </tooltip>
                                           </Label>
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.full_dmd" />
+                                          <Label styleClass="sm-text" text="%dialog.screen_full_dmd" />
                                        </children>
                                     </HBox>
                                     <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="3">
@@ -299,7 +307,7 @@
                                                 <Tooltip fx:id="screenTopperTooltip" />
                                              </tooltip>
                                           </Label>
-                                          <Label styleClass="sm-text" text="%tables.tables_sidebar_pup_pack.topper" />
+                                          <Label styleClass="sm-text" text="%dialog.screen_topper" />
                                        </children>
                                     </HBox>
                                  </children>

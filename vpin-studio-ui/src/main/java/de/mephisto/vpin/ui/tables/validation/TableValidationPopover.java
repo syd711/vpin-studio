@@ -13,6 +13,7 @@ import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.tables.MediaSupport;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.ui.tables.TablesSidebarController.Section;
@@ -342,7 +343,7 @@ public class TableValidationPopover {
       }));
     }
     List<VPinScreen> recordable = getRecordableScreens(screens);
-    if (!recordable.isEmpty()) {
+    if (!recordable.isEmpty() && MediaSupport.isSupported(game)) {
       Button recorderBtn = createButton(Messages.get("navigation.media_recorder"), "mdi2v-video-outline", () -> {
         hide();
         NavigationController.navigateTo(NavigationItem.MediaRecorder, new NavigationOptions(game.getId(), recordable));

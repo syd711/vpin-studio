@@ -7,6 +7,7 @@ import de.mephisto.vpin.server.frontend.GameEntryRepository;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,7 +17,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static de.mephisto.vpin.restclient.util.OSUtil.isWindows;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,7 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * The emulators of the Standalone mode are stored in the system properties.
+ * The emulators of the Standalone mode are stored in the database, the system properties only create the first one.
  */
 public class StandaloneEmulatorsTest {
   private static final String GL = isWindows() ? "VPinballX_GL64.exe" : "VPinballX_GL";
@@ -39,6 +43,9 @@ public class StandaloneEmulatorsTest {
   private File vpx109;
   private SystemService systemService;
   private StandaloneConnector connector;
+  private String initialProperties;
+  /** The "Emulators" table */
+  private final Map<Integer, StandaloneEmulator> rows = new HashMap<>();
 
   @BeforeEach
   void setUp() throws IOException {
@@ -48,23 +55,40 @@ public class StandaloneEmulatorsTest {
     PropertiesStore store = PropertiesStore.create(propertiesFile);
     store.set("visualPinball.installationDir", vpx108.getAbsolutePath());
     store.set("startup.delay", "5");
+    initialProperties = Files.readString(propertiesFile.toPath());
     connector = createConnector();
+  }
+
+  /**
+   * The properties only have the values of the installation, whatever is changed later.
+   */
+  @AfterEach
+  void systemPropertiesAreNeverWritten() throws IOException {
+    assertThat(Files.readString(propertiesFile.toPath())).isEqualTo(initialProperties);
   }
 
   private StandaloneConnector createConnector() {
     systemService = mock(SystemService.class);
     when(systemService.getSystemProperties()).thenAnswer(i -> PropertiesStore.create(propertiesFile));
     GameEntryRepository repository = mock(GameEntryRepository.class);
-    java.util.Map<Integer, GameEntry> entries = new java.util.HashMap<>();
-    when(repository.findAll()).thenAnswer(i -> new java.util.ArrayList<>(entries.values()));
+    Map<Integer, GameEntry> entries = new HashMap<>();
+    when(repository.findAll()).thenAnswer(i -> new ArrayList<>(entries.values()));
     when(repository.save(any())).thenAnswer(i -> {
       GameEntry e = i.getArgument(0);
       entries.put(e.getId(), e);
       return e;
     });
+    StandaloneEmulatorRepository emulatorRepository = mock(StandaloneEmulatorRepository.class);
+    when(emulatorRepository.findAll()).thenAnswer(i -> new ArrayList<>(rows.values()));
+    when(emulatorRepository.save(any())).thenAnswer(i -> {
+      StandaloneEmulator e = i.getArgument(0);
+      rows.put(e.getId(), e);
+      return e;
+    });
     StandaloneConnector c = new StandaloneConnector();
     ReflectionTestUtils.setField(c, StandaloneConnector.class, "systemService", systemService, SystemService.class);
     ReflectionTestUtils.setField(c, "gameEntryRepository", repository);
+    ReflectionTestUtils.setField(c, "emulatorStore", new StandaloneEmulatorStore(emulatorRepository, systemService));
     c.reloadCache();
     return c;
   }
@@ -92,12 +116,8 @@ public class StandaloneEmulatorsTest {
     return emulator;
   }
 
-  private String property(String key) {
-    return PropertiesStore.create(propertiesFile).get(key);
-  }
-
   @Test
-  void installerProperties_areTheDefaultEmulator() {
+  void installerProperties_createTheDefaultEmulator() {
     assertThat(connector.getEmulators()).hasSize(1);
     GameEmulator emulator = connector.getEmulator(1);
     assertThat(emulator.getName()).isEqualTo("VisualPinball");
@@ -105,6 +125,37 @@ public class StandaloneEmulatorsTest {
     assertThat(emulator.getExeName()).isEqualTo(DEFAULT_EXE);
     assertThat(emulator.getGamesFolder()).isEqualTo(new File(vpx108, "Tables"));
     assertThat(connector.getGames()).extracting(Game::getGameDisplayName).containsExactly("Table A");
+
+    StandaloneEmulator row = rows.get(1);
+    assertThat(row.getName()).isEqualTo("VisualPinball");
+    assertThat(row.getInstallationDir()).isEqualTo(vpx108.getAbsolutePath());
+    assertThat(row.getTablesDir()).isNull();
+    assertThat(row.getExecutable()).isNull();
+  }
+
+  @Test
+  void installerProperties_withTablesFolderAndExecutable() throws IOException {
+    rows.clear();
+    File tables = Files.createDirectory(new File(folder, "Other Tables").toPath()).toFile();
+    PropertiesStore store = PropertiesStore.create(propertiesFile);
+    store.set("visualPinball.tablesFolder", tables.getAbsolutePath());
+    store.set("visualPinball.executable", GL);
+    initialProperties = Files.readString(propertiesFile.toPath());
+
+    GameEmulator emulator = createConnector().getEmulator(1);
+
+    assertThat(emulator.getGamesFolder()).isEqualTo(tables);
+    assertThat(emulator.getExeName()).isEqualTo(GL);
+  }
+
+  @Test
+  void installerProperties_withoutFolder_areNotStored() throws IOException {
+    rows.clear();
+    PropertiesStore.create(propertiesFile).remove("visualPinball.installationDir");
+    initialProperties = Files.readString(propertiesFile.toPath());
+
+    assertThat(createConnector().getEmulator(1).isValid()).isFalse();
+    assertThat(rows).isEmpty();
   }
 
   @Test
@@ -114,9 +165,8 @@ public class StandaloneEmulatorsTest {
     GameEmulator saved = connector.saveEmulator(newEmulator("VPX 10.9", vpx109));
 
     assertThat(saved.getId()).isEqualTo(2);
-    assertThat(property("visualPinball.2.installationDir")).isEqualTo(vpx109.getAbsolutePath());
-    assertThat(property("visualPinball.installationDir")).isEqualTo(vpx108.getAbsolutePath());
-    assertThat(property("startup.delay")).isEqualTo("5");
+    assertThat(rows.get(2).getInstallationDir()).isEqualTo(vpx109.getAbsolutePath());
+    assertThat(rows.get(1).getInstallationDir()).isEqualTo(vpx108.getAbsolutePath());
     // the cache is updated without a reload
     assertThat(connector.getGames()).extracting(Game::getGameDisplayName).containsExactlyInAnyOrder("Table A", "Table B");
 
@@ -130,22 +180,22 @@ public class StandaloneEmulatorsTest {
   void saveEmulator_storesOnlyCustomTablesFolderAndExecutable() throws IOException {
     GameEmulator saved = connector.saveEmulator(newEmulator("VPX 10.9", vpx109));
     connector.saveEmulator(saved);
-    assertThat(property("visualPinball.2.tablesFolder")).isNull();
-    assertThat(property("visualPinball.2.executable")).isNull();
+    assertThat(rows.get(2).getTablesDir()).isNull();
+    assertThat(rows.get(2).getExecutable()).isNull();
 
     File tables = Files.createDirectory(new File(folder, "Other Tables").toPath()).toFile();
     saved.setGamesDirectory(tables.getAbsolutePath());
     saved.setExeName(GL);
     saved.setEnabled(false);
     saved = connector.saveEmulator(saved);
-    assertThat(property("visualPinball.2.tablesFolder")).isEqualTo(tables.getAbsolutePath());
+    assertThat(rows.get(2).getTablesDir()).isEqualTo(tables.getAbsolutePath());
     assertThat(saved.getExe()).isEqualTo(new File(vpx109, GL));
     assertThat(saved.isEnabled()).isFalse();
     assertThat(connector.getGamesByEmulator(2)).isEmpty();
   }
 
   @Test
-  void saveEmulator_defaultEmulator_updatesTheInstallerProperties() {
+  void saveEmulator_defaultEmulator_winsOverTheInstallerProperties() {
     GameEmulator emulator = connector.getEmulator(1);
     emulator = copy(emulator);
     emulator.setInstallationDirectory(vpx109.getAbsolutePath());
@@ -153,9 +203,13 @@ public class StandaloneEmulatorsTest {
 
     connector.saveEmulator(emulator);
 
-    assertThat(property("visualPinball.installationDir")).isEqualTo(vpx109.getAbsolutePath());
+    assertThat(rows.get(1).getInstallationDir()).isEqualTo(vpx109.getAbsolutePath());
     verify(systemService).setStandaloneInstallationFolder(vpx109);
     assertThat(connector.getGames()).extracting(Game::getGameDisplayName).containsExactly("Table B");
+
+    connector = createConnector();
+    verify(systemService).setStandaloneInstallationFolder(vpx109);
+    assertThat(connector.getEmulator(1).getInstallationFolder()).isEqualTo(vpx109);
   }
 
   @Test
@@ -165,7 +219,7 @@ public class StandaloneEmulatorsTest {
     assertThatThrownBy(() -> connector.saveEmulator(emulator)).isInstanceOf(ResponseStatusException.class);
     emulator.setInstallationDirectory(new File(folder, "missing").getAbsolutePath());
     assertThatThrownBy(() -> connector.saveEmulator(emulator)).isInstanceOf(ResponseStatusException.class);
-    assertThat(property("visualPinball.installationDir")).isEqualTo(vpx108.getAbsolutePath());
+    assertThat(rows.get(1).getInstallationDir()).isEqualTo(vpx108.getAbsolutePath());
   }
 
   @Test
@@ -177,19 +231,21 @@ public class StandaloneEmulatorsTest {
   }
 
   @Test
-  void deleteEmulator_removesItsProperties_andDoesNotReuseTheId() {
+  void deleteEmulator_survivesARestart_andDoesNotReuseTheId() {
     connector.saveEmulator(newEmulator("VPX 10.9", vpx109));
 
     assertThat(connector.deleteEmulator(2)).isTrue();
     assertThat(connector.getEmulators()).hasSize(1);
-    assertThat(PropertiesStore.create(propertiesFile).getProperties().stringPropertyNames()).noneMatch(k -> k.startsWith("visualPinball.2."));
+    connector = createConnector();
+    assertThat(connector.getEmulators()).hasSize(1);
+    assertThat(connector.deleteEmulator(2)).isFalse();
     assertThat(connector.saveEmulator(newEmulator("VPX 10.9", vpx109)).getId()).isEqualTo(3);
   }
 
   @Test
   void deleteEmulator_defaultEmulator_isKept() {
     assertThat(connector.deleteEmulator(1)).isFalse();
-    assertThat(property("visualPinball.installationDir")).isEqualTo(vpx108.getAbsolutePath());
+    assertThat(rows.get(1).getInstallationDir()).isEqualTo(vpx108.getAbsolutePath());
   }
 
   private GameEmulator copy(GameEmulator source) {

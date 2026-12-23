@@ -5,9 +5,12 @@ import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobType;
+import de.mephisto.vpin.restclient.puppacks.PupPackLocation;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -16,6 +19,7 @@ import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.system.VidUtil;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxPluginFolders;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -31,6 +35,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -211,6 +216,129 @@ public class PupPacksService implements InitializingBean {
       return pupPackCache.get(fileName.toLowerCase());
     }
     return null;
+  }
+
+  /**
+   * VPX 10.8.1 and newer replace PinUP Player with their own PUP plugin if it is enabled. The plugins are loaded for
+   * every table, so the .ini file of the table can override the VPinballX.ini.
+   */
+  public boolean isVpxPupPluginUsed(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !game.isVpxGame() || !EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion())) {
+      return false;
+    }
+    boolean enabled = vpxSettingsService.isPluginEnabled(emulator, "PUP");
+    File gameFile = game.getGameFile();
+    File tableIni = gameFile != null ? new File(gameFile.getParentFile(), FilenameUtils.getBaseName(gameFile.getName()) + ".ini") : null;
+    if (tableIni != null && tableIni.isFile()) {
+      try {
+        return VpxPluginFolders.isPluginEnabled(VpxIni.readValues(tableIni), "PUP", enabled);
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to read {}: {}", tableIni.getAbsolutePath(), e.getMessage());
+      }
+    }
+    return enabled;
+  }
+
+  /**
+   * Packs are disabled with a PUPHideNext.txt, which only PinUP Player reads (see {@link #writePUPHideNext(Game)}), the
+   * PUP plugin of VPX ignores it. The flag is stored by the frontend, there is none in Standalone mode.
+   */
+  public boolean isDisableSupported(@NonNull Game game) {
+    return !Features.IS_STANDALONE && !isVpxPupPluginUsed(game);
+  }
+
+  /**
+   * The existing PUP pack folders of a table and the one that is played (vpinball sources, PUPManager::FindGameDir): the
+   * PUP plugin of VPX searches the pupvideos folder next to the table first and then the one in PUPFolder of the
+   * VPinballX.ini, PinUP Player only knows its own PUPVideos folder.
+   *
+   * @param shownPupPack the pack the Studio shows for the table, see {@link #getPupPack(Game)}
+   */
+  @NonNull
+  public List<PupPackLocation> getPupPackLocations(@NonNull Game game, @NonNull PupPack shownPupPack) {
+    File shown = shownPupPack.getPupPackFolder();
+    Set<String> names = new LinkedHashSet<>();
+    for (String name : new String[]{game.getScannedPupPackName(), game.getRomAlias(), game.getRom(), game.getTableName(), shownPupPack.getName()}) {
+      if (!StringUtils.isBlank(name)) {
+        names.add(name);
+      }
+    }
+
+    boolean plugin = isVpxPupPluginUsed(game);
+    File tablePack = game.isVpxGame() && game.getGameFile() != null
+        ? findPackFolder(findPupVideosFolder(game.getGameFile().getParentFile()), names) : null;
+    File pupFolder = plugin ? vpxSettingsService.getPluginFolders(game.getEmulator()).pupFolder() : null;
+    File pluginPack = pupFolder != null ? findPackFolder(findPupVideosFolder(pupFolder), names) : null;
+    File pinupFolder = systemService.getPinupInstallationFolder();
+    File pinupPack = pinupFolder != null ? findPackFolder(findPupVideosFolder(pinupFolder), names) : null;
+
+    File used = pinupPack;
+    if (plugin) {
+      used = tablePack != null ? tablePack : pluginPack;
+    }
+
+    List<PupPackLocation> locations = new ArrayList<>();
+    addLocation(locations, tablePack, PupPackLocation.Type.TABLE, shown, used);
+    addLocation(locations, pluginPack, getSharedType(pluginPack), shown, used);
+    addLocation(locations, pinupPack, PupPackLocation.Type.PINUP, shown, used);
+    addLocation(locations, shown, getSharedType(shown), shown, used);
+    return locations;
+  }
+
+  private static void addLocation(@NonNull List<PupPackLocation> locations, @Nullable File folder, PupPackLocation.@NonNull Type type,
+                                  @NonNull File shown, @Nullable File used) {
+    if (folder != null && locations.stream().noneMatch(l -> isSameFolder(new File(l.getPath()), folder))) {
+      locations.add(new PupPackLocation(type, folder.getAbsolutePath(), isSameFolder(folder, shown), used != null && isSameFolder(folder, used)));
+    }
+  }
+
+  /**
+   * The PUPFolder of VPX usually is the PinUP installation, which is unknown to the server in Standalone mode.
+   */
+  private PupPackLocation.@NonNull Type getSharedType(@Nullable File packFolder) {
+    File installation = packFolder != null && packFolder.getAbsoluteFile().getParentFile() != null
+        ? packFolder.getAbsoluteFile().getParentFile().getParentFile() : null;
+    if (installation == null) {
+      return PupPackLocation.Type.PUP_FOLDER;
+    }
+    File pinupFolder = systemService.getPinupInstallationFolder();
+    boolean pinup = (pinupFolder != null && isSameFolder(pinupFolder, installation)) || new File(installation, "PinUpPlayer.exe").isFile();
+    return pinup ? PupPackLocation.Type.PINUP : PupPackLocation.Type.PUP_FOLDER;
+  }
+
+  /**
+   * The folder only has to exist for VPX, also without media. Packs of PinMAME games may be in a "pinmame" subfolder.
+   */
+  @Nullable
+  private static File findPackFolder(@NonNull File pupVideosFolder, @NonNull Set<String> names) {
+    File[] folders = pupVideosFolder.listFiles(File::isDirectory);
+    if (folders == null) {
+      return null;
+    }
+    File[] pinMameFolders = new File(pupVideosFolder, "pinmame").listFiles(File::isDirectory);
+    for (String name : names) {
+      for (File[] candidates : new File[][]{pinMameFolders, folders}) {
+        if (candidates != null) {
+          for (File folder : candidates) {
+            if (folder.getName().equalsIgnoreCase(name)) {
+              return folder;
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  private static boolean isSameFolder(@NonNull File a, @NonNull File b) {
+    try {
+      return a.getCanonicalFile().equals(b.getCanonicalFile());
+    }
+    catch (IOException e) {
+      return a.getAbsoluteFile().equals(b.getAbsoluteFile());
+    }
   }
 
   private void invalidate(PupPack cachedPupPack) {

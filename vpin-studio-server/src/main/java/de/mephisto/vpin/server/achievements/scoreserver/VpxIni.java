@@ -16,9 +16,11 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -436,6 +438,47 @@ public class VpxIni {
       }
     }
     return values;
+  }
+
+  /**
+   * All sections of the ini in the order and spelling of the file, blank values (VPX uses its default) as empty strings.
+   * Sections and keys are looked up case-insensitively, repeated ones are merged like in {@link #readValues(File)}.
+   */
+  @NonNull
+  public static Map<String, Map<String, String>> readSections(@NonNull File ini) throws IOException {
+    return readSections(read(ini).text);
+  }
+
+  @NonNull
+  static Map<String, Map<String, String>> readSections(@NonNull String text) {
+    Map<String, Map<String, String>> sections = new LinkedHashMap<>();
+    // the spelling of the first occurrence
+    Map<String, String> sectionNames = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    Map<String, Map<String, String>> keyNames = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    String section = null;
+    for (String line : text.split("\\r?\\n")) {
+      String s = line.strip();
+      if (s.isEmpty() || s.startsWith(";") || s.startsWith("#")) {
+        continue;
+      }
+      if (s.startsWith("[") && s.endsWith("]")) {
+        String name = s.substring(1, s.length() - 1).strip();
+        section = sectionNames.computeIfAbsent(name, n -> n);
+        sections.computeIfAbsent(section, n -> new LinkedHashMap<>());
+        keyNames.computeIfAbsent(section, n -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER));
+        continue;
+      }
+      int eq = s.indexOf('=');
+      if (section != null && eq > 0) {
+        String value = s.substring(eq + 1).strip();
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+          value = value.substring(1, value.length() - 1);
+        }
+        String key = keyNames.get(section).computeIfAbsent(s.substring(0, eq).strip(), k -> k);
+        sections.get(section).merge(key, value, (previous, v) -> v.isEmpty() ? previous : v);
+      }
+    }
+    return sections;
   }
 
   private record Content(String text, Charset charset, boolean bom) {

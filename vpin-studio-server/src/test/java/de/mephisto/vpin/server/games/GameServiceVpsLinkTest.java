@@ -98,6 +98,8 @@ public class GameServiceVpsLinkTest {
 
     assertThat(gameDetails.getExtTableId()).isNull();
     assertThat(gameDetails.getExtTableVersionId()).isNull();
+    // not matched again
+    assertThat(gameDetails.isVpsAutoMatched()).isTrue();
     assertThat(infoVpsId()).isNull();
     assertThat(connector.getTableDetails(GAME_ID).getWebGameId()).isNull();
     assertThat(Files.readString(infoFile.toPath())).contains("Twister").contains("Rating");

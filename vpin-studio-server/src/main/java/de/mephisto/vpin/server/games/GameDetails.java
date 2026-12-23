@@ -67,6 +67,12 @@ public class GameDetails {
 
   private String tableVersion;
 
+  /**
+   * True once the automatic VPS match of the Standalone mode has been done or the VPS link has been set or reset, so that
+   * a table without match or with a reset link is not matched again, see {@link GameCachingService}.
+   */
+  private Boolean vpsAutoMatched;
+
   private String hsFileName;
 
   private String ignoredValidations;
@@ -197,6 +203,14 @@ public class GameDetails {
 
   public void setNotes(String notes) {
     this.notes = notes;
+  }
+
+  public boolean isVpsAutoMatched() {
+    return Boolean.TRUE.equals(vpsAutoMatched);
+  }
+
+  public void setVpsAutoMatched(boolean vpsAutoMatched) {
+    this.vpsAutoMatched = vpsAutoMatched;
   }
 
   public String getExtTableId() {

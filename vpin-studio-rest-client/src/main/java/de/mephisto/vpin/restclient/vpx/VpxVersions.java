@@ -27,6 +27,19 @@ public class VpxVersions {
   }
 
   /**
+   * @return true for VPX 10.9 and newer, the versions that are configured through plugins; false if unknown
+   */
+  public static boolean isVpx109(@Nullable String version) {
+    String minorVersion = getMinorVersion(version);
+    if (minorVersion == null) {
+      return false;
+    }
+    String[] segments = minorVersion.split("\\.");
+    int major = Integer.parseInt(segments[0]);
+    return major > 10 || (major == 10 && Integer.parseInt(segments[1]) >= 9);
+  }
+
+  /**
    * @return true if both versions are known and belong to different minor versions, e.g. 10.8.1 and 10.9.0
    */
   public static boolean isMinorVersionChange(@Nullable String installed, @Nullable String release) {

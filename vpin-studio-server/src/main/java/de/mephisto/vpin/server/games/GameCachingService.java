@@ -684,6 +684,8 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
       if (gameDetails == null) {
         gameDetails = new GameDetails();
         gameDetails.setCreatedAt(Instant.now());
+        // a new game that is scanned explicitly is an upload, import or copy, which has its own VPS match option
+        gameDetails.setVpsAutoMatched(forceScan);
       }
 
       tableDetails = frontendService.getTableDetails(game.getId());
@@ -826,7 +828,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
       }
     }
 
-    gameDetails = linkByTableInfoVpsId(game, gameDetails);
+    gameDetails = linkStandaloneGame(game, gameDetails);
 
     // Only apply VPS data if the frontend does not provide them
     if (StringUtils.isEmpty(game.getExtTableId())) {
@@ -882,16 +884,18 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
   }
 
   /**
-   * Standalone mode has no database with VPS links: a table that is not linked yet is linked with the VPS table of its
-   * information file (see {@link de.mephisto.vpin.server.vpx.VpxTableInfoFile}). The file only has the id of the VPS
-   * table, the table version is searched by the auto-match. This runs once per table, as the link is stored.
+   * Standalone mode has no database with VPS links and no import that matches the tables, but e.g. competitions need
+   * them: a table that is not linked yet is linked with the VPS table of its information file (see
+   * {@link de.mephisto.vpin.server.vpx.VpxTableInfoFile}). The file only has the id of the VPS table, the table version is
+   * searched by the auto-match. A table without such an id is auto-matched. This runs once per table, as the result is
+   * stored. No information file is written here, that would create one for every table.
    * <p>
    * The link is saved without {@link GameService#vpsLink}, its events would build the game again.
    *
    * @return the current game details, the given ones may be outdated when the complete game list is fetched
    */
   @NonNull
-  private GameDetails linkByTableInfoVpsId(@NonNull Game game, @NonNull GameDetails gameDetails) {
+  private GameDetails linkStandaloneGame(@NonNull Game game, @NonNull GameDetails gameDetails) {
     if (!StringUtils.isEmpty(gameDetails.getExtTableId()) || !game.isVpxGame()
         || frontendService.getFrontendType() != FrontendType.Standalone) {
       return gameDetails;
@@ -899,7 +903,11 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
 
     try {
       String vpsId = frontendService.getTableInfoVpsId(game.getId());
-      if (StringUtils.isEmpty(vpsId) || vpsService.getTableById(vpsId) == null) {
+      if (StringUtils.isEmpty(vpsId)) {
+        return autoMatchStandaloneGame(game, gameDetails);
+      }
+      if (vpsService.getTableById(vpsId) == null) {
+        //probably newer than the local VPS database
         return gameDetails;
       }
 
@@ -922,6 +930,30 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
       LOG.error("Failed to link \"{}\" with the VPS table of its information file: {}", game.getGameDisplayName(), e.getMessage(), e);
       return gameDetails;
     }
+  }
+
+  @NonNull
+  private GameDetails autoMatchStandaloneGame(@NonNull Game game, @NonNull GameDetails gameDetails) {
+    if (gameDetails.isVpsAutoMatched() || !vpsService.isLoaded()) {
+      return gameDetails;
+    }
+
+    VpsMatch match = null;
+    try {
+      match = vpsService.autoMatch(game, false);
+    }
+    catch (Exception e) {
+      LOG.error("VPS auto-match of \"{}\" failed: {}", game.getGameDisplayName(), e.getMessage(), e);
+    }
+
+    boolean matched = match != null && !StringUtils.isEmpty(match.getExtTableId());
+    GameDetails result = gameDetailsRepositoryService.saveVpsAutoMatch(game.getId(),
+        matched ? match.getExtTableId() : null, matched ? match.getExtTableVersionId() : null, matched ? match.getVersion() : null);
+    if (result == null) {
+      return gameDetails;
+    }
+    LOG.info("Auto-matched \"{}\" with VPS table {}/{}.", game.getGameDisplayName(), result.getExtTableId(), result.getExtTableVersionId());
+    return result;
   }
 
   /**

@@ -410,7 +410,7 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
   }
 
   /**
-   * @param standaloneInstallationFolder the new folder of the default emulator, after it has been changed in the system properties
+   * @param standaloneInstallationFolder the folder of the default emulator, which may not be the one of the system properties anymore
    */
   public void setStandaloneInstallationFolder(File standaloneInstallationFolder) {
     this.standaloneInstallationFolder = standaloneInstallationFolder;

@@ -20,7 +20,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
-import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tab;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -60,8 +60,15 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   /** true while the targets are replaced: the skinned ComboBox sets its value to null and back then */
   private boolean updatingTargets;
 
-  /** the settings check is the right panel's second view, its selection is kept for the session */
-  private static boolean showSettingsCheck;
+  private enum View {
+    LOG, SETTINGS, PLUGINS
+  }
+
+  /** the selected view of the right panel, kept for the session */
+  private static View selectedView = View.LOG;
+
+  /** true while the plugins tab is shown or hidden, the selection change is not one of the user then */
+  private boolean updatingViews;
 
   /** the emulator of the last side by side installation, selected with the next refresh, -1 for none */
   private int installedEmulatorId = -1;
@@ -70,9 +77,16 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   private VpxSettingsCheckController settingsCheckController;
 
   @Nullable
-  private ToggleButton settingsCheckPill;
+  private Tab settingsCheckTab;
 
-  /** the emulator the settings check was loaded for, -1 for none */
+  @Nullable
+  private VpxPluginsController pluginsController;
+
+  /** only shown for VPX 10.9 emulators */
+  @Nullable
+  private Tab pluginsTab;
+
+  /** the emulator the settings check and the plugins were loaded for, -1 for none */
   private int checkedEmulatorId = -1;
 
   /** left column summary of the settings check */
@@ -160,7 +174,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     }
     String warning = Messages.get("components.vpx.new_emulator.overwrite_warning", getInstalledMinorVersion(),
         VpxVersions.getMinorVersion(componentUpdateController.getSelectedReleaseTag()), getTargetFolder());
-    return isNewEmulatorSupported() ? warning + "\n\n" + Messages.get("components.vpx.new_emulator.overwrite_hint") : warning;
+    return isNewEmulatorSupported() ? warning + "\n" + Messages.get("components.vpx.new_emulator.overwrite_hint") : warning;
   }
 
   @Override
@@ -182,6 +196,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     });
 
     initSettingsCheck();
+    initPlugins();
   }
 
   //------------------------------------------- settings check -------------------------------------------------------
@@ -199,10 +214,12 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     }
     settingsCheckController.setOpenIniAction(this::onOpen);
     settingsCheckController.setSummaryListener(this::refreshCheckSummary);
-    settingsCheckPill = componentUpdateController.addSecondaryView(Messages.get("components.vpx.check.view"),
+    settingsCheckTab = componentUpdateController.addView(Messages.get("components.vpx.check.view"),
         settingsCheckController.getRoot(), settingsCheckController.getTools());
-    settingsCheckPill.setSelected(showSettingsCheck);
-    settingsCheckPill.selectedProperty().addListener((obs, o, n) -> showSettingsCheck = n);
+    if (selectedView == View.SETTINGS) {
+      componentUpdateController.selectView(settingsCheckTab);
+    }
+    settingsCheckTab.selectedProperty().addListener((obs, o, n) -> viewSelected(View.SETTINGS, n));
 
     // left column: compact summary
     Label caption = new Label(Messages.get("components.vpx.check.caption").toUpperCase());
@@ -231,7 +248,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     Button details = new Button(Messages.get("components.vpx.check.show_details"));
     details.getStyleClass().add("sm-button-small");
     details.setMnemonicParsing(false);
-    details.setOnAction(e -> settingsCheckPill.setSelected(true));
+    details.setOnAction(e -> componentUpdateController.selectView(settingsCheckTab));
 
     checkSummary.getChildren().addAll(caption, grid, details);
     VBox customValues = getCustomValuesBox();
@@ -241,19 +258,72 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     checkSummary.setVisible(false);
   }
 
-  /**
-   * Checks the settings of the selected emulator, unless they have been checked already.
-   */
-  private void refreshSettingsCheck(@Nullable VpxTarget target, boolean force) {
-    if (settingsCheckController == null) {
+  private void viewSelected(View view, boolean selected) {
+    if (updatingViews) {
       return;
     }
+    if (selected) {
+      selectedView = view;
+    }
+    else if (selectedView == view) {
+      // the tab selected next sets its own view, the log has none
+      selectedView = View.LOG;
+    }
+  }
+
+  private void initPlugins() {
+    try {
+      FXMLLoader loader = new FXMLLoader(VpxPluginsController.class.getResource("vpx-plugins.fxml"));
+      loader.setResources(Messages.getBundle());
+      loader.load();
+      pluginsController = loader.getController();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to load the VPX plugins view: " + e.getMessage(), e);
+      return;
+    }
+    pluginsController.setOpenIniAction(this::onOpen);
+    pluginsTab = componentUpdateController.addView(Messages.get("components.vpx.plugins.view"),
+        pluginsController.getRoot(), pluginsController.getTools());
+    // until the emulators are loaded
+    componentUpdateController.setViewVisible(pluginsTab, false);
+    pluginsTab.selectedProperty().addListener((obs, o, n) -> viewSelected(View.PLUGINS, n));
+  }
+
+  /**
+   * Shows the plugins tab for VPX 10.9 emulators only, it is selected again if it was selected before it was hidden.
+   */
+  private void refreshPlugins(@Nullable GameEmulatorRepresentation emulator) {
+    if (pluginsController == null || pluginsTab == null) {
+      return;
+    }
+    boolean supported = emulator != null && VpxVersions.isVpx109(emulator.getEmulatorVersion());
+    updatingViews = true;
+    try {
+      componentUpdateController.setViewVisible(pluginsTab, supported);
+      if (supported && selectedView == View.PLUGINS) {
+        componentUpdateController.selectView(pluginsTab);
+      }
+    }
+    finally {
+      updatingViews = false;
+    }
+    pluginsController.setEmulator(supported ? emulator : null);
+  }
+
+  /**
+   * Checks the settings and loads the plugins of the selected emulator, unless this has been done already.
+   */
+  private void refreshSettingsCheck(@Nullable VpxTarget target, boolean force) {
     GameEmulatorRepresentation emulator = target != null ? target.emulator() : null;
     int emulatorId = emulator != null ? emulator.getId() : -1;
     checkSummary.setVisible(emulator != null);
     if (force || emulatorId != checkedEmulatorId) {
       checkedEmulatorId = emulatorId;
-      settingsCheckController.setEmulator(emulator);
+      if (settingsCheckController != null) {
+        settingsCheckController.setEmulator(emulator);
+      }
+      refreshPlugins(emulator);
     }
   }
 

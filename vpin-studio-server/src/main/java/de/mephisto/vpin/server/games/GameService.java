@@ -599,6 +599,8 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     }
     gameDetails.setExtTableId(extTableId);
     gameDetails.setExtTableVersionId(extTableVersionId);
+    // the choice of the user, also a reset link, is not replaced by the automatic match of the Standalone mode
+    gameDetails.setVpsAutoMatched(true);
     gameDetailsRepositoryService.saveAndFlush(gameDetails);
     LOG.info("Linked game {} to {}/{}", gameId, extTableId, extTableVersionId);
     // update the table in the frontend

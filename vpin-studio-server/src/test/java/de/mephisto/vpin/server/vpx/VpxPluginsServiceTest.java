@@ -1,0 +1,87 @@
+package de.mephisto.vpin.server.vpx;
+
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
+import de.mephisto.vpin.restclient.vpx.VpxVersions;
+import de.mephisto.vpin.server.games.GameEmulator;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+
+public class VpxPluginsServiceTest {
+
+  @TempDir
+  Path tempDir;
+
+  private VpxPluginsService service;
+  private GameEmulator emulator;
+
+  @BeforeEach
+  void setUp() {
+    VpxSettingsService settingsService = new VpxSettingsService() {
+      @Override
+      File appData() {
+        return tempDir.resolve("appdata").toFile();
+      }
+    };
+    service = new VpxPluginsService();
+    ReflectionTestUtils.setField(service, "vpxSettingsService", settingsService);
+    emulator = mock(GameEmulator.class);
+    lenient().when(emulator.isVpxEmulator()).thenReturn(true);
+    lenient().when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7468");
+    lenient().when(emulator.getInstallationFolder()).thenReturn(tempDir.resolve("vpx").toFile());
+  }
+
+  private void write(String relative, String text) throws Exception {
+    Path file = tempDir.resolve(relative);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, text);
+  }
+
+  @Test
+  void readsPluginsOfIni() throws Exception {
+    write("vpx/plugins/pup/plugin.cfg", "[configuration]\nid = \"PUP\"\nname = \"Pin Up Player\"\ndescription = \"Videos\"\nversion = \"1.0\"\n\n[libraries]\n");
+    write("vpx/plugins/dmdutil/plugin.cfg", "[configuration]\nid = \"DMDUtil\"\nname = \"DMDUtil\"\n");
+    write("appdata/VPinballX/10.9/plugins/dof/plugin.cfg", "[configuration]\nid = \"DOF\"\nname = \"DOF\"\n");
+    write("appdata/VPinballX/10.9/VPinballX.ini", "[Player]\r\nFoo = 1\r\n[Plugin.B2SLegacy]\r\nEnable = \r\n[Plugin.DMDUtil]\r\nEnable =\r\n"
+        + "[Plugin.PUP]\r\n; comment\r\nEnable = \r\nMainVol = \r\nPUPFolder = C:\\PinUPSystem\r\n[Plugin.dof]\r\nEnable = 1\r\n");
+
+    VpxPlugins plugins = service.getPlugins(emulator);
+
+    assertThat(plugins.isIniExists()).isTrue();
+    // enabled, disabled, not installed
+    assertThat(plugins.getPlugins()).extracting(VpxPlugins.Plugin::getId).containsExactly("dof", "PUP", "DMDUtil", "B2SLegacy");
+    assertThat(plugins.getPlugins()).extracting(VpxPlugins.Plugin::isEnabled).containsExactly(true, true, false, false);
+    assertThat(plugins.getPlugins()).extracting(VpxPlugins.Plugin::isInstalled).containsExactly(true, true, true, false);
+
+    VpxPlugins.Plugin pup = plugins.getPlugins().get(1);
+    assertThat(pup.getName()).isEqualTo("Pin Up Player");
+    assertThat(pup.getDescription()).isEqualTo("Videos");
+    assertThat(pup.getSettings()).extracting(VpxPlugins.Setting::getKey).containsExactly("Enable", "MainVol", "PUPFolder");
+    assertThat(pup.getSettings()).extracting(VpxPlugins.Setting::getValue).containsExactly("", "", "C:\\PinUPSystem");
+  }
+
+  @Test
+  void withoutIni() throws Exception {
+    VpxPlugins plugins = service.getPlugins(emulator);
+    assertThat(plugins.isIniExists()).isFalse();
+    assertThat(plugins.getIniPath()).endsWith("VPinballX.ini");
+    assertThat(plugins.getPlugins()).isEmpty();
+  }
+
+  @Test
+  void pluginsTabVersions() {
+    assertThat(VpxVersions.isVpx109("10.9.0.7468")).isTrue();
+    assertThat(VpxVersions.isVpx109("10.10.0")).isTrue();
+    assertThat(VpxVersions.isVpx109("10.8.1.3788")).isFalse();
+    assertThat(VpxVersions.isVpx109(null)).isFalse();
+  }
+}

@@ -70,6 +70,9 @@ public class StandaloneConnector extends BaseConnector {
   @Autowired
   private SystemService systemService;
 
+  @Autowired
+  private StandaloneEmulatorStore emulatorStore;
+
   /** The information files of the tables by the path of their table file, see {@link #readInfo(File)} */
   private final Map<String, CachedInfo> infoCache = new ConcurrentHashMap<>();
 
@@ -85,7 +88,7 @@ public class StandaloneConnector extends BaseConnector {
   }
 
   /**
-   * @param configured the configured executable, see {@link StandaloneEmulatorConfig}, absolute or relative to the installation folder
+   * @param configured the configured executable, see {@link StandaloneEmulator}, absolute or relative to the installation folder
    * @return the executable, or a non-existing placeholder file inside the installation folder, never null
    */
   @NonNull
@@ -162,36 +165,43 @@ public class StandaloneConnector extends BaseConnector {
   //------------------------------------------------------
   @Override
   protected List<GameEmulator> loadEmulators() {
-    return createStore().getEmulators().stream().map(this::createEmulator).toList();
+    List<StandaloneEmulator> configs = emulatorStore.getEmulators();
+    configs.forEach(this::applyInstallationFolder);
+    return configs.stream().map(this::createEmulator).toList();
   }
 
-  private StandaloneEmulatorStore createStore() {
-    return new StandaloneEmulatorStore(systemService.getSystemProperties());
+  /**
+   * The system properties keep the folder of the installation, the default emulator may have been changed since then.
+   */
+  private void applyInstallationFolder(@NonNull StandaloneEmulator config) {
+    if (config.getId() == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID && config.getInstallationDir() != null) {
+      systemService.setStandaloneInstallationFolder(new File(config.getInstallationDir()));
+    }
   }
 
   /**
    * Emulators whose folders are missing are created too, so that they can be fixed in the emulator management.
    */
-  private GameEmulator createEmulator(@NonNull StandaloneEmulatorConfig config) {
+  private GameEmulator createEmulator(@NonNull StandaloneEmulator config) {
     EmulatorType type = EmulatorType.VisualPinball;
     GameEmulator e = new GameEmulator();
     e.setType(type);
-    e.setId(config.id());
+    e.setId(config.getId());
     e.setGameExt(type.getExtension());
-    e.setEnabled(config.enabled());
-    e.setDescription(config.description() == null && config.id() == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID ? "default" : config.description());
+    e.setEnabled(config.isEnabled());
+    e.setDescription(config.getDescription() == null && config.getId() == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID ? "default" : config.getDescription());
 
-    String name = config.name();
-    if (config.installationDir() != null) {
-      File installDir = new File(config.installationDir());
+    String name = config.getName();
+    if (config.getInstallationDir() != null) {
+      File installDir = new File(config.getInstallationDir());
       if (name == null) {
         name = installDir.getName();
       }
-      File tablesDir = config.tablesDir() != null ? new File(config.tablesDir()) : getDefaultTablesFolder(installDir);
+      File tablesDir = config.getTablesDir() != null ? new File(config.getTablesDir()) : getDefaultTablesFolder(installDir);
       e.setInstallationDirectory(installDir.getAbsolutePath());
       e.setGamesDirectory(tablesDir.getAbsolutePath());
 
-      File vpxExe = resolveExe(installDir, config.executable(), OSUtil.isWindows());
+      File vpxExe = resolveExe(installDir, config.getExecutable(), OSUtil.isWindows());
       // a configured launcher, e.g. a wrapper script, may live outside the installation folder,
       // which must still point at VPX itself
       e.setExeName(installDir.equals(vpxExe.getParentFile()) ? vpxExe.getName() : vpxExe.getAbsolutePath());
@@ -203,8 +213,8 @@ public class StandaloneConnector extends BaseConnector {
       }
     }
     else {
-      LOG.error("Emulator {} has no VPX installation folder.", config.id());
-      e.setGamesDirectory(config.tablesDir());
+      LOG.error("Emulator {} has no VPX installation folder.", config.getId());
+      e.setGamesDirectory(config.getTablesDir());
     }
     if (StringUtils.isEmpty(name)) {
       name = VPX_EMUNAME;
@@ -377,7 +387,7 @@ public class StandaloneConnector extends BaseConnector {
 
   @Override
   public synchronized boolean deleteEmulator(int emulatorId) {
-    if (!createStore().delete(emulatorId)) {
+    if (!emulatorStore.delete(emulatorId)) {
       LOG.warn("Emulator {} can't be deleted: it is the default emulator or does not exist.", emulatorId);
       return false;
     }
@@ -387,7 +397,7 @@ public class StandaloneConnector extends BaseConnector {
   }
 
   /**
-   * Writes the emulator into the system properties. Only values that differ from the defaults of the installation folder
+   * Writes the emulator into the database. Only values that differ from the defaults of the installation folder
    * are stored for the tables folder and the executable, so that e.g. an updated VPX build is still detected.
    */
   @Override
@@ -395,9 +405,8 @@ public class StandaloneConnector extends BaseConnector {
     if (emulator.getType() != EmulatorType.VisualPinball) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only VPX emulators are supported in Standalone mode.");
     }
-    StandaloneEmulatorStore store = createStore();
     boolean isNew = emulator.getId() <= 0;
-    int id = isNew ? store.nextId() : emulator.getId();
+    int id = isNew ? emulatorStore.nextId() : emulator.getId();
     GameEmulator existing = getEmulator(id);
     if (!isNew && existing == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No emulator found for id " + id);
@@ -421,14 +430,17 @@ public class StandaloneConnector extends BaseConnector {
       executable = getCustomExecutable(installFolder, StringUtils.trimToNull(emulator.getExeName()));
     }
 
-    store.save(new StandaloneEmulatorConfig(id, emulator.getName(), emulator.getDescription(), installationDir, tablesDir, executable, emulator.isEnabled()));
-    if (id == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID) {
-      systemService.setStandaloneInstallationFolder(new File(installationDir));
-    }
+    StandaloneEmulator config = new StandaloneEmulator(id);
+    config.setName(StringUtils.trimToNull(emulator.getName()));
+    config.setDescription(StringUtils.trimToNull(emulator.getDescription()));
+    config.setInstallationDir(installationDir);
+    config.setTablesDir(tablesDir);
+    config.setExecutable(executable);
+    config.setEnabled(emulator.isEnabled());
+    config = emulatorStore.save(config);
+    applyInstallationFolder(config);
 
-    // read again, so that the emulator is the one after the next restart
-    GameEmulator saved = createStore().getEmulators().stream().filter(c -> c.id() == id).findFirst().map(this::createEmulator)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "The system properties could not be written."));
+    GameEmulator saved = createEmulator(config);
     updateCachedEmulator(saved);
     LOG.info("Saved emulator {}", saved);
     return saved;

@@ -15,6 +15,7 @@ import de.mephisto.vpin.ui.cards.panels.TemplateEditorController;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.tables.GameRepresentationModel;
+import de.mephisto.vpin.ui.tables.MediaSupport;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.panels.BaseLoadingColumn;
 import de.mephisto.vpin.ui.tables.panels.BaseTableController;
@@ -141,6 +142,8 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
                 games.addAll(client.getGameService().getFPGamesCached());
               }
 
+              // without a supported emulator the combo is empty, so all tables have been loaded
+              games.removeIf(game -> !MediaSupport.isSupported(game));
               return games;
             }
         )
@@ -303,7 +306,7 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
 
     this.emulatorCombo.setDisable(true);
     this.emulatorCombo.valueProperty().removeListener(gameEmulatorChangeListener);
-    this.emulatorCombo.setItems(FXCollections.observableList(emulators));
+    this.emulatorCombo.setItems(FXCollections.observableList(MediaSupport.filterEmulators(emulators)));
     this.emulatorCombo.setDisable(false);
 
     if (selectedEmu != null) {
@@ -321,7 +324,9 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
     JFXFuture.supplyAsync(() -> client.getGameService().getGame(id))
         .thenAcceptLater(refreshedGame -> {
           if (refreshedGame != null) {
-            reloadItem(refreshedGame);
+            if (MediaSupport.isSupported(refreshedGame)) {
+              reloadItem(refreshedGame);
+            }
           }
           else {
             // detection of deletion for a table

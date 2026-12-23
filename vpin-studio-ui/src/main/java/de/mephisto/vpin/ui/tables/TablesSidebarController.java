@@ -761,7 +761,7 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
     UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
 
     int index = 0;
-    index = refreshSection(titledPaneMedia, uiSettings.isSectionAssets() && Features.MEDIA_ENABLED, index);
+    index = refreshSection(titledPaneMedia, uiSettings.isSectionAssets() && MediaSupport.isSupported(getTableOverviewController().getEmulatorSelection()), index);
     index = refreshSection(titledPaneTableData, uiSettings.isSectionTableData(), index);
     index = refreshSection(titledPaneDirectB2s, uiSettings.isSectionBackglass(), index);
     index = refreshSection(titledPaneDMD, uiSettings.isSectionDMD(), index);

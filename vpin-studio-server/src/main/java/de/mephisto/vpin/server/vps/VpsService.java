@@ -243,6 +243,13 @@ public class VpsService implements InitializingBean {
         .collect(Collectors.toSet());
   }
 
+  /**
+   * @return false as long as the VPS database has not been downloaded
+   */
+  public boolean isLoaded() {
+    return !vpsDatabase.getTables().isEmpty();
+  }
+
   public VpsTable getTableById(@Nullable String extTableId) {
     if (extTableId == null) {
       return null;

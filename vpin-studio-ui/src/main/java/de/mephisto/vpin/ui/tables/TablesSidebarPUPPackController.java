@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.ScreenMode;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
+import de.mephisto.vpin.restclient.puppacks.PupPackLocation;
 import de.mephisto.vpin.restclient.puppacks.PupPackRepresentation;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -19,8 +20,13 @@ import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
@@ -92,6 +98,9 @@ public class TablesSidebarPUPPackController implements Initializable {
   private CheckBox enabledCheckbox;
 
   @FXML
+  private Label enabledHelp;
+
+  @FXML
   private FontIcon screenBackglass;
 
   @FXML
@@ -138,6 +147,12 @@ public class TablesSidebarPUPPackController implements Initializable {
 
   @FXML
   private VBox screensPanel;
+
+  @FXML
+  private VBox locationsPanel;
+
+  @FXML
+  private VBox locationsBox;
 
   private TablesSidebarController tablesSidebarController;
   private PupPackRepresentation pupPack;
@@ -290,9 +305,60 @@ public class TablesSidebarPUPPackController implements Initializable {
     icon.getStyleClass().add(used ? "c-icon-ok" : "c-icon-disabled");
   }
 
+  /**
+   * Shows where the PUP pack is installed, which of the folders is shown here and which one is played.
+   */
+  private void refreshLocations() {
+    locationsBox.getChildren().clear();
+    List<PupPackLocation> locations = pupPack != null && pupPack.getLocations() != null ? pupPack.getLocations() : List.of();
+    locationsPanel.setVisible(!locations.isEmpty());
+    if (locations.isEmpty()) {
+      return;
+    }
+
+    for (PupPackLocation location : locations) {
+      Label title = new Label(Messages.get(switch (location.getType()) {
+        case TABLE -> "tables.tables_sidebar_pup_pack.folder_table";
+        case PINUP -> "tables.tables_sidebar_pup_pack.folder_pinup";
+        case PUP_FOLDER -> "tables.tables_sidebar_pup_pack.folder_pup_folder";
+      }));
+      title.getStyleClass().add("sm-text-bold");
+      title.setMaxWidth(Double.MAX_VALUE);
+      HBox.setHgrow(title, Priority.ALWAYS);
+
+      HBox header = new HBox(6, title);
+      header.setAlignment(Pos.CENTER_LEFT);
+      if (location.isShown()) {
+        header.getChildren().add(createPill("tables.tables_sidebar_pup_pack.shown", "sm-pill-info"));
+      }
+      header.getChildren().add(location.isUsed()
+          ? createPill("tables.tables_sidebar_pup_pack.used", "sm-pill-ok")
+          : createPill("tables.tables_sidebar_pup_pack.not_used", "sm-pill-unknown"));
+
+      Label path = new Label(location.getPath());
+      path.getStyleClass().addAll("sm-hint", "sm-mono");
+      path.setWrapText(true);
+
+      VBox row = new VBox(4, header, path);
+      row.setPadding(new Insets(6, 10, 6, 10));
+      locationsBox.getChildren().add(row);
+    }
+  }
+
+  private static Label createPill(String key, String styleClass) {
+    Label pill = new Label(Messages.get(key));
+    pill.getStyleClass().addAll("sm-pill", styleClass);
+    pill.setMinWidth(Region.USE_PREF_SIZE);
+    return pill;
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     dataScrollPane.managedProperty().bindBidirectional(dataScrollPane.visibleProperty());
+    locationsPanel.managedProperty().bindBidirectional(locationsPanel.visibleProperty());
+    enabledCheckbox.managedProperty().bind(enabledCheckbox.visibleProperty());
+    enabledHelp.visibleProperty().bind(enabledCheckbox.visibleProperty());
+    enabledHelp.managedProperty().bind(enabledCheckbox.visibleProperty());
     screensPanel.managedProperty().bindBidirectional(screensPanel.visibleProperty());
     dataBox.managedProperty().bindBidirectional(dataBox.visibleProperty());
     emptyDataBox.managedProperty().bindBidirectional(emptyDataBox.visibleProperty());
@@ -374,7 +440,7 @@ public class TablesSidebarPUPPackController implements Initializable {
       scriptOnlyCheckbox.setSelected(pupPackAvailable && pupPack.isScriptOnly());
       screensPanel.setVisible(pupPackAvailable && !pupPack.isScriptOnly());
       enabledCheckbox.setSelected(false);
-      enabledCheckbox.setDisable(!pupPackAvailable || Features.IS_STANDALONE || StringUtils.isEmpty(game.getRom()));
+      enabledCheckbox.setDisable(!pupPackAvailable || StringUtils.isEmpty(game.getRom()));
 
       dataBox.setVisible(pupPackAvailable);
       dataScrollPane.setVisible(pupPackAvailable);
@@ -386,7 +452,10 @@ public class TablesSidebarPUPPackController implements Initializable {
 
       if (pupPackAvailable) {
         nameLabel.setText(pupPack.getName());
+        refreshLocations();
         enabledCheckbox.setSelected(pupPack.isEnabled());
+        //the PUP plugin of VPX cannot disable a pack, only PinUP Player
+        enabledCheckbox.setVisible(pupPack.isDisableSupported());
 
         List<String> options = pupPack.getOptions();
         optionsCombo.setItems(FXCollections.observableList(options));

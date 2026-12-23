@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -66,6 +67,9 @@ public class VPXResource {
   private VpxSettingsCheckService vpxSettingsCheckService;
 
   @Autowired
+  private VpxPluginsService vpxPluginsService;
+
+  @Autowired
   private EmulatorService emulatorService;
 
   @GetMapping("/script/{id}")
@@ -92,6 +96,24 @@ public class VPXResource {
       throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
     }
     return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
+  }
+
+  /**
+   * The plugins configured in the VPinballX.ini of a VPX emulator (VPX 10.9).
+   */
+  @GetMapping("/plugins/{emulatorId}")
+  public VpxPlugins plugins(@PathVariable("emulatorId") int emulatorId) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+    }
+    try {
+      return vpxPluginsService.getPlugins(emulator);
+    }
+    catch (IOException e) {
+      LOG.error("Failed to read the plugins of \"{}\": {}", emulator.getName(), e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to read the VPinballX.ini: " + e.getMessage(), e);
+    }
   }
 
   /**

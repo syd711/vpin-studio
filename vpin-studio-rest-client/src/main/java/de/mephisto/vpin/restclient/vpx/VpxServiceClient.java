@@ -76,6 +76,13 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * The plugins configured in the VPinballX.ini of a VPX emulator (VPX 10.9).
+   */
+  public VpxPlugins getPlugins(int emulatorId) {
+    return getRestClient().get(API + "vpx/plugins/" + emulatorId, VpxPlugins.class);
+  }
+
+  /**
    * Writes the recommended renderer priorities of the display windows whose priorities tie into the VPinballX.ini
    * (VPX 10.9, the ini is backed up before the first change of the Studio).
    *

@@ -137,7 +137,7 @@
          </children>
       </VBox>
 
-      <!-- log, a tab may add a second view (see ComponentUpdateController#addSecondaryView) -->
+      <!-- log, becomes the first tab if a component adds more views (see ComponentUpdateController#addView) -->
       <VBox fx:id="rightPanel" styleClass="sm-panel" HBox.hgrow="ALWAYS">
          <children>
             <HBox fx:id="rightHeader" alignment="CENTER_LEFT" spacing="10.0" styleClass="sm-divider">

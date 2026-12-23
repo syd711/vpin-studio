@@ -367,6 +367,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `sm-panel`s, with the same layout.
 - **Panel header**: HBox with `sm-divider` (bottom border), padding `10 12 10 14`: `sm-title` + `sm-small` meta +
   spacer + filters / search (`sm-text-field`) / icon buttons.
+- **Panel tabs** (`ComponentUpdateController#addView`, Visual Pinball tab): a panel with several views has a `primary-tabs`
+  TabPane instead of the panel header; each tab starts with its own `sm-divider` toolbar row, without `sm-title`.
 - **Panel footer** (`sm-footer`): pinned below a `sm-transparent-scroll` ScrollPane, holds the buttons
   (`sm-button` + one `sm-accent-button`, equal width via `HBox.hgrow`) and an info-icon hint row.
 - **Selectable list** (Screens / Emulators lists): rows built in code with `sm-list-row`, selection via

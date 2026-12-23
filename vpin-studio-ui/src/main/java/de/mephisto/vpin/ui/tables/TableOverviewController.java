@@ -472,6 +472,10 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
   @FXML
   public void onAssetView() {
+    // the view can always be left
+    if (!assetManagerMode && !MediaSupport.isSupported(emulatorCombo.getValue())) {
+      return;
+    }
     tablesController.setSidebarVisible(true);
 
     tablesController.getTablesSideBarController().getTitledPaneMedia().setExpanded(false);
@@ -526,7 +530,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   @FXML
   public void onMediaEdit() {
     GameRepresentation selectedItems = getSelection();
-    if (selectedItems != null) {
+    if (selectedItems != null && MediaSupport.isSupported(selectedItems)) {
       TableDialogs.openTableAssetsDialog(this, selectedItems, VPinScreen.BackGlass);
     }
   }
@@ -1050,6 +1054,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       if (newSelection != null && uploadsButtonController != null) {
         uploadsButtonController.updateVisibility(newSelection);
       }
+      refreshMediaActions();
       this.emulatorCombo.valueProperty().addListener(gameEmulatorChangeListener);
     });
   }
@@ -2073,7 +2078,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     vpxzBtn.setDisable(c.getList().isEmpty());
     playButtonController.setDisable(disable);
     scanBtn.setDisable(c.getList().isEmpty());
-    assetManagerBtn.setDisable(disable);
+    assetManagerBtn.setDisable(disable || !MediaSupport.isSupported(c.getList().getFirst().getGame()));
     tableEditBtn.setDisable(disable);
     setValidationVisible(c.getList().size() != 1);
 
@@ -2416,6 +2421,23 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       else {
         toolbar.getItems().add(btn);
       }
+    }
+  }
+
+  /**
+   * Hides the media actions if the selected emulator does not support them, see {@link MediaSupport}.
+   */
+  private void refreshMediaActions() {
+    boolean supported = MediaSupport.isSupported(emulatorCombo.getValue());
+    boolean changed = assetManagerBtn.isVisible() != supported;
+    assetManagerBtn.setVisible(supported);
+    assetManagerViewBtn.setVisible(supported);
+
+    if (!supported && assetManagerMode) {
+      onAssetView();
+    }
+    if (changed && !assetManagerMode) {
+      tablesController.getTablesSideBarController().refreshSidebarSections();
     }
   }
 

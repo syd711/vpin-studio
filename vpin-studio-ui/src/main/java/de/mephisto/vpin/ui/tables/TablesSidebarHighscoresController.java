@@ -437,7 +437,7 @@ public class TablesSidebarHighscoresController implements Initializable {
         ScoreSummaryRepresentation summary = Studio.client.getGameService().getGameScores(game.getId());
 
         if (!summary.getScores().isEmpty()) {
-          cardBtn.setDisable(false);
+          cardBtn.setDisable(!MediaSupport.isSupported(game));
           resetBtn.setDisable(!gameEmulator.isVpxEmulator());
 
           scoreGraphWrapper.setVisible(true);

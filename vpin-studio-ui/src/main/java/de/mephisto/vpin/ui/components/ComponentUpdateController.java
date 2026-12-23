@@ -157,9 +157,12 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   @FXML
   private VBox rightPanel;
 
-  /** the view switch, only set if a tab added a second view */
+  /** the views of the right panel, only set if a tab added a view to the log */
   @Nullable
-  private ToggleButton logViewPill;
+  private TabPane viewTabs;
+
+  @Nullable
+  private Tab logTab;
 
   @FXML
   private Label logMetaLabel;
@@ -614,63 +617,68 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     showLog(null, LogType.COMPARISON, null);
   }
 
-  //------------------------------------------- second view --------------------------------------------------------
+  //------------------------------------------- views --------------------------------------------------------------
 
   /**
-   * Adds a second view to the right panel: the panel header gets a "Log" | title switch, the view and its header
-   * tools replace the log while it is selected. The log is shown again when an action writes a new log.
+   * Adds another view to the right panel, which becomes a tab pane then: the log is the first tab. The log is selected
+   * again when an action writes a new log.
    *
-   * @param tools header nodes of the view (right-aligned), shown only with the view
-   * @return the switch of the view, selected while the view is shown
+   * @param tools nodes of the toolbar above the view (right-aligned)
    */
-  public ToggleButton addSecondaryView(String title, Node view, Node... tools) {
-    ToggleGroup group = new ToggleGroup();
-    logViewPill = createViewPill(group, Messages.get("components.component_update_panel.log"));
-    ToggleButton viewPill = createViewPill(group, title);
-    logViewPill.setSelected(true);
-    // one view is always selected
-    group.selectedToggleProperty().addListener((obs, o, n) -> {
-      if (n == null && o != null) {
-        o.setSelected(true);
-      }
-    });
-
-    HBox viewSwitch = new HBox(6, logViewPill, viewPill);
-    viewSwitch.setAlignment(Pos.CENTER_LEFT);
-    viewSwitch.setMinWidth(Region.USE_PREF_SIZE);
-    int titleIndex = rightHeader.getChildren().indexOf(logTitle);
-    rightHeader.getChildren().set(titleIndex, viewSwitch);
-
+  public Tab addView(String title, Node view, Node... tools) {
+    if (viewTabs == null) {
+      initViewTabs();
+    }
     Region spacer = new Region();
     HBox.setHgrow(spacer, Priority.ALWAYS);
-    HBox viewTools = new HBox(10);
-    viewTools.setAlignment(Pos.CENTER_LEFT);
-    viewTools.getChildren().add(spacer);
-    viewTools.getChildren().addAll(tools);
-    HBox.setHgrow(viewTools, Priority.ALWAYS);
-    rightHeader.getChildren().add(viewTools);
+    HBox toolbar = new HBox(10, spacer);
+    toolbar.getChildren().addAll(tools);
+    toolbar.setAlignment(Pos.CENTER_LEFT);
+    toolbar.getStyleClass().add("sm-divider");
+    toolbar.setPadding(rightHeader.getPadding());
 
-    VBox.setVgrow(view, Priority.ALWAYS);
-    rightPanel.getChildren().add(view);
-
-    for (Node node : List.of(viewTools, view)) {
-      node.managedProperty().bind(node.visibleProperty());
-      node.visibleProperty().bind(viewPill.selectedProperty());
-    }
-    for (Node node : List.of(logTools, logBody)) {
-      node.managedProperty().bind(node.visibleProperty());
-      node.visibleProperty().bind(logViewPill.selectedProperty());
-    }
-    return viewPill;
+    Tab tab = createViewTab(title, toolbar, view);
+    viewTabs.getTabs().add(tab);
+    return tab;
   }
 
-  private static ToggleButton createViewPill(ToggleGroup group, String text) {
-    ToggleButton pill = new ToggleButton(text);
-    pill.getStyleClass().add("sm-filter-pill");
-    pill.setMnemonicParsing(false);
-    pill.setMinWidth(Region.USE_PREF_SIZE);
-    pill.setToggleGroup(group);
-    return pill;
+  /**
+   * Shows or hides the tab of a view, a tab shown again is the last one.
+   */
+  public void setViewVisible(Tab tab, boolean visible) {
+    if (viewTabs != null && visible != viewTabs.getTabs().contains(tab)) {
+      if (visible) {
+        viewTabs.getTabs().add(tab);
+      }
+      else {
+        viewTabs.getTabs().remove(tab);
+      }
+    }
+  }
+
+  public void selectView(Tab tab) {
+    if (viewTabs != null && viewTabs.getTabs().contains(tab)) {
+      viewTabs.getSelectionModel().select(tab);
+    }
+  }
+
+  /**
+   * Moves the log with its toolbar into the first tab, the tab replaces its title.
+   */
+  private void initViewTabs() {
+    rightPanel.getChildren().clear();
+    rightHeader.getChildren().remove(logTitle);
+    logTab = createViewTab(Messages.get("components.component_update_panel.log"), rightHeader, logBody);
+    viewTabs = new TabPane(logTab);
+    viewTabs.getStyleClass().add("primary-tabs");
+    viewTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+    VBox.setVgrow(viewTabs, Priority.ALWAYS);
+    rightPanel.getChildren().add(viewTabs);
+  }
+
+  private static Tab createViewTab(String title, Node toolbar, Node view) {
+    VBox.setVgrow(view, Priority.ALWAYS);
+    return new Tab(title, new VBox(toolbar, view));
   }
 
   //------------------------------------------- log ------------------------------------------------------------------
@@ -695,8 +703,8 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     copyBtn.setDisable(log == null);
     clearBtn.setDisable(log == null);
 
-    if (log != null && logViewPill != null) {
-      logViewPill.setSelected(true);
+    if (log != null && logTab != null) {
+      selectView(logTab);
     }
 
     if (log == null) {

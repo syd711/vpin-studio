@@ -4,16 +4,19 @@
 
 Standalone mode has its own emulator management now and supports several VPX installations side by side.
 
-- **Emulator Management**: Emulators are added, edited and deleted in the "Emulators" view and are stored in the
-  `system.properties` in the `resources` folder (Linux: `system-linux.properties`). The installer still sets up the first
-  installation, which can be changed but not deleted.
+- **Emulator Management**: Emulators are added, edited and deleted in the "Emulators" view and are stored in the database
+  of the server. The first one is created from the installation folder selected in the installer (Linux:
+  `system-linux.properties`), it can be changed but not deleted.
 - **Table Overview**: Has the emulator selection and the emulator column now.
+- **Media Actions**: The asset manager, the asset manager view and the media pack upload are only shown for VPX 10.9
+  emulators. The media recorder and the designer (highscore cards, wheels) only list the tables of these emulators.
 - **Backglass Server Settings**: Changed settings are written into the `VPinballX.ini` of all installations, and tables use
   the ones of their own installation.
 - **PUP Packs**: PUP packs can be uploaded, viewed and deleted. They are installed into the `pupvideos` folder in the
   `PUPFolder` of the `VPinballX.ini` or, if it is not set, next to the table.
-- **VPS Links**: Tables are linked with the VPS table of their `.info` file, also tables that have been scanned before. The
-  table version is found by the auto-match. The first table list after the update may take longer.
+- **VPS Links**: Tables are linked with the VPS table of their `.info` file, the table version is found by the auto-match.
+  Tables without a VPS id are auto-matched once, so that they can be used for competitions. This includes tables that have
+  been scanned before, so the first table list after the update may take longer. Existing and reset links are kept.
 - **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like
   with PinUP Popper.
 
@@ -31,6 +34,15 @@ Standalone mode has its own emulator management now and supports several VPX ins
   an installed 10.8, the "Visual Pinball" tab of the "Updates" view has a second install button. It installs the release
   into its own folder, e.g. `VisualPinball109`, and creates the emulator for it.
 - **Overwrite Warning**: Replacing an installation with another minor version shows a warning first.
+
+### VPX 10.9 Plugins
+
+- **Plugins View**: For VPX 10.9 emulators, the "Visual Pinball" tab of the "Updates" view has a new "Plugins" tab. It lists
+  all plugins of the `VPinballX.ini` with their settings and shows if they are enabled, disabled or not installed.
+- **Tabs**: The log and "Settings & folders" are shown as tabs too, instead of the previous switch.
+- **PUP Pack Folders**: The "PUP Pack" section of the tables sidebar lists the folders a PUP pack is installed in (next to
+  the table, PinUP Player / Popper) and marks the one that is shown and the one that is used when the table runs.
+  The "Enabled" checkbox is hidden if VPX plays the PUP pack with its own plugin, only PinUP Player can disable packs.
 
 ### Emulator Validation
 

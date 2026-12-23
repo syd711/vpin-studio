@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.playlists.PlaylistRepresentation;
 import de.mephisto.vpin.ui.tables.GameRepresentationModel;
+import de.mephisto.vpin.ui.tables.MediaSupport;
 import de.mephisto.vpin.ui.tables.panels.BaseFilterController;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -57,7 +58,7 @@ public class HighscoreCardsFilterController extends BaseFilterController<GameRep
 
     predicateFactory = new HighscoreCardsPredicateFactory();
 
-    List<GameEmulatorRepresentation> emulators = client.getEmulatorService().getBackglassGameEmulators();
+    List<GameEmulatorRepresentation> emulators = MediaSupport.filterEmulators(client.getEmulatorService().getBackglassGameEmulators());
     for (GameEmulatorRepresentation gameEmulator: emulators) {
       CheckBox checkBox = new CheckBox(gameEmulator.getName());
       checkBox.setStyle("-fx-font-size: 1em;-fx-padding: 0 6 0 6;");

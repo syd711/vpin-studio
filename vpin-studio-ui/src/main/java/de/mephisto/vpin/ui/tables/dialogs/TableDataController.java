@@ -24,6 +24,7 @@ import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.GameRepresentationModel;
+import de.mephisto.vpin.ui.tables.MediaSupport;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.ui.tables.TablesSidebarPlaylistsController;
@@ -1121,7 +1122,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
     this.tableOverviewController = overviewController;
     nextButton.setVisible(overviewController != null);
     prevButton.setVisible(overviewController != null);
-    openAssetMgrBtn.setVisible(overviewController != null);
+    openAssetMgrBtn.setVisible(overviewController != null && MediaSupport.isSupported(game));
 
     loadTabs();
     initBindings();

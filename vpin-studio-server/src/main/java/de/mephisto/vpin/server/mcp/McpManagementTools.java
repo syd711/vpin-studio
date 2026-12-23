@@ -138,7 +138,8 @@ public class McpManagementTools implements McpToolProvider {
 
     tools.add(McpTool.write(McpToolGroup.TABLES, "set_component_enabled", "Enable or disable a table component",
         "Enables or disables the PUP pack, ALT sound or ALT color of a table, or disables its backglass. The files are "
-            + "kept. To enable a disabled backglass use set_active_backglass.",
+            + "kept. To enable a disabled backglass use set_active_backglass. PUP packs played by the PUP plugin of VPX "
+            + "(default of VPX 10.9) cannot be disabled.",
         schema(Map.of(
             "id", prop("integer", "The table id, see search_tables."),
             "component", enumProp("The component.", List.of("PUP_PACK", "ALT_SOUND", "ALT_COLOR", "BACKGLASS")),
@@ -370,6 +371,11 @@ public class McpManagementTools implements McpToolProvider {
       case "PUP_PACK" -> {
         if (StringUtils.isEmpty(game.getPupPackName())) {
           throw new McpToolException("\"" + game.getGameDisplayName() + "\" has no PUP pack.");
+        }
+        // enabling is always possible, it removes the flag of a pack that has been disabled before
+        if (!enabled && !pupPacksService.isDisableSupported(game)) {
+          throw new McpToolException("The PUP pack of \"" + game.getGameDisplayName() + "\" cannot be disabled: only PinUP Player "
+              + "with PinUP Popper supports it, not the PUP plugin of VPX or the Standalone mode.");
         }
         pupPacksService.setPupPackEnabled(game, enabled);
       }

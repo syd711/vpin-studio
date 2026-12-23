@@ -56,6 +56,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -408,13 +409,22 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     return new GameRepresentationModel(game);
   }
 
+  /**
+   * "All VPX Tables" and the server side filter include the tables of all emulators, in Standalone mode only the ones
+   * that support media are recorded.
+   */
+  @Override
+  protected Predicate<GameRepresentationModel> narrowPredicate(Predicate<GameRepresentationModel> panelPredicate) {
+    return panelPredicate.and(model -> MediaSupport.isSupported(model.getGame()));
+  }
+
   private void refreshEmulators() {
     UISettings uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
     this.emulatorCombo.valueProperty().removeListener(gameEmulatorChangeListener);
     GameEmulatorRepresentation selectedEmu = this.emulatorCombo.getSelectionModel().getSelectedItem();
 
     this.emulatorCombo.setDisable(true);
-    List<GameEmulatorRepresentation> filtered = client.getEmulatorService().getFilteredEmulatorsWithAllVpx(uiSettings);
+    List<GameEmulatorRepresentation> filtered = MediaSupport.filterEmulators(client.getEmulatorService().getFilteredEmulatorsWithAllVpx(uiSettings));
 
     this.emulatorCombo.setItems(FXCollections.observableList(filtered));
     this.emulatorCombo.setDisable(false);
@@ -880,7 +890,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       else {
         // new table, add it to the list only if the emulator is matching
         GameEmulatorRepresentation value = this.emulatorCombo.getValue();
-        if (value != null && (value.getId() == refreshedGame.getEmulatorId() || (value.getId() == ALL_VPX_ID && client.getEmulatorService().isVpxGame(refreshedGame)))) {
+        if (value != null && MediaSupport.isSupported(refreshedGame) && (value.getId() == refreshedGame.getEmulatorId() || (value.getId() == ALL_VPX_ID && client.getEmulatorService().isVpxGame(refreshedGame)))) {
           models.addFirst( new GameRepresentationModel(refreshedGame));
         }
       }

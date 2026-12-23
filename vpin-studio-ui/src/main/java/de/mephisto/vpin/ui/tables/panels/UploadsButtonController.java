@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.tables.MediaSupport;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.TablesController;
 import de.mephisto.vpin.ui.util.Dialogs;
@@ -324,15 +325,29 @@ public class UploadsButtonController implements Initializable {
     nvUploadMenuItem.setVisible(vpxEmulator);
     resItem.setVisible(vpxEmulator);
     vbsItem.setVisible(vpxEmulator);
-    //Nixie and ScoreView plugin layouts
-    nixItem.setVisible(emulator.isVpx109Emulator());
-    scvItem.setVisible(emulator.isVpx109Emulator());
-    mediaUploadItem.setVisible(vpxOrFpEmulator);
     musicUploadItem.setVisible(vpxEmulator);
     cfgUploadItem.setVisible(vpxEmulator);
     romsUploadItem.setVisible(vpxEmulator || mameEmulator);
     pupPackUploadItem.setVisible(vpxOrFpEmulator);
     bamCfgUploadItem.setVisible(fpEmulator);
+    refreshVersionItems();
+  }
+
+  /**
+   * The items that depend on the VPX version: with "All VPX Tables" the emulator of the selected table decides.
+   */
+  private void refreshVersionItems() {
+    if (emulator == null) {
+      return;
+    }
+    GameRepresentation game = client.getEmulatorService().isAllVpx(emulator) ? getSelection() : null;
+    GameEmulatorRepresentation gameEmu = game != null ? client.getEmulatorService().getGameEmulator(game.getEmulatorId()) : null;
+    GameEmulatorRepresentation versionEmulator = gameEmu != null ? gameEmu : emulator;
+
+    //Nixie and ScoreView plugin layouts
+    nixItem.setVisible(versionEmulator.isVpx109Emulator());
+    scvItem.setVisible(versionEmulator.isVpx109Emulator());
+    mediaUploadItem.setVisible((emulator.isVpxEmulator() || emulator.isFpEmulator()) && MediaSupport.isSupported(versionEmulator));
   }
 
   public void setTablesController(TablesController tablesController) {
@@ -355,6 +370,7 @@ public class UploadsButtonController implements Initializable {
     backglassUploadItem.setDisable(disable);
     iniUploadMenuItem.setDisable(disable);
     musicUploadItem.setDisable(disable);
+    refreshVersionItems();
   }
 
   public void setCompact(boolean b) {

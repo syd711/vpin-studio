@@ -157,10 +157,12 @@ to force it, for instance when the server starts before the session and `DISPLAY
   `visualPinball.installationDir`, `visualPinball.executable`, `visualPinball.configFile` or
   `visualPinball.tablesFolder` is set but does not resolve to an existing path, the server logs every
   problem it found and stops instead of starting with an incomplete configuration.
-- **More VPX installations** are added in the "Emulators" view of the client. The server stores them in the same file as
-  `visualPinball.<id>.installationDir`, `.tablesFolder`, `.executable`, `.name`, `.description` and `.enabled`, with ids
-  starting at 2. `visualPinball.configFile` applies to all of them. Comments in the file are lost when the server
-  writes it. An additional installation whose folder is missing does not stop the server.
+- **More VPX installations** are added in the "Emulators" view of the client. The server stores all
+  emulators in its database (`resources/vpin-studio.db`). `visualPinball.installationDir`, `visualPinball.tablesFolder`
+  and `visualPinball.executable` are only used to create the first emulator on the first start, later changes are made in
+  the "Emulators" view. The paths in the file must still exist, otherwise the server does not start.
+  `visualPinball.configFile` applies to all emulators. An additional installation whose folder is missing does not stop
+  the server.
 - **VPX rewrites `VPinballX.ini` when it exits.** Settings changed in the client while a table is
   running are lost. Change them while VPX is stopped.
 - The server launches tables with `-Play <table>` (or `-PovEdit`). The standalone builds reject the

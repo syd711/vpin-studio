@@ -9,6 +9,7 @@ import de.mephisto.vpin.ui.Studio;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
+import javafx.scene.control.Separator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +27,9 @@ public class TabMameController extends AbstractComponentTab implements Initializ
 
   @FXML
   private Button mameBtn;
+
+  @FXML
+  private Separator mameSeparator;
 
   @FXML
   private void onPrefsMame() {
@@ -60,6 +64,8 @@ public class TabMameController extends AbstractComponentTab implements Initializ
 
     mameBtn.managedProperty().bind(mameBtn.visibleProperty());
     mameBtn.setVisible(!Features.IS_STANDALONE);
+    mameSeparator.managedProperty().bind(mameSeparator.visibleProperty());
+    mameSeparator.visibleProperty().bind(mameBtn.visibleProperty());
   }
 
   @Override

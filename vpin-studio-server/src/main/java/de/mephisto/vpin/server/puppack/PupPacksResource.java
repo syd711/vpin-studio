@@ -194,6 +194,8 @@ public class PupPacksResource {
     if (game != null) {
       representation.setEnabled(!pupPacksService.isPupPackDisabled(game));
       representation.setValidationStates(validationService.validatePupPack(game));
+      representation.setDisableSupported(pupPacksService.isDisableSupported(game));
+      representation.setLocations(pupPacksService.getPupPackLocations(game, pupPack));
     }
     return representation;
   }

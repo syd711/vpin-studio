@@ -89,6 +89,24 @@ public class GameDetailsRepositoryService {
   @Transactional
   public GameDetails linkVpsTableIfUnlinked(int pupId, @NonNull String extTableId, @Nullable String extTableVersionId, @Nullable String tableVersion) {
     gameDetailsRepository.linkVpsTableIfUnlinked(pupId, extTableId, extTableVersionId, tableVersion);
+    return reload(pupId);
+  }
+
+  /**
+   * Stores the result of the automatic VPS match, also that there is none (all values are null), like
+   * {@link #linkVpsTableIfUnlinked}. Nothing is changed if the user has linked or reset the game in the meantime.
+   *
+   * @return the reloaded game details with the current link, null if there are none
+   */
+  @Nullable
+  @Transactional
+  public GameDetails saveVpsAutoMatch(int pupId, @Nullable String extTableId, @Nullable String extTableVersionId, @Nullable String tableVersion) {
+    gameDetailsRepository.saveVpsAutoMatch(pupId, extTableId, extTableVersionId, tableVersion);
+    return reload(pupId);
+  }
+
+  @Nullable
+  private GameDetails reload(int pupId) {
     GameDetails gameDetails = gameDetailsRepository.findByPupId(pupId);
     if (gameDetails != null) {
       entityManager.refresh(gameDetails);

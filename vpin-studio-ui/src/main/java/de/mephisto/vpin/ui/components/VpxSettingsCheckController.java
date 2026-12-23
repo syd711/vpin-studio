@@ -577,11 +577,15 @@ public class VpxSettingsCheckController implements Initializable {
   }
 
   private static GridPane factGrid() {
+    return factGrid(130);
+  }
+
+  static GridPane factGrid(int keyWidth) {
     GridPane grid = new GridPane();
     grid.getStyleClass().add("sm-fact-grid");
     ColumnConstraints key = new ColumnConstraints();
-    key.setMinWidth(130);
-    key.setPrefWidth(130);
+    key.setMinWidth(keyWidth);
+    key.setPrefWidth(keyWidth);
     ColumnConstraints value = new ColumnConstraints();
     value.setHgrow(Priority.ALWAYS);
     value.setMinWidth(0);
@@ -589,7 +593,7 @@ public class VpxSettingsCheckController implements Initializable {
     return grid;
   }
 
-  private static void addFact(GridPane grid, int row, String key, Node value) {
+  static void addFact(GridPane grid, int row, String key, Node value) {
     Label keyLabel = hint(key);
     keyLabel.setWrapText(false);
     GridPane.setValignment(keyLabel, javafx.geometry.VPos.TOP);
@@ -631,28 +635,28 @@ public class VpxSettingsCheckController implements Initializable {
     return pill;
   }
 
-  private static Label text(String text) {
+  static Label text(String text) {
     Label label = new Label(text);
     label.getStyleClass().add("sm-text");
     label.setWrapText(true);
     return label;
   }
 
-  private static Label hint(String text) {
+  static Label hint(String text) {
     Label label = new Label(text);
     label.getStyleClass().add("sm-hint");
     label.setWrapText(true);
     return label;
   }
 
-  private static Label small(String text) {
+  static Label small(String text) {
     Label label = new Label(text);
     label.getStyleClass().add("sm-small");
     label.setMinWidth(Region.USE_PREF_SIZE);
     return label;
   }
 
-  private static Label mono(String text) {
+  static Label mono(String text) {
     Label label = new Label(text);
     label.getStyleClass().addAll("sm-text", "sm-mono");
     label.setWrapText(true);

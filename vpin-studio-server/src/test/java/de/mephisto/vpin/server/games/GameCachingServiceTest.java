@@ -21,6 +21,7 @@ import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.roms.RomService;
+import de.mephisto.vpin.server.roms.ScanResult;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
@@ -37,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -341,6 +343,7 @@ public class GameCachingServiceTest {
     details.setExtTableId(storedLinks.get(1)[0]);
     details.setExtTableVersionId(storedLinks.get(1)[1]);
     details.setTableVersion(storedLinks.get(1)[2]);
+    details.setVpsAutoMatched(autoMatched);
     return details;
   }
 
@@ -448,5 +451,100 @@ public class GameCachingServiceTest {
     });
 
     assertLink(service.getGame(1), null, null, null);
+  }
+
+  //---------- automatic VPS match (Standalone) ---------------------
+
+  private volatile boolean autoMatched = false;
+
+  /**
+   * A table without VPS id in its information file.
+   */
+  private void setUpAutoMatch(String tableId, String versionId, String version) {
+    setUpStandalone(FrontendType.Standalone);
+    infoVpsId = null;
+    lenient().when(vpsService.isLoaded()).thenReturn(true);
+    lenient().when(vpsService.autoMatch(any(Game.class), eq(false))).thenAnswer(i -> {
+      VpsMatch match = match(i.getArgument(0), versionId, version);
+      match.setExtTableId(tableId);
+      return match;
+    });
+    lenient().when(gameDetailsRepositoryService.saveVpsAutoMatch(eq(1), any(), any(), any())).thenAnswer(i -> {
+      if (!autoMatched && storedLinks.get(1)[0] == null) {
+        storedLinks.put(1, new String[]{i.getArgument(1), i.getArgument(2), i.getArgument(3)});
+      }
+      autoMatched = true;
+      return storedDetails();
+    });
+  }
+
+  @Test
+  void autoMatch_linksATableWithoutInfoVpsIdOnce() {
+    setUpAutoMatch("abc123", "v1", "1.1");
+
+    assertLink(service.getKnownGames(EMU_ID).getFirst(), "abc123", "v1", "1.1");
+    service.invalidate(1);
+
+    verify(vpsService, times(1)).autoMatch(any(Game.class), anyBoolean());
+  }
+
+  @Test
+  void autoMatch_withoutResult_isNotRepeated() {
+    setUpAutoMatch(null, null, "1.1");
+
+    assertLink(service.getGame(1), null, null, null);
+    assertLink(service.invalidate(1), null, null, null);
+
+    verify(vpsService, times(1)).autoMatch(any(Game.class), anyBoolean());
+  }
+
+  @Test
+  void autoMatch_resetLinkIsKept() {
+    setUpAutoMatch("abc123", "v1", "1.1");
+    autoMatched = true;
+
+    assertLink(service.getGame(1), null, null, null);
+    verify(vpsService, never()).autoMatch(any(Game.class), anyBoolean());
+  }
+
+  @Test
+  void autoMatch_waitsForTheVpsDatabase() {
+    setUpAutoMatch("abc123", "v1", "1.1");
+    when(vpsService.isLoaded()).thenReturn(false);
+    assertLink(service.getGame(1), null, null, null);
+
+    when(vpsService.isLoaded()).thenReturn(true);
+    assertLink(service.invalidate(1), "abc123", "v1", "1.1");
+  }
+
+  @Test
+  void autoMatch_otherFrontendsAreNotMatched() {
+    setUpAutoMatch("abc123", "v1", "1.1");
+    when(frontendService.getFrontendType()).thenReturn(FrontendType.Popper);
+
+    assertLink(service.getGame(1), null, null, null);
+    verify(vpsService, never()).autoMatch(any(Game.class), anyBoolean());
+  }
+
+  /**
+   * Listed tables get their details and VPS link, uploads and copies have their own VPS match option.
+   */
+  @Test
+  void autoMatch_newTable_onlyIfItWasNotInstalledByTheStudio() {
+    setUpAutoMatch("abc123", "v1", "1.1");
+    when(romService.scanGameFile(any())).thenReturn(new ScanResult());
+    AtomicReference<GameDetails> saved = new AtomicReference<>();
+    when(gameDetailsRepositoryService.findByPupId(1)).thenAnswer(i -> saved.get());
+    doAnswer(i -> {
+      saved.set(i.getArgument(0));
+      return null;
+    }).when(gameDetailsRepositoryService).saveAndFlush(any());
+
+    service.scanGame(1, true);
+    assertEquals(1, saved.get().getPupId());
+    verify(vpsService, never()).autoMatch(any(Game.class), anyBoolean());
+
+    saved.set(null);
+    assertLink(service.invalidate(1), "abc123", "v1", "1.1");
   }
 }

@@ -31,7 +31,7 @@
                             <FontIcon styleClass="c-icon-white" iconLiteral="mdi2o-open-in-new" iconSize="18" />
                         </graphic>
                     </Button>
-               <Separator layoutX="128.0" layoutY="10.0" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
+               <Separator fx:id="mameSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
                <Button mnemonicParsing="false" onAction="#onPrefsMame" text="%components.mame.vpin_mame_preferences" styleClass="sm-button, c-text-white">
                   <graphic>
                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-cog" iconSize="18" />

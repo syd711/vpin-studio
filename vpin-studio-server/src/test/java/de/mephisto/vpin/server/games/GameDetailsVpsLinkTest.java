@@ -75,6 +75,36 @@ public class GameDetailsVpsLinkTest extends AbstractVPinServerTest {
   }
 
   @Test
+  void autoMatch_linksAnUnlinkedGame() {
+    GameDetails result = service.saveVpsAutoMatch(PUP_ID, "abc123", "v1", "1.1");
+
+    assertLink(result, "abc123", "v1", "1.1");
+    assertThat(result.isVpsAutoMatched()).isTrue();
+  }
+
+  @Test
+  void autoMatch_withoutResult_isStored() {
+    GameDetails result = service.saveVpsAutoMatch(PUP_ID, null, null, null);
+
+    assertLink(result, null, null, null);
+    assertThat(result.isVpsAutoMatched()).isTrue();
+  }
+
+  @Test
+  void autoMatch_keepsALinkAndAReset() {
+    GameDetails details = service.findByPupId(PUP_ID);
+    details.setExtTableId("def456");
+    service.saveAndFlush(details);
+    assertLink(service.saveVpsAutoMatch(PUP_ID, "abc123", "v1", "1.1"), "def456", null, null);
+
+    details = service.findByPupId(PUP_ID);
+    details.setExtTableId(null);
+    details.setVpsAutoMatched(true);
+    service.saveAndFlush(details);
+    assertLink(service.saveVpsAutoMatch(PUP_ID, "abc123", "v1", "1.1"), null, null, null);
+  }
+
+  @Test
   void webRequest_linksAnUnlinkedGame() {
     inWebRequest(() -> {
       GameDetails read = service.findByPupId(PUP_ID);

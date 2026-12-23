@@ -58,6 +58,31 @@ public class PupPackRepresentation {
     this.other2Transparency = other2Transparency;
   }
 
+  private List<PupPackLocation> locations = new ArrayList<>();
+  private boolean disableSupported = true;
+
+  /**
+   * @return false if the pack cannot be disabled: only PinUP Player supports it, not the PUP plugin of VPX
+   */
+  public boolean isDisableSupported() {
+    return disableSupported;
+  }
+
+  public void setDisableSupported(boolean disableSupported) {
+    this.disableSupported = disableSupported;
+  }
+
+  /**
+   * @return the existing folders with a PUP pack for the table, empty for the menu pack
+   */
+  public List<PupPackLocation> getLocations() {
+    return locations;
+  }
+
+  public void setLocations(List<PupPackLocation> locations) {
+    this.locations = locations;
+  }
+
   private String selectedOption;
 
   public boolean isScriptOnly() {

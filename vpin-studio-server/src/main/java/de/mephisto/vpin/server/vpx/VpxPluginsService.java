@@ -1,0 +1,127 @@
+package de.mephisto.vpin.server.vpx;
+
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
+import de.mephisto.vpin.restclient.vpx.VpxPlugins.Plugin;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.games.GameEmulator;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * The plugins of a VPX 10.9 emulator as configured in the {@code [Plugin.<id>]} sections of its VPinballX.ini, with the
+ * names and descriptions of the installed plugins ({@code plugins/<folder>/plugin.cfg}). Read-only.
+ */
+@Service
+public class VpxPluginsService {
+  private final static Logger LOG = LoggerFactory.getLogger(VpxPluginsService.class);
+
+  private static final String SECTION_PREFIX = "plugin.";
+
+  /** the plugins VPX 10.9 loads without an Enable value (vpinball Settings_properties.inl), all others are off */
+  private static final Set<String> ENABLED_BY_DEFAULT = Set.of("altsound", "b2s", "flexdmd", "pinmame", "pup", "nixie", "serum", "wmp", "vni");
+
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
+
+  /**
+   * @throws IOException if the ini can not be read
+   */
+  @NonNull
+  public VpxPlugins getPlugins(@NonNull GameEmulator emulator) throws IOException {
+    VpxPlugins result = new VpxPlugins();
+    result.setEmulatorId(emulator.getId());
+
+    File ini = vpxSettingsService.findIniFile(emulator);
+    if (ini == null) {
+      VpxIni.Location expected = vpxSettingsService.getExpectedIniFile(emulator);
+      result.setIniPath(expected != null ? expected.file().getAbsolutePath() : null);
+      return result;
+    }
+    result.setIniPath(ini.getAbsolutePath());
+    result.setIniExists(true);
+
+    Map<String, Map<String, String>> installed = readInstalledPlugins(emulator);
+    for (Map.Entry<String, Map<String, String>> section : VpxIni.readSections(ini).entrySet()) {
+      if (section.getKey().toLowerCase(Locale.ROOT).startsWith(SECTION_PREFIX)) {
+        String id = section.getKey().substring(SECTION_PREFIX.length());
+        result.getPlugins().add(createPlugin(id, section.getValue(), installed.get(id)));
+      }
+    }
+    result.getPlugins().sort(Comparator.comparing((Plugin p) -> !p.isInstalled())
+        .thenComparing(p -> !p.isEnabled())
+        .thenComparing(Plugin::getName, String.CASE_INSENSITIVE_ORDER));
+    return result;
+  }
+
+  @NonNull
+  private static Plugin createPlugin(@NonNull String id, @NonNull Map<String, String> values, @Nullable Map<String, String> config) {
+    Plugin plugin = new Plugin();
+    plugin.setId(id);
+    plugin.setName(id);
+    plugin.setInstalled(config != null);
+    if (config != null) {
+      if (!config.getOrDefault("name", "").isBlank()) {
+        plugin.setName(config.get("name"));
+      }
+      plugin.setDescription(config.get("description"));
+      plugin.setVersion(config.get("version"));
+    }
+    Boolean enable = null;
+    for (Map.Entry<String, String> value : values.entrySet()) {
+      plugin.getSettings().add(new VpxPlugins.Setting(value.getKey(), value.getValue()));
+      if (value.getKey().equalsIgnoreCase("Enable")) {
+        enable = VpxIni.parseBool(value.getValue());
+      }
+    }
+    plugin.setEnabled(enable != null ? enable : ENABLED_BY_DEFAULT.contains(id.toLowerCase(Locale.ROOT)));
+    return plugin;
+  }
+
+  /**
+   * The plugins of the folders VPX scans: "plugins" next to the executable, then in its preference folder.
+   *
+   * @return plugin id (case-insensitive) → the [configuration] section of its plugin.cfg
+   */
+  @NonNull
+  private Map<String, Map<String, String>> readInstalledPlugins(@NonNull GameEmulator emulator) {
+    Map<String, Map<String, String>> plugins = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    readPluginFolder(emulator.getInstallationFolder(), plugins);
+    readPluginFolder(vpxSettingsService.getPrefFolder(emulator), plugins);
+    return plugins;
+  }
+
+  private static void readPluginFolder(@Nullable File parent, @NonNull Map<String, Map<String, String>> plugins) {
+    File[] folders = parent != null ? new File(parent, "plugins").listFiles(File::isDirectory) : null;
+    if (folders == null) {
+      return;
+    }
+    for (File folder : folders) {
+      File cfg = new File(folder, "plugin.cfg");
+      if (!cfg.isFile()) {
+        continue;
+      }
+      try {
+        Map<String, String> config = VpxIni.readSections(cfg).get("configuration");
+        String id = config != null ? config.get("id") : null;
+        if (id != null && !id.isBlank()) {
+          plugins.putIfAbsent(id, config);
+        }
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to read {}: {}", cfg.getAbsolutePath(), e.getMessage());
+      }
+    }
+  }
+}
