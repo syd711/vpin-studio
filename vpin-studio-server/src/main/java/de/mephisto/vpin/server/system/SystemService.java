@@ -609,6 +609,10 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
   }
 
   public static boolean isVPXRunning() {
+    if (!OSUtil.isWindows()) {
+      //there is no window title lookup, the player is the only window of the standalone builds
+      return isProcessFileNameMatching(SystemService::isVPXProcess);
+    }
     return WindowsUtil.isProcessRunning(VPX_WINDOW_TITLE);
   }
 
@@ -644,13 +648,17 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
         return false;
       }
       String cmdName = command.get();
-      String fileName = cmdName.substring(cmdName.lastIndexOf("\\") + 1).toLowerCase();
+      String fileName = cmdName.substring(Math.max(cmdName.lastIndexOf('\\'), cmdName.lastIndexOf('/')) + 1).toLowerCase();
       if (matcher.test(fileName)) {
         LOG.debug("Found active emulator process: {}", fileName);
         return true;
       }
       return false;
     });
+  }
+
+  static boolean isVPXProcess(@NonNull String fileName) {
+    return fileName.startsWith("vpinballx");
   }
 
   private static boolean isFPProcess(@NonNull String fileName) {

@@ -918,7 +918,8 @@ public abstract class BaseConnector implements FrontendConnector {
   @Override
   public boolean killFrontend() {
     NirCmd.setTaskBarVisible(true);
-    if (systemService.isPinballEmulatorRunning()) {
+    //elsewhere the emulator is terminated gracefully, see #terminate
+    if (OSUtil.isWindows() && systemService.isPinballEmulatorRunning()) {
       systemService.sendKey(KeyEvent.VK_Q);
     }
     return killEmulators(true);
