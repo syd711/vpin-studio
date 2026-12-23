@@ -26,7 +26,7 @@ public enum FrontendType {
       features.CONTROLS_ENABLED &= false;
       features.OVERLAY_ENABLED &= false;
       features.RATINGS &= false;
-      features.COMPETITIONS_ENABLED &= false;
+      features.COMPETITIONS_ENABLED &= true;
       features.EMULATORS_ENABLED &= false;
       features.EMULATORS_CRUD &= false;
       features.IS_STANDALONE = true;

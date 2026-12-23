@@ -20,6 +20,12 @@ public class GameEntry {
   @Column(nullable = false)
   private String filename;
 
+  /**
+   * The competition ids of the table, the counterpart of the "TourneyID" column of PinUP Popper.
+   */
+  @Column
+  private String tourneyId;
+
 
   public GameEntry() {
   }
@@ -51,6 +57,13 @@ public class GameEntry {
   }
   public void setFilename(String filename) {
     this.filename = filename;
+  }
+
+  public String getTourneyId() {
+    return tourneyId;
+  }
+  public void setTourneyId(String tourneyId) {
+    this.tourneyId = tourneyId;
   }
 
   public int getId() {

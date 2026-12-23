@@ -9,6 +9,8 @@
 - **VPS Links in Standalone Mode**: Tables are linked with the VPS table of their `.info` file, also tables that have been
   scanned before. The table version is found by the auto-match. The first table list after the update may take longer.
   Resetting the VPS link of a table also removes the VPS id from its `.info` file.
+- **Competitions in Standalone Mode**: Tables of a competition are marked in the table overview and can be found with the
+  iScored filter, like with PinUP Popper.
 - **VPinPlay Media Source**: Uses the library list of the server instead of a request for every search, so searches are
   faster and no longer limited.
 - **rom2altsound 0.9.0**: The ALT sound generation supports the latest rom2altsound version. Generated packs are marked for

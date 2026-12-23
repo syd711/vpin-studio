@@ -16,6 +16,7 @@ import de.mephisto.vpin.restclient.playlists.PlaylistRepresentation;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
+import de.mephisto.vpin.server.competitions.CompetitionIdFactory;
 import de.mephisto.vpin.server.fp.FuturePinballService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -260,6 +261,7 @@ public abstract class BaseConnector implements FrontendConnector {
     }
 
     game.setTags(TaggingUtil.getTags(details != null ? details.getTags() : null));
+    game.setCompetitionTypes(CompetitionIdFactory.getCompetitionTypes(e.getTourneyId()));
 
     File table = new File(emu.getGamesDirectory(), filename);
     game.setGameFile(table);
@@ -374,7 +376,11 @@ public abstract class BaseConnector implements FrontendConnector {
   @Override
   public TableDetails getTableDetails(int id) {
     GameEntry e = mapFilenames.get(id);
-    return (e != null ? getGameFromDb(e.getEmuId(), e.getFilename()) : null);
+    TableDetails details = e != null ? getGameFromDb(e.getEmuId(), e.getFilename()) : null;
+    if (details != null) {
+      details.setTourneyId(e.getTourneyId());
+    }
+    return details;
   }
 
   @Override
@@ -393,6 +399,10 @@ public abstract class BaseConnector implements FrontendConnector {
       mapFilenames.put(id, e);
       gamesByEmu.get(tableDetails.getEmulatorId()).add(e);
       // otherwise the table is not found by its new filename after a restart and gets a new id
+      gameEntryRepository.save(e);
+    }
+    if (!Objects.equals(e.getTourneyId(), tableDetails.getTourneyId())) {
+      e.setTourneyId(tableDetails.getTourneyId());
       gameEntryRepository.save(e);
     }
     updateGameInDb(e.getEmuId(), e.getFilename(), tableDetails);

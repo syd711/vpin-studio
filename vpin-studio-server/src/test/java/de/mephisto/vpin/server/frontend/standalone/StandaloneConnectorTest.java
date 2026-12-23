@@ -1,19 +1,26 @@
 package de.mephisto.vpin.server.frontend.standalone;
 
 import de.mephisto.vpin.restclient.frontend.TableDetails;
+import de.mephisto.vpin.server.frontend.GameEntry;
+import de.mephisto.vpin.server.frontend.GameEntryRepository;
 import de.mephisto.vpin.server.games.GameEmulator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 public class StandaloneConnectorTest {
 
@@ -184,5 +191,29 @@ public class StandaloneConnectorTest {
 
     assertThat(new File(table.getParentFile(), "Star Trek (Williams 1993).info")).isFile();
     assertThat(connector.getGameFromDb(1, TABLE).getGameDisplayName()).isEqualTo("Star Trek: The Next Generation");
+  }
+
+  //------------------------------------------------ competitions
+
+  @Test
+  void saveTableDetails_keepsCompetitionIds(@TempDir File tablesFolder) throws IOException {
+    table(tablesFolder);
+    StandaloneConnector connector = connector(tablesFolder);
+    GameEntryRepository repository = mock(GameEntryRepository.class);
+    GameEntry entry = new GameEntry(1, TABLE, 42);
+    ReflectionTestUtils.setField(connector, "gameEntryRepository", repository);
+    ReflectionTestUtils.setField(connector, "mapFilenames", new HashMap<>(Map.of(42, entry)));
+
+    TableDetails details = connector.getTableDetails(42);
+    details.setTourneyId("vps://competition/iscored/local/1");
+    connector.saveTableDetails(42, details);
+
+    assertThat(connector.getTableDetails(42).getTourneyId()).isEqualTo("vps://competition/iscored/local/1");
+    verify(repository).save(entry);
+
+    details.setTourneyId("");
+    connector.saveTableDetails(42, details);
+
+    assertThat(connector.getTableDetails(42).getTourneyId()).isEmpty();
   }
 }
