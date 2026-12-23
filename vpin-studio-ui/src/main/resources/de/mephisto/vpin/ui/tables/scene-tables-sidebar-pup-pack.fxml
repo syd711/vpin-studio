@@ -36,7 +36,7 @@
                <Tooltip text="%competitions.competitions.reload" />
             </tooltip>
          </Button>
-         <Separator orientation="VERTICAL" />
+         <Separator fx:id="pupPackEditorSeparator" orientation="VERTICAL" />
          <SplitMenuButton fx:id="pupPackEditorBtn" mnemonicParsing="false" onAction="#onPupPackEditor" styleClass="sm-button, external-component" text="%tables.tables_sidebar_pup_pack.pup_pack_editor">
             <items>
                <MenuItem mnemonicParsing="false" onAction="#onPupPackScreenTweaker" text="%tables.tables_sidebar_pup_pack.pup_pack_screen_tweaker">
@@ -110,7 +110,7 @@
                   </HBox>
                </children>
             </VBox>
-            <ScrollPane fx:id="dataScrollPane" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll">
+            <ScrollPane fx:id="dataScrollPane" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
                <content>
                   <VBox fx:id="dataBox" spacing="14.0">
                      <children>

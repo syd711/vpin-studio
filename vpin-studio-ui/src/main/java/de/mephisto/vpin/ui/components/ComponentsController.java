@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.components.ComponentActionLogRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentInstallation;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationOptions;
@@ -20,6 +21,7 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -77,6 +79,9 @@ public class ComponentsController implements Initializable, StudioFXController, 
 
   private boolean initialized = false;
 
+  @Nullable
+  private TabVpxController vpxTabController;
+
   // Add a public no-args constructor
   public ComponentsController() {
   }
@@ -111,7 +116,7 @@ public class ComponentsController implements Initializable, StudioFXController, 
       LOG.error("Failed to load tab: " + e.getMessage(), e);
     }
 
-    loadTab(vpxTab, "tab-vpx.fxml");
+    vpxTabController = loadTab(vpxTab, "tab-vpx.fxml");
     loadTab(b2sTab, "tab-b2s.fxml");
     loadTab(mameTab, "tab-mame.fxml");
     loadTab(flexDMDTab, "tab-flexdmd.fxml");
@@ -126,15 +131,21 @@ public class ComponentsController implements Initializable, StudioFXController, 
     preferencesChanged(PreferenceNames.DOFLINX_SETTINGS, null);
   }
 
-  private void loadTab(Tab tab, String file) {
+  /**
+   * @return the controller of the tab, null if it could not be loaded
+   */
+  @Nullable
+  private <T> T loadTab(Tab tab, String file) {
     try {
       FXMLLoader loader = new FXMLLoader(ComponentsController.class.getResource(file));
       loader.setResources(Messages.getBundle());
       Parent builtInRoot = loader.load();
       tab.setContent(builtInRoot);
+      return loader.getController();
     }
     catch (IOException e) {
       LOG.error("Failed to load tab: " + e.getMessage(), e);
+      return null;
     }
   }
 
@@ -176,6 +187,12 @@ public class ComponentsController implements Initializable, StudioFXController, 
       Tab tab = getComponentTab(componentType);
       if (tab != null && tabPane.getTabs().contains(tab)) {
         tabPane.getSelectionModel().select(tab);
+      }
+    }
+    else if (options != null && options.getModel() instanceof GameEmulatorRepresentation emulator && emulator.isVpxEmulator()) {
+      tabPane.getSelectionModel().select(vpxTab);
+      if (vpxTabController != null) {
+        vpxTabController.selectEmulator(emulator);
       }
     }
   }

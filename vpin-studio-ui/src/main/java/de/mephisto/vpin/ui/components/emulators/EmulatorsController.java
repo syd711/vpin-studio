@@ -20,6 +20,7 @@ import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
 import de.mephisto.vpin.ui.NavigationController;
+import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.StudioFXController;
@@ -96,6 +97,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   private Label emulatorIdLabel;
   @FXML
   private Label statusPill;
+  @FXML
+  private Button componentBtn;
   @FXML
   private Button editIniBtn;
   @FXML
@@ -441,6 +444,14 @@ public class EmulatorsController implements Initializable, StudioFXController, P
         .onErrorLater(e -> LOG.warn("Failed to read the importable tables of emulator \"{}\": {}", emu.getName(), e.getMessage()));
   }
 
+  /**
+   * Opens the Visual Pinball tab of the component manager with the installation of the selected emulator.
+   */
+  @FXML
+  private void onComponent() {
+    emulator.ifPresent(emu -> NavigationController.navigateTo(NavigationItem.Updates, new NavigationOptions(emu)));
+  }
+
   @FXML
   private void onEditIni() {
     emulator.ifPresent(this::editIni);
@@ -697,8 +708,12 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     generalSection.setDisable(empty);
     foldersSection.setDisable(empty);
     safeNameField.setDisable(empty || !Features.EMULATORS_CRUD);
-    // Visual Pinball 9 has no VPinballX.ini
-    editIniBtn.setVisible(model.isPresent() && EmulatorType.VisualPinball.equals(model.get().getType()));
+    // Visual Pinball 9 has no VPinballX.ini and is not updated by the VPX component
+    boolean vpx = model.isPresent() && EmulatorType.VisualPinball.equals(model.get().getType());
+    editIniBtn.setVisible(vpx);
+    componentBtn.setVisible(vpx);
+    // the component manager only lists emulators with an installation folder
+    componentBtn.setDisable(!vpx || StringUtils.isEmpty(model.get().getInstallationDirectory()));
     duplicateBtn.setDisable(empty);
     deleteBtn.setDisable(empty || (Features.IS_STANDALONE && model.get().getId() == GameEmulatorRepresentation.STANDALONE_DEFAULT_ID));
     saveBtn.setDisable(empty);
@@ -989,7 +1004,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    for (Node node : List.of(createBtn, editIniBtn, duplicateBtn, deleteBtn, statusPill, validationBox, validationText, validationActions, descriptionBox, safeNameBox, romsFolderBox, mediasFolderBox, customField1Box,
+    for (Node node : List.of(createBtn, componentBtn, editIniBtn, duplicateBtn, deleteBtn, statusPill, validationBox, validationText, validationActions, descriptionBox, safeNameBox, romsFolderBox, mediasFolderBox, customField1Box,
         selectFolderButtonMedia, openFolderButtonMedia, scriptsPanel)) {
       node.managedProperty().bind(node.visibleProperty());
     }

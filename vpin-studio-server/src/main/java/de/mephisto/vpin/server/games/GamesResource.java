@@ -195,7 +195,7 @@ public class GamesResource {
           if (!"cameraMode".equals(option)) {
             frontendStatusService.notifyStudioLaunch(game);
           }
-          WindowsUtil.focusWindowAsync("Visual Pinball Player");
+          WindowsUtil.focusVpxPlayerAsync();
           return true;
         }
       }

@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.util;
 
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
+import de.mephisto.vpin.commons.utils.VpxPlayerWindow;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import org.apache.commons.lang3.Strings;
 
@@ -52,20 +53,20 @@ public class WindowsUtil {
   }
 
   /**
-   * Waits up to 30 seconds for the window with the given title and brings it to the front.
+   * Waits up to 30 seconds for the VPX player window and brings it to the front.
    * Does nothing outside Windows.
    */
-  public static void focusWindowAsync(String title) {
+  public static void focusVpxPlayerAsync() {
     if (!OSUtil.isWindows()) {
       return;
     }
     new Thread(() -> {
-      Thread.currentThread().setName(title + " Focus Thread");
+      Thread.currentThread().setName("VPX Player Focus Thread");
       long timeoutMs = 30000;
       long start = System.currentTimeMillis();
 
       while (System.currentTimeMillis() - start < timeoutMs) {
-        WinDef.HWND hwnd = User32.INSTANCE.FindWindow(null, title);
+        WinDef.HWND hwnd = VpxPlayerWindow.find();
 
         if (hwnd != null) {
           try { Thread.sleep(4000); } catch (InterruptedException e) { break; }

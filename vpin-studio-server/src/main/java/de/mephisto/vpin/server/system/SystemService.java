@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.MonitorInfoUtil;
 import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.utils.PropertiesStore;
+import de.mephisto.vpin.commons.utils.VpxPlayerWindow;
 import de.mephisto.vpin.commons.utils.controller.GameController;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
@@ -590,7 +591,7 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
   }
 
   /**
-   * Called periodically and while a table is played, so it must stay cheap: the VPX check is a window title
+   * Called periodically and while a table is played, so it must stay cheap: the VPX check is a window
    * lookup that short-circuits everything else, the other emulators are detected with a single pass over the
    * process list. ProcessHandle#info() is not cached and opens the process (reading its command line) on every
    * call, so it is invoked exactly once per process.
@@ -613,7 +614,7 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
       //there is no window title lookup, the player is the only window of the standalone builds
       return isProcessFileNameMatching(SystemService::isVPXProcess);
     }
-    return WindowsUtil.isProcessRunning(VPX_WINDOW_TITLE);
+    return VpxPlayerWindow.isOpen();
   }
 
   /**
@@ -635,7 +636,6 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
     return fileName.contains("_gl") || fileName.matches(".*gl(64)?(\\.exe)?");
   }
 
-  private final static String VPX_WINDOW_TITLE = "Visual Pinball Player";
   private final static String FP_WINDOW_TITLE = "Future Pinball";
 
   /**

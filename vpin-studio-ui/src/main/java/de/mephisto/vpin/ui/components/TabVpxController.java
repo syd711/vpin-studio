@@ -8,6 +8,9 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
+import de.mephisto.vpin.ui.NavigationController;
+import de.mephisto.vpin.ui.NavigationItem;
+import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
 import javafx.collections.FXCollections;
@@ -36,6 +39,7 @@ import org.slf4j.LoggerFactory;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.ui.Studio.Features;
@@ -57,6 +61,9 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   @FXML
   private ComboBox<VpxTarget> emulatorCombo;
 
+  @FXML
+  private Button emulatorSettingsBtn;
+
   /** true while the targets are replaced: the skinned ComboBox sets its value to null and back then */
   private boolean updatingTargets;
 
@@ -72,6 +79,9 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
 
   /** the emulator of the last side by side installation, selected with the next refresh, -1 for none */
   private int installedEmulatorId = -1;
+
+  /** the emulator to select once the emulators are loaded, set by the navigation, -1 for none */
+  private int requestedEmulatorId = -1;
 
   @Nullable
   private VpxSettingsCheckController settingsCheckController;
@@ -125,6 +135,35 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
       LOG.error("Failed to open file: " + e.getMessage(), e);
       WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_open_file", e.getMessage()));
     }
+  }
+
+  @FXML
+  private void onEmulatorSettings() {
+    VpxTarget target = emulatorCombo.getValue();
+    if (target != null && target.emulator() != null) {
+      NavigationController.navigateTo(NavigationItem.Emulators, new NavigationOptions(target.emulator()));
+    }
+  }
+
+  /**
+   * Selects the installation of the given emulator, after the next refresh if it is not in the list yet.
+   */
+  public void selectEmulator(@NonNull GameEmulatorRepresentation emulator) {
+    Optional<VpxTarget> target = findTarget(emulatorCombo.getItems(), emulator.getId());
+    if (target.isPresent()) {
+      requestedEmulatorId = -1;
+      emulatorCombo.setValue(target.get());
+      return;
+    }
+    requestedEmulatorId = emulator.getId();
+    // the first refresh is still running if there is no component yet
+    if (component != null) {
+      refreshTab(component);
+    }
+  }
+
+  private static Optional<VpxTarget> findTarget(List<VpxTarget> targets, int emulatorId) {
+    return targets.stream().filter(t -> t.emulator() != null && t.emulator().getId() == emulatorId).findFirst();
   }
 
   @Override
@@ -186,8 +225,10 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     emulatorLabel.managedProperty().bind(emulatorLabel.visibleProperty());
     emulatorCombo.managedProperty().bind(emulatorCombo.visibleProperty());
     emulatorLabel.visibleProperty().bind(emulatorCombo.visibleProperty());
-    emulatorSeparator.visibleProperty().bind(emulatorCombo.visibleProperty());
+    emulatorSettingsBtn.managedProperty().bind(emulatorSettingsBtn.visibleProperty());
+    emulatorSeparator.visibleProperty().bind(emulatorCombo.visibleProperty().or(emulatorSettingsBtn.visibleProperty()));
     emulatorCombo.setVisible(false);
+    emulatorSettingsBtn.setVisible(false);
 
     emulatorCombo.valueProperty().addListener((obs, oldValue, newValue) -> {
       if (!updatingTargets) {
@@ -378,12 +419,16 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     VpxTarget newSelection = null;
     boolean newlyInstalled = false;
     if (installedEmulatorId > 0) {
-      newSelection = targets.stream().filter(t -> t.emulator() != null && t.emulator().getId() == installedEmulatorId).findFirst().orElse(null);
+      newSelection = findTarget(targets, installedEmulatorId).orElse(null);
       newlyInstalled = newSelection != null;
       if (newlyInstalled) {
         installedEmulatorId = -1;
       }
     }
+    if (newSelection == null && requestedEmulatorId >= 0) {
+      newSelection = findTarget(targets, requestedEmulatorId).orElse(null);
+    }
+    requestedEmulatorId = -1;
     if (newSelection == null && selection != null) {
       newSelection = targets.stream().filter(t -> isSameTarget(t, selection)).findFirst().orElse(null);
     }
@@ -408,6 +453,8 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   }
 
   private void applyTarget(@Nullable VpxTarget target, boolean keepLog) {
+    // the component folder has no emulator
+    emulatorSettingsBtn.setVisible(Features.EMULATORS_ENABLED && target != null && target.emulator() != null);
     if (component == null) {
       return;
     }

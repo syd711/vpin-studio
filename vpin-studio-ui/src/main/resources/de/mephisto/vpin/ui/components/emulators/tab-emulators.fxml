@@ -90,6 +90,14 @@
                            </children>
                         </VBox>
                         <Label fx:id="statusPill" minWidth="-Infinity" styleClass="sm-pill" />
+                        <Button fx:id="componentBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onComponent" styleClass="sm-button, sm-button-icon">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-update" iconSize="16" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip text="%components.emulators.open_component" />
+                           </tooltip>
+                        </Button>
                         <Button fx:id="editIniBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onEditIni" styleClass="sm-button, sm-button-icon">
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-file-document-edit-outline" iconSize="16" />

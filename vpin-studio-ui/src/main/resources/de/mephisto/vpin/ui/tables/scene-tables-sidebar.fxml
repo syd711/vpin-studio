@@ -129,7 +129,7 @@
                   </HBox>
                </graphic>
             </TitledPane>
-            <TitledPane fx:id="titledPanePUPPack" expanded="false">
+            <TitledPane fx:id="titledPanePUPPack" expanded="false" maxHeight="1.7976931348623157E308" prefHeight="1100.0">
                <graphic>
                   <HBox alignment="CENTER_LEFT" spacing="10.0">
                      <children>

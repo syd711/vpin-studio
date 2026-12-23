@@ -39,6 +39,14 @@
                      <Tooltip text="%components.vpx.emulator_tooltip" />
                   </tooltip>
                </ComboBox>
+               <Button fx:id="emulatorSettingsBtn" mnemonicParsing="false" onAction="#onEmulatorSettings" styleClass="sm-button, c-text-white" text="%components.vpx.emulator_settings">
+                  <graphic>
+                     <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-controller" iconSize="18" />
+                  </graphic>
+                  <tooltip>
+                     <Tooltip text="%components.vpx.emulator_settings_tooltip" />
+                  </tooltip>
+               </Button>
             </items>
             </ToolBar>
         </top>

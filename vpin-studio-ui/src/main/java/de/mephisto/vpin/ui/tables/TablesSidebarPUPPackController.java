@@ -143,6 +143,9 @@ public class TablesSidebarPUPPackController implements Initializable {
   private SplitMenuButton pupPackEditorBtn;
 
   @FXML
+  private Separator pupPackEditorSeparator;
+
+  @FXML
   private Pane pupRoot;
 
   @FXML
@@ -364,6 +367,8 @@ public class TablesSidebarPUPPackController implements Initializable {
     emptyDataBox.managedProperty().bindBidirectional(emptyDataBox.visibleProperty());
     errorBox.managedProperty().bindBidirectional(errorBox.visibleProperty());
     pupPackEditorBtn.managedProperty().bindBidirectional(pupPackEditorBtn.visibleProperty());
+    pupPackEditorSeparator.visibleProperty().bind(pupPackEditorBtn.visibleProperty());
+    pupPackEditorSeparator.managedProperty().bind(pupPackEditorBtn.visibleProperty());
 
     errorBox.setVisible(false);
     dataBox.setVisible(false);

@@ -34,6 +34,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
   an installed 10.8, the "Visual Pinball" tab of the "Updates" view has a second install button. It installs the release
   into its own folder, e.g. `VisualPinball109`, and creates the emulator for it.
 - **Overwrite Warning**: Replacing an installation with another minor version shows a warning first.
+- **Emulator Navigation**: The "Emulators" view has a button to open the "Visual Pinball" tab of the "Updates" view for the
+  selected VPX emulator, the tab has a button to open the settings of the emulator.
 
 ### VPX 10.9 Plugins
 
@@ -71,6 +73,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### Fixes
 
+- **VPX 10.9**: Running tables were not detected with the latest VPX 10.9 builds because the title of the player window has
+  changed, so recordings failed with "the table could not be launched".
+  The launch script of new VPX 10.9 emulators for PinUP Popper uses the new title too.
 - **Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings of another table could be
   shown.
 - **Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.

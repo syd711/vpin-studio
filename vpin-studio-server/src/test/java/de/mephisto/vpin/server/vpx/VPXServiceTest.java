@@ -331,7 +331,7 @@ public class VPXServiceTest {
 
   @Test
   void waitForPlayer_delegatesToSystemService() {
-    when(systemService.waitForWindow("Visual Pinball Player", 60, 2000)).thenReturn(true);
+    when(systemService.waitFor(any(), eq("VPX player"), eq(60), eq(2000))).thenReturn(true);
 
     assertThat(service.waitForPlayer()).isTrue();
   }

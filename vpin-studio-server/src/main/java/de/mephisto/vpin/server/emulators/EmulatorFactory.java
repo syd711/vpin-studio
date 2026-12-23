@@ -245,9 +245,11 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
      * own folder "VisualPinball109", BGFX 64-bit build, media folder shared with the existing VPX emulator,
      * no "Keep Displays" (10.9 draws the FULLDMD underlays itself) and none of the command line options
      * 10.9 rejects (-Primary, -Minimized, -(Disable|Enable)TrueFullScreen).
+     * The title of the player window is the table file name with the suffix " - Visual Pinball" (since build 7468).
      * No ROM folder: 10.9 reads ROMs from the PinMAME plugin folder of each table, not from VPinMAME.
      */
-    static final String VPX_109_LAUNCH_SCRIPT = "START \"\" \"[STARTDIR]Launch\\VPXSTARTER.exe\" 30 10 60 \"Visual Pinball Player\" 2\n" +
+    static final String VPX_109_LAUNCH_SCRIPT = "for %%F in (\"[GAMEFULLNAME]\") do SET \"VPXTITLE=%%~nxF - Visual Pinball\"\n" +
+            "START \"\" \"[STARTDIR]Launch\\VPXSTARTER.exe\" 30 10 60 \"%VPXTITLE%\" 2\n" +
             "cd /d \"[DIREMU]\"\n" +
             "\n" +
             "SET VPXEXE=VPinballX_BGFX64.exe\n" +
@@ -259,7 +261,7 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
             "START /min \"\" %VPXEXE% -play \"[GAMEFULLNAME]\"\n" +
             "\n" +
             "rem Uncomment if Popper loses the focus:\n" +
-            "rem START \"\" \"[STARTDIR]Launch\\PopperKeepFocus.exe\" \"Visual Pinball Player\" 10\n";
+            "rem START \"\" \"[STARTDIR]Launch\\PopperKeepFocus.exe\" \"%VPXTITLE%\" 10\n";
 
     static final String VPX_109_EXIT_SCRIPT = "\"[STARTDIR]LAUNCH\\PUPCLOSER.EXE\" WINTIT \"Visual Pinball\" 4 1\n";
 

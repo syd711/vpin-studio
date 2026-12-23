@@ -359,7 +359,7 @@ public class VPXService implements InitializingBean {
   }
 
   public boolean waitForPlayer() {
-    return systemService.waitForWindow("Visual Pinball Player", 60, 2000);
+    return systemService.waitFor(SystemService::isVPXRunning, "VPX player", 60, 2000);
   }
 
   public String getChecksum(Game game) {

@@ -9,6 +9,7 @@ import de.mephisto.vpin.commons.fx.pausemenu.model.PauseMenuState;
 import de.mephisto.vpin.commons.fx.pausemenu.states.StateMananger;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.NirCmd;
+import de.mephisto.vpin.commons.utils.VpxPlayerWindow;
 import de.mephisto.vpin.commons.utils.WindowsVolumeControl;
 import de.mephisto.vpin.connectors.vps.model.VpsTutorialUrls;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -452,7 +453,7 @@ public class PauseMenu extends Application {
         PauseMenuSettings pauseMenuSettings = client.getJsonPreference(PreferenceNames.PAUSE_MENU_SETTINGS, PauseMenuSettings.class);
 
         if (!wasTest) {
-          NirCmd.focusWindow("Visual Pinball Player");
+          VpxPlayerWindow.focus();
         }
 
         if (pauseMenuSettings.isMuteOnPause() && !wasMuted) {
