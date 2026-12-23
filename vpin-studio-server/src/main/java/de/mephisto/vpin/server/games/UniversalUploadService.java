@@ -180,7 +180,11 @@ public class UniversalUploadService {
       if (analysis.isVpxTable() && uploadDescriptor.getGameId() > 0) {
         Game game = gameService.getGame(uploadDescriptor.getGameId());
         if (game != null && (!uploadDescriptor.isBackupRestoreMode() || isVpx109(game.getEmulator()))) {
-          gameMediaService.completePerTableInstallation(game);
+          // without auto-match, the VPS id of the information file must not be linked either. Clones get the link of the
+          // original table and backups their own one by this id.
+          boolean linkVps = uploadDescriptor.isAutoFill() || uploadDescriptor.isBackupRestoreMode()
+              || UploadType.uploadAndClone.equals(uploadDescriptor.getUploadType());
+          gameMediaService.completePerTableInstallation(game, linkVps);
         }
       }
     }

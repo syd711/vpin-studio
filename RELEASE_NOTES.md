@@ -31,7 +31,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
   changed and your own tags are kept. The VPS id is removed from the `.info` file for all frontends, so the next upload
   does not restore the old link.
 - **Auto-Fill**: With "Overwrite existing values", the VPS feature tags are replaced instead of added to the existing ones.
-- **Table Upload**: The auto-match checkbox keeps its last state.
+- **Table Upload**: The auto-match checkbox keeps its last state. Without auto-match, the VPS id of an `.info` file is not
+  linked either.
 
 ### Media and Sound
 

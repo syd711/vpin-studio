@@ -374,11 +374,18 @@ public class GameMediaService extends MediaService {
    * its alias, alternate ROMs, NVRAM, .cfg files and samples, see {@link GameMoveCopyService#copySharedPinMameFiles(Game)}.
    */
   public void completePerTableInstallation(@NonNull Game game) {
+    completePerTableInstallation(game, true);
+  }
+
+  /**
+   * @param linkVps false to not link the VPS id of the information file, e.g. for uploads without auto-match
+   */
+  public void completePerTableInstallation(@NonNull Game game, boolean linkVps) {
     if (!game.isVpxGame() || !folderLookupService.isPerTableFileStructure(game)) {
       return;
     }
 
-    if (StringUtils.isEmpty(game.getExtTableId())) {
+    if (linkVps && StringUtils.isEmpty(game.getExtTableId())) {
       linkTableInfoVpsId(game);
     }
 
@@ -964,6 +971,10 @@ public class GameMediaService extends MediaService {
     try {
       if (!target.exists() && PackageUtil.unpackTargetFile(archive, target, infoEntry)) {
         LOG.info("Extracted table information file \"{}\"", target.getAbsolutePath());
+        // Standalone mode links tables by this id, which is not wanted without auto-match
+        if (!uploadDescriptor.isAutoFill()) {
+          VpxTableInfoFile.removeVpsId(targetVPXFile);
+        }
       }
     }
     catch (Exception e) {

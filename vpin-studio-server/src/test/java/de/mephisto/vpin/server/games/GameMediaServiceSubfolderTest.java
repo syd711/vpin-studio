@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
@@ -9,6 +10,7 @@ import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.vps.VpsService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,6 +55,10 @@ public class GameMediaServiceSubfolderTest {
   @Mock
   private FolderLookupService folderLookupService;
 
+  @Mock
+  private VpsService vpsService;
+  @Mock
+  private GameMoveCopyService gameMoveCopyService;
   @InjectMocks
   private GameMediaService gameMediaService;
 
@@ -133,6 +140,29 @@ public class GameMediaServiceSubfolderTest {
     assertThat(imported.getParentFile()).isEqualTo(new File(tables, "Twister"));
     assertThat(clone.getGameFileName()).isEqualTo("Twister/" + imported.getName());
     assertThat(details.getGameFileName()).isEqualTo("Twister/Twister.vpx");
+  }
+
+  /**
+   * An upload without auto-match must not link the VPS id of an information file either.
+   */
+  @Test
+  public void testInformationFileIsOnlyLinkedIfRequested() throws Exception {
+    File table = new File(tables, "Twister/Twister.vpx");
+    table.getParentFile().mkdirs();
+    Files.writeString(table.toPath(), "vpx");
+    Files.writeString(new File(table.getParentFile(), "Twister.info").toPath(), "{\"Info\": {\"VPSId\": \"abc123\"}}");
+    Game game = mock(Game.class);
+    when(game.getId()).thenReturn(2);
+    when(game.isVpxGame()).thenReturn(true);
+    when(game.getGameFile()).thenReturn(table);
+    when(folderLookupService.isPerTableFileStructure(game)).thenReturn(true);
+    when(vpsService.getTableById("abc123")).thenReturn(new VpsTable());
+
+    gameMediaService.completePerTableInstallation(game, false);
+    verify(gameService, never()).vpsLink(2, "abc123", null);
+
+    gameMediaService.completePerTableInstallation(game, true);
+    verify(gameService).vpsLink(2, "abc123", null);
   }
 
   private TableDetails mockExistingTable(String gameFileName) throws Exception {
