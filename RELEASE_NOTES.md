@@ -29,6 +29,8 @@
 - **Table Upload**: The auto-match checkbox keeps its last state.
 - **Fixes**:
   - Linux: a server update replaced the configuration in `resources/system-linux.properties` with the template.
+  - Standalone mode: tables with the same ROM shared their backglass settings, so the settings of another table could be
+    shown.
   - Linux/macOS: tables launched from the Studio were treated as exited after 90 seconds, so highscores were not
     scanned when the game was actually closed.
   - PUP pack uploads in Standalone mode were reported as successful, but nothing was installed.
