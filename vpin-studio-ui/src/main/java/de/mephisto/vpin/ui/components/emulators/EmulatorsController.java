@@ -7,12 +7,18 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
+import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.restclient.util.FileUtils;
+import de.mephisto.vpin.restclient.validation.ValidationState;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
@@ -52,7 +58,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 
+import static de.mephisto.vpin.restclient.validation.GameEmulatorValidationCode.*;
 import static de.mephisto.vpin.ui.Studio.*;
 
 /**
@@ -89,6 +97,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   @FXML
   private Label statusPill;
   @FXML
+  private Button editIniBtn;
+  @FXML
   private Button duplicateBtn;
   @FXML
   private Button deleteBtn;
@@ -101,6 +111,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   private Label validationTitle;
   @FXML
   private Label validationText;
+  @FXML
+  private FlowPane validationActions;
 
   @FXML
   private VBox generalSection;
@@ -430,6 +442,11 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   }
 
   @FXML
+  private void onEditIni() {
+    emulator.ifPresent(this::editIni);
+  }
+
+  @FXML
   private void onDuplicate() {
     if (emulator.isEmpty()) {
       return;
@@ -680,6 +697,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     generalSection.setDisable(empty);
     foldersSection.setDisable(empty);
     safeNameField.setDisable(empty || !Features.EMULATORS_CRUD);
+    // Visual Pinball 9 has no VPinballX.ini
+    editIniBtn.setVisible(model.isPresent() && EmulatorType.VisualPinball.equals(model.get().getType()));
     duplicateBtn.setDisable(empty);
     deleteBtn.setDisable(empty || (Features.IS_STANDALONE && model.get().getId() == GameEmulatorRepresentation.STANDALONE_DEFAULT_ID));
     saveBtn.setDisable(empty);
@@ -700,29 +719,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       }
       emulatorIdLabel.setText(String.join(" · ", meta));
 
-      boolean valid = emu.getValidationStates().isEmpty();
-      statusPill.getStyleClass().removeAll("sm-pill-ok", "sm-pill-warn", "sm-pill-unknown", "sm-pill-error");
-      if (!emu.isEnabled()) {
-        statusPill.setText(Messages.get("components.emulators.status_disabled"));
-        statusPill.getStyleClass().add("sm-pill-unknown");
-      }
-      else if (!valid) {
-        statusPill.setText(Messages.get("components.emulators.status_invalid"));
-        statusPill.getStyleClass().add("sm-pill-error");
-      }
-      else {
-        statusPill.setText(Messages.get("components.emulators.status_active"));
-        statusPill.getStyleClass().add("sm-pill-ok");
-      }
-      statusPill.setVisible(true);
-
-      LocalizedValidation validation = GameEmulatorValidationTexts.validate(emu);
-      if (validation != null) {
-        validationTitle.setText(validation.getLabel());
-        validationText.setText(validation.getText());
-        validationText.setVisible(!StringUtils.isEmpty(validation.getText()));
-        validationBox.setVisible(true);
-      }
+      refreshValidation(emu);
 
       enabledCheckbox.setSelected(emu.isEnabled());
       safeNameField.setText(emu.getSafeName());
@@ -792,6 +789,179 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     }
   }
 
+  //------------------------------------------- validation
+
+  /**
+   * Shows the status and the first validation issue of the selected emulator.
+   */
+  private void refreshValidation(GameEmulatorRepresentation emu) {
+    boolean valid = emu.getValidationStates().isEmpty();
+    statusPill.getStyleClass().removeAll("sm-pill-ok", "sm-pill-warn", "sm-pill-unknown", "sm-pill-error");
+    if (!emu.isEnabled()) {
+      statusPill.setText(Messages.get("components.emulators.status_disabled"));
+      statusPill.getStyleClass().add("sm-pill-unknown");
+    }
+    else if (!valid) {
+      statusPill.setText(Messages.get("components.emulators.status_invalid"));
+      statusPill.getStyleClass().add("sm-pill-error");
+    }
+    else {
+      statusPill.setText(Messages.get("components.emulators.status_active"));
+      statusPill.getStyleClass().add("sm-pill-ok");
+    }
+    statusPill.setVisible(true);
+
+    validationBox.setVisible(false);
+    LocalizedValidation validation = GameEmulatorValidationTexts.validate(emu);
+    if (validation != null) {
+      validationTitle.setText(validation.getLabel());
+      validationText.setText(validation.getText());
+      validationText.setVisible(!StringUtils.isEmpty(validation.getText()));
+      List<Button> actions = createValidationActions(emu, emu.getValidationStates().getFirst());
+      validationActions.getChildren().setAll(actions);
+      validationActions.setVisible(!actions.isEmpty());
+      validationBox.setVisible(true);
+    }
+  }
+
+  /**
+   * The actions of an issue: "Edit VPinballX.ini" for the issues of this file and "Fix issue" if the correct value is
+   * known. The settings options of the launch line are part of the launch script, so they have none.
+   */
+  private List<Button> createValidationActions(GameEmulatorRepresentation emu, ValidationState state) {
+    List<Button> actions = new ArrayList<>();
+    List<String> options = state.getOptions() != null ? state.getOptions() : List.of();
+    switch (state.getCode()) {
+      case CODE_VPX_PUP_FOLDER_UNSET -> addIniActions(actions, emu, Code.PUP_FOLDER_UNSET, options);
+      case CODE_VPX_PUP_FOLDER_MISMATCH -> addIniActions(actions, emu, Code.PUP_FOLDER_MISMATCH, options);
+      case CODE_VPX_PINMAME_PATH_MISSING -> addIniActions(actions, emu, Code.PINMAME_PATH_MISSING, options);
+      case CODE_INVALID_ROMS_FOLDER -> {
+        String romsFolder = emu.getDefaultRomDirectory();
+        if (!StringUtils.equalsIgnoreCase(romsFolder, emu.getRomDirectory()) && folderExists(romsFolder)) {
+          actions.add(createFixButton(Messages.get("validation.emulator.action.fix_roms_folder", romsFolder), null,
+              () -> saveFix(emu, emu.getRomDirectory(), romsFolder, emu::setRomDirectory), () -> romsFolderField.setText(romsFolder)));
+        }
+      }
+      case CODE_NO_GAME_EXTENSION -> {
+        String extension = emu.getType() != null ? emu.getType().getExtension() : null;
+        if (extension != null) {
+          // only reported for PinUP Popper, where this field is the extension
+          actions.add(createFixButton(Messages.get("validation.emulator.action.fix_game_extension", extension), null,
+              () -> saveFix(emu, emu.getGameExt(), extension, emu::setGameExt), () -> customField2.setText(extension)));
+        }
+      }
+      default -> {
+        // the user has to select a folder in the form
+      }
+    }
+    return actions;
+  }
+
+  private Button createEditIniButton(GameEmulatorRepresentation emu) {
+    return createAlertButton(Messages.get("validation.emulator.action.edit_ini"), "mdi2f-file-document-edit-outline", () -> editIni(emu));
+  }
+
+  /**
+   * Opens the VPinballX.ini the given VPX emulator uses, the emulators are validated again if it has been saved.
+   */
+  private void editIni(GameEmulatorRepresentation emu) {
+    TextEditorFile file = new TextEditorFile(TextEditorFileTypes.VPinballXIni);
+    file.setEmulatorId(emu.getId());
+    if (Dialogs.openTextEditor(file, "VPinballX.ini - " + emu.getName())) {
+      reloadValidation();
+    }
+  }
+
+  private void addIniActions(List<Button> actions, GameEmulatorRepresentation emu, Code code, List<String> options) {
+    actions.add(createEditIniButton(emu));
+    String change = VpxSettingsCheck.getFixDescription(code, options);
+    if (change != null) {
+      // the hint on closing VPX and the backup of the ini
+      actions.add(createFixButton(change, Messages.get("components.vpx.check.apply_priorities_text"),
+          () -> client.getVpxService().fixSetting(emu.getId(), code), null));
+    }
+  }
+
+  /**
+   * @param change    the new value, shown in the confirmation
+   * @param fix       runs in the background
+   * @param onSuccess updates the form, runs in the FX thread
+   */
+  private Button createFixButton(String change, @Nullable String hint, Runnable fix, @Nullable Runnable onSuccess) {
+    return createAlertButton(Messages.get("validation.emulator.action.fix"), "mdi2a-auto-fix", () -> {
+      Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("validation.emulator.action.fix_title"),
+          change, hint, Messages.get("validation.emulator.action.fix"));
+      if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+        return;
+      }
+      validationActions.setDisable(true);
+      JFXFuture
+          .supplyAsync(() -> {
+            fix.run();
+            return true;
+          })
+          .thenAcceptLater(done -> {
+            validationActions.setDisable(false);
+            if (onSuccess != null) {
+              onSuccess.run();
+            }
+            reloadValidation();
+          })
+          .onErrorLater(e -> {
+            validationActions.setDisable(false);
+            LOG.error("Failed to fix the emulator issue: {}", e.getMessage(), e);
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("validation.emulator.action.fix_failed", e.getMessage()));
+          });
+    });
+  }
+
+  /**
+   * Saves one changed value, the unsaved values of the form are not part of it.
+   */
+  private static void saveFix(GameEmulatorRepresentation emu, String oldValue, String newValue, Consumer<String> setter) {
+    setter.accept(newValue);
+    try {
+      client.getEmulatorService().saveGameEmulator(emu);
+      client.getGameService().clearCache(emu.getId());
+    }
+    catch (RuntimeException e) {
+      setter.accept(oldValue);
+      throw e;
+    }
+  }
+
+  /**
+   * Validates the emulators again without touching the unsaved values of the form.
+   */
+  private void reloadValidation() {
+    JFXFuture
+        .supplyAsync(() -> {
+          client.getEmulatorService().clearCache();
+          return client.getEmulatorService().getValidatedGameEmulators();
+        })
+        .thenAcceptLater(result -> {
+          for (GameEmulatorRepresentation validated : result) {
+            emulators.stream().filter(e -> e.getId() == validated.getId()).findFirst()
+                .ifPresent(e -> e.setValidationStates(validated.getValidationStates()));
+          }
+          refreshList();
+          emulator.ifPresent(this::refreshValidation);
+        })
+        .onErrorLater(e -> LOG.error("Emulator validation failed: {}", e.getMessage(), e));
+  }
+
+  private static Button createAlertButton(String text, String iconLiteral, Runnable action) {
+    FontIcon icon = new FontIcon(iconLiteral);
+    icon.setIconSize(16);
+    icon.getStyleClass().add("c-icon-error-text-light");
+    Button button = new Button(text);
+    button.getStyleClass().add("sm-alert-button");
+    button.setGraphic(icon);
+    button.setMnemonicParsing(false);
+    button.setOnAction(e -> action.run());
+    return button;
+  }
+
   //------------------------------------------- view lifecycle
 
   @Override
@@ -819,7 +989,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    for (Node node : List.of(createBtn, duplicateBtn, deleteBtn, statusPill, validationBox, validationText, descriptionBox, safeNameBox, romsFolderBox, mediasFolderBox, customField1Box,
+    for (Node node : List.of(createBtn, editIniBtn, duplicateBtn, deleteBtn, statusPill, validationBox, validationText, validationActions, descriptionBox, safeNameBox, romsFolderBox, mediasFolderBox, customField1Box,
         selectFolderButtonMedia, openFolderButtonMedia, scriptsPanel)) {
       node.managedProperty().bind(node.visibleProperty());
     }

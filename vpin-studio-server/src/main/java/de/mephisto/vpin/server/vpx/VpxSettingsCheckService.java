@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
  * Check of the settings of a VPX emulator (#1135): which VPinballX.ini VPX reads, where VPX 10.9 looks for each kind
  * of file (see {@link VpxPluginFolders}), which renderer fills its display windows, and where this differs from what
  * the Studio or the frontend expects. The check writes nothing, only
- * {@link #applyRecommendedPriorities(GameEmulator)} changes the ini on request.
+ * {@link #applyRecommendedPriorities(GameEmulator)} and {@link #fix(GameEmulator, Code)} change the ini on request.
  * <p>
  * The lookup order of the plugins (vpinball sources, plugins/pinmame, altsound, serum, vni, pup, dof): the files next
  * to the table first, then the folder set in VPinballX.ini. Without such a folder, VPX 10.9 does not read the shared
@@ -233,7 +233,14 @@ public class VpxSettingsCheckService {
     if (row.isPluginEnabled() && pinMamePath != null) {
       setFolder(row, pinMamePath, SetBy.INI);
       if (!new File(pinMamePath, "roms").isDirectory()) {
-        warn(row, Code.PINMAME_PATH_MISSING, pinMamePath.getAbsolutePath());
+        // the VPinMAME folder is only recommended if it has the ROMs
+        File mameFolder = c.mameFolder();
+        if (mameFolder != null && new File(mameFolder, "roms").isDirectory()) {
+          warn(row, Code.PINMAME_PATH_MISSING, pinMamePath.getAbsolutePath(), mameFolder.getAbsolutePath());
+        }
+        else {
+          warn(row, Code.PINMAME_PATH_MISSING, pinMamePath.getAbsolutePath());
+        }
       }
       return row;
     }
@@ -456,6 +463,37 @@ public class VpxSettingsCheckService {
     }
     LOG.info("Applied the recommended renderer priorities to {} of {}", changed, ini.getAbsolutePath());
     return changed;
+  }
+
+  /**
+   * Writes the recommended folder of a finding into the VPinballX.ini of the emulator: the PinUP folder as PUPFolder,
+   * the VPinMAME folder as PinMAMEPath. VPX writes the ini when it exits, so it must not run.
+   *
+   * @return false if the emulator does not have the finding (anymore)
+   * @throws IllegalStateException if there is no automatic fix or no ini yet
+   */
+  public boolean fix(@NonNull GameEmulator emulator, @NonNull Code code) throws Exception {
+    FolderCheck folder = check(emulator).getFolders().stream().filter(f -> f.getCode() == code).findFirst().orElse(null);
+    if (folder == null) {
+      return false;
+    }
+    List<String> args = folder.getArgs();
+    Map<String, String> values = switch (code) {
+      case PUP_FOLDER_UNSET, PUP_FOLDER_MISMATCH -> Map.of("PUPFolder", args.getLast());
+      case PINMAME_PATH_MISSING -> args.size() > 1 ? Map.of("PinMAMEPath", args.getLast()) : Map.of();
+      default -> Map.of();
+    };
+    if (values.isEmpty()) {
+      throw new IllegalStateException("There is no automatic fix for this issue.");
+    }
+    File ini = vpxSettingsService.findIniFile(emulator);
+    if (ini == null || !ini.isFile()) {
+      throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\". Start VPX once to create it.");
+    }
+    String section = folder.getKind() == FolderKind.PUP ? "Plugin.PUP" : "Plugin.PinMAME";
+    VpxIni.setValues(ini, section, values);
+    LOG.info("Fixed {}: set [{}] {} in {}", code, section, values, ini.getAbsolutePath());
+    return true;
   }
 
   private static int intValue(@Nullable String raw, int defaultValue) {

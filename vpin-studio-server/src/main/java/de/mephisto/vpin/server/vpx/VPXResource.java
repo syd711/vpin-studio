@@ -16,6 +16,7 @@ import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.UniversalUploadService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.resources.ResourceLoader;
+import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
@@ -37,6 +38,7 @@ import java.util.Map;
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 import static de.mephisto.vpin.server.util.RequestUtil.CONTENT_LENGTH;
 import static de.mephisto.vpin.server.util.RequestUtil.CONTENT_TYPE;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
@@ -109,6 +111,27 @@ public class VPXResource {
       throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
     }
     return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
+  }
+
+  /**
+   * Fixes a finding of the settings check in the VPinballX.ini, see {@link VpxSettingsCheckService#fix}.
+   */
+  @PostMapping("/settingscheck/{emulatorId}/fix/{code}")
+  public boolean fixSetting(@PathVariable("emulatorId") int emulatorId, @PathVariable("code") VpxSettingsCheck.Code code) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+    }
+    if (SystemService.isVPXRunning()) {
+      throw new ResponseStatusException(CONFLICT, "VPX is running and overwrites the VPinballX.ini when it exits. Close it first.");
+    }
+    try {
+      return vpxSettingsCheckService.fix(emulator, code);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to fix {} of \"{}\": {}", code, emulator.getName(), e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
+    }
   }
 
   @GetMapping("/checksum/{id}")

@@ -54,8 +54,8 @@ import static de.mephisto.vpin.ui.Studio.client;
 
 /**
  * View of the VPX settings check (#1135): which VPinballX.ini VPX reads, where it looks for each kind of file, which
- * renderer fills the display windows of VPX 10.9 and the tables whose files VPX will not find. The only change it
- * offers is writing the recommended renderer priorities. Shown in the right panel of the VPX tab, see
+ * renderer fills the display windows of VPX 10.9 and the tables whose files VPX will not find. The only changes it
+ * offers are writing the recommended renderer priorities and the recommended PUP and PinMAME folders. Shown in the right panel of the VPX tab, see
  * {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
  */
 public class VpxSettingsCheckController implements Initializable {
@@ -309,8 +309,54 @@ public class VpxSettingsCheckController implements Initializable {
 
     if (folder.getCode() != null) {
       row.getChildren().add(findingRow(folder.getCode().getSeverity(), findingText(folder.getCode(), folder.getArgs())));
+      String change = VpxSettingsCheck.getFixDescription(folder.getCode(), folder.getArgs());
+      if (change != null) {
+        Button fix = fixButton(Messages.get("validation.emulator.action.fix"));
+        fix.setOnAction(e -> onFix(fix, folder.getCode(), change));
+        VBox.setMargin(fix, new Insets(4, 0, 0, 24));
+        row.getChildren().add(fix);
+      }
     }
     return row;
+  }
+
+  /**
+   * Writes the recommended folder into the VPinballX.ini and runs the check again.
+   */
+  private void onFix(Button button, Code code, String change) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null) {
+      return;
+    }
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("validation.emulator.action.fix_title"),
+        change, Messages.get(KEY + "apply_priorities_text"), Messages.get("validation.emulator.action.fix"));
+    if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+      return;
+    }
+    button.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getVpxService().fixSetting(target.getId(), code))
+        .thenAcceptLater(fixed -> {
+          // another emulator may have been selected in the meantime, its check is already running
+          if (emulator != null && emulator.getId() == target.getId()) {
+            refresh();
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to fix {}: {}", code, e.getMessage(), e);
+          button.setDisable(false);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("validation.emulator.action.fix_failed", e.getMessage()));
+        });
+  }
+
+  private static Button fixButton(String text) {
+    FontIcon icon = new FontIcon("mdi2a-auto-fix");
+    icon.setIconSize(16);
+    icon.getStyleClass().add("c-icon-white");
+    Button button = new Button(text);
+    button.getStyleClass().add("sm-button");
+    button.setGraphic(icon);
+    button.setMnemonicParsing(false);
+    return button;
   }
 
   /**
@@ -329,13 +375,7 @@ public class VpxSettingsCheckController implements Initializable {
 
     List<DisplayCheck> tied = check.getDisplays().stream().filter(DisplayCheck::hasPriorityTie).toList();
     if (!tied.isEmpty()) {
-      Button apply = new Button(Messages.get(KEY + "apply_priorities"));
-      apply.getStyleClass().add("sm-button");
-      FontIcon icon = new FontIcon("mdi2a-auto-fix");
-      icon.setIconSize(16);
-      icon.getStyleClass().add("c-icon-white");
-      apply.setGraphic(icon);
-      apply.setMnemonicParsing(false);
+      Button apply = fixButton(Messages.get(KEY + "apply_priorities"));
       apply.setOnAction(e -> onApplyPriorities(check, tied));
       box.getChildren().add(apply);
     }

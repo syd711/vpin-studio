@@ -87,6 +87,26 @@ public class VpxSettingsCheck {
     }
   }
 
+  /**
+   * The change the automatic fix of a finding makes in the VPinballX.ini, for the confirmation of the user.
+   *
+   * @param args the arguments of the finding, the recommended folder is the last one
+   * @return e.g. {@code [Plugin.PUP] PUPFolder = C:\\vPinball\\PinUPSystem}, null if there is no automatic fix
+   */
+  @Nullable
+  public static String getFixDescription(@Nullable Code code, @Nullable List<String> args) {
+    if (code == null || args == null) {
+      return null;
+    }
+    return switch (code) {
+      case PUP_FOLDER_UNSET -> args.isEmpty() ? null : "[Plugin.PUP] PUPFolder = " + args.getLast();
+      case PUP_FOLDER_MISMATCH -> args.size() < 2 ? null : "[Plugin.PUP] PUPFolder = " + args.getLast();
+      // without a VPinMAME folder with ROMs, the only argument is the invalid path
+      case PINMAME_PATH_MISSING -> args.size() < 2 ? null : "[Plugin.PinMAME] PinMAMEPath = " + args.getLast();
+      default -> null;
+    };
+  }
+
   public static class IniInfo {
     private String path;
     private boolean exists;

@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -365,5 +366,49 @@ public class VpxSettingsCheckServiceTest {
     assertThat(display(service.check(emulator), VpxSettingsCheck.DisplayWindow.Backglass).getFindings()).isEmpty();
     // nothing left to do
     assertThat(service.applyRecommendedPriorities(emulator)).isEmpty();
+  }
+
+  @Test
+  void fix_pupFolder() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.PUP]\r\nEnable = 1\r\n\r\n[Player]\r\nFoo = 1\r\n");
+    new File(pinup, "PUPVideos/afm").mkdirs();
+    lenient().when(systemService.getPinupInstallationFolder()).thenReturn(pinup);
+    GameEmulator emulator = emulator("10.9.0", "");
+
+    assertThat(service.fix(emulator, Code.PUP_FOLDER_MISMATCH)).isFalse();
+    assertThat(service.fix(emulator, Code.PUP_FOLDER_UNSET)).isTrue();
+    assertThat(Files.readString(ini.toPath()))
+        .isEqualTo("[Plugin.PUP]\r\nEnable = 1\r\nPUPFolder = " + pinup.getAbsolutePath() + "\r\n\r\n[Player]\r\nFoo = 1\r\n");
+    assertThat(service.getEmulatorFindings(emulator)).isEmpty();
+
+    File other = tempDir.resolve("Other").toFile();
+    other.mkdirs();
+    Files.writeString(ini.toPath(), "[Plugin.PUP]\nPUPFolder = " + other + "\n");
+    assertThat(service.fix(emulator, Code.PUP_FOLDER_MISMATCH)).isTrue();
+    assertThat(service.getEmulatorFindings(emulator)).isEmpty();
+  }
+
+  @Test
+  void fix_withoutIni() {
+    new File(pinup, "PUPVideos/afm").mkdirs();
+    lenient().when(systemService.getPinupInstallationFolder()).thenReturn(pinup);
+    assertThatThrownBy(() -> service.fix(emulator("10.9.0", ""), Code.PUP_FOLDER_UNSET)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void fix_pinMamePath_onlyWithRoms() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.PinMAME]\nPinMAMEPath = " + tempDir.resolve("Missing") + "\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+    List<String> args = folder(service.check(emulator), FolderKind.PINMAME).getArgs();
+    assertThat(args).hasSize(1);
+    assertThat(VpxSettingsCheck.getFixDescription(Code.PINMAME_PATH_MISSING, args)).isNull();
+    assertThatThrownBy(() -> service.fix(emulator, Code.PINMAME_PATH_MISSING)).isInstanceOf(IllegalStateException.class);
+
+    new File(mame, "roms").mkdirs();
+    args = folder(service.check(emulator), FolderKind.PINMAME).getArgs();
+    assertThat(VpxSettingsCheck.getFixDescription(Code.PINMAME_PATH_MISSING, args))
+        .isEqualTo("[Plugin.PinMAME] PinMAMEPath = " + mame.getAbsolutePath());
+    assertThat(service.fix(emulator, Code.PINMAME_PATH_MISSING)).isTrue();
+    assertThat(folder(service.check(emulator), FolderKind.PINMAME).getStatus()).isEqualTo(Severity.OK);
   }
 }

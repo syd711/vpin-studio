@@ -10,6 +10,7 @@
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
@@ -89,6 +90,14 @@
                            </children>
                         </VBox>
                         <Label fx:id="statusPill" minWidth="-Infinity" styleClass="sm-pill" />
+                        <Button fx:id="editIniBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onEditIni" styleClass="sm-button, sm-button-icon">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-file-document-edit-outline" iconSize="16" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip text="%validation.emulator.action.edit_ini" />
+                           </tooltip>
+                        </Button>
                         <Button fx:id="duplicateBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onDuplicate" styleClass="sm-button, sm-button-icon">
                            <graphic>
                               <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-duplicate" iconSize="16" />
@@ -130,6 +139,11 @@
                                        <children>
                                           <Label fx:id="validationTitle" styleClass="sm-alert-title" wrapText="true" />
                                           <Label fx:id="validationText" styleClass="sm-alert-text" wrapText="true" />
+                                          <FlowPane fx:id="validationActions" hgap="6.0" vgap="6.0">
+                                             <VBox.margin>
+                                                <Insets top="8.0" />
+                                             </VBox.margin>
+                                          </FlowPane>
                                        </children>
                                     </VBox>
                                  </children>

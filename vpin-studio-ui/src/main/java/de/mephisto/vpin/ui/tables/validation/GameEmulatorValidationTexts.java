@@ -76,7 +76,9 @@ public class GameEmulatorValidationTexts {
       }
       case CODE_VPX_PINMAME_PATH_MISSING: {
         label = Messages.get("validation.emulator.vpx_pinmame_path_missing.label");
-        text = Messages.get("validation.emulator.vpx_pinmame_path_missing.text", options(state, 1));
+        boolean fixable = state.getOptions() != null && state.getOptions().size() > 1;
+        text = fixable ? Messages.get("validation.emulator.vpx_pinmame_path_missing.text_fix", options(state, 2))
+            : Messages.get("validation.emulator.vpx_pinmame_path_missing.text", options(state, 1));
         break;
       }
       case CODE_VPX_PUP_FOLDER_MISMATCH: {

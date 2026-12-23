@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
@@ -82,6 +83,29 @@ public class VpxServiceClient extends VPinStudioClientService {
    */
   public VpxSettingsCheck applyRecommendedPriorities(int emulatorId) {
     return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/priorities", new HashMap<>(), VpxSettingsCheck.class);
+  }
+
+  /**
+   * Writes the recommended value of a finding into the VPinballX.ini of the emulator.
+   *
+   * @return false if the emulator does not have the finding (anymore)
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public boolean fixSetting(int emulatorId, VpxSettingsCheck.Code code) {
+    try {
+      return Boolean.TRUE.equals(getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/fix/" + code.name(), new HashMap<>(), Boolean.class));
+    }
+    catch (RestClientResponseException e) {
+      String message = null;
+      try {
+        Map<?, ?> body = e.getResponseBodyAs(Map.class);
+        message = body != null && body.get("message") != null ? String.valueOf(body.get("message")) : null;
+      }
+      catch (Exception ex) {
+        LOG.warn("Unreadable error response: {}", ex.getMessage());
+      }
+      throw new IllegalStateException(message != null ? message : e.getMessage(), e);
+    }
   }
 
   public POVRepresentation getPOV(int gameId) {
