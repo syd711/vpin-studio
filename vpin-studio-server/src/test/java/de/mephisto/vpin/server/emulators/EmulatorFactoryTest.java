@@ -48,6 +48,21 @@ public class EmulatorFactoryTest {
   }
 
   @Test
+  void setScriptExe_replacesTheDefaultExecutableOnly() {
+    String script = EmulatorFactory.setScriptExe(EmulatorFactory.VPX_109_LAUNCH_SCRIPT, "VPinballX_GL64.exe");
+    assertThat(script).contains("\nSET VPXEXE=VPinballX_GL64.exe\n").contains("(SET VPXEXE=[ALTEXE] )");
+    assertThat(script).doesNotContain("VPinballX_BGFX64.exe");
+  }
+
+  @Test
+  void toExeParameters_removesOptionsRejectedBy109() {
+    String parameters = "-DisableTrueFullScreen -minimized /play \"[TABLEPATH]\\[TABLEFILE]\"";
+    assertThat(EmulatorFactory.toExeParameters(parameters, true)).isEqualTo("/play \"[TABLEPATH]\\[TABLEFILE]\"");
+    assertThat(EmulatorFactory.toExeParameters(parameters, false)).isEqualTo(parameters);
+    assertThat(EmulatorFactory.toExeParameters(null, true)).isEqualTo("-play \"[TABLEPATH]\\[TABLEFILE]\"");
+  }
+
+  @Test
   void vpx109Template_isVisualPinballType() {
     assertThat(EmulatorTemplate.VPX_109.getEmulatorType()).isEqualTo(EmulatorType.VisualPinball);
   }

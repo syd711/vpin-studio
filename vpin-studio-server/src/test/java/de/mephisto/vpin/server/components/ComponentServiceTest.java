@@ -1,21 +1,28 @@
 package de.mephisto.vpin.server.components;
 
 import de.mephisto.vpin.connectors.github.GithubRelease;
+import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.components.facades.*;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.system.SystemService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,6 +53,8 @@ public class ComponentServiceTest {
   private DOFLinxComponent dofLinxComponent;
   @Mock
   private DOFComponent dofComponent;
+  @Mock
+  private ComponentArchiveCache archiveCache;
 
   @InjectMocks
   private ComponentService service;
@@ -237,6 +246,96 @@ public class ComponentServiceTest {
     when(backglassComponent.getInstalledReleaseTag()).thenReturn("3.0.18");
     service.getComponent(ComponentType.b2sbackglass);
     assertEquals("3.0.18", component.getInstalledVersion());
+  }
+
+  // ---- side by side VPX installation ----
+
+  private static final String TAG = "v10.9.0-7468-24fe1d6c7";
+
+  /**
+   * An archive like the ones of the VPX releases, installed by the real archive handler.
+   */
+  private File setUpVpxRelease(File root, String exeName) throws Exception {
+    File vpx108 = new File(root, "VisualPinball");
+    assertTrue(vpx108.mkdirs());
+    Files.writeString(new File(vpx108, "VPinballX64.exe").toPath(), "10.8");
+
+    File archive = new File(root, "archive.zip");
+    try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
+      zip.putNextEntry(new ZipEntry(exeName));
+      zip.write("10.9".getBytes());
+      zip.closeEntry();
+      zip.putNextEntry(new ZipEntry("scripts/core.vbs"));
+      zip.closeEntry();
+    }
+
+    GithubRelease release = mock(GithubRelease.class);
+    when(release.getTag()).thenReturn(TAG);
+    ReleaseArtifact artifact = new ReleaseArtifact(release);
+    artifact.setName("vpx.zip");
+    when(release.getArtifacts()).thenReturn(List.of(artifact));
+
+    Component component = componentWithType(ComponentType.vpinball);
+    component.setInstalledVersion("v10.8.0-2051-28dd6c3");
+    when(componentRepository.findByType(ComponentType.vpinball)).thenReturn(Optional.of(component));
+    when(vpxComponent.loadReleases()).thenReturn(List.of(release));
+    when(vpxComponent.getExtractionFolder(any(), any())).thenAnswer(i -> i.getArgument(0));
+    when(vpxComponent.getRootFolderInArchiveIndicators()).thenReturn(List.of("VPinballX64.exe"));
+    lenient().when(vpxComponent.getTargetFolder()).thenReturn(vpx108);
+    when(archiveCache.supplier(any(), any(), any())).thenReturn(log -> archive);
+    return vpx108;
+  }
+
+  @Test
+  void installVpxEmulator_installsNextToTheExistingInstallation(@TempDir File root) throws Exception {
+    File vpx108 = setUpVpxRelease(root, "VPinballX_BGFX64.exe");
+    File exe = new File(root, "VisualPinball109/VPinballX_BGFX64.exe");
+    GameEmulator emulator = new GameEmulator();
+    when(emulatorService.createVpxEmulator("10.9", exe, vpx108)).thenReturn(emulator);
+
+    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath());
+
+    assertNull(result.log().getStatus());
+    assertSame(emulator, result.emulator());
+    assertTrue(exe.exists());
+    assertArrayEquals(new String[]{"VPinballX64.exe"}, vpx108.list());
+    // the version is the one of the component folder
+    assertEquals("v10.8.0-2051-28dd6c3", service.getComponent(ComponentType.vpinball).getInstalledVersion());
+  }
+
+  @Test
+  void installVpxEmulator_deletesTheFiles_whenArtifactHasNoExecutable(@TempDir File root) throws Exception {
+    File vpx108 = setUpVpxRelease(root, "index.html");
+
+    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath());
+
+    assertNotNull(result.log().getStatus());
+    assertNull(result.emulator());
+    assertFalse(new File(root, "VisualPinball109").exists());
+    verify(emulatorService, never()).createVpxEmulator(any(), any(), any());
+  }
+
+  @Test
+  void installVpxEmulator_keepsTheFiles_whenEmulatorCreationFails(@TempDir File root) throws Exception {
+    File vpx108 = setUpVpxRelease(root, "VPinballX_BGFX64.exe");
+    when(emulatorService.createVpxEmulator(any(), any(), any())).thenThrow(new IllegalStateException("locked"));
+
+    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath());
+
+    assertTrue(result.log().getStatus().contains("locked"));
+    assertNull(result.emulator());
+    assertTrue(new File(root, "VisualPinball109/VPinballX_BGFX64.exe").exists());
+  }
+
+  @Test
+  void resolveNewVpxFolder_neverUsesAFolderWithFiles(@TempDir File root) throws Exception {
+    File source = new File(root, "VisualPinball");
+    File folder = new File(root, "VisualPinball109");
+    assertEquals(folder, ComponentService.resolveNewVpxFolder(source, "10.9"));
+    assertTrue(folder.mkdirs());
+    assertEquals(folder, ComponentService.resolveNewVpxFolder(source, "10.9"));
+    Files.writeString(new File(folder, "table.vpx").toPath(), "");
+    assertEquals(new File(root, "VisualPinball109_2"), ComponentService.resolveNewVpxFolder(source, "10.9"));
   }
 
   // ---- helper ----

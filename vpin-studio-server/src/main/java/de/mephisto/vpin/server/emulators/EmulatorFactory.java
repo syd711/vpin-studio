@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
 import de.mephisto.vpin.server.frontend.popper.pupgames.PUPGameImporter;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.steam.SteamService;
 import de.mephisto.vpin.server.system.SystemService;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.regex.Matcher;
 
 @Service
 public class EmulatorFactory implements ApplicationContextAware, InitializingBean {
@@ -105,6 +107,63 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
             }
         }
         return validation;
+    }
+
+    /**
+     * The emulator of a VPX installation next to an existing one, based on the preset of its version.
+     *
+     * @param version the minor version, e.g. "10.9"
+     * @param exe     the executable of the new installation
+     * @param source  the emulator of the existing installation, if there is one
+     */
+    @NonNull
+    GameEmulator createVpxEmulator(@NonNull String version, @NonNull File exe, @Nullable GameEmulator source) {
+        boolean vpx109 = EmulatorVersion.isVpx109CommandLine(version);
+        GameEmulatorRepresentation preset = (vpx109 ? create(EmulatorTemplate.VPX_109) : create(EmulatorType.VisualPinball)).getGameEmulator();
+        File installationFolder = exe.getParentFile();
+
+        GameEmulator emulator = new GameEmulator();
+        emulator.setId(-1);
+        emulator.setType(EmulatorType.VisualPinball);
+        emulator.setEnabled(true);
+        emulator.setName("Visual Pinball X " + version);
+        emulator.setDescription("Visual Pinball X " + version);
+        emulator.setGameExt(preset.getGameExt());
+        emulator.setInstallationDirectory(installationFolder.getAbsolutePath());
+        emulator.setGamesDirectory(new File(installationFolder, "Tables").getAbsolutePath());
+        emulator.setRomDirectory(preset.getRomDirectory());
+        emulator.setKeepDisplays(preset.getKeepDisplays());
+        emulator.setMediaDirectory(source != null && source.getMediaDirectory() != null ? source.getMediaDirectory() : preset.getMediaDirectory());
+        emulator.setExeName(exe.getName());
+        emulator.setExeParameters(toExeParameters(source != null ? source.getExeParameters() : null, vpx109));
+        if (preset.getLaunchScript() != null) {
+            emulator.setLaunchScript(createScript(true, setScriptExe(preset.getLaunchScript().getScript(), exe.getName())));
+        }
+        if (preset.getExitScript() != null) {
+            emulator.setExitScript(preset.getExitScript());
+        }
+        return emulator;
+    }
+
+    /**
+     * The preset starts the default executable, the installed build may have another one, e.g. VPinballX_GL64.exe.
+     */
+    @NonNull
+    static String setScriptExe(@NonNull String script, @NonNull String exeName) {
+        return script.replaceFirst("(?m)^SET VPXEXE=.*$", Matcher.quoteReplacement("SET VPXEXE=" + exeName));
+    }
+
+    /**
+     * PinballX starts the executable itself: the parameters of the existing emulator, without the ones VPX 10.9 rejects.
+     */
+    @NonNull
+    static String toExeParameters(@Nullable String parameters, boolean vpx109) {
+        String result = parameters != null ? parameters : "";
+        if (vpx109) {
+            result = result.replaceAll("(?i)(^|\\s)[-/](Primary|Minimized|ExtMinimized|EnableTrueFullScreen|DisableTrueFullScreen)(?=\\s|$)", "");
+        }
+        result = result.trim();
+        return result.isEmpty() ? "-play \"[TABLEPATH]\\[TABLEFILE]\"" : result;
     }
 
     private boolean isStandalone() {

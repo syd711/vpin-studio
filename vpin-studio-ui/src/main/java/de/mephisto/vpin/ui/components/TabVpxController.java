@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
+import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
 import javafx.collections.FXCollections;
@@ -27,6 +28,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
@@ -59,6 +62,9 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
 
   /** the settings check is the right panel's second view, its selection is kept for the session */
   private static boolean showSettingsCheck;
+
+  /** the emulator of the last side by side installation, selected with the next refresh, -1 for none */
+  private int installedEmulatorId = -1;
 
   @Nullable
   private VpxSettingsCheckController settingsCheckController;
@@ -118,6 +124,45 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     return target != null ? target.folder() : super.getTargetFolder();
   }
 
+  /**
+   * The version of the selected installation. The file version of the emulator is unknown if its executable can't be
+   * read, the version of the component is only valid for the component folder.
+   */
+  @Nullable
+  private String getInstalledMinorVersion() {
+    VpxTarget target = emulatorCombo.getValue();
+    String version = target != null && target.emulator() != null ? VpxVersions.getMinorVersion(target.emulator().getEmulatorVersion()) : null;
+    if (version == null && component != null && (target == null || isSameFolder(target.folder(), component.getTargetFolder()))) {
+      version = VpxVersions.getMinorVersion(component.getInstalledVersion());
+    }
+    return version;
+  }
+
+  private boolean isMinorVersionChange() {
+    return component != null && component.isInstalled()
+        && VpxVersions.isMinorVersionChange(getInstalledMinorVersion(), componentUpdateController.getSelectedReleaseTag());
+  }
+
+  @Override
+  protected boolean isNewEmulatorSupported() {
+    return Features.EMULATORS_CRUD && isMinorVersionChange();
+  }
+
+  @Override
+  protected void emulatorInstalled(@NonNull GameEmulatorRepresentation emulator) {
+    installedEmulatorId = emulator.getId();
+  }
+
+  @Override
+  protected String getInstallWarning() {
+    if (!isMinorVersionChange()) {
+      return null;
+    }
+    String warning = Messages.get("components.vpx.new_emulator.overwrite_warning", getInstalledMinorVersion(),
+        VpxVersions.getMinorVersion(componentUpdateController.getSelectedReleaseTag()), getTargetFolder());
+    return isNewEmulatorSupported() ? warning + "\n\n" + Messages.get("components.vpx.new_emulator.overwrite_hint") : warning;
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     super.initialize();
@@ -132,7 +177,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
 
     emulatorCombo.valueProperty().addListener((obs, oldValue, newValue) -> {
       if (!updatingTargets) {
-        applyTarget(newValue);
+        applyTarget(newValue, false);
       }
     });
 
@@ -261,7 +306,15 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     // keep the selection over refreshes, the component folder otherwise
     VpxTarget selection = emulatorCombo.getValue();
     VpxTarget newSelection = null;
-    if (selection != null) {
+    boolean newlyInstalled = false;
+    if (installedEmulatorId > 0) {
+      newSelection = targets.stream().filter(t -> t.emulator() != null && t.emulator().getId() == installedEmulatorId).findFirst().orElse(null);
+      newlyInstalled = newSelection != null;
+      if (newlyInstalled) {
+        installedEmulatorId = -1;
+      }
+    }
+    if (newSelection == null && selection != null) {
       newSelection = targets.stream().filter(t -> isSameTarget(t, selection)).findFirst().orElse(null);
     }
     if (newSelection == null) {
@@ -280,22 +333,24 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
       updatingTargets = false;
     }
     emulatorCombo.setVisible(targets.size() > 1);
-    applyTarget(newSelection);
+    // the shown log is the one of the new emulator's installation
+    applyTarget(newSelection, newlyInstalled);
   }
 
-  private void applyTarget(@Nullable VpxTarget target) {
+  private void applyTarget(@Nullable VpxTarget target, boolean keepLog) {
     if (component == null) {
       return;
     }
     refreshSettingsCheck(target, false);
     boolean isComponentFolder = target == null || isSameFolder(target.folder(), component.getTargetFolder());
-    componentUpdateController.setTargetFolder(isComponentFolder ? null : target.folder());
+    componentUpdateController.setTargetFolder(isComponentFolder ? null : target.folder(), keepLog);
     if (isComponentFolder) {
       componentSummaryController.setTargetOverride(null, null);
     }
     else {
       componentSummaryController.setTargetOverride(target.folder(), target.emulator() != null ? target.emulator().getEmulatorVersion() : null);
     }
+    componentUpdateController.refreshNewEmulatorButton();
   }
 
   private static boolean isSameTarget(VpxTarget a, VpxTarget b) {

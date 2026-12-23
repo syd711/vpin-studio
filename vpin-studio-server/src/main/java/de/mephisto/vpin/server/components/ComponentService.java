@@ -7,8 +7,12 @@ import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentProgressRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.components.facades.*;
+import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -397,6 +401,101 @@ public class ComponentService implements InitializingBean {
     }
     finally {
       progressTracker.finish(type, operation);
+    }
+  }
+
+  /**
+   * @param emulator the created emulator, null if the installation failed
+   */
+  public record VpxEmulatorInstallation(@NonNull ReleaseArtifactActionLog log, @Nullable GameEmulator emulator) {
+  }
+
+  /**
+   * Installs a VPX release side by side: into a new folder next to the given installation, which is not changed, and
+   * creates an emulator for it.
+   *
+   * @param sourceDirectory the existing VPX installation, its emulator is the template of the new one
+   */
+  @NonNull
+  public VpxEmulatorInstallation installVpxEmulator(@NonNull String tag, @NonNull String artifact, @NonNull String sourceDirectory) {
+    String version = VpxVersions.getMinorVersion(tag);
+    if (version == null) {
+      throw new UnsupportedOperationException("The VPX version of the release \"" + tag + "\" is unknown.");
+    }
+
+    File sourceFolder = new File(sourceDirectory).getAbsoluteFile();
+    File targetFolder = resolveNewVpxFolder(sourceFolder, version);
+    boolean existed = targetFolder.exists();
+    LOG.info("Installing VPX {} as new emulator into {}", tag, targetFolder.getAbsolutePath());
+
+    boolean installed = false;
+    try {
+      ReleaseArtifactActionLog log = install(ComponentType.vpinball, tag, artifact, targetFolder.getAbsolutePath(), false);
+      if (log.getStatus() != null) {
+        return new VpxEmulatorInstallation(log, null);
+      }
+      File exe = EmulatorVersion.findVpxExe(targetFolder);
+      if (exe == null) {
+        log.setStatus("The artifact \"" + artifact + "\" contains no VPX executable, no emulator was created.");
+        return new VpxEmulatorInstallation(log, null);
+      }
+
+      // the files are complete from here on, so they are kept if only the emulator can't be created
+      installed = true;
+      try {
+        GameEmulator emulator = emulatorService.createVpxEmulator(version, exe, sourceFolder);
+        log.log("Created emulator \"" + emulator.getName() + "\" for \"" + targetFolder.getAbsolutePath() + "\"");
+        return new VpxEmulatorInstallation(log, emulator);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to create the emulator for {}: {}", targetFolder.getAbsolutePath(), e.getMessage(), e);
+        log.setStatus("VPX was installed into \"" + targetFolder.getAbsolutePath() + "\", but the emulator could not be created: " + e.getMessage());
+        return new VpxEmulatorInstallation(log, null);
+      }
+    }
+    finally {
+      if (!installed) {
+        deleteFailedInstallation(targetFolder, existed);
+      }
+    }
+  }
+
+  /**
+   * An unused folder next to the given installation, e.g. "VisualPinball109". Existing files are never overwritten.
+   */
+  @NonNull
+  static File resolveNewVpxFolder(@NonNull File sourceFolder, @NonNull String version) {
+    File parent = sourceFolder.getParentFile() != null ? sourceFolder.getParentFile() : sourceFolder;
+    String name = "VisualPinball" + version.replace(".", "");
+    File folder = new File(parent, name);
+    for (int i = 2; folder.exists() && !isEmptyFolder(folder); i++) {
+      folder = new File(parent, name + "_" + i);
+    }
+    return folder;
+  }
+
+  private static boolean isEmptyFolder(@NonNull File folder) {
+    String[] files = folder.list();
+    return files != null && files.length == 0;
+  }
+
+  /**
+   * Only called for a folder that did not exist or was empty before the installation.
+   */
+  private static void deleteFailedInstallation(@NonNull File folder, boolean existed) {
+    if (!folder.exists()) {
+      return;
+    }
+    try {
+      if (existed) {
+        FileUtils.cleanDirectory(folder);
+      }
+      else {
+        FileUtils.deleteDirectory(folder);
+      }
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to delete the incomplete installation {}: {}", folder.getAbsolutePath(), e.getMessage());
     }
   }
 

@@ -4,7 +4,9 @@ import de.mephisto.vpin.connectors.github.DiffEntry;
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
 import de.mephisto.vpin.restclient.components.*;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.server.components.facades.ComponentFacade;
+import de.mephisto.vpin.server.games.GameEmulator;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -91,6 +93,27 @@ public class ComponentsResource {
     ReleaseArtifactActionLog log = componentService.install(installation.getComponent(), installation.getReleaseTag(), 
         installation.getArtifactName(), installation.getTargetFolder(), false);
     return toActionLog(log);
+  }
+
+  /**
+   * Installs the VPX release into a new folder next to the given target folder and creates an emulator for it.
+   */
+  @PostMapping("/install/vpxemulator")
+  public ComponentActionLogRepresentation installVpxEmulator(@RequestBody ComponentInstallation installation) {
+    ComponentService.VpxEmulatorInstallation result = componentService.installVpxEmulator(installation.getReleaseTag(),
+        installation.getArtifactName(), installation.getTargetFolder());
+    ComponentActionLogRepresentation representation = toActionLog(result.log());
+    GameEmulator emulator = result.emulator();
+    if (emulator != null) {
+      GameEmulatorRepresentation emulatorRepresentation = new GameEmulatorRepresentation();
+      emulatorRepresentation.setId(emulator.getId());
+      emulatorRepresentation.setType(emulator.getType());
+      emulatorRepresentation.setName(emulator.getName());
+      emulatorRepresentation.setInstallationDirectory(emulator.getInstallationDirectory());
+      emulatorRepresentation.setEmulatorVersion(emulator.getEmulatorVersion());
+      representation.setEmulator(emulatorRepresentation);
+    }
+    return representation;
   }
 
   @PostMapping("/simulate")

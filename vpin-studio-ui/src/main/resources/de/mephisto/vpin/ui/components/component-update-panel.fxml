@@ -118,6 +118,14 @@
                         </Button>
                      </children>
                   </HBox>
+                  <Button fx:id="installNewBtn" maxWidth="Infinity" mnemonicParsing="false" onAction="#onInstallNew" styleClass="sm-simulate-button">
+                     <graphic>
+                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-plus-box-multiple-outline" iconSize="18" />
+                     </graphic>
+                     <tooltip>
+                        <Tooltip prefWidth="300.0" text="%components.vpx.new_emulator.install_tooltip" wrapText="true" />
+                     </tooltip>
+                  </Button>
                   <HBox fx:id="hintRow" spacing="8.0">
                      <children>
                         <FontIcon styleClass="c-icon-subtle" iconLiteral="mdi2i-information-outline" iconSize="16" />

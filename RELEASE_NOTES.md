@@ -25,6 +25,13 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Place DMD**: Finds the DMD area on the image, like "Detect position" of the B2S plugin, and saves it in the backglass,
   for this backglass or all backglasses of the emulator.
 
+### Side-by-Side VPX Installations
+
+- **Install as New Emulator**: If the selected VPX release has another minor version than the installed one, e.g. 10.9 for
+  an installed 10.8, the "Visual Pinball" tab of the "Updates" view has a second install button. It installs the release
+  into its own folder, e.g. `VisualPinball109`, and creates the emulator for it.
+- **Overwrite Warning**: Replacing an installation with another minor version shows a warning first.
+
 ### Emulator Validation
 
 - **Fix Actions**: Issues of the `VPinballX.ini` (PUP and PinMAME folder) can be fixed with one click in the "Emulators" view

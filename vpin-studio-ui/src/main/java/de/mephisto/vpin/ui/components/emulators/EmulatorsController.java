@@ -1052,6 +1052,11 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   }
 
   @Override
+  public void emulatorCreated(int emulatorId) {
+    Platform.runLater(this::onReload);
+  }
+
+  @Override
   public void vrModeEnabled(boolean b) {
     Platform.runLater(() -> refreshDetails(this.emulator));
   }

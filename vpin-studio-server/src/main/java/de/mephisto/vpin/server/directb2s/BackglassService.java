@@ -692,8 +692,14 @@ public class BackglassService implements InitializingBean {
     return true;
   }
 
+  /**
+   * @return the settings of the table, null if it has no ROM or does not exist (anymore)
+   */
   @Nullable
-  public DirectB2STableSettings getTableSettings(Game game) {
+  public DirectB2STableSettings getTableSettings(@Nullable Game game) {
+    if (game == null) {
+      return null;
+    }
     String rom = game.getRom();
     if (!StringUtils.isEmpty(game.getRomAlias())) {
       rom = game.getRomAlias();

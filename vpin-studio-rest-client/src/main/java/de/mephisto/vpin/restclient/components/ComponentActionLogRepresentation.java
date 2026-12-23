@@ -1,5 +1,6 @@
 package de.mephisto.vpin.restclient.components;
 
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
@@ -19,6 +20,17 @@ public class ComponentActionLogRepresentation {
   private List<ComponentDiffEntryRepresentation> diffEntries = new ArrayList<>();
   /** true if the comparison found a difference in one of the version relevant files */
   private boolean differing;
+
+  /** the emulator created by the installation, null if none was created */
+  private GameEmulatorRepresentation emulator;
+
+  public GameEmulatorRepresentation getEmulator() {
+    return emulator;
+  }
+
+  public void setEmulator(GameEmulatorRepresentation emulator) {
+    this.emulator = emulator;
+  }
 
   public List<ComponentDiffEntryRepresentation> getDiffEntries() {
     return diffEntries;

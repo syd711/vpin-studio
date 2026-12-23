@@ -105,6 +105,10 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   @FXML
   private Button installBtn;
 
+  /** only visible if the tab supports it for the selected release, see AbstractComponentTab#isNewEmulatorSupported */
+  @FXML
+  private Button installNewBtn;
+
   @FXML
   private FontIcon installIcon;
 
@@ -255,19 +259,25 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
   @FXML
   private void onInstall() {
-    if (client.getFrontendService().isFrontendRunning()) {
-      if (Dialogs.openFrontendRunningWarning(Studio.stage)) {
-        runInstall();
-      }
-    }
-    else {
+    if (isFrontendReady()) {
       runInstall();
     }
   }
 
   @FXML
+  private void onInstallNew() {
+    if (isFrontendReady()) {
+      runInstallNew();
+    }
+  }
+
+  private boolean isFrontendReady() {
+    return !client.getFrontendService().isFrontendRunning() || Dialogs.openFrontendRunningWarning(Studio.stage);
+  }
+
+  @FXML
   private void onInstallSimulate() {
-    run(true, Collections.emptyList());
+    run(true, false, Collections.emptyList());
   }
 
   @FXML
@@ -327,12 +337,23 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     String warning = componentTab.getInstallWarning();
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.install_update", String.valueOf(artifact)), warning != null ? warning : Messages.get("dialog.existing_files_will_be_overwritten"), Messages.get("dialog.make_sure_to_follow_the_additional_instructions"), Messages.get("dialog.continue_button"));
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      run(false, Collections.emptyList());
+      run(false, false, Collections.emptyList());
+    }
+  }
+
+  private void runInstallNew() {
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage,
+        Messages.get("components.vpx.new_emulator.confirm", toShortVersion(releasesCombo.getValue().getTag())),
+        Messages.get("components.vpx.new_emulator.confirm_folder", getTargetFolder()),
+        Messages.get("components.vpx.new_emulator.confirm_tables"),
+        Messages.get("dialog.continue_button"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      run(false, true, Collections.emptyList());
     }
   }
 
   //TODO exclusion dialog for selection files not finished, e.g. skip or not to skip mame mappings
-  private void run(boolean simulate, List<String> exclusions) {
+  private void run(boolean simulate, boolean newEmulator, List<String> exclusions) {
     LogType type = simulate ? LogType.SIMULATION : LogType.INSTALLATION;
     Platform.runLater(() -> {
       try {
@@ -346,11 +367,16 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
         install.setArtifactName(artifact);
         install.setTargetFolder(getTargetFolder());
 
-        ComponentInstallProgressModel model = new ComponentInstallProgressModel(install, simulate);
+        ComponentInstallProgressModel model = new ComponentInstallProgressModel(install, simulate, newEmulator);
         ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
 
         if (!resultModel.getResults().isEmpty()) {
-          showLog((ComponentActionLogRepresentation) resultModel.getResults().getFirst(), type, artifact);
+          ComponentActionLogRepresentation result = (ComponentActionLogRepresentation) resultModel.getResults().getFirst();
+          showLog(result, type, artifact);
+          if (result.getEmulator() != null) {
+            componentTab.emulatorInstalled(result.getEmulator());
+            EventManager.getInstance().notifyEmulatorCreated(result.getEmulator().getId());
+          }
         }
 
         componentTab.postProcessing(simulate);
@@ -375,12 +401,26 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     refresh(releasesCombo.getValue(), artifactCombo.getValue());
   }
 
-  public void setTargetFolder(@Nullable String targetFolder) {
+  /**
+   * @param keepLog true if the shown log belongs to the new folder already, i.e. after its installation
+   */
+  public void setTargetFolder(@Nullable String targetFolder, boolean keepLog) {
     if (!Objects.equals(this.targetFolder, targetFolder)) {
       this.targetFolder = targetFolder;
-      // the log belongs to the previous folder
-      showLog(null, LogType.COMPARISON, null);
+      if (!keepLog) {
+        // the log belongs to the previous folder
+        showLog(null, LogType.COMPARISON, null);
+      }
     }
+  }
+
+  /**
+   * @return the tag of the release to install, null if there is none
+   */
+  @Nullable
+  public String getSelectedReleaseTag() {
+    GithubReleaseRepresentation release = releasesCombo.getValue();
+    return release != null ? release.getTag() : null;
   }
 
   private String getTargetFolder() {
@@ -493,7 +533,20 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
         .onErrorLater(e -> LOG.error("Failed to load release details for {} {}: {}", current.getType(), release.getTag(), e.getMessage(), e));
   }
 
+  /**
+   * Called for every selected release and by the tab when the selected installation has been changed.
+   */
+  public void refreshNewEmulatorButton() {
+    String tag = getSelectedReleaseTag();
+    boolean visible = !StringUtils.isEmpty(tag) && componentTab != null && componentTab.isNewEmulatorSupported();
+    installNewBtn.setVisible(visible);
+    if (visible) {
+      installNewBtn.setText(Messages.get("components.vpx.new_emulator.install", toShortVersion(tag)));
+    }
+  }
+
   private void refreshInstallButton() {
+    refreshNewEmulatorButton();
     GithubReleaseRepresentation release = releasesCombo.getValue();
     if (localInstallOnly && !client.getSystemService().isLocal()) {
       installBtn.setText(Messages.get("components.component_update_panel.start_installation_on_cabinet_only"));
@@ -536,6 +589,9 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     checkBtn.setDisable(true);
 
     checkBtn.managedProperty().bind(checkBtn.visibleProperty());
+    installNewBtn.managedProperty().bind(installNewBtn.visibleProperty());
+    installNewBtn.disableProperty().bind(installBtn.disableProperty());
+    installNewBtn.setVisible(false);
     releaseNotes.managedProperty().bind(releaseNotes.visibleProperty());
     hintRow.managedProperty().bind(hintRow.visibleProperty());
     banner.managedProperty().bind(banner.visibleProperty());
@@ -721,7 +777,9 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
       case SIMULATION -> setBanner("sm-banner-info", "mdi2f-flask-outline", ThemeColors.INFO,
           Messages.get("components.tab.banner_simulated", artifact), Messages.get("components.tab.banner_simulated_details"));
       case INSTALLATION -> setBanner("sm-banner-ok", "mdi2c-check-circle-outline", ThemeColors.OK,
-          Messages.get("components.tab.banner_installed", artifact), Messages.get("components.tab.banner_installed_details"));
+          Messages.get("components.tab.banner_installed", artifact), log != null && log.getEmulator() != null
+              ? Messages.get("components.vpx.new_emulator.created", log.getEmulator().getName(), log.getEmulator().getInstallationDirectory())
+              : Messages.get("components.tab.banner_installed_details"));
     }
   }
 

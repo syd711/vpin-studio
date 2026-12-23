@@ -70,6 +70,20 @@ public class EmulatorVersion {
     return newest;
   }
 
+  /**
+   * @return the default executable of a VPX installation, 64 bit first, null if there is none
+   */
+  @Nullable
+  public static File findVpxExe(@NonNull File installationFolder) {
+    for (String name : VPX_EXES) {
+      File exe = new File(installationFolder, name);
+      if (exe.isFile()) {
+        return exe;
+      }
+    }
+    return null;
+  }
+
   @Nullable
   private static String readVersion(@NonNull File exe) {
     try {

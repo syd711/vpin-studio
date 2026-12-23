@@ -69,6 +69,19 @@ public class ComponentServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Installs the VPX release into a new folder next to the target folder and creates an emulator for it.
+   * The installation in the target folder is not changed.
+   */
+  public ComponentActionLogRepresentation installVpxEmulator(ComponentInstallation installation) throws Exception {
+    try {
+      return getRestClient().post(API + "components/install/vpxemulator", installation, ComponentActionLogRepresentation.class);
+    } catch (Exception e) {
+      LOG.error("Failed to install a new VPX emulator: " + e.getMessage(), e);
+      throw new Exception("Installation failed");
+    }
+  }
+
+  /**
    * Compares the release artifact with the installation, a target folder "-any-" only checks for new releases.
    *
    * @param refresh reloads the release information from GitHub first

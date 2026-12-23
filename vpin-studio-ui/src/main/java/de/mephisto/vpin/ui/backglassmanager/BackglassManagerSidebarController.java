@@ -1137,6 +1137,11 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             boolean serverLaunchAsExe = serverSettings != null && serverSettings.getDefaultStartMode() == DirectB2ServerSettings.EXE_START_MODE;
             startAsExeServerLabel.setText(Messages.get(serverLaunchAsExe ? "backglass.sidebar.server_default_exe_on" : "backglass.sidebar.server_default_exe_off"));
 
+            // table without ROM or deleted meanwhile, the controls stay disabled
+            if (tableSettings == null) {
+              return;
+            }
+
             startAsExe.setDisable(false);
             startAsExe.setValue(TablesSidebarDirectB2SController.START_AS_EXE.stream().filter(v -> v.getId() == tableSettings.getStartAsEXE()).findFirst().orElse(null));
 

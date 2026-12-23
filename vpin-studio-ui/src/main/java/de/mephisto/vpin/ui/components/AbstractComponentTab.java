@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentSummaryEntry;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
@@ -95,6 +96,19 @@ abstract public class AbstractComponentTab implements StudioEventListener {
   @Nullable
   protected String getInstallWarning() {
     return null;
+  }
+
+  /**
+   * @return true if the selected release can also be installed as a new emulator next to the existing installation
+   */
+  protected boolean isNewEmulatorSupported() {
+    return false;
+  }
+
+  /**
+   * Called after a release has been installed as a new emulator, before the tab is refreshed.
+   */
+  protected void emulatorInstalled(@NonNull GameEmulatorRepresentation emulator) {
   }
 
   protected void initialize() {

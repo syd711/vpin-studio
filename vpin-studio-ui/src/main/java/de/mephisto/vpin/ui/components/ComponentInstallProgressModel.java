@@ -23,8 +23,16 @@ public class ComponentInstallProgressModel extends ProgressModel<ComponentInstal
   private final List<ComponentInstallation> components;
   private final Iterator<ComponentInstallation> iterator;
   private final boolean simulate;
+  private final boolean newEmulator;
 
   public ComponentInstallProgressModel(ComponentInstallation component, boolean simulate) {
+    this(component, simulate, false);
+  }
+
+  /**
+   * @param newEmulator installs the VPX release into a new folder and creates an emulator for it
+   */
+  public ComponentInstallProgressModel(ComponentInstallation component, boolean simulate, boolean newEmulator) {
     super("");
     if(simulate) {
       super.setTitle(Messages.get("dialog.installing_component_simulator", component.getArtifactName()));
@@ -36,6 +44,7 @@ public class ComponentInstallProgressModel extends ProgressModel<ComponentInstal
     this.components = Arrays.asList(component);
     this.iterator = components.iterator();
     this.simulate = simulate;
+    this.newEmulator = newEmulator;
   }
 
   @Override
@@ -74,9 +83,17 @@ public class ComponentInstallProgressModel extends ProgressModel<ComponentInstal
         if (simulate) {
           install = client.getComponentService().simulate(next);
         }
+        else if (newEmulator) {
+          install = client.getComponentService().installVpxEmulator(next);
+        }
         else {
           install = client.getComponentService().install(next);
         }
+      }
+      if (install.getEmulator() != null) {
+        // the cached emulators do not contain the new one
+        client.getEmulatorService().clearCache();
+        client.getGameService().clearCache(install.getEmulator().getId());
       }
       progressResultModel.getResults().add(install);
     } catch (Exception e) {

@@ -22,6 +22,9 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -33,6 +36,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -145,6 +149,60 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
     synchronizeEmulator(saved);
     notifyEmulatorChange(saved.getId());
     return saved;
+  }
+
+  /**
+   * Creates the emulator of a VPX installation that was installed next to an existing one.
+   *
+   * @param version      the minor version, e.g. "10.9"
+   * @param exe          the executable of the new installation
+   * @param sourceFolder the existing installation, the media folder and the parameters of its emulator are used
+   */
+  @NonNull
+  public GameEmulator createVpxEmulator(@NonNull String version, @NonNull File exe, @NonNull File sourceFolder) {
+    File installationFolder = exe.getParentFile();
+    GameEmulator emulator = emulatorFactory.createVpxEmulator(version, exe, findVpxEmulator(sourceFolder));
+    emulator.setName(getUniqueName(emulator.getName()));
+
+    File tablesFolder = new File(emulator.getGamesDirectory());
+    if (!tablesFolder.isDirectory() && !tablesFolder.mkdirs()) {
+      LOG.warn("Failed to create the tables folder {}", tablesFolder.getAbsolutePath());
+    }
+
+    GameEmulator saved = save(emulator);
+    if (saved.getId() <= 0) {
+      // PinballX: the id is the position in the PinballX.ini, it is only known after reading it again
+      this.emulators.remove(saved.getId());
+      reloadEmulators();
+    }
+    GameEmulator created = findVpxEmulator(installationFolder);
+    if (created == null) {
+      throw new IllegalStateException("The frontend did not save the emulator \"" + emulator.getName() + "\".");
+    }
+    LOG.info("Created VPX emulator {}", created);
+    return created;
+  }
+
+  @Nullable
+  private GameEmulator findVpxEmulator(@NonNull File installationFolder) {
+    Path folder = installationFolder.getAbsoluteFile().toPath().normalize();
+    return getGameEmulators().stream()
+        .filter(e -> e.isVpxEmulator() && !StringUtils.isEmpty(e.getInstallationDirectory()))
+        .filter(e -> e.getInstallationFolder().getAbsoluteFile().toPath().normalize().equals(folder))
+        .findFirst().orElse(null);
+  }
+
+  @NonNull
+  private String getUniqueName(@NonNull String name) {
+    String result = name;
+    for (int i = 2; isNameUsed(result); i++) {
+      result = name + " (" + i + ")";
+    }
+    return result;
+  }
+
+  private boolean isNameUsed(@NonNull String name) {
+    return getGameEmulators().stream().anyMatch(e -> name.equalsIgnoreCase(e.getName()) || name.equalsIgnoreCase(e.getSafeName()));
   }
 
   public boolean delete(int emulatorId) {

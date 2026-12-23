@@ -51,6 +51,13 @@ public interface StudioEventListener {
 
   }
 
+  /**
+   * An emulator has been created outside of the "Emulators" view.
+   */
+  default void emulatorCreated(int emulatorId) {
+
+  }
+
   default void alxDataUpdated(@Nullable GameRepresentation game) {
 
   }

@@ -167,6 +167,14 @@ public class EventManager {
     }).start();
   }
 
+  public void notifyEmulatorCreated(int emulatorId) {
+    new Thread(() -> {
+      for (StudioEventListener listener : new ArrayList<>(listeners)) {
+        listener.emulatorCreated(emulatorId);
+      }
+    }).start();
+  }
+
   public void notifyVpsTableChange(String id) {
     new Thread(() -> {
       for (StudioEventListener listener : new ArrayList<>(listeners)) {
