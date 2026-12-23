@@ -4,11 +4,13 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.validation.ValidationState;
+import de.mephisto.vpin.restclient.validation.Vpx109Issue;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
 import org.jspecify.annotations.NonNull;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static de.mephisto.vpin.restclient.validation.GameValidationCode.*;
@@ -201,12 +203,36 @@ public class GameValidationTexts {
         text = Messages.get("validation.game.script_files_missing.text", state.getOption());
         break;
       }
+      case CODE_VPX109_UNSUPPORTED: {
+        label = Messages.get("validation.game.vpx109_unsupported.label");
+        text = getVpx109Text(state.getOptions());
+        break;
+      }
       default: {
         throw new UnsupportedOperationException("unmapped validation state");
       }
     }
 
     return new LocalizedValidation(label, text);
+  }
+
+  /**
+   * @return one sentence per issue, see {@link Vpx109Issue}
+   */
+  private static String getVpx109Text(@NonNull List<String> options) {
+    List<String> texts = new ArrayList<>();
+    for (String option : options) {
+      Vpx109Issue issue = Vpx109Issue.fromOption(option);
+      texts.add(issue == null ? option : switch (issue) {
+        case PAC -> Messages.get("validation.vpx109.pac");
+        case B2SPRO -> Messages.get("validation.vpx109.b2spro");
+        case PINSOUND -> Messages.get("validation.vpx109.pinsound");
+        case PUP_CUSTOMPOS_LOOP -> Messages.get("validation.vpx109.pup_custompos_loop", Vpx109Issue.getDetail(option));
+        case VPINSPA -> Messages.get("validation.vpx109.vpinspa");
+        case RES_FILE -> Messages.get("validation.vpx109.res_file");
+      });
+    }
+    return String.join("\n", texts);
   }
 
   /**

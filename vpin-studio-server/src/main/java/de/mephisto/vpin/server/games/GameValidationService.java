@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.altcolor.AltColor;
 import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
 import de.mephisto.vpin.restclient.altsound.AltSound;
+import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
@@ -21,6 +22,7 @@ import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.util.MimeTypeUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.restclient.validation.*;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
@@ -34,11 +36,13 @@ import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.puppack.PupPack;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vps.VpsService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vpx.VpxPluginFolders;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -53,7 +57,9 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.restclient.validation.GameValidationCode.*;
 import static de.mephisto.vpin.server.VPinStudioServer.Features;
@@ -320,6 +326,16 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             validationStates = validateForceStereo(game);
             if (!validationStates.isEmpty()) {
                 result.add(validationStates.getFirst());
+                if (findFirst) {
+                    return result;
+                }
+            }
+        }
+
+        if (isVPX && isValidationEnabled(game, CODE_VPX109_UNSUPPORTED)) {
+            List<String> issues = getVpx109Issues(game);
+            if (!issues.isEmpty()) {
+                result.add(ValidationStateFactory.create(CODE_VPX109_UNSUPPORTED, issues));
                 if (findFirst) {
                     return result;
                 }
@@ -675,6 +691,81 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         }
         String name = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
         result.add(ValidationStateFactory.create(CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, StringUtils.defaultString(name) + "." + UploaderAnalysis.CROMC_SUFFIX));
+    }
+
+    /**
+     * What of the table does not work with the plugins of VPX 10.9, see {@link Vpx109Issue}. Nothing is reported for
+     * files whose plugin is disabled for the emulator or in the table ini, VPX uses the legacy components then.
+     */
+    @NonNull
+    List<String> getVpx109Issues(@NonNull Game game) {
+        List<String> issues = new ArrayList<>();
+        GameEmulator emulator = game.getEmulator();
+        if (emulator == null || !emulator.isVpxEmulator() || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+            return issues;
+        }
+        File backglass = game.getDirectB2SFile();
+        boolean hasBackglass = backglass != null && backglass.isFile();
+        if (AltColorTypes.pac.equals(game.getAltColorType()) && isPinMamePluginUsed(game, emulator, hasBackglass)) {
+            issues.add(Vpx109Issue.PAC.name());
+        }
+        if (hasBackglass && BackglassFileType.isB2SPro(backglass.getName()) && isPluginEnabled(game, emulator, "B2S") && !isB2SProPluginEnabled(emulator)) {
+            issues.add(Vpx109Issue.B2SPRO.name());
+        }
+        //the sound mode is stored in the registry only, the plugin has none
+        if (Features.VPINMAME_OPTIONS && !StringUtils.isEmpty(game.getRom())
+                && vPinMameService.getSoundMode(game.getRomAlias(), game.getRom(), game.getScannedRom()) >= 2
+                && isPinMamePluginUsed(game, emulator, hasBackglass)) {
+            issues.add(Vpx109Issue.PINSOUND.name());
+        }
+        if (!pupPacksService.isScanActive()) {
+            PupPack pupPack = pupPacksService.getPupPack(game);
+            List<Integer> loop = pupPack != null && pupPack.getScreensPup() != null ? pupPack.getScreensPup().findCustomPosLoop() : List.of();
+            if (!loop.isEmpty() && isPluginEnabled(game, emulator, "PUP")) {
+                issues.add(Vpx109Issue.PUP_CUSTOMPOS_LOOP.withDetail(loop.stream().map(String::valueOf).collect(Collectors.joining(" → "))));
+            }
+        }
+        if (game.isVpinSpa()) {
+            issues.add(Vpx109Issue.VPINSPA.name());
+        }
+        if (game.getResFile() != null && game.getResFile().isFile() && isPluginEnabled(game, emulator, "B2S")) {
+            issues.add(Vpx109Issue.RES_FILE.name());
+        }
+        return issues;
+    }
+
+    /**
+     * The legacy B2S server creates the legacy VPinMAME, so with the B2S plugin off, only tables without a backglass
+     * use the PinMAME plugin.
+     */
+    private boolean isPinMamePluginUsed(@NonNull Game game, @NonNull GameEmulator emulator, boolean hasBackglass) {
+        return isPluginEnabled(game, emulator, "PinMAME") && (!hasBackglass || isPluginEnabled(game, emulator, "B2S"));
+    }
+
+    /**
+     * VPX reads the enabled state of a plugin from the table ini first.
+     */
+    private boolean isPluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator, @NonNull String pluginId) {
+        File ini = game.getEffectiveIniFile();
+        if (ini != null && ini.isFile()) {
+            try {
+                Boolean enabled = VpxIni.parseBool(VpxIni.readValues(ini).getOrDefault("plugin." + pluginId.toLowerCase(), Map.of()).get("enable"));
+                if (enabled != null) {
+                    return enabled;
+                }
+            }
+            catch (Exception e) {
+                LOG.warn("Failed to read {}: {}", ini.getAbsolutePath(), e.getMessage());
+            }
+        }
+        return vpxSettingsService.isPluginEnabled(emulator, pluginId);
+    }
+
+    /**
+     * The B2S Pro plugin is not part of VPX, so it needs {@code Enable = 1}.
+     */
+    private boolean isB2SProPluginEnabled(@NonNull GameEmulator emulator) {
+        return VpxPluginFolders.isPluginEnabled(vpxSettingsService.getCachedIniValues(emulator), "B2SPro", false);
     }
 
     public List<ValidationState> validateAltSound(Game game) {

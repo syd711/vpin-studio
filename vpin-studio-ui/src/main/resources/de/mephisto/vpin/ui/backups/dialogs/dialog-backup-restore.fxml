@@ -63,15 +63,12 @@
                      </children>
                   </GridPane>
 
-                  <!-- what has to be set up by hand on a VPX 10.9 target -->
-                  <VBox fx:id="hintsBox" managed="false" spacing="6.0" styleClass="sm-inset" visible="false">
+                  <!-- disabled plugins of a VPX 10.9 target -->
+                  <VBox fx:id="enablePluginsBox" managed="false" spacing="4.0" visible="false">
                      <children>
-                        <Label styleClass="sm-text-bold" text="%tables.table_move_copy.hints_title" />
-                        <VBox fx:id="hintsList" spacing="6.0" />
+                        <CheckBox fx:id="enablePluginsCheckBox" mnemonicParsing="false" styleClass="sm-text" />
+                        <Label fx:id="enablePluginsHintLabel" maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
                      </children>
-                     <padding>
-                        <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
-                     </padding>
                   </VBox>
                </children>
                <padding>

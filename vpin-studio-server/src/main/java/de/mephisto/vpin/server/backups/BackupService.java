@@ -8,7 +8,6 @@ import de.mephisto.vpin.restclient.games.descriptors.BackupExportDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
-import de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationSettings;
@@ -82,7 +81,7 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
 
   @org.springframework.context.annotation.Lazy
   @Autowired
-  private de.mephisto.vpin.server.pinemhi.PINemHiService piNemHiService;
+  private de.mephisto.vpin.server.vpx.VpxSettingsService vpxSettingsService;
 
   /**
    * Accessed by request threads and job threads, always iterate over {@link #getAdapters()}.
@@ -235,7 +234,8 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
 
     JobDescriptor jobDescriptor = new JobDescriptor(JobType.BACKUP_INSTALL);
     jobDescriptor.setTitle(ServerMessages.get("backup.restore.title", locale) + ": \"" + backupDescriptor.getFilename() + "\"");
-    jobDescriptor.setJob(new BackupInstallerJob(backupDescriptor, universalUploadService, gameService, emulator, cardService, locale, installDescriptor.isReplaceExisting()));
+    jobDescriptor.setJob(new BackupInstallerJob(backupDescriptor, universalUploadService, gameService, emulator, cardService, locale, installDescriptor.isReplaceExisting(),
+        vpxSettingsService, installDescriptor.getEnablePlugins()));
     jobService.offer(jobDescriptor);
     LOG.info("Offered restore job for \"{}\"", backupDescriptor.getTableDetails().getGameDisplayName());
     return true;
@@ -243,8 +243,7 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
 
   /**
    * Checks backups before they are restored onto a VPX 10.9 emulator, like the move/copy check
-   * ({@code GameMoveCopyService#check}): which plugins the tables need and what has to be set up by hand. The backups
-   * are only opened for their registry data (PinSound) and DMDDevice.ini data, the rest comes from their package info.
+   * ({@code GameMoveCopyService#check}): which plugins the tables need, taken from the package info of the backups.
    */
   @NonNull
   public MoveCopyCheck checkRestore(@NonNull BackupRestoreCheckDescriptor checkDescriptor) {
@@ -254,11 +253,6 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
       return check;
     }
     Map<String, List<String>> neededPlugins = new LinkedHashMap<>();
-    List<String> pupTables = new ArrayList<>();
-    List<String> b2sProTables = new ArrayList<>();
-    List<String> resTables = new ArrayList<>();
-    List<String> pinSoundTables = new ArrayList<>();
-    List<String> dmdDeviceTables = new ArrayList<>();
     for (BackupRestoreDescriptor restoreDescriptor : checkDescriptor.getBackups()) {
       BackupDescriptor backup = getBackupDescriptors(restoreDescriptor.getArchiveSourceId(), restoreDescriptor.getFilename());
       if (backup == null || backup.getPackageInfo() == null) {
@@ -272,74 +266,23 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
       }
       if (info.getDirectb2s() != null) {
         neededPlugins.computeIfAbsent("B2S", k -> new ArrayList<>()).add(name);
-        if (de.mephisto.vpin.restclient.directb2s.BackglassFileType.isB2SPro(info.getDirectb2s().getFileName())) {
-          b2sProTables.add(name);
-        }
       }
       if (info.getPupPack() != null) {
         neededPlugins.computeIfAbsent("PUP", k -> new ArrayList<>()).add(name);
-        pupTables.add(name);
       }
       if (info.getAltSound() != null) {
         neededPlugins.computeIfAbsent("AltSound", k -> new ArrayList<>()).add(name);
       }
-      if (info.getRes() != null) {
-        resTables.add(name);
-      }
       if (info.getDmd() != null) {
         neededPlugins.computeIfAbsent("FlexDMD", k -> new ArrayList<>()).add(name);
-      }
-      // the DmdDevice.ini data is backed up on its own, also without the VPinMAME registry data
-      if (StringUtils.isNotEmpty(backup.getAbsoluteFileName()) && new java.io.File(backup.getAbsoluteFileName()).isFile()) {
-        try (net.lingala.zip4j.ZipFile zipFile = VpaArchiveUtil.createZipFile(new java.io.File(backup.getAbsoluteFileName()))) {
-          if (info.getMameData() != null) {
-            de.mephisto.vpin.restclient.backups.BackupMameData mameData = VpaArchiveUtil.readMameData(zipFile);
-            if (mameData != null && de.mephisto.vpin.server.vpinmame.VPinMameService.getSoundMode(mameData.getRegistryData()) >= 2) {
-              pinSoundTables.add(name);
-            }
-          }
-          if (zipFile.getFileHeader(de.mephisto.vpin.restclient.dmd.DMDBackupData.BACKUP_FILENAME) != null) {
-            dmdDeviceTables.add(name);
-          }
-        }
-        catch (Exception e) {
-          LOG.warn("Failed to check backup \"{}\": {}", backup.getFilename(), e.getMessage());
-        }
       }
     }
 
     Map<String, List<String>> disabledPlugins = de.mephisto.vpin.server.vpx.VpxPluginFolders.findDisabledPlugins(
         vpxService.getVPXFile(emulator), emulator.getEmulatorVersion(), neededPlugins);
-    if (disabledPlugins == null) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.NO_VPX_INI));
-    }
-    else {
-      for (Map.Entry<String, List<String>> entry : disabledPlugins.entrySet()) {
-        addHint(check, MoveCopyHint.PLUGIN_DISABLED, entry.getKey(), entry.getValue());
-      }
-    }
-    addHint(check, MoveCopyHint.PUP_PACK_SETUP, null, pupTables);
-    addHint(check, MoveCopyHint.B2SPRO_PLUGIN, null, b2sProTables);
-    addHint(check, MoveCopyHint.DMDDEVICE_INI, null, dmdDeviceTables);
-    addHint(check, MoveCopyHint.PINSOUND, null, pinSoundTables);
-    addHint(check, MoveCopyHint.RES_FILE, null, resTables);
-    if (piNemHiService.getAutoStart()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.PINEMHI_UNSUPPORTED));
-    }
+    check.setVpxIniMissing(disabledPlugins == null);
+    check.setDisabledPlugins(new ArrayList<>((disabledPlugins != null ? disabledPlugins : neededPlugins).keySet()));
     return check;
-  }
-
-  private static void addHint(@NonNull MoveCopyCheck check, @NonNull String code,
-                              @Nullable String firstArg, @NonNull List<String> tables) {
-    if (tables.isEmpty()) {
-      return;
-    }
-    int max = 5;
-    String names = tables.size() <= max ? String.join(", ", tables)
-        : String.join(", ", tables.subList(0, max)) + ", … (+" + (tables.size() - max) + ")";
-    check.getHints().add(firstArg != null
-        ? new MoveCopyHint(code, firstArg, names)
-        : new MoveCopyHint(code, names));
   }
 
   public boolean backupTable(@NonNull BackupExportDescriptor exportDescriptor, @NonNull Locale locale) {

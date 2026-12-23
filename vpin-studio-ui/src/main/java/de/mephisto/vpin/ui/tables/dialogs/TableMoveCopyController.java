@@ -7,7 +7,6 @@ import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
-import de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
@@ -23,6 +22,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
@@ -104,10 +104,22 @@ public class TableMoveCopyController implements Initializable, DialogController 
   private CheckBox coinDoorCheckBox;
 
   @FXML
-  private VBox hintsBox;
+  private VBox enablePluginsBox;
 
   @FXML
-  private VBox hintsList;
+  private CheckBox enablePluginsCheckBox;
+
+  @FXML
+  private Label enablePluginsHintLabel;
+
+  @FXML
+  private Label noMediaFolderLabel;
+
+  @FXML
+  private Label exportMediasNoteLabel;
+
+  @FXML
+  private Label skippedAssetsLabel;
 
   @FXML
   private RadioButton tableNameRadio;
@@ -134,6 +146,10 @@ public class TableMoveCopyController implements Initializable, DialogController 
 
   private TableOverviewController tableOverviewController;
   private List<GameRepresentation> games;
+  /**
+   * The check of the selected target emulator, null while it is running.
+   */
+  private MoveCopyCheck checkResult;
 
   /**
    * The subfolder selection of the user, restored when switching back from a VPX 10.8.1 emulator that enforces it.
@@ -174,7 +190,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
     setSkipVPinMAMEVisible(perTable);
     setVisible(exportMediasBox, perTable);
 
-    //plugins, PUP packs, coin door settings, ... that need attention at the target
+    //disabled plugins, missing media folder, coin door settings, ... of the target
     setCheckResult(null);
     List<Integer> gameIds = games.stream().map(GameRepresentation::getId).toList();
     int targetId = target.getId();
@@ -188,32 +204,68 @@ public class TableMoveCopyController implements Initializable, DialogController 
   }
 
   private void setCheckResult(MoveCopyCheck check) {
+    checkResult = check;
     boolean coinDoor = check != null && check.isCoinDoorSettingsDiffer();
     setVisible(coinDoorBox, coinDoor);
     if (!coinDoor) {
       coinDoorCheckBox.setSelected(false);
     }
 
-    hintsList.getChildren().clear();
-    if (check != null) {
-      for (MoveCopyHint hint : check.getHints()) {
-        Label label = new Label("• " + Messages.get("tables.table_move_copy.hint." + hint.getCode(), hint.getArgs().toArray()));
-        label.getStyleClass().add("sm-small");
-        label.setWrapText(true);
-        label.setMaxWidth(Double.MAX_VALUE);
-        hintsList.getChildren().add(label);
-      }
-    }
-    setVisible(hintsBox, !hintsList.getChildren().isEmpty());
+    setVisible(enablePluginsBox, check != null && !check.getDisabledPlugins().isEmpty());
+    updateEnablePlugins(check, enablePluginsCheckBox, enablePluginsHintLabel);
+
+    //the frontend media would only be left behind or kept at the original without the medias folder of the table; the
+    //preselection is not stored, see initialize(..)
+    boolean perTable = exportMediasBox.isManaged();
+    boolean mediaFolderMissing = check != null && check.isMediaFolderMissing();
+    setVisible(noMediaFolderLabel, mediaFolderMissing && !perTable);
+    setVisible(exportMediasNoteLabel, mediaFolderMissing && perTable);
+    exportMediasCheckBox.setSelected(mediaFolderMissing || isExportMediasSetting());
+    refreshSkippedAssets();
+  }
+
+  /**
+   * The option to enable the plugins the tables need, preselected unless the VPinballX.ini of the target does not exist
+   * yet. Also used for restoring backups.
+   */
+  public static void updateEnablePlugins(MoveCopyCheck check, CheckBox checkBox, Label hintLabel) {
+    boolean available = check != null && !check.getDisabledPlugins().isEmpty();
+    checkBox.setText(available ? Messages.get("tables.table_move_copy.enable_plugins", String.join(", ", check.getDisabledPlugins())) : "");
+    checkBox.setSelected(available && !check.isVpxIniMissing());
+    checkBox.setDisable(!available || check.isVpxIniMissing());
+    hintLabel.setText(available ? Messages.get(check.isVpxIniMissing() ? "tables.table_move_copy.enable_plugins_no_ini" : "tables.table_move_copy.enable_plugins_hint") : "");
+  }
+
+  /**
+   * The ALT sound and colorizations the plugins of VPX 10.9 would not find, only relevant if the VPinMAME files are skipped.
+   */
+  private void refreshSkippedAssets() {
+    List<String> tables = checkResult != null ? checkResult.getSkippedAssetTables() : Collections.emptyList();
+    boolean visible = skipVPinMAMECheckBox.isSelected() && !tables.isEmpty();
+    skippedAssetsLabel.setText(visible ? Messages.get("tables.table_move_copy.skipped_assets", joinNames(tables)) : "");
+    setVisible(skippedAssetsLabel, visible);
+  }
+
+  private static boolean isExportMediasSetting() {
+    return Boolean.parseBoolean(LocalUISettings.getString(EXPORT_MEDIAS));
+  }
+
+  /**
+   * Joins table names for a message, long lists are cut.
+   */
+  private static String joinNames(List<String> names) {
+    int max = 5;
+    return names.size() <= max ? String.join(", ", names)
+        : String.join(", ", names.subList(0, max)) + ", … (+" + (names.size() - max) + ")";
   }
 
   private void setSkipVPinMAMEVisible(boolean visible) {
     setVisible(skipVPinMAMEBox, visible);
   }
 
-  private void setVisible(VBox box, boolean visible) {
-    box.setVisible(visible);
-    box.setManaged(visible);
+  private void setVisible(Region node, boolean visible) {
+    node.setVisible(visible);
+    node.setManaged(visible);
     sizeToContent();
   }
 
@@ -257,6 +309,15 @@ public class TableMoveCopyController implements Initializable, DialogController 
     JFXFuture.supplyAsync(() -> client.getGameService().checkMoveOrCopy(gameIds, targetEmulator.getId(), subfolderNaming))
         .thenAcceptLater(check -> {
           okBtn.setDisable(false);
+          //checked again here: the length depends on the selected folder naming
+          if (!check.getLongPathTables().isEmpty()) {
+            Optional<ButtonType> result = WidgetFactory.showConfirmation(stage,
+                Messages.get("tables.table_move_copy.path_too_long", String.valueOf(check.getMaxPathLength())),
+                joinNames(check.getLongPathTables()), Messages.get("tables.table_move_copy.path_too_long_hint"), okBtn.getText());
+            if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+              return;
+            }
+          }
           List<String> existingFolders = check.getExistingFolders();
           if (existingFolders.isEmpty()) {
             startMoveOrCopy(stage, targetEmulator, Collections.emptySet());
@@ -278,13 +339,14 @@ public class TableMoveCopyController implements Initializable, DialogController 
     boolean skipVPinMAMEFiles = targetEmulator.isPerTableFileStructureSupported() && skipVPinMAMECheckBox.isSelected();
     boolean exportMedias = targetEmulator.isPerTableFileStructureSupported() && exportMediasCheckBox.isSelected();
     boolean copyCoinDoorSettings = coinDoorBox.isVisible() && coinDoorCheckBox.isSelected();
+    List<String> enablePlugins = checkResult != null && enablePluginsCheckBox.isSelected() ? checkResult.getDisabledPlugins() : Collections.emptyList();
 
     Platform.runLater(()-> {
       stage.close();
     });
 
     ProgressDialog.createProgressDialog(new TableMoveCopyProgressModel(games, targetEmulator, isMove(), createSubfolder, subfolderNaming, skipVPinMAMEFiles,
-        exportMedias, copyCoinDoorSettings, overwriteGameIds));
+        exportMedias, copyCoinDoorSettings, enablePlugins, overwriteGameIds));
     if (tableOverviewController != null) {
       tableOverviewController.doReload();
     }
@@ -362,10 +424,15 @@ public class TableMoveCopyController implements Initializable, DialogController 
     setVisible(exportMediasBox, false);
     setCheckResult(null);
     selectSubfolderNaming(loadSubfolderNaming());
-    exportMediasCheckBox.setSelected(Boolean.parseBoolean(LocalUISettings.getString(EXPORT_MEDIAS)));
-    exportMediasCheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> LocalUISettings.saveProperty(EXPORT_MEDIAS, String.valueOf(newValue)));
+    //only a selection of the user is stored, not the preselection for targets without media folder
+    exportMediasCheckBox.setOnAction(e -> {
+      if (checkResult == null || !checkResult.isMediaFolderMissing()) {
+        LocalUISettings.saveProperty(EXPORT_MEDIAS, String.valueOf(exportMediasCheckBox.isSelected()));
+      }
+    });
     skipVPinMAMECheckBox.setSelected(Boolean.parseBoolean(LocalUISettings.getString(SKIP_VPINMAME_FILES)));
     skipVPinMAMECheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> LocalUISettings.saveProperty(SKIP_VPINMAME_FILES, String.valueOf(newValue)));
+    skipVPinMAMECheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> refreshSkippedAssets());
     subfolderNamingGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> {
       if (newValue != null) {
         LocalUISettings.saveProperty(SUBFOLDER_NAMING, getSelectedSubfolderNaming().name());

@@ -56,6 +56,9 @@ public interface GameValidationCode {
   int CODE_SCRIPT_CONTROLLER_STOP_MISSING = 90;
   int CODE_SCRIPT_FILES_MISSING = 91;
 
+  /** something of the table does not work with the plugins of VPX 10.9, options: see {@link Vpx109Issue} */
+  int CODE_VPX109_UNSUPPORTED = 100;
+
   static String name(int code) {
       return switch (code) {
           case CODE_NO_ROM -> "No ROM name resolved";
@@ -98,6 +101,7 @@ public interface GameValidationCode {
           case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> "DMD device files missing";
           case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "Controller.stop call missing";
           case CODE_SCRIPT_FILES_MISSING -> "Included script missing";
+          case CODE_VPX109_UNSUPPORTED -> "Not fully supported by VPX 10.9";
           default -> "Unknown validation code (" + code + ")";
       };
   }

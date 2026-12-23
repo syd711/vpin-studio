@@ -266,6 +266,42 @@
                               <VBox spacing="14.0">
                                  <children>
                                     <Label fx:id="b2sPluginHint" managed="false" styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_plugin_hint" visible="false" wrapText="true" />
+                                    <!-- Score display of the Nixie plugin, VPX 10.9 only -->
+                                    <VBox fx:id="nixieTile" managed="false" styleClass="sm-tile" visible="false">
+                                       <children>
+                                          <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-divider">
+                                             <children>
+                                                <Label styleClass="sm-title" text="%backglass.nixie.title" />
+                                                <Pane HBox.hgrow="ALWAYS" />
+                                                <Label fx:id="nixieStateLabel" styleClass="sm-small" />
+                                                <Button fx:id="nixieBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onNixie" styleClass="sm-button" text="%backglass.nixie.configure">
+                                                   <graphic>
+                                                      <FontIcon iconLiteral="mdi2t-tune" iconSize="18" styleClass="c-icon-white" />
+                                                   </graphic>
+                                                </Button>
+                                             </children>
+                                             <padding>
+                                                <Insets bottom="8.0" left="16.0" right="16.0" top="8.0" />
+                                             </padding>
+                                          </HBox>
+                                          <GridPane hgap="12.0" vgap="8.0">
+                                             <columnConstraints>
+                                                <ColumnConstraints minWidth="190.0" prefWidth="190.0" />
+                                                <ColumnConstraints hgrow="ALWAYS" />
+                                             </columnConstraints>
+                                             <children>
+                                                <Label styleClass="sm-hint" text="%backglass.nixie.renderer" />
+                                                <Label fx:id="nixieRendererLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" />
+                                                <Label styleClass="sm-hint" text="%backglass.nixie.style" GridPane.rowIndex="1" />
+                                                <Label fx:id="nixieStyleLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                             </children>
+                                             <padding>
+                                                <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                                             </padding>
+                                          </GridPane>
+                                       </children>
+                                    </VBox>
+
                                     <!-- Visibility -->
                                     <VBox styleClass="sm-tile">
                                        <children>

@@ -98,6 +98,7 @@ public class Game {
 
   private boolean foundControllerStop = false;
   private boolean foundTableExit = false;
+  private boolean vpinSpa = false;
   private boolean vrRoomSupport = false;
   private boolean vrRoomEnabled = false;
 
@@ -444,6 +445,18 @@ public class Game {
 
   public void setFoundControllerStop(boolean foundControllerStop) {
     this.foundControllerStop = foundControllerStop;
+  }
+
+  /**
+   * @return true if the script uses VPinSPA.Controller, the PinMAME for Spinball tables
+   */
+  @JsonIgnore
+  public boolean isVpinSpa() {
+    return vpinSpa;
+  }
+
+  public void setVpinSpa(boolean vpinSpa) {
+    this.vpinSpa = vpinSpa;
   }
 
   public boolean isFoundTableExit() {

@@ -39,6 +39,9 @@ public class DirectB2SData {
   /** the number of DMDs the B2S plugin of VPX shows on this backglass */
   private int dmdDisplays;
 
+  /** the position of these DMDs, in the order of the file */
+  private List<B2SDmdDisplay> dmdDisplayList = new ArrayList<>();
+
   private List<DirectB2SDataScore> scores;
 
   public static String getTableType(int type) {
@@ -65,6 +68,14 @@ public class DirectB2SData {
 
   public void setFilename(String filename) {
     this.filename = filename;
+  }
+
+  public List<B2SDmdDisplay> getDmdDisplayList() {
+    return dmdDisplayList;
+  }
+
+  public void setDmdDisplayList(List<B2SDmdDisplay> dmdDisplayList) {
+    this.dmdDisplayList = dmdDisplayList;
   }
 
   public int getDmdDisplays() {

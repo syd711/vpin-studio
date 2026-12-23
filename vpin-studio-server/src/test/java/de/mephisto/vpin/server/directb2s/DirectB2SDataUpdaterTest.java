@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.directb2s;
 
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
+import de.mephisto.vpin.restclient.directb2s.B2SDmdDisplay;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.w3c.dom.Document;
@@ -237,5 +238,59 @@ public class DirectB2SDataUpdaterTest {
     assertThat(dmds.getLength()).isEqualTo(2);
     assertThat(((Element) dmds.item(0)).getAttribute("Target")).isEqualTo("Backglass");
     assertThat(((Element) dmds.item(1)).getAttribute("Target")).isEqualTo("ScoreView");
+  }
+
+  @Test
+  void dmdDisplaysAreUpdatedRemovedAndAdded() throws Exception {
+    File file = tempDir.resolve("layout.directb2s").toFile();
+    Files.writeString(file.toPath(), """
+        <DirectB2SData Version="1.27">
+          <DMD X="99"/>
+          <Displays>
+            <DMD Target="Backglass" X="1" Y="2" W="3" H="4"><GlassImage Value="removed"/></DMD>
+            <DMD Target="ScoreView" X="5" Y="6" W="7" H="8" Tint="1,0,0" GlassArea="1,2,3,4"><GlassImage Value="kept"/></DMD>
+            <Other Value="x"/>
+          </Displays>
+          <Images><DMDImage Value="abc" /></Images>
+        </DirectB2SData>
+        """, StandardCharsets.UTF_8);
+
+    new DirectB2SDataUpdater().updateDmdDisplays(file, List.of(new B2SDmdDisplay(1, true, 10, 20, 400, 100),
+        new B2SDmdDisplay(B2SDmdDisplay.NEW, false, 30, 40, 128, 32)), false);
+
+    Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getDocumentElement();
+    assertThat(root.getElementsByTagName("Displays").getLength()).isEqualTo(1);
+    Element displays = (Element) root.getElementsByTagName("Displays").item(0);
+    NodeList dmds = displays.getElementsByTagName("DMD");
+    assertThat(dmds.getLength()).isEqualTo(2);
+    Element updated = (Element) dmds.item(0);
+    assertThat(updated.getAttribute("X")).isEqualTo("10");
+    assertThat(updated.getAttribute("H")).isEqualTo("100");
+    assertThat(updated.getAttribute("Tint")).isEqualTo("1,0,0");
+    assertThat(updated.getAttribute("GlassArea")).isEqualTo("1,2,3,4");
+    assertThat(((Element) updated.getElementsByTagName("GlassImage").item(0)).getAttribute("Value")).isEqualTo("kept");
+    assertThat(root.getElementsByTagName("GlassImage").getLength()).isEqualTo(1);
+    assertThat(displays.getElementsByTagName("Other").getLength()).isEqualTo(1);
+    // a DMD element outside of the displays is not touched
+    assertThat(((Element) root.getElementsByTagName("DMD").item(0)).getAttribute("X")).isEqualTo("99");
+    assertThat(((Element) root.getElementsByTagName("DMDImage").item(0)).getAttribute("Value")).isEqualTo("abc");
+
+    List<B2SDmdDisplay> read = new DirectB2SDataExtractor().extractData(file, 1, file.getName()).getDmdDisplayList();
+    assertThat(read).extracting(B2SDmdDisplay::toString)
+        .containsExactly("ScoreView[0: 10,20 400x100]", "Backglass[1: 30,40 128x32]");
+  }
+
+  @Test
+  void dmdDisplaysCanBeAddedWithoutDisplaysElementAndRemovedAgain() throws Exception {
+    File file = tempDir.resolve("add.directb2s").toFile();
+    Files.writeString(file.toPath(), "<DirectB2SData Version=\"1.27\"><Name Value=\"Test\"/></DirectB2SData>", StandardCharsets.UTF_8);
+    DirectB2SDataUpdater updater = new DirectB2SDataUpdater();
+
+    updater.updateDmdDisplays(file, List.of(new B2SDmdDisplay(B2SDmdDisplay.NEW, true, 1, 2, 128, 32)), false);
+    assertThat(new DirectB2SDataExtractor().extractData(file, 1, file.getName()).getDmdDisplayList())
+        .extracting(B2SDmdDisplay::toString).containsExactly("ScoreView[0: 1,2 128x32]");
+
+    updater.updateDmdDisplays(file, List.of(), false);
+    assertThat(new DirectB2SDataExtractor().extractData(file, 1, file.getName()).getDmdDisplays()).isZero();
   }
 }

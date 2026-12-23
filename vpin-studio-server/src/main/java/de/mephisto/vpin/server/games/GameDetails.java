@@ -89,6 +89,11 @@ public class GameDetails {
 
   private Boolean foundTableExit = true;
 
+  /**
+   * True if the script uses VPinSPA.Controller, null if it has not been scanned for it yet
+   */
+  private Boolean vpinSpa;
+
   private Boolean vrRoomSupport = false;
 
   private Boolean vrRoomEnabled = false;
@@ -127,6 +132,14 @@ public class GameDetails {
 
   public void setFoundControllerStop(Boolean foundControllerStop) {
     this.foundControllerStop = foundControllerStop;
+  }
+
+  public Boolean getVpinSpa() {
+    return vpinSpa;
+  }
+
+  public void setVpinSpa(Boolean vpinSpa) {
+    this.vpinSpa = vpinSpa;
   }
 
   public Boolean getFoundTableExit() {

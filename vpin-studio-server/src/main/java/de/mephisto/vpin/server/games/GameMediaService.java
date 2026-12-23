@@ -34,6 +34,7 @@ import de.mephisto.vpin.server.assets.Asset;
 import de.mephisto.vpin.server.assets.AssetRepository;
 import de.mephisto.vpin.server.assets.AssetService;
 import de.mephisto.vpin.server.directb2s.BackglassDisplaysFile;
+import de.mephisto.vpin.server.directb2s.DirectB2SDataUpdater;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
@@ -1597,6 +1598,10 @@ public class GameMediaService extends MediaService {
     boolean deleted = SystemUtil.deleteFileOrFolder(backglassFile);
     if (deleted) {
       BackglassDisplaysFile.deleted(backglassFile);
+      File backup = DirectB2SDataUpdater.getBackupFile(backglassFile);
+      if (backup.isFile()) {
+        deleted = SystemUtil.deleteFileOrFolder(backup);
+      }
     }
     return deleted;
   }

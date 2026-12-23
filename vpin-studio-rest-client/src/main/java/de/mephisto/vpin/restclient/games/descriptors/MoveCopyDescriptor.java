@@ -1,5 +1,8 @@
 package de.mephisto.vpin.restclient.games.descriptors;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class MoveCopyDescriptor {
   private int gameId;
   private int targetEmulatorId;
@@ -21,6 +24,10 @@ public class MoveCopyDescriptor {
    * the existing ones. Otherwise a new folder with a unique name is created.
    */
   private boolean overwriteExistingFolder;
+  /**
+   * The ids of the VPX plugins to enable in the VPinballX.ini of the target, see {@link MoveCopyCheck#getDisabledPlugins()}.
+   */
+  private List<String> enablePlugins = new ArrayList<>();
 
   public int getGameId() {
     return gameId;
@@ -92,5 +99,13 @@ public class MoveCopyDescriptor {
 
   public void setOverwriteExistingFolder(boolean overwriteExistingFolder) {
     this.overwriteExistingFolder = overwriteExistingFolder;
+  }
+
+  public List<String> getEnablePlugins() {
+    return enablePlugins;
+  }
+
+  public void setEnablePlugins(List<String> enablePlugins) {
+    this.enablePlugins = enablePlugins;
   }
 }

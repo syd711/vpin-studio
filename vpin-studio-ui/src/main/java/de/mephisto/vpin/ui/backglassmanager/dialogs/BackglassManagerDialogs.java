@@ -4,6 +4,7 @@ import de.mephisto.vpin.commons.utils.FXResizeHelper;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
+import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import javafx.stage.Stage;
 
 public class BackglassManagerDialogs {
@@ -13,6 +14,23 @@ public class BackglassManagerDialogs {
     ResGeneratorDialogController controller = (ResGeneratorDialogController) stage.getUserData();
     controller.setData(stage, emulatorId, fileName);
     stage.showAndWait();
+  }
+
+  public enum NixieChange {
+    NONE, TABLE, ALL_TABLES
+  }
+
+  /**
+   * The score displays of the Nixie plugin of VPX 10.9.
+   *
+   * @param gameId the table of the backglass, -1 if it has none
+   */
+  public static NixieChange openNixieLayout(int emulatorId, int gameId, NixieSettings settings) {
+    Stage stage = Dialogs.createStudioDialogStage(Studio.stage, NixieLayoutDialogController.class, "dialog-nixie-layout.fxml", Messages.get("backglass.nixie.title"), null);
+    NixieLayoutDialogController controller = (NixieLayoutDialogController) stage.getUserData();
+    controller.setData(stage, emulatorId, gameId, settings);
+    stage.showAndWait();
+    return controller.isGlobalChanged() ? NixieChange.ALL_TABLES : controller.isTableChanged() ? NixieChange.TABLE : NixieChange.NONE;
   }
 
   /**

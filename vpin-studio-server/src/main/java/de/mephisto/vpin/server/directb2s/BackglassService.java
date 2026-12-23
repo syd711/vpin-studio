@@ -22,9 +22,12 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.server.vpx.VpxSettingsCheckService;
+import de.mephisto.vpin.server.vpx.VpxPluginFolders;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.server.system.VidUtil;
 import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.util.ServerMessages;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOCase;
 import org.apache.commons.io.filefilter.DirectoryFileFilter;
@@ -464,12 +467,7 @@ public class BackglassService implements InitializingBean {
       if (!data.isDmdImageAvailable() || data.getDmdDisplays() > 0 || data.getNbScores() > 0) {
         return ScoreViewDmdResult.SKIPPED;
       }
-      String dmdBase64 = getImagesBase64(b2sFile, emuId, filename)[1];
-      if (dmdBase64 == null) {
-        LOG.warn("Cannot place a DMD on {}, the DMD image cannot be extracted", b2sFile.getAbsolutePath());
-        return ScoreViewDmdResult.FAILED;
-      }
-      BufferedImage image = ImageIO.read(new ByteArrayInputStream(Base64.getMimeDecoder().decode(sanitizeBase64(dmdBase64))));
+      BufferedImage image = readImage(b2sFile, emuId, filename, true);
       if (image == null) {
         LOG.warn("Cannot place a DMD on {}, the DMD image cannot be read", b2sFile.getAbsolutePath());
         return ScoreViewDmdResult.FAILED;
@@ -487,6 +485,136 @@ public class BackglassService implements InitializingBean {
     catch (Exception e) {
       LOG.error("Failed to place the score view DMD of {}: {}", b2sFile.getAbsolutePath(), e.getMessage(), e);
       return ScoreViewDmdResult.FAILED;
+    }
+  }
+
+  /**
+   * @return the DMD or backglass image of the file, null if there is none or it cannot be read
+   */
+  @Nullable
+  private BufferedImage readImage(@NonNull File b2sFile, int emuId, String filename, boolean dmd) throws IOException {
+    String base64 = getImagesBase64(b2sFile, emuId, filename)[dmd ? 1 : 0];
+    return base64 != null ? ImageIO.read(new ByteArrayInputStream(Base64.getMimeDecoder().decode(sanitizeBase64(base64)))) : null;
+  }
+
+  //--------------------------------------------------
+  // DMD LAYOUT (VPX 10.9)
+
+  /**
+   * @return true if the plugins of VPX 10.9 draw the backglass and the DMD, so that the position of the DMD is saved in
+   * the backglass. Without the PinMAME plugin the VPinMAME / freezy windows are used, as in older VPX versions.
+   */
+  public boolean isPluginDmd(@Nullable Game game) {
+    GameEmulator emulator = game != null ? emulatorService.getGameEmulator(game.getEmulatorId()) : null;
+    return isB2SPluginEmulator(emulator) && vpxSettingsService.isPluginEnabled(emulator, "B2S")
+        && vpxSettingsService.isPluginEnabled(emulator, "PinMAME");
+  }
+
+  /**
+   * The B2S plugin of VPX 10.9 reads neither the .res file of a table nor the ScreenRes.txt, the backglass window is part
+   * of the VPX settings.
+   *
+   * @param game the table whose ini can override the enabled state of the plugin, null to only check the emulator
+   * @return true if the B2S plugin shows the backglass, false if the B2S server does
+   */
+  public boolean isScreenResIgnored(int emulatorId, @Nullable Game game) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (!isB2SPluginEmulator(emulator)) {
+      return false;
+    }
+    boolean enabled = vpxSettingsService.isPluginEnabled(emulator, "B2S");
+    File tableIni = game != null ? game.getEffectiveIniFile() : null;
+    if (tableIni != null && tableIni.isFile()) {
+      try {
+        return VpxPluginFolders.isPluginEnabled(VpxIni.readValues(tableIni), "B2S", enabled);
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to read {}: {}", tableIni.getAbsolutePath(), e.getMessage());
+      }
+    }
+    return enabled;
+  }
+
+  /**
+   * The DMDs the B2S plugin of VPX 10.9 draws on the active backglass of the table.
+   */
+  @NonNull
+  public B2SDmdLayout getDmdLayout(@NonNull Game game) {
+    B2SDmdLayout layout = new B2SDmdLayout();
+    layout.setGameId(game.getId());
+    layout.setEmulatorId(game.getEmulatorId());
+
+    GameEmulator emulator = emulatorService.getGameEmulator(game.getEmulatorId());
+    if (emulator != null) {
+      VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkDisplay(vpxSettingsService.getCachedIniValues(emulator),
+          emulator.getEmulatorVersion(), VpxSettingsCheck.DisplayWindow.ScoreView);
+      layout.setScoreViewEnabled(scoreView.isEnabled());
+      layout.setB2sBeforeNixie(scoreView.hasB2SBeforeNixie());
+    }
+
+    DirectB2SData data = getDirectB2SData(game);
+    File b2sFile = data != null && data.getFilename() != null ? getB2sFile(game.getEmulatorId(), data.getFilename()) : null;
+    if (b2sFile == null || !b2sFile.isFile()) {
+      return layout;
+    }
+    layout.setFileName(data.getFilename());
+    layout.setLastModified(b2sFile.lastModified());
+    layout.setB2sPro(BackglassFileType.isB2SPro(b2sFile.getName()));
+    layout.setNbScores(data.getNbScores());
+    if (data.isBackgroundAvailable()) {
+      layout.setBackglassWidth(data.getBackgroundWidth());
+      layout.setBackglassHeight(data.getBackgroundHeight());
+    }
+    if (data.isDmdImageAvailable()) {
+      layout.setDmdWidth(data.getDmdWidth());
+      layout.setDmdHeight(data.getDmdHeight());
+    }
+    layout.setDisplays(new ArrayList<>(data.getDmdDisplayList()));
+    return layout;
+  }
+
+  /**
+   * "Detect position" of the B2S plugin, see {@link B2SDmdAreaDetector}.
+   *
+   * @return null if no area was found
+   */
+  @Nullable
+  public B2SDmdDisplay detectDmdArea(@NonNull Game game, boolean scoreView, float aspectRatio) throws IOException {
+    B2SDmdLayout layout = getDmdLayout(game);
+    File b2sFile = layout.getFileName() != null ? getB2sFile(layout.getEmulatorId(), layout.getFileName()) : null;
+    if (b2sFile == null) {
+      return null;
+    }
+    BufferedImage image = readImage(b2sFile, layout.getEmulatorId(), layout.getFileName(), scoreView);
+    Rectangle area = image != null ? B2SDmdAreaDetector.detect(image, aspectRatio) : null;
+    return area != null ? new B2SDmdDisplay(B2SDmdDisplay.NEW, scoreView, area.x, area.y, area.width, area.height) : null;
+  }
+
+  /**
+   * Writes the DMDs into the backglass. The file without any DMD of the plugin is kept as ".backup", further changes
+   * do not overwrite this backup.
+   *
+   * @throws VPinStudioException if the file can't be edited or has been changed since the layout was read
+   */
+  public void saveDmdLayout(@NonNull B2SDmdLayout layout) throws VPinStudioException {
+    File b2sFile = layout.getFileName() != null ? getB2sFile(layout.getEmulatorId(), layout.getFileName()) : null;
+    if (b2sFile == null || !b2sFile.isFile() || !BackglassFileType.isBackglassFile(b2sFile.getName())
+        || BackglassFileType.isB2SPro(b2sFile.getName())) {
+      throw new VPinStudioException(ServerMessages.msg("dmd.error.backglass_not_saved"));
+    }
+    if (b2sFile.lastModified() != layout.getLastModified()) {
+      throw new VPinStudioException(ServerMessages.msg("dmd.error.backglass_changed"));
+    }
+    try {
+      boolean backup = getDirectB2SData(b2sFile, layout.getEmulatorId(), layout.getFileName()).getDmdDisplays() == 0
+          || !DirectB2SDataUpdater.getBackupFile(b2sFile).exists();
+      new DirectB2SDataUpdater().updateDmdDisplays(b2sFile, layout.getDisplays(), backup);
+      cacheRemove(layout.getEmulatorId(), b2sFile);
+      LOG.info("Saved the DMDs of {}: {}", b2sFile.getAbsolutePath(), layout.getDisplays());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to save the DMDs of {}: {}", b2sFile.getAbsolutePath(), e.getMessage(), e);
+      throw new VPinStudioException(ServerMessages.msg("dmd.error.backglass_not_saved"), e);
     }
   }
 

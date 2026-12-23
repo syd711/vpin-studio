@@ -3,6 +3,8 @@ package de.mephisto.vpin.server.directb2s;
 import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
 import de.mephisto.vpin.restclient.JsonArg;
 import de.mephisto.vpin.restclient.assets.AssetType;
+import de.mephisto.vpin.restclient.directb2s.B2SDmdDisplay;
+import de.mephisto.vpin.restclient.directb2s.B2SDmdLayout;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
@@ -18,6 +20,7 @@ import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.MimeTypeUtil;
 import de.mephisto.vpin.restclient.util.ReturnMessage;
+import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.VPinStudioServer;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.*;
@@ -443,6 +446,58 @@ public class DirectB2SResource {
     return result;
   }
 
+  //--------------------------------------------------
+  // DMD LAYOUT (VPX 10.9)
+
+  /**
+   * @return true if the DMD position of the table is part of the backglass (B2S and PinMAME plugin of VPX 10.9)
+   */
+  @GetMapping("/dmdlayout/{gameId}/plugin")
+  public boolean isPluginDmd(@PathVariable("gameId") int gameId) {
+    return backglassService.isPluginDmd(gameService.getGame(gameId));
+  }
+
+  @GetMapping("/dmdlayout/{gameId}")
+  public B2SDmdLayout getDmdLayout(@PathVariable("gameId") int gameId) {
+    return backglassService.getDmdLayout(requireGame(gameId));
+  }
+
+  @GetMapping("/dmdlayout/{gameId}/detect")
+  public B2SDmdDisplay detectDmdArea(@PathVariable("gameId") int gameId, @RequestParam("scoreView") boolean scoreView,
+                                     @RequestParam("aspectRatio") float aspectRatio) {
+    if (!(aspectRatio > 0)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid aspect ratio " + aspectRatio);
+    }
+    try {
+      return backglassService.detectDmdArea(requireGame(gameId), scoreView, aspectRatio);
+    }
+    catch (IOException | IllegalArgumentException e) {
+      LOG.error("DMD detection failed for game {}: {}", gameId, e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
+    }
+  }
+
+  @PostMapping("/dmdlayout/save")
+  public B2SDmdLayout saveDmdLayout(@RequestBody B2SDmdLayout layout) {
+    Game game = requireGame(layout.getGameId());
+    try {
+      backglassService.saveDmdLayout(layout);
+    }
+    catch (VPinStudioException e) {
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
+    }
+    notifyBackglassChanged(game.getId(), layout.getFileName());
+    return backglassService.getDmdLayout(game);
+  }
+
+  private Game requireGame(int gameId) {
+    Game game = gameService.getGame(gameId);
+    if (game == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No game found for id " + gameId);
+    }
+    return game;
+  }
+
   private void notifyScoreViewDmdPlaced(int emulatorId, String fileName) {
     if (FileUtils.isMainFilename(fileName)) {
       Game game = gameService.getGameByDirectB2S(emulatorId, fileName);
@@ -475,6 +530,16 @@ public class DirectB2SResource {
   public DirectB2sScreenRes getScreenRes(@JsonArg("emulatorId") int emulatorId, @JsonArg("fileName") String fileName, @RequestParam(required = false) boolean tableOnly) {
     Game game = gameService.getGameByDirectB2S(emulatorId, fileName);
     return backglassService.getScreenRes(emulatorId, fileName, game, tableOnly);
+  }
+
+  /**
+   * @param fileName the backglass, null to only check the emulator
+   * @return true if the B2S plugin of VPX 10.9 shows the backglass, it does not read .res files
+   */
+  @PostMapping("/screenRes/ignored")
+  public boolean isScreenResIgnored(@JsonArg("emulatorId") int emulatorId, @JsonArg("fileName") String fileName) {
+    Game game = StringUtils.isEmpty(fileName) ? null : gameService.getGameByDirectB2S(emulatorId, fileName);
+    return backglassService.isScreenResIgnored(emulatorId, game);
   }
 
   @PostMapping("/screenRes/bulkResize")

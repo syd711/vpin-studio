@@ -198,6 +198,12 @@ public class VPXFileScannerTest {
     assertTrue(VPXFileScanner.containsCode("Set Controller = CreateObject(\"VPinSPA.Controller\")", "vpinspa.controller"));
     assertFalse(VPXFileScanner.containsCode("'Set Controller = CreateObject(\"VPinSPA.Controller\")", "VPinSPA.Controller"));
     assertFalse(VPXFileScanner.containsCode(null, "VPinSPA.Controller"));
+
+    ScanResult result = new ScanResult();
+    VPXFileScanner.scanLines(new File("Table.vpx"), new File("scripts"), result, "'CreateObject(\"VPinSPA.Controller\")");
+    assertFalse(result.isVpinSpa());
+    VPXFileScanner.scanLines(new File("Table.vpx"), new File("scripts"), result, "Set Controller = CreateObject(\"VPinSPA.Controller\")");
+    assertTrue(result.isVpinSpa());
   }
 
   @Test

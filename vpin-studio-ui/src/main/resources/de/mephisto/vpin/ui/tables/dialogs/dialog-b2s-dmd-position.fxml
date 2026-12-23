@@ -1,0 +1,338 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane prefWidth="1400.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.B2SDmdPositionController">
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
+   </top>
+   <center>
+      <BorderPane>
+         <!-- title row: table name, backglass file, auto-save and prev/next navigation -->
+         <top>
+            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="sm-divider" BorderPane.alignment="CENTER">
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+               <children>
+                  <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label fx:id="titleLabel" styleClass="vps-sidebar-title" text="%tables.dmd_position.loading" />
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label fx:id="fileLabel" styleClass="sm-pill, sm-pill-unknown">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2f-file-cog-outline" iconSize="16" styleClass="c-icon-muted" />
+                                 </graphic>
+                              </Label>
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+                  <HBox alignment="CENTER_RIGHT" spacing="8.0">
+                     <children>
+                        <CheckBox fx:id="autosaveCheckbox" minWidth="-Infinity" mnemonicParsing="false" selected="true" styleClass="sm-text, sm-header-checkbox, sm-accent-checkbox" text="%cards.instructions_card.auto_save" />
+                        <Button fx:id="prevButton" mnemonicParsing="false" onAction="#onPrevious" styleClass="sm-button, sm-button-icon">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2c-chevron-left" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip prefWidth="300.0" text="%cards.instructions_card.jump_to_the_previous_entry_in_the_current" wrapText="true" />
+                           </tooltip>
+                        </Button>
+                        <Button fx:id="nextButton" mnemonicParsing="false" onAction="#onNext" styleClass="sm-button, sm-button-icon">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2c-chevron-right" iconSize="18" styleClass="c-icon-white" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip prefWidth="300.0" text="%cards.instructions_card.jump_to_the_next_entry_in_the_current" wrapText="true" />
+                           </tooltip>
+                        </Button>
+                     </children>
+                  </HBox>
+               </children>
+            </HBox>
+         </top>
+
+         <center>
+            <HBox spacing="14.0">
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+               </padding>
+               <children>
+                  <!-- canvas panel -->
+                  <VBox styleClass="sm-tile, sm-tile-bordered" HBox.hgrow="ALWAYS">
+                     <children>
+                        <HBox alignment="BOTTOM_LEFT" spacing="6.0" styleClass="sm-divider">
+                           <padding>
+                              <Insets right="12.0" />
+                           </padding>
+                           <children>
+                              <TabPane fx:id="tabPane" minHeight="-Infinity" styleClass="primary-tabs" tabClosingPolicy="UNAVAILABLE" HBox.hgrow="ALWAYS">
+                                 <tabs>
+                                    <Tab fx:id="scoreViewTab" closable="false" text="%tables.b2s_dmd.tab_scoreview" />
+                                    <Tab fx:id="backglassTab" closable="false" text="%backglass.directb2s_admin.backglass" />
+                                 </tabs>
+                              </TabPane>
+                              <HBox alignment="CENTER_RIGHT" spacing="6.0">
+                                 <padding>
+                                    <Insets bottom="5.0" />
+                                 </padding>
+                                 <children>
+                                    <Button fx:id="zoomOutBtn" mnemonicParsing="false" onAction="#onZoomOut" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2m-magnify-minus-outline" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%tables.dmd_position.zoom_out" />
+                                       </tooltip>
+                                    </Button>
+                                    <Label fx:id="zoomLabel" alignment="CENTER" minWidth="52.0" styleClass="sm-text" text="100%" />
+                                    <Button fx:id="zoomInBtn" mnemonicParsing="false" onAction="#onZoomIn" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2m-magnify-plus-outline" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%tables.dmd_position.zoom_in" />
+                                       </tooltip>
+                                    </Button>
+                                    <Button fx:id="zoomFitBtn" mnemonicParsing="false" onAction="#onZoomFit" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2f-fit-to-page-outline" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%tables.dmd_position.zoom_fit" />
+                                       </tooltip>
+                                    </Button>
+                                 </children>
+                              </HBox>
+                           </children>
+                        </HBox>
+
+                        <HBox fx:id="warningBox" minHeight="-Infinity" managed="false" spacing="12.0" styleClass="sm-alert" visible="false">
+                           <children>
+                              <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
+                                 <children>
+                                    <FontIcon iconColor="WHITE" iconLiteral="mdi2e-exclamation-thick" iconSize="14" />
+                                 </children>
+                              </StackPane>
+                              <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <Label fx:id="warningTitle" styleClass="sm-alert-title" wrapText="true" />
+                                    <Label fx:id="warningText" minHeight="-Infinity" styleClass="sm-alert-text" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <HBox alignment="TOP_RIGHT" spacing="6.0">
+                                 <children>
+                                    <Button fx:id="priorityBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onPriority" styleClass="sm-alert-button" text="%tables.b2s_dmd.prioritize" />
+                                 </children>
+                              </HBox>
+                           </children>
+                           <padding>
+                              <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                           </padding>
+                           <VBox.margin>
+                              <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
+                           </VBox.margin>
+                        </HBox>
+
+                        <BorderPane fx:id="parentpane" VBox.vgrow="ALWAYS">
+                           <center>
+                              <ScrollPane fx:id="canvasScrollPane" fitToHeight="true" fitToWidth="true" prefViewportHeight="700.0" prefViewportWidth="940.0" styleClass="sm-map">
+                                 <content>
+                                    <!-- centers the canvas while it is smaller than the viewport -->
+                                    <StackPane minHeight="-Infinity" minWidth="-Infinity" styleClass="sm-map">
+                                       <children>
+                                          <Pane fx:id="imagepane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="media-parent">
+                                             <children>
+                                                <ImageView fx:id="imageView" pickOnBounds="true" preserveRatio="false" />
+                                             </children>
+                                          </Pane>
+                                       </children>
+                                    </StackPane>
+                                 </content>
+                              </ScrollPane>
+                           </center>
+                           <bottom>
+                              <!-- shown in the center instead of the canvas if there is nothing to position -->
+                              <VBox fx:id="emptyPane" alignment="CENTER" spacing="8.0">
+                                 <padding>
+                                    <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
+                                 </padding>
+                                 <children>
+                                    <FontIcon iconLiteral="mdi2i-information-outline" iconSize="32" styleClass="c-icon-muted" />
+                                    <Label fx:id="emptyTitle" styleClass="sm-title" textAlignment="CENTER" wrapText="true" />
+                                    <Label fx:id="emptyText" maxWidth="560.0" styleClass="sm-hint" textAlignment="CENTER" wrapText="true" />
+                                 </children>
+                              </VBox>
+                           </bottom>
+                        </BorderPane>
+
+                        <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="sm-footer">
+                           <padding>
+                              <Insets bottom="8.0" left="14.0" right="14.0" top="8.0" />
+                           </padding>
+                           <children>
+                              <Label maxWidth="1.7976931348623157E308" styleClass="sm-small" text="%tables.dmd_position.canvas_hint" HBox.hgrow="ALWAYS" />
+                              <Label fx:id="positionLabel" minWidth="-Infinity" styleClass="sm-caption" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+
+                  <!-- settings column -->
+                  <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minWidth="400.0" prefWidth="400.0" styleClass="sm-transparent-scroll">
+                     <content>
+                        <VBox spacing="14.0">
+                           <children>
+                              <!-- add / remove / detect -->
+                              <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+                                 <padding>
+                                    <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                                 </padding>
+                                 <children>
+                                    <Label styleClass="sm-caption" text="%tables.b2s_dmd.caption_dmd" />
+                                    <Label fx:id="dmdHintLabel" styleClass="sm-hint" wrapText="true" />
+                                    <HBox spacing="8.0">
+                                       <children>
+                                          <Button fx:id="addBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onAdd" styleClass="sm-button" text="%tables.b2s_dmd.add" HBox.hgrow="ALWAYS">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2p-plus" iconSize="18" styleClass="c-icon-white" />
+                                             </graphic>
+                                          </Button>
+                                          <Button fx:id="removeBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onRemove" styleClass="sm-danger-button" text="%tables.b2s_dmd.remove" HBox.hgrow="ALWAYS">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                                             </graphic>
+                                          </Button>
+                                       </children>
+                                    </HBox>
+                                    <Button fx:id="detectBtn" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onDetect" styleClass="sm-button" text="%tables.b2s_dmd.detect">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2t-target" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%tables.b2s_dmd.detect_tooltip" wrapText="true" />
+                                       </tooltip>
+                                    </Button>
+                                 </children>
+                              </VBox>
+
+                              <!-- position -->
+                              <VBox fx:id="positionPane" spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+                                 <padding>
+                                    <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                                 </padding>
+                                 <children>
+                                    <Label styleClass="sm-caption" text="%tables.b2s_dmd.caption_position" />
+                                    <GridPane hgap="12.0" vgap="6.0">
+                                       <columnConstraints>
+                                          <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                                          <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                                       </columnConstraints>
+                                       <children>
+                                          <Label styleClass="sm-small" text="%tables.dmd_position.label_x" />
+                                          <Label styleClass="sm-small" text="%tables.dmd_position.label_y" GridPane.columnIndex="1" />
+                                          <Spinner fx:id="xSpinner" maxWidth="1.7976931348623157E308" GridPane.rowIndex="1" />
+                                          <Spinner fx:id="ySpinner" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                          <Label styleClass="sm-small" text="%tables.dmd_position.label_width" GridPane.rowIndex="2">
+                                             <GridPane.margin>
+                                                <Insets top="6.0" />
+                                             </GridPane.margin>
+                                          </Label>
+                                          <Label styleClass="sm-small" text="%tables.dmd_position.label_height" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                             <GridPane.margin>
+                                                <Insets top="6.0" />
+                                             </GridPane.margin>
+                                          </Label>
+                                          <Spinner fx:id="widthSpinner" maxWidth="1.7976931348623157E308" GridPane.rowIndex="3" />
+                                          <Spinner fx:id="heightSpinner" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                          <Button maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#onCenterX" styleClass="sm-button" text="%tables.dmd_position.center_horizontally" GridPane.columnSpan="2" GridPane.rowIndex="4">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2a-align-horizontal-center" iconSize="18" styleClass="c-icon-white" />
+                                             </graphic>
+                                             <GridPane.margin>
+                                                <Insets top="6.0" />
+                                             </GridPane.margin>
+                                          </Button>
+                                       </children>
+                                    </GridPane>
+                                 </children>
+                              </VBox>
+
+                              <!-- force ratio -->
+                              <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+                                 <padding>
+                                    <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                                 </padding>
+                                 <children>
+                                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                       <children>
+                                          <Label maxWidth="1.7976931348623157E308" styleClass="sm-caption" text="%tables.dmd_position.caption_force_ratio" HBox.hgrow="ALWAYS" />
+                                          <Label styleClass="sm-small" text="%tables.dmd_position.force_ratio_hint" />
+                                       </children>
+                                    </HBox>
+                                    <VBox>
+                                       <children>
+                                          <HBox styleClass="sm-segmented">
+                                             <children>
+                                                <ToggleButton fx:id="ratioOff" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="%tables.dmd_position.off" HBox.hgrow="ALWAYS" />
+                                                <ToggleButton fx:id="ratio3" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="3:1" HBox.hgrow="ALWAYS" />
+                                                <ToggleButton fx:id="ratio4" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="4:1" HBox.hgrow="ALWAYS" />
+                                                <ToggleButton fx:id="ratio8" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="8:1" HBox.hgrow="ALWAYS" />
+                                             </children>
+                                          </HBox>
+                                       </children>
+                                    </VBox>
+                                 </children>
+                              </VBox>
+                           </children>
+                        </VBox>
+                     </content>
+                  </ScrollPane>
+               </children>
+            </HBox>
+         </center>
+      </BorderPane>
+   </center>
+
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+         <children>
+            <Button mnemonicParsing="false" onAction="#onCancelClick" styleClass="sm-button" text="%backglass.res_generator.cancel" />
+            <Pane HBox.hgrow="ALWAYS" />
+            <Button fx:id="saveBtn" mnemonicParsing="false" onAction="#onSaveClick" styleClass="sm-button" text="%tables.b2s_dmd.save">
+               <tooltip>
+                  <Tooltip prefWidth="300.0" text="%tables.b2s_dmd.save_tooltip" wrapText="true" />
+               </tooltip>
+            </Button>
+            <Button fx:id="saveCloseBtn" mnemonicParsing="false" onAction="#onSaveCloseClick" styleClass="sm-accent-button" text="%tables.b2s_dmd.save_close">
+               <tooltip>
+                  <Tooltip prefWidth="300.0" text="%tables.b2s_dmd.save_tooltip" wrapText="true" />
+               </tooltip>
+            </Button>
+         </children>
+      </HBox>
+   </bottom>
+</BorderPane>

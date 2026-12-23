@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.util.FileUploadProgressListener;
 import de.mephisto.vpin.restclient.util.ReturnMessage;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
@@ -290,6 +291,37 @@ public class BackglassServiceClient extends VPinStudioClientService {
     return getRestClient().post(API + "directb2s/placeScoreViewDmd", params, ScoreViewDmdResult.class);
   }
 
+  /**
+   * @return true if the DMDs of the table are drawn by the plugins of VPX 10.9, so their position is part of the backglass
+   */
+  public boolean isPluginDmd(int gameId) {
+    return Boolean.TRUE.equals(getRestClient().get(API + "directb2s/dmdlayout/" + gameId + "/plugin", Boolean.class));
+  }
+
+  /**
+   * VPX 10.9: the DMDs the B2S plugin draws on the active backglass of the table
+   */
+  public B2SDmdLayout getDmdLayout(int gameId) {
+    return getRestClient().get(API + "directb2s/dmdlayout/" + gameId, B2SDmdLayout.class);
+  }
+
+  /**
+   * @param aspectRatio the aspect ratio (width / height) of the DMD
+   * @return the DMD area found on the image, null if none was found
+   */
+  @Nullable
+  public B2SDmdDisplay detectDmdArea(int gameId, boolean scoreView, double aspectRatio) {
+    return getRestClient().get(API + "directb2s/dmdlayout/" + gameId + "/detect?scoreView=" + scoreView + "&aspectRatio=" + aspectRatio,
+        B2SDmdDisplay.class);
+  }
+
+  /**
+   * @return the layout as it has been written
+   */
+  public B2SDmdLayout saveDmdLayout(B2SDmdLayout layout) {
+    return getRestClient().post(API + "directb2s/dmdlayout/save", layout, B2SDmdLayout.class);
+  }
+
   //--------------------------------
   // screen res management
 
@@ -333,6 +365,17 @@ public class BackglassServiceClient extends VPinStudioClientService {
 
   public ReturnMessage saveScreenRes(DirectB2sScreenRes screenres) {
     return getRestClient().post(API + "directb2s/screenRes/save", screenres, ReturnMessage.class);
+  }
+
+  /**
+   * @param fileName the backglass, null to only check the emulator
+   * @return true if the B2S plugin of VPX 10.9 shows the backglass, it does not read .res files
+   */
+  public boolean isScreenResIgnored(int emulatorId, @Nullable String fileName) {
+    Map<String, Object> params = new HashMap<>();
+    params.put("emulatorId", emulatorId);
+    params.put("fileName", fileName);
+    return Boolean.TRUE.equals(getRestClient().post(API + "directb2s/screenRes/ignored", params, Boolean.class));
   }
 
   /**

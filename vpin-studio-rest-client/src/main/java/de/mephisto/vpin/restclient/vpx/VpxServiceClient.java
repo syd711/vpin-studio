@@ -120,16 +120,54 @@ public class VpxServiceClient extends VPinStudioClientService {
       return Boolean.TRUE.equals(getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/fix/" + code.name(), new HashMap<>(), Boolean.class));
     }
     catch (RestClientResponseException e) {
-      String message = null;
-      try {
-        Map<?, ?> body = e.getResponseBodyAs(Map.class);
-        message = body != null && body.get("message") != null ? String.valueOf(body.get("message")) : null;
-      }
-      catch (Exception ex) {
-        LOG.warn("Unreadable error response: {}", ex.getMessage());
-      }
-      throw new IllegalStateException(message != null ? message : e.getMessage(), e);
+      throw toException(e);
     }
+  }
+
+  /**
+   * The score displays the Nixie plugin of VPX 10.9 draws.
+   *
+   * @param gameId the table, -1 for the settings of all tables only
+   */
+  public NixieSettings getNixieSettings(int emulatorId, int gameId) {
+    return getRestClient().get(API + "vpx/nixie/" + emulatorId + "?gameId=" + gameId, NixieSettings.class);
+  }
+
+  /**
+   * @param gameId the table, -1 for all tables of the emulator
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public NixieSettings saveNixieLayout(int emulatorId, int gameId, NixieLayout layout) {
+    try {
+      return getRestClient().post(API + "vpx/nixie/" + emulatorId + "?gameId=" + gameId, layout, NixieSettings.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
+   * Removes the customized layouts, see {@link #saveNixieLayout(int, int, NixieLayout)}.
+   */
+  public NixieSettings resetNixieLayout(int emulatorId, int gameId) {
+    try {
+      return getRestClient().post(API + "vpx/nixie/" + emulatorId + "/reset?gameId=" + gameId, new HashMap<>(), NixieSettings.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  private static IllegalStateException toException(RestClientResponseException e) {
+    String message = null;
+    try {
+      Map<?, ?> body = e.getResponseBodyAs(Map.class);
+      message = body != null && body.get("message") != null ? String.valueOf(body.get("message")) : null;
+    }
+    catch (Exception ex) {
+      LOG.warn("Unreadable error response: {}", ex.getMessage());
+    }
+    return new IllegalStateException(message != null ? message : e.getMessage(), e);
   }
 
   public POVRepresentation getPOV(int gameId) {

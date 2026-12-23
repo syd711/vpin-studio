@@ -23,6 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -136,7 +137,8 @@ public class BackupRestoreTableInfoFileTest extends AbstractVPinServerTest {
 
   private void restore(BackupDescriptor backup, boolean replaceExisting) {
     JobDescriptor job = new JobDescriptor();
-    new BackupInstallerJob(backup, universalUploadService, gameService, emulator, cardService, Locale.ENGLISH, replaceExisting).execute(job);
+    new BackupInstallerJob(backup, universalUploadService, gameService, emulator, cardService, Locale.ENGLISH, replaceExisting,
+        org.mockito.Mockito.mock(de.mephisto.vpin.server.vpx.VpxSettingsService.class), List.of()).execute(job);
     assertThat(job.getError()).isNull();
   }
 

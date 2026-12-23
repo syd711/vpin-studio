@@ -18,10 +18,17 @@ public class VpxSettingsServiceTest {
   @TempDir
   Path tempDir;
 
+  private boolean vpxRunning = false;
+
   private final VpxSettingsService service = new VpxSettingsService() {
     @Override
     File appData() {
       return tempDir.resolve("appdata").toFile();
+    }
+
+    @Override
+    boolean isVpxRunning() {
+      return vpxRunning;
     }
   };
 
@@ -56,6 +63,28 @@ public class VpxSettingsServiceTest {
     File pref = tempDir.resolve("vPinball/Settings").toFile();
     GameEmulator prefPathEmulator = emulator("START VPinballX64.exe -PrefPath \"" + pref.getAbsolutePath() + "\" -play \"[GAMEFULLNAME]\"");
     assertThat(service.isAppOnlyFileLayout(prefPathEmulator)).isTrue();
+  }
+
+  @Test
+  void enablePlugins_onlyTheDisabledTablePlugins() throws Exception {
+    GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
+    File ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini").toFile();
+    // enabled by default in VPX 10.9, so the ini is not needed
+    service.enablePlugins(emulator, java.util.List.of("PUP"));
+    assertThat(ini).doesNotExist();
+
+    ini.getParentFile().mkdirs();
+    Files.writeString(ini.toPath(), "[Plugin.PUP]\nEnable = 0\n\n[Plugin.Serum]\nEnable = 0\n\n[Plugin.DOF]\nEnable = 0\n");
+
+    // VPX would overwrite the ini when it exits
+    vpxRunning = true;
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.enablePlugins(emulator, java.util.List.of("PUP")))
+        .isInstanceOf(IllegalStateException.class);
+    service.enablePlugins(emulator, java.util.List.of("B2S"));
+
+    vpxRunning = false;
+    service.enablePlugins(emulator, java.util.List.of("PUP", "B2S", "DOF"));
+    assertThat(Files.readString(ini.toPath())).isEqualTo("[Plugin.PUP]\nEnable = 1\n\n[Plugin.Serum]\nEnable = 0\n\n[Plugin.DOF]\nEnable = 0\n");
   }
 
   @Test

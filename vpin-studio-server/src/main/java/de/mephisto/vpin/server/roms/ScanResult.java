@@ -18,6 +18,7 @@ public class ScanResult {
   private String pupPackName;
   private boolean foundControllerStop = false;
   private boolean foundTableExit = false;
+  private boolean vpinSpa = false;
   private boolean vrRoomSupport = false;
   private boolean vrRoomDisabled = false;
 
@@ -117,6 +118,17 @@ public class ScanResult {
 
   public void setAssets(List<String> assets) {
     this.assets = assets;
+  }
+
+  /**
+   * @return true if the script uses VPinSPA.Controller, the PinMAME for Spinball tables
+   */
+  public boolean isVpinSpa() {
+    return vpinSpa;
+  }
+
+  public void setVpinSpa(boolean vpinSpa) {
+    this.vpinSpa = vpinSpa;
   }
 
   public List<String> getScripts() {

@@ -705,6 +705,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
         }
         gameDetails.setFoundControllerStop(scanResult.isFoundControllerStop());
         gameDetails.setFoundTableExit(scanResult.isFoundTableExit());
+        gameDetails.setVpinSpa(scanResult.isVpinSpa());
         gameDetails.setRomName(scannedRomName);
         gameDetails.setTableName(scannedTableName);
         gameDetails.setNvOffset(scanResult.getNvOffset());
@@ -805,6 +806,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     game.setVrRoomSupport(gameDetails.getVrRoomSupport() != null ? gameDetails.getVrRoomSupport() : false);
     game.setFoundControllerStop(gameDetails.getFoundControllerStop() != null ? gameDetails.getFoundControllerStop() : true);
     game.setFoundTableExit(gameDetails.getFoundTableExit() != null ? gameDetails.getFoundTableExit() : true);
+    game.setVpinSpa(Boolean.TRUE.equals(gameDetails.getVpinSpa()));
 
     game.setDMDType(gameDetails.getDMDType());
     game.setDMDGameName(gameDetails.getDMDGameName());

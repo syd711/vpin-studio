@@ -1,0 +1,47 @@
+package de.mephisto.vpin.restclient.validation;
+
+/**
+ * What of a table does not work with the plugins of VPX 10.9, the options of
+ * {@link GameValidationCode#CODE_VPX109_UNSUPPORTED}: the name of the issue, optionally followed by
+ * {@link #DETAIL_SEPARATOR} and a detail.
+ */
+public enum Vpx109Issue {
+  /** PAC colorizations, there is no plugin for them */
+  PAC,
+  /** the B2S plugin only loads .directb2s files */
+  B2SPRO,
+  /** the PinMAME plugin has no PinSound mode */
+  PINSOUND,
+  /** the screens.pup positions screens on each other in a loop, detail: the loop */
+  PUP_CUSTOMPOS_LOOP,
+  /** the script uses VPinSPA.Controller, which the PinMAME plugin does not replace */
+  VPINSPA,
+  /** the B2S plugin does not read the screen res file of the table */
+  RES_FILE;
+
+  public static final String DETAIL_SEPARATOR = ":";
+
+  public String withDetail(String detail) {
+    return name() + DETAIL_SEPARATOR + detail;
+  }
+
+  /**
+   * @return the issue of the option, null if it is unknown (newer server)
+   */
+  public static Vpx109Issue fromOption(String option) {
+    for (Vpx109Issue issue : values()) {
+      if (option != null && (option.equals(issue.name()) || option.startsWith(issue.name() + DETAIL_SEPARATOR))) {
+        return issue;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * @return the detail of the option, empty if it has none
+   */
+  public static String getDetail(String option) {
+    int index = option != null ? option.indexOf(DETAIL_SEPARATOR) : -1;
+    return index >= 0 ? option.substring(index + DETAIL_SEPARATOR.length()) : "";
+  }
+}

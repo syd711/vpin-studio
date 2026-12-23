@@ -246,6 +246,44 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
     return VpxPluginFolders.isPluginEnabled(getCachedIniValues(emulator), pluginId, emulator.getEmulatorVersion());
   }
 
+  /** the plugins tables depend on, only these are enabled by {@link #enablePlugins(GameEmulator, List)} */
+  static final List<String> TABLE_PLUGINS = List.of("PinMAME", "B2S", "PUP", "Serum", "VNI", "AltSound", "FlexDMD");
+
+  /**
+   * Enables the given plugins in the VPinballX.ini of the emulator, the ones already enabled and unknown ones are
+   * skipped. VPX writes the ini when it exits, so it must not run.
+   *
+   * @throws IllegalStateException if a plugin has to be enabled, but VPX is running or has not created its ini yet
+   */
+  public void enablePlugins(@NonNull GameEmulator emulator, @Nullable List<String> pluginIds) throws java.io.IOException {
+    if (pluginIds == null || pluginIds.isEmpty()) {
+      return;
+    }
+    File ini = findIniFile(emulator);
+    Map<String, Map<String, String>> values = ini != null && ini.isFile() ? VpxIni.readValues(ini) : Map.of();
+    List<String> disabled = TABLE_PLUGINS.stream()
+        .filter(id -> pluginIds.stream().anyMatch(id::equalsIgnoreCase))
+        .filter(id -> !VpxPluginFolders.isPluginEnabled(values, id, emulator.getEmulatorVersion()))
+        .toList();
+    if (disabled.isEmpty()) {
+      return;
+    }
+    if (ini == null || !ini.isFile()) {
+      throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\". Start VPX once to create it.");
+    }
+    if (isVpxRunning()) {
+      throw new IllegalStateException("The VPX plugins can not be enabled while VPX is running. Close it first.");
+    }
+    for (String id : disabled) {
+      VpxIni.setPluginEnabled(ini, id, true);
+    }
+    LOG.info("Enabled the plugins {} in {}", disabled, ini.getAbsolutePath());
+  }
+
+  boolean isVpxRunning() {
+    return de.mephisto.vpin.server.system.SystemService.isVPXRunning();
+  }
+
   /**
    * Like {@link #getIniValues(GameEmulator)}, but the values are cached until the ini changes: for checks that run for
    * many tables or backglasses.

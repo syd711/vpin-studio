@@ -247,6 +247,42 @@ public class GameMediaServiceDeleteTest {
     assertThat(tableFolder).exists();
   }
 
+  // ---- backglass backups ----
+
+  @Test
+  void deleteBackglass_deletesTheBackupsOfAllVersions() throws IOException {
+    File other = touch(tableFolder, "Twister Remake.directb2s.backup");
+    touch(tableFolder, "Twister Remake.vpx");
+    File backup = touch(tableFolder, "Twister.directb2s.backup");
+    File versionBackup = touch(tableFolder, "Twister (1).directb2s.backup");
+    touch(tableFolder, "Twister.directb2s");
+    touch(tableFolder, "Twister (1).directb2s");
+    de.mephisto.vpin.restclient.directb2s.DirectB2S b2s = new de.mephisto.vpin.restclient.directb2s.DirectB2S();
+    b2s.addVersion("Twister/Twister.directb2s");
+    b2s.addVersion("Twister/Twister (1).directb2s");
+    when(backglassService.getDirectB2SAndVersions(game)).thenReturn(b2s);
+
+    DeleteDescriptor descriptor = tableFilesOnly();
+    descriptor.setDeleteDirectB2s(true);
+    assertThat(service.deleteGame(descriptor)).isTrue();
+
+    assertThat(backup).doesNotExist();
+    assertThat(versionBackup).doesNotExist();
+    assertThat(new File(tableFolder, "Twister.directb2s")).doesNotExist();
+    assertThat(other).exists();
+  }
+
+  @Test
+  void deleteTable_keepsTheBackupIfTheBackglassIsKept() throws IOException {
+    File backglass = touch(tableFolder, "Twister.directb2s");
+    File backup = touch(tableFolder, "Twister.directb2s.backup");
+
+    assertThat(service.deleteGame(tableFilesOnly())).isTrue();
+
+    assertThat(backglass).exists();
+    assertThat(backup).exists();
+  }
+
   // ---- table folder ----
 
   @Test

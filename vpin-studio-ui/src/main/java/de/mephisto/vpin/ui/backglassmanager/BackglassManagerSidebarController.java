@@ -16,6 +16,8 @@ import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
 import de.mephisto.vpin.restclient.directb2s.ScoreViewDmdResult;
+import de.mephisto.vpin.restclient.vpx.NixieLayout;
+import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
@@ -298,6 +300,21 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
   @FXML
   private Label b2sPluginHint;
+
+  @FXML
+  private VBox nixieTile;
+
+  @FXML
+  private Label nixieStateLabel;
+
+  @FXML
+  private Label nixieRendererLabel;
+
+  @FXML
+  private Label nixieStyleLabel;
+
+  @FXML
+  private Button nixieBtn;
 
   @FXML
   private VBox frameSkippingTile;
@@ -1233,7 +1250,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     this.requestedSettingsGameId = gameId;
 
     GameEmulatorRepresentation emulator = directb2s != null ? client.getEmulatorService().getGameEmulator(directb2s.getEmulatorId()) : null;
-    showB2SPluginSettings(emulator != null && emulator.isB2SPluginEmulator());
+    boolean b2sPlugin = emulator != null && emulator.isB2SPluginEmulator();
+    showB2SPluginSettings(b2sPlugin);
+    refreshNixie(b2sPlugin ? emulator.getId() : -1, gameId);
 
     dualModes.setDisable(true);
     usedLEDType.setDisable(true);
@@ -1325,6 +1344,68 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
               this.refreshingCounter--;
             }
           });
+    }
+  }
+
+  private NixieSettings nixieSettings;
+  private int nixieGeneration;
+
+  /**
+   * The score displays of VPX 10.9, drawn by its Nixie plugin
+   *
+   * @param emulatorId -1 for emulators without the plugin
+   */
+  private void refreshNixie(int emulatorId, int gameId) {
+    int generation = ++nixieGeneration;
+    nixieSettings = null;
+    nixieTile.setVisible(emulatorId != -1);
+    nixieTile.setManaged(emulatorId != -1);
+    nixieBtn.setDisable(true);
+    nixieStateLabel.setText("");
+    nixieRendererLabel.setText("-");
+    nixieStyleLabel.setText("-");
+    if (emulatorId == -1) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> client.getVpxService().getNixieSettings(emulatorId, gameId))
+        .thenAcceptLater(settings -> {
+          // another backglass has been selected meanwhile
+          if (generation != nixieGeneration || settings == null) {
+            return;
+          }
+          nixieSettings = settings;
+          NixieLayout layout = settings.getTable() != null ? settings.getTable() : settings.getGlobal();
+          String renderer = layout.getRenderer() != null ? layout.getRenderer() : settings.getGlobal().getRenderer();
+          boolean customTable = settings.getTable() != null && (layout.isCustom() || layout.getRenderer() != null);
+          nixieStateLabel.setText(Messages.get(customTable ? "backglass.nixie.this_table" : "backglass.nixie.all_tables"));
+          nixieRendererLabel.setText(Messages.get(NixieSettings.RENDERER_B2S.equals(renderer) ? "backglass.nixie.renderer_b2s" : "backglass.nixie.renderer_nixie"));
+          String mixed = Messages.get("backglass.nixie.mixed");
+          nixieStyleLabel.setText(Messages.get("backglass.nixie.styles", layout.getDmdStyle() != null ? layout.getDmdStyle() : mixed,
+              layout.getSegmentStyle() != null ? layout.getSegmentStyle() : mixed));
+          nixieBtn.setDisable(false);
+        })
+        .onErrorLater(ex -> LOG.error("Failed to read the Nixie settings: {}", ex.getMessage()));
+  }
+
+  @FXML
+  void onNixie() {
+    if (nixieSettings == null || directb2s == null) {
+      return;
+    }
+    int emulatorId = getEmulatorId();
+    int gameId = nixieSettings.getTable() != null ? directb2s.getGameId() : -1;
+    GameRepresentation targetGame = game;
+    BackglassManagerDialogs.NixieChange change = BackglassManagerDialogs.openNixieLayout(emulatorId, gameId, nixieSettings);
+    if (change == BackglassManagerDialogs.NixieChange.ALL_TABLES) {
+      // the priority changes the validation of all backglasses
+      getBackglassManagerController().doReload();
+    }
+    if (change == BackglassManagerDialogs.NixieChange.TABLE && targetGame != null && targetGame.getId() == gameId) {
+      EventManager.getInstance().notifyTableChange(gameId, targetGame.getRom());
+    }
+    // also after cancel: the dialog has changed the values
+    if (directb2s != null && directb2s.getEmulatorId() == emulatorId) {
+      refreshNixie(emulatorId, directb2s.getGameId());
     }
   }
 

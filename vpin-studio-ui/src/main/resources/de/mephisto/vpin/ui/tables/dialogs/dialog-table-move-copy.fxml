@@ -35,12 +35,12 @@
                   <Label styleClass="sm-text" text="%tables.table_move_copy.operation" />
                   <HBox alignment="CENTER_LEFT" spacing="22.0" GridPane.columnIndex="1">
                      <children>
-                        <RadioButton fx:id="moveRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%dialog.move_button">
+                        <RadioButton fx:id="moveRadio" mnemonicParsing="false" styleClass="sm-text" text="%dialog.move_button">
                            <toggleGroup>
                               <ToggleGroup fx:id="operationGroup" />
                            </toggleGroup>
                         </RadioButton>
-                        <RadioButton fx:id="copyRadio" mnemonicParsing="false" styleClass="sm-text" text="%dialog.copy_button" toggleGroup="$operationGroup" />
+                        <RadioButton fx:id="copyRadio" mnemonicParsing="false" selected="true" styleClass="sm-text" text="%dialog.copy_button" toggleGroup="$operationGroup" />
                      </children>
                   </HBox>
                   <VBox spacing="2.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
@@ -55,6 +55,7 @@
                      <children>
                         <Label fx:id="emulatorVersionLabel" styleClass="sm-small" />
                         <Label fx:id="layoutHintLabel" maxWidth="1.7976931348623157E308" styleClass="sm-small" wrapText="true" />
+                        <Label fx:id="noMediaFolderLabel" managed="false" maxWidth="1.7976931348623157E308" styleClass="sm-small, c-text-orange-named" text="%tables.table_move_copy.no_media_folder_shared" visible="false" wrapText="true" />
                      </children>
                   </VBox>
                </children>
@@ -90,12 +91,20 @@
                      <children>
                         <CheckBox fx:id="skipVPinMAMECheckBox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.skip_vpinmame_files" />
                         <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_move_copy.skip_vpinmame_files_hint" wrapText="true" />
+                        <Label fx:id="skippedAssetsLabel" managed="false" maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint, c-text-orange-named" visible="false" wrapText="true" />
                      </children>
                   </VBox>
                   <VBox fx:id="exportMediasBox" spacing="4.0">
                      <children>
                         <CheckBox fx:id="exportMediasCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.export_medias" />
                         <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_move_copy.export_medias_hint" wrapText="true" />
+                        <Label fx:id="exportMediasNoteLabel" managed="false" maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint, c-text-orange-named" text="%tables.table_move_copy.no_media_folder" visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox fx:id="enablePluginsBox" spacing="4.0">
+                     <children>
+                        <CheckBox fx:id="enablePluginsCheckBox" mnemonicParsing="false" styleClass="sm-text" />
+                        <Label fx:id="enablePluginsHintLabel" maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
                      </children>
                   </VBox>
                   <VBox fx:id="coinDoorBox" spacing="4.0">
@@ -107,17 +116,6 @@
                </children>
                <padding>
                   <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
-               </padding>
-            </VBox>
-
-            <!-- what has to be set up by hand on the target -->
-            <VBox fx:id="hintsBox" spacing="6.0" styleClass="sm-inset">
-               <children>
-                  <Label styleClass="sm-text-bold" text="%tables.table_move_copy.hints_title" />
-                  <VBox fx:id="hintsList" spacing="6.0" />
-               </children>
-               <padding>
-                  <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
                </padding>
             </VBox>
          </children>

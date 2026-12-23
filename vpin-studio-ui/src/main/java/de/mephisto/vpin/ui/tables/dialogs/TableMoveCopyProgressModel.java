@@ -32,13 +32,15 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
   private final boolean skipVPinMAMEFiles;
   private final boolean exportMedias;
   private final boolean copyCoinDoorSettings;
+  private final List<String> enablePlugins;
   /**
    * The tables whose existing folder at the target may be overwritten, as confirmed by the user.
    */
   private final Set<Integer> overwriteGameIds;
 
   public TableMoveCopyProgressModel(List<GameRepresentation> games, GameEmulatorRepresentation targetEmulator, boolean move, boolean createSubfolder, SubfolderNaming subfolderNaming,
-                                    boolean skipVPinMAMEFiles, boolean exportMedias, boolean copyCoinDoorSettings, Set<Integer> overwriteGameIds) {
+                                    boolean skipVPinMAMEFiles, boolean exportMedias, boolean copyCoinDoorSettings, List<String> enablePlugins,
+                                    Set<Integer> overwriteGameIds) {
     super(move ? Messages.get("dialog.moving_table") : Messages.get("dialog.copying_table_title"));
     this.games = games;
     this.gameIterator = games.iterator();
@@ -49,6 +51,7 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
     this.skipVPinMAMEFiles = skipVPinMAMEFiles;
     this.exportMedias = exportMedias;
     this.copyCoinDoorSettings = copyCoinDoorSettings;
+    this.enablePlugins = enablePlugins;
     this.overwriteGameIds = overwriteGameIds;
   }
 
@@ -95,6 +98,7 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
       descriptor.setSkipVPinMAMEFiles(skipVPinMAMEFiles);
       descriptor.setExportMediasFolder(exportMedias);
       descriptor.setCopyCoinDoorSettings(copyCoinDoorSettings);
+      descriptor.setEnablePlugins(enablePlugins);
       descriptor.setOverwriteExistingFolder(overwriteGameIds.contains(game.getId()));
       client.getGameService().moveOrCopyGame(descriptor);
       progressResultModel.addProcessed(game.getId());

@@ -32,6 +32,14 @@ Standalone mode has its own emulator management now and supports several VPX ins
   for this backglass or all backglasses of the emulator. If Nixie would hide the result, the dialog also offers to give
   B2S the highest priority on the ScoreView. The button is also available below the DMD image.
   The original backglass file is kept as `.directb2s.backup`.
+- **DMD Position**: VPX 10.9 emulators with the B2S and PinMAME plugins have their own "DMD Position" dialog now. It moves,
+  resizes, adds and removes the DMDs on the DMD image (ScoreView) and the backglass image and saves them in the
+  `.directb2s` file. All other emulators keep the existing dialog.
+- **.res Editor**: The `.res` editor and "Change Resolution of all .res Files…" show a warning if the B2S plugin of VPX 10.9
+  is enabled, because it does not read `.res` files.
+- **Score Display (Nixie)**: New card in the settings of the backglass manager for VPX 10.9 backglasses. It sets the style,
+  color and glass of the DMD and the segment displays the Nixie plugin draws, and if the ScoreView shows them or the DMD
+  image of the backglass, for the selected table or all tables of the emulator.
 - **Recommended Priorities**: The VPX settings check recommends B2S before Nixie on the ScoreView now, so that DMD images
   are shown together with the DMD.
 
@@ -52,6 +60,18 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **PUP Pack Folders**: The "PUP Pack" section of the tables sidebar lists the folders a PUP pack is installed in (next to
   the table, PinUP Player / Popper) and marks the one that is shown and the one that is used when the table runs.
   The "Enabled" checkbox is hidden if VPX plays the PUP pack with its own plugin, only PinUP Player can disable packs.
+
+### Move / Copy Tables
+
+- **Copy by Default**: The move/copy dialog preselects "Copy" instead of "Move".
+- **Required Plugins**: The move/copy dialog and the backup restore dialog no longer list what has to be done by hand on the
+  target. Disabled VPX plugins the tables need can be enabled there with one option.
+- **Automatic DMD Placement**: The DMD is placed on the copied backglass if the target is a VPX 10.9 emulator with the B2S
+  and PinMAME plugins.
+- **Long Paths**: Asks before files are copied to paths VPX can not open, for the selected subfolder naming pattern.
+- **VPX 10.9 Compatibility Check**: New table validation for everything the plugins of VPX 10.9 do not support: PAC
+  colorizations, `.B2SPro` backglasses, PinSound, VPinSPA, `.res` files and PUP pack screens positioned in a loop.
+  Tables have to be scanned again to detect VPinSPA.
 
 ### Emulator Validation
 

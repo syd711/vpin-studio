@@ -16,8 +16,11 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URL;
 import java.util.Optional;
@@ -28,8 +31,13 @@ import java.util.regex.Pattern;
 import static de.mephisto.vpin.ui.Studio.client;
 
 public class ResBulkEditDialogController implements Initializable, DialogController {
+  private final static Logger LOG = LoggerFactory.getLogger(ResBulkEditDialogController.class);
+
   private final static Pattern RESOLUTION_PATTERN = Pattern.compile("(\\d{3,5})\\s*[xX×]\\s*(\\d{3,5})");
   private final static String FALLBACK_RESOLUTION = "1920x1080";
+
+  @FXML
+  private HBox pluginWarning;
 
   @FXML
   private ComboBox<String> resolutionCombo;
@@ -100,6 +108,16 @@ public class ResBulkEditDialogController implements Initializable, DialogControl
   public void setData(Stage stage, int emulatorId) {
     this.stage = stage;
     this.emulatorId = emulatorId;
+
+    JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().isScreenResIgnored(emulatorId, null))
+        .thenAcceptLater(ignored -> {
+          pluginWarning.setVisible(ignored);
+          pluginWarning.setManaged(ignored);
+          if (ignored) {
+            stage.sizeToScene();
+          }
+        })
+        .onErrorLater(ex -> LOG.error("Failed to check the B2S plugin of emulator {}: {}", emulatorId, ex.getMessage()));
   }
 
   @Override

@@ -1,6 +1,7 @@
 package de.mephisto.vpin.ui.tables;
 
 import de.mephisto.vpin.commons.fx.ConfirmationResult;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.FXResizeHelper;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.altsound.AltSound;
@@ -545,11 +546,44 @@ public class TableDialogs {
     return true;
   }
 
-  public static void openDMDPositionDialog(GameRepresentation game, @Nullable BaseTableController<?, ? extends BaseGameModel> baseTableController) {
-    Stage stage = Dialogs.createStudioDialogStage(DMDPositionController.class, "dialog-dmd-position.fxml", Messages.get("dialog.dmd_position"));
-    DMDPositionController controller = (DMDPositionController) stage.getUserData();
-    controller.setGame(game, baseTableController);
+  /**
+   * @return true if the plugins of VPX 10.9 draw the DMD of the table, false for the classic VPinMAME / freezy windows
+   */
+  public static boolean isPluginDmd(int gameId) {
+    try {
+      return client.getBackglassServiceClient().isPluginDmd(gameId);
+    }
+    catch (Exception e) {
+      LOG.error("Cannot determine the DMD type of game {}, using the classic DMD position dialog: {}", gameId, e.getMessage());
+      return false;
+    }
+  }
 
+  /**
+   * Opens the dialog for the DMD of the table: {@link B2SDmdPositionController} for the plugins of VPX 10.9,
+   * {@link DMDPositionController} for the VPinMAME / freezy windows.
+   */
+  public static void openDMDPositionDialog(GameRepresentation game, @Nullable BaseTableController<?, ? extends BaseGameModel> baseTableController) {
+    JFXFuture.supplyAsync(() -> isPluginDmd(game.getId()))
+        .thenAcceptLater(pluginDmd -> {
+          if (pluginDmd) {
+            Stage stage = Dialogs.createStudioDialogStage(B2SDmdPositionController.class, "dialog-b2s-dmd-position.fxml", Messages.get("dialog.dmd_position"));
+            B2SDmdPositionController controller = (B2SDmdPositionController) stage.getUserData();
+            controller.setGame(game, baseTableController);
+            showDMDPositionDialog(stage);
+            controller.notifyChanges();
+          }
+          else {
+            Stage stage = Dialogs.createStudioDialogStage(DMDPositionController.class, "dialog-dmd-position.fxml", Messages.get("dialog.dmd_position"));
+            DMDPositionController controller = (DMDPositionController) stage.getUserData();
+            controller.setGame(game, baseTableController);
+            showDMDPositionDialog(stage);
+          }
+        })
+        .onErrorLater(e -> LOG.error("Failed to open the DMD position dialog: {}", e.getMessage(), e));
+  }
+
+  private static void showDMDPositionDialog(Stage stage) {
     FXResizeHelper.install(stage, 30, 6);
     stage.setMinWidth(900);
     stage.setMinHeight(600);

@@ -723,8 +723,16 @@ public class VPXFileScanner {
   /**
    * @param selected false when the line is in a Case branch that is not selected, its assignments are then ignored
    */
+  /**
+   * The COM object of the old PinMAME for Spinball tables, the PinMAME plugin of VPX 10.9 only replaces VPinMAME.Controller.
+   */
+  private static final String VPINSPA_CONTROLLER = "VPinSPA.Controller";
+
   private static void detectLine(ScanResult result, List<String> includedScripts, EvaluationContext evalctxt, int nbline, String line, boolean selected) {
     try {
+      if (Strings.CI.contains(line, VPINSPA_CONTROLLER)) {
+        result.setVpinSpa(true);
+      }
       lineDetectWith(line, evalctxt);
       if (selected) {
         lineEvaluateVars(line, evalctxt);

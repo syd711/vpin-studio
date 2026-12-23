@@ -10,11 +10,9 @@ import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
-import de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.vpx.VpxPluginFolders;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
-import de.mephisto.vpin.server.pinemhi.PINemHiService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.VPXService;
@@ -41,7 +39,6 @@ import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
-import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.server.directb2s.BackglassDisplaysFile;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
@@ -89,7 +86,7 @@ public class GameMoveCopyService {
   static final String PLUGIN_PINMAME = "PinMAME";
   static final String PLUGIN_B2S = "B2S";
 
-  private static final int MAX_DMD_DISPLAY_CHECKS = 25;
+  private static final int MAX_SCRIPT_CHECKS = 25;
   static final String PLUGIN_PUP = "PUP";
   static final String PLUGIN_SERUM = "Serum";
   static final String PLUGIN_VNI = "VNI";
@@ -107,10 +104,6 @@ public class GameMoveCopyService {
   static final Set<String> SYS80_SCRIPTS = Set.of("sys80.vbs", "sys80a.vbs");
   static final String SYS80_SAMPLES = "s3250u3";
 
-  /**
-   * The COM object of the old PinMAME for Spinball tables, the PinMAME plugin of VPX 10.9 only replaces VPinMAME.Controller.
-   */
-  static final String VPINSPA_CONTROLLER = "VPinSPA.Controller";
   /**
    * Longest path VPX can open (MAX_PATH without the terminating null), it is not "long path aware".
    */
@@ -228,9 +221,6 @@ public class GameMoveCopyService {
   private VPXService vpxService;
 
   @Autowired
-  private PINemHiService piNemHiService;
-
-  @Autowired
   private de.mephisto.vpin.server.vpx.VpxSettingsService vpxSettingsService;
 
   /**
@@ -289,6 +279,10 @@ public class GameMoveCopyService {
    *   <li>{@link MoveCopyDescriptor#isExportMediasFolder()}: for the VPX 10.8.1 layout, the frontend media is also
    *   copied into the medias folder of the table, see {@link #exportMediasFolder(Game, File)}. If the target emulator
    *   has no media folder in the frontend, a move deletes the original media once all of it has been copied there.</li>
+   *   <li>{@link MoveCopyDescriptor#getEnablePlugins()}: these plugins are enabled in the VPinballX.ini of the target
+   *   first, nothing is moved or copied if that fails.</li>
+   *   <li>For VPX 10.9 targets that draw the backglass with the B2S plugin, the DMD is placed on the copied backglass,
+   *   see {@link BackglassService#placeScoreViewDmd(int, String)}.</li>
    * </ul>
    */
   public Game moveOrCopyGame(MoveCopyDescriptor descriptor) throws Exception {
@@ -319,6 +313,8 @@ public class GameMoveCopyService {
     if (!sourceFile.exists()) {
       throw new Exception("The table file \"" + sourceFile.getName() + "\" does not exist.");
     }
+
+    vpxSettingsService.enablePlugins(targetEmulator, descriptor.getEnablePlugins());
 
     LOG.info("Starting {} of \"{}\" from emulator \"{}\" to \"{}\"", move ? "move" : "copy",
         original.getGameDisplayName(), original.getEmulator().getName(), targetEmulator.getName());
@@ -545,6 +541,11 @@ public class GameMoveCopyService {
           deleteSourceTableFolder(sourceFile.getParentFile(), original.getEmulator());
         }
       }
+    }
+
+    //the original keeps its backglass unchanged, unless it is moved: then the unchanged file is kept as ".backup"
+    if (backglassService.isPluginDmd(importedGame) && importedGame.getDirectB2SFile().isFile()) {
+      backglassService.placeScoreViewDmd(targetEmulator.getId(), BackglassNamingHelper.getRelativeBackglassFileName(importedGame));
     }
 
     //the game has been scanned before its backglasses were copied: the backglass cache has no entry for them yet and
@@ -977,8 +978,8 @@ public class GameMoveCopyService {
 
   /**
    * Checks the given tables before they are moved or copied to the given emulator: which plugins of VPX 10.8.1/10.9
-   * they need, what has to be set up by hand on the target and whether the coin door settings (VPMKeys.vbs) of the
-   * installations differ.
+   * they need, which of their files would not be found at the target and whether the coin door settings (VPMKeys.vbs) of
+   * the installations differ.
    */
   public MoveCopyCheck check(List<Integer> gameIds, int targetEmulatorId) {
     return check(gameIds, targetEmulatorId, SubfolderNaming.TABLE_NAME);
@@ -1001,9 +1002,8 @@ public class GameMoveCopyService {
 
     GameEmulator sourceEmulator = games.get(0).getEmulator();
     check.setCoinDoorSettingsDiffer(sourceEmulator != null && isCoinDoorSettingsDiffer(sourceEmulator, targetEmulator));
-    if (!hasMediaFolder(targetEmulator)) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.NO_MEDIA_FOLDER));
-    }
+    check.setMediaFolderMissing(!hasMediaFolder(targetEmulator));
+    check.setMaxPathLength(MAX_PATH_LENGTH);
 
     if (!targetEmulator.isPerTableFileStructureSupported()) {
       return check;
@@ -1013,65 +1013,31 @@ public class GameMoveCopyService {
 
     //the files placed next to the table are only used by the plugins of VPX 10.8.1+
     Map<String, List<String>> neededPlugins = new LinkedHashMap<>();
-    List<String> pacTables = new ArrayList<>();
-    List<String> pupTables = new ArrayList<>();
-    List<String> b2sTables = new ArrayList<>();
-    List<String> b2sProTables = new ArrayList<>();
-    int b2sCount = 0;
-    List<String> dmdDeviceTables = new ArrayList<>();
-    List<String> pinSoundTables = new ArrayList<>();
-    List<String> customPosTables = new ArrayList<>();
-    List<String> vpinSpaTables = new ArrayList<>();
-    List<String> launchTables = new ArrayList<>();
-    List<String> resTables = new ArrayList<>();
-    List<String> longPathTables = new ArrayList<>();
     int scriptCount = 0;
     boolean vpx109 = EmulatorVersion.isVpx109CommandLine(targetEmulator.getEmulatorVersion());
     for (Game game : games) {
       String name = game.getGameDisplayName();
-      if (vpx109 && game.getResFile() != null && game.getResFile().isFile()) {
-        resTables.add(name);
-      }
       if (StringUtils.isNotEmpty(game.getRom())) {
         neededPlugins.computeIfAbsent(PLUGIN_PINMAME, k -> new ArrayList<>()).add(name);
       }
       if (game.getDirectB2SFile().exists()) {
         neededPlugins.computeIfAbsent(PLUGIN_B2S, k -> new ArrayList<>()).add(name);
-        if (BackglassFileType.isB2SPro(game.getDirectB2SFile().getName())) {
-          b2sProTables.add(name);
-        }
-        // reading a backglass takes a moment, so it is only done for a limited number of tables
-        if (++b2sCount > MAX_DMD_DISPLAY_CHECKS || !hasDmdDisplay(game)) {
-          b2sTables.add(name);
-        }
       }
       try {
         PupPack pupPack = pupPacksService.getPupPack(game);
         if (pupPack != null) {
           neededPlugins.computeIfAbsent(PLUGIN_PUP, k -> new ArrayList<>()).add(name);
-          pupTables.add(name);
-          List<Integer> loop = vpx109 && pupPack.getScreensPup() != null ? pupPack.getScreensPup().findCustomPosLoop() : List.of();
-          if (!loop.isEmpty()) {
-            customPosTables.add(name + " (" + loop.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(" → ")) + ")");
-          }
         }
         //reading the script takes a moment, so it is only done for a limited number of tables
-        String script = vpx109 && ++scriptCount <= MAX_DMD_DISPLAY_CHECKS ? readScript(game) : null;
-        if (VPXFileScanner.containsCode(script, VPINSPA_CONTROLLER)) {
-          vpinSpaTables.add(name);
-        }
+        String script = vpx109 && ++scriptCount <= MAX_SCRIPT_CHECKS ? readScript(game) : null;
         //the FlexDMD plugin replaces both COM objects
         DMDPackage dmdPackage = dmdService.getDMDPackage(game);
         if ((dmdPackage != null && dmdPackage.isValid()) || FLEXDMD_OBJECTS.stream().anyMatch(o -> VPXFileScanner.containsCode(script, o))) {
           neededPlugins.computeIfAbsent(PLUGIN_FLEXDMD, k -> new ArrayList<>()).add(name);
         }
-        TableDetails tableDetails = gameMediaService.getTableDetails(game.getId());
-        if (tableDetails != null && (StringUtils.isNotBlank(tableDetails.getAltRunMode()) || StringUtils.isNotBlank(tableDetails.getLaunchCustomVar()))) {
-          launchTables.add(name);
-        }
         int longestPath = getLongestTargetPath(game, pupPack, new File(targetEmulator.getGamesFolder(), resolveSubfolderName(game, naming)));
         if (longestPath > MAX_PATH_LENGTH) {
-          longPathTables.add(name + " (" + longestPath + ")");
+          check.getLongPathTables().add(name + " (" + longestPath + ")");
         }
         File altSoundFolder = altSoundService.getAltSoundFolder(game);
         if (altSoundFolder != null && altSoundFolder.isDirectory()) {
@@ -1090,18 +1056,7 @@ public class GameMoveCopyService {
             else if (UploaderAnalysis.VNI_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.PAL_SUFFIX.equalsIgnoreCase(suffix)) {
               addOnce(neededPlugins.computeIfAbsent(PLUGIN_VNI, k -> new ArrayList<>()), name);
             }
-            else if (UploaderAnalysis.PAC_SUFFIX.equalsIgnoreCase(suffix)) {
-              addOnce(pacTables, name);
-            }
           }
-        }
-        if (dmdDeviceIniService.getBackupData(game) != null) {
-          dmdDeviceTables.add(name);
-        }
-        //the PinMAME plugin of VPX 10.9 has no sound mode
-        if (vpx109 && StringUtils.isNotEmpty(game.getRom())
-            && vPinMameService.getSoundMode(game.getRomAlias(), game.getRom(), game.getScannedRom()) >= 2) {
-          pinSoundTables.add(name);
         }
       }
       catch (Exception e) {
@@ -1111,48 +1066,10 @@ public class GameMoveCopyService {
 
     Map<String, List<String>> disabledPlugins = VpxPluginFolders.findDisabledPlugins(vpxService.getVPXFile(targetEmulator),
         targetEmulator.getEmulatorVersion(), neededPlugins);
-    if (disabledPlugins == null) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.NO_VPX_INI));
-    }
-    else {
-      for (Map.Entry<String, List<String>> entry : disabledPlugins.entrySet()) {
-        check.getHints().add(new MoveCopyHint(MoveCopyHint.PLUGIN_DISABLED, entry.getKey(), joinNames(entry.getValue())));
-      }
-    }
+    //null: VPX 10.8.1 needs them to be enabled in the ini, but has not created it yet
+    check.setVpxIniMissing(disabledPlugins == null);
+    check.setDisabledPlugins(new ArrayList<>((disabledPlugins != null ? disabledPlugins : neededPlugins).keySet()));
 
-    if (!pacTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.PAC_FILES, joinNames(pacTables)));
-    }
-    if (!pupTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.PUP_PACK_SETUP, joinNames(pupTables)));
-    }
-    if (!b2sTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.B2S_DMD_SETUP, joinNames(b2sTables)));
-    }
-    if (vpx109 && !b2sProTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.B2SPRO_PLUGIN, joinNames(b2sProTables)));
-    }
-    if (vpx109 && !dmdDeviceTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.DMDDEVICE_INI, joinNames(dmdDeviceTables)));
-    }
-    if (!pinSoundTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.PINSOUND, joinNames(pinSoundTables)));
-    }
-    if (!customPosTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.PUP_CUSTOMPOS_LOOP, joinNames(customPosTables)));
-    }
-    if (!vpinSpaTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.VPINSPA, joinNames(vpinSpaTables)));
-    }
-    if (!launchTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.LAUNCH_SETTINGS, joinNames(launchTables)));
-    }
-    if (!resTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.RES_FILE, joinNames(resTables)));
-    }
-    if (!longPathTables.isEmpty()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.PATH_TOO_LONG, String.valueOf(MAX_PATH_LENGTH), joinNames(longPathTables)));
-    }
     //the AltSound, Serum and VNI plugins never read the VPinMAME folder, only the folder next to the table or the one set
     //in the VPinballX.ini, which the files are not copied to when the VPinMAME files are skipped
     if (vpx109) {
@@ -1167,12 +1084,7 @@ public class GameMoveCopyService {
       if (pluginFolders.vniPath() == null) {
         skipTables.addAll(neededPlugins.getOrDefault(PLUGIN_VNI, List.of()));
       }
-      if (!skipTables.isEmpty()) {
-        check.getHints().add(new MoveCopyHint(MoveCopyHint.SKIP_PINMAME_PLUGIN_FOLDERS, joinNames(new ArrayList<>(skipTables))));
-      }
-    }
-    if (vpx109 && piNemHiService.getAutoStart()) {
-      check.getHints().add(new MoveCopyHint(MoveCopyHint.PINEMHI_UNSUPPORTED));
+      check.setSkippedAssetTables(new ArrayList<>(skipTables));
     }
     return check;
   }
@@ -1265,17 +1177,6 @@ public class GameMoveCopyService {
     if (!names.contains(name)) {
       names.add(name);
     }
-  }
-
-  /**
-   * Joins table names for a hint, long lists are cut.
-   */
-  private static String joinNames(List<String> names) {
-    int max = 5;
-    if (names.size() <= max) {
-      return String.join(", ", names);
-    }
-    return String.join(", ", names.subList(0, max)) + ", … (+" + (names.size() - max) + ")";
   }
 
   /**
@@ -1738,20 +1639,6 @@ public class GameMoveCopyService {
    * left out. Files named after the source folder (VPX also finds companion files by the folder name) are renamed
    * after the target folder.
    */
-  /**
-   * @return true if a DMD has already been added to the backglass with the B2S plugin
-   */
-  private boolean hasDmdDisplay(Game game) {
-    try {
-      DirectB2SData data = backglassService.getDirectB2SData(game);
-      return data != null && data.getDmdDisplays() > 0;
-    }
-    catch (Exception e) {
-      LOG.warn("Failed to read the backglass of \"{}\": {}", game.getGameDisplayName(), e.getMessage());
-      return false;
-    }
-  }
-
   /**
    * Copies all versions of the backglass of a table, of all types ("Table.directb2s", "Table.B2SPro",
    * "Table (1).directb2s", ...), named after the target table and keeping their version marker, and the parked

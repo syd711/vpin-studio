@@ -6,6 +6,8 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.vpx.NixieLayout;
+import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
@@ -68,6 +70,9 @@ public class VPXResource {
 
   @Autowired
   private VpxPluginsService vpxPluginsService;
+
+  @Autowired
+  private NixieLayoutService nixieLayoutService;
 
   @Autowired
   private EmulatorService emulatorService;
@@ -184,6 +189,73 @@ public class VPXResource {
       LOG.error("Failed to fix {} of \"{}\": {}", code, emulator.getName(), e.getMessage(), e);
       throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
     }
+  }
+
+  /**
+   * The score displays of the Nixie plugin (VPX 10.9), for all tables of the emulator and the given table (optional).
+   */
+  @GetMapping("/nixie/{emulatorId}")
+  public NixieSettings getNixieSettings(@PathVariable("emulatorId") int emulatorId, @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
+    try {
+      return nixieLayoutService.getSettings(getVpxEmulator(emulatorId), getNixieGame(emulatorId, gameId));
+    }
+    catch (IOException | RuntimeException e) {
+      throw nixieError(e);
+    }
+  }
+
+  /**
+   * Saves the score displays for the given table, or for all tables of the emulator without a gameId.
+   */
+  @PostMapping("/nixie/{emulatorId}")
+  public NixieSettings saveNixieLayout(@PathVariable("emulatorId") int emulatorId, @RequestParam(value = "gameId", defaultValue = "-1") int gameId,
+                                       @RequestBody NixieLayout layout) {
+    try {
+      nixieLayoutService.save(getVpxEmulator(emulatorId), getNixieGame(emulatorId, gameId), layout);
+    }
+    catch (IOException | RuntimeException e) {
+      throw nixieError(e);
+    }
+    return getNixieSettings(emulatorId, gameId);
+  }
+
+  @PostMapping("/nixie/{emulatorId}/reset")
+  public NixieSettings resetNixieLayout(@PathVariable("emulatorId") int emulatorId, @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
+    try {
+      nixieLayoutService.reset(getVpxEmulator(emulatorId), getNixieGame(emulatorId, gameId));
+    }
+    catch (IOException | RuntimeException e) {
+      throw nixieError(e);
+    }
+    return getNixieSettings(emulatorId, gameId);
+  }
+
+  private GameEmulator getVpxEmulator(int emulatorId) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+    }
+    return emulator;
+  }
+
+  /** never falls back to "all tables" if a table was requested */
+  private Game getNixieGame(int emulatorId, int gameId) {
+    if (gameId <= 0) {
+      return null;
+    }
+    Game game = gameService.getGame(gameId);
+    if (game == null || game.getEmulatorId() != emulatorId || game.getGameFile() == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No table with id " + gameId);
+    }
+    return game;
+  }
+
+  private static ResponseStatusException nixieError(Exception e) {
+    if (e instanceof ResponseStatusException status) {
+      return status;
+    }
+    LOG.error("Nixie settings failed: {}", e.getMessage(), e);
+    return new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
   }
 
   @GetMapping("/checksum/{id}")

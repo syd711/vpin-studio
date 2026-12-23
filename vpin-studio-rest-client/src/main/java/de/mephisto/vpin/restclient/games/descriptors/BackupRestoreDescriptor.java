@@ -1,10 +1,17 @@
 package de.mephisto.vpin.restclient.games.descriptors;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class BackupRestoreDescriptor {
   private int emulatorId = -1;
   private long archiveSourceId;
   private String filename;
   private boolean replaceExisting = true;
+  /**
+   * The ids of the VPX plugins to enable in the VPinballX.ini of the target, see {@link MoveCopyCheck#getDisabledPlugins()}.
+   */
+  private List<String> enablePlugins = new ArrayList<>();
 
   /**
    * @return true when an installed table with the same game file is replaced, false to install the backup as a new table
@@ -39,5 +46,13 @@ public class BackupRestoreDescriptor {
 
   public void setEmulatorId(int emulatorId) {
     this.emulatorId = emulatorId;
+  }
+
+  public List<String> getEnablePlugins() {
+    return enablePlugins;
+  }
+
+  public void setEnablePlugins(List<String> enablePlugins) {
+    this.enablePlugins = enablePlugins;
   }
 }

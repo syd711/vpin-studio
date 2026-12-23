@@ -20,6 +20,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -62,6 +63,9 @@ public class ResGeneratorDialogController implements Initializable, DialogContro
 
   @FXML
   private StackPane fileNamePane;
+
+  @FXML
+  private HBox pluginWarning;
 
   @FXML
   private Label titleLabel;
@@ -499,6 +503,16 @@ public class ResGeneratorDialogController implements Initializable, DialogContro
     this.emulatorId = emulatorId;
     this.b2sFileName = fileName;
     titleLabel.setText(FilenameUtils.getName(fileName));
+
+    JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().isScreenResIgnored(emulatorId, fileName))
+        .thenAcceptLater(ignored -> {
+          pluginWarning.setVisible(ignored);
+          pluginWarning.setManaged(ignored);
+          if (ignored) {
+            stage.sizeToScene();
+          }
+        })
+        .onErrorLater(ex -> LOG.error("Failed to check the B2S plugin of emulator {}: {}", emulatorId, ex.getMessage()));
 
     JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getScreenRes(emulatorId, fileName, false))
         .thenAcceptLater(res -> setScreenRes(res))

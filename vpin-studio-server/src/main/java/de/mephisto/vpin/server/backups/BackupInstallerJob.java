@@ -12,6 +12,7 @@ import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.UniversalUploadService;
 import de.mephisto.vpin.server.highscores.cards.CardService;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -33,6 +34,8 @@ public class BackupInstallerJob implements Job {
   private final CardService cardService;
   private final Locale locale;
   private final boolean replaceExisting;
+  private final VpxSettingsService vpxSettingsService;
+  private final List<String> enablePlugins;
 
   public BackupInstallerJob(@NonNull BackupDescriptor backupDescriptor,
                             @NonNull UniversalUploadService universalUploadService,
@@ -40,7 +43,9 @@ public class BackupInstallerJob implements Job {
                             @NonNull GameEmulator gameEmulator,
                             @NonNull CardService cardService,
                             @NonNull Locale locale,
-                            boolean replaceExisting) {
+                            boolean replaceExisting,
+                            @NonNull VpxSettingsService vpxSettingsService,
+                            @NonNull List<String> enablePlugins) {
     this.backupDescriptor = backupDescriptor;
     this.universalUploadService = universalUploadService;
     this.gameService = gameService;
@@ -48,6 +53,8 @@ public class BackupInstallerJob implements Job {
     this.cardService = cardService;
     this.locale = locale;
     this.replaceExisting = replaceExisting;
+    this.vpxSettingsService = vpxSettingsService;
+    this.enablePlugins = enablePlugins;
   }
 
   @Override
@@ -63,6 +70,8 @@ public class BackupInstallerJob implements Job {
     }
 
     try {
+      vpxSettingsService.enablePlugins(gameEmulator, enablePlugins);
+
       UploadDescriptor uploadDescriptor = new UploadDescriptor();
       uploadDescriptor.setOriginalUploadFileName(backupDescriptor.getFilename());
       uploadDescriptor.setEmulatorId(gameEmulator.getId());

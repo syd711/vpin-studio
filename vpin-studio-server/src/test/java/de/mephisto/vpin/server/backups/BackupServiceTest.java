@@ -57,7 +57,7 @@ public class BackupServiceTest {
   private BackupService service;
 
   @Test
-  void checkRestore_hintsForAVpx109Target(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
+  void checkRestore_disabledPluginsOfAVpx109Target(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
     de.mephisto.vpin.server.games.GameEmulator emulator = org.mockito.Mockito.mock(de.mephisto.vpin.server.games.GameEmulator.class);
     org.mockito.Mockito.when(emulator.isVpxEmulator()).thenReturn(true);
     org.mockito.Mockito.when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7267");
@@ -85,13 +85,11 @@ public class BackupServiceTest {
     restore.setFilename("Twister.vpa");
     descriptor.getBackups().add(restore);
 
-    java.util.List<String> codes = spy.checkRestore(descriptor).getHints().stream()
-        .map(de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint::getCode).toList();
-    org.assertj.core.api.Assertions.assertThat(codes).containsExactly("plugin_disabled", "pup_pack_setup", "b2spro_plugin", "res_file");
+    assertThat(spy.checkRestore(descriptor).getDisabledPlugins()).containsExactly("PUP");
 
     // VPX 10.8 has no plugins to check
     org.mockito.Mockito.when(emulator.getEmulatorVersion()).thenReturn("10.8.0.1234");
-    org.assertj.core.api.Assertions.assertThat(spy.checkRestore(descriptor).getHints()).isEmpty();
+    assertThat(spy.checkRestore(descriptor).getDisabledPlugins()).isEmpty();
   }
 
   // ---- getBackupDescriptors ----

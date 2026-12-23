@@ -8,10 +8,10 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.BackupRestoreDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
-import de.mephisto.vpin.restclient.games.descriptors.MoveCopyHint;
 import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
+import de.mephisto.vpin.ui.tables.dialogs.TableMoveCopyController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.jobs.JobPoller;
 import javafx.application.Platform;
@@ -118,10 +118,15 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   private CheckBox replaceExistingCheckBox;
 
   @FXML
-  private VBox hintsBox;
+  private VBox enablePluginsBox;
 
   @FXML
-  private VBox hintsList;
+  private CheckBox enablePluginsCheckBox;
+
+  @FXML
+  private Label enablePluginsHintLabel;
+
+  private MoveCopyCheck checkResult;
 
   private List<BackupDescriptorRepresentation> backupDescriptors;
 
@@ -131,6 +136,9 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
     BackupRestoreDescriptor restoreDescriptor = new BackupRestoreDescriptor();
     restoreDescriptor.setEmulatorId(emulatorCombo.getValue().getId());
     restoreDescriptor.setReplaceExisting(replaceExistingCheckBox.isSelected());
+    if (checkResult != null && enablePluginsCheckBox.isSelected()) {
+      restoreDescriptor.setEnablePlugins(checkResult.getDisabledPlugins());
+    }
 
     Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
     stage.close();
@@ -166,14 +174,14 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
   }
 
   /**
-   * Shows what has to be set up by hand when the backups are restored onto the selected emulator (VPX 10.9), see
+   * Offers to enable the plugins the tables need on the selected emulator (VPX 10.9), see
    * {@code BackupService#checkRestore}. The check runs off the FX thread.
    */
-  private void refreshHints() {
+  private void refreshCheck() {
     GameEmulatorRepresentation emulator = emulatorCombo.getValue();
     List<BackupDescriptorRepresentation> descriptors = this.backupDescriptors;
     if (emulator == null || descriptors == null || descriptors.isEmpty()) {
-      setHints(null);
+      setCheckResult(null);
       return;
     }
     BackupRestoreCheckDescriptor checkDescriptor = new BackupRestoreCheckDescriptor();
@@ -189,28 +197,20 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
       Platform.runLater(() -> {
         // the emulator may have been changed in the meantime
         if (emulatorCombo.getValue() == emulator) {
-          setHints(check);
+          setCheckResult(check);
         }
       });
     }, "Backup Restore Check").start();
   }
 
-  private void setHints(MoveCopyCheck check) {
-    hintsList.getChildren().clear();
-    if (check != null) {
-      for (MoveCopyHint hint : check.getHints()) {
-        Label label = new Label("• " + Messages.get("tables.table_move_copy.hint." + hint.getCode(), hint.getArgs().toArray()));
-        label.getStyleClass().add("sm-small");
-        label.setWrapText(true);
-        label.setMaxWidth(Double.MAX_VALUE);
-        hintsList.getChildren().add(label);
-      }
-    }
-    boolean visible = !hintsList.getChildren().isEmpty();
-    hintsBox.setVisible(visible);
-    hintsBox.setManaged(visible);
-    if (hintsBox.getScene() != null && hintsBox.getScene().getWindow() != null) {
-      hintsBox.getScene().getWindow().sizeToScene();
+  private void setCheckResult(MoveCopyCheck check) {
+    checkResult = check;
+    TableMoveCopyController.updateEnablePlugins(check, enablePluginsCheckBox, enablePluginsHintLabel);
+    boolean visible = check != null && !check.getDisabledPlugins().isEmpty();
+    enablePluginsBox.setVisible(visible);
+    enablePluginsBox.setManaged(visible);
+    if (enablePluginsBox.getScene() != null && enablePluginsBox.getScene().getWindow() != null) {
+      enablePluginsBox.getScene().getWindow().sizeToScene();
     }
   }
 
@@ -225,7 +225,7 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
     }
 
     emuGrid.setVisible(true);
-    refreshHints();
+    refreshCheck();
   }
 
   private void refreshImportsSelection(BackupSettings backupSettings) {
@@ -280,7 +280,7 @@ public class BackupRestoreDialogController implements Initializable, DialogContr
       public void changed(ObservableValue<? extends GameEmulatorRepresentation> observable, GameEmulatorRepresentation oldValue, GameEmulatorRepresentation newValue) {
         if (newValue != null) {
           backupSettings.setEmulatorId(newValue.getId());
-          refreshHints();
+          refreshCheck();
           client.getPreferenceService().setJsonPreference(backupSettings);
         }
       }

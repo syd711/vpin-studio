@@ -11,6 +11,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import javax.xml.parsers.SAXParser;
 import javax.xml.transform.Result;
@@ -18,6 +22,8 @@ import javax.xml.transform.Source;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.stream.StreamResult;
+
+import de.mephisto.vpin.restclient.directb2s.B2SDmdDisplay;
 
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
@@ -147,6 +153,110 @@ public class DirectB2SDataUpdater extends DefaultHandler {
     updateBackglass(directB2SFile, filter, backupOrigin);
   }
 
+  /**
+   * Writes the position of the DMDs of the B2S plugin of VPX 10.9. The other attributes and children of an existing
+   * {@code <DMD>} (style, tint, glass, …, set in the editor of the plugin) are kept. Existing DMDs that are not in the
+   * list are removed, the ones with the index {@link B2SDmdDisplay#NEW} are added.
+   */
+  public void updateDmdDisplays(File directB2SFile, List<B2SDmdDisplay> displays, boolean backupOrigin) throws Exception {
+    Map<Integer, B2SDmdDisplay> existing = new HashMap<>();
+    List<B2SDmdDisplay> added = new ArrayList<>();
+    for (B2SDmdDisplay display : displays) {
+      if (display.getIndex() == B2SDmdDisplay.NEW) {
+        added.add(display);
+      }
+      else {
+        existing.put(display.getIndex(), display);
+      }
+    }
+
+    XMLFilterImpl filter = new XMLFilterImpl() {
+      private int depth = 0;
+      private int index = 0;
+      private boolean inDisplays = false;
+      private boolean addedWritten = false;
+      /** the depth of the removed DMD element, its content is skipped */
+      private int skipDepth = -1;
+
+      @Override
+      public void startElement(String uri, String localName, String qName, Attributes atts) throws SAXException {
+        depth++;
+        if (skipDepth >= 0) {
+          return;
+        }
+        if ("Displays".equals(qName)) {
+          inDisplays = true;
+        }
+        else if (inDisplays && "DMD".equals(qName)) {
+          B2SDmdDisplay display = existing.get(index++);
+          if (display == null) {
+            skipDepth = depth;
+            return;
+          }
+          AttributesImpl newAtts = new AttributesImpl(atts);
+          setPosition(newAtts, display);
+          super.startElement(uri, localName, qName, newAtts);
+          return;
+        }
+        super.startElement(uri, localName, qName, atts);
+      }
+
+      @Override
+      public void characters(char[] ch, int start, int length) throws SAXException {
+        if (skipDepth < 0) {
+          super.characters(ch, start, length);
+        }
+      }
+
+      @Override
+      public void endElement(String namespaceURI, String localName, String qName) throws SAXException {
+        depth--;
+        if (skipDepth >= 0) {
+          if (depth < skipDepth) {
+            skipDepth = -1;
+          }
+          return;
+        }
+        if ("Displays".equals(qName)) {
+          inDisplays = false;
+          if (depth == 1) {
+            writeAdded();
+          }
+        }
+        else if (depth == 0 && ROOT.equals(qName) && !addedWritten && !added.isEmpty()) {
+          super.startElement("", "Displays", "Displays", new AttributesImpl());
+          writeAdded();
+          super.endElement("", "Displays", "Displays");
+        }
+        super.endElement(namespaceURI, localName, qName);
+      }
+
+      private void writeAdded() throws SAXException {
+        if (addedWritten) {
+          return;
+        }
+        addedWritten = true;
+        for (B2SDmdDisplay display : added) {
+          AttributesImpl atts = new AttributesImpl();
+          setPosition(atts, display);
+          // the default of a DMD added in the plugin editor
+          setAttribute(atts, "GlassRoughness", "0.1");
+          super.startElement("", "DMD", "DMD", atts);
+          super.endElement("", "DMD", "DMD");
+        }
+      }
+
+      private void setPosition(AttributesImpl atts, B2SDmdDisplay display) {
+        setAttribute(atts, "Target", display.isScoreView() ? "ScoreView" : "Backglass");
+        setAttribute(atts, "X", String.valueOf(display.getX()));
+        setAttribute(atts, "Y", String.valueOf(display.getY()));
+        setAttribute(atts, "W", String.valueOf(display.getWidth()));
+        setAttribute(atts, "H", String.valueOf(display.getHeight()));
+      }
+    };
+    updateBackglass(directB2SFile, filter, backupOrigin);
+  }
+
   //------------------------------------
 
   public void upddateScoresDisplayState(File directB2SFile, boolean disable, boolean backupOrigin) throws Exception {
@@ -194,6 +304,13 @@ public class DirectB2SDataUpdater extends DefaultHandler {
 
   //------------------------------------
 
+  /**
+   * @return the original of a backglass that has been changed with a backup, may not exist
+   */
+  public static File getBackupFile(File directB2SFile) {
+    return new File(directB2SFile.getAbsolutePath() + ".backup");
+  }
+
   protected void updateBackglass(File directB2SFile, XMLFilter filter, boolean backupOrigin) throws Exception {
 
     File destination = new File(directB2SFile.getAbsolutePath() + ".tmp");
@@ -216,7 +333,7 @@ public class DirectB2SDataUpdater extends DefaultHandler {
     }
     // here everything done, so switch files
     if (backupOrigin) {
-      File backup = new File(directB2SFile.getAbsolutePath() + ".backup");
+      File backup = getBackupFile(directB2SFile);
       try {
         Files.move(directB2SFile.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }

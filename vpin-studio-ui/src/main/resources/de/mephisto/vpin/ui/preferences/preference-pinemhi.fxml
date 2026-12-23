@@ -34,6 +34,7 @@
                         <CheckBox fx:id="autoStart" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.pinemhi.auto_start_pinemhi_rom_monitor" />
                         <Label styleClass="checkbox-description" text="%pref.pinemhi.if_enabled_the_monitor_process_will_automatically_be" wrapText="true" />
                         <Label styleClass="checkbox-description" text="%pref.pinemhi.note_that_the_monitor_will_consume_key_events" wrapText="true" />
+                        <Label styleClass="checkbox-description" text="%pref.pinemhi.vpx109_note" wrapText="true" />
                         <HBox spacing="6.0">
                            <VBox.margin>
                               <Insets top="24.0" />

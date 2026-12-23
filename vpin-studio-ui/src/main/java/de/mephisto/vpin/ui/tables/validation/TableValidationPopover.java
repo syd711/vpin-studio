@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.restclient.validation.ValidationState;
+import de.mephisto.vpin.restclient.validation.Vpx109Issue;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.NavigationOptions;
@@ -47,6 +48,7 @@ import org.slf4j.LoggerFactory;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import static de.mephisto.vpin.restclient.validation.GameValidationCode.*;
@@ -307,7 +309,12 @@ public class TableValidationPopover {
     }
 
     List<Button> actions = new ArrayList<>();
-    addActions(code, actions);
+    if (code == CODE_VPX109_UNSUPPORTED) {
+      addVpx109Actions(validation.getOptions(), actions);
+    }
+    else {
+      addActions(code, actions);
+    }
     return createAlert(label, text, getHelpText(code), actions, null, List.of(code));
   }
 
@@ -576,6 +583,24 @@ public class TableValidationPopover {
     }
   }
 
+  /**
+   * The sidebar sections of the issues, some issues share a section
+   */
+  private void addVpx109Actions(List<String> options, List<Button> actions) {
+    options.stream()
+        .map(Vpx109Issue::fromOption)
+        .filter(Objects::nonNull)
+        .map(issue -> switch (issue) {
+          case PAC -> Section.AltColor;
+          case B2SPRO, RES_FILE -> Section.Backglass;
+          case PINSOUND -> Section.Mame;
+          case PUP_CUSTOMPOS_LOOP -> Section.PupPack;
+          case VPINSPA -> Section.ScriptDetails;
+        })
+        .distinct()
+        .forEach(section -> addSection(actions, section));
+  }
+
   private void addSection(List<Button> actions, Section section) {
     if (!overviewController.isSidebarSectionAvailable(section)) {
       return;
@@ -713,6 +738,7 @@ public class TableValidationPopover {
       case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> "alt_color_dmddevice_files_missing";
       case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "script_controller_stop_missing";
       case CODE_SCRIPT_FILES_MISSING -> "script_files_missing";
+      case CODE_VPX109_UNSUPPORTED -> "vpx109_unsupported";
       default -> null;
     };
     return key != null ? Messages.get("validation.help." + key) : null;

@@ -291,6 +291,36 @@ public class GameValidationServiceTest {
     assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_CROMC_REQUIRED));
   }
 
+  // ---- not supported by VPX 10.9 ----
+
+  @Test
+  void vpx109Issues(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    Game game = serumGameOn("10.9.0.1234");
+    java.io.File backglass = java.nio.file.Files.writeString(dir.resolve("Table.B2SPro"), "").toFile();
+    java.io.File res = java.nio.file.Files.writeString(dir.resolve("Table.res"), "").toFile();
+    when(game.getAltColorType()).thenReturn(AltColorTypes.pac);
+    when(game.getDirectB2SFile()).thenReturn(backglass);
+    when(game.getResFile()).thenReturn(res);
+    when(game.isVpinSpa()).thenReturn(true);
+    lenient().when(vPinMameService.getSoundMode(any(String[].class))).thenReturn(2);
+
+    assertEquals(List.of("PAC", "B2SPRO", "PINSOUND", "VPINSPA", "RES_FILE"), service.getVpx109Issues(game));
+
+    // the table ini disables the plugins: the legacy components are used
+    java.io.File ini = java.nio.file.Files.writeString(dir.resolve("Table.ini"), "[Plugin.PinMAME]\nEnable = 0\n[Plugin.B2S]\nEnable = 0\n").toFile();
+    when(game.getEffectiveIniFile()).thenReturn(ini);
+    assertEquals(List.of("VPINSPA"), service.getVpx109Issues(game));
+  }
+
+  @Test
+  void vpx109Issues_noneOnVpx108() {
+    Game game = serumGameOn("10.8.1.3000");
+    lenient().when(game.getAltColorType()).thenReturn(AltColorTypes.pac);
+    lenient().when(game.isVpinSpa()).thenReturn(true);
+
+    assertTrue(service.getVpx109Issues(game).isEmpty());
+  }
+
   private static IgnoredValidationSettings noIgnoredValidations() {
     IgnoredValidationSettings settings = new IgnoredValidationSettings();
     settings.setIgnoredValidators(new HashMap<>());

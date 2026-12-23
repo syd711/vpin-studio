@@ -17,6 +17,7 @@ import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.backglassmanager.BackglassManagerControllerUtils;
 import de.mephisto.vpin.ui.events.EventManager;
+import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.panels.BaseGameModel;
 import de.mephisto.vpin.ui.tables.panels.BaseTableController;
 import de.mephisto.vpin.ui.util.FileDragEventHandler;
@@ -272,9 +273,17 @@ public class DMDPositionController extends BasePrevNextController {
   }
 
   private void switchGame(int gameId) {
-    JFXFuture.supplyAsync(() -> client.getGameService().getGame(gameId))
-    .thenAcceptLater(game -> {
-      if (game != null) {
+    JFXFuture.supplyAllAsync(
+      () -> client.getGameService().getGame(gameId),
+      () -> TableDialogs.isPluginDmd(gameId))
+    .thenAcceptLater(objs -> {
+      GameRepresentation game = (GameRepresentation) objs[0];
+      if (game != null && Boolean.TRUE.equals(objs[1])) {
+        // a table of an emulator with the DMD of the VPX 10.9 plugins
+        headerController.getStage().close();
+        Platform.runLater(() -> TableDialogs.openDMDPositionDialog(game, baseMgrController));
+      }
+      else if (game != null) {
         setGame(game, baseMgrController);
       }
     });

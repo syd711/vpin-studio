@@ -49,6 +49,28 @@
                         </Label>
                      </children>
                   </HBox>
+                  <!-- the B2S plugin of VPX 10.9 ignores .res files -->
+                  <HBox fx:id="pluginWarning" managed="false" spacing="12.0" styleClass="sm-alert" visible="false">
+                     <children>
+                        <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
+                           <children>
+                              <FontIcon iconLiteral="mdi2e-exclamation-thick" iconSize="14" styleClass="c-icon-white" />
+                           </children>
+                        </StackPane>
+                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label minHeight="-Infinity" styleClass="sm-alert-title" text="%backglass.res.plugin_warning_title" wrapText="true" />
+                              <Label minHeight="-Infinity" styleClass="sm-alert-text" text="%backglass.res.plugin_warning" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                     <VBox.margin>
+                        <Insets top="8.0" />
+                     </VBox.margin>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </HBox>
                </children>
             </VBox>
          </top>
