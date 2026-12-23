@@ -84,6 +84,10 @@ public class VpxPluginInstaller {
   private static final String PINMAME_FOLDER = "pinmame";
   private static final String PINMAME_DLL = "plugin-pinmame64.dll";
   private static final String PINMAME_BACKUP_SUFFIX = ".studio-original";
+  /** state.json: the ini both plugins were enabled in, a disabled plugin there was disabled by the user */
+  private static final String STATE_ENABLED_INI = "enabledIni";
+  /** state.json: the user disabled a plugin in VPX, only an explicit installation enables it again */
+  private static final String STATE_USER_DISABLED = "userDisabled";
 
   @Autowired
   private EmulatorService emulatorService;
@@ -114,25 +118,26 @@ public class VpxPluginInstaller {
 
   /**
    * Installs or repairs the plugins and enables them in VPinballX.ini. Nothing is changed while VPX is running. Uses
-   * the cached release list (periodic check).
+   * the cached release list (periodic check). Plugins the user disabled in VPX stay disabled.
    */
   @NonNull
   public VpxPluginStatus ensure() {
-    return ensure(false);
+    return ensure(false, false);
   }
 
   /**
    * Installs or repairs the plugins and enables them in VPinballX.ini. Nothing is changed while VPX is running.
    *
-   * @param refresh reads the release list from GitHub again (explicit installation, live tracking switched on)
+   * @param refresh  reads the release list from GitHub again (server start, explicit installation)
+   * @param reenable also enables plugins the user disabled in VPX (explicit installation, live tracking switched on)
    */
   @NonNull
-  public VpxPluginStatus ensure(boolean refresh) {
+  public VpxPluginStatus ensure(boolean refresh, boolean reenable) {
     // an installation started in the background (setting changed) is waited for
     lock.lock();
     try {
       VpxPluginStatus previous = status;
-      status = doEnsure(refresh);
+      status = doEnsure(refresh, reenable);
       // the check runs periodically, only changes are logged
       if (refresh || isChanged(previous, status)) {
         if (status.ready) {
@@ -244,11 +249,16 @@ public class VpxPluginInstaller {
       inis.add(VpxIni.find(appData(), vpxFolder, emulator.getEmulatorVersion(), options));
     }
     for (File ini : inis) {
+      if (isDisabledByUser(ini, state)) {
+        // kept for the next plugin build, e.g. after a VPX update
+        state.put(STATE_USER_DISABLED, true);
+      }
       if (ini != null && VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID)) {
         VpxIni.setPluginEnabled(ini, SCORE_SERVER_ID, false);
         LOG.info("Disabled the score-server plugin in {}", ini.getAbsolutePath());
       }
     }
+    state.remove(STATE_ENABLED_INI);
   }
 
   /**
@@ -360,7 +370,7 @@ public class VpxPluginInstaller {
 
   //------------------------------------------- Installation ----------------------------------------------------------
 
-  private VpxPluginStatus doEnsure(boolean refresh) throws Exception {
+  private VpxPluginStatus doEnsure(boolean refresh, boolean reenable) throws Exception {
     VpxPluginStatus res = new VpxPluginStatus();
     if (!OSUtil.isWindows()) {
       res.state = VpxPluginStatus.NOT_SUPPORTED;
@@ -388,8 +398,23 @@ public class VpxPluginInstaller {
       rollbackIncompatible(state, version);
       return noPackage(res, version, lookup.newestOther());
     }
+    if (reenable) {
+      // saved right away: the periodic check enables the plugins if VPX is running now
+      state.remove(STATE_USER_DISABLED);
+      state.remove(STATE_ENABLED_INI);
+      saveState(state);
+    }
+    else if (isDisabledByUser(findIni(vpxFolder, version), state)) {
+      if (!state.path(STATE_USER_DISABLED).asBoolean(false)) {
+        state.put(STATE_USER_DISABLED, true);
+        saveState(state);
+      }
+      res.state = VpxPluginStatus.DISABLED_IN_VPX;
+      res.installedTag = state.path("installedTag").asString(null);
+      return res;
+    }
     InstallPlan plan = InstallPlan.create(vpxFolder, pkg, state);
-    boolean running = isVpxRunning();
+    boolean running = isRunning();
 
     if (plan.needPinmame() && isOfficialPinmameUpdated(plan, state, vpxFolder)) {
       res.state = VpxPluginStatus.REBUILD_NEEDED;
@@ -415,7 +440,7 @@ public class VpxPluginInstaller {
       LOG.info("Installed the VPX plugins {} into {}", plan.tag(), vpxFolder.getAbsolutePath());
     }
 
-    if (!enablePlugins(res, vpxFolder, version, running)) {
+    if (!enablePlugins(res, state, vpxFolder, version, running)) {
       return res;
     }
     res.state = VpxPluginStatus.READY;
@@ -535,19 +560,51 @@ public class VpxPluginInstaller {
   }
 
   /**
+   * The ini VPX reads, with the -PrefPath / -Ini launch option if the launch line of the emulator has one.
+   */
+  @Nullable
+  private File findIni(File vpxFolder, String version) {
+    return VpxIni.find(appData(), vpxFolder, version, VpxLaunchOptions.of(findEmulator(vpxFolder)));
+  }
+
+  /**
+   * @return true if the user disabled one of the plugins in VPX: the Studio enabled both in this ini before (or the
+   * user disabled them in the ini of the VPX version before) and they are not enabled anymore
+   */
+  private static boolean isDisabledByUser(@Nullable File ini, ObjectNode state) throws IOException {
+    if (ini == null || (VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID) && VpxIni.isPluginEnabled(ini, PINMAME_ID))) {
+      return false;
+    }
+    return state.path(STATE_USER_DISABLED).asBoolean(false)
+        || ini.getAbsolutePath().equalsIgnoreCase(state.path(STATE_ENABLED_INI).asString(""));
+  }
+
+  /**
+   * Remembers that both plugins are enabled in the given ini, see {@link #isDisabledByUser}.
+   */
+  private void recordEnabled(ObjectNode state, File ini) throws IOException {
+    boolean known = ini.getAbsolutePath().equalsIgnoreCase(state.path(STATE_ENABLED_INI).asString(""));
+    if (!known || state.has(STATE_USER_DISABLED)) {
+      state.put(STATE_ENABLED_INI, ini.getAbsolutePath());
+      state.remove(STATE_USER_DISABLED);
+      saveState(state);
+    }
+  }
+
+  /**
    * Enables both plugins in VPinballX.ini.
    *
    * @return false if this was not possible, the reason is written into the given status
    */
-  private boolean enablePlugins(VpxPluginStatus res, File vpxFolder, String version, boolean running) throws IOException {
-    // the ini of the -PrefPath / -Ini launch option, if the launch line of the emulator has one
-    File ini = VpxIni.find(appData(), vpxFolder, version, VpxLaunchOptions.of(findEmulator(vpxFolder)));
+  private boolean enablePlugins(VpxPluginStatus res, ObjectNode state, File vpxFolder, String version, boolean running) throws IOException {
+    File ini = findIni(vpxFolder, version);
     if (ini == null) {
       res.state = VpxPluginStatus.FAILED;
       res.detail = "VPinballX.ini not found, start VPX once so that it creates its settings.";
       return false;
     }
     if (VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID) && VpxIni.isPluginEnabled(ini, PINMAME_ID)) {
+      recordEnabled(state, ini);
       return true;
     }
     if (running) {
@@ -557,6 +614,7 @@ public class VpxPluginInstaller {
     }
     VpxIni.setPluginEnabled(ini, SCORE_SERVER_ID, true);
     VpxIni.setPluginEnabled(ini, PINMAME_ID, true);
+    recordEnabled(state, ini);
     LOG.info("Enabled the score-server and PinMAME plugins in {}", ini.getAbsolutePath());
     return true;
   }
@@ -589,6 +647,13 @@ public class VpxPluginInstaller {
     }
     File[] exes = folder.listFiles(f -> f.getName().toLowerCase(Locale.ROOT).matches("vpinballx.*64\\.exe"));
     return exes != null && exes.length > 0;
+  }
+
+  /**
+   * Package visible for tests.
+   */
+  boolean isRunning() {
+    return isVpxRunning();
   }
 
   public static boolean isVpxRunning() {

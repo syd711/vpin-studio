@@ -12,6 +12,8 @@ public class VpxPluginStatus {
   public static final String REBUILD_NEEDED = "rebuild_needed";
   /** the plugin build requires a newer VPX (build) than the installed one, see {@link #requiredVpxVersion} */
   public static final String VPX_UPDATE_NEEDED = "vpx_update_needed";
+  /** the user disabled a plugin in VPX, the Studio does not enable it again on its own */
+  public static final String DISABLED_IN_VPX = "disabled_in_vpx";
   public static final String BUSY = "busy";
   public static final String FAILED = "failed";
   public static final String READY = "ready";

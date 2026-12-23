@@ -608,7 +608,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     if (!settings.isLiveTrackingEnabled()) {
       return getLiveTrackingStatus();
     }
-    pluginInstaller.ensure(true);
+    pluginInstaller.ensure(true, true);
     return getLiveTrackingStatus();
   }
 
@@ -638,10 +638,14 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     }).get(30, java.util.concurrent.TimeUnit.SECONDS);
   }
 
-  private void applyLiveTracking(boolean wasEnabled) {
+  /**
+   * @param wasEnabled the live tracking was on before
+   * @param reenable   the user switched the live tracking on, plugins disabled in VPX are enabled again
+   */
+  private void applyLiveTracking(boolean wasEnabled, boolean reenable) {
     if (isLiveTrackingActive()) {
       scoreServer.start();
-      executor.submit(() -> pluginInstaller.ensure(true));
+      executor.submit(() -> pluginInstaller.ensure(true, reenable));
     }
     else {
       scoreServer.stop();
@@ -1254,7 +1258,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       loadSettings();
       boolean enabled = settings.isEnabled() && settings.isLiveTrackingEnabled();
       if (enabled != wasEnabled) {
-        applyLiveTracking(wasEnabled);
+        applyLiveTracking(wasEnabled, true);
       }
     }
   }
@@ -1280,7 +1284,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     emulatorService.addVpxVersionChangeListener(this);
     // before the live tracking installs anything: a plugin of an older VPX version crashes an updated VPX
     executor.submit(() -> pluginInstaller.removeIncompatible());
-    applyLiveTracking(false);
+    applyLiveTracking(false, false);
     pluginCheckScheduler.scheduleWithFixedDelay(this::checkPlugins, PLUGIN_CHECK_MINUTES, PLUGIN_CHECK_MINUTES, TimeUnit.MINUTES);
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
   }
