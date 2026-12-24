@@ -16,6 +16,7 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -127,7 +128,7 @@
                            </children>
                         </HBox>
 
-                        <HBox fx:id="warningBox" minHeight="-Infinity" managed="false" spacing="12.0" styleClass="sm-alert" visible="false">
+                        <HBox fx:id="warningBox" managed="false" minHeight="-Infinity" spacing="12.0" styleClass="sm-alert" visible="false">
                            <children>
                               <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
                                  <children>
@@ -251,7 +252,7 @@
                                        <children>
                                           <Label styleClass="sm-small" text="%tables.dmd_position.label_x" />
                                           <Label styleClass="sm-small" text="%tables.dmd_position.label_y" GridPane.columnIndex="1" />
-                                          <Spinner fx:id="xSpinner" maxWidth="1.7976931348623157E308" GridPane.rowIndex="1" />
+                                          <Spinner maxWidth="1.7976931348623157E308" GridPane.rowIndex="1" fx:id="xSpinner" />
                                           <Spinner fx:id="ySpinner" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                           <Label styleClass="sm-small" text="%tables.dmd_position.label_width" GridPane.rowIndex="2">
                                              <GridPane.margin>
@@ -274,6 +275,13 @@
                                              </GridPane.margin>
                                           </Button>
                                        </children>
+                                       <rowConstraints>
+                                          <RowConstraints />
+                                          <RowConstraints />
+                                          <RowConstraints />
+                                          <RowConstraints />
+                                          <RowConstraints />
+                                       </rowConstraints>
                                     </GridPane>
                                  </children>
                               </VBox>
@@ -320,8 +328,8 @@
             <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
          </padding>
          <children>
-            <Button mnemonicParsing="false" onAction="#onCancelClick" styleClass="sm-button" text="%backglass.res_generator.cancel" />
             <Pane HBox.hgrow="ALWAYS" />
+            <Button mnemonicParsing="false" onAction="#onCancelClick" styleClass="sm-button" text="%backglass.res_generator.cancel" />
             <Button fx:id="saveBtn" mnemonicParsing="false" onAction="#onSaveClick" styleClass="sm-button" text="%tables.b2s_dmd.save">
                <tooltip>
                   <Tooltip prefWidth="300.0" text="%tables.b2s_dmd.save_tooltip" wrapText="true" />

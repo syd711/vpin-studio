@@ -76,6 +76,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **DMD Position**: VPX 10.9 emulators with the B2S and PinMAME plugins have their own "DMD Position" dialog now. It moves,
   resizes, adds and removes the DMDs on the DMD image (ScoreView) and the backglass image and saves them in the
   `.directb2s` file. All other emulators keep the existing dialog.
+- **ScoreView Asset as DMD Image**: The full DMD preview of the backglass manager has a button to use the default ScoreView
+  (FullDMD) asset of the table as DMD image of the backglass, if there is one. A still image is taken from videos. If the
+  backglass already has a DMD image, the action is in the menu of the media button and in the context menu.
 - **Hide ScoreView**: The settings of the backglass manager have an option to hide the ScoreView for the table of a VPX 10.9
   backglass, e.g. if the DMD is placed on the backglass. It is saved in the ini file of the table, the backglass DMD
   validation and the validations for a missing full DMD image and its aspect ratio skip these tables. If the ScoreView is
@@ -153,6 +156,11 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Shared .ini Files**: A confirmation is shown before the `.ini` file of a folder is edited, as other tables use it too.
 - **Table Upload**: The auto-match checkbox keeps its last state. Without auto-match, the VPS id of an `.info` file is not
   linked either.
+- **Table Clones**: Cloned tables in their own folder use the file layout of VPX 10.8.1 and newer. They get copies of the
+  ROMs, highscores, settings, ALT sound, ALT color, music and scripts of the original table.
+- **Plugins for Uploads**: The upload dialog offers to enable the plugins an archive needs if they are disabled in VPX 10.9.
+- **DMD of Uploads**: The DMD is placed on uploaded backglasses if VPX 10.9 shows it with its own plugin.
+- **Replace Table**: An `.ini` file that is replaced by an upload is saved in the `Tables (Backups)` folder first.
 
 ### Media and Sound
 
@@ -182,33 +190,47 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### Fixes
 
-- **VPX 10.9**: Running tables were not detected with the latest VPX 10.9 builds because the title of the player window has
-  changed, so recordings failed with "the table could not be launched".
-  The launch script of new VPX 10.9 emulators for PinUP Popper uses the new title too.
+- **VPX 10.9 Table Detection**: Running tables were not detected with the latest VPX 10.9 builds because the title of
+  the player window has changed, so recordings failed with "the table could not be launched". The launch script of new
+  VPX 10.9 emulators for PinUP Popper uses the new title too.
 - **VPX 10.9 Validation**: "Colorize DMD not enabled", "External DMD not enabled", "DMD device files missing", the ALT
   sound mode and "Force Stereo" were reported although the plugins of VPX 10.9 don't use them. They are only checked for
   tables that use VPinMAME now.
+- **Table Launch of Pinball FX / Pinball M**: Tables were launched from the Studio with their name instead of their
+  table id.
+- **Table Launch on Linux/macOS**: Tables launched from the Studio were treated as exited after 90 seconds, so
+  highscores were not scanned when the game was actually closed.
 - **Backglass Settings of VPX 10.9**: Changing them also overwrote the settings of the B2S server for the same ROM, which
   tables of older VPX versions use. They are only saved in the table INI file now.
 - **Backglass Settings of VPX 10.9**: The settings of the B2S server are shown and saved if the B2S plugin is disabled.
   Tables without a ROM can be configured too.
-- **VR .ini Files**: The VR `.ini` had no effect if the table has an `.ini` file for the VPX profile, and it was created
-  empty if the table only uses the `.ini` file of its folder.
-- **Table .ini Upload**: The uploaded file had no effect if the table has an `.ini` file for the VPX profile.
-- **Table Data Section**: The upload buttons stayed disabled after the selection was cleared, and some fields kept the
-  values of the previous table.
+- **Backglass Settings in Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings
+  of another table could be shown.
+- **Backglass Settings**: "LED bulb light on" could be lost by selecting another table, and the grill option was enabled for
+  backglasses without a grill.
 - **Backglass Preview of VPX 10.9**: Hidden backglasses, frames and the grill were shown as set for the B2S server, which the
   B2S plugin ignores.
 - **.B2SPro Files of VPX 10.9**: They were shown as active backglass although the B2S plugin does not load them.
-- **Backglass Settings**: "LED bulb light on" could be lost by selecting another table, and the grill option was enabled for
-  backglasses without a grill.
+- **VR .ini Files**: The VR `.ini` had no effect if the table has an `.ini` file for the VPX profile, and it was created
+  empty if the table only uses the `.ini` file of its folder.
+- **Table .ini Upload**: The uploaded file had no effect if the table has an `.ini` file for the VPX profile.
+- **Replace Table**: The highscores (NVRAM) and `.cfg` file of the table were overwritten with the ones of the archive. The
+  lines of an uploaded `alias.txt` were not added to the existing file.
+- **Table Upload**: Folders deselected in the asset filter were installed anyway.
+- **Table Upload of VPX 10.9 Archives**: PinMAME samples were left out, archives of tables without a ROM were not recognized,
+  and the `.info` file was not used if the table got another name.
+- **Table Upload with .ini File**: Window positions of VPX 10.8 are removed for VPX 10.9, which would show these windows on
+  the main screen. The upload dialog could show the name of an `.ini` file that is not the one of the table.
+- **Table Data Section**: The upload buttons stayed disabled after the selection was cleared, and some fields kept the
+  values of the previous table.
+- **ALT Sound of VPX 10.9 Tables**: Packages in the `altsound` folder next to the table were only found if there was also a
+  `pinmame` folder.
 - **ALT Sound Editors**: Saving removed the values of newer CSV columns like `STOPS` or `LOOP_START`, commented rows and the
   comments of the `altsound.ini`, and set decimal volumes to 0. Decimal volumes are rounded now, everything else is kept.
 - **ALT Sound Files Missing**: Rows that only stop other sounds and commented rows were reported as missing files.
 - **ALT Sound Ducking Profiles**: Deleting the last profile of a sample type left a package that was not played anymore.
   New profiles had the wrong volume sliders, and "Cancel" kept the changes. Profiles with blanks were read as empty.
-- **ALT Sound of VPX 10.9 Tables**: Packages in the `altsound` folder next to the table were only found if there was also a
-  `pinmame` folder.
+- **ALT Sound Generation**: The generation with rom2altsound always failed when the factory settings were skipped.
 - **ALT Color of VPX 10.9 Tables**: Files in the `serum` and `vni` folders next to the table were only found if there was
   also a `pinmame` folder. The folders set for the plugins were ignored for tables with a `pinmame` folder.
 - **ALT Color with ROM Alias**: Serum files were installed into the folder of the ROM if it existed, where VPX 10.9 does not
@@ -216,25 +238,19 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **ALT Color Backups**: Backups of the shared folder were not restored for tables with their own folders, without an error.
 - **ALT Color Validation**: The `.cROMc` check was also shown for tables that use VPinMAME, and `.vni` files without a `.pal`
   file were not reported. Upper and lower case of the file endings is ignored now.
+- **PUP Packs**: PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
+- **PUP Packs in Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.
 - **Media Recorder**: The table row still showed the old media after a recording. It is refreshed now as soon as the
   recording of the table has finished, also if several tables are recorded.
-- **Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings of another table could be
-  shown.
-- **Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.
-- **Pinball FX / Pinball M**: Tables were launched from the Studio with their name instead of their table id.
-- **Backups**: The crash files of VPX (`crash.txt`, `crash.dmp`) in a table folder were packed into the backup.
-- **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
-- **Linux/macOS**: Tables launched from the Studio were treated as exited after 90 seconds, so highscores were not scanned
-  when the game was actually closed.
 - **Playlists**: The "Playlists" section of the table sidebar stayed locked after it had been opened while the frontend was
   running.
 - **Playlists**: The reload button of the playlist manager could reload endlessly if no playlist was selected (PinballX).
-- **Text Editor**: The embedded text editor only remembered its position. The size is restored now too, and the window can
-  be maximized.
-- **PUP Packs**: PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
-- **ALT Sound**: The generation with rom2altsound always failed when the factory settings were skipped.
 - **Live Tracking**: The VPX plugins of an older VPX 10.9 build could be installed although newer matching ones were
   available.
 - **Live Tracking**: The score-server and PinMAME plugins were enabled again after they had been disabled in VPX. They stay
   disabled now, the achievements preferences show it and "Install / Repair" enables them again.
 - **Live Tracking**: VPX 10.9 could crash when a table was closed with the score-server plugin enabled.
+- **Backups**: The crash files of VPX (`crash.txt`, `crash.dmp`) in a table folder were packed into the backup.
+- **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
+- **Text Editor**: The embedded text editor only remembered its position. The size is restored now too, and the window can
+  be maximized.

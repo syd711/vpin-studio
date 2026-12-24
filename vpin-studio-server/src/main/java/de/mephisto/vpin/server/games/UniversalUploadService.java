@@ -13,6 +13,7 @@ import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
+import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
 import de.mephisto.vpin.restclient.preferences.BackupSettings;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -131,6 +132,9 @@ public class UniversalUploadService {
   private VpxSettingsService vpxSettingsService;
 
   @Autowired
+  private FolderLookupService folderLookupService;
+
+  @Autowired
   private DOFLinxService dofLinxService;
 
   @Autowired
@@ -151,7 +155,12 @@ public class UniversalUploadService {
       File tempFile = new File(uploadDescriptor.getTempFilename());
       UploaderAnalysis analysis = new UploaderAnalysis(Features.PUPPACKS_ENABLED, tempFile);
       analysis.analyze();
-      analysis.setExclusions(uploadDescriptor.getExcludedFiles(), uploadDescriptor.getExcludedFiles());
+      analysis.setExclusions(uploadDescriptor.getExcludedFiles(), uploadDescriptor.getExcludedFolders());
+
+      if (!uploadDescriptor.getEnablePlugins().isEmpty()) {
+        // first, nothing is installed if that fails (VPX is running)
+        vpxSettingsService.enablePlugins(emulatorService.getGameEmulator(uploadDescriptor.getEmulatorId()), uploadDescriptor.getEnablePlugins());
+      }
 
       if (analysis.isVpxOrFpTable()) {
         LOG.info("Importing table bundle, not media bundle.");
@@ -186,6 +195,9 @@ public class UniversalUploadService {
               || UploadType.uploadAndClone.equals(uploadDescriptor.getUploadType());
           gameMediaService.completePerTableInstallation(game, linkVps);
         }
+        if (game != null && !uploadDescriptor.isBackupRestoreMode()) {
+          placeScoreViewDmd(analysis, game);
+        }
       }
     }
     catch (Exception e) {
@@ -198,6 +210,23 @@ public class UniversalUploadService {
     }
     LOG.info("****************************** /Import Finished *************************************");
     return uploadDescriptor;
+  }
+
+  /**
+   * The B2S plugin of VPX 10.9 only shows a DMD that is placed on the backglass, like for moved tables it is done for the
+   * backglass of the upload.
+   */
+  private void placeScoreViewDmd(@NonNull UploaderAnalysis analysis, @NonNull Game game) {
+    try {
+      if (!analysis.getFileNamesForAssetType(AssetType.DIRECTB2S).isEmpty() && isVpx109(game.getEmulator())
+          && backglassService.isPluginDmd(game) && game.getDirectB2SFile().isFile()) {
+        backglassService.placeScoreViewDmd(game.getEmulatorId(), BackglassNamingHelper.getRelativeBackglassFileName(game));
+        gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.DIRECTB2S, null);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to place the DMD on the backglass of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+    }
   }
 
   public File writeTableFilenameBasedEntry(UploadDescriptor descriptor, String archiveFile) throws IOException {
@@ -600,6 +629,9 @@ public class UniversalUploadService {
     boolean replaced = false;
     if (gameAssetFile != null) {
       if (gameAssetFile.exists()) {
+        if (AssetType.INI.equals(assetType) && !backupRestore) {
+          backupTableIni(game, gameAssetFile);
+        }
         if (!gameAssetFile.delete()) {
           LOG.error("Failed to delete existing game asset file {}", gameAssetFile.getAbsolutePath());
           throw new UnsupportedOperationException("Failed to delete existing game asset file " + gameAssetFile.getAbsolutePath());
@@ -614,11 +646,35 @@ public class UniversalUploadService {
       else {
         LOG.info("Copied \"{}\" to \"{}\"", temporaryUploadDescriptorBundleFile.getAbsolutePath(), gameAssetFile.getAbsolutePath());
       }
+      if (AssetType.INI.equals(assetType) && !backupRestore && isVpx109(game.getEmulator())) {
+        // VPX 10.9 would show the windows an ini of 10.8 configures on the primary display
+        GameMoveCopyService.removeLegacyDisplayKeys(gameAssetFile);
+      }
     }
     else {
       LOG.warn("No matching game asset name found for game {} and asset type {}", game.getGameDisplayName(), assetType);
     }
     return gameAssetFile;
+  }
+
+  /**
+   * Keeps the table ini an upload replaces, next to the backups of replaced table files: on VPX 10.9 it also has the
+   * backglass and plugin settings of the table.
+   */
+  private static void backupTableIni(@NonNull Game game, @NonNull File ini) {
+    File folder = game.getEmulator() != null ? game.getEmulator().getTableBackupsFolder() : null;
+    if (folder == null) {
+      return;
+    }
+    String timestamp = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss").format(java.time.LocalDateTime.now());
+    File backup = new File(folder, FilenameUtils.getBaseName(ini.getName()) + "[" + timestamp + "].ini");
+    try {
+      org.apache.commons.io.FileUtils.copyFile(ini, backup);
+      LOG.info("Created backup of the replaced ini \"{}\"", backup.getAbsolutePath());
+    }
+    catch (IOException e) {
+      LOG.error("Failed to create the backup of \"{}\": {}", ini.getAbsolutePath(), e.getMessage(), e);
+    }
   }
 
   public void processGameAssets(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis) throws Exception {
@@ -759,17 +815,10 @@ public class UniversalUploadService {
   }
 
   /**
-   * The other files of the table folder of an archive in the VPX 10.8.1/10.9 layout (or with an information file) that
-   * no asset installation takes: parent and alternate ROMs, samples, memory maps, game definitions, pinmame/alias.txt,
-   * scripts, user files (VPReg.ini, highscore files), rule sheets, other inis and folders, ... They are extracted into
-   * the folder of the installed table, if it has one of its own on a VPX 10.8.1+ emulator. Existing files are kept (the
-   * assets installed before win, a replaced table keeps its NVRAM and settings), files named after the folder of the
-   * archive are renamed after the table folder. Left out: the table files installed as assets (ini, script, backglass,
-   * ...), other table files, the medias folder (see GameMediaService#installMediasFolder), VPX cache and autosaves, and
-   * the PUP pack when it is copied next to the table anyway, see {@link #getTablePupVideosFolder(Game)}.
-   *
-   * @return the number of extracted files
+   * Folders of the VPX 10.8.1 layout (lower case) that are also taken from archives without a pinmame folder.
    */
+  private static final java.util.Set<String> TABLE_LAYOUT_FOLDERS = java.util.Set.of("user", "scripts", "serum", "vni");
+
   /**
    * Top level folders (lower case) of archives in the classic layout of the installation, their content is installed as
    * assets and never copied into the table folder, see {@link #installTableFolderFiles}.
@@ -778,6 +827,20 @@ public class UniversalUploadService {
       "tables", "music", "visual pinball", "visualpinball", "pinupsystem", "pupsystem", "b2sserver", "altsound", "altcolor",
       "roms", "nvram");
 
+  /**
+   * The other files of the table folder of an archive in the VPX 10.8.1/10.9 layout (or with an information file) that
+   * no asset installation takes: parent and alternate ROMs, samples, memory maps, game definitions, pinmame/alias.txt,
+   * scripts, user files (VPReg.ini, highscore files), rule sheets, other inis and folders, ... They are extracted into
+   * the folder of the installed table, if it has one of its own on a VPX 10.8.1+ emulator. Existing files are kept (the
+   * assets installed before win, a replaced table keeps its NVRAM and settings), files named after the folder of the
+   * archive are renamed after the table folder. Left out: the table files installed as assets (ini, script, backglass,
+   * ...), other table files, the medias folder (see GameMediaService#installMediasFolder), VPX cache and autosaves, and
+   * the PUP pack when it is copied next to the table anyway, see {@link #getTablePupVideosFolder(Game)}. The lines of
+   * pinmame/alias.txt are merged. The highscores a replaced or cloned table still has in a shared folder are kept too, the
+   * ones of the archive would hide them.
+   *
+   * @return the number of extracted files
+   */
   int installTableFolderFiles(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis, @NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
     File tableFolder = game.getGameFile() != null ? game.getGameFile().getParentFile() : null;
@@ -795,7 +858,12 @@ public class UniversalUploadService {
     // an archive with an information file but not in the per table layout may have the classic layout (VPinMAME/roms,
     // PUPVideos/<rom>, Tables/...), whose folders are installed as assets: at the archive root only the files next to
     // the table file are taken, in a folder the folders of the classic layout are left out
-    boolean perTableLayout = analysis.isPerTableLayout();
+    boolean pinmameLayout = analysis.hasPinmameFolder();
+    boolean tableLayout = analysis.isPerTableLayout();
+    boolean infoFile = analysis.getTableInfoFileWithPath() != null;
+    boolean keepState = uploadDescriptor.isKeepTableState();
+    boolean keepUserFolder = keepState && isHighscoreInLegacyUserFolder(game);
+    boolean vpx109 = isVpx109(emulator);
     String archiveFolderName = analysis.getTableFolderName();
     File archive = new File(uploadDescriptor.getTempFilename());
     java.nio.file.Path root = tableFolder.toPath().toAbsolutePath().normalize();
@@ -817,14 +885,28 @@ public class UniversalUploadService {
       else if (java.util.Set.of("medias", "cache", "autosave").contains(top) || (pupCopied && top.equals("pupvideos"))) {
         continue;
       }
-      else if (!perTableLayout && (archiveFolder.isEmpty() || CLASSIC_LAYOUT_FOLDERS.contains(top))) {
+      else if (!pinmameLayout && !(tableLayout && TABLE_LAYOUT_FOLDERS.contains(top))
+          && (!infoFile || archiveFolder.isEmpty() || CLASSIC_LAYOUT_FOLDERS.contains(top))) {
+        continue;
+      }
+      else if ((keepUserFolder && top.equals("user")) || (keepState && isSharedPinMameState(game, lower))) {
+        LOG.info("Skipped \"{}\" of the archive, the existing highscores and settings are kept", entry);
         continue;
       }
       java.nio.file.Path target = root.resolve(relative).normalize();
-      if (!target.startsWith(root) || java.nio.file.Files.exists(target)) {
+      if (!target.startsWith(root)) {
+        continue;
+      }
+      if (java.nio.file.Files.exists(target)) {
+        if (lower.equals(de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService.TABLE_ALIAS_FILE)) {
+          mergeArchiveAliasFile(uploadDescriptor, archive, entry, target.toFile());
+        }
         continue;
       }
       if (PackageUtil.unpackTargetFile(archive, target.toFile(), entry)) {
+        if (vpx109 && top == null && lower.endsWith(".ini")) {
+          GameMoveCopyService.removeLegacyDisplayKeys(target.toFile());
+        }
         count++;
       }
       else {
@@ -836,6 +918,44 @@ public class UniversalUploadService {
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ROM, null);
     }
     return count;
+  }
+
+  /**
+   * @return true if VPX 10.9 still reads the highscores of the table from the user folder of the installation, which ends as
+   * soon as the table has a user folder of its own
+   */
+  private boolean isHighscoreInLegacyUserFolder(@NonNull Game game) {
+    HighscoreType type = game.getHighscoreType();
+    return (HighscoreType.EM.equals(type) || HighscoreType.VPReg.equals(type)) && folderLookupService.getLegacyUserFolder(game) != null;
+  }
+
+  /**
+   * @param relative the path relative to the table folder, lower case
+   * @return true for an NVRAM or .cfg file the table already has in the shared VPinMAME folder. That one is copied next to
+   * the table afterwards, see {@link GameMoveCopyService#copySharedPinMameFiles(Game)}.
+   */
+  private boolean isSharedPinMameState(@NonNull Game game, @NonNull String relative) {
+    for (String folder : new String[]{"nvram", "cfg"}) {
+      if (relative.startsWith("pinmame/" + folder + "/")) {
+        return folderLookupService.findPinMameFile(game, folder, FilenameUtils.getName(relative)) != null;
+      }
+    }
+    return false;
+  }
+
+  private static void mergeArchiveAliasFile(@NonNull UploadDescriptor uploadDescriptor, @NonNull File archive, @NonNull String entry, @NonNull File aliasFile) {
+    try {
+      File temp = File.createTempFile("alias", ".txt");
+      uploadDescriptor.getTempFiles().add(temp);
+      if (PackageUtil.unpackTargetFile(archive, temp, entry)) {
+        try (InputStream in = new FileInputStream(temp)) {
+          mergeAliasFile(in, aliasFile);
+        }
+      }
+    }
+    catch (IOException e) {
+      LOG.error("Failed to merge \"{}\" into {}: {}", entry, aliasFile.getAbsolutePath(), e.getMessage(), e);
+    }
   }
 
   /**

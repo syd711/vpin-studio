@@ -17,6 +17,7 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -541,13 +542,19 @@ public class VPinMameService implements InitializingBean {
     File out = new File(folder, uploadDescriptor.getOriginalUploadFileName());
     // the file of the ROM of the table first, an archive may hold several (parent and alternate ROMs, their nvram/cfg)
     String rom = game != null ? (StringUtils.isNotEmpty(game.getRom()) ? game.getRom() : game.getScannedRom()) : null;
-    String nvFileName = analysis.getFileNameForAssetType(assetType, rom);
-    if (nvFileName != null) {
-      out = new File(folder, nvFileName);
+    String entry = analysis.getFileNameWithPathForAssetType(assetType, rom);
+    if (entry != null) {
+      out = new File(folder, FilenameUtils.getName(entry));
+      // the highscores and settings of a replaced or cloned table are kept
+      boolean state = AssetType.NV.equals(assetType) || AssetType.CFG.equals(assetType);
+      if (state && out.exists() && uploadDescriptor.isKeepTableState() && analysis.isVpxTable()) {
+        LOG.info("Skipped {} of the archive, the existing one is kept: {}", assetType.name(), out.getAbsolutePath());
+        return;
+      }
       if (out.exists() && !out.delete()) {
         throw new IOException("Failed to delete existing " + assetType.name() + " file " + out.getAbsolutePath());
       }
-      if (PackageUtil.unpackTargetFile(tempFile, out, nvFileName)) {
+      if (PackageUtil.unpackTargetFile(tempFile, out, entry)) {
         LOG.info("Installed {}: {}", assetType.name(), out.getAbsolutePath());
       }
       else {

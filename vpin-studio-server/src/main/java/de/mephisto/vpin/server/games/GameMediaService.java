@@ -961,7 +961,7 @@ public class GameMediaService extends MediaService {
 
   /**
    * Extracts the information file of a table in the VPX 10.8.1 layout next to the installed table, named after the
-   * table folder like in the archive, so that it is used for the frontend entry, see {@link VpxTableInfoFile}.
+   * table file or the table folder like in the archive, so that it is used for the frontend entry, see {@link VpxTableInfoFile}.
    */
   private void extractTableInfoFile(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, File targetVPXFile) {
     String infoEntry = analysis.getTableInfoFileWithPath();
@@ -969,7 +969,11 @@ public class GameMediaService extends MediaService {
       return;
     }
     File archive = new File(uploadDescriptor.getTempFilename());
-    File target = new File(targetVPXFile.getParentFile(), FilenameUtils.getName(infoEntry));
+    // VPX only finds it if it is named after the table file or its folder, whose names may differ from the archive
+    boolean namedAfterTable = FilenameUtils.getBaseName(infoEntry).equalsIgnoreCase(
+        FilenameUtils.getBaseName(analysis.getTableFileName(uploadDescriptor.getOriginalUploadFileName())));
+    String infoName = namedAfterTable ? FilenameUtils.getBaseName(targetVPXFile.getName()) : targetVPXFile.getParentFile().getName();
+    File target = new File(targetVPXFile.getParentFile(), infoName + "." + VpxTableInfoFile.SUFFIX);
     try {
       if (!target.exists() && PackageUtil.unpackTargetFile(archive, target, infoEntry)) {
         LOG.info("Extracted table information file \"{}\"", target.getAbsolutePath());
@@ -1031,6 +1035,12 @@ public class GameMediaService extends MediaService {
     LOG.info("Copied temporary VPX file \"{}\" to target \"{}\"", temporaryVPXFile.getAbsolutePath(), target.getAbsolutePath());
 
 
+    // like every other table in its own folder, the clone uses the VPX 10.8.1 layout if it is supported
+    boolean perTableClone = targetSubFolder != null && gameEmulator.isVpxEmulator() && gameEmulator.isPerTableFileStructureSupported();
+    if (perTableClone) {
+      gameMoveCopyService.prepareClone(gameService.getGame(uploadDescriptor.getGameId()), targetSubFolder);
+    }
+
     int returningGameId = frontendService.importGame(target, true, -1, gameEmulator.getId());
     if (returningGameId >= 0) {
       Game importedGame = gameService.scanGame(returningGameId, true);
@@ -1070,6 +1080,14 @@ public class GameMediaService extends MediaService {
             + de.mephisto.vpin.restclient.directb2s.BackglassFileType.DIRECTB2S.getSuffix()), false);
       }
       cloneVRIniFile(original, target);
+      if (original.isVpxGame()) {
+        gameMoveCopyService.copyCloneSidecarFiles(original, target);
+      }
+      if (perTableClone) {
+        gameMoveCopyService.copyCloneFiles(original, importedGame);
+        // the table has been scanned before its NVRAM was there
+        highscoreService.scanScore(importedGame, EventOrigin.USER_INITIATED);
+      }
 
       if (uploadDescriptor.isAutoFill()) {
         autoMatch(importedGame, true, false);

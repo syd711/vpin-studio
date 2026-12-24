@@ -191,4 +191,20 @@ public class GameMediaServiceSubfolderTest {
     descriptor.setSubfolderName("My Twister");
     return descriptor;
   }
+
+  @Test
+  public void testCloneInSubfolderUsesPerTableLayout() throws Exception {
+    mockExistingTable("Twister/Twister.vpx");
+    Game original = mock(Game.class);
+    when(gameService.getGame(2)).thenReturn(original);
+
+    gameMediaService.uploadAndClone(upload, descriptor(true), null);
+
+    File folder = new File(tables, "My Twister");
+    assertThat(importedFile()).isEqualTo(new File(folder, "Twister.vpx"));
+    // before the scan of the import, the ROM alias would not be resolved otherwise
+    org.mockito.InOrder order = org.mockito.Mockito.inOrder(gameMoveCopyService, frontendService);
+    order.verify(gameMoveCopyService).prepareClone(original, folder);
+    order.verify(frontendService).importGame(any(File.class), anyBoolean(), anyInt(), anyInt());
+  }
 }

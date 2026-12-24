@@ -218,6 +218,12 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private Button uploadDMDEmptyBtn;
 
   @FXML
+  private Button useScoreViewAssetBtn;
+
+  @FXML
+  private MenuItem useScoreViewAssetItem;
+
+  @FXML
   private ProgressIndicator dmdThumbnailProgress;
 
   @FXML
@@ -395,6 +401,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
   //-------------
   private GameRepresentation game;
+  /** the default ScoreView (FullDMD) asset of the game, null if there is none */
+  @Nullable
+  private FrontendMediaItemRepresentation scoreViewAsset;
 
   private DirectB2S directb2s;
   private DirectB2SData tableData;
@@ -459,6 +468,66 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     File selection = fileChooser.showOpenDialog(stage);
     if (selection != null) {
       BackglassManagerControllerUtils.updateDMDImage(getEmulatorId(), getSelectedVersion(), game, selection);
+    }
+  }
+
+  /**
+   * Uses the default ScoreView asset of the table as DMD image, asks only if there is an image to replace
+   */
+  @FXML
+  void onUseScoreViewAsset() {
+    GameRepresentation targetGame = game;
+    FrontendMediaItemRepresentation item = scoreViewAsset;
+    String selectedVersion = getSelectedVersion();
+    if (targetGame == null || item == null || selectedVersion == null) {
+      return;
+    }
+    if (isDmdImageAvailable()) {
+      Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("backglass.use_scoreview_asset.replace_title"),
+          Messages.get("backglass.use_scoreview_asset.replace", item.getName()), null, Messages.get("dialog.overwrite"));
+      if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+        return;
+      }
+    }
+    BackglassManagerControllerUtils.useMediaAsDMDImage(getEmulatorId(), selectedVersion, targetGame, item);
+  }
+
+  private void loadScoreViewAsset(@NonNull GameRepresentation game) {
+    if (!Features.MEDIA_ENABLED) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> {
+          FrontendMediaRepresentation media = client.getGameMediaService().getGameMedia(game.getId());
+          if (media == null) {
+            return null;
+          }
+          FrontendMediaItemRepresentation item = media.getDefaultMediaItem(VPinScreen.Menu);
+          if (item == null) {
+            // only VPX 10.9 has a single score window, for others the DMD media is a plain DMD
+            GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
+            if (Features.IS_STANDALONE || (emulator != null && emulator.isVpx109Emulator())) {
+              item = media.getDefaultMediaItem(VPinScreen.DMD);
+            }
+          }
+          return item;
+        })
+        .thenAcceptLater(item -> {
+          // ignore the answer when another backglass has been selected meanwhile
+          if (this.game == game) {
+            setScoreViewAsset(item);
+          }
+        })
+        .onErrorLater(ex -> LOG.error("Cannot load the media of {}: {}", game.getGameDisplayName(), ex.getMessage()));
+  }
+
+  private void setScoreViewAsset(@Nullable FrontendMediaItemRepresentation item) {
+    this.scoreViewAsset = item;
+    useScoreViewAssetBtn.setVisible(item != null);
+    if (item != null) {
+      Tooltip tooltip = new Tooltip(Messages.get("backglass.use_scoreview_asset.tooltip", item.getName()));
+      tooltip.setWrapText(true);
+      tooltip.setPrefWidth(400);
+      useScoreViewAssetBtn.setTooltip(tooltip);
     }
   }
 
@@ -665,6 +734,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     FrontendMediaUploadProgressModel model = new FrontendMediaUploadProgressModel(game,
         Messages.get("dialog.screen_media_upload", screenName), List.of(tmp.toFile()), screen, append, null);
     ProgressDialog.createProgressDialog(model);
+    if (this.game == game) {
+      loadScoreViewAsset(game);
+    }
   }
 
   @FXML
@@ -774,6 +846,10 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     return !downloadDMDBtn.isDisable();
   }
 
+  boolean isScoreViewAssetAvailable() {
+    return scoreViewAsset != null && isDmdUploadAvailable();
+  }
+
   boolean isGameAvailable() {
     return game != null;
   }
@@ -823,6 +899,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     validationDmdPositionBtn.managedProperty().bindBidirectional(validationDmdPositionBtn.visibleProperty());
     placeDmdBtn.managedProperty().bindBidirectional(placeDmdBtn.visibleProperty());
     placeDmdBtn.setVisible(false);
+    useScoreViewAssetBtn.managedProperty().bind(useScoreViewAssetBtn.visibleProperty());
+    useScoreViewAssetBtn.disableProperty().bind(uploadDMDEmptyBtn.disableProperty());
+    useAsMediaDMDBtn.setOnShowing(e -> useScoreViewAssetItem.setDisable(!isScoreViewAssetAvailable()));
     editIniBtn.managedProperty().bindBidirectional(editIniBtn.visibleProperty());
     openBtn.managedProperty().bindBidirectional(openBtn.visibleProperty());
     activateCheckbox.managedProperty().bindBidirectional(activateCheckbox.visibleProperty());
@@ -1147,6 +1226,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       useAsMediaDMDBtn.setDisable(true);
   
       this.game = null;
+      setScoreViewAsset(null);
       this.editIniBtn.setVisible(false);
       this.dmdPositionItem.setDisable(true);
       this.editTableIniItem.setDisable(true);
@@ -1177,6 +1257,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
       useAsMediaBackglassBtn.setDisable(false);
       useAsMediaDMDBtn.setDisable(false);
+      loadScoreViewAsset(game);
       vpsOpenBtn.setDisable(client.getVpsService().getTableById(game.getExtTableId()) == null);
     }
     else if (gameAvailable) {

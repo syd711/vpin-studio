@@ -1,16 +1,26 @@
 package de.mephisto.vpin.ui.backglassmanager;
 
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import java.io.File;
 
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
+import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.util.ProgressDialog;
+import de.mephisto.vpin.ui.util.ProgressResultModel;
+import de.mephisto.vpin.ui.util.WaitProgressModel;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import static de.mephisto.vpin.ui.Studio.client;
 
 public class BackglassManagerControllerUtils {
+  private final static Logger LOG = LoggerFactory.getLogger(BackglassManagerControllerUtils.class);
 
   /**
    * Returns the icon literal of a backglass file, depending on its type (.directb2s or .B2SPro)
@@ -37,6 +47,28 @@ public class BackglassManagerControllerUtils {
     public static void updateDMDImage(int emulatorId, String b2sFileName, GameRepresentation game, File selection) {
     ProgressDialog.createProgressDialog(new BackglassManagerDmdUploadProgressModel(Messages.get("dialog.set_dmd_image"), emulatorId, b2sFileName, selection));
     notifyChange(emulatorId, b2sFileName, game);
+  }
+
+  /**
+   * Uses a media asset of the table as DMD image of the backglass
+   */
+  public static void useMediaAsDMDImage(int emulatorId, String b2sFileName, GameRepresentation game, FrontendMediaItemRepresentation item) {
+    ProgressResultModel result = ProgressDialog.createProgressDialog(new WaitProgressModel<>(Messages.get("dialog.set_dmd_image"),
+        Messages.get("dialog.setting_dmd_image_in_backglass", item.getName()), () -> {
+      try {
+        return client.getBackglassServiceClient().useMediaAsDMDImage(emulatorId, b2sFileName, game.getId(), item.getScreen(), item.getName());
+      }
+      catch (Exception e) {
+        LOG.error("Failed to use {} as DMD image of {}: {}", item.getName(), b2sFileName, e.getMessage(), e);
+        return false;
+      }
+    }));
+    if (result.getResults().contains(Boolean.TRUE)) {
+      notifyChange(emulatorId, b2sFileName, game);
+    }
+    else {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("backglass.use_scoreview_asset.failed", item.getName()));
+    }
   }
 
   public static void deleteDMDImage(int emulatorId, String b2sFileName, GameRepresentation game) {

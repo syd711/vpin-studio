@@ -193,6 +193,11 @@
                                                       <Tooltip prefWidth="400.0" text="%backglass.directb2s_sidebar.uploads_a_new_image_used_as_dmd_background" wrapText="true" />
                                                    </tooltip>
                                                 </Button>
+                                                <Button fx:id="useScoreViewAssetBtn" mnemonicParsing="false" onAction="#onUseScoreViewAsset" styleClass="sm-button" text="%backglass.use_scoreview_asset" visible="false">
+                                                   <graphic>
+                                                      <FontIcon iconLiteral="mdi2i-image-move" iconSize="18" styleClass="c-icon-white" />
+                                                   </graphic>
+                                                </Button>
                                              </children>
                                           </VBox>
                                           <ProgressIndicator fx:id="dmdThumbnailProgress" maxHeight="36.0" maxWidth="36.0" />
@@ -229,6 +234,11 @@
                                     </Button>
                                     <SplitMenuButton fx:id="useAsMediaDMDBtn" mnemonicParsing="false" onAction="#onDMDUseAsMedia" styleClass="sm-button, sm-button-icon">
                                        <items>
+                                          <MenuItem fx:id="useScoreViewAssetItem" mnemonicParsing="false" onAction="#onUseScoreViewAsset" text="%backglass.use_scoreview_asset">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2i-image-move" iconSize="14" styleClass="c-icon-white" />
+                                             </graphic>
+                                          </MenuItem>
                                           <MenuItem mnemonicParsing="false" onAction="#onDMDBulkImport" text="%backglass.bulk_import">
                                              <graphic>
                                                 <FontIcon iconLiteral="mdi2i-image-multiple" iconSize="14" styleClass="c-icon-white" />

@@ -3,6 +3,7 @@ package de.mephisto.vpin.restclient.directb2s;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.client.VPinStudioClient;
 import de.mephisto.vpin.restclient.client.VPinStudioClientService;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
@@ -279,6 +280,19 @@ public class BackglassServiceClient extends VPinStudioClientService {
     params.put("emulatorId", emulatorId);
     params.put("fileName", fileName);
     return getRestClient().post(API + "directb2s/removeDmdImage", params, Boolean.class);
+  }
+
+  /**
+   * Uses a media asset of the table as DMD image of the backglass, a frame is grabbed from videos
+   */
+  public boolean useMediaAsDMDImage(int emulatorId, String fileName, int gameId, VPinScreen screen, String mediaName) {
+    Map<String, Object> params = new HashMap<>();
+    params.put("emulatorId", emulatorId);
+    params.put("fileName", fileName);
+    params.put("gameId", gameId);
+    params.put("screen", screen.name());
+    params.put("mediaName", mediaName);
+    return Boolean.TRUE.equals(getRestClient().post(API + "directb2s/useMediaAsDmdImage", params, Boolean.class));
   }
 
   /**

@@ -643,6 +643,101 @@ public class GameMoveCopyService {
   }
 
   /**
+   * Prepares the folder of a cloned table for the VPX 10.8.1 layout. Must be called before the clone is scanned, otherwise
+   * its ROM would be the alias name and its files would go into the shared folders.
+   */
+  public void prepareClone(@NonNull Game original, @NonNull File cloneFolder) {
+    folderLookupService.createPerTableFileStructure(cloneFolder);
+    copyRomAlias(original, original.getEmulator(), cloneFolder, true);
+  }
+
+  /**
+   * Copies the files of the original table a clone needs in its own folder (VPX 10.8.1 layout): ROM, alias, NVRAM, .cfg,
+   * samples, ALT sound, ALT color, music, highscore and user files, scripts, plugin layouts, the ini of the VPX profile and,
+   * if the original uses this layout too, everything else in its folder. Script overrides of the original are left out,
+   * they would replace the script of the uploaded table. Existing files of the clone are kept.
+   */
+  public void copyCloneFiles(@NonNull Game original, @NonNull Game clone) {
+    File sourceFile = original.getGameFile();
+    File target = clone.getGameFile();
+    File targetFolder = target.getParentFile();
+    GameEmulator emulator = clone.getEmulator();
+    String script = readScript(original);
+
+    copyRomAndNvRam(original, clone);
+    List<String> alternateRoms = copyAlternateRoms(original, script, clone, emulator, targetFolder, true);
+    copyCfg(original, clone);
+    copySamples(original, clone, alternateRoms);
+    copyFolderIfPresent(altSoundService.getAltSoundFolder(original), altSoundService.getAltSoundInstallFolder(clone), "ALT sound package");
+    altColorService.copyAltColor(original, clone);
+    copyHighscoreFiles(original, clone);
+    copyUserFiles(original, clone, script);
+    copyDmdPackage(original, clone);
+    copyMusic(original, clone);
+    if (isPupPackNeededNextToTable(original, emulator)) {
+      copyPupPack(original, clone);
+    }
+
+    if (folderLookupService.isPerTableFileStructure(original)) {
+      List<File> skipped = new ArrayList<>(List.of(original.getVBSFile(), original.getResFile(),
+          new File(sourceFile.getParentFile(), sourceFile.getParentFile().getName() + ".vbs")));
+      // files named after the table keep its name, also if the folder of the original has the same name
+      File[] tableFiles = sourceFile.getParentFile().listFiles(file -> file.isFile() && !skipped.contains(file)
+          && !FilenameUtils.isExtension(file.getName().toLowerCase(), "vpx")
+          && FilenameUtils.getBaseName(file.getName()).equalsIgnoreCase(FilenameUtils.getBaseName(sourceFile.getName())));
+      for (File file : tableFiles != null ? tableFiles : new File[0]) {
+        skipped.add(file);
+        try {
+          copyAssetFile(file, new File(targetFolder, FilenameUtils.getBaseName(target.getName()) + "." + FilenameUtils.getExtension(file.getName())), "table file", false);
+        }
+        catch (Exception e) {
+          LOG.error("Failed to copy \"{}\" to \"{}\": {}", file.getAbsolutePath(), targetFolder.getAbsolutePath(), e.getMessage(), e);
+        }
+      }
+      copyRemainingTableFiles(sourceFile, targetFolder, false, skipped, false);
+    }
+    else {
+      if (original.isIniFallbackSupported()) {
+        copyFolderCompanionFiles(sourceFile, original.getIniProfile(), targetFolder, target.getName());
+      }
+      copyTableNamedFiles(sourceFile, targetFolder, target.getName());
+      copyTableNamedFolders(sourceFile, targetFolder);
+    }
+    copyIncludedScripts(original, clone, emulator);
+
+    String scriptName = FilenameUtils.getBaseName(target.getName()) + ".vbs";
+    for (File override : List.of(new File(targetFolder, scriptName), new File(targetFolder, "user/" + scriptName), new File(targetFolder, "scripts/" + scriptName))) {
+      if (override.isFile() && !override.delete()) {
+        LOG.warn("Failed to delete the script override {} of the original table", override.getAbsolutePath());
+      }
+    }
+  }
+
+  /**
+   * Copies the files next to a table that are named after it and not handled by the clone itself: Nixie and ScoreView
+   * plugin layouts and the ini of the VPX profile.
+   */
+  public void copyCloneSidecarFiles(@NonNull Game original, @NonNull File cloneFile) throws IOException {
+    File sourceFile = original.getGameFile();
+    for (String suffix : TABLE_SIDECAR_SUFFIXES) {
+      FileUtils.cloneFile(new File(sourceFile.getParentFile(), FilenameUtils.getBaseName(sourceFile.getName()) + "." + suffix), cloneFile.getParentFile(), cloneFile.getName());
+    }
+    if (original.isIniFallbackSupported()) {
+      copyProfileIni(sourceFile, original.getIniProfile(), cloneFile.getParentFile(), cloneFile.getName());
+    }
+  }
+
+  /**
+   * A PUP pack of the PinUP system is still found for the clone, unless the plugin of VPX 10.9 only reads the table folder.
+   */
+  private boolean isPupPackNeededNextToTable(@NonNull Game original, @NonNull GameEmulator emulator) {
+    boolean ownPack = new File(original.getGameFile().getParentFile(), "pupvideos").isDirectory()
+        && FolderLookupService.isOwnTableFolder(original.getGameFile().getParentFile(), emulator.getGamesFolder());
+    return ownPack || (EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())
+        && vpxSettingsService.getPluginFolders(emulator).pupFolder() == null);
+  }
+
+  /**
    * Completes a table in the VPX 10.8.1 layout from the shared VPinMAME folders, e.g. a table file uploaded on its own:
    * the ROM alias (VPMAlias.txt → pinmame/alias.txt, VPX 10.9 only reads this one), the alternate ROMs the script names,
    * the NVRAM, the .cfg and default.cfg of the ROM and the PinMAME samples. The ROM itself, ALT sound and ALT color are
@@ -1626,7 +1721,7 @@ public class GameMoveCopyService {
     }
   }
 
-  private static boolean removeLegacyDisplayKeys(@NonNull File ini) {
+  static boolean removeLegacyDisplayKeys(@NonNull File ini) {
     try {
       return !de.mephisto.vpin.server.vpx.VpxTableIniWindows.removeLegacyDisplayKeys(ini).isEmpty();
     }

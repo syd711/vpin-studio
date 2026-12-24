@@ -40,6 +40,18 @@ public class GameMoveCopyServiceMigrationTest {
   private VPinMameService vPinMameService;
   @Mock
   private BackglassService backglassService;
+  @Mock
+  private de.mephisto.vpin.server.altsound.AltSoundService altSoundService;
+  @Mock
+  private de.mephisto.vpin.server.altcolor.AltColorService altColorService;
+  @Mock
+  private de.mephisto.vpin.server.vpx.VpxSettingsService vpxSettingsService;
+  @Mock
+  private de.mephisto.vpin.server.dmd.DMDService dmdService;
+  @Mock
+  private de.mephisto.vpin.server.music.MusicService musicService;
+  @Mock
+  private de.mephisto.vpin.server.puppack.PupPacksService pupPacksService;
 
   @InjectMocks
   private GameMoveCopyService service;
@@ -294,5 +306,78 @@ public class GameMoveCopyServiceMigrationTest {
     original.setGameFileName("Twilight Zone.vpx");
     when(backglassService.isScreenResIgnored(imported.getEmulatorId(), imported)).thenReturn(true);
     assertThat(service.copyResFile(original, imported, imported.getGameFile())).isTrue();
+  }
+
+  @Test
+  void copyCloneFiles_includesHighscoresButNoScriptOverride() throws IOException {
+    File originalFolder = new File(target.getGamesFolder(), "TZ");
+    Game table = game(target, new File(originalFolder, "TZ.vpx"));
+    table.setRom("tz_94h");
+    write(new File(originalFolder, "pinmame/roms/tz_94h.zip"), "rom");
+    write(new File(originalFolder, "pinmame/nvram/tz_94h.nv"), "scores");
+    write(new File(originalFolder, "pinmame/cfg/tz_94h.cfg"), "cfg");
+    write(new File(originalFolder, "user/VPReg.ini"), "values");
+    write(new File(originalFolder, "altsound/tz_94h/altsound.csv"), "csv");
+    write(new File(originalFolder, "TZ.vbs"), "old script");
+    write(new File(originalFolder, "TZ.nix"), "nixie");
+    write(new File(originalFolder, "TZ.info"), "{}");
+    File cloneFolder = new File(target.getGamesFolder(), "TZ Mod");
+    Game clone = game(target, new File(cloneFolder, "TZ.vpx"));
+    clone.setRom("tz_94h");
+
+    mockLookups();
+
+    service.prepareClone(table, cloneFolder);
+    service.copyCloneFiles(table, clone);
+
+    assertThat(new File(cloneFolder, "pinmame/roms/tz_94h.zip")).hasContent("rom");
+    assertThat(new File(cloneFolder, "pinmame/nvram/tz_94h.nv")).hasContent("scores");
+    assertThat(new File(cloneFolder, "pinmame/cfg/tz_94h.cfg")).hasContent("cfg");
+    assertThat(new File(cloneFolder, "user/VPReg.ini")).hasContent("values");
+    assertThat(new File(cloneFolder, "altsound/tz_94h/altsound.csv")).hasContent("csv");
+    assertThat(new File(cloneFolder, "TZ.nix")).hasContent("nixie");
+    assertThat(new File(cloneFolder, "TZ.info")).exists();
+    assertThat(new File(cloneFolder, "TZ Mod.nix")).doesNotExist();
+    assertThat(new File(cloneFolder, "TZ Mod.info")).doesNotExist();
+    assertThat(new File(cloneFolder, "TZ.vbs")).doesNotExist();
+    // the original stays untouched
+    assertThat(new File(originalFolder, "TZ.vbs")).hasContent("old script");
+    assertThat(new File(originalFolder, "pinmame/nvram/tz_94h.nv")).hasContent("scores");
+  }
+
+  @Test
+  void copyCloneFiles_originalWithSharedFolders() throws IOException {
+    File shared = new File(root, "VPinMAME");
+    write(new File(shared, "nvram/tz_94h.nv"), "scores");
+    write(new File(target.getGamesFolder(), "Other.vpx"), "vpx");
+    Game table = game(target, new File(target.getGamesFolder(), "TZ.vpx"));
+    table.setRom("tz_94h");
+    table.setRomAlias("tz_alias");
+    write(new File(target.getGamesFolder(), "TZ.nix"), "nixie");
+    write(new File(target.getGamesFolder(), "TZ.pdf"), "rules");
+    File cloneFolder = new File(target.getGamesFolder(), "TZ Mod");
+    Game clone = game(target, new File(cloneFolder, "TZ.vpx"));
+    clone.setRom("tz_94h");
+    mockLookups();
+    when(vPinMameService.getNvRamFolder()).thenReturn(new File(shared, "nvram"));
+
+    service.prepareClone(table, cloneFolder);
+    service.copyCloneSidecarFiles(table, clone.getGameFile());
+    service.copyCloneFiles(table, clone);
+
+    assertThat(new File(cloneFolder, "pinmame/nvram/tz_94h.nv")).hasContent("scores");
+    assertThat(Files.readString(new File(cloneFolder, "pinmame/alias.txt").toPath())).contains("tz_alias,tz_94h");
+    assertThat(new File(cloneFolder, "TZ.nix")).hasContent("nixie");
+    assertThat(new File(cloneFolder, "TZ.pdf")).hasContent("rules");
+    assertThat(new File(cloneFolder, "Other.vpx")).doesNotExist();
+  }
+
+  private void mockLookups() {
+    for (GameEmulator emulator : List.of(source, target)) {
+      emulator.setType(de.mephisto.vpin.restclient.frontend.EmulatorType.VisualPinball);
+    }
+    org.springframework.test.util.ReflectionTestUtils.setField(folderLookupService, "vPinMameService", vPinMameService);
+    org.springframework.test.util.ReflectionTestUtils.setField(folderLookupService, "vpxSettingsService", vpxSettingsService);
+    when(vpxSettingsService.getPluginFolders(any())).thenReturn(de.mephisto.vpin.server.vpx.VpxPluginFolders.NONE);
   }
 }

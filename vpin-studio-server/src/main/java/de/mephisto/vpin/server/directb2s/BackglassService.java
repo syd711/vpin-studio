@@ -2369,9 +2369,51 @@ public class BackglassService implements InitializingBean {
     }
   }
 
+  /**
+   * Sets a media asset of the frontend as DMD image of the backglass. The first frames of videos are skipped, formats
+   * other than PNG and JPG are converted, because the B2S server can't read them.
+   */
+  public boolean setDmdImageFromMedia(int emuId, @NonNull String filename, @Nullable FrontendMediaItem item) {
+    byte[] img = grabFromFrontendMedia(item);
+    if (img == null) {
+      LOG.error("Cannot use media asset {} as DMD image of {}", item != null ? item.getFile().getAbsolutePath() : null, filename);
+      return false;
+    }
+
+    String imageName = item.getFile().getName();
+    String suffix = FilenameUtils.getExtension(imageName).toLowerCase();
+    if (!List.of("png", "jpg", "jpeg").contains(suffix)) {
+      // the grabbed frame of a video is a PNG already
+      if (MimeTypeUtil.isImage(item.getMimeType())) {
+        img = convertToPng(img);
+        if (img == null) {
+          LOG.error("Cannot read media asset {}", item.getFile().getAbsolutePath());
+          return false;
+        }
+      }
+      imageName = FilenameUtils.getBaseName(imageName) + ".png";
+    }
+    return setDmdImage(emuId, filename, imageName, Base64.getEncoder().encodeToString(img));
+  }
+
+  private static byte @Nullable [] convertToPng(byte[] img) {
+    try {
+      BufferedImage image = ImageIO.read(new ByteArrayInputStream(img));
+      if (image != null) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
+      }
+    }
+    catch (IOException e) {
+      LOG.error("Failed to convert image: {}", e.getMessage(), e);
+    }
+    return null;
+  }
+
   public byte[] grabFromFrontendMedia(FrontendMediaItem item) {
     if (item != null && item.getFile().exists()) {
-      String baseType = MimeTypeUtil.determineBaseType(item.getMimeType());
+      String baseType = MimeTypeUtil.mimeTypeToBaseType(item.getMimeType());
       if ("image".equals(baseType)) {
         try {
           return Files.readAllBytes(item.getFile().toPath());

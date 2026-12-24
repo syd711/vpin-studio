@@ -240,7 +240,7 @@ public class UploaderAnalysis {
     sortedPaths.sort(Comparator.comparingInt(o -> o.split("/").length));
 
     for (String fileName : sortedPaths) {
-      if (fileName.toLowerCase().endsWith(s.toLowerCase())) {
+      if (fileName.toLowerCase().endsWith(s.toLowerCase()) && !isPerTableSamplesFile(fileName)) {
         return fileName;
       }
     }
@@ -448,8 +448,9 @@ public class UploaderAnalysis {
     if (!directory) {
       String fileName = formattedName;
       fileNamesWithPath.add(fileName);
-      // zip files are mostly bundled archives, but a zip in the pinmame/roms folder of the VPX 10.8.1 layout is a ROM
-      if (fileName.endsWith(".zip") && !isPerTableRomFile(fileName)) {
+      // zip files are mostly bundled archives, but a zip in the pinmame/roms folder of the VPX 10.8.1 layout is a ROM, one
+      // in pinmame/samples has the samples of a ROM
+      if (fileName.endsWith(".zip") && !isPerTableRomFile(fileName) && !isPerTableSamplesFile(fileName)) {
         excludedFiles.add(fileName);
       }
 
@@ -508,29 +509,43 @@ public class UploaderAnalysis {
    * is preferred: an archive of a VPX 10.9 table folder may hold several ROMs (parent, alternate ROMs) in pinmame/roms.
    */
   public String getFileNameForAssetType(AssetType assetType, String preferredBaseName) {
+    String file = getFileNameWithPathForAssetType(assetType, preferredBaseName);
+    return file != null ? getFileName(file) : null;
+  }
+
+  /**
+   * Like {@link #getFileNameForAssetType(AssetType, String)}, with the path in the archive: several folders may have a file
+   * of the same name, e.g. pinmame/roms and pinmame/samples.
+   */
+  @Nullable
+  public String getFileNameWithPathForAssetType(AssetType assetType, @Nullable String preferredBaseName) {
     if (!StringUtils.isEmpty(preferredBaseName)) {
       String preferred = preferredBaseName.trim() + "." + assetType.name().toLowerCase();
       for (String file : getFilteredFilenamesWithPath()) {
-        String fileName = getFileName(file);
-        if (fileName.equalsIgnoreCase(preferred)) {
-          return fileName;
+        if (getFileName(file).equalsIgnoreCase(preferred) && !isPerTableSamplesFile(file)) {
+          return file;
         }
       }
     }
-    return getFileNameForAssetType(assetType);
-  }
-
-  public String getFileNameForAssetType(AssetType assetType) {
     for (String file : getFilteredFilenamesWithPath()) {
       String fileName = getFileName(file);
       if (AssetType.INI.equals(assetType) && fileName.equalsIgnoreCase("altsound.ini")) {
         continue;
       }
-      if (fileName.toLowerCase().endsWith("." + assetType.name().toLowerCase())) {
-        return fileName;
+      if (fileName.toLowerCase().endsWith("." + assetType.name().toLowerCase()) && !isPerTableSamplesFile(file)) {
+        return file;
       }
     }
     return null;
+  }
+
+  public String getFileNameForAssetType(AssetType assetType) {
+    if (AssetType.INI.equals(assetType) && getTableFileWithPath() != null) {
+      // the one that is installed as table ini, not e.g. user/VPReg.ini
+      List<String> names = getFileNamesForAssetType(assetType);
+      return names.isEmpty() ? null : names.getFirst();
+    }
+    return getFileNameForAssetType(assetType, null);
   }
 
   public List<String> getFileNamesForAssetType(AssetType assetType) {
@@ -757,8 +772,27 @@ public class UploaderAnalysis {
         }
         yield "This archive does not not contain a .pov file.";
       }
+      case VBS -> {
+        if (!getFileNamesForAssetType(AssetType.VBS).isEmpty()) {
+          yield null;
+        }
+        yield "This archive does not not contain a .vbs file.";
+      }
+      case NIX -> {
+        if (hasFileWithSuffix("nix")) {
+          yield null;
+        }
+        yield "This archive does not not contain a .nix file.";
+      }
+      case SCV -> {
+        if (hasFileWithSuffix("scv")) {
+          yield null;
+        }
+        yield "This archive does not not contain a .scv file.";
+      }
       case INI -> {
-        if (hasFileWithSuffixAndNot("ini", "pinup")) {
+        // next to a table file only its own ini counts, not e.g. user/VPReg.ini
+        if (getTableFileWithPath() != null ? !getFileNamesForAssetType(AssetType.INI).isEmpty() : hasFileWithSuffixAndNot("ini", "pinup")) {
           yield null;
         }
         yield "This archive does not not contain a .ini file.";
@@ -916,22 +950,87 @@ public class UploaderAnalysis {
   }
 
   /**
-   * @return true if the archive holds a table in the VPX 10.8.1 file layout (also used by VPX 10.9): the table file
-   * and a "pinmame" folder in the same folder, see VPX-10.8.1-FileLayout.md
+   * @return true if the archive holds a table in the VPX 10.8.1 file layout (also used by VPX 10.9), see
+   * VPX-10.8.1-FileLayout.md: the table file and a "pinmame" folder in the same folder. Tables without a ROM have none,
+   * they are recognized by the information file, the medias, serum or vni folder next to the table file or, if the table
+   * has its own folder, by the user or scripts folder. That is not enough if there are folders of the classic layout
+   * (VPinMAME, Tables, ...) next to it.
    */
   public boolean isPerTableLayout() {
-    String tableFile = getTableFileWithPath();
-    if (tableFile == null) {
+    if (hasPinmameFolder()) {
+      return true;
+    }
+    Set<String> folders = getFoldersNextToTable();
+    if (folders.stream().anyMatch(CLASSIC_LAYOUT_MARKERS::contains)) {
       return false;
     }
-    String pinmameFolder = (getParentPath(tableFile) + PINMAME_FOLDER + "/").toLowerCase();
+    return getTableInfoFileWithPath() != null
+        || !getTableMediasFiles().isEmpty()
+        || folders.contains("serum") || folders.contains("vni")
+        || (getTableFolderName() != null && (folders.contains("user") || folders.contains("scripts")));
+  }
+
+  /**
+   * @return the ids of the VPX 10.9 plugins the files of the archive need, excluded files are left out
+   */
+  public List<String> getRequiredVpxPlugins() {
+    List<String> plugins = new ArrayList<>();
+    if (validateAssetTypeInArchive(AssetType.ROM) == null) {
+      plugins.add("PinMAME");
+    }
+    if (validateAssetTypeInArchive(AssetType.DIRECTB2S) == null) {
+      plugins.add("B2S");
+    }
+    if (validateAssetTypeInArchive(AssetType.PUP_PACK) == null) {
+      plugins.add("PUP");
+    }
+    if (hasFileWithSuffix("crz") || hasFileWithSuffix("cromc")) {
+      plugins.add("Serum");
+    }
+    if (hasFileWithSuffix("vni") || hasFileWithSuffix("pal")) {
+      plugins.add("VNI");
+    }
+    if (validateAssetTypeInArchive(AssetType.ALT_SOUND) == null) {
+      plugins.add("AltSound");
+    }
+    if (validateAssetTypeInArchive(AssetType.DMD_PACK) == null) {
+      plugins.add("FlexDMD");
+    }
+    return plugins;
+  }
+
+  /**
+   * @return true if there is a "pinmame" folder next to the table file
+   */
+  public boolean hasPinmameFolder() {
+    return getFoldersNextToTable().contains(PINMAME_FOLDER);
+  }
+
+  /**
+   * @return the folders next to the table file, lower case
+   */
+  private Set<String> getFoldersNextToTable() {
+    String tableFile = getTableFileWithPath();
+    if (tableFile == null) {
+      return Collections.emptySet();
+    }
+    String parent = getParentPath(tableFile).toLowerCase();
+    Set<String> result = new HashSet<>();
     for (String fileName : fileNamesWithPath) {
-      if (fileName.toLowerCase().startsWith(pinmameFolder)) {
-        return true;
+      String lower = fileName.toLowerCase();
+      int end = lower.startsWith(parent) ? lower.indexOf('/', parent.length()) : -1;
+      if (end > 0) {
+        result.add(lower.substring(parent.length(), end));
       }
     }
-    return false;
+    return result;
   }
+
+  /**
+   * Folders next to a table file that show that the archive has the classic layout of an installation, lower case.
+   */
+  private static final Set<String> CLASSIC_LAYOUT_MARKERS = Set.of("vpinmame", "tables", "visual pinball", "visualpinball",
+      "pinupsystem", "pupsystem", "b2sserver", "dmdext");
 
   /**
    * @return the name of the folder that contains the table file in the archive, e.g. "Twister (Sega 1996)", or null if
@@ -996,6 +1095,11 @@ public class UploaderAnalysis {
   private static boolean isPerTableRomFile(String fileNameWithPath) {
     String lower = fileNameWithPath.toLowerCase();
     return lower.startsWith(PINMAME_FOLDER + "/roms/") || lower.contains("/" + PINMAME_FOLDER + "/roms/");
+  }
+
+  private static boolean isPerTableSamplesFile(String fileNameWithPath) {
+    String lower = fileNameWithPath.toLowerCase();
+    return lower.startsWith(PINMAME_FOLDER + "/samples/") || lower.contains("/" + PINMAME_FOLDER + "/samples/");
   }
 
   public boolean isVpxOrFpTable() {
@@ -1206,7 +1310,7 @@ public class UploaderAnalysis {
     for (String file : getFilteredFilenamesWithPath()) {
       String fileName = getFileName(file);
       String suffix = FilenameUtils.getExtension(fileName);
-      if (suffix.equalsIgnoreCase(s)) {
+      if (suffix.equalsIgnoreCase(s) && !isPerTableSamplesFile(file)) {
         for (String exlusion : exlusions) {
           if (fileName.toLowerCase().contains(exlusion.toLowerCase())) {
             return false;
@@ -1255,7 +1359,7 @@ public class UploaderAnalysis {
     }
     else {
       for (String fileNameWithPath : getFilteredFilenamesWithPath()) {
-        if (fileNameWithPath.toLowerCase().contains("rom") && fileNameWithPath.endsWith(".zip")) {
+        if (fileNameWithPath.toLowerCase().contains("rom") && fileNameWithPath.endsWith(".zip") && !isPerTableSamplesFile(fileNameWithPath)) {
           return true;
         }
       }

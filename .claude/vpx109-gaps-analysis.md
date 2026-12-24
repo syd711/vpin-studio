@@ -266,3 +266,20 @@ Suggested fix: for a per table archive, extract the table folder of the archive 
 - `renameProfileIni`: the longer of table/folder prefix wins.
 - Restore check: DmdDevice.ini hint without VPinMAME registry data too.
 - `Game.findFileIgnoreCase`: folder listings cached by folder modification time on case-sensitive file systems.
+
+## Table upload review (2026-12-24, all ten findings fixed, uncommitted, app/cabinet check pending)
+
+- Clone into an own folder on 10.8.1+: `GameMoveCopyService.prepareClone` (structure + alias, before the scan) and
+  `copyCloneFiles`; highscores are copied on purpose (user decision). Script overrides of the original are left out, they
+  would replace the uploaded script. `copyCloneSidecarFiles` (.nix/.scv/profile ini) for every VPX clone.
+- `UploadDescriptor.isKeepTableState()` (replace/clone, no restore): existing NVRAM/.cfg win over the archive, also the ones
+  still in a shared folder or in the legacy user folder (`installTableFolderFiles`, `VPinMameService.installMameFile`).
+- `UploaderAnalysis.isPerTableLayout`: also without `pinmame` (info file, medias, serum, vni; user/scripts only in an own
+  archive folder), not with `CLASSIC_LAYOUT_MARKERS`. `hasPinmameFolder` is the old check. `pinmame/samples/*.zip` are kept
+  and never taken as ROM.
+- Excluded folders were ignored (`setExclusions(files, files)`), also in `PatchingResource`.
+- `.info` renamed after the installed table or its folder; `alias.txt` merged; replaced ini saved to "Tables (Backups)";
+  legacy window keys removed from uploaded inis (10.9).
+- Dialog: plugin checkbox (`getRequiredVpxPlugins`, 10.9 only, archives only: a bare .vpx does not show what it needs),
+  .vbs/.nix/.scv pills. `process()` enables the plugins first and fails before anything is installed if VPX is running.
+- DMD placement for uploaded backglasses: `UniversalUploadService.placeScoreViewDmd`.

@@ -359,4 +359,37 @@ public class VPinMameServiceTest {
     descriptor.setOriginalUploadFileName(name);
     return descriptor;
   }
+
+  @Test
+  void installNvRam_replacedTableKeepsItsHighscores(@TempDir Path tempDir) throws IOException {
+    File zip = tempDir.resolve("table.zip").toFile();
+    try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
+      for (String name : new String[]{"Foo/Foo.vpx", "Foo/pinmame/nvram/foo.nv"}) {
+        out.putNextEntry(new java.util.zip.ZipEntry(name));
+        out.write("archive".getBytes());
+        out.closeEntry();
+      }
+    }
+    UploaderAnalysis analysis = new UploaderAnalysis(true, zip);
+    analysis.analyze();
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.getMameDirectory()).thenReturn(tempDir.resolve("VPinMAME").toString());
+    Path nvram = tempDir.resolve("VPinMAME/nvram/foo.nv");
+    UploadDescriptor descriptor = new UploadDescriptor();
+    descriptor.setOriginalUploadFileName("table.zip");
+    descriptor.setUploadType(de.mephisto.vpin.restclient.games.descriptors.UploadType.uploadAndReplace);
+
+    // installed if the table has none
+    service.installNvRam(descriptor, null, emulator, zip, analysis);
+    assertThat(nvram).hasContent("archive");
+
+    Files.writeString(nvram, "own scores");
+    service.installNvRam(descriptor, null, emulator, zip, analysis);
+    assertThat(nvram).hasContent("own scores");
+
+    // a restored backup still replaces it
+    descriptor.setBackupRestoreMode(true);
+    service.installNvRam(descriptor, null, emulator, zip, analysis);
+    assertThat(nvram).hasContent("archive");
+  }
 }

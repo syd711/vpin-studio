@@ -135,6 +135,27 @@ public class TableUploadController implements Initializable, DialogController {
   @FXML
   private Label importMediasHint;
 
+  @FXML
+  private VBox enablePluginsBox;
+
+  @FXML
+  private CheckBox enablePluginsCheckbox;
+
+  /**
+   * Whether the VPX plugins an archive needs are enabled, true if not set.
+   */
+  private static final String ENABLE_PLUGINS = "tableUploadEnablePlugins";
+
+  /**
+   * The plugins the archive needs that are disabled in the VPinballX.ini of the selected emulator.
+   */
+  private List<String> disabledPlugins = List.of();
+
+  /**
+   * Incremented with every plugin lookup, so that a slow lookup does not overwrite the result of a newer selection.
+   */
+  private int pluginLookupId = 0;
+
   /**
    * Whether the medias folder of a table archive is imported into the frontend too, true if not set.
    */
@@ -201,6 +222,12 @@ public class TableUploadController implements Initializable, DialogController {
   private Label assetPovLabel;
   @FXML
   private Label assetIniLabel;
+  @FXML
+  private Label assetVbsLabel;
+  @FXML
+  private Label assetNixLabel;
+  @FXML
+  private Label assetScvLabel;
   @FXML
   private Label assetResLabel;
   @FXML
@@ -301,6 +328,7 @@ public class TableUploadController implements Initializable, DialogController {
       boolean useSubFolder = isSubfolderUsed();
       boolean autoFill = this.autofillCheckbox.isSelected();
       int gameId = getGameId();
+      List<String> enablePlugins = enablePluginsBox.isVisible() && enablePluginsCheckbox.isSelected() ? disabledPlugins : List.of();
 
       uploadBtn.setDisable(true);
       Platform.runLater(() -> {
@@ -313,6 +341,7 @@ public class TableUploadController implements Initializable, DialogController {
         uploadDescriptor.setSubfolderName(subFolder);
         uploadDescriptor.setFolderBasedImport(useSubFolder);
         uploadDescriptor.setAutoFill(autoFill);
+        uploadDescriptor.setEnablePlugins(enablePlugins);
         uploadDescriptor.setImportMedias(!importMediasBox.isVisible() || importMediasCheckbox.isSelected());
 
         uploadDescriptor.setExcludedFiles(uploaderAnalysis.getExcludedFiles());
@@ -432,6 +461,7 @@ public class TableUploadController implements Initializable, DialogController {
     uploadBtn.setDisable(true);
     this.assetsView.setVisible(false);
     this.importMediasBox.setVisible(false);
+    updateEnablePlugins();
 
     if (this.selection != null) {
       String suffix = FilenameUtils.getExtension(this.selection.getName());
@@ -772,8 +802,40 @@ public class TableUploadController implements Initializable, DialogController {
         && !uploaderAnalysis.getTableMediasFiles().isEmpty());
   }
 
+  /**
+   * Offers to enable the plugins the archive needs, if VPX 10.9 has them installed but disabled. A single table file does
+   * not show which plugins it needs.
+   */
+  private void updateEnablePlugins() {
+    int lookupId = ++pluginLookupId;
+    disabledPlugins = List.of();
+    enablePluginsBox.setVisible(false);
+    GameEmulatorRepresentation emulator = emulatorRepresentation;
+    if (selection == null || uploaderAnalysis == null || emulator == null || !emulator.isVpxEmulator() || !emulator.isVpx109Emulator()
+        || !PackageUtil.isSupportedArchive(FilenameUtils.getExtension(selection.getName()))) {
+      return;
+    }
+    List<String> required = uploaderAnalysis.getRequiredVpxPlugins();
+    if (required.isEmpty()) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> client.getVpxService().getPlugins(emulator.getId()))
+        .thenAcceptLater(plugins -> {
+          if (lookupId != pluginLookupId || plugins == null) {
+            return;
+          }
+          disabledPlugins = required.stream()
+              .filter(id -> plugins.getPlugins().stream().anyMatch(p -> p.isInstalled() && !p.isEnabled() && id.equalsIgnoreCase(p.getId())))
+              .toList();
+          enablePluginsCheckbox.setText(Messages.get("tables.table_move_copy.enable_plugins", String.join(", ", disabledPlugins)));
+          enablePluginsBox.setVisible(!disabledPlugins.isEmpty());
+        })
+        .onErrorLater(e -> LOG.warn("Failed to read the VPX plugins: {}", e.getMessage(), e));
+  }
+
   private void updateAnalysis() {
     updateImportMedias();
+    updateEnablePlugins();
     if (uploaderAnalysis == null) {
       assetsView.setVisible(false);
       return;
@@ -798,6 +860,9 @@ public class TableUploadController implements Initializable, DialogController {
     assetMusicLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.MUSIC) == null);
     assetBackglassLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.DIRECTB2S) == null);
     assetIniLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.INI) == null);
+    assetVbsLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.VBS) == null);
+    assetNixLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.NIX) == null);
+    assetScvLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.SCV) == null);
     assetPovLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.POV) == null);
     assetResLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.RES) == null);
     assetDmdLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.DMD_PACK) == null);
@@ -812,6 +877,9 @@ public class TableUploadController implements Initializable, DialogController {
     assetMusicLabel.setText(pillText(Messages.get("tables.table_upload.music_pack")));
     assetBackglassLabel.setText(pillText(Messages.get("tables.table_upload.backglass")));
     assetPovLabel.setText(pillText(Messages.get("tables.table_upload.pov_file")));
+    assetVbsLabel.setText(pillText(Messages.get("tables.table_upload.vbs_file")));
+    assetNixLabel.setText(pillText(Messages.get("tables.table_upload.nix_file")));
+    assetScvLabel.setText(pillText(Messages.get("tables.table_upload.scv_file")));
     FrontendUtil.replaceName(assetMediaLabel, client.getFrontendService().getFrontendCached());
 
     assetCfgLabel.setText(pillText(Messages.get("tables.table_upload.cfg_file")));
@@ -854,6 +922,10 @@ public class TableUploadController implements Initializable, DialogController {
         || assetAltColorLabel.isVisible()
         || assetPovLabel.isVisible()
         || assetIniLabel.isVisible()
+        || assetVbsLabel.isVisible()
+        || assetNixLabel.isVisible()
+        || assetScvLabel.isVisible()
+        || assetDmdLabel.isVisible()
         || assetResLabel.isVisible()
         || assetCfgLabel.isVisible()
         || assetNvRamLabel.isVisible()
@@ -947,6 +1019,7 @@ public class TableUploadController implements Initializable, DialogController {
         setTableOptionsEnabled(sameEmulator);
       }
       updateVpsMatch();
+      updateEnablePlugins();
 
       EmulatorType emulatorType = emulatorRepresentation.getType();
       if (this.uploaderAnalysis != null) {
@@ -1006,6 +1079,11 @@ public class TableUploadController implements Initializable, DialogController {
     importMediasHint.setText(Messages.get("tables.table_upload.import_medias_hint", frontend.getName()));
     importMediasCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(IMPORT_MEDIAS)));
     importMediasCheckbox.selectedProperty().addListener((obs, o, n) -> LocalUISettings.saveProperty(IMPORT_MEDIAS, String.valueOf(n)));
+
+    enablePluginsBox.managedProperty().bind(enablePluginsBox.visibleProperty());
+    enablePluginsBox.setVisible(false);
+    enablePluginsCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(ENABLE_PLUGINS)));
+    enablePluginsCheckbox.selectedProperty().addListener((obs, o, n) -> LocalUISettings.saveProperty(ENABLE_PLUGINS, String.valueOf(n)));
 
     subfolderCheckbox.setSelected(isSubfolderPreferred());
     subfolderCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
@@ -1085,6 +1163,9 @@ public class TableUploadController implements Initializable, DialogController {
     assetResLabel.managedProperty().bindBidirectional(assetResLabel.visibleProperty());
     assetPovLabel.managedProperty().bindBidirectional(assetPovLabel.visibleProperty());
     assetIniLabel.managedProperty().bindBidirectional(assetIniLabel.visibleProperty());
+    assetVbsLabel.managedProperty().bindBidirectional(assetVbsLabel.visibleProperty());
+    assetNixLabel.managedProperty().bindBidirectional(assetNixLabel.visibleProperty());
+    assetScvLabel.managedProperty().bindBidirectional(assetScvLabel.visibleProperty());
     assetCfgLabel.managedProperty().bindBidirectional(assetCfgLabel.visibleProperty());
     assetNvRamLabel.managedProperty().bindBidirectional(assetNvRamLabel.visibleProperty());
 
@@ -1098,6 +1179,9 @@ public class TableUploadController implements Initializable, DialogController {
     assetRomLabel.setVisible(false);
     assetDmdLabel.setVisible(false);
     assetIniLabel.setVisible(false);
+    assetVbsLabel.setVisible(false);
+    assetNixLabel.setVisible(false);
+    assetScvLabel.setVisible(false);
     assetPovLabel.setVisible(false);
     assetNvRamLabel.setVisible(false);
     assetCfgLabel.setVisible(false);

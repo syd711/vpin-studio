@@ -139,6 +139,9 @@
                                     <Label fx:id="assetPovLabel" styleClass="sm-pill, sm-pill-unknown" />
                                     <Label fx:id="assetResLabel" styleClass="sm-pill, sm-pill-unknown" />
                                     <Label fx:id="assetRomLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetVbsLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetNixLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <Label fx:id="assetScvLabel" styleClass="sm-pill, sm-pill-unknown" />
                                  </children>
                               </FlowPane>
                               <Button fx:id="assetFilterBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onAssetFilter" styleClass="sm-button, sm-button-small" text="%tables.table_upload.filter_selection">
@@ -186,6 +189,14 @@
                      <children>
                         <CheckBox fx:id="importMediasCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" />
                         <Label fx:id="importMediasHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <!-- only shown when the archive needs plugins that are disabled in the VPX 10.9 emulator -->
+                  <VBox fx:id="enablePluginsBox" spacing="2.0">
+                     <children>
+                        <CheckBox fx:id="enablePluginsCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" />
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.enable_plugins_hint" wrapText="true" />
                      </children>
                   </VBox>
 

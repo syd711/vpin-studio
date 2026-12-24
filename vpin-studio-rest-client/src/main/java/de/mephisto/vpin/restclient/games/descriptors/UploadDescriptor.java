@@ -44,6 +44,7 @@ public class UploadDescriptor {
 
   private List<String> excludedFiles = new ArrayList<>();
   private List<String> excludedFolders = new ArrayList<>();
+  private List<String> enablePlugins = new ArrayList<>();
 
   private final List<File> tempFiles = new ArrayList<>();
 
@@ -142,6 +143,26 @@ public class UploadDescriptor {
       return BackglassFileType.isBackglassExtension(suffix);
     }
     return suffix.equalsIgnoreCase(assetType.name().toLowerCase());
+  }
+
+  /**
+   * The VPX plugins that are enabled in the VPinballX.ini of the emulator before the table is installed.
+   */
+  public List<String> getEnablePlugins() {
+    return enablePlugins;
+  }
+
+  public void setEnablePlugins(List<String> enablePlugins) {
+    this.enablePlugins = enablePlugins;
+  }
+
+  /**
+   * @return true if an existing table is replaced or cloned by an upload: its NVRAM and .cfg files are kept then. A restored
+   * backup replaces them.
+   */
+  @JsonIgnore
+  public boolean isKeepTableState() {
+    return !backupRestoreMode && (UploadType.uploadAndReplace.equals(uploadType) || UploadType.uploadAndClone.equals(uploadType));
   }
 
   public List<String> getExcludedFiles() {

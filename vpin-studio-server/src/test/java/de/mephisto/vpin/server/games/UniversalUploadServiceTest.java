@@ -2,6 +2,9 @@ package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.UploadType;
+import de.mephisto.vpin.restclient.highscores.HighscoreType;
+import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.backups.adapters.vpa.VpaService;
@@ -67,6 +70,8 @@ public class UniversalUploadServiceTest {
   private de.mephisto.vpin.server.vr.VRService vrService;
   @Mock
   private de.mephisto.vpin.server.vpx.VpxSettingsService vpxSettingsService;
+  @Mock
+  private de.mephisto.vpin.server.vpx.FolderLookupService folderLookupService;
 
   @InjectMocks
   private UniversalUploadService universalUploadService;
@@ -336,5 +341,83 @@ public class UniversalUploadServiceTest {
     game.setGameFileName(gameFile.getName());
     when(gameService.getGame(1)).thenReturn(game);
     return game;
+  }
+
+  @Test
+  void installTableFolderFiles_tableWithoutRom(@TempDir Path tempDir) throws Exception {
+    File table = installUpload(tempDir, null, null, "Fireball/", "Fireball.vpx", "user/Fireball.txt", "scripts/helper.vbs", "altsound/x/altsound.csv");
+
+    assertThat(new File(table, "user/Fireball.txt")).exists();
+    assertThat(new File(table, "scripts/helper.vbs")).exists();
+    assertThat(new File(table, "altsound")).doesNotExist();
+  }
+
+  @Test
+  void installTableFolderFiles_samplesAreNotExcluded(@TempDir Path tempDir) throws Exception {
+    File table = installUpload(tempDir, null, null, "Fireball/", "Fireball.vpx", "pinmame/samples/fb.zip");
+    assertThat(new File(table, "pinmame/samples/fb.zip")).exists();
+  }
+
+  @Test
+  void installTableFolderFiles_mergesTheAliasFile(@TempDir Path tempDir) throws Exception {
+    File aliasFile = tempDir.resolve("Tables/Fireball/pinmame/alias.txt").toFile();
+    Files.createDirectories(aliasFile.getParentFile().toPath());
+    Files.writeString(aliasFile.toPath(), "own,rom_1\n");
+
+    installUpload(tempDir, UploadType.uploadAndReplace, null, "Fireball/", "Fireball.vpx", "pinmame/alias.txt=other,rom_2\nown,rom_3\n");
+
+    assertThat(Files.readString(aliasFile.toPath())).contains("own,rom_1").contains("other,rom_2").doesNotContain("rom_3");
+  }
+
+  @Test
+  void installTableFolderFiles_replaceKeepsSharedHighscores(@TempDir Path tempDir) throws Exception {
+    Files.writeString(tempDir.resolve("shared.nv"), "own scores");
+    lenient().when(folderLookupService.findPinMameFile(any(), eq("nvram"), eq("fb.nv"))).thenReturn(tempDir.resolve("shared.nv").toFile());
+    lenient().when(folderLookupService.getLegacyUserFolder(any())).thenReturn(tempDir.toFile());
+
+    File table = installUpload(tempDir, UploadType.uploadAndReplace, HighscoreType.EM, "Fireball/",
+        "Fireball.vpx", "pinmame/nvram/fb.nv", "pinmame/nvram/fb_2.nv", "user/Fireball.txt");
+
+    assertThat(new File(table, "pinmame/nvram/fb.nv")).doesNotExist();
+    assertThat(new File(table, "pinmame/nvram/fb_2.nv")).exists();
+    assertThat(new File(table, "user")).doesNotExist();
+  }
+
+  /**
+   * @param entries the files of the archive below the folder, "name=content" or only the name
+   * @return the folder of the installed table
+   */
+  private File installUpload(Path tempDir, UploadType type, HighscoreType highscoreType, String folder, String... entries) throws Exception {
+    File zip = tempDir.resolve("upload.zip").toFile();
+    try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(zip))) {
+      for (String entry : entries) {
+        String[] parts = entry.split("=", 2);
+        out.putNextEntry(new ZipEntry(folder + parts[0]));
+        out.write(parts[parts.length - 1].getBytes(StandardCharsets.UTF_8));
+        out.closeEntry();
+      }
+    }
+    // like process(): the exclusions of the analysis are sent back by the client
+    UploaderAnalysis analysis = new UploaderAnalysis(true, zip);
+    analysis.analyze();
+    analysis.setExclusions(analysis.getExcludedFiles(), analysis.getExcludedFolders());
+
+    File tables = tempDir.resolve("Tables").toFile();
+    File table = new File(tables, "Fireball");
+    Files.createDirectories(table.toPath());
+    GameEmulator emulator = mock(GameEmulator.class);
+    lenient().when(emulator.isPerTableFileStructureSupported()).thenReturn(true);
+    lenient().when(emulator.getGamesFolder()).thenReturn(tables);
+    lenient().when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    Game game = mock(Game.class);
+    lenient().when(game.getEmulator()).thenReturn(emulator);
+    lenient().when(game.getGameFile()).thenReturn(new File(table, "Fireball.vpx"));
+    lenient().when(game.getHighscoreType()).thenReturn(highscoreType);
+    lenient().when(vpxSettingsService.getPluginFolders(any())).thenReturn(mock(de.mephisto.vpin.server.vpx.VpxPluginFolders.class, RETURNS_DEFAULTS));
+    UploadDescriptor descriptor = new UploadDescriptor();
+    descriptor.setTempFilename(zip.getAbsolutePath());
+    descriptor.setUploadType(type);
+    universalUploadService.installTableFolderFiles(descriptor, analysis, game);
+    return table;
   }
 }

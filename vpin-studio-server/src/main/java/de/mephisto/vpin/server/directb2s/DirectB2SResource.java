@@ -15,6 +15,8 @@ import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
 import de.mephisto.vpin.restclient.directb2s.ScoreViewDmdResult;
 import de.mephisto.vpin.restclient.directb2s.ScreenResTarget;
+import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -435,6 +437,17 @@ public class DirectB2SResource {
   }
 
   /**
+   * Uses a media asset of the table as DMD image of the backglass
+   */
+  @PostMapping("/useMediaAsDmdImage")
+  public Boolean useMediaAsDmdImage(@JsonArg("emulatorId") int emulatorId, @JsonArg("fileName") String fileName,
+                                    @JsonArg("gameId") int gameId, @JsonArg("screen") String screen, @JsonArg("mediaName") String mediaName) {
+    FrontendMediaItem item = frontedService.getMediaItem(requireGame(gameId), VPinScreen.valueOf(screen), mediaName);
+    boolean success = backglassService.setDmdImageFromMedia(emulatorId, fileName, item);
+    return notifyDmdImageUpdated(success, emulatorId, fileName);
+  }
+
+  /**
    * VPX 10.9: places the DMD on the DMD image of the backglass for the B2S plugin
    */
   @PostMapping("/placeScoreViewDmd")
@@ -509,6 +522,10 @@ public class DirectB2SResource {
 
   private boolean updateDmdImage(int emulatorId, String fileName, String originalFileName, String base64) {
     boolean success = backglassService.setDmdImage(emulatorId, fileName, originalFileName, base64);
+    return notifyDmdImageUpdated(success, emulatorId, fileName);
+  }
+
+  private boolean notifyDmdImageUpdated(boolean success, int emulatorId, String fileName) {
     if (success && FileUtils.isMainFilename(fileName)) {
       Game game = gameService.getGameByDirectB2S(emulatorId, fileName);
       if (game != null) {

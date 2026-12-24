@@ -505,9 +505,12 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     dmdUpload.setDisable(!sidebar.isDmdUploadAvailable());
     MenuItem dmdExport = ContextMenus.item(Messages.get("backglass.context_menu.export_image"), "mdi2d-download", sidebar::onDMDDownload);
     dmdExport.setDisable(!sidebar.isDmdImageAvailable());
+    MenuItem dmdFromAsset = null;
     MenuItem dmdMedia = null;
     MenuItem dmdBulk = null;
     if (media) {
+      dmdFromAsset = ContextMenus.item(Messages.get("backglass.use_scoreview_asset"), "mdi2i-image-move", sidebar::onUseScoreViewAsset);
+      dmdFromAsset.setDisable(!sidebar.isScoreViewAssetAvailable());
       dmdMedia = ContextMenus.item(Messages.get("backglass.context_menu.use_as_media"), "mdi2i-image-plus", sidebar::onDMDUseAsMedia);
       dmdMedia.setDisable(!sidebar.isDmdImageAvailable() || !sidebar.isGameAvailable());
       dmdBulk = ContextMenus.item(Messages.get("backglass.context_menu.bulk_import"), "mdi2i-image-multiple", sidebar::onDMDBulkImport);
@@ -515,7 +518,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     MenuItem dmdDelete = ContextMenus.danger(Messages.get("backglass.context_menu.delete_image"), "mdi2d-delete-outline", null, sidebar::onDMDDelete);
     dmdDelete.setDisable(!sidebar.isDmdImageAvailable());
     Menu dmdMenu = ContextMenus.menu(Messages.get("backglass.context_menu.dmd_image"), "mdi2m-monitor-dashboard",
-        dmdUpload, dmdExport, dmdMedia, new SeparatorMenuItem(), dmdBulk, new SeparatorMenuItem(), dmdDelete);
+        dmdUpload, dmdFromAsset, dmdExport, dmdMedia, new SeparatorMenuItem(), dmdBulk, new SeparatorMenuItem(), dmdDelete);
 
     MenuItem dmdPositionItem = ContextMenus.item(Messages.get("backglass.context_menu.dmd_position"), "mdi2t-target-variant", this::onDMDPosition);
     dmdPositionItem.setDisable(!hasGame || b2sEmulator == null || !b2sEmulator.isVpxEmulator());

@@ -5,6 +5,8 @@ import de.mephisto.vpin.restclient.directb2s.B2SDmdLayout;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SDataScore;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SDetail;
+import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.Game;
@@ -15,10 +17,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -79,6 +84,34 @@ class BackglassServiceDmdLayoutTest {
     assertThat(Files.readString(backup.toPath())).isEqualTo(ORIGINAL);
     assertThat(service.getDirectB2SData(1, NAME).getDmdDisplayList()).extracting(B2SDmdDisplay::toString)
         .containsExactly("ScoreView[0: 10,20 256x64]");
+  }
+
+  @Test
+  void mediaAssetsAreUsedAsDmdImage() throws Exception {
+    Files.writeString(file.toPath(), "<DirectB2SData Version=\"1.27\"><Images></Images></DirectB2SData>", StandardCharsets.UTF_8);
+    BufferedImage image = new BufferedImage(16, 9, BufferedImage.TYPE_INT_RGB);
+
+    File png = folder.resolve("(ScoreView) table.png").toFile();
+    ImageIO.write(image, "png", png);
+    assertThat(service.setDmdImageFromMedia(1, NAME, FrontendMediaItem.forGame(1, VPinScreen.DMD, png))).isTrue();
+    assertThat(Files.readString(file.toPath())).contains("(ScoreView) table.png")
+        .contains(Base64.getEncoder().encodeToString(Files.readAllBytes(png.toPath())));
+
+    // converted, the B2S server only knows the common formats
+    File gif = folder.resolve("other.gif").toFile();
+    ImageIO.write(image, "gif", gif);
+    assertThat(service.setDmdImageFromMedia(1, NAME, FrontendMediaItem.forGame(1, VPinScreen.DMD, gif))).isTrue();
+    // iVBORw0KGgo = PNG signature
+    assertThat(Files.readString(file.toPath())).contains("other.png").contains("iVBORw0KGgo").doesNotContain("table.png");
+  }
+
+  @Test
+  void anUnusableMediaAssetKeepsTheBackglass() throws Exception {
+    File webp = folder.resolve("broken.webp").toFile();
+    Files.writeString(webp.toPath(), "no image");
+    assertThat(service.setDmdImageFromMedia(1, NAME, FrontendMediaItem.forGame(1, VPinScreen.DMD, webp))).isFalse();
+    assertThat(service.setDmdImageFromMedia(1, NAME, null)).isFalse();
+    assertThat(Files.readString(file.toPath())).isEqualTo(ORIGINAL);
   }
 
   @Test
