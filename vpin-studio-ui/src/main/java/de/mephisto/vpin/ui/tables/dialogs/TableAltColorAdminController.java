@@ -53,7 +53,9 @@ public class TableAltColorAdminController implements Initializable, DialogContro
       Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.restore_selected_alt_color_files_for_table", game.getGameDisplayName()), Messages.get("dialog.the_existing_alt_color_file_s_will"));
       if (result.isPresent() && result.get().equals(ButtonType.OK)) {
         try {
-          client.getAltColorService().restore(game.getId(), selectedItem);
+          if (!client.getAltColorService().restore(game.getId(), selectedItem)) {
+            WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.alt_color_backup_not_restored", selectedItem));
+          }
           refresh();
           EventManager.getInstance().notifyTableChange(this.game.getId(), game.getRom());
         }

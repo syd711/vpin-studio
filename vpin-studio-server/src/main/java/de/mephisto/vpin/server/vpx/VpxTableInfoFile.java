@@ -16,6 +16,8 @@ import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -27,7 +29,8 @@ import java.util.List;
  * <pre>
  * {"Info": {"Title": "Twister", "Authors": ["xxx"], "Manufacturer": "Sega", "Year": 1996, "VPSId": "...", "IPDBId": "..."}}
  * </pre>
- * Only the static "Info" part is read and written, the "User" part belongs to the frontends. The file is written for
+ * The "User" part belongs to the frontends: its tags, rating and favorite flag are only written in Standalone mode, see
+ * {@link UserData}. The "VPX" part has the play counters of VPX 10.9 and is only read. The file is written for
  * tables of VPX 10.8.1+ emulators from their {@link TableDetails}, see {@link #write(File, File, TableDetails, String)}.
  */
 public class VpxTableInfoFile {
@@ -44,6 +47,21 @@ public class VpxTableInfoFile {
   private Integer year;
   private String vpsId;
   private String ipdbId;
+  private final List<String> tags = new ArrayList<>();
+  private int rating;
+  private boolean favorite;
+  private int runCount;
+  private int runTime;
+  private Instant lastRun;
+
+  /**
+   * The values of the "User" part to write. Null values are kept.
+   *
+   * @param tags   the tags that replace the existing ones, an empty list removes them
+   * @param rating 0 (not rated) to 10
+   */
+  public record UserData(@Nullable List<String> tags, @Nullable Integer rating, @Nullable Boolean favorite) {
+  }
 
   /**
    * @return the information file next to the given table file, named after the table file first, after its folder
@@ -85,11 +103,20 @@ public class VpxTableInfoFile {
    * Creates or updates the information file of the given table with the values of its table details (which are
    * filled from the VPS data sheet by the auto fill) and its VPS id. Other fields of the "Info" part and the "User"
    * part of an existing file are kept, as are the values that are empty in the table details.
-   *
-   * @return the written file, or null if it is already up to date
    */
   @Nullable
   public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId) throws Exception {
+    return write(tableFile, gamesFolder, tableDetails, vpsId, null);
+  }
+
+  /**
+   * @param userData the values to write into the "User" part, if any. Only for Standalone mode, the other frontends store
+   *                 them in their own database.
+   * @return the written file, or null if it is already up to date
+   */
+  @Nullable
+  public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId,
+                           @Nullable UserData userData) throws Exception {
     File infoFile = resolveTarget(tableFile, gamesFolder);
 
     ObjectNode root = null;
@@ -122,6 +149,9 @@ public class VpxTableInfoFile {
     }
     putIfNotEmpty(info, "VPSId", vpsId);
     putIfNotEmpty(info, "IPDBId", tableDetails.getIPDBNum());
+    if (userData != null) {
+      putUserData(root, userData);
+    }
 
     if (infoFile.isFile() && root.equals(original)) {
       return null;
@@ -149,6 +179,29 @@ public class VpxTableInfoFile {
     Files.writeString(infoFile.toPath(), MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
     LOG.info("Removed the VPS id from table information file \"{}\"", infoFile.getAbsolutePath());
     return true;
+  }
+
+  /**
+   * Default values are only written to replace existing ones.
+   */
+  private static void putUserData(@NonNull ObjectNode root, @NonNull UserData userData) {
+    ObjectNode user = root.get("User") instanceof ObjectNode node ? node : MAPPER.createObjectNode();
+    if (userData.rating() != null && (userData.rating() > 0 || user.has("Rating"))) {
+      user.put("Rating", userData.rating());
+    }
+    if (userData.favorite() != null && (userData.favorite() || user.has("Favorite"))) {
+      user.put("Favorite", userData.favorite());
+    }
+    if (userData.tags() != null) {
+      user.remove("Tags");
+      if (!userData.tags().isEmpty()) {
+        ArrayNode tagsNode = user.putArray("Tags");
+        userData.tags().stream().distinct().forEach(tagsNode::add);
+      }
+    }
+    if (!user.isEmpty()) {
+      root.set("User", user);
+    }
   }
 
   private static void putIfNotEmpty(@NonNull ObjectNode node, @NonNull String field, @Nullable String value) {
@@ -193,7 +246,8 @@ public class VpxTableInfoFile {
 
   /**
    * Copies the values of the "Info" part into the given table details: title, manufacturer, year, authors and IPDB
-   * number. Missing values keep the ones of the table details. The VPS id is not copied, see {@link #getVpsId()}.
+   * number. Missing values keep the ones of the table details. The VPS id and the tags are not copied, see
+   * {@link #getVpsId()} and {@link #getTags()}.
    */
   public void applyTo(@NonNull TableDetails tableDetails) {
     if (!StringUtils.isEmpty(title)) {
@@ -249,7 +303,38 @@ public class VpxTableInfoFile {
     else if (authors.isString() && !StringUtils.isBlank(authors.asString())) {
       result.authors.add(authors.asString().trim());
     }
+
+    for (JsonNode tag : root.path("User").path("Tags")) {
+      if (tag.isString() && !StringUtils.isBlank(tag.asString())) {
+        result.tags.add(tag.asString().trim());
+      }
+    }
+    result.rating = Math.min(getInt(root.path("User"), "Rating"), 10);
+    // VPX writes a boolean, other frontends 1 and 0
+    JsonNode favorite = root.path("User").path("Favorite");
+    result.favorite = favorite.isBoolean() ? favorite.asBoolean() : getInt(root.path("User"), "Favorite") != 0;
+
+    JsonNode vpx = root.path("VPX");
+    result.runCount = getInt(vpx, "RunCount");
+    result.runTime = getInt(vpx, "RunTime");
+    String lastRun = getString(vpx, "LastRun");
+    if (lastRun != null) {
+      try {
+        result.lastRun = Instant.parse(lastRun);
+      }
+      catch (DateTimeParseException e) {
+        LOG.debug("Invalid last run date \"{}\"", lastRun);
+      }
+    }
     return result;
+  }
+
+  /**
+   * @return the value of the field, 0 if there is none or if it is negative
+   */
+  private static int getInt(@NonNull JsonNode node, @NonNull String field) {
+    JsonNode value = node.path(field);
+    return value.isNumber() ? (int) Math.clamp(value.asLong(0), 0, Integer.MAX_VALUE) : 0;
   }
 
   @Nullable
@@ -295,5 +380,43 @@ public class VpxTableInfoFile {
   @Nullable
   public String getIpdbId() {
     return ipdbId;
+  }
+
+  /**
+   * @return the rating of the "User" part, 0 (not rated) to 10
+   */
+  public int getRating() {
+    return rating;
+  }
+
+  public boolean isFavorite() {
+    return favorite;
+  }
+
+  /**
+   * @return the number of games started with VPX 10.9 since the information file exists
+   */
+  public int getRunCount() {
+    return runCount;
+  }
+
+  /**
+   * @return the seconds played with VPX 10.9 since the information file exists, without pauses
+   */
+  public int getRunTime() {
+    return runTime;
+  }
+
+  @Nullable
+  public Instant getLastRun() {
+    return lastRun;
+  }
+
+  /**
+   * @return the tags of the "User" part
+   */
+  @NonNull
+  public List<String> getTags() {
+    return tags;
   }
 }

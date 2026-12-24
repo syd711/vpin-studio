@@ -445,7 +445,7 @@ public class GameMoveCopyService {
       List<String> alternateRoms = copyAlternateRoms(original, script, importedGame, targetEmulator, targetParent, perTableTarget);
       copyCfg(original, importedGame);
       copySamples(original, importedGame, alternateRoms);
-      copyFolderIfPresent(altSoundService.getAltSoundFolder(original), altSoundService.getAltSoundFolder(importedGame), "ALT sound package");
+      copyFolderIfPresent(altSoundService.getAltSoundFolder(original), altSoundService.getAltSoundInstallFolder(importedGame), "ALT sound package");
       altColorService.copyAltColor(original, importedGame);
     }
     copyHighscoreFiles(original, importedGame);

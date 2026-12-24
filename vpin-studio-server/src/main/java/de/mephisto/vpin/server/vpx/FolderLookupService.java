@@ -5,6 +5,8 @@ import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.restclient.util.FileUtils;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegFile;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegIni;
@@ -77,20 +79,81 @@ public class FolderLookupService {
 
   @NonNull
   public File getAltSoundFolder(@NonNull Game game, String subfolder) {
+    return new File(getAltSoundRootFolder(game, subfolder), subfolder);
+  }
+
+  /**
+   * The "altsound" folder that has (or will have) the given ALT sound subfolder of the table.
+   */
+  @NonNull
+  public File getAltSoundRootFolder(@NonNull Game game, String subfolder) {
     GameEmulator emulator = game.getEmulator();
+    File folder = new File(game.getGameFolder(), "altsound");
+    // the ALT sound plugin prefers altsound next to the table, pinmame/altsound is a (deprecated) fallback
+    File pinmameFolder = new File(game.getGameFolder(), PINMAME_FOLDER + "/altsound");
     if (!isPerTableFileStructure(game)) {
+      if (game.getGameFolder() != null && isAltSoundPluginUsed(emulator)) {
+        // the plugin does not need a pinmame folder next to the table
+        for (File tableFolder : List.of(folder, pinmameFolder)) {
+          if (new File(tableFolder, subfolder).isDirectory()) {
+            return tableFolder;
+          }
+        }
+      }
       File pluginFolder = getPluginFolders(emulator).altSoundFolder();
-      File folder = pluginFolder != null ? pluginFolder : new File(emulator.getMameFolder(), "altsound");
-      return new File(folder, subfolder);
+      return pluginFolder != null ? pluginFolder : new File(emulator.getMameFolder(), "altsound");
     }
 
-    File folder = new File(game.getGameFolder(), "altsound/" + subfolder);
-    // the ALT sound plugin prefers altsound next to the table, pinmame/altsound is a (deprecated) fallback
-    File pinmameFolder = new File(game.getGameFolder(), PINMAME_FOLDER + "/altsound/" + subfolder);
-    if (!folder.exists() && pinmameFolder.isDirectory()) {
+    if (!new File(folder, subfolder).exists() && new File(pinmameFolder, subfolder).isDirectory()) {
       return pinmameFolder;
     }
     return folder;
+  }
+
+  /**
+   * The folder a new ALT sound is installed to. The AltSound plugin of VPX 10.9 does not read the VPinMAME folder, so for
+   * the tables that use the plugin it is altsound/&lt;rom&gt; next to the table, unless the plugin has a folder of its own.
+   */
+  @NonNull
+  public File getAltSoundInstallFolder(@NonNull Game game, String subfolder) {
+    File folder = getAltSoundFolder(game, subfolder);
+    GameEmulator emulator = game.getEmulator();
+    if (game.getGameFolder() == null || isPerTableFileStructure(game) || !isAltSoundPluginUsed(emulator)
+        || FileUtils.isStrictlyBelow(game.getGameFolder(), folder) || !isPinMamePluginUsed(game, emulator)) {
+      return folder;
+    }
+    File pluginFolder = getPluginFolders(emulator).altSoundFolder();
+    if (pluginFolder != null && VpxPluginFolders.isAltSoundFolderName(pluginFolder)) {
+      return folder;
+    }
+    return new File(game.getGameFolder(), "altsound/" + subfolder);
+  }
+
+  /**
+   * False if the table uses the legacy VPinMAME: the plugin is disabled in the ini of the table, or the legacy B2S server
+   * shows its backglass.
+   */
+  private boolean isPinMamePluginUsed(@NonNull Game game, @NonNull GameEmulator emulator) {
+    File backglass = game.getDirectB2SFile();
+    return isTablePluginEnabled(game, emulator, "PinMAME")
+        && (backglass == null || !backglass.isFile() || isTablePluginEnabled(game, emulator, "B2S"));
+  }
+
+  private boolean isTablePluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator, @NonNull String pluginId) {
+    Boolean enabled = VpxIni.parseBool(vpxSettingsService.getTableIniValue(game, "Plugin." + pluginId, "Enable"));
+    return enabled != null ? enabled : vpxSettingsService.isPluginEnabled(emulator, pluginId);
+  }
+
+  private boolean isAltSoundPluginUsed(@Nullable GameEmulator emulator) {
+    return isPluginUsed(emulator, "PinMAME") && isPluginUsed(emulator, "AltSound");
+  }
+
+  /**
+   * Whether VPX 10.9 is used and the plugin is enabled for the emulator, the table may still disable it.
+   */
+  private boolean isPluginUsed(@Nullable GameEmulator emulator, @NonNull String pluginId) {
+    return emulator != null && vpxSettingsService != null && EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())
+        && vpxSettingsService.isPluginEnabled(emulator, pluginId);
   }
 
   /**
@@ -98,14 +161,7 @@ public class FolderLookupService {
    */
   @NonNull
   public File getSerumFolder(@NonNull Game game, String subfolder) {
-    if (!isPerTableFileStructure(game)) {
-      File serumPath = getPluginFolders(game.getEmulator()).serumPath();
-      return serumPath != null ? findColorizationFolder(new File(serumPath, subfolder), new File(serumPath, "pinmame/" + subfolder))
-          : getLegacyAltColorFolder(game.getEmulator(), subfolder);
-    }
-    return findColorizationFolder(new File(game.getGameFolder(), "serum/" + subfolder),
-        new File(game.getGameFolder(), "serum/pinmame/" + subfolder),
-        new File(game.getGameFolder(), PINMAME_FOLDER + "/altcolor/" + subfolder));
+    return getColorizationFolder(game, subfolder, "serum", "vni", "Serum", getPluginFolders(game.getEmulator()).serumPath());
   }
 
   /**
@@ -113,14 +169,93 @@ public class FolderLookupService {
    */
   @NonNull
   public File getVniFolder(@NonNull Game game, String subfolder) {
-    if (!isPerTableFileStructure(game)) {
-      File vniPath = getPluginFolders(game.getEmulator()).vniPath();
-      return vniPath != null ? findColorizationFolder(new File(vniPath, subfolder), new File(vniPath, "pinmame/" + subfolder))
-          : getLegacyAltColorFolder(game.getEmulator(), subfolder);
+    return getColorizationFolder(game, subfolder, "vni", "serum", "VNI", getPluginFolders(game.getEmulator()).vniPath());
+  }
+
+  /**
+   * The folder new Serum files are installed to. The plugins of VPX 10.9 do not read the VPinMAME folder, so for the
+   * tables that use them it is the folder next to the table, unless a folder is set for the plugin.
+   */
+  @NonNull
+  public File getSerumInstallFolder(@NonNull Game game, String subfolder) {
+    return getColorizationInstallFolder(game, subfolder, getSerumFolder(game, subfolder), "serum", "Serum",
+        getPluginFolders(game.getEmulator()).serumPath());
+  }
+
+  /**
+   * The folder new VNI, PAL and PAC files are installed to, see {@link #getSerumInstallFolder(Game, String)}.
+   */
+  @NonNull
+  public File getVniInstallFolder(@NonNull Game game, String subfolder) {
+    return getColorizationInstallFolder(game, subfolder, getVniFolder(game, subfolder), "vni", "VNI",
+        getPluginFolders(game.getEmulator()).vniPath());
+  }
+
+  /**
+   * Whether the table is colorized by the Serum and VNI plugins, which only find a colorization in a folder with the name
+   * of the running game, i.e. the alias if there is one.
+   */
+  public boolean isColorizationPluginUsed(@NonNull Game game) {
+    if (game.getEmulator() == null || game.getGameFolder() == null) {
+      return false;
     }
-    return findColorizationFolder(new File(game.getGameFolder(), "vni/" + subfolder),
-        new File(game.getGameFolder(), "vni/pinmame/" + subfolder),
-        new File(game.getGameFolder(), PINMAME_FOLDER + "/altcolor/" + subfolder));
+    return isPerTableFileStructure(game)
+        || (isPluginUsed(game.getEmulator(), "PinMAME") && isPinMamePluginUsed(game, game.getEmulator()));
+  }
+
+  @NonNull
+  private File getColorizationFolder(@NonNull Game game, String subfolder, @NonNull String kind, @NonNull String otherKind,
+                                     @NonNull String pluginId, @Nullable File pluginPath) {
+    GameEmulator emulator = game.getEmulator();
+    File pluginFolder = pluginPath != null
+        ? findColorizationFolder(new File(pluginPath, subfolder), new File(pluginPath, "pinmame/" + subfolder)) : null;
+
+    if (isPerTableFileStructure(game)) {
+      File folder = findTableColorizationFolder(game, subfolder, kind);
+      // the plugins fall back to the folder of the ini
+      return pluginFolder != null && !containsFiles(folder) && containsFiles(pluginFolder) ? pluginFolder : folder;
+    }
+
+    boolean tableFolders = game.getGameFolder() != null && isPluginUsed(emulator, "PinMAME");
+    if (tableFolders && isPluginUsed(emulator, pluginId)) {
+      // the plugins do not need a pinmame folder next to the table
+      File folder = findTableColorizationFolder(game, subfolder, kind);
+      if (containsFiles(folder)) {
+        return folder;
+      }
+    }
+    if (pluginFolder != null) {
+      return pluginFolder;
+    }
+    // the table has its own colorization of the other kind, the shared one is not used then
+    if (tableFolders && containsFiles(findTableColorizationFolder(game, subfolder, otherKind))) {
+      return new File(game.getGameFolder(), kind + "/" + subfolder);
+    }
+    return getLegacyAltColorFolder(emulator, subfolder);
+  }
+
+  @NonNull
+  private File getColorizationInstallFolder(@NonNull Game game, String subfolder, @NonNull File folder, @NonNull String kind,
+                                            @NonNull String pluginId, @Nullable File pluginPath) {
+    if (game.getGameFolder() == null || FileUtils.isStrictlyBelow(game.getGameFolder(), folder)) {
+      return folder;
+    }
+    if (!isPerTableFileStructure(game)) {
+      GameEmulator emulator = game.getEmulator();
+      if (pluginPath != null || !isPluginUsed(emulator, "PinMAME") || !isPluginUsed(emulator, pluginId)
+          || !isPinMamePluginUsed(game, emulator)) {
+        return folder;
+      }
+    }
+    return new File(game.getGameFolder(), kind + "/" + subfolder);
+  }
+
+  @NonNull
+  private static File findTableColorizationFolder(@NonNull Game game, String subfolder, @NonNull String kind) {
+    File tableFolder = game.getGameFolder();
+    return findColorizationFolder(new File(tableFolder, kind + "/" + subfolder),
+        new File(tableFolder, kind + "/pinmame/" + subfolder),
+        new File(tableFolder, PINMAME_FOLDER + "/altcolor/" + subfolder));
   }
 
   /**
@@ -167,7 +302,9 @@ public class FolderLookupService {
     }
 
     GameEmulator emulator = game.getEmulator();
-    if (emulator != null && isPreferLegacyFileStructure(emulator) && getConfiguredMameFolder(emulator) != null) {
+    // the plugins of VPX 10.9 never read the shared folder, it must not mix with (or be deleted together with) the files of the table
+    boolean ownFiles = isPluginUsed(emulator, "PinMAME") && (containsFiles(serum) || containsFiles(vni));
+    if (!ownFiles && emulator != null && isPreferLegacyFileStructure(emulator) && getConfiguredMameFolder(emulator) != null) {
       // distinct: with only one of SerumPath / VniPath set in VPinballX.ini, the other one is the shared folder
       return java.util.stream.Stream.of(serum, vni, getLegacyAltColorFolder(emulator, subfolder)).distinct().toList();
     }

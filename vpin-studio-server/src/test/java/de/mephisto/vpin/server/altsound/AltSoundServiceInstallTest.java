@@ -50,13 +50,13 @@ public class AltSoundServiceInstallTest {
     Game game = mock(Game.class);
     when(game.getRomAlias()).thenReturn("twst_alias");
     File aliasFolder = tempDir.resolve("altsound/twst_alias").toFile();
-    when(folderLookupService.getAltSoundFolder(game, "twst_alias")).thenReturn(aliasFolder);
+    when(folderLookupService.getAltSoundInstallFolder(game, "twst_alias")).thenReturn(aliasFolder);
     VPinMameOptions options = mock(VPinMameOptions.class);
     when(vPinMameService.getOptions("twst_405")).thenReturn(options);
 
     altSoundService.installAltSound(game, "twst_405", createArchive(), null);
 
-    verify(folderLookupService, never()).getAltSoundFolder(game, "twst_405");
+    verify(folderLookupService, never()).getAltSoundInstallFolder(game, "twst_405");
     // the VPinMAME options belong to the ROM, not to the alias
     verify(options).setSoundMode(1);
     verify(vPinMameService).saveOptions(any());
@@ -66,12 +66,12 @@ public class AltSoundServiceInstallTest {
   void installsIntoTheRomFolderWithoutAlias() throws Exception {
     Game game = mock(Game.class);
     File romFolder = tempDir.resolve("altsound/twst_405").toFile();
-    when(folderLookupService.getAltSoundFolder(game, "twst_405")).thenReturn(romFolder);
+    when(folderLookupService.getAltSoundInstallFolder(game, "twst_405")).thenReturn(romFolder);
     when(vPinMameService.getOptions("twst_405")).thenReturn(mock(VPinMameOptions.class));
 
     altSoundService.installAltSound(game, "twst_405", createArchive(), null);
 
-    verify(folderLookupService).getAltSoundFolder(game, "twst_405");
+    verify(folderLookupService).getAltSoundInstallFolder(game, "twst_405");
   }
 
   private File createArchive() throws Exception {
@@ -82,5 +82,43 @@ public class AltSoundServiceInstallTest {
       out.closeEntry();
     }
     return archive;
+  }
+
+  @Test
+  void installsFlacFiles() throws Exception {
+    Game game = mock(Game.class);
+    File romFolder = tempDir.resolve("altsound/twst_405").toFile();
+    when(folderLookupService.getAltSoundInstallFolder(game, "twst_405")).thenReturn(romFolder);
+    when(vPinMameService.getOptions("twst_405")).thenReturn(mock(VPinMameOptions.class));
+    File archive = tempDir.resolve("flac.zip").toFile();
+    try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(archive))) {
+      for (String name : new String[]{"altsound.csv", "music.flac"}) {
+        out.putNextEntry(new ZipEntry(name));
+        out.write("x".getBytes());
+        out.closeEntry();
+      }
+    }
+
+    altSoundService.installAltSound(game, "twst_405", archive, null);
+
+    org.junit.jupiter.api.Assertions.assertTrue(new File(romFolder, "music.flac").isFile());
+  }
+
+  @Test
+  void deletesOnlyBelowTheAltSoundFolder() throws Exception {
+    Game game = mock(Game.class);
+    File root = tempDir.resolve("Table/altsound").toFile();
+    File pack = new File(root, "twst_405");
+    java.nio.file.Files.createDirectories(pack.toPath());
+    when(game.getRom()).thenReturn("twst_405");
+    when(folderLookupService.getAltSoundRootFolder(game, "twst_405")).thenReturn(root);
+
+    when(folderLookupService.getAltSoundFolder(game, "twst_405")).thenReturn(root);
+    org.junit.jupiter.api.Assertions.assertFalse(altSoundService.delete(game));
+    org.junit.jupiter.api.Assertions.assertTrue(pack.isDirectory());
+
+    when(folderLookupService.getAltSoundFolder(game, "twst_405")).thenReturn(pack);
+    org.junit.jupiter.api.Assertions.assertTrue(altSoundService.delete(game));
+    org.junit.jupiter.api.Assertions.assertFalse(pack.exists());
   }
 }

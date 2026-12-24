@@ -41,7 +41,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static de.mephisto.vpin.ui.Studio.*;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -97,7 +96,8 @@ public class TablesSidebarPlaylistsController implements Initializable {
   private TableOverviewController tableOverviewController;
 
   private boolean dialogMode = false;
-  private AtomicBoolean refreshDirty = new AtomicBoolean(false);
+  /** Increased by every refresh, so that the results of an outdated one are ignored */
+  private int refreshId = 0;
 
   // Add a public no-args constructor
   public TablesSidebarPlaylistsController() {
@@ -146,10 +146,7 @@ public class TablesSidebarPlaylistsController implements Initializable {
   }
 
   public void refreshView(List<GameRepresentation> games) {
-    if (refreshDirty.get()) {
-      return;
-    }
-    refreshDirty.set(true);
+    int currentRefresh = ++refreshId;
     dataBox.getChildren().removeAll(dataBox.getChildren());
 
     assetManagerBtn.setDisable(games.size() != 1);
@@ -174,8 +171,12 @@ public class TablesSidebarPlaylistsController implements Initializable {
     if (!games.isEmpty()) {
       Frontend frontend = client.getFrontendService().getFrontendCached();
       JFXFuture.supplyAsync(() -> {
-        return Studio.client.getFrontendService().isFrontendRunning();
+        // no database that could be locked in Standalone mode, any running emulator would be the "frontend"
+        return !Features.IS_STANDALONE && Studio.client.getFrontendService().isFrontendRunning();
       }).thenAcceptLater((running) -> {
+        if (currentRefresh != refreshId) {
+          return;
+        }
         if (running) {
           emptyDataBox.setVisible(false);
           dataRoot.setVisible(false);
@@ -190,15 +191,14 @@ public class TablesSidebarPlaylistsController implements Initializable {
         JFXFuture.supplyAsync(() -> {
           return client.getPlaylistsService().getPlaylists();
         }).thenAcceptLater((playlists) -> {
+          if (currentRefresh != refreshId) {
+            return;
+          }
           for (PlaylistRepresentation playlist : playlists) {
             renderPlaylist(games, playlist, uiSettings);
           }
-          refreshDirty.set(false);
         });
       });
-    }
-    else {
-      refreshDirty.set(false);
     }
   }
 
@@ -368,6 +368,11 @@ public class TablesSidebarPlaylistsController implements Initializable {
         return false;
       }
     }
+    else if (frontendType.equals(FrontendType.Standalone)) {
+      // the favorites are stored in the .info file next to the table file
+      return playlist.getId() >= 0 || playlist.getId() == PlaylistRepresentation.PLAYLIST_FAVORITE_ID
+          && games.stream().allMatch(game -> client.getEmulatorService().isVpxOrFpGame(game));
+    }
     else if (frontendType.equals(FrontendType.PinballY)) {
       if (playlist.getId() == PlaylistRepresentation.PLAYLIST_FAVORITE_ID) {
         return true;
@@ -428,6 +433,12 @@ public class TablesSidebarPlaylistsController implements Initializable {
 
     playlistManagerBtn.setVisible(Features.PLAYLIST_CRUD && Features.PLAYLIST_MANAGER);
     playlistManagerSeparator.setVisible(Features.PLAYLIST_CRUD && Features.PLAYLIST_MANAGER);
+    if (Features.IS_STANDALONE) {
+      // the playlists have no media
+      assetManagerBtn.managedProperty().bind(assetManagerBtn.visibleProperty());
+      assetManagerBtn.setVisible(false);
+      playlistManagerSeparator.setVisible(false);
+    }
 
     dataBox.managedProperty().bindBidirectional(dataBox.visibleProperty());
     emptyDataBox.managedProperty().bindBidirectional(emptyDataBox.visibleProperty());

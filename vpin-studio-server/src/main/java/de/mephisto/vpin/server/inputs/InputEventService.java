@@ -42,6 +42,8 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
+import static de.mephisto.vpin.server.VPinStudioServer.Features;
+
 import java.awt.*;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -217,7 +219,7 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
           return;
         }
 
-        if (frontendIsRunning) {
+        if (isFrontendAvailable()) {
           onToggleOverlayEvent(name);
           return;
         }
@@ -243,16 +245,24 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
     }
 
     //handle key based vr toggle
-    if (name.equals(vrToggleBtn) && (frontendIsRunning || emulatorRunning)) {
+    if (name.equals(vrToggleBtn) && (isFrontendAvailable() || emulatorRunning)) {
       onVrToggle();
       return;
     }
 
     //handle key based player switch, the notification is shown by the ActivePlayerStatusListener
-    if (name.equals(playerSwitchBtn) && (frontendIsRunning || emulatorRunning)) {
+    if (name.equals(playerSwitchBtn) && (isFrontendAvailable() || emulatorRunning)) {
       onPlayerSwitch();
       return;
     }
+  }
+
+  /**
+   * Standalone mode has no frontend that could be started: its keys work as long as the server runs. Not used for the
+   * reset key, which restarts the frontend.
+   */
+  private boolean isFrontendAvailable() {
+    return frontendIsRunning || Features.IS_STANDALONE;
   }
 
   /**
@@ -593,6 +603,10 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
     frontendIsRunning = frontendService.isFrontendRunning();
     if (frontendIsRunning) {
       frontendLaunched();
+    }
+    else if (Features.IS_STANDALONE && launchOverlayOnStartup) {
+      //there is no frontend launch that would show it
+      ServerFX.ifAvailable(fx -> fx.showOverlay(true, 1000));
     }
 
     LOG.info("Added VPin service status listener.");

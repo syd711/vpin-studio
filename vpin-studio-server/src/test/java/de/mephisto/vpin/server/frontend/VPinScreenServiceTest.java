@@ -426,4 +426,19 @@ public class VPinScreenServiceTest {
     assertThat(VPinScreenService.toVpxPlayfieldDisplay("10.8.1", Map.of("playfielddisplay", "1", "playfieldwndx", "3840"), VPX_MONITORS)).isNull();
     assertThat(VPinScreenService.toVpxPlayfieldDisplay(null, Map.of(), VPX_MONITORS)).isNull();
   }
+
+  @Test
+  void vpxDisplays_listTheFloatingWindowsOfVpx109() {
+    Map<String, Map<String, String>> values = Map.of(
+        "player", Map.of("playfielddisplay", "Primary [0, 0]", "playfieldfullscreen", "1"),
+        "backglass", Map.of("backglassoutput", "1", "backglassdisplay", "PnP [3840, 0]", "backglassfullscreen", "1"),
+        "scoreview", Map.of("scoreviewoutput", "1", "scoreviewdisplay", "PnP [-1920, 0]"),
+        "topper", Map.of("topperoutput", "2"));
+
+    assertThat(VPinScreenService.toVpxDisplays("10.9.0", values, VPX_MONITORS, null)).extracting(FrontendPlayerDisplay::getName)
+        .containsExactly(VPinScreen.PlayField.name(), VPinScreen.BackGlass.name(), "ScoreView");
+    assertThat(VPinScreenService.toVpxDisplays("10.9.0", values, VPX_MONITORS, "VPX 10.9").getLast().getName()).isEqualTo("ScoreView (VPX 10.9)");
+    // older versions have no readable windows
+    assertThat(VPinScreenService.toVpxDisplays("10.8.0", Map.of("player", Map.of("fullscreen", "1")), VPX_MONITORS, null)).isEmpty();
+  }
 }

@@ -41,7 +41,7 @@
                <FontIcon iconLiteral="mdi2c-card-text-outline" iconSize="18" styleClass="c-icon-white" />
             </graphic>
             <tooltip>
-               <Tooltip text="%components.doflinx.open_vpmalias_txt_file" />
+               <Tooltip fx:id="aliasTooltip" text="%components.doflinx.open_vpmalias_txt_file" />
             </tooltip>
          </Button>
          <Button fx:id="mameBtn" mnemonicParsing="false" onAction="#onMameSetup" styleClass="sm-button, external-component" text="%components.components.vpin_mame">
@@ -96,6 +96,12 @@
                <padding>
                   <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                </padding>
+            </HBox>
+            <HBox fx:id="pluginHintBox" alignment="CENTER_LEFT" spacing="10.0" styleClass="sm-inset">
+               <children>
+                  <FontIcon iconLiteral="mdi2i-information-outline" iconSize="18" styleClass="c-icon-info" />
+                  <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.tables_sidebar_mame.plugin_hint" wrapText="true" HBox.hgrow="ALWAYS" />
+               </children>
             </HBox>
             <VBox fx:id="invalidDataBox">
                <children>
@@ -204,7 +210,7 @@
                                                 <Tooltip text="%tables.tables_sidebar_mame.edit_nvoffset" />
                                              </tooltip>
                                           </Button>
-                                          <Label>
+                                          <Label fx:id="nvOffsetHelpLabel">
                                              <graphic>
                                                 <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
                                              </graphic>
@@ -216,11 +222,12 @@
                                     </HBox>
                                  </children>
                               </GridPane>
+                              <Label fx:id="nvOffsetHintLabel" maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.tables_sidebar_mame.nvoffset_plugin_hint" wrapText="true" />
                            </children>
                         </VBox>
 
-                        <!-- VPinMAME options -->
-                        <VBox styleClass="sidebar-section">
+                        <!-- VPinMAME options, hidden for tables that use the PinMAME plugin of VPX 10.9 -->
+                        <VBox fx:id="optionsBox" styleClass="sidebar-section">
                            <children>
                               <Label styleClass="sm-caption" text="%tables.tables_sidebar_mame.table_settings" />
                               <VBox spacing="12.0" styleClass="sm-inset">

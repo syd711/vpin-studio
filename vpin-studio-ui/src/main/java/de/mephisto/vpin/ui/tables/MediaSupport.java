@@ -35,6 +35,16 @@ public class MediaSupport {
     return selected.stream().anyMatch(GameEmulatorRepresentation::isVpx109Emulator);
   }
 
+  /**
+   * @return true if there is any emulator with media support
+   */
+  public static boolean isSupportedByAnyEmulator() {
+    if (!Features.MEDIA_ENABLED || !Features.IS_STANDALONE) {
+      return Features.MEDIA_ENABLED;
+    }
+    return client.getEmulatorService().getVpxGameEmulators().stream().anyMatch(GameEmulatorRepresentation::isVpx109Emulator);
+  }
+
   public static boolean isSupported(@NonNull GameRepresentation game) {
     if (!Features.MEDIA_ENABLED || !Features.IS_STANDALONE) {
       return Features.MEDIA_ENABLED;

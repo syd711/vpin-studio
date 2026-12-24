@@ -19,6 +19,7 @@ import de.mephisto.vpin.restclient.highscores.HighscoreFiles;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.MimeTypeUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.restclient.validation.*;
@@ -46,6 +47,7 @@ import de.mephisto.vpin.server.vpx.VpxPluginFolders;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,6 +57,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -126,6 +129,12 @@ public class GameValidationService implements InitializingBean, PreferenceChange
 
     @Autowired
     private VpxSettingsService vpxSettingsService;
+
+    /**
+     * The media that is validated in Standalone mode, only the built-in frontend of VPX 10.9 shows it. The other
+     * screens are ignored there, see StandaloneConnector#getFrontend.
+     */
+    private static final List<Integer> STANDALONE_MEDIA_CODES = List.of(CODE_NO_PLAYFIELD, CODE_NO_BACKGLASS, CODE_NO_WHEEL_IMAGE);
 
     private ValidationSettings validationSettings;
     private IgnoredValidationSettings ignoredValidationSettings;
@@ -358,7 +367,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         }
 
     if (isVPX && isValidationEnabled(game, CODE_NVOFFSET_MISMATCH)) {
-      if (!StringUtils.isEmpty(game.getRom()) && game.isRomRequired()) {
+      // the PinMAME plugin ignores the NVOffset, see getVpx109Issues
+      if (!StringUtils.isEmpty(game.getRom()) && game.isRomRequired() && !isVpx109PinMamePluginUsed(game)) {
         List<GameDetails> otherGameDetailsWithSameRom = new ArrayList<>(gameDetailsRepositoryService.findByRomName(game.getRom())).stream().filter(g -> g.getRomName() != null && g.getPupId() != game.getId() && g.getRomName().equalsIgnoreCase(game.getRom())).toList();
         for (GameDetails otherGameDetails : otherGameDetailsWithSameRom) {
           if (otherGameDetails.getNvOffset() > 0 && game.getNvOffset() > 0 && otherGameDetails.getNvOffset() == game.getNvOffset()) {
@@ -518,7 +528,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             }
 
             for (File file : screenAssets) {
-                String mimeType = MimeTypeUtil.determineMimeType(file);
+                // the still images VPX 10.9 captures are WebP files, which have no mime type here
+                String mimeType = file.getName().toLowerCase().endsWith(".webp") ? "image/webp" : MimeTypeUtil.determineMimeType(file);
                 if (mimeType != null) {
                     if (mimeType.contains("audio") && config.getMedia().equals(ValidatorMedia.audio)) {
                         return true;
@@ -607,15 +618,35 @@ public class GameValidationService implements InitializingBean, PreferenceChange
                         result.add(ValidationStateFactory.create(CODE_ALT_COLOR_FILES_MISSING, "pin2dmd.pal"));
                     }
                 }
+                if (!legacyVPinMame) {
+                    validateColorizationPlugin(game, "VNI", UploaderAnalysis.PAL_SUFFIX, result);
+                }
+                break;
+            }
+            case mame: {
+                // a .vni file only has the scenes, the colors are in the .pal file
+                if (isValidationEnabled(game, CODE_ALT_COLOR_FILES_MISSING)) {
+                    altColor.getFiles().stream()
+                            .filter(f -> UploaderAnalysis.VNI_SUFFIX.equalsIgnoreCase(FilenameUtils.getExtension(f)))
+                            .findFirst()
+                            .ifPresent(f -> result.add(ValidationStateFactory.create(CODE_ALT_COLOR_FILES_MISSING,
+                                    FilenameUtils.getBaseName(f) + "." + UploaderAnalysis.PAL_SUFFIX)));
+                }
                 break;
             }
             case serum: {
                 validateSerumFile(game, altColor, UploaderAnalysis.SERUM_SUFFIX, result);
                 validateSerumCROMc(game, result);
+                if (!legacyVPinMame) {
+                    validateColorizationPlugin(game, "Serum", UploaderAnalysis.SERUM_SUFFIX, result);
+                }
                 break;
             }
             case cROMc: {
                 validateSerumFile(game, altColor, UploaderAnalysis.CROMC_SUFFIX, result);
+                if (!legacyVPinMame) {
+                    validateColorizationPlugin(game, "Serum", UploaderAnalysis.CROMC_SUFFIX, result);
+                }
                 break;
             }
             default: {
@@ -666,7 +697,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             if (!StringUtils.isEmpty(game.getRomAlias())) {
                 names.add(game.getRomAlias() + "." + suffix);
             }
-            if (!StringUtils.isEmpty(game.getRom())) {
+            // the plugins of VPX 10.9 only look for the name of the alias
+            if (!StringUtils.isEmpty(game.getRom()) && (names.isEmpty() || !isVpx109PinMamePluginUsed(game))) {
                 names.add(game.getRom() + "." + suffix);
             }
         }
@@ -686,15 +718,54 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (!isValidationEnabled(game, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED)) {
             return;
         }
-        GameEmulator emulator = game.getEmulator();
-        if (emulator == null || !emulator.isVpxEmulator() || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
-            return;
-        }
-        if (!vpxSettingsService.isPluginEnabled(emulator, "PinMAME") || !vpxSettingsService.isPluginEnabled(emulator, "Serum")) {
+        if (!isVpx109PinMamePluginUsed(game) || !isPluginEnabled(game, game.getEmulator(), "Serum")) {
             return;
         }
         String name = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
         result.add(ValidationStateFactory.create(CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, StringUtils.defaultString(name) + "." + UploaderAnalysis.CROMC_SUFFIX));
+    }
+
+    /**
+     * Whether the Serum or VNI plugin of VPX 10.9 is enabled and finds the colorization: next to the table or in the folder
+     * set for the plugin, in a subfolder with the name of the alias or the ROM (vpinball serum.cpp, vni.cpp GetColorization).
+     */
+    private void validateColorizationPlugin(@NonNull Game game, @NonNull String pluginId, @NonNull String suffix, @NonNull List<ValidationState> result) {
+        if (!isValidationEnabled(game, CODE_ALT_COLOR_VPX109_UNUSED)) {
+            return;
+        }
+        if (!isPluginEnabled(game, game.getEmulator(), pluginId)) {
+            result.add(ValidationStateFactory.create(CODE_ALT_COLOR_VPX109_UNUSED, AltColorIssue.PLUGIN_DISABLED.name(), pluginId));
+            return;
+        }
+
+        File folder = altColorService.getAltColorFolders(game).stream().filter(f -> {
+            String[] names = f.list();
+            return names != null && Arrays.stream(names).anyMatch(n -> suffix.equalsIgnoreCase(FilenameUtils.getExtension(n)));
+        }).findFirst().orElse(null);
+        if (folder == null) {
+            return;
+        }
+
+        boolean serum = "Serum".equals(pluginId);
+        List<File> roots = new ArrayList<>();
+        if (game.getGameFolder() != null) {
+            roots.add(new File(game.getGameFolder(), serum ? "serum" : "vni"));
+            roots.add(new File(game.getGameFolder(), FolderLookupService.PINMAME_FOLDER + "/altcolor"));
+        }
+        VpxPluginFolders pluginFolders = vpxSettingsService.getPluginFolders(game.getEmulator());
+        File pluginFolder = pluginFolders == null ? null : serum ? pluginFolders.serumPath() : pluginFolders.vniPath();
+        if (pluginFolder != null) {
+            roots.add(pluginFolder);
+        }
+        if (roots.stream().noneMatch(root -> FileUtils.isStrictlyBelow(root, folder))) {
+            result.add(ValidationStateFactory.create(CODE_ALT_COLOR_VPX109_UNUSED, AltColorIssue.SHARED_FOLDER.name(), folder.getParentFile().getAbsolutePath()));
+            return;
+        }
+
+        String name = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
+        if (!StringUtils.isEmpty(name) && !name.equalsIgnoreCase(folder.getName())) {
+            result.add(ValidationStateFactory.create(CODE_ALT_COLOR_VPX109_UNUSED, AltColorIssue.FOLDER_NAME.name(), folder.getAbsolutePath(), name));
+        }
     }
 
     /**
@@ -722,6 +793,10 @@ public class GameValidationService implements InitializingBean, PreferenceChange
                 && isPinMamePluginUsed(game, emulator, hasBackglass)) {
             issues.add(Vpx109Issue.PINSOUND.name());
         }
+        //core.vbs shows a script error instead of switching the nvram
+        if (game.getNvOffset() > 0 && isPinMamePluginUsed(game, emulator, hasBackglass)) {
+            issues.add(Vpx109Issue.NVOFFSET.withDetail(String.valueOf(game.getNvOffset())));
+        }
         if (!pupPacksService.isScanActive()) {
             PupPack pupPack = pupPacksService.getPupPack(game);
             List<Integer> loop = pupPack != null && pupPack.getScreensPup() != null ? pupPack.getScreensPup().findCustomPosLoop() : List.of();
@@ -741,7 +816,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     /**
      * False for VPX 10.8 and for VPX 10.9 tables that still use the legacy VPinMAME.
      */
-    private boolean isVpx109PinMamePluginUsed(@NonNull Game game) {
+    public boolean isVpx109PinMamePluginUsed(@NonNull Game game) {
         GameEmulator emulator = game.getEmulator();
         return emulator != null && emulator.isVpxEmulator() && EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())
                 && isPinMamePluginUsed(game, emulator);
@@ -789,6 +864,13 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     public List<ValidationState> validateAltSound(Game game) {
         List<ValidationState> result = new ArrayList<>();
         if (game.isAltSoundAvailable()) {
+            if (isValidationEnabled(game, CODE_ALT_SOUND_VPX109_UNUSED) && isVpx109PinMamePluginUsed(game)) {
+                ValidationState state = validateAltSoundPlugin(game, game.getEmulator());
+                if (state != null) {
+                    result.add(state);
+                }
+            }
+
             // the AltSound plugin of VPX 10.9 plays every pack it finds, it has no sound mode
             if (Features.VPINMAME_OPTIONS && isValidationEnabled(game, CODE_ALT_SOUND_NOT_ENABLED) && !isVpx109PinMamePluginUsed(game)) {
                 if (altSoundService.getAltSoundMode(game) <= 0) {
@@ -804,6 +886,35 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             }
         }
         return result;
+    }
+
+    /**
+     * The AltSound plugin of VPX 10.9 finds the packs next to the table and in the folder set in the VPinballX.ini, but
+     * not the ones in the VPinMAME folder.
+     */
+    @Nullable
+    private ValidationState validateAltSoundPlugin(@NonNull Game game, @NonNull GameEmulator emulator) {
+        File folder = altSoundService.getAltSoundFolder(game);
+        if (folder == null) {
+            return null;
+        }
+        if (!isPluginEnabled(game, emulator, "AltSound")) {
+            return ValidationStateFactory.create(CODE_ALT_SOUND_VPX109_UNUSED, AltSoundIssue.PLUGIN_DISABLED.name(), folder.getAbsolutePath());
+        }
+        File tableFolder = game.getGameFolder();
+        if (tableFolder != null && (FileUtils.isStrictlyBelow(new File(tableFolder, "altsound"), folder)
+                || FileUtils.isStrictlyBelow(new File(tableFolder, FolderLookupService.PINMAME_FOLDER + "/altsound"), folder))) {
+            return null;
+        }
+        VpxPluginFolders pluginFolders = vpxSettingsService.getPluginFolders(emulator);
+        File pluginFolder = pluginFolders != null ? pluginFolders.altSoundFolder() : null;
+        if (pluginFolder == null || !FileUtils.isStrictlyBelow(pluginFolder, folder)) {
+            return ValidationStateFactory.create(CODE_ALT_SOUND_VPX109_UNUSED, AltSoundIssue.SHARED_FOLDER.name(), folder.getParentFile().getAbsolutePath());
+        }
+        if (!VpxPluginFolders.isAltSoundFolderName(pluginFolder)) {
+            return ValidationStateFactory.create(CODE_ALT_SOUND_VPX109_UNUSED, AltSoundIssue.FOLDER_NAME.name(), pluginFolder.getAbsolutePath());
+        }
+        return null;
     }
 
     public List<ValidationState> validatePupPack(Game game) {
@@ -824,8 +935,15 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         return result;
     }
 
+    private static boolean isVpx109(@NonNull Game game) {
+        return game.isVpxGame() && game.getEmulator() != null && EmulatorVersion.isVpx109CommandLine(game.getEmulator().getEmulatorVersion());
+    }
+
     private boolean isValidationEnabled(@NonNull Game game, int code) {
         if (frontend.getIgnoredValidations().contains(code)) {
+            return false;
+        }
+        if (Features.IS_STANDALONE && STANDALONE_MEDIA_CODES.contains(code) && !isVpx109(game)) {
             return false;
         }
         if (ignoredValidationSettings.isIgnored(String.valueOf(code))) {

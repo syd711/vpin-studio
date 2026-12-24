@@ -449,4 +449,30 @@ public class VpxSettingsCheckServiceTest {
     assertThat(service.fix(emulator, Code.PINMAME_PATH_MISSING)).isTrue();
     assertThat(folder(service.check(emulator), FolderKind.PINMAME).getStatus()).isEqualTo(Severity.OK);
   }
+
+  @Test
+  void altSoundFolderName() throws Exception {
+    File sounds = tempDir.resolve("sounds").toFile();
+    sounds.mkdirs();
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.AltSound]\nFolder = " + sounds + "\n");
+    assertThat(folder(service.check(emulator("10.9.0", "")), FolderKind.ALTSOUND).getCode()).isEqualTo(Code.ALTSOUND_FOLDER_NAME);
+
+    File altSound = tempDir.resolve("altsound").toFile();
+    altSound.mkdirs();
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.AltSound]\nFolder = " + altSound + "\n");
+    assertThat(folder(service.check(emulator("10.9.0", "")), FolderKind.ALTSOUND).getCode()).isNull();
+  }
+
+  @Test
+  void tables_altColorOfTheAlias() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "");
+    touch(new File(mame, "altcolor/tz_alias/pin2dmd.pal"));
+    Game tz = game(3, "Twilight Zone", "Twilight Zone", "tz_94h");
+    lenient().when(tz.getRomAlias()).thenReturn("tz_alias");
+    assertThat(service.check(emulator("10.9.0", ""), List.of(tz)).getTables().getFindings())
+        .extracting(VpxSettingsCheck.TableFinding::getCode).containsExactly(Code.SHARED_ALTCOLOR_UNUSED);
+
+    touch(new File(tables, "Twilight Zone/vni/pinmame/tz_alias/pin2dmd.pal"));
+    assertThat(service.check(emulator("10.9.0", ""), List.of(tz)).getTables().getFindings()).isEmpty();
+  }
 }

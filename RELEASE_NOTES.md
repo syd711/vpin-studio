@@ -24,6 +24,26 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **VPS Links**: Tables are linked with the VPS table of their `.info` file, the table version is found by the auto-match.
   Tables without a VPS id are auto-matched once, so that they can be used for competitions. This includes tables that have
   been scanned before, so the first table list after the update may take longer. Existing and reset links are kept.
+- **Pause Menu, Overlay and Notifications**: Available in standalone mode now, also with VPX 10.8 and the other emulators.
+  Notifications are enabled by default. The overlay key works without a running table, and the overlay can be shown on
+  the start of the server. The pause menu is available for tables launched from the Studio.
+- **Media Sources and Screen Validators**: These preferences are available if there is a VPX 10.9 emulator. The media
+  validators check the playfield, backglass and wheel of VPX 10.9 tables, so the "missing assets" filter works for them.
+- **Tags**: Tags of tables are saved in the `.info` file next to the table, where the frontend of VPX 10.9 reads them too.
+  Before, they were lost in standalone mode.
+- **Statistics**: Plays, playtime and the last played date are available in standalone mode, for the tables of all emulators.
+  VPX 10.9 counts them itself for tables with an `.info` file. The Studio counts everything else that is launched from it.
+  Resetting or editing the statistics does not change the `.info` file.
+- **Ratings and Favorites**: Can be set for VPX and Future Pinball tables. They are saved in the `.info` file next to the
+  table, so the frontend of VPX 10.9 shows them too. VPX rates tables from 0 to 10, one star is worth 2 points.
+- **Playlists**: The playlist manager is available in standalone mode. Own playlists can have tables of all emulators and
+  are stored in the database of the server. The "Favorites" and "Most Played" playlists are generated.
+- **Meta Data**: The "Meta Data" tab of the table data manager and the auto-fill are available in standalone mode. Values
+  without a field in the `.info` file, e.g. theme, type or notes, are stored in the database of the server. The display
+  name can be changed for all tables except the ones of Pinball FX, FX3 and Pinball M.
+- **Table Status**: Tables can be disabled and enabled in standalone mode, and the table filter has the status.
+- **Screens**: The "Screens" view is available in standalone mode. It shows the playfield, backglass, ScoreView and topper
+  windows of all VPX 10.9 installations, and the `screenres.txt` for older versions.
 - **Backglass Validators**: The preferences have the "Backglasses" validators page now. The check for the EXE start mode
   of the B2S server is not executed in standalone mode.
 - **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like
@@ -75,6 +95,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Plugins View**: For VPX 10.9 emulators, the "Visual Pinball" tab of the "Updates" view has a new "Plugins" tab. It lists
   all plugins of the `VPinballX.ini` with their settings and shows if they are enabled, disabled or not installed.
   Installed plugins can be enabled and disabled there, as long as VPX is not running.
+- **ROM / PinMAME**: The "VPin MAME" section of the tables sidebar has this name for VPX 10.9 tables. If a table uses the
+  PinMAME plugin, the VPinMAME options and the NVOffset button are hidden, because the plugin ignores them, and the alias
+  button opens the `alias.txt` the plugin reads instead of `VPMAlias.txt`.
 - **Tabs**: The log and "Settings & folders" are shown as tabs too, instead of the previous switch.
 - **PUP Pack Folders**: The "PUP Pack" section of the tables sidebar lists the folders a PUP pack is installed in (next to
   the table, PinUP Player / Popper) and marks the one that is shown and the one that is used when the table runs.
@@ -91,7 +114,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **.res Files**: They are no longer copied to VPX 10.9 emulators with an enabled B2S plugin, because it does not read them.
 - **Long Paths**: Asks before files are copied to paths VPX can not open, for the selected subfolder naming pattern.
 - **VPX 10.9 Compatibility Check**: New table validation for everything the plugins of VPX 10.9 do not support: PAC
-  colorizations, `.B2SPro` backglasses, PinSound, VPinSPA, `.res` files and PUP pack screens positioned in a loop.
+  colorizations, `.B2SPro` backglasses, PinSound, NVOffset, VPinSPA, `.res` files and PUP pack screens positioned in a
+  loop. The PinSound mode can be reset there.
   Tables have to be scanned again to detect VPinSPA.
 
 ### Emulator Validation
@@ -119,6 +143,19 @@ Standalone mode has its own emulator management now and supports several VPX ins
   the sound commands of newer VPX/PinMAME versions, and sounds without a name get a suggested one. The server installs
   the update on the next start; a newer version installed with the update button of the dialog is kept.
 
+- **ALT Sound Check for VPX 10.9**: New table validation for ALT sound packages the AltSound plugin of VPX 10.9 does not
+  play: packages that are only in the `altsound` folder of VPinMAME, a disabled plugin and a plugin folder that is not
+  named `altsound`. The packages are still shown.
+- **ALT Sound Installation**: For VPX 10.9 tables, ALT sound packages are installed into the `altsound` folder next to the
+  table, unless a folder is set for the AltSound plugin. This also applies to generated, copied and restored packages.
+- **ALT Color Check for VPX 10.9**: New table validation for colorizations the Serum and VNI plugins of VPX 10.9 do not
+  load: files that are only in the `altcolor` folder of VPinMAME, a disabled plugin and a folder that is not named after
+  the ROM alias. The files are still shown.
+- **ALT Color Installation**: For VPX 10.9 tables, colorizations are installed into the `serum` or `vni` folder next to the
+  table, unless a folder is set for the plugin. This also applies to copied and restored files.
+- **ALT Sound Options**: Both ALT sound editors have the options "New Sound Commands" and "Use Loop Points" of VPX 10.9.
+- **ALT Sound Packages**: FLAC files are installed too, and packages in the legacy format show their files.
+
 ### Drop-In Menu
 
 - **Sorting**: The files of the drop-in menu can be sorted by name, date and size, ascending or descending. The newest files
@@ -132,6 +169,20 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **VPX 10.9 Validation**: "Colorize DMD not enabled", "External DMD not enabled", "DMD device files missing", the ALT
   sound mode and "Force Stereo" were reported although the plugins of VPX 10.9 don't use them. They are only checked for
   tables that use VPinMAME now.
+- **ALT Sound Editors**: Saving removed the values of newer CSV columns like `STOPS` or `LOOP_START`, commented rows and the
+  comments of the `altsound.ini`, and set decimal volumes to 0. Decimal volumes are rounded now, everything else is kept.
+- **ALT Sound Files Missing**: Rows that only stop other sounds and commented rows were reported as missing files.
+- **ALT Sound Ducking Profiles**: Deleting the last profile of a sample type left a package that was not played anymore.
+  New profiles had the wrong volume sliders, and "Cancel" kept the changes. Profiles with blanks were read as empty.
+- **ALT Sound of VPX 10.9 Tables**: Packages in the `altsound` folder next to the table were only found if there was also a
+  `pinmame` folder.
+- **ALT Color of VPX 10.9 Tables**: Files in the `serum` and `vni` folders next to the table were only found if there was
+  also a `pinmame` folder. The folders set for the plugins were ignored for tables with a `pinmame` folder.
+- **ALT Color with ROM Alias**: Serum files were installed into the folder of the ROM if it existed, where VPX 10.9 does not
+  find them.
+- **ALT Color Backups**: Backups of the shared folder were not restored for tables with their own folders, without an error.
+- **ALT Color Validation**: The `.cROMc` check was also shown for tables that use VPinMAME, and `.vni` files without a `.pal`
+  file were not reported. Upper and lower case of the file endings is ignored now.
 - **Media Recorder**: The table row still showed the old media after a recording. It is refreshed now as soon as the
   recording of the table has finished, also if several tables are recorded.
 - **Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings of another table could be
@@ -142,6 +193,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
 - **Linux/macOS**: Tables launched from the Studio were treated as exited after 90 seconds, so highscores were not scanned
   when the game was actually closed.
+- **Playlists**: The "Playlists" section of the table sidebar stayed locked after it had been opened while the frontend was
+  running.
+- **Playlists**: The reload button of the playlist manager could reload endlessly if no playlist was selected (PinballX).
 - **Text Editor**: The embedded text editor only remembered its position. The size is restored now too, and the window can
   be maximized.
 - **PUP Packs**: PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.

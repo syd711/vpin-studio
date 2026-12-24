@@ -106,6 +106,35 @@ public class VpxTableInfoFileTest {
     assertThat(VpxTableInfoFile.read(table).getTitle()).isEqualTo("Twister");
   }
 
+  @Test
+  void write_keepsTagsForOtherFrontends() throws Exception {
+    File table = createTable("Twister (Sega 1996)", "Twister v1.1.vpx");
+    write(new File(table.getParentFile(), "Twister v1.1.info"), "{\"Info\": {\"Title\": \"Old\"}, \"User\": {\"Tags\": [\"a\"]}}");
+
+    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), null);
+
+    assertThat(VpxTableInfoFile.read(table).getTags()).containsExactly("a");
+  }
+
+  @Test
+  void read_userAndVpxPart() throws Exception {
+    File table = createTable("Twister (Sega 1996)", "Twister v1.1.vpx");
+    File info = new File(table.getParentFile(), "Twister v1.1.info");
+    write(info, "{\"Info\": {}, \"User\": {\"Rating\": 8, \"Favorite\": 1}, \"VPX\": {\"RunCount\": 3, \"RunTime\": 99, \"LastRun\": \"x\"}}");
+
+    VpxTableInfoFile file = VpxTableInfoFile.read(table);
+    assertThat(file.getRating()).isEqualTo(8);
+    assertThat(file.isFavorite()).isTrue();
+    assertThat(file.getRunCount()).isEqualTo(3);
+    assertThat(file.getRunTime()).isEqualTo(99);
+    assertThat(file.getLastRun()).isNull();
+
+    write(info, "{\"Info\": {}, \"User\": {\"Favorite\": true}}");
+    assertThat(VpxTableInfoFile.read(table).isFavorite()).isTrue();
+    write(info, "{\"Info\": {}, \"User\": {\"Favorite\": false}}");
+    assertThat(VpxTableInfoFile.read(table).isFavorite()).isFalse();
+  }
+
   private static TableDetails tableDetails() {
     TableDetails details = new TableDetails();
     details.setGameDisplayName("Twister");

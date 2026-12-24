@@ -37,6 +37,8 @@ public interface GameValidationCode {
   int CODE_ALT_SOUND_NOT_ENABLED = 50;
   int CODE_ALT_SOUND_FILE_MISSING = 51;
   int CODE_FORCE_STEREO = 52;
+  /** the AltSound plugin of VPX 10.9 does not play the installed pack, options: {@link AltSoundIssue}, folder */
+  int CODE_ALT_SOUND_VPX109_UNUSED = 53;
 
   int CODE_PUP_PACK_FILE_MISSING = 60;
   int CODE_MUSIC_FILE_MISSING = 61;
@@ -52,6 +54,8 @@ public interface GameValidationCode {
   /** VPX 10.9: the Serum plugin only loads a .cROMc, not a .cRZ */
   int CODE_ALT_COLOR_SERUM_CROMC_REQUIRED = 83;
   int CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING = 84;
+  /** the plugins of VPX 10.9 do not load the installed colorization, options: {@link AltColorIssue}, folder or plugin */
+  int CODE_ALT_COLOR_VPX109_UNUSED = 85;
 
   int CODE_SCRIPT_CONTROLLER_STOP_MISSING = 90;
   int CODE_SCRIPT_FILES_MISSING = 91;
@@ -87,6 +91,7 @@ public interface GameValidationCode {
           case CODE_NO_LOGO -> "Logo asset missing";
           case CODE_ALT_SOUND_NOT_ENABLED -> "ALT sound not enabled";
           case CODE_ALT_SOUND_FILE_MISSING -> "ALT sound files are missing in the installation";
+          case CODE_ALT_SOUND_VPX109_UNUSED -> "ALT sound is not played by VPX 10.9";
           case CODE_FORCE_STEREO -> "Force Stereo not enabled";
           case CODE_PUP_PACK_FILE_MISSING -> "PUP pack media file missing";
           case CODE_MUSIC_FILE_MISSING -> "Music file missing";
@@ -99,6 +104,7 @@ public interface GameValidationCode {
           case CODE_ALT_COLOR_FILES_MISSING -> "ALT color files are missing in the installation";
           case CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> "Serum colorization needs a .cROMc file for VPX 10.9";
           case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> "DMD device files missing";
+          case CODE_ALT_COLOR_VPX109_UNUSED -> "ALT color is not shown by VPX 10.9";
           case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "Controller.stop call missing";
           case CODE_SCRIPT_FILES_MISSING -> "Included script missing";
           case CODE_VPX109_UNSUPPORTED -> "Not fully supported by VPX 10.9";

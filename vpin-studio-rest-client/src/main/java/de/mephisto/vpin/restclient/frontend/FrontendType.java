@@ -11,21 +11,20 @@ public enum FrontendType {
   Standalone {
     @Override
     public void apply(FeaturesInfo features) {
-      features.FIELDS_STANDARD &= false;
+      features.FIELDS_STANDARD &= true; // see StandaloneTableData
       features.FIELDS_EXTENDED &= false;
-      features.PLAYLIST_ENABLED &= false;
+      features.PLAYLIST_ENABLED &= true; // see StandalonePlaylist
       features.PLAYLIST_EXTENDED &= false;
-      features.PLAYLIST_CRUD &= false;
-      features.STATUSES &= false;
+      features.PLAYLIST_CRUD &= true;
+      features.STATUSES &= true;
       features.STATUS_EXTENDED &= false;
       features.MEDIA_ENABLED &= true; // the medias folder of each table, see StandaloneMediaAccessStrategy
       features.MEDIA_CACHE &= false;
       features.PUPPACKS_ENABLED &= true; // see PupPacksService#getPupVideosFolder
-      features.STATISTICS_ENABLED &= false;
+      features.STATISTICS_ENABLED &= true; // see StandaloneStatisticsService
       features.BACKUPS_ENABLED &= true;
       features.CONTROLS_ENABLED &= false;
-      features.OVERLAY_ENABLED &= false;
-      features.RATINGS &= false;
+      features.RATINGS &= true; // stored in the .info file of the table
       features.COMPETITIONS_ENABLED &= true;
       features.EMULATORS_ENABLED &= true;
       features.EMULATORS_CRUD &= true;

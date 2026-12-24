@@ -108,6 +108,12 @@ public class AltSoundEditorController implements Initializable {
   private CheckBox stopCheckbox;
 
   @FXML
+  private CheckBox newSoundCommandsCheckbox;
+
+  @FXML
+  private CheckBox useLoopPointsCheckbox;
+
+  @FXML
   private Button saveBtn;
 
   private ChangeListener<String> channelFieldChangeListener;
@@ -116,6 +122,8 @@ public class AltSoundEditorController implements Initializable {
   private ChangeListener<Number> duckVolumeChangeListener;
   private ChangeListener<Number> gainVolumeChangeListener;
   private List<AltSoundEntry> originalEntries;
+  private boolean originalNewSoundCommands;
+  private boolean originalUseLoopPoints;
   private TablesController tablesController;
 
   @FXML
@@ -123,6 +131,8 @@ public class AltSoundEditorController implements Initializable {
     // the ALT sound instance is shared with the sidebar, so unsaved changes are reverted
     if (altSound != null && originalEntries != null) {
       altSound.setEntries(originalEntries);
+      altSound.setNewSoundCommands(originalNewSoundCommands);
+      altSound.setUseLoopPoints(originalUseLoopPoints);
     }
     this.tablesController.getEditorRootStack().getChildren().remove(root);
   }
@@ -131,7 +141,7 @@ public class AltSoundEditorController implements Initializable {
   private void onSaveClick(ActionEvent e) {
     try {
       Studio.client.getAltSoundService().saveAltSound(game.getId(), this.altSound);
-      this.originalEntries = copyEntries(altSound.getEntries());
+      this.storeOriginalValues();
       EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
     } catch (Exception ex) {
       LOG.error("Failed to save ALT sound: " + ex.getMessage(), ex);
@@ -157,7 +167,7 @@ public class AltSoundEditorController implements Initializable {
       AltSoundEntryModel entry = cellData.getValue();
       Label label = new Label(entry.filename.getValue());
 
-      if (!entry.exists.getValue()) {
+      if (!entry.exists.getValue() && !entry.controlRow) {
         label.setStyle(ERROR_STYLE + "-fx-font-weight: bold;");
       }
       return new SimpleObjectProperty(label);
@@ -248,13 +258,19 @@ public class AltSoundEditorController implements Initializable {
     };
     gainVolume.valueProperty().addListener(gainVolumeChangeListener);
 
+    // registered once, the values are set in setAltSound
+    newSoundCommandsCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> altSound.setNewSoundCommands(newValue));
+    useLoopPointsCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> altSound.setUseLoopPoints(newValue));
+
     tableView.setPlaceholder(new Label("               " + Messages.get("tables.editors.altsound.no_matching_entries_found")));
   }
 
   public void setAltSound(GameRepresentation game, AltSound altSound) {
     this.game = game;
     this.altSound = altSound;
-    this.originalEntries = copyEntries(altSound.getEntries());
+    this.storeOriginalValues();
+    newSoundCommandsCheckbox.setSelected(altSound.isNewSoundCommands());
+    useLoopPointsCheckbox.setSelected(altSound.isUseLoopPoints());
 
     List<String> names = new ArrayList<>();
     names.add(null);
@@ -368,6 +384,12 @@ public class AltSoundEditorController implements Initializable {
     gainVolume.valueProperty().addListener(gainVolumeChangeListener);
   }
 
+  private void storeOriginalValues() {
+    this.originalEntries = copyEntries(altSound.getEntries());
+    this.originalNewSoundCommands = altSound.isNewSoundCommands();
+    this.originalUseLoopPoints = altSound.isUseLoopPoints();
+  }
+
   private static List<AltSoundEntry> copyEntries(List<AltSoundEntry> entries) {
     List<AltSoundEntry> copy = new ArrayList<>();
     for (AltSoundEntry entry : entries) {
@@ -387,6 +409,7 @@ public class AltSoundEditorController implements Initializable {
     private final BooleanProperty stop;
     private final BooleanProperty exists;
     private final StringProperty size;
+    private final boolean controlRow;
 
     private AltSoundEntryModel(AltSoundEntry entry) {
       this.id = new SimpleStringProperty(entry.getId());
@@ -396,6 +419,7 @@ public class AltSoundEditorController implements Initializable {
       this.stop = new SimpleBooleanProperty(entry.getStop() == 1);
       this.size= new SimpleStringProperty(FileUtils.readableFileSize(entry.getSize()));
       this.exists = new SimpleBooleanProperty(entry.isExists());
+      this.controlRow = entry.isControlRow();
       this.looped.addListener((observable, oldValue, newValue) -> {
         if (newValue) {
           entry.setLoop(100);

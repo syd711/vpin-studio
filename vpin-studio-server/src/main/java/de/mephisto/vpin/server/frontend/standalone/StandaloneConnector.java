@@ -1,6 +1,10 @@
 package de.mephisto.vpin.server.frontend.standalone;
 
+import com.google.gson.JsonObject;
+import de.mephisto.vpin.restclient.alx.TableAlxEntry;
 import de.mephisto.vpin.restclient.frontend.*;
+import de.mephisto.vpin.restclient.playlists.PlaylistRepresentation;
+import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.validation.BackglassValidationCode;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
@@ -9,6 +13,7 @@ import de.mephisto.vpin.server.frontend.GameEntry;
 import de.mephisto.vpin.server.frontend.popper.pupgames.PUPGameImporter;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.mame.MameService;
+import de.mephisto.vpin.server.playlists.Playlist;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import org.apache.commons.lang3.StringUtils;
@@ -24,11 +29,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * USes a table per structure folder :
@@ -76,6 +90,13 @@ public class StandaloneConnector extends BaseConnector {
 
   @Autowired
   private MameService mameService;
+
+  @Autowired
+  private StandalonePlaylistRepository playlistRepository;
+
+  /** The values offered in the table data dialog, null if they have to be collected again */
+  @Nullable
+  private volatile FieldLookups fieldLookups;
 
   /** The information files of the tables by the path of their table file, see {@link #readInfo(File)} */
   private final Map<String, CachedInfo> infoCache = new ConcurrentHashMap<>();
@@ -144,7 +165,8 @@ public class StandaloneConnector extends BaseConnector {
     //frontend.setInstallationDirectory(getInstallationFolder().getAbsolutePath());
     frontend.setFrontendType(FrontendType.Standalone);
     frontend.setName(VPX_EMUNAME);
-    // media is read from and written to the medias folder of each table, see StandaloneMediaAccessStrategy
+    // media is read from and written to the medias folder of each table, see StandaloneMediaAccessStrategy. Playfield,
+    // backglass and wheel are validated, but only for VPX 10.9 tables, see GameValidationService
     frontend.setSupportedScreens(StandaloneMediaAccessStrategy.getSupportedScreens());
 
     frontend.setIgnoredValidations(Arrays.asList(
@@ -154,18 +176,74 @@ public class StandaloneConnector extends BaseConnector {
         GameValidationCode.CODE_NO_INFO,
         GameValidationCode.CODE_NO_HELP,
         GameValidationCode.CODE_NO_TOPPER,
-        GameValidationCode.CODE_NO_BACKGLASS,
         GameValidationCode.CODE_NO_DMD,
-        GameValidationCode.CODE_NO_PLAYFIELD,
         GameValidationCode.CODE_NO_LOADING,
         GameValidationCode.CODE_NO_OTHER2,
         GameValidationCode.CODE_NO_LOGO,
-        GameValidationCode.CODE_NO_WHEEL_IMAGE,
         // the start mode belongs to the B2S server, the preference is hidden in Standalone mode
         BackglassValidationCode.CODE_NOT_RUN_AS_EXE
     ));
 
+    frontend.setFieldLookups(getFieldLookups());
     return frontend;
+  }
+
+  /**
+   * There are no configured values in Standalone mode, the ones used by the tables are offered.
+   */
+  @NonNull
+  private FieldLookups getFieldLookups() {
+    FieldLookups lookups = fieldLookups;
+    if (lookups == null) {
+      Set<String> types = new TreeSet<>(List.of("EM", "PM", "SS"));
+      Set<String> themes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+      Set<String> categories = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+      Set<String> manufacturers = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+      for (GameEntry entry : getAllEntries()) {
+        TableDetails details = getGameFromDb(entry);
+        addIfNotBlank(types, details.getGameType());
+        addIfNotBlank(themes, details.getGameTheme());
+        addIfNotBlank(categories, details.getCategory());
+        addIfNotBlank(manufacturers, details.getManufacturer());
+      }
+      lookups = new FieldLookups();
+      lookups.getGameType().addAll(types);
+      lookups.getGameTheme().addAll(themes);
+      lookups.getCategory().addAll(categories);
+      lookups.getManufacturer().addAll(manufacturers);
+      fieldLookups = lookups;
+    }
+    return lookups;
+  }
+
+  private static void addIfNotBlank(@NonNull Set<String> values, @Nullable String value) {
+    if (StringUtils.isNotBlank(value)) {
+      values.add(value.trim());
+    }
+  }
+
+  @NonNull
+  private List<GameEntry> getAllEntries() {
+    List<GameEntry> entries = new ArrayList<>();
+    for (GameEmulator emulator : getEmulators()) {
+      entries.addAll(getGameEntries(emulator.getId()));
+    }
+    return entries;
+  }
+
+  @Override
+  public void reloadCache() {
+    super.reloadCache();
+    fieldLookups = null;
+  }
+
+  /**
+   * The entries have the table data, the statistics and the playlist assignments: they are kept if no table of the
+   * emulator has been found at all, e.g. because the drive of the tables folder is not available.
+   */
+  @Override
+  protected boolean isOrphaned(@NonNull GameEntry entry) {
+    return getEmulator(entry.getEmuId()) == null || !getGameEntries(entry.getEmuId()).isEmpty();
   }
 
   //------------------------------------------------------
@@ -261,8 +339,52 @@ public class StandaloneConnector extends BaseConnector {
 
   //------------------------------------------------------------
 
+  @Override
+  protected TableDetails getGameFromDb(@NonNull GameEntry entry) {
+    TableDetails details = super.getGameFromDb(entry);
+    StandaloneTableData data = StandaloneTableData.read(entry);
+    if (data != null) {
+      data.applyTo(details);
+    }
+    return details;
+  }
+
+  @Override
+  protected void updateGameInDb(@NonNull GameEntry entry, TableDetails details) {
+    super.updateGameInDb(entry, details);
+    if (details != null) {
+      saveTableData(entry, details);
+    }
+  }
+
   /**
-   * Standalone mode has no database: the table data comes from the information file next to the table (see
+   * @return null for the default name, so that corrections of the bundled lists and MAME names are still applied, and for
+   * the Zen tables, whose display name is used as their ROM name
+   */
+  @Nullable
+  private String getCustomDisplayName(@NonNull GameEntry entry, @Nullable String name) {
+    GameEmulator emulator = getEmulator(entry.getEmuId());
+    String customName = StringUtils.trimToNull(name);
+    if (customName == null || (emulator != null && emulator.isZenEmulator())
+        || customName.equals(super.getGameFromDb(entry).getGameDisplayName())) {
+      return null;
+    }
+    return customName;
+  }
+
+  private synchronized void saveTableData(@NonNull GameEntry entry, @NonNull TableDetails details) {
+    StandaloneTableData data = StandaloneTableData.of(details, getTableFile(entry.getEmuId(), entry.getFilename()) != null);
+    data.setGameDisplayName(getCustomDisplayName(entry, data.getGameDisplayName()));
+    String json = data.toJson();
+    if (!Objects.equals(json, entry.getTableData())) {
+      entry.setTableData(json);
+      gameEntryRepository.save(entry);
+    }
+    fieldLookups = null;
+  }
+
+  /**
+   * The table data that has a field in the information file comes from the information file next to the table (see
    * {@link VpxTableInfoFile}), which is also the one the frontend of VPX 10.9 reads and edits.
    */
   @Override
@@ -292,6 +414,8 @@ public class StandaloneConnector extends BaseConnector {
     if (info != null) {
       info.applyTo(details);
       details.setWebGameId(info.getVpsId());
+      details.setTags(info.getTags().isEmpty() ? null : TaggingUtil.join(info.getTags()));
+      details.setGameRating(toStars(info.getRating()));
     }
     return details;
   }
@@ -329,15 +453,63 @@ public class StandaloneConnector extends BaseConnector {
       return;
     }
     try {
-      GameEmulator emulator = getEmulator(emuId);
-      VpxTableInfoFile.write(tableFile, emulator != null ? emulator.getGamesFolder() : null, details, details.getWebGameId());
+      VpxTableInfoFile info = VpxTableInfoFile.read(tableFile);
+      Integer rating = toInfoRating(details.getGameRating(), info != null ? info.getRating() : 0);
+      writeInfo(emuId, tableFile, details, new VpxTableInfoFile.UserData(TaggingUtil.getTags(details.getTags()), rating, null));
     }
     catch (Exception e) {
       LOG.error("Failed to write the table information file of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);
     }
+  }
+
+  private void writeInfo(int emuId, @NonNull File tableFile, @NonNull TableDetails details, VpxTableInfoFile.@NonNull UserData userData) throws Exception {
+    try {
+      GameEmulator emulator = getEmulator(emuId);
+      VpxTableInfoFile.write(tableFile, emulator != null ? emulator.getGamesFolder() : null, details, details.getWebGameId(), userData);
+    }
     finally {
       infoCache.remove(tableFile.getAbsolutePath());
     }
+  }
+
+  /**
+   * @param infoRating the rating of the information file, 0 to 10
+   * @return the 0 to 5 stars of the Studio
+   */
+  static int toStars(int infoRating) {
+    return (infoRating + 1) / 2;
+  }
+
+  /**
+   * @return the rating to write into the information file, null to keep the existing one: an odd rating given in VPX must
+   * not be changed when the stars are the same
+   */
+  @Nullable
+  static Integer toInfoRating(@Nullable Integer stars, int infoRating) {
+    if (stars == null || stars == toStars(infoRating)) {
+      return null;
+    }
+    return Math.clamp(stars, 0, 5) * 2;
+  }
+
+  /**
+   * The table details of a new table have no tags yet: the ones of its information file must not be removed.
+   */
+  @Override
+  public int importGame(@NonNull TableDetails tableDetails) {
+    File tableFile = getTableFile(tableDetails.getEmulatorId(), tableDetails.getGameFileName());
+    VpxTableInfoFile info = tableFile != null ? VpxTableInfoFile.read(tableFile) : null;
+    if (info != null && !info.getTags().isEmpty()) {
+      List<String> tags = TaggingUtil.getTags(tableDetails.getTags());
+      tags.addAll(info.getTags());
+      tableDetails.setTags(TaggingUtil.join(tags));
+    }
+    int id = super.importGame(tableDetails);
+    GameEntry entry = getGameEntry(id);
+    if (entry != null) {
+      saveTableData(entry, tableDetails);
+    }
+    return id;
   }
 
   @Nullable
@@ -386,6 +558,8 @@ public class StandaloneConnector extends BaseConnector {
         || StringUtils.isNotBlank(details.getAuthor())
         || StringUtils.isNotBlank(details.getIPDBNum())
         || StringUtils.isNotBlank(details.getWebGameId())
+        || StringUtils.isNotBlank(details.getTags())
+        || (details.getGameRating() != null && details.getGameRating() > 0)
         || (details.getGameYear() != null && details.getGameYear() > 0);
   }
 
@@ -424,6 +598,302 @@ public class StandaloneConnector extends BaseConnector {
     return info;
   }
 
+  //------------------------------------------------ favorites
+
+  /**
+   * The favorites are stored in the information files, where the frontend of VPX 10.9 changes them too.
+   */
+  @Override
+  public Set<Integer> loadFavorites() {
+    Set<Integer> favorites = new HashSet<>();
+    for (GameEmulator emulator : getEmulators()) {
+      for (GameEntry entry : List.copyOf(getGameEntries(emulator.getId()))) {
+        File tableFile = getTableFile(entry.getEmuId(), entry.getFilename());
+        VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
+        if (info != null && info.isFavorite()) {
+          favorites.add(entry.getId());
+        }
+      }
+    }
+    return favorites;
+  }
+
+  @Override
+  protected void saveFavorite(int gameId, boolean favorite) {
+    GameEntry entry = getGameEntry(gameId);
+    File tableFile = getTableFile(gameId);
+    if (entry == null || tableFile == null || (!favorite && VpxTableInfoFile.find(tableFile) == null)) {
+      return;
+    }
+    try {
+      TableDetails details = getGameFromDb(entry.getEmuId(), entry.getFilename());
+      writeInfo(entry.getEmuId(), tableFile, details, new VpxTableInfoFile.UserData(null, null, favorite));
+    }
+    catch (Exception e) {
+      LOG.error("Failed to save the favorite flag of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);
+    }
+  }
+
+  @Override
+  public void addToPlaylist(int playlistId, int gameId, int favMode) {
+    if (playlistId < 0 && getTableFile(gameId) == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only VPX and Future Pinball tables can be favorites in Standalone mode.");
+    }
+    super.addToPlaylist(playlistId, gameId, favMode);
+  }
+
+  /**
+   * Without the "Just Added" playlist: the date a table has been added is not known here.
+   */
+  @Override
+  public List<Playlist> getPlaylists() {
+    reloadFavorites();
+    return super.getPlaylists().stream().filter(p -> p.getId() != PlaylistRepresentation.PLAYLIST_JUSTADDED_ID).toList();
+  }
+
+  @NonNull
+  @Override
+  public Playlist getPlaylist(int id) {
+    reloadFavorites();
+    return super.getPlaylist(id);
+  }
+
+  //------------------------------------------------ playlists
+
+  @Override
+  protected List<Playlist> loadPlayLists() {
+    List<Playlist> result = new ArrayList<>();
+    for (StandalonePlaylist stored : playlistRepository.findAll()) {
+      Playlist playlist = new Playlist();
+      playlist.setId(stored.getId());
+      playlist.setName(stored.getName());
+      playlist.setMediaName(stored.getMediaName());
+      playlist.setEmulatorId(stored.getEmulatorId());
+      if (stored.getMenuColor() != null) {
+        playlist.setMenuColor(stored.getMenuColor());
+      }
+      getGameIds(stored).stream().filter(id -> getGameEntry(id) != null).forEach(id -> playlist.getGames().add(toPlaylistGame(id)));
+      result.add(playlist);
+    }
+    return result;
+  }
+
+  @NonNull
+  private static List<Integer> getGameIds(@NonNull StandalonePlaylist playlist) {
+    return Arrays.stream(StringUtils.split(StringUtils.defaultString(playlist.getGameIds()), ',')).map(Integer::valueOf).toList();
+  }
+
+  /**
+   * The id of a table is derived from its file name: without this, a table that is imported again would have the
+   * playlists and the table data of the deleted one.
+   */
+  @Override
+  public boolean deleteGame(int gameId) {
+    deleteFromPlaylists(gameId);
+    boolean deleted = super.deleteGame(gameId);
+    if (deleted) {
+      gameEntryRepository.deleteById(gameId);
+      fieldLookups = null;
+    }
+    return deleted;
+  }
+
+  @Override
+  protected void savePlaylistGame(int gameId, Playlist playlist) {
+    savePlaylistConf(playlist);
+  }
+
+  @Override
+  protected void savePlaylistConf(Playlist playlist) {
+    StandalonePlaylist stored = new StandalonePlaylist();
+    stored.setId(playlist.getId());
+    stored.setName(playlist.getName());
+    stored.setMediaName(playlist.getMediaName());
+    stored.setEmulatorId(playlist.getEmulatorId());
+    stored.setMenuColor(playlist.getMenuColor());
+    Set<Integer> gameIds = playlist.getGames().stream().map(PlaylistGame::getId).collect(Collectors.toCollection(LinkedHashSet::new));
+    // the tables that are currently not available, e.g. because of a missing drive, are not part of the loaded playlist
+    playlistRepository.findById(playlist.getId()).map(StandaloneConnector::getGameIds).orElse(List.of()).stream()
+        .filter(id -> getGameEntry(id) == null && gameEntryRepository.existsById(id)).forEach(gameIds::add);
+    stored.setGameIds(gameIds.stream().map(String::valueOf).collect(Collectors.joining(",")));
+    playlistRepository.save(stored);
+  }
+
+  @Override
+  protected void deletePlaylistConf(Playlist playlist) {
+    playlistRepository.deleteById(playlist.getId());
+  }
+
+  /**
+   * The other frontends without own colors store them in a file, here they are already loaded.
+   */
+  @Override
+  protected JsonObject getPlaylistConf(Playlist playlist) {
+    return new JsonObject();
+  }
+
+  //------------------------------------------------ statistics
+
+  /**
+   * The counters of VPX 10.9 in the information file.
+   */
+  record InfoCounters(int plays, int seconds) {
+  }
+
+  /**
+   * @return the counters of VPX, 0 if there is no information file, or null if the file can't be read
+   */
+  @Nullable
+  InfoCounters getInfoCounters(int gameId) {
+    File tableFile = getTableFile(gameId);
+    VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
+    if (info != null) {
+      return new InfoCounters(info.getRunCount(), info.getRunTime());
+    }
+    return tableFile != null && VpxTableInfoFile.find(tableFile) != null ? null : new InfoCounters(0, 0);
+  }
+
+  /**
+   * The statistics are the plays counted by the Studio (see {@link StandaloneStatisticsService}) plus the ones counted by
+   * VPX 10.9 since then. VPX only counts for tables that have an information file.
+   */
+  @Override
+  protected List<TableAlxEntry> loadStats() {
+    List<TableAlxEntry> stats = new ArrayList<>();
+    for (GameEmulator emulator : getEmulators()) {
+      for (GameEntry entry : List.copyOf(getGameEntries(emulator.getId()))) {
+        TableAlxEntry stat = getGameStat(entry.getId());
+        if (stat != null) {
+          stats.add(stat);
+        }
+      }
+    }
+    return stats;
+  }
+
+  @Nullable
+  @Override
+  protected TableAlxEntry getGameStat(int gameId) {
+    GameEntry entry = getGameEntry(gameId);
+    if (entry == null) {
+      return null;
+    }
+    File tableFile = getTableFile(gameId);
+    VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
+    int plays = valueOf(entry.getPlays());
+    int seconds = valueOf(entry.getPlayedSeconds());
+    long lastPlayed = entry.getLastPlayed() != null ? entry.getLastPlayed() : 0;
+    if (info != null) {
+      plays += Math.max(0, info.getRunCount() - valueOf(entry.getInfoPlays()));
+      seconds += Math.max(0, info.getRunTime() - valueOf(entry.getInfoSeconds()));
+      lastPlayed = Math.max(lastPlayed, info.getLastRun() != null ? info.getLastRun().toEpochMilli() : 0);
+    }
+    if (plays == 0 && seconds == 0 && lastPlayed == 0) {
+      return null;
+    }
+
+    TableAlxEntry stat = new TableAlxEntry();
+    stat.setGameId(gameId);
+    stat.setUniqueId(gameId);
+    stat.setDisplayName(getGameFromDb(entry).getGameDisplayName());
+    stat.setNumberOfPlays(plays);
+    stat.setTimePlayedSecs(seconds);
+    if (lastPlayed > 0) {
+      stat.setLastPlayed(OffsetDateTime.ofInstant(Instant.ofEpochMilli(lastPlayed), ZoneId.systemDefault()));
+    }
+    return stat;
+  }
+
+  private static int valueOf(@Nullable Integer value) {
+    return value != null ? value : 0;
+  }
+
+  @Override
+  public TableDetails getTableDetails(int id) {
+    TableDetails details = super.getTableDetails(id);
+    TableAlxEntry stat = details != null ? getGameStat(id) : null;
+    if (stat != null) {
+      details.setNumberPlays(stat.getNumberOfPlays());
+      details.setLastPlayed(stat.getLastPlayed());
+    }
+    return details;
+  }
+
+  /**
+   * An information file that has been deleted and created again starts with 0: without this, VPX would have to reach the
+   * old values first until its plays are added again. To be called before a table is launched.
+   */
+  synchronized void resetOutdatedInfoCounters(int gameId) {
+    GameEntry entry = getGameEntry(gameId);
+    InfoCounters counters = getInfoCounters(gameId);
+    if (entry != null && counters != null
+        && (counters.plays() < valueOf(entry.getInfoPlays()) || counters.seconds() < valueOf(entry.getInfoSeconds()))) {
+      entry.setInfoPlays(Math.min(counters.plays(), valueOf(entry.getInfoPlays())));
+      entry.setInfoSeconds(Math.min(counters.seconds(), valueOf(entry.getInfoSeconds())));
+      gameEntryRepository.save(entry);
+    }
+  }
+
+  /**
+   * Adds a game that has not (or not completely) been counted by VPX.
+   */
+  synchronized void addPlay(int gameId, int plays, int seconds, @NonNull Instant started) {
+    GameEntry entry = getGameEntry(gameId);
+    if (entry != null) {
+      entry.setPlays(valueOf(entry.getPlays()) + plays);
+      entry.setPlayedSeconds(valueOf(entry.getPlayedSeconds()) + seconds);
+      entry.setLastPlayed(Math.max(started.toEpochMilli(), entry.getLastPlayed() != null ? entry.getLastPlayed() : 0));
+      gameEntryRepository.save(entry);
+    }
+  }
+
+  @Override
+  public synchronized boolean updateNumberOfPlaysForGame(int gameId, long value) {
+    GameEntry entry = getGameEntry(gameId);
+    if (entry == null) {
+      return false;
+    }
+    InfoCounters counters = getInfoCounters(gameId);
+    entry.setPlays((int) value);
+    entry.setInfoPlays(counters != null ? Integer.valueOf(counters.plays()) : entry.getInfoPlays());
+    gameEntryRepository.save(entry);
+    return super.updateNumberOfPlaysForGame(gameId, value);
+  }
+
+  @Override
+  public synchronized boolean updateSecondsPlayedForGame(int gameId, long seconds) {
+    GameEntry entry = getGameEntry(gameId);
+    if (entry == null) {
+      return false;
+    }
+    InfoCounters counters = getInfoCounters(gameId);
+    entry.setPlayedSeconds((int) seconds);
+    entry.setInfoSeconds(counters != null ? Integer.valueOf(counters.seconds()) : entry.getInfoSeconds());
+    gameEntryRepository.save(entry);
+    return super.updateSecondsPlayedForGame(gameId, seconds);
+  }
+
+  @Override
+  public void copyStats(int sourceGameId, int targetGameId) {
+    TableAlxEntry stat = getGameStat(sourceGameId);
+    if (stat != null) {
+      restoreStats(targetGameId, stat.getNumberOfPlays(), stat.getLastPlayed());
+      updateSecondsPlayedForGame(targetGameId, stat.getTimePlayedSecs());
+    }
+  }
+
+  @Override
+  public synchronized void restoreStats(int gameId, @Nullable Integer numberPlays, @Nullable OffsetDateTime lastPlayed) {
+    GameEntry entry = getGameEntry(gameId);
+    if (entry == null || (numberPlays == null && lastPlayed == null)) {
+      return;
+    }
+    if (lastPlayed != null) {
+      entry.setLastPlayed(lastPlayed.toInstant().toEpochMilli());
+    }
+    updateNumberOfPlaysForGame(gameId, valueOf(numberPlays));
+  }
+
   private record CachedInfo(long folderStamp, @Nullable File infoFile, long infoStamp, @Nullable VpxTableInfoFile info) {
   }
 
@@ -444,6 +914,7 @@ public class StandaloneConnector extends BaseConnector {
       return false;
     }
     removeCachedEmulator(emulatorId);
+    reloadPlaylists();
     LOG.info("Deleted emulator {}", emulatorId);
     return true;
   }
@@ -500,6 +971,7 @@ public class StandaloneConnector extends BaseConnector {
 
     GameEmulator saved = createEmulator(config);
     updateCachedEmulator(saved);
+    reloadPlaylists();
     LOG.info("Saved emulator {}", saved);
     return saved;
   }

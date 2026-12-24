@@ -1,24 +1,21 @@
 package de.mephisto.vpin.server.altsound;
 
 import de.mephisto.vpin.restclient.altsound.*;
-import org.jspecify.annotations.NonNull;
 import org.apache.commons.configuration2.INIConfiguration;
-import org.apache.commons.configuration2.SubnodeConfiguration;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 public class AltSound2Writer {
-  private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+  private static final String SYSTEM = "system";
+  private static final String DUCKING_PROFILE = "ducking_profile";
 
   private final File altSoundFolder;
 
@@ -30,10 +27,9 @@ public class AltSound2Writer {
    * Returns the numeric id of a "ducking_profile[n]" key or -1 if the key is not a ducking profile.
    */
   static int getDuckingProfileId(String key) {
-    String prefix = "ducking_profile";
-    if (key != null && key.startsWith(prefix)) {
+    if (key != null && key.toLowerCase(Locale.ROOT).startsWith(DUCKING_PROFILE)) {
       try {
-        return Integer.parseInt(key.substring(prefix.length()).trim());
+        return Integer.parseInt(key.substring(DUCKING_PROFILE.length()).trim());
       }
       catch (NumberFormatException e) {
         //ignore
@@ -47,109 +43,72 @@ public class AltSound2Writer {
     File gSoundCsv = new File(altSoundFolder, "g-sound.csv");
     File altSoundCsv = new File(altSoundFolder, "altsound.csv");
 
-    if (ini.exists()) {
-      INIConfiguration iniConfiguration = new INIConfiguration();
-      iniConfiguration.setCommentLeadingCharsUsedInInput(";");
-      iniConfiguration.setSeparatorUsedInOutput("=");
-      iniConfiguration.setSeparatorUsedInInput("=");
+    if (ini.exists() && gSoundCsv.exists() && AltSoundFormats.gsound.equalsIgnoreCase(readFormat(ini))) {
+      AltSoundIniFile iniFile = new AltSoundIniFile(ini);
+      iniFile.set(SYSTEM, "record_sound_cmds", AltSoundWriter.toValue(altSound.isRecordSoundCmds()));
+      iniFile.set(SYSTEM, "rom_volume_ctrl", AltSoundWriter.toValue(altSound.isRomVolumeControl()));
+      iniFile.set(SYSTEM, "cmd_skip_count", String.valueOf(altSound.getCommandSkipCount()));
+      AltSoundWriter.writeSystemOptions(iniFile, altSound);
 
-      FileReader fileReader = new FileReader(ini);
-      try {
-        iniConfiguration.read(fileReader);
-      } finally {
-        fileReader.close();
+      for (AltSound2SampleType sampleType : AltSound2SampleType.values()) {
+        saveSampleType(iniFile, sampleType, altSound.getGroup(sampleType), altSound.getProfiles(sampleType));
       }
 
-      SubnodeConfiguration systemNode = iniConfiguration.getSection("system");
-      systemNode.setProperty("record_sound_cmds", altSound.isRecordSoundCmds() ? "1" : "0");
-      systemNode.setProperty("rom_volume_ctrl", altSound.isRomVolumeControl() ? "1" : "0");
-      systemNode.setProperty("cmd_skip_count", altSound.getCommandSkipCount());
-
-      SubnodeConfiguration formatNode = iniConfiguration.getSection("format");
-      if (formatNode != null) {
-        String format = formatNode.getString("format");
-        if (AltSoundFormats.gsound.equals(format) && gSoundCsv.exists()) {
-          saveSampleTypeNode(iniConfiguration, AltSound2SampleType.music, altSound.getMusic());
-          saveSampleTypeNode(iniConfiguration, AltSound2SampleType.callout, altSound.getCallout());
-          saveSampleTypeNode(iniConfiguration, AltSound2SampleType.sfx, altSound.getSfx());
-          saveSampleTypeNode(iniConfiguration, AltSound2SampleType.solo, altSound.getSolo());
-          saveSampleTypeNode(iniConfiguration, AltSound2SampleType.overlay, altSound.getOverlay());
-
-          saveDuckingProfileNode(iniConfiguration, AltSound2SampleType.callout, altSound.getCalloutDuckingProfiles());
-          saveDuckingProfileNode(iniConfiguration, AltSound2SampleType.sfx, altSound.getSfxDuckingProfiles());
-          saveDuckingProfileNode(iniConfiguration, AltSound2SampleType.overlay, altSound.getOverlayDuckingProfiles());
-          //music and solos cannot duck other samples
-//            saveDuckingProfileNode(iniConfiguration, AltSound2SampleType.solo, altSound.getSoloDuckingProfiles());
-//            saveDuckingProfileNode(iniConfiguration, AltSound2SampleType.music, altSound.getMusicDuckingProfiles());
-
-          //write CSV file
-          org.apache.commons.io.FileUtils.writeStringToFile(gSoundCsv, altSound.toGSoundCSV(), StandardCharsets.UTF_8);
-
-          try (FileWriter fileWriter = new FileWriter(ini)) {
-            iniConfiguration.write(fileWriter);
-          }
-        }
-        else if (altSoundCsv.exists()) {
-          new AltSoundWriter(altSoundFolder).write(altSound);
-        }
-      }
+      org.apache.commons.io.FileUtils.writeStringToFile(gSoundCsv, altSound.toGSoundCSV(), StandardCharsets.UTF_8);
+      iniFile.write();
     }
     else if (altSoundCsv.exists()) {
       new AltSoundWriter(altSoundFolder).write(altSound);
     }
+    else {
+      throw new IllegalStateException("No matching ALT sound CSV file found in " + altSoundFolder.getAbsolutePath());
+    }
   }
 
-  private void saveDuckingProfileNode(INIConfiguration iniConfiguration, AltSound2SampleType sampleType, List<AltSound2DuckingProfile> profiles) throws IOException {
-    String sectionName = sampleType.name() + "_ducking_profiles";
-    SubnodeConfiguration sectionNode = iniConfiguration.getSection(sectionName);
-
-    if (profiles.isEmpty()) {
-      sectionNode.clear();
+  @Nullable
+  private static String readFormat(@NonNull File ini) throws Exception {
+    INIConfiguration iniConfiguration = new INIConfiguration();
+    iniConfiguration.setCommentLeadingCharsUsedInInput(";");
+    iniConfiguration.setSeparatorUsedInInput("=");
+    try (FileReader fileReader = new FileReader(ini)) {
+      iniConfiguration.read(fileReader);
     }
-    else {
-      for (AltSound2DuckingProfile profile : profiles) {
-        sectionNode.setProperty("ducking_profile" + profile.getId(), profile.getValues().stream().map(AltSoundDuckingProfileValue::toString).collect(Collectors.joining(", ")));
-      }
+    return StringUtils.trim(iniConfiguration.getSection("format").getString("format"));
+  }
 
-      List<String> keys = new ArrayList<>();
-      sectionNode.getKeys().forEachRemaining(keys::add);
-      for (String key : keys) {
+  private static void saveSampleType(@NonNull AltSoundIniFile iniFile, @NonNull AltSound2SampleType sampleType, @Nullable AltSound2Group group,
+                                     @NonNull List<AltSound2DuckingProfile> profiles) {
+    // music and solos cannot duck other samples
+    boolean canDuck = sampleType != AltSound2SampleType.music && sampleType != AltSound2SampleType.solo;
+    String section = sampleType.name();
+    if (group != null) {
+      if (group.getGroupVol() != null) {
+        iniFile.set(section, "group_vol", String.valueOf(group.getGroupVol()));
+      }
+      saveSampleTypes(iniFile, section, "pauses", group.getPauses());
+      saveSampleTypes(iniFile, section, "stops", group.getStops());
+      if (canDuck) {
+        // the ALT sound processor does not load packs with "ducks", but without a ducking profile
+        saveSampleTypes(iniFile, section, "ducks", profiles.isEmpty() ? List.of() : group.getDucks());
+      }
+    }
+
+    if (canDuck) {
+      String profilesSection = section + "_ducking_profiles";
+      iniFile.removeKeys(profilesSection, key -> {
         int id = getDuckingProfileId(key);
-        if (id > 0 && profiles.stream().noneMatch(p -> p.getId() == id)) {
-          sectionNode.clearProperty(key);
-        }
+        return id > 0 && profiles.stream().noneMatch(p -> p.getId() == id);
+      });
+      for (AltSound2DuckingProfile profile : profiles) {
+        iniFile.set(profilesSection, DUCKING_PROFILE + profile.getId(),
+            profile.getValues().stream().map(AltSoundDuckingProfileValue::toString).collect(Collectors.joining(", ")));
       }
     }
   }
 
-  private void saveSampleTypeNode(INIConfiguration iniConfiguration, AltSound2SampleType sampleType, AltSound2Group group) {
-    if (group == null) {
-      return;
-    }
-    SubnodeConfiguration sampleTypeNode = iniConfiguration.getSection(sampleType.name());
-    sampleTypeNode.setProperty("group_vol", group.getGroupVol());
-    if (!group.getPauses().isEmpty()) {
-      sampleTypeNode.setProperty("pauses", group.getPauses().stream().map(Enum::name).collect(Collectors.joining(", ")));
-    }
-    else {
-      sampleTypeNode.clearProperty("pauses");
-    }
-
-    if (!group.getStops().isEmpty()) {
-      sampleTypeNode.setProperty("stops", group.getStops().stream().map(Enum::name).collect(Collectors.joining(", ")));
-    }
-    else {
-      sampleTypeNode.clearProperty("stops");
-    }
-
-
-    if (!(sampleType.equals(AltSound2SampleType.solo) || sampleType.equals(AltSound2SampleType.music))) {
-      if (!group.getDucks().isEmpty()) {
-        sampleTypeNode.setProperty("ducks", group.getDucks().stream().map(Enum::name).collect(Collectors.joining(", ")));
-      }
-      else {
-        sampleTypeNode.clearProperty("ducks");
-      }
+  private static void saveSampleTypes(@NonNull AltSoundIniFile iniFile, @NonNull String section, @NonNull String key, @NonNull List<AltSound2SampleType> sampleTypes) {
+    if (!sampleTypes.isEmpty() || iniFile.contains(section, key)) {
+      iniFile.set(section, key, sampleTypes.stream().map(Enum::name).collect(Collectors.joining(", ")));
     }
   }
 }

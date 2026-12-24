@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.altsound;
 
+import de.mephisto.vpin.restclient.altsound.AltSound2SampleType;
 import de.mephisto.vpin.restclient.altsound.AltSound;
 import de.mephisto.vpin.restclient.altsound.AltSound2DuckingProfile;
 import de.mephisto.vpin.restclient.altsound.AltSoundEntry;
@@ -112,5 +113,85 @@ public class AltSound2LoaderWriterTest {
     new AltSound2Writer(folder).write(altSound);
 
     assertThat(AltSoundLoaderFactory.load(folder).getEntries().get(0).getGain()).isEqualTo(33);
+  }
+
+  private String readIni() throws Exception {
+    return FileUtils.readFileToString(new File(folder, "altsound.ini"), StandardCharsets.UTF_8);
+  }
+
+  private void writeIni(String content) throws Exception {
+    FileUtils.writeStringToFile(new File(folder, "altsound.ini"), content, StandardCharsets.UTF_8);
+  }
+
+  private static final String INI = """
+      ; my notes
+      [system]
+      cmd_skip_count =
+      new_sound_commands = 1
+
+      [format]
+      format = G-Sound
+
+      [callout]
+      ; the callouts
+      group_vol = 90
+      ducks = sfx, Music
+      unknown_key = 5
+
+      [callout_ducking_profiles]
+      ducking_profile1 = sfx: 65, Music:50
+      """;
+
+  @Test
+  public void testCommentsFormatAndProfilesSurviveSaving() throws Exception {
+    writeIni(INI);
+    AltSound altSound = AltSoundLoaderFactory.load(folder);
+    assertThat(altSound.isNewSoundCommands()).isTrue();
+    assertThat(altSound.getCallout().getDucks()).containsExactly(AltSound2SampleType.sfx, AltSound2SampleType.music);
+    assertThat(altSound.getCalloutDuckingProfiles().getFirst().getValues()).extracting(Object::toString).containsExactly("sfx:65", "music:50");
+
+    altSound.getCallout().setGroupVol(70);
+    altSound.setUseLoopPoints(true);
+    new AltSound2Writer(folder).write(altSound);
+
+    assertThat(readIni()).contains("; my notes", "; the callouts", "group_vol = 70", "unknown_key = 5", "format = G-Sound",
+        "ducking_profile1 = sfx:65, music:50", "use_loop_points = 1", "new_sound_commands = 1");
+    String saved = readIni();
+    new AltSound2Writer(folder).write(AltSoundLoaderFactory.load(folder));
+    assertThat(readIni()).isEqualTo(saved);
+  }
+
+  @Test
+  public void testNoDucksWithoutProfile() throws Exception {
+    writeIni(INI);
+    AltSound altSound = AltSoundLoaderFactory.load(folder);
+    AltSoundEntry entry = altSound.getEntries().getFirst();
+    entry.setChannel("CALLOUT");
+    entry.setDuck(1);
+
+    altSound.removeProfile(altSound.getCalloutDuckingProfiles().getFirst());
+    assertThat(entry.getDuck()).isZero();
+    assertThat(altSound.getCallout().getDucks()).isEmpty();
+
+    // the ALT sound processor refuses the whole pack otherwise, whatever the client sends
+    altSound.getCallout().addDuck(AltSound2SampleType.sfx);
+    new AltSound2Writer(folder).write(altSound);
+    assertThat(readIni()).doesNotContain("ducking_profile1").contains("ducks = \n");
+
+    altSound.ensureDuckingProfile(AltSound2SampleType.callout);
+    new AltSound2Writer(folder).write(altSound);
+    assertThat(readIni()).contains("ducks = sfx\n", "ducking_profile1 = sfx:60");
+  }
+
+  @Test
+  public void testCsvCommentsAndDecimals() throws Exception {
+    File csv = new File(folder, "g-sound.csv");
+    FileUtils.writeStringToFile(csv, "# pack\nID,TYPE,GAIN,DUCKING_PROFILE,FNAME\n# 0x01,SFX,1,0,off.ogg\n0x02,SFX,49.6,0,on.ogg\n", StandardCharsets.UTF_8);
+    AltSound altSound = AltSoundLoaderFactory.load(folder);
+    assertThat(altSound.getEntries()).hasSize(1);
+    assertThat(altSound.getEntries().getFirst().getGain()).isEqualTo(50);
+
+    new AltSound2Writer(folder).write(altSound);
+    assertThat(FileUtils.readLines(csv, StandardCharsets.UTF_8)).startsWith("# pack").contains("# 0x01,SFX,1,0,off.ogg");
   }
 }

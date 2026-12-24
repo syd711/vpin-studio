@@ -19,6 +19,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -150,16 +151,33 @@ public class AltColorService implements InitializingBean {
   }
 
   /**
-   * The folder to write a file of the given type to. The legacy layout has one folder for all types.
+   * The folder to write a file of the given type to. The legacy layout has one folder for all types. It can differ from the
+   * folder of the existing colorization, see {@link FolderLookupService#getSerumInstallFolder(Game, String)}.
    */
-  private File getAltColorFolder(@NonNull Game game, @NonNull String suffix) {
+  private File getInstallFolder(@NonNull Game game, @NonNull String suffix) {
     File folder = getAltColorFolder(game);
     if (folder == null || game.isZenGame()) {
       return folder;
     }
 
-    boolean serum = UploaderAnalysis.SERUM_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.CROMC_SUFFIX.equalsIgnoreCase(suffix);
-    return serum ? folderLookupService.getSerumFolder(game, folder.getName()) : folderLookupService.getVniFolder(game, folder.getName());
+    // the plugins only find the folder with the name of the alias, an existing folder may have the name of the ROM
+    String name = getRomName(game);
+    if (!folderLookupService.isColorizationPluginUsed(game) || !de.mephisto.vpin.restclient.util.FileUtils.isSafeRelativePath(name)) {
+      name = folder.getName();
+    }
+    return isSerum(suffix) ? folderLookupService.getSerumInstallFolder(game, name) : folderLookupService.getVniInstallFolder(game, name);
+  }
+
+  private static String getRomName(@NonNull Game game) {
+    return !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
+  }
+
+  private static boolean hasSuffix(@NonNull File file, @NonNull String suffix) {
+    return suffix.equalsIgnoreCase(FilenameUtils.getExtension(file.getName()));
+  }
+
+  private static boolean isSerum(@NonNull String suffix) {
+    return UploaderAnalysis.SERUM_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.CROMC_SUFFIX.equalsIgnoreCase(suffix);
   }
 
   /**
@@ -180,7 +198,7 @@ public class AltColorService implements InitializingBean {
     }
 
     for (File file : files) {
-      File folder = getAltColorFolder(target, FilenameUtils.getExtension(file.getName()));
+      File folder = getInstallFolder(target, FilenameUtils.getExtension(file.getName()));
       if (folder == null) {
         continue;
       }
@@ -222,10 +240,10 @@ public class AltColorService implements InitializingBean {
       altColor.setFiles(Arrays.stream(altColorFiles).map(File::getName).collect(Collectors.toList()));
 
       AltColorTypes type = AltColorTypes.mame;
-      Optional<File> pacFile = Arrays.stream(altColorFiles).filter(f -> f.getName().endsWith(UploaderAnalysis.PAC_SUFFIX)).findFirst();
-      Optional<File> palFile = Arrays.stream(altColorFiles).filter(f -> f.getName().endsWith(UploaderAnalysis.PAL_SUFFIX)).findFirst();
-      Optional<File> crzFile = Arrays.stream(altColorFiles).filter(f -> f.getName().endsWith(UploaderAnalysis.SERUM_SUFFIX)).findFirst();
-      Optional<File> cROMcFile = Arrays.stream(altColorFiles).filter(f -> f.getName().endsWith(UploaderAnalysis.CROMC_SUFFIX)).findFirst();
+      Optional<File> pacFile = Arrays.stream(altColorFiles).filter(f -> hasSuffix(f, UploaderAnalysis.PAC_SUFFIX)).findFirst();
+      Optional<File> palFile = Arrays.stream(altColorFiles).filter(f -> hasSuffix(f, UploaderAnalysis.PAL_SUFFIX)).findFirst();
+      Optional<File> crzFile = Arrays.stream(altColorFiles).filter(f -> hasSuffix(f, UploaderAnalysis.SERUM_SUFFIX)).findFirst();
+      Optional<File> cROMcFile = Arrays.stream(altColorFiles).filter(f -> hasSuffix(f, UploaderAnalysis.CROMC_SUFFIX)).findFirst();
 
       // Serum wins over the PIN2DMD files, as in the DMD drivers: VPX 10.8.1 keeps both in separate folders
       if (cROMcFile.isPresent()) {
@@ -291,7 +309,7 @@ public class AltColorService implements InitializingBean {
 
   private void installAltColorFromArchive(@NonNull UploaderAnalysis analysis, @NonNull Game game, @NonNull File out, @NonNull AssetType assetType, @NonNull String fileName) {
     List<String> assetFileNames = analysis.getFileNamesForAssetType(assetType);
-    File gameAltColorFolder = getAltColorFolder(game, FilenameUtils.getExtension(fileName));
+    File gameAltColorFolder = getInstallFolder(game, FilenameUtils.getExtension(fileName));
     if (assetFileNames.isEmpty() || gameAltColorFolder == null) {
       return;
     }
@@ -343,8 +361,8 @@ public class AltColorService implements InitializingBean {
 
   private void installAltColorFromFile(@NonNull Game game, String name, File out, String fileName) throws IOException {
     String suffix = FilenameUtils.getExtension(fileName);
-    if (name.endsWith(suffix)) {
-      File folder = getAltColorFolder(game, suffix);
+    if (suffix.equalsIgnoreCase(FilenameUtils.getExtension(name))) {
+      File folder = getInstallFolder(game, suffix);
       backupCounterpartFolder(game, suffix);
       backupFolder(folder, suffix);
       File f = new File(folder, fileName);
@@ -368,14 +386,14 @@ public class AltColorService implements InitializingBean {
       return;
     }
 
-    File serumFolder = folderLookupService.getSerumFolder(game, folder.getName());
-    File vniFolder = folderLookupService.getVniFolder(game, folder.getName());
+    // only the folders new files are written to, a shared colorization is kept for the other tables
+    File serumFolder = getInstallFolder(game, UploaderAnalysis.SERUM_SUFFIX);
+    File vniFolder = getInstallFolder(game, UploaderAnalysis.VNI_SUFFIX);
     if (serumFolder.equals(vniFolder)) {
       return;
     }
 
-    boolean serum = UploaderAnalysis.SERUM_SUFFIX.equalsIgnoreCase(suffix) || UploaderAnalysis.CROMC_SUFFIX.equalsIgnoreCase(suffix);
-    backupFolder(serum ? vniFolder : serumFolder, suffix);
+    backupFolder(isSerum(suffix) ? vniFolder : serumFolder, suffix);
   }
 
   private void backupFolder(File folder, String targetSuffix) {
@@ -420,67 +438,56 @@ public class AltColorService implements InitializingBean {
 
   }
 
+  /**
+   * Restores a backup to the folder new files are installed to, the backup may be in another folder, e.g. the shared one.
+   *
+   * @return false if the backup was not found or could not be restored
+   */
   public boolean restore(Game game, String filename) {
-    String suffix = FilenameUtils.getExtension(filename);
-    File folder = getAltColorFolder(game, suffix);
-    if (folder != null && folder.exists()) {
-      try {
-        backupCounterpartFolder(game, suffix);
-        switch (suffix) {
-          case UploaderAnalysis.PAC_SUFFIX: {
-            backupFolder(folder, UploaderAnalysis.PAC_SUFFIX);
-            break;
-          }
-          case UploaderAnalysis.VNI_SUFFIX: {
-            backupFolder(folder, UploaderAnalysis.VNI_SUFFIX);
-            break;
-          }
-          case UploaderAnalysis.PAL_SUFFIX: {
-            backupFolder(folder, UploaderAnalysis.PAL_SUFFIX);
-            break;
-          }
-          case UploaderAnalysis.SERUM_SUFFIX: {
-            backupFolder(folder, UploaderAnalysis.SERUM_SUFFIX);
-            break;
-          }
-          case UploaderAnalysis.CROMC_SUFFIX: {
-            backupFolder(folder, UploaderAnalysis.CROMC_SUFFIX);
-            break;
-          }
-        }
-
-
-        File backupFile = new File(folder, "backups/" + filename);
-        if (backupFile.exists()) {
-          String name = FilenameUtils.getBaseName(filename);
-          String ext = FilenameUtils.getExtension(filename);
-          name = name.substring(0, name.indexOf("["));
-          String targetName = name + "." + ext;
-          File target = new File(folder, targetName);
-          FileUtils.copyFile(backupFile, target);
-          LOG.info("Restored backup {} to {}", backupFile.getAbsolutePath(), target.getAbsolutePath());
-        }
-      }
-      catch (Exception e) {
-        LOG.error("ALT color backup creation failed: {}", e.getMessage(), e);
-        return false;
-      }
+    File backupFile = findBackup(game, filename);
+    if (backupFile == null || !filename.contains("[")) {
+      LOG.error("Failed to restore ALT color backup \"{}\" of {}, no such backup found.", filename, game);
+      return false;
     }
-    return true;
+
+    try {
+      String suffix = FilenameUtils.getExtension(filename);
+      File folder = getInstallFolder(game, suffix);
+      backupCounterpartFolder(game, suffix);
+      backupFolder(folder, suffix);
+
+      String name = filename.substring(0, filename.indexOf("["));
+      if (isSerum(suffix) && !game.isZenGame() && !StringUtils.isEmpty(getRomName(game)) && folderLookupService.isColorizationPluginUsed(game)) {
+        name = getRomName(game);
+      }
+      File target = new File(folder, name + "." + suffix);
+      FileUtils.copyFile(backupFile, target);
+      LOG.info("Restored backup {} to {}", backupFile.getAbsolutePath(), target.getAbsolutePath());
+      return true;
+    }
+    catch (Exception e) {
+      LOG.error("ALT color backup restore failed: {}", e.getMessage(), e);
+      return false;
+    }
   }
 
   public boolean deleteBackup(Game game, String filename) {
-    File folder = getAltColorFolder(game, FilenameUtils.getExtension(filename));
-    folder = new File(folder, "backups/");
-    if (folder.exists()) {
-      File file = new File(folder, filename);
-      if (file.exists() && file.delete()) {
-        LOG.info("Deleted ALT color file {}", file.getAbsolutePath());
-        gameLifecycleService.notifyGameAssetsChanged(AssetType.ALT_COLOR, folder.getName());
-        return true;
-      }
+    File file = findBackup(game, filename);
+    if (file != null && file.delete()) {
+      LOG.info("Deleted ALT color file {}", file.getAbsolutePath());
+      gameLifecycleService.notifyGameAssetsChanged(AssetType.ALT_COLOR, file.getParentFile().getParentFile().getName());
+      return true;
     }
     return false;
+  }
+
+  @Nullable
+  private File findBackup(@NonNull Game game, @NonNull String filename) {
+    return getAltColorFolders(game).stream()
+        .map(folder -> new File(folder, "backups"))
+        .map(backups -> new File(backups, filename))
+        .filter(file -> file.isFile() && de.mephisto.vpin.restclient.util.FileUtils.isStrictlyBelow(file.getParentFile(), file))
+        .findFirst().orElse(null);
   }
 
   @Override

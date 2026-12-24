@@ -13,8 +13,9 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
-import java.util.Arrays;
-import java.util.List;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 public class AltSound2ProfileDialogController implements Initializable, DialogController {
@@ -74,6 +75,8 @@ public class AltSound2ProfileDialogController implements Initializable, DialogCo
   @FXML
   private Button saveBtn;
 
+  private final Map<AltSound2SampleType, Channel> channels = new EnumMap<>(AltSound2SampleType.class);
+  private boolean editing;
   private AltSound2DuckingProfile editorProfile;
   private AltSound altSound;
 
@@ -94,59 +97,43 @@ public class AltSound2ProfileDialogController implements Initializable, DialogCo
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     editorProfile = new AltSound2DuckingProfile();
-    sfxSlider.setDisable(true);
-    sfxSlider.setDisable(true);
+    channels.put(AltSound2SampleType.music, new Channel(musicCheckbox, musicSlider, musicLabel));
+    channels.put(AltSound2SampleType.callout, new Channel(calloutCheckbox, calloutSlider, calloutLabel));
+    channels.put(AltSound2SampleType.sfx, new Channel(sfxCheckbox, sfxSlider, sfxLabel));
+    channels.put(AltSound2SampleType.solo, new Channel(soloCheckbox, soloSlider, soloLabel));
+    channels.put(AltSound2SampleType.overlay, new Channel(overlayCheckbox, overlaySlider, overlayLabel));
+
+    channels.forEach((sampleType, channel) -> channel.slider().valueProperty().addListener((observableValue, number, t1) -> {
+      AltSoundDuckingProfileValue value = editorProfile != null ? editorProfile.getProfileValue(sampleType) : null;
+      if (value != null) {
+        channel.label().setText(String.valueOf(t1.intValue()));
+        value.setVolume(t1.intValue());
+      }
+    }));
 
     sampleCombo.setItems(FXCollections.observableList(AltSound2SampleType.toProfilesStringValues()));
     sampleCombo.valueProperty().addListener((observableValue, s, t1) -> {
-      AltSound2SampleType sampleType = AltSound2SampleType.valueOf(t1.toLowerCase());
-
-      //apply sample type
-      editorProfile.setType(sampleType);
-
-      //apply profile id
-      int profileId = 1;
-      AltSound2DuckingProfile existingProfile = altSound.getProfile(sampleType, profileId);
-      while (existingProfile != null) {
-        profileId++;
-        existingProfile = altSound.getProfile(sampleType, profileId);
+      if (!editing) {
+        createProfile(AltSound2SampleType.valueOf(t1.toLowerCase()));
       }
+    });
+  }
 
-      this.saveBtn.setDisable(false);
-      this.editorProfile.setId(profileId);
-      this.profileIdLabel.setText(String.valueOf(profileId));
+  /**
+   * A new profile with the next free id for the selected sample type.
+   */
+  private void createProfile(AltSound2SampleType sampleType) {
+    int profileId = 1;
+    while (altSound.getProfile(sampleType, profileId) != null) {
+      profileId++;
+    }
 
-      AltSound2Group group = altSound.getGroup(sampleType);
-      List<AltSound2SampleType> ducks = group.getDucks();
-      for (AltSound2SampleType duck : ducks) {
-        editorProfile.addProfileValue(duck, 0);
-      }
-
-      //disable the channel itself for selection
-      refreshChannelDisable(Arrays.asList(AltSound2SampleType.valueOf(this.sampleCombo.getValue().toLowerCase())));
-    });
-
-
-    musicSlider.valueProperty().addListener((observableValue, number, t1) -> {
-      musicLabel.setText(String.valueOf(t1.intValue()));
-      editorProfile.getProfileValue(AltSound2SampleType.music).setVolume(t1.intValue());
-    });
-    calloutSlider.valueProperty().addListener((observableValue, number, t1) -> {
-      calloutLabel.setText(String.valueOf(t1.intValue()));
-      editorProfile.getProfileValue(AltSound2SampleType.callout).setVolume(t1.intValue());
-    });
-    sfxSlider.valueProperty().addListener((observableValue, number, t1) -> {
-      sfxLabel.setText(String.valueOf(t1.intValue()));
-      editorProfile.getProfileValue(AltSound2SampleType.sfx).setVolume(t1.intValue());
-    });
-    soloSlider.valueProperty().addListener((observableValue, number, t1) -> {
-      soloLabel.setText(String.valueOf(t1.intValue()));
-      editorProfile.getProfileValue(AltSound2SampleType.solo).setVolume(t1.intValue());
-    });
-    overlaySlider.valueProperty().addListener((observableValue, number, t1) -> {
-      overlayLabel.setText(String.valueOf(t1.intValue()));
-      editorProfile.getProfileValue(AltSound2SampleType.overlay).setVolume(t1.intValue());
-    });
+    editorProfile.setType(sampleType);
+    editorProfile.setId(profileId);
+    editorProfile.setValues(new ArrayList<>());
+    profileIdLabel.setText(String.valueOf(profileId));
+    saveBtn.setDisable(false);
+    refreshChannels();
   }
 
   @Override
@@ -156,135 +143,50 @@ public class AltSound2ProfileDialogController implements Initializable, DialogCo
 
   public void setProfile(AltSound altSound, AltSound2DuckingProfile profile) {
     this.altSound = altSound;
+    this.editing = profile != null;
 
     if (profile != null) {
-      //copy all values to the working copy
+      // a working copy, so that nothing is changed on cancel
       this.editorProfile.setType(profile.getType());
       this.editorProfile.setId(profile.getId());
-      this.editorProfile.setValues(profile.getValues());
+      this.editorProfile.setValues(new ArrayList<>());
+      profile.getValues().forEach(value -> this.editorProfile.addProfileValue(value.getSampleType(), value.getVolume()));
       this.sampleCombo.setValue(profile.getType().name().toUpperCase());
       this.profileIdLabel.setText(String.valueOf(profile.getId()));
       this.sampleCombo.setDisable(true);
-
-      AltSound2Group group = altSound.getGroup(AltSound2SampleType.valueOf(this.sampleCombo.getValue().toLowerCase()));
-      List<AltSound2SampleType> ducks = group.getDucks();
-      refreshChannelDisable(ducks);
     }
     else {
       this.profileIdLabel.setText("-");
       this.saveBtn.setDisable(true);
     }
-
-
-    AltSoundDuckingProfileValue profileValue = this.editorProfile.getProfileValue(AltSound2SampleType.music);
-    if (profileValue != null) {
-      musicSlider.setDisable(false);
-      musicSlider.setValue(profileValue.getVolume());
-      musicCheckbox.setSelected(true);
-    }
-
-    profileValue = this.editorProfile.getProfileValue(AltSound2SampleType.callout);
-    if (profileValue != null) {
-      calloutSlider.setDisable(false);
-      calloutSlider.setValue(profileValue.getVolume());
-      calloutCheckbox.setSelected(true);
-    }
-
-    profileValue = this.editorProfile.getProfileValue(AltSound2SampleType.solo);
-    if (profileValue != null) {
-      soloSlider.setDisable(false);
-      soloSlider.setValue(profileValue.getVolume());
-      soloCheckbox.setSelected(true);
-    }
-
-    profileValue = this.editorProfile.getProfileValue(AltSound2SampleType.sfx);
-    if (profileValue != null) {
-      sfxSlider.setDisable(false);
-      sfxSlider.setValue(profileValue.getVolume());
-      sfxCheckbox.setSelected(true);
-    }
-
-    profileValue = this.editorProfile.getProfileValue(AltSound2SampleType.overlay);
-    if (profileValue != null) {
-      overlaySlider.setDisable(false);
-      overlaySlider.setValue(profileValue.getVolume());
-      overlayCheckbox.setSelected(true);
-    }
+    refreshChannels();
   }
 
-  private void refreshChannelDisable(List<AltSound2SampleType> sampleTypes) {
-    sfxCheckbox.setSelected(false);
-    sfxSlider.setDisable(true);
-    sfxLabel.setText("-");
-    sfxLabel.setDisable(true);
-
-    musicCheckbox.setSelected(false);
-    musicSlider.setDisable(true);
-    musicLabel.setText("-");
-    musicLabel.setDisable(true);
-
-    calloutCheckbox.setSelected(false);
-    calloutSlider.setDisable(true);
-    calloutLabel.setText("-");
-    calloutLabel.setDisable(true);
-
-    soloCheckbox.setSelected(false);
-    soloSlider.setDisable(true);
-    soloLabel.setText("-");
-    soloLabel.setDisable(true);
-
-    overlayCheckbox.setSelected(false);
-    overlaySlider.setDisable(true);
-    overlayLabel.setText("-");
-    overlayLabel.setDisable(true);
-
-    for (AltSound2SampleType duck : sampleTypes) {
-      switch (duck) {
-        case sfx: {
-          sfxCheckbox.setSelected(true);
-          sfxLabel.setDisable(false);
-          sfxLabel.setText("0");
-          sfxSlider.setDisable(false);
-          sfxSlider.setValue(0);
-          break;
-        }
-        case music: {
-          musicCheckbox.setSelected(true);
-          musicLabel.setDisable(false);
-          musicLabel.setText("0");
-          musicSlider.setDisable(false);
-          musicSlider.setValue(0);
-          break;
-        }
-        case callout: {
-          calloutCheckbox.setSelected(true);
-          calloutLabel.setDisable(false);
-          calloutLabel.setText("0");
-          calloutSlider.setDisable(false);
-          calloutSlider.setValue(0);
-          break;
-        }
-        case solo: {
-          soloCheckbox.setSelected(true);
-          soloLabel.setDisable(false);
-          soloLabel.setText("0");
-          soloSlider.setDisable(false);
-          soloSlider.setValue(0);
-          break;
-        }
-        case overlay: {
-          overlayCheckbox.setSelected(true);
-          overlayLabel.setDisable(false);
-          overlayLabel.setText("0");
-          overlaySlider.setDisable(false);
-          overlaySlider.setValue(0);
-          break;
-        }
-        default: {
-          throw new UnsupportedOperationException("Invalid sample type");
-        }
-      }
+  /**
+   * Only the volumes of the sample types that are ducked by the type of the profile can be changed.
+   */
+  private void refreshChannels() {
+    AltSound2Group group = editorProfile.getType() != null ? altSound.getGroup(editorProfile.getType()) : null;
+    if (group != null) {
+      group.getDucks().forEach(duck -> editorProfile.addProfileValue(duck, AltSound2DuckingProfile.DEFAULT_VOLUME));
     }
+
+    channels.forEach((sampleType, channel) -> {
+      AltSoundDuckingProfileValue value = editorProfile.getProfileValue(sampleType);
+      channel.checkBox().setSelected(value != null);
+      channel.slider().setDisable(value == null);
+      channel.label().setDisable(value == null);
+      if (value != null) {
+        channel.slider().setValue(value.getVolume());
+        channel.label().setText(String.valueOf(value.getVolume()));
+      }
+      else {
+        channel.label().setText("-");
+      }
+    });
+  }
+
+  private record Channel(CheckBox checkBox, Slider slider, Label label) {
   }
 
   public AltSound2DuckingProfile editingFinished() {

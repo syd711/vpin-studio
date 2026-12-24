@@ -189,6 +189,34 @@
                   </HBox>
                   <HBox alignment="CENTER_LEFT" spacing="8.0">
                      <children>
+                        <CheckBox fx:id="newSoundCommandsCheckbox" mnemonicParsing="false" styleClass="c-text-white" text="%tables.editors.editor_altsound.new_sound_commands" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label minWidth="-Infinity">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound.new_sound_commands_hint" wrapText="true" />
+                           </tooltip>
+                        </Label>
+                     </children>
+                  </HBox>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <CheckBox fx:id="useLoopPointsCheckbox" mnemonicParsing="false" styleClass="c-text-white" text="%tables.editors.editor_altsound.use_loop_points" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label minWidth="-Infinity">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                           </graphic>
+                           <tooltip>
+                              <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound.use_loop_points_hint" wrapText="true" />
+                           </tooltip>
+                        </Label>
+                     </children>
+                  </HBox>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
                         <Label minHeight="-Infinity" styleClass="sm-text" text="%tables.editors.editor_altsound2.command_skip_count" wrapText="true" />
                         <Spinner fx:id="skipCountSpinner" minWidth="80.0" prefWidth="80.0" />
                         <Region HBox.hgrow="ALWAYS" />

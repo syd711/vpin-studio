@@ -14,9 +14,11 @@ import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.MediaSupport;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
+import de.mephisto.vpin.ui.tables.TablesSidebarController;
 import de.mephisto.vpin.ui.tables.TablesSidebarController.Section;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
 import de.mephisto.vpin.ui.util.DismissalUtil;
@@ -28,6 +30,7 @@ import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -537,7 +540,7 @@ public class TableValidationPopover {
         addSection(actions, Section.Mame);
         addSection(actions, Section.AltSound);
       }
-      case CODE_ALT_SOUND_FILE_MISSING -> addSection(actions, Section.AltSound);
+      case CODE_ALT_SOUND_FILE_MISSING, CODE_ALT_SOUND_VPX109_UNUSED -> addSection(actions, Section.AltSound);
       case CODE_FORCE_STEREO -> addSection(actions, Section.Mame);
       case CODE_PUP_PACK_FILE_MISSING -> addSection(actions, Section.PupPack);
       case CODE_MUSIC_FILE_MISSING -> {
@@ -567,7 +570,7 @@ public class TableValidationPopover {
         addSection(actions, Section.Mame);
         addSection(actions, Section.AltColor);
       }
-      case CODE_ALT_COLOR_FILES_MISSING, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> addSection(actions, Section.AltColor);
+      case CODE_ALT_COLOR_FILES_MISSING, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, CODE_ALT_COLOR_VPX109_UNUSED -> addSection(actions, Section.AltColor);
       case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> {
         addSection(actions, Section.AltColor);
         addPreferences(actions, "mame", "preferences.nav.mame");
@@ -593,19 +596,47 @@ public class TableValidationPopover {
         .map(issue -> switch (issue) {
           case PAC -> Section.AltColor;
           case B2SPRO, RES_FILE -> Section.Backglass;
-          case PINSOUND -> Section.Mame;
+          case PINSOUND -> null;
+          case NVOFFSET -> Section.Mame;
           case PUP_CUSTOMPOS_LOOP -> Section.PupPack;
           case VPINSPA -> Section.ScriptDetails;
         })
+        .filter(Objects::nonNull)
         .distinct()
         .forEach(section -> addSection(actions, section));
+
+    List<Vpx109Issue> issues = options.stream().map(Vpx109Issue::fromOption).filter(Objects::nonNull).toList();
+    if (issues.contains(Vpx109Issue.NVOFFSET)) {
+      addScriptEditor(actions);
+    }
+    // the "ROM / PinMAME" section does not show the VPinMAME options of these tables
+    if (issues.contains(Vpx109Issue.PINSOUND)) {
+      actions.add(createButton(Messages.get("validation.action.reset_sound_mode"), "mdi2v-volume-high", this::resetSoundMode));
+    }
+  }
+
+  private void resetSoundMode() {
+    hide();
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage,
+        Messages.get("msg.reset_sound_mode", game.getGameDisplayName()), Messages.get("dialog.reset_sound_mode_hint"));
+    if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+      return;
+    }
+    try {
+      client.getMameService().resetSoundMode(game.getId());
+      EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to reset the sound mode of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_save_mame_settings", e.getMessage()));
+    }
   }
 
   private void addSection(List<Button> actions, Section section) {
     if (!overviewController.isSidebarSectionAvailable(section)) {
       return;
     }
-    String name = Messages.get(switch (section) {
+    String name = section == Section.Mame ? TablesSidebarController.getMameSectionName(game) : Messages.get(switch (section) {
       case TableData -> "pref.restore_backup.table_data";
       case Backglass -> "backglass.directb2s_admin.backglass";
       case DMD -> "backups.backups.dmd";
@@ -724,6 +755,7 @@ public class TableValidationPopover {
       case CODE_BACKGLASS_AND_BACKGLASSES_DISABLED -> "backglass_and_backglasses_disabled";
       case CODE_ALT_SOUND_NOT_ENABLED -> "alt_sound_not_enabled";
       case CODE_ALT_SOUND_FILE_MISSING -> "alt_sound_file_missing";
+      case CODE_ALT_SOUND_VPX109_UNUSED -> "alt_sound_vpx109_unused";
       case CODE_FORCE_STEREO -> "force_stereo";
       case CODE_PUP_PACK_FILE_MISSING -> "pup_pack_file_missing";
       case CODE_MUSIC_FILE_MISSING -> "music_file_missing";
@@ -735,6 +767,7 @@ public class TableValidationPopover {
       case CODE_ALT_COLOR_EXTERNAL_DMD_NOT_ENABLED -> "alt_color_external_dmd_not_enabled";
       case CODE_ALT_COLOR_FILES_MISSING -> "alt_color_files_missing";
       case CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> "alt_color_serum_cromc_required";
+      case CODE_ALT_COLOR_VPX109_UNUSED -> "alt_color_vpx109_unused";
       case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> "alt_color_dmddevice_files_missing";
       case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "script_controller_stop_missing";
       case CODE_SCRIPT_FILES_MISSING -> "script_files_missing";

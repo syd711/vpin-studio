@@ -7,6 +7,7 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
+import de.mephisto.vpin.ui.tables.MediaSupport;
 import de.mephisto.vpin.ui.preferences.ClientSettingsPreferencesController;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
 import de.mephisto.vpin.ui.preferences.PreferencesNavigation;
@@ -36,6 +37,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.ui.Studio.Features;
@@ -124,7 +126,25 @@ public class PreferencesController extends SettingsSceneController implements In
     instance.onOpen();
   }
 
+  /**
+   * The media pages of Standalone mode depend on the emulators, which may have changed since the navigation was built.
+   */
+  private void refreshMediaPages() {
+    if (!Features.IS_STANDALONE) {
+      return;
+    }
+    boolean mediaSupported = MediaSupport.isSupportedByAnyEmulator();
+    for (String screen : List.of("preference-asset-sources.fxml", "preference-validators_screens.fxml")) {
+      navigation.find(screen).setEnabled(mediaSupported);
+      if (!mediaSupported && screen.equals(lastScreen)) {
+        lastScreen = "preference-settings-cabinet.fxml";
+        navigation.select(lastScreen);
+      }
+    }
+  }
+
   private void onOpen() {
+    refreshMediaPages();
     switchNode(preferencesRoot);
     root.setOpacity(0);
     if (lastScreen != null) {
@@ -245,8 +265,8 @@ public class PreferencesController extends SettingsSceneController implements In
     PreferencesNavigation.Section inGame = navigation.section(Messages.get("preferences.nav.section.ingame"));
     inGame.item("preference-inputs.fxml", Messages.get("preferences.nav.controller"), "mdi2g-gamepad-variant-outline");
     inGame.item("preference-overlay.fxml", Messages.get("preferences.nav.overlay"), "mdi2l-layers-outline").setEnabled(Features.OVERLAY_ENABLED);
-    inGame.item("preference-pause-menu.fxml", Messages.get("preferences.nav.pause_menu"), "mdi2p-pause").setEnabled(Features.CONTROLS_ENABLED);
-    inGame.item("preference-notifications.fxml", Messages.get("preferences.nav.notifications"), "mdi2b-bell-outline").setEnabled(!Features.IS_STANDALONE && Features.NOTIFICATIONS_ENABLED);
+    inGame.item("preference-pause-menu.fxml", Messages.get("preferences.nav.pause_menu"), "mdi2p-pause").setEnabled(Features.PAUSE_MENU_ENABLED);
+    inGame.item("preference-notifications.fxml", Messages.get("preferences.nav.notifications"), "mdi2b-bell-outline").setEnabled(Features.NOTIFICATIONS_ENABLED);
 
     // the settings of the installed frontend
     FrontendType frontendType = client.getFrontendService().getFrontendType();
@@ -273,9 +293,12 @@ public class PreferencesController extends SettingsSceneController implements In
       frontend.item(frontendScreen, Messages.get(frontendLabel), "mdi2p-play-box-outline");
       frontend.item("preference-asset-sources.fxml", Messages.get("preferences.nav.media_sources"), "mdi2i-image-outline");
     }
+    else {
+      studio.item("preference-asset-sources.fxml", Messages.get("preferences.nav.media_sources"), "mdi2i-image-outline");
+    }
 
     PreferencesNavigation.Section validators = navigation.section(Messages.get("preferences.nav.section.validators"));
-    validators.item("preference-validators_screens.fxml", Messages.get("preferences.nav.validators_screens"), "mdi2c-checkbox-marked-outline").setEnabled(!Features.IS_STANDALONE);
+    validators.item("preference-validators_screens.fxml", Messages.get("preferences.nav.validators_screens"), "mdi2c-checkbox-marked-outline");
     validators.item("preference-validators_vpx.fxml", Messages.get("preferences.nav.validators_tables"), "mdi2f-format-list-checks");
     validators.item("preference-validators_backglass.fxml", Messages.get("preferences.nav.validators_backglasses"), "mdi2i-image-frame");
 

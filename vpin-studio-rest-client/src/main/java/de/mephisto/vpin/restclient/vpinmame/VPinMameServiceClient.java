@@ -34,6 +34,17 @@ public class VPinMameServiceClient extends VPinStudioClientService {
     return getRestClient().get(API + "mame/options/" + name, VPinMameOptions.class);
   }
 
+  public PinMamePluginInfo getPluginInfo(int gameId) {
+    return getRestClient().get(API + "mame/plugin/" + gameId, PinMamePluginInfo.class);
+  }
+
+  /**
+   * Sets the PinSound mode of the ROM of the table back to the standard sound mode.
+   */
+  public void resetSoundMode(int gameId) {
+    getRestClient().delete(API + "mame/soundmode/" + gameId);
+  }
+
   public File getDmdDeviceIni() {
     return getDmdDeviceIni(0);
   }

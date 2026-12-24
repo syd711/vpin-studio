@@ -117,11 +117,18 @@ public abstract class BaseConnector implements FrontendConnector {
     }
 
     // remaining entries in the List are orphaned, delete them
-    entries.forEach(e -> gameEntryRepository.delete(e));
+    entries.stream().filter(this::isOrphaned).forEach(e -> gameEntryRepository.delete(e));
 
     // force initialisation of cache for statistics
     getAlxData();
 
+    reloadPlaylists();
+
+    // load and cache favorites
+    gameFavs = loadFavorites();
+  }
+
+  protected void reloadPlaylists() {
     // load and cache playlists
     playlists.clear();
     List<Playlist> loadedPlaylists = loadPlayLists();
@@ -138,9 +145,6 @@ public abstract class BaseConnector implements FrontendConnector {
         }
       }
     }
-
-    // load and cache favorites
-    gameFavs = loadFavorites();
   }
 
   /**
@@ -172,7 +176,15 @@ public abstract class BaseConnector implements FrontendConnector {
     List<GameEntry> entries = getStoredEntries(emu.getId());
     cacheEmulator(emu, entries);
     // the remaining ones are orphaned
-    gameEntryRepository.deleteAll(entries);
+    gameEntryRepository.deleteAll(entries.stream().filter(this::isOrphaned).toList());
+  }
+
+  /**
+   * @param entry the entry of a game that has not been found
+   * @return false to keep it, for connectors that store data with their entries
+   */
+  protected boolean isOrphaned(@NonNull GameEntry entry) {
+    return true;
   }
 
   protected void removeCachedEmulator(int emulatorId) {
@@ -239,6 +251,17 @@ public abstract class BaseConnector implements FrontendConnector {
   protected abstract TableDetails getGameFromDb(int emuId, String filename);
 
   /**
+   * For connectors that store data with the entry of the game.
+   */
+  protected TableDetails getGameFromDb(@NonNull GameEntry entry) {
+    return getGameFromDb(entry.getEmuId(), entry.getFilename());
+  }
+
+  protected void updateGameInDb(@NonNull GameEntry entry, TableDetails details) {
+    updateGameInDb(entry.getEmuId(), entry.getFilename(), details);
+  }
+
+  /**
    * Notify the connector a game has been updated and the change should be reflected in DB
    */
   protected abstract void updateGameInDb(int emuId, String filename, TableDetails details);
@@ -273,7 +296,7 @@ public abstract class BaseConnector implements FrontendConnector {
     String filename = e.getFilename();
     GameEmulator emu = emulators.get(e.getEmuId());
 
-    TableDetails details = getGameFromDb(e.getEmuId(), filename);
+    TableDetails details = getGameFromDb(e);
     String gameName = FilenameUtils.getBaseName(filename);
 
     Game game = new Game();
@@ -407,7 +430,7 @@ public abstract class BaseConnector implements FrontendConnector {
   @Override
   public TableDetails getTableDetails(int id) {
     GameEntry e = mapFilenames.get(id);
-    TableDetails details = e != null ? getGameFromDb(e.getEmuId(), e.getFilename()) : null;
+    TableDetails details = e != null ? getGameFromDb(e) : null;
     if (details != null) {
       details.setTourneyId(e.getTourneyId());
     }
@@ -436,7 +459,7 @@ public abstract class BaseConnector implements FrontendConnector {
       e.setTourneyId(tableDetails.getTourneyId());
       gameEntryRepository.save(e);
     }
-    updateGameInDb(e.getEmuId(), e.getFilename(), tableDetails);
+    updateGameInDb(e, tableDetails);
     commitDb(emulators.get(tableDetails.getEmulatorId()));
 
     return getTableDetails(id);
@@ -570,7 +593,7 @@ public abstract class BaseConnector implements FrontendConnector {
     else {
       if (playlist.getId() == -1) {
         // newly created playlist, generate a dummy id and add to memory
-        int newid = Collections.max(playlists.keySet()) + 1;
+        int newid = playlists.isEmpty() ? 1 : Collections.max(playlists.keySet()) + 1;
         playlist.setId(newid);
       }
       // update cache
@@ -597,6 +620,13 @@ public abstract class BaseConnector implements FrontendConnector {
 
   public Set<Integer> loadFavorites() {
     return new HashSet<>();
+  }
+
+  /**
+   * For connectors whose favorites are also changed by other programs.
+   */
+  protected void reloadFavorites() {
+    gameFavs = loadFavorites();
   }
 
   protected void saveFavorite(int gameId, boolean favorite) {
@@ -675,7 +705,8 @@ public abstract class BaseConnector implements FrontendConnector {
   @Override
   public Playlist clearPlaylist(int id) {
     Playlist playlist = getPlaylist(id);
-    List<PlaylistGame> games = playlist.getGames();
+    // a copy, the games are removed from the original list
+    List<PlaylistGame> games = List.copyOf(playlist.getGames());
     for (PlaylistGame game : games) {
       deleteFromPlaylist(id, game.getId());
     }
@@ -712,10 +743,10 @@ public abstract class BaseConnector implements FrontendConnector {
     PlaylistGame pg = new PlaylistGame();
     pg.setId(gameId);
 
+    pg.setFav(gameFavs.contains(gameId));
     TableAlxEntry gamestat = gameStats.get(gameId);
     if (gamestat != null) {
       pg.setPlayed(gamestat.getNumberOfPlays() > 0);
-      pg.setFav(gameFavs.contains(gameId));
       pg.setGlobalFav(false);
     }
     else {

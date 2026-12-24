@@ -105,6 +105,10 @@ public class FrontendStatusService implements InitializingBean {
   }
 
   public void notifyTableStatusChange(final Game game, final boolean started, TableStatusChangedOrigin origin) {
+    notifyTableStatusChange(game, started, origin, true);
+  }
+
+  private void notifyTableStatusChange(final Game game, final boolean started, TableStatusChangedOrigin origin, boolean emulatorStarted) {
     if (!eventsEnabled) {
       LOG.info("Skipping table status change event, because the event handling is disabled");
       return;
@@ -127,6 +131,11 @@ public class FrontendStatusService implements InitializingBean {
       @Override
       public long getEventAgeMs() {
         return System.currentTimeMillis() - eventTime.getTime();
+      }
+
+      @Override
+      public boolean isEmulatorStarted() {
+        return emulatorStarted;
       }
     };
 
@@ -288,7 +297,7 @@ public class FrontendStatusService implements InitializingBean {
       return false;
     }
 
-    return onGameExit(game, TableStatusChangedOrigin.ORIGIN_POPPER);
+    return onGameExit(game, TableStatusChangedOrigin.ORIGIN_POPPER, true);
   }
 
   /**
@@ -319,6 +328,13 @@ public class FrontendStatusService implements InitializingBean {
   }
 
   /**
+   * @return true if a table launched from the Studio is not exited yet and its emulator has been detected
+   */
+  public synchronized boolean isStudioLaunchDetected() {
+    return activeStudioLaunchMonitor != null && activeStudioLaunchMonitor.emulatorDetected;
+  }
+
+  /**
    * The monitor of the current Studio launch, if any. Visible for testing.
    */
   @Nullable
@@ -341,7 +357,7 @@ public class FrontendStatusService implements InitializingBean {
       studioLaunchMonitor.cancel(false);
       studioLaunchMonitor = null;
       activeStudioLaunchMonitor = null;
-      onGameExit(monitor.game, TableStatusChangedOrigin.ORIGIN_STUDIO);
+      onGameExit(monitor.game, TableStatusChangedOrigin.ORIGIN_STUDIO, monitor.emulatorDetected);
     }
   }
 
@@ -351,7 +367,7 @@ public class FrontendStatusService implements InitializingBean {
   private class StudioLaunchMonitor implements Runnable {
     private final Game game;
     private final long startedAt = clock.getAsLong();
-    private boolean emulatorDetected = false;
+    private volatile boolean emulatorDetected = false;
     private int misses = 0;
 
     StudioLaunchMonitor(@NonNull Game game) {
@@ -392,7 +408,7 @@ public class FrontendStatusService implements InitializingBean {
     }
   }
 
-  private boolean onGameExit(@NonNull Game game, @NonNull TableStatusChangedOrigin origin) {
+  private boolean onGameExit(@NonNull Game game, @NonNull TableStatusChangedOrigin origin, boolean emulatorStarted) {
     new Thread(() -> {
       Thread.currentThread().setName("Game Exit Thread [" + game.getGameDisplayName() + "]");
       SLOG.initLog(game.getId());
@@ -402,7 +418,7 @@ public class FrontendStatusService implements InitializingBean {
         return;
       }
 
-      notifyTableStatusChange(game, false, origin);
+      notifyTableStatusChange(game, false, origin, emulatorStarted);
       HighscoreEventLog highscoreEventLog = SLOG.finalizeEventLog();
       if (highscoreEventLog != null) {
         gameService.saveEventLog(highscoreEventLog);

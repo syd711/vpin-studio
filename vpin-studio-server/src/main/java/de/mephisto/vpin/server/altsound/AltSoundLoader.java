@@ -3,30 +3,23 @@ package de.mephisto.vpin.server.altsound;
 import de.mephisto.vpin.restclient.altsound.AltSound;
 import de.mephisto.vpin.restclient.altsound.AltSoundEntry;
 import de.mephisto.vpin.restclient.altsound.AltSoundFormats;
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVRecord;
-import org.apache.commons.csv.QuoteMode;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.io.FileReader;
 import java.lang.invoke.MethodHandles;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
 public class AltSoundLoader {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
-
-  private static final String BOM = "﻿";
 
   private final File csvFile;
 
@@ -45,29 +38,14 @@ public class AltSoundLoader {
 
     long size = csvFile.length();
     Map<String, String> audioFiles = new HashMap<>();
-    try (FileReader in = new FileReader(csvFile)) {
-      CSVFormat format = CSVFormat.RFC4180.builder()
-          .setIgnoreEmptyLines(true)
-          .setQuoteMode(QuoteMode.NON_NUMERIC)
-          .setQuote('"')
-          .setTrim(true)
-          .get();
-
-      Iterable<CSVRecord> records = format.parse(in);
-      Iterator<CSVRecord> iterator = records.iterator();
-      if (iterator.hasNext()) {
-        CSVRecord header = iterator.next();
-        List<String> headers = new ArrayList<>();
-        for (String h : header.toList()) {
-          headers.add(h.replace(BOM, "").replaceAll("\"", "").trim());
-        }
-        altSound.setHeaders(headers);
-      }
+    try {
+      AltSoundCsvFile csv = AltSoundCsvFile.read(csvFile);
+      altSound.setHeaders(new ArrayList<>(csv.getHeaders()));
+      altSound.setHeaderComments(csv.getHeaderComments());
+      altSound.setTrailingComments(csv.getTrailingComments());
 
       Map<String, Integer> columns = getColumns(altSound.getHeaders());
-      while (iterator.hasNext()) {
-        CSVRecord record = iterator.next();
-
+      for (AltSoundCsvFile.Row record : csv.getRows()) {
         AltSoundEntry entry = new AltSoundEntry();
         entry.setId(getValue(record, columns, AltSoundEntry.ID));
         entry.setChannel(getValue(record, columns, AltSoundEntry.CHANNEL));
@@ -83,6 +61,13 @@ public class AltSoundLoader {
         entry.setPreload(getInt(getValue(record, columns, AltSoundEntry.PRELOAD)));
         entry.setStopCmd(getValue(record, columns, AltSoundEntry.STOPCMD));
 
+        entry.setComments(new ArrayList<>(record.comments()));
+        for (Map.Entry<String, Integer> column : columns.entrySet()) {
+          if (!AltSoundEntry.DEFAULT_HEADERS.contains(column.getKey())) {
+            entry.getAdditionalValues().put(column.getKey(), getValue(record, columns, column.getKey()));
+          }
+        }
+
         File audioFile = new File(csvFile.getParentFile(), entry.getFilename());
         if (!StringUtils.isEmpty(entry.getFilename()) && audioFile.isFile()) {
           entry.setExists(true);
@@ -90,7 +75,7 @@ public class AltSoundLoader {
           audioFiles.put(entry.getFilename(), entry.getFilename());
           size += audioFile.length();
         }
-        else {
+        else if (!entry.isControlRow()) {
           altSound.setMissingAudioFiles(true);
         }
 
@@ -100,7 +85,7 @@ public class AltSoundLoader {
       altSound.setFilesize(size);
       altSound.setFiles(audioFiles.size());
     } catch (Exception e) {
-      LOG.error("Failed to read altsound CSV {}: {}", csvFile.getAbsolutePath(), e.getMessage());
+      LOG.error("Failed to read altsound CSV {}: {}", csvFile.getAbsolutePath(), e.getMessage(), e);
     }
     return altSound;
   }
@@ -127,24 +112,12 @@ public class AltSoundLoader {
   }
 
   @NonNull
-  private static String getValue(CSVRecord record, Map<String, Integer> columns, String column) {
+  private static String getValue(AltSoundCsvFile.Row record, Map<String, Integer> columns, String column) {
     Integer index = columns.get(column);
-    if (index == null || !record.isSet(index)) {
-      return "";
-    }
-    return StringUtils.defaultString(record.get(index));
+    return index != null ? record.get(index) : "";
   }
 
-  private int getInt(String value) {
-    try {
-      if (StringUtils.isEmpty(value)) {
-        return 0;
-      }
-
-      return Integer.parseInt(value.trim());
-    } catch (NumberFormatException e) {
-      LOG.error("AltSoundLoader failed to format value '{}' ({})", value, e.getMessage());
-    }
-    return 0;
+  private static int getInt(String value) {
+    return AltSoundCsvFile.parseInt(value);
   }
 }

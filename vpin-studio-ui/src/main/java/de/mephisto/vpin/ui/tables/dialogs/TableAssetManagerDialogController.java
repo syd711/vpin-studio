@@ -1258,8 +1258,10 @@ public class TableAssetManagerDialogController implements Initializable, DialogC
       frontendLabel.setGraphic(dot);
       frontendLabel.setText(Messages.get("tables.table_asset_manager.frontend", client.getFrontendService().getFrontendCached().getName()));
 
-      playlistsRadio.setDisable(!Features.PLAYLIST_ENABLED);
-      if (Features.PLAYLIST_ENABLED) {
+      // the playlists of the Standalone mode have no media
+      boolean playlistMedia = Features.PLAYLIST_ENABLED && !Features.IS_STANDALONE;
+      playlistsRadio.setDisable(!playlistMedia);
+      if (playlistMedia) {
         List<PlaylistRepresentation> playlists = client.getPlaylistsService().getPlaylists();
         playlistCombo.setItems(FXCollections.observableList(playlists));
         if (!playlists.isEmpty()) {

@@ -90,6 +90,16 @@ public class TextEditService {
           alias.setEmulatorId(textEditorFile.getEmulatorId());
           return alias;
         }
+        case PinMameAliasTxt: {
+          File aliasFile = getPluginAliasFile(textEditorFile);
+          if (aliasFile.exists()) {
+            return load(textEditorFile, aliasFile);
+          }
+          textEditorFile.setContent("");
+          textEditorFile.setPath(aliasFile.getAbsolutePath());
+          textEditorFile.setVersion(TextFileContent.version(aliasFile));
+          return textEditorFile;
+        }
         case VBScript: {
           ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
           File gameFile = getGameFile(textEditorFile);
@@ -151,6 +161,13 @@ public class TextEditService {
           alias.setFile(TextEditorFileTypes.VPMAliasTxt);
           alias.setEmulatorId(textEditorFile.getEmulatorId());
           return alias;
+        }
+        case PinMameAliasTxt: {
+          File aliasFile = getPluginAliasFile(textEditorFile);
+          checkVersion(textEditorFile, aliasFile);
+          VPinMameRomAliasService.writePluginAliasFile(aliasFile, textEditorFile.getContent());
+          textEditorFile.setForce(false);
+          return load(textEditorFile, aliasFile);
         }
         case VBScript: {
           ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
@@ -274,6 +291,14 @@ public class TextEditService {
 
   private File getGameFile(TextEditorFile textEditorFile) {
     return getGame(textEditorFile).getGameFile();
+  }
+
+  private File getPluginAliasFile(TextEditorFile textEditorFile) {
+    File aliasFile = VPinMameRomAliasService.getPluginAliasFile(getGame(textEditorFile));
+    if (aliasFile == null) {
+      throw new ResponseStatusException(NOT_FOUND, "The PinMAME plugin has no PinMAME folder.");
+    }
+    return aliasFile;
   }
 
   private GameEmulator getEmulator(TextEditorFile textEditorFile) {

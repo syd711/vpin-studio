@@ -34,6 +34,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -132,6 +133,44 @@ public class GameValidationServiceTest {
     ValidationState state = new ValidationState();
     state.setCode(CODE_NO_ROM);
     assertFalse(service.hasMissingAssets(List.of(state)));
+  }
+
+  // ---- media in Standalone mode ----
+
+  private boolean isMediaMissing(String version, File... media) {
+    boolean standalone = Features.IS_STANDALONE;
+    Features.IS_STANDALONE = true;
+    try {
+      GameEmulator emulator = mock(GameEmulator.class);
+      when(emulator.getEmulatorVersion()).thenReturn(version);
+      Game game = mock(Game.class);
+      when(game.isVpxGame()).thenReturn(true);
+      when(game.getEmulator()).thenReturn(emulator);
+      lenient().when(game.getIgnoredValidations()).thenReturn(new ArrayList<>());
+      lenient().when(frontendService.getMediaFiles(any(), any())).thenReturn(List.of(media));
+      Frontend frontend = new Frontend();
+      frontend.setIgnoredValidations(List.of(CODE_NO_AUDIO, CODE_NO_AUDIO_LAUNCH, CODE_NO_APRON, CODE_NO_INFO, CODE_NO_HELP,
+          CODE_NO_TOPPER, CODE_NO_DMD, CODE_NO_PLAYFIELD, CODE_NO_LOADING, CODE_NO_OTHER2, CODE_NO_LOGO));
+      setField("frontend", frontend);
+      return service.hasMissingScreenAssets(game);
+    }
+    catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+    finally {
+      Features.IS_STANDALONE = standalone;
+    }
+  }
+
+  @Test
+  void standaloneMedia_isOnlyCheckedForVpx109() {
+    assertTrue(isMediaMissing("10.9.0"));
+    assertFalse(isMediaMissing("10.8.0"));
+  }
+
+  @Test
+  void standaloneMedia_acceptsWebpCapturesOfVpx() {
+    assertFalse(isMediaMissing("10.9.0", new File("(Backglass) Twister.webp")));
   }
 
   // ---- validateAltSound ----
@@ -350,6 +389,17 @@ public class GameValidationServiceTest {
   // ---- not supported by VPX 10.9 ----
 
   @Test
+  void vpx109Issues_nvOffset() throws Exception {
+    Game game = serumGameOn("10.9.0.1234");
+    when(game.getNvOffset()).thenReturn(2);
+    assertEquals(List.of("NVOFFSET:2"), service.getVpx109Issues(game));
+
+    // the legacy VPinMAME supports it
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "PinMAME")).thenReturn(false);
+    assertTrue(service.getVpx109Issues(game).isEmpty());
+  }
+
+  @Test
   void vpx109Issues(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
     Game game = serumGameOn("10.9.0.1234");
     java.io.File backglass = java.nio.file.Files.writeString(dir.resolve("Table.B2SPro"), "").toFile();
@@ -417,5 +467,106 @@ public class GameValidationServiceTest {
     List<ValidationState> result = service.validatePupPack(game);
 
     assertTrue(result.isEmpty());
+  }
+
+  // ---- ALT sound packs the AltSound plugin of VPX 10.9 does not play ----
+
+  private List<String> altSoundIssue(String version, File pack, File tableFolder, File pluginFolder, String disabledPlugin) {
+    Game game = serumGameOn(version);
+    GameEmulator emulator = game.getEmulator();
+    when(game.isAltSoundAvailable()).thenReturn(true);
+    lenient().when(game.getGameFolder()).thenReturn(tableFolder);
+    lenient().when(altSoundService.getAltSoundFolder(game)).thenReturn(pack);
+    lenient().when(altSoundService.getAltSoundMode(game)).thenReturn(1);
+    lenient().when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(
+        new de.mephisto.vpin.server.vpx.VpxPluginFolders(null, pluginFolder, null, null, null, null, List.of()));
+    if (disabledPlugin != null) {
+      lenient().when(vpxSettingsService.isPluginEnabled(emulator, disabledPlugin)).thenReturn(false);
+    }
+    return service.validateAltSound(game).stream().filter(s -> s.getCode() == CODE_ALT_SOUND_VPX109_UNUSED)
+        .map(ValidationState::getOption).toList();
+  }
+
+  @Test
+  void altSound_onVpx109(@org.junit.jupiter.api.io.TempDir File dir) {
+    File table = new File(dir, "Tables/Twister");
+    File mame = new File(dir, "VPinMAME/altsound");
+    File shared = new File(mame, "rom");
+
+    assertEquals(List.of("SHARED_FOLDER"), altSoundIssue("10.9.0", shared, table, null, null));
+    assertEquals(List.of(), altSoundIssue("10.8.1", shared, table, null, null));
+    // tables that use the legacy VPinMAME
+    assertEquals(List.of(), altSoundIssue("10.9.0", shared, table, null, "PinMAME"));
+    // the folder is set in the VPinballX.ini
+    assertEquals(List.of(), altSoundIssue("10.9.0", shared, table, mame, null));
+    File sounds = new File(dir, "sounds");
+    assertEquals(List.of("FOLDER_NAME"), altSoundIssue("10.9.0", new File(sounds, "rom"), table, sounds, null));
+    // next to the table
+    assertEquals(List.of(), altSoundIssue("10.9.0", new File(table, "altsound/rom"), table, null, null));
+    assertEquals(List.of(), altSoundIssue("10.9.0", new File(table, "pinmame/altsound/rom"), table, null, null));
+    assertEquals(List.of("PLUGIN_DISABLED"), altSoundIssue("10.9.0", new File(table, "altsound/rom"), table, null, "AltSound"));
+  }
+
+  // ---- colorizations the plugins of VPX 10.9 do not load ----
+
+  private List<String> altColorIssue(Game game, AltColorTypes type, File folder, String file) throws Exception {
+    folder.mkdirs();
+    new File(folder, file).createNewFile();
+    AltColor altColor = new AltColor();
+    altColor.setAltColorType(type);
+    altColor.setFiles(List.of(file));
+    when(altColorService.getAltColor(game)).thenReturn(altColor);
+    lenient().when(altColorService.getAltColorFolders(game)).thenReturn(List.of(folder));
+    return service.validateAltColor(game).stream().filter(s -> s.getCode() == CODE_ALT_COLOR_VPX109_UNUSED)
+        .map(ValidationState::getOption).toList();
+  }
+
+  @Test
+  void altColor_onVpx109(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+    Game game = serumGameOn("10.9.0");
+    GameEmulator emulator = game.getEmulator();
+    File table = new File(dir, "Tables/Twister");
+    File shared = new File(dir, "VPinMAME/altcolor/rom");
+    when(game.getGameFolder()).thenReturn(table);
+
+    assertEquals(List.of("SHARED_FOLDER"), altColorIssue(game, AltColorTypes.cROMc, shared, "rom.cROMc"));
+    assertEquals(List.of("SHARED_FOLDER"), altColorIssue(game, AltColorTypes.pal, shared, "pin2dmd.pal"));
+    assertEquals(List.of(), altColorIssue(game, AltColorTypes.cROMc, new File(table, "serum/rom"), "rom.cROMc"));
+    assertEquals(List.of(), altColorIssue(game, AltColorTypes.pal, new File(table, "pinmame/altcolor/rom"), "pin2dmd.pal"));
+
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(
+        new de.mephisto.vpin.server.vpx.VpxPluginFolders(null, null, shared.getParentFile(), null, null, null, List.of()));
+    assertEquals(List.of(), altColorIssue(game, AltColorTypes.cROMc, shared, "rom.cROMc"));
+
+    when(game.getRomAlias()).thenReturn("alias");
+    assertEquals(List.of("FOLDER_NAME"), altColorIssue(game, AltColorTypes.cROMc, new File(table, "serum/rom"), "rom.cROMc"));
+    when(game.getRomAlias()).thenReturn(null);
+
+    when(vpxSettingsService.isPluginEnabled(emulator, "VNI")).thenReturn(false);
+    assertEquals(List.of("PLUGIN_DISABLED"), altColorIssue(game, AltColorTypes.pal, new File(table, "vni/rom"), "pin2dmd.pal"));
+
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.1");
+    assertEquals(List.of(), altColorIssue(game, AltColorTypes.cROMc, new File(dir, "other/rom"), "rom.cROMc"));
+  }
+
+  @Test
+  void serumCRZ_withLegacyB2SServer_isFine(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+    Game game = serumGameOn("10.9.0");
+    File backglass = new File(dir, "table.directb2s");
+    backglass.createNewFile();
+    when(game.getDirectB2SFile()).thenReturn(backglass);
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2S")).thenReturn(false);
+    assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_CROMC_REQUIRED));
+  }
+
+  @Test
+  void vniWithoutPal_isReported() {
+    Game game = serumGameOn("10.9.0");
+    AltColor altColor = new AltColor();
+    altColor.setAltColorType(AltColorTypes.mame);
+    altColor.setFiles(List.of("pin2dmd.vni"));
+    when(altColorService.getAltColor(game)).thenReturn(altColor);
+    assertEquals("pin2dmd.pal", service.validateAltColor(game).stream()
+        .filter(s -> s.getCode() == CODE_ALT_COLOR_FILES_MISSING).findFirst().orElseThrow().getOption());
   }
 }

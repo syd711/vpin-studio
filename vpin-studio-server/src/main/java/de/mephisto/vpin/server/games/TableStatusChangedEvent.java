@@ -9,4 +9,11 @@ public interface TableStatusChangedEvent {
   TableStatusChangedOrigin getOrigin();
 
   long getEventAgeMs();
+
+  /**
+   * @return false for the exit event of a table whose emulator never showed up, so the table has not been played
+   */
+  default boolean isEmulatorStarted() {
+    return true;
+  }
 }

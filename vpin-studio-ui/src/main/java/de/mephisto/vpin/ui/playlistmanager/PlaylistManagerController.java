@@ -38,6 +38,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -276,8 +277,13 @@ public class PlaylistManagerController implements Initializable, DialogControlle
             }
           }
           else {
-            TreeItem<PlaylistRepresentation> rootList = treeView.getRoot().getChildren().getFirst();
-            select(rootList, selection);
+            List<TreeItem<PlaylistRepresentation>> lists = treeView.getRoot().getChildren();
+            if (selection != null) {
+              select(treeView.getRoot(), selection);
+            }
+            else if (!lists.isEmpty()) {
+              treeView.getSelectionModel().select(lists.getFirst());
+            }
           }
         }));
   }
@@ -301,12 +307,19 @@ public class PlaylistManagerController implements Initializable, DialogControlle
         createPlaylist(value, parentId, getDefaultGameEmulator().getId());
       }
     }
+    else if (Features.IS_STANDALONE) {
+      // no emulator selection, the playlists have the tables of all emulators
+      String value = WidgetFactory.showInputDialog(dialogStage, Messages.get("dialog.new_playlist"), Messages.get("dialog.enter_new_playlist_name"), null, null, Messages.get("dialog.new_playlist"));
+      if (!StringUtils.isEmpty(value)) {
+        createPlaylist(FileUtils.replaceWindowsChars(value), -1, null);
+      }
+    }
     else {
       PlaylistDialogs.openCreatePlaylistDialog(this);
     }
   }
 
-  public void createPlaylist(String value, int parentId, int emulatorId) {
+  public void createPlaylist(String value, int parentId, @Nullable Integer emulatorId) {
     try {
       PlaylistRepresentation newPlayList = new PlaylistRepresentation();
       newPlayList.setName(value);
@@ -318,7 +331,7 @@ public class PlaylistManagerController implements Initializable, DialogControlle
       newPlayList.setMediaName("pl_" + FileUtils.replaceWindowsChars(value));
 
       //workaround for PinballX
-      if (!Features.PLAYLIST_EXTENDED) {
+      if (!Features.PLAYLIST_EXTENDED && !Features.IS_STANDALONE) {
         newPlayList.setEmulatorId(getDefaultGameEmulator().getId());
       }
 
@@ -441,7 +454,11 @@ public class PlaylistManagerController implements Initializable, DialogControlle
       PlaylistRepresentation plList = value.get();
       dialogStage.setTitle(Messages.get("dialog.playlist_manager_with_name", plList.getName()));
       playlistTableController.setData(value);
-      deleteBtn.setDisable(plList.getId() == 0);
+      // "Favorites" and "Most Played" are no stored playlists in Standalone mode
+      boolean generated = Features.IS_STANDALONE && plList.getId() <= 0;
+      deleteBtn.setDisable(plList.getId() == 0 || generated);
+      renameBtn.setDisable(generated);
+      treeView.setEditable(!generated);
 
       errorContainer.setVisible(!StringUtils.isEmpty(plList.getSqlError()));
       errorLabel.setText(plList.getSqlError());
@@ -548,8 +565,9 @@ public class PlaylistManagerController implements Initializable, DialogControlle
     hintLabel.setVisible(frontendType.equals(FrontendType.Popper));
 
     settingsBox.setVisible(Features.PLAYLIST_EXTENDED);
-//    assetManagerSeparator.setVisible(frontendType.supportPlaylists());
-//    assetManagerBtn.setVisible(frontendType.supportPlaylists());
+    // the playlists of the Standalone mode have no media
+    assetManagerSeparator.setVisible(!Features.IS_STANDALONE);
+    assetManagerBtn.setVisible(!Features.IS_STANDALONE);
 
     colorPickerBox.setVisible(frontendType.equals(FrontendType.Popper));
     templateSelector.setDisable(true);

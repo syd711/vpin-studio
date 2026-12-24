@@ -116,7 +116,7 @@ public class Rom2AltSoundService {
     info.setAvailable(isAvailable());
     info.setRom(game.getRom());
 
-    File altSoundFolder = altSoundService.getAltSoundFolder(game);
+    File altSoundFolder = altSoundService.getAltSoundInstallFolder(game);
     if (altSoundFolder != null) {
       info.setAltSoundFolder(altSoundFolder.getAbsolutePath());
       info.setAltSoundExists(game.isAltSoundAvailable());
@@ -251,12 +251,13 @@ public class Rom2AltSoundService {
       return JobDescriptorFactory.error(ServerMessages.msg("rom2altsound.error.rom_file_not_found_in", rom, romFolder.getAbsolutePath()));
     }
 
-    File altSoundFolder = altSoundService.getAltSoundFolder(game);
+    File altSoundFolder = altSoundService.getAltSoundInstallFolder(game);
     if (altSoundFolder == null) {
       return JobDescriptorFactory.error(ServerMessages.msg("rom2altsound.error.no_altsound_folder_determined"));
     }
-    if (altSoundFolder.exists() && !options.isOverwrite() && altSoundService.isAltSoundAvailable(game)) {
-      return JobDescriptorFactory.error(ServerMessages.msg("rom2altsound.error.altsound_exists", altSoundFolder.getAbsolutePath()));
+    if (!options.isOverwrite() && altSoundService.isAltSoundAvailable(game)) {
+      File existing = altSoundService.getAltSoundFolder(game);
+      return JobDescriptorFactory.error(ServerMessages.msg("rom2altsound.error.altsound_exists", existing != null ? existing.getAbsolutePath() : ""));
     }
 
     Locale locale = resolveLocale();

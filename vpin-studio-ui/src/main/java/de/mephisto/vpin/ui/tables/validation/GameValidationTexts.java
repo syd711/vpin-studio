@@ -3,6 +3,8 @@ package de.mephisto.vpin.ui.tables.validation;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.validation.AltColorIssue;
+import de.mephisto.vpin.restclient.validation.AltSoundIssue;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.restclient.validation.Vpx109Issue;
 import de.mephisto.vpin.ui.Studio;
@@ -113,6 +115,17 @@ public class GameValidationTexts {
         text = Messages.get("validation.game.alt_sound_file_missing.text");
         break;
       }
+      case CODE_ALT_SOUND_VPX109_UNUSED: {
+        label = Messages.get("validation.game.alt_sound_vpx109_unused.label");
+        String folder = state.getOptions().size() > 1 ? state.getOptions().get(1) : "";
+        AltSoundIssue issue = AltSoundIssue.fromOption(state.getOption());
+        text = issue == null ? label : switch (issue) {
+          case SHARED_FOLDER -> Messages.get("validation.game.alt_sound_vpx109_unused.shared_folder", folder);
+          case PLUGIN_DISABLED -> Messages.get("validation.game.alt_sound_vpx109_unused.plugin_disabled");
+          case FOLDER_NAME -> Messages.get("validation.game.alt_sound_vpx109_unused.folder_name", folder);
+        };
+        break;
+      }
       case CODE_FORCE_STEREO: {
         label = Messages.get("validation.game.force_stereo.label");
         text = Messages.get("validation.game.force_stereo.text");
@@ -178,6 +191,18 @@ public class GameValidationTexts {
         text = Messages.get("validation.game.alt_color_serum_cromc_required.text", state.getOption());
         break;
       }
+      case CODE_ALT_COLOR_VPX109_UNUSED: {
+        label = Messages.get("validation.game.alt_color_vpx109_unused.label");
+        String option = state.getOptions().size() > 1 ? state.getOptions().get(1) : "";
+        String expected = state.getOptions().size() > 2 ? state.getOptions().get(2) : "";
+        AltColorIssue issue = AltColorIssue.fromOption(state.getOption());
+        text = issue == null ? label : switch (issue) {
+          case SHARED_FOLDER -> Messages.get("validation.game.alt_color_vpx109_unused.shared_folder", option);
+          case PLUGIN_DISABLED -> Messages.get("validation.game.alt_color_vpx109_unused.plugin_disabled", option);
+          case FOLDER_NAME -> Messages.get("validation.game.alt_color_vpx109_unused.folder_name", option, expected);
+        };
+        break;
+      }
       case CODE_ALT_COLOR_EXTERNAL_DMD_NOT_ENABLED: {
         label = Messages.get("validation.game.alt_color_external_dmd_not_enabled.label");
         text = Messages.get("validation.game.alt_color_external_dmd_not_enabled.text");
@@ -227,6 +252,7 @@ public class GameValidationTexts {
         case PAC -> Messages.get("validation.vpx109.pac");
         case B2SPRO -> Messages.get("validation.vpx109.b2spro");
         case PINSOUND -> Messages.get("validation.vpx109.pinsound");
+        case NVOFFSET -> Messages.get("validation.vpx109.nvoffset", Vpx109Issue.getDetail(option));
         case PUP_CUSTOMPOS_LOOP -> Messages.get("validation.vpx109.pup_custompos_loop", Vpx109Issue.getDetail(option));
         case VPINSPA -> Messages.get("validation.vpx109.vpinspa");
         case RES_FILE -> Messages.get("validation.vpx109.res_file");

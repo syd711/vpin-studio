@@ -97,11 +97,21 @@ public class AltSoundService implements InitializingBean {
     return null;
   }
 
+  /**
+   * The folder new packs are installed to, which can differ from the folder of an existing pack.
+   */
+  @Nullable
+  public File getAltSoundInstallFolder(@NonNull Game game) {
+    String folderName = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
+    return !StringUtils.isEmpty(folderName) ? folderLookupService.getAltSoundInstallFolder(game, folderName) : null;
+  }
+
   public boolean delete(@NonNull Game game) {
     File folder = getAltSoundFolder(game);
     if (folder != null && folder.exists()) {
       // the folder name is derived from the ROM name, it must never resolve to the altsound folder itself or anything above
-      File altSoundRoot = folderLookupService.getAltSoundFolder(game, "x").getParentFile();
+      String folderName = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
+      File altSoundRoot = folderLookupService.getAltSoundRootFolder(game, folderName);
       if (!FileUtils.isStrictlyBelow(altSoundRoot, folder)) {
         LOG.error("Refusing to delete ALTSound folder \"{}\", it is not a subfolder of \"{}\"", folder.getAbsolutePath(), altSoundRoot.getAbsolutePath());
         return false;
@@ -234,16 +244,16 @@ public class AltSoundService implements InitializingBean {
   }
 
   public JobDescriptor installAltSound(@NonNull Game game, @NonNull String rom, @NonNull File archive, @Nullable String archivePath) {
-    // must match getAltSoundFolder(Game): the folder is named after the alias, while the ROM keeps the VPinMAME options
+    // must match getAltSoundInstallFolder(Game): the folder is named after the alias, while the ROM keeps the VPinMAME options
     String folderName = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : rom;
-    File altSoundFolder = folderLookupService.getAltSoundFolder(game, folderName);
+    File altSoundFolder = folderLookupService.getAltSoundInstallFolder(game, folderName);
     if (!altSoundFolder.exists() && !altSoundFolder.mkdirs()) {
       return JobDescriptorFactory.error(ServerMessages.msg("altsound.error.create_folder", altSoundFolder.getAbsolutePath()));
     }
 
     LOG.info("Extracting ALT sound to {}", altSoundFolder.getAbsolutePath());
 
-    PackageUtil.unpackTargetFolder(archive, altSoundFolder, archivePath, Arrays.asList(".ogg", ".mp3", ".wav", ".csv", ".ini"), null);
+    PackageUtil.unpackTargetFolder(archive, altSoundFolder, archivePath, Arrays.asList(".ogg", ".mp3", ".wav", ".flac", ".csv", ".ini"), null);
     setAltSoundEnabled(rom, true);
     clearCache();
     return JobDescriptorFactory.empty();

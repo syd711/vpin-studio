@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -104,6 +105,30 @@ public class TextEditServiceTest {
     assertSame(expected, result);
     assertEquals(TextEditorFileTypes.VPMAliasTxt, result.getFile());
     verify(VPinMameRomAliasService).loadAliasFile(emulator);
+  }
+
+  // ---- PinMameAliasTxt ----
+
+  @Test
+  void pinMameAliasTxt_isEmptyIfMissing_andSaved() throws Exception {
+    File table = Files.writeString(allowedDir.resolve("table.vpx"), "").toFile();
+    File aliasFile = allowedDir.resolve("alias.txt").toFile();
+    Game game = mock(Game.class);
+    when(game.getGameFile()).thenReturn(table);
+    when(frontendService.getOriginalGame(7)).thenReturn(game);
+    when(VPinMameRomAliasService.getPluginAliasFile(game)).thenReturn(aliasFile);
+    TextEditorFile request = new TextEditorFile(TextEditorFileTypes.PinMameAliasTxt);
+    request.setFileId("7");
+
+    TextEditorFile loaded = textEditService.getText(request);
+    assertEquals("", loaded.getContent());
+    assertEquals(aliasFile.getAbsolutePath(), loaded.getPath());
+
+    doAnswer(i -> Files.writeString(aliasFile.toPath(), i.getArgument(1))).when(VPinMameRomAliasService).writePluginAliasFile(aliasFile, "a,rom");
+    loaded.setContent("a,rom");
+    TextEditorFile saved = textEditService.save(loaded);
+    assertEquals("a,rom", saved.getContent());
+    assertEquals(TextFileContent.version(aliasFile), saved.getVersion());
   }
 
   // ---- getText: LOCAL_GAME_FILE ----

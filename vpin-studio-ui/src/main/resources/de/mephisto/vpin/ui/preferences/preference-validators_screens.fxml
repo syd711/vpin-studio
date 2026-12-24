@@ -28,7 +28,8 @@
                   <Label styleClass="preference-subtitle" text="%pref.validators_screens.screen_validators" wrapText="true" />
                   <Label styleClass="preference-description" text="%pref.validators_screens.if_enabled_the_validator_will_check_if_the" wrapText="true" />
                   <Label styleClass="preference-description" text="%pref.validators_screens.use_the_asset_management_view_to_check_the" wrapText="true" />
-                  <GridPane alignment="BASELINE_RIGHT" vgap="3.0">
+                  <Label fx:id="standaloneHint" styleClass="preference-description" text="%pref.validators_screens.standalone_hint" wrapText="true" />
+                  <GridPane fx:id="screensGrid" alignment="BASELINE_RIGHT" vgap="3.0">
                     <columnConstraints>
                       <ColumnConstraints hgrow="SOMETIMES" />
                         <ColumnConstraints hgrow="SOMETIMES" maxWidth="170.0" minWidth="170.0" prefWidth="170.0" />

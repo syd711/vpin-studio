@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.restclient.validation.ValidationState;
+import de.mephisto.vpin.restclient.vpinmame.PinMamePluginInfo;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -33,6 +34,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -160,11 +162,31 @@ public class TablesSidebarMameController implements Initializable {
   @FXML
   private Button nvOffsetBtn;
 
+  @FXML
+  private Label nvOffsetHelpLabel;
+
+  @FXML
+  private Label nvOffsetHintLabel;
+
+  @FXML
+  private Pane pluginHintBox;
+
+  @FXML
+  private VBox optionsBox;
+
+  @FXML
+  private Tooltip aliasTooltip;
+
 
   private Optional<GameRepresentation> game = Optional.empty();
 
   private TablesSidebarController tablesSidebarController;
   private VPinMameOptions options;
+
+  /**
+   * How the PinMAME plugin of VPX 10.9 runs the selected table, never null
+   */
+  private PinMamePluginInfo pluginInfo = new PinMamePluginInfo();
 
   private boolean saveDisabled = false;
 
@@ -268,9 +290,11 @@ public class TablesSidebarMameController implements Initializable {
       if (game.isPresent()) {
         GameRepresentation gameRepresentation = game.get();
 
-        TextEditorFile textEditorFile = new TextEditorFile(TextEditorFileTypes.VPMAliasTxt);
+        boolean pluginUsed = pluginInfo.isPluginUsed();
+        TextEditorFile textEditorFile = new TextEditorFile(pluginUsed ? TextEditorFileTypes.PinMameAliasTxt : TextEditorFileTypes.VPMAliasTxt);
         textEditorFile.setEmulatorId(gameRepresentation.getEmulatorId());
-        boolean b = Dialogs.openTextEditor(textEditorFile, "VPMAlias.txt");
+        textEditorFile.setFileId(String.valueOf(gameRepresentation.getId()));
+        boolean b = Dialogs.openTextEditor(textEditorFile, pluginUsed ? "alias.txt" : "VPMAlias.txt");
         if (b) {
           EventManager.getInstance().notifyTableChange(gameRepresentation.getId(), gameRepresentation.getRom());
           if (!StringUtils.isEmpty(gameRepresentation.getRomAlias())) {
@@ -356,7 +380,13 @@ public class TablesSidebarMameController implements Initializable {
     tablesBox.setVisible(false);
 
     mameBtn.managedProperty().bind(mameBtn.visibleProperty());
-    mameBtn.setVisible(!Features.IS_STANDALONE);
+    applyDefaultsBtn.managedProperty().bind(applyDefaultsBtn.visibleProperty());
+    nvOffsetBtn.managedProperty().bind(nvOffsetBtn.visibleProperty());
+    nvOffsetHelpLabel.managedProperty().bind(nvOffsetHelpLabel.visibleProperty());
+    nvOffsetHintLabel.managedProperty().bind(nvOffsetHintLabel.visibleProperty());
+    pluginHintBox.managedProperty().bind(pluginHintBox.visibleProperty());
+    optionsBox.managedProperty().bind(optionsBox.visibleProperty());
+    refreshPluginView(null);
     mameBtn.setDisable(!client.getSystemService().isLocal());
 
     noInputDataBox.setVisible(false);
@@ -392,8 +422,41 @@ public class TablesSidebarMameController implements Initializable {
     saveDisabled = false;
   }
 
+  /**
+   * The PinMAME plugin of VPX 10.9 ignores the VPinMAME options of the registry, the NVOffset and the VPMAlias.txt.
+   */
+  private void refreshPluginView(@Nullable GameRepresentation game) {
+    pluginInfo = new PinMamePluginInfo();
+    if (game != null) {
+      try {
+        pluginInfo = client.getMameService().getPluginInfo(game.getId());
+      }
+      catch (Exception e) {
+        LOG.error("Failed to read the PinMAME plugin state of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+      }
+    }
+
+    boolean pluginUsed = pluginInfo.isPluginUsed();
+    // without the registry (Linux) there are no options
+    boolean optionsUsed = !pluginUsed && Features.VPINMAME_OPTIONS;
+    optionsBox.setVisible(optionsUsed);
+    applyDefaultsBtn.setVisible(optionsUsed);
+    mameBtn.setVisible(optionsUsed && !Features.IS_STANDALONE);
+    pluginHintBox.setVisible(pluginUsed);
+    nvOffsetBtn.setVisible(!pluginUsed);
+    nvOffsetHelpLabel.setVisible(!pluginUsed);
+    nvOffsetHintLabel.setVisible(pluginUsed && game.getNvOffset() > 0);
+
+    aliasBtn.setText(Messages.get(pluginUsed ? "tables.tables_sidebar_mame.alias_txt" : "tables.tables_sidebar_mame.vpmalias_txt"));
+    aliasTooltip.setText(pluginUsed && pluginInfo.getAliasFile() != null
+        ? Messages.get("tables.tables_sidebar_mame.open_alias_txt", pluginInfo.getAliasFile())
+        : Messages.get("components.doflinx.open_vpmalias_txt_file"));
+    aliasBtn.setDisable(game == null || (pluginUsed && pluginInfo.getAliasFile() == null));
+  }
+
   public void refreshView(Optional<GameRepresentation> gameOptional) {
     this.options = null;
+    refreshPluginView(gameOptional.orElse(null));
 
     invalidDataBox.setVisible(false);
     emptyDataBox.setVisible(gameOptional.isEmpty());
@@ -406,7 +469,6 @@ public class TablesSidebarMameController implements Initializable {
     copyRomAliasBtn.setDisable(true);
     scriptBtn.setDisable(true);
     copyRomBtn.setDisable(true);
-    aliasBtn.setDisable(gameOptional.isEmpty());
     nvOffsetBtn.setDisable(true);
 
     skipPinballStartupTest.setSelected(false);
@@ -477,7 +539,7 @@ public class TablesSidebarMameController implements Initializable {
           });
           row.getChildren().add(button);
 
-          if (HighscoreType.NVRam.equals(sharedGame.getHighscoreType())) {
+          if (HighscoreType.NVRam.equals(sharedGame.getHighscoreType()) && !pluginInfo.isPluginUsed()) {
             Button nvOffsetButton = new Button("", WidgetFactory.createIcon("mdi2s-script-text", 16, null));
             nvOffsetButton.getStyleClass().addAll("sm-button", "sm-button-icon");
             nvOffsetButton.setTooltip(new Tooltip(Messages.get("dialog.set_nvoffset")));
@@ -502,6 +564,7 @@ public class TablesSidebarMameController implements Initializable {
 
       invalidDataBox.setVisible(HighscoreType.VPReg.name().equals(game.getHighscoreType()));
       if (invalidDataBox.isVisible()) {
+        pluginHintBox.setVisible(false);
         applyDefaultsBtn.setDisable(true);
         dataBox.setVisible(false);
         errorBox.setVisible(false);
@@ -510,6 +573,10 @@ public class TablesSidebarMameController implements Initializable {
 
       boolean romSet = !StringUtils.isEmpty(game.getRom());
       setInputDisabled(!romSet);
+
+      if (!optionsBox.isVisible()) {
+        return;
+      }
 
       if (romSet) {
         options = client.getMameService().getOptions(game.getRom());

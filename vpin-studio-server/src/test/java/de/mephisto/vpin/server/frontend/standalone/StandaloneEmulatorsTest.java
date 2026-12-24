@@ -96,6 +96,7 @@ public class StandaloneEmulatorsTest {
     when(mameService.resolveMAMENameFor("pacman")).thenReturn("Pac-Man");
     ReflectionTestUtils.setField(c, "mameService", mameService);
     ReflectionTestUtils.setField(c, "emulatorStore", new StandaloneEmulatorStore(emulatorRepository, systemService));
+    ReflectionTestUtils.setField(c, "playlistRepository", mock(StandalonePlaylistRepository.class));
     c.reloadCache();
     return c;
   }

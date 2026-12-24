@@ -136,7 +136,12 @@ public class TablesSidebarAltSoundController implements Initializable {
           WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.invalid_configuration"), Messages.get("dialog.the_table_must_be_played_once_so"));
           return;
         }
-        tablesSidebarController.getTableOverviewController().showAltSound2Editor(this.game.get(), altSound);
+        // the editor works on its own instance, so that closing it discards the unsaved changes
+        AltSound editorAltSound = Studio.client.getAltSoundService().getAltSound(this.game.get().getId());
+        tablesSidebarController.getTableOverviewController().showAltSound2Editor(this.game.get(), editorAltSound);
+      }
+      else if (altSound.getFormat().equals(AltSoundFormats.legacy)) {
+        WidgetFactory.showInformation(Studio.stage, Messages.get("msg.alt_sound_legacy_format"), Messages.get("msg.alt_sound_legacy_format_hint"));
       }
       else {
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.unknown_alt_sound_format", String.valueOf(altSound.getFormat())));

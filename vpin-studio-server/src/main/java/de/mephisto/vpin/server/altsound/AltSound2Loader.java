@@ -3,9 +3,6 @@ package de.mephisto.vpin.server.altsound;
 import de.mephisto.vpin.restclient.altsound.*;
 import org.apache.commons.configuration2.INIConfiguration;
 import org.apache.commons.configuration2.SubnodeConfiguration;
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVRecord;
-import org.apache.commons.csv.QuoteMode;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -13,16 +10,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.io.FileReader;
 import java.lang.invoke.MethodHandles;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class AltSound2Loader {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  private static final Pattern PROFILE_VALUE = Pattern.compile("\\s*(\\w+)\\s*:\\s*([+-]?\\d+).*");
 
   private final INIConfiguration iniConfiguration;
   private final File gSoundCsv;
@@ -41,11 +40,12 @@ public class AltSound2Loader {
     altSound.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(gSoundCsv.lastModified()), ZoneId.systemDefault()));
 
     SubnodeConfiguration systemSection = iniConfiguration.getSection("system");
-    altSound.setRecordSoundCmds(systemSection.getBoolean("record_sound_cmds", false));
-    altSound.setRomVolumeControl(systemSection.getBoolean("rom_volume_ctrl", false));
+    altSound.setRecordSoundCmds(isEnabled(systemSection, "record_sound_cmds"));
+    altSound.setRomVolumeControl(isEnabled(systemSection, "rom_volume_ctrl"));
+    loadSystemOptions(altSound, iniConfiguration);
 
     if (systemSection.containsKey("cmd_skip_count")) {
-      altSound.setCommandSkipCount(systemSection.getInt("cmd_skip_count"));
+      altSound.setCommandSkipCount(AltSoundCsvFile.parseInt(systemSection.getString("cmd_skip_count")));
     }
 
     altSound.setMusic(loadGroup(iniConfiguration, "music"));
@@ -63,34 +63,28 @@ public class AltSound2Loader {
 
     long size = gSoundCsv.length();
     Map<String, String> audioFiles = new HashMap<>();
-    try (FileReader in = new FileReader(gSoundCsv, StandardCharsets.UTF_8)) {
-      CSVFormat format = CSVFormat.RFC4180.builder()
-          .setIgnoreEmptyLines(true)
-          .setQuoteMode(QuoteMode.NON_NUMERIC)
-          .setQuote('"')
-          .setTrim(true)
-          .get();
+    try {
+      AltSoundCsvFile csv = AltSoundCsvFile.read(gSoundCsv);
+      altSound.setHeaders(new ArrayList<>(csv.getHeaders()));
+      altSound.setHeaderComments(csv.getHeaderComments());
+      altSound.setTrailingComments(csv.getTrailingComments());
 
-      Iterable<CSVRecord> records = format.parse(in);
-      Iterator<CSVRecord> iterator = records.iterator();
-      if (iterator.hasNext()) {
-        CSVRecord header = iterator.next();
-        altSound.setHeaders(header.toList());
-      }
-
-      while (iterator.hasNext()) {
-        CSVRecord record = iterator.next();
-        if (!record.isSet(4) || StringUtils.isEmpty(record.get(4))) {
-          LOG.warn("Skipped invalid ALT Sound entry {}", record.toList());
+      for (AltSoundCsvFile.Row record : csv.getRows()) {
+        if (StringUtils.isEmpty(record.get(4))) {
+          LOG.warn("Skipped invalid ALT Sound entry {}", record.values());
           continue;
         }
 
         AltSoundEntry entry = new AltSoundEntry();
         entry.setId(record.get(0));
-        entry.setChannel(record.isSet(1) ? record.get(1) : "");
-        entry.setGain(record.isSet(2) ? getInt(record.get(2)) : 0);
-        entry.setDuck(record.isSet(3) ? getInt(record.get(3)) : 0);
+        entry.setChannel(record.get(1));
+        entry.setGain(AltSoundCsvFile.parseInt(record.get(2)));
+        entry.setDuck(AltSoundCsvFile.parseInt(record.get(3)));
         entry.setFilename(record.get(4));
+        entry.setComments(new ArrayList<>(record.comments()));
+        for (int i = 5; i < csv.getHeaders().size(); i++) {
+          entry.getAdditionalValues().put(csv.getHeaders().get(i).toUpperCase(), record.get(i));
+        }
 
         File audioFile = new File(gSoundCsv.getParentFile(), entry.getFilename());
         entry.setExists(audioFile.isFile());
@@ -115,6 +109,22 @@ public class AltSound2Loader {
     }
 
     return altSound;
+  }
+
+  /**
+   * The options of the altsound.ini that apply to all formats.
+   */
+  static void loadSystemOptions(@NonNull AltSound altSound, @NonNull INIConfiguration iniConfiguration) {
+    SubnodeConfiguration systemSection = iniConfiguration.getSection("system");
+    altSound.setNewSoundCommands(isEnabled(systemSection, "new_sound_commands"));
+    altSound.setUseLoopPoints(isEnabled(systemSection, "use_loop_points"));
+  }
+
+  /**
+   * The ALT sound processor only accepts "1".
+   */
+  private static boolean isEnabled(@NonNull SubnodeConfiguration section, @NonNull String key) {
+    return "1".equals(StringUtils.trim(section.getString(key)));
   }
 
   @NonNull
@@ -149,23 +159,21 @@ public class AltSound2Loader {
 
   private List<AltSoundDuckingProfileValue> toDuckingProfileValues(String profileValue) {
     List<AltSoundDuckingProfileValue> values = new ArrayList<>();
-    try {
-      String[] split = profileValue.split(",");
-      for (String s : split) {
-        if (StringUtils.isEmpty(s.trim())) {
-          continue;
-        }
-
-        String[] entries = s.split(":");
-        AltSoundDuckingProfileValue value = new AltSoundDuckingProfileValue();
-        value.setSampleType(AltSound2SampleType.valueOf(entries[0].trim()));
-        value.setVolume(Integer.parseInt(entries[1]));
-
-        values.add(value);
+    for (String s : StringUtils.defaultString(profileValue).split(",")) {
+      if (StringUtils.isBlank(s)) {
+        continue;
       }
-    }
-    catch (Exception e) {
-      LOG.error("Error parsing ducking profile value \"{}\": {}", profileValue, e.getMessage(), e);
+      // same as the ALT sound library: blanks and the case are ignored
+      Matcher matcher = PROFILE_VALUE.matcher(s);
+      AltSound2SampleType sampleType = matcher.matches() ? toSampleType(matcher.group(1)) : null;
+      if (sampleType == null) {
+        LOG.warn("Skipped invalid ducking value \"{}\" of \"{}\"", s, profileValue);
+        continue;
+      }
+      AltSoundDuckingProfileValue value = new AltSoundDuckingProfileValue();
+      value.setSampleType(sampleType);
+      value.setVolume(Math.max(0, Math.min(100, AltSoundCsvFile.parseInt(matcher.group(2)))));
+      values.add(value);
     }
     return values;
   }
@@ -185,8 +193,8 @@ public class AltSound2Loader {
       //ignore
     }
 
-    if (section.containsKey("group_vol")) {
-      group.setGroupVol(section.getInt("group_vol"));
+    if (!StringUtils.isBlank(section.getString("group_vol"))) {
+      group.setGroupVol(AltSoundCsvFile.parseInt(section.getString("group_vol")));
     }
     if (section.containsKey("ducks")) {
       group.setDucks(toSampleTypes(section.getString("ducks")));
@@ -202,33 +210,23 @@ public class AltSound2Loader {
 
   private List<AltSound2SampleType> toSampleTypes(String value) {
     List<AltSound2SampleType> altSound2SampleTypes = new ArrayList<>();
-    try {
-      String[] split = value.split(",");
-      for (String s : split) {
-        if (StringUtils.isEmpty(s)) {
-          continue;
-        }
-        AltSound2SampleType altSound2SampleType = AltSound2SampleType.valueOf(s.trim().toLowerCase());
-        altSound2SampleTypes.add(altSound2SampleType);
+    for (String s : StringUtils.defaultString(value).split(",")) {
+      AltSound2SampleType sampleType = toSampleType(s);
+      if (sampleType != null) {
+        altSound2SampleTypes.add(sampleType);
       }
-    }
-    catch (Exception e) {
-      LOG.error("Error parsing sample types for \"{}\": {}", value, e.getMessage(), e);
     }
 
     return altSound2SampleTypes;
   }
 
-  private int getInt(String value) {
-    if (StringUtils.isEmpty(value)) {
-      return 0;
+  @Nullable
+  private static AltSound2SampleType toSampleType(String name) {
+    for (AltSound2SampleType sampleType : AltSound2SampleType.values()) {
+      if (sampleType.name().equalsIgnoreCase(StringUtils.trim(name))) {
+        return sampleType;
+      }
     }
-
-    try {
-      return Integer.parseInt(value.trim());
-    }
-    catch (NumberFormatException e) {
-      return 0;
-    }
+    return null;
   }
 }

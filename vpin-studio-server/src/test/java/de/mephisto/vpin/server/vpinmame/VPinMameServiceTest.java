@@ -47,6 +47,25 @@ public class VPinMameServiceTest {
   @InjectMocks
   private VPinMameService service;
 
+  // ---- resetPinSoundMode ----
+
+  @Test
+  void resetPinSoundMode_resetsTheFirstRomWithOptions() {
+    when(systemService.getCurrentUserValues(VPinMameService.MAME_REG_FOLDER_KEY + "alias")).thenReturn(Map.of());
+    when(systemService.getCurrentUserValues(VPinMameService.MAME_REG_FOLDER_KEY + "rom")).thenReturn(Map.of("sound_mode", 3));
+
+    assertEquals("rom", service.resetPinSoundMode(null, "alias", "rom", "other"));
+    verify(systemService).setUserIntValue(VPinMameService.MAME_REG_FOLDER_KEY + "rom", "sound_mode", 0);
+  }
+
+  @Test
+  void resetPinSoundMode_keepsAltSound() {
+    when(systemService.getCurrentUserValues(VPinMameService.MAME_REG_FOLDER_KEY + "rom")).thenReturn(Map.of("sound_mode", 1));
+
+    assertNull(service.resetPinSoundMode("rom"));
+    verify(systemService, never()).setUserIntValue(any(), any(), anyInt());
+  }
+
   // ---- clearCacheFor ----
 
   @Test

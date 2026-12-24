@@ -69,6 +69,7 @@ public enum Syntax {
         case DOFLinxINI:
         case VPinballXIni:
         case VPMAliasTxt:
+        case PinMameAliasTxt:
           return INI;
         default:
           break;

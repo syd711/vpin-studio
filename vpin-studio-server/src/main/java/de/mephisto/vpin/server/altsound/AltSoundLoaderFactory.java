@@ -6,12 +6,18 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.apache.commons.configuration2.INIConfiguration;
 import org.apache.commons.configuration2.SubnodeConfiguration;
+import org.apache.commons.io.FileUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileReader;
 import java.lang.invoke.MethodHandles;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.Collection;
 
 public class AltSoundLoaderFactory {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
@@ -63,7 +69,7 @@ public class AltSoundLoaderFactory {
 
         SubnodeConfiguration formatNode = iniConfiguration.getSection("format");
         if (formatNode != null) {
-          String format = formatNode.getString("format");
+          String format = StringUtils.trim(formatNode.getString("format"));
           if (format != null && format.equalsIgnoreCase(AltSoundFormats.gsound) && gSoundCsv.exists()) {
             AltSound altSound = new AltSound2Loader(iniConfiguration, gSoundCsv).load();
             altSound.setFolder(altSoundFolder.getAbsolutePath());
@@ -71,8 +77,12 @@ public class AltSoundLoaderFactory {
           }
           else if (altSoundCsv.exists()) {
             AltSound altSound = new AltSoundLoader(altSoundCsv).load();
+            AltSound2Loader.loadSystemOptions(altSound, iniConfiguration);
             altSound.setFolder(altSoundFolder.getAbsolutePath());
             return altSound;
+          }
+          else if (AltSoundFormats.legacy.equalsIgnoreCase(format)) {
+            return loadLegacy(altSoundFolder);
           }
         }
       }
@@ -95,6 +105,22 @@ public class AltSoundLoaderFactory {
 
     LOG.warn("Failed to resolve altsound for folder {}", altSoundFolder.getAbsolutePath());
     return new AltSound();
+  }
+
+  /**
+   * Packs without a CSV file, the samples are found by their folder names.
+   */
+  @NonNull
+  private static AltSound loadLegacy(@NonNull File altSoundFolder) {
+    Collection<File> files = FileUtils.listFiles(altSoundFolder, new String[]{"ogg", "mp3", "wav", "flac"}, true);
+    AltSound altSound = new AltSound();
+    altSound.setName(altSoundFolder.getName());
+    altSound.setFolder(altSoundFolder.getAbsolutePath());
+    altSound.setFormat(AltSoundFormats.legacy);
+    altSound.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(altSoundFolder.lastModified()), ZoneId.systemDefault()));
+    altSound.setFiles(files.size());
+    altSound.setFilesize(files.stream().mapToLong(File::length).sum());
+    return altSound;
   }
 
 }

@@ -264,7 +264,7 @@ public class TableFilterController extends BaseFilterController<GameRepresentati
 
     metadataFilters.managedProperty().bindBidirectional(metadataFilters.visibleProperty());
     withPupPackCheckBox.setVisible(Features.PUPPACKS_ENABLED);
-    statusSettings.setVisible(!Features.IS_STANDALONE);
+    statusSettings.setVisible(Features.STATUSES);
     notPlayedSettings.setVisible(Features.STATISTICS_ENABLED);
     missingAssetsCheckBox.setVisible(Features.MEDIA_ENABLED);
   }
@@ -414,7 +414,7 @@ public class TableFilterController extends BaseFilterController<GameRepresentati
       }
     });
     if (filterSettings.getGameStatus() >= 0) {
-      statusCombo.setValue(statuses.get(filterSettings.getGameStatus()));
+      statuses.stream().filter(s -> s != null && s.getValue() == filterSettings.getGameStatus()).findFirst().ifPresent(statusCombo::setValue);
     }
     statusCombo.valueProperty().addListener((observable, oldValue, newValue) -> {
       if (newValue == null) {
@@ -578,6 +578,13 @@ public class TableFilterController extends BaseFilterController<GameRepresentati
     tableAssetFilters.setVisible(vpxMode);
     vpsFilters.setVisible(vpxMode);
     configurationIssuesFilter.setVisible(vpxMode);
+
+    boolean mediaSupported = MediaSupport.isSupported(value);
+    missingAssetsCheckBox.setVisible(mediaSupported);
+    if (!mediaSupported && missingAssetsCheckBox.isSelected()) {
+      // a hidden filter must not keep filtering
+      missingAssetsCheckBox.setSelected(false);
+    }
   }
 
   @Override

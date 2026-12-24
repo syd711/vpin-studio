@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 
 public class AltSound2DuckingProfile {
+  public static final int DEFAULT_VOLUME = 60;
+
   private int id;
   private List<AltSoundDuckingProfileValue> values = new ArrayList<>();
   private AltSound2SampleType type;

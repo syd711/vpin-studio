@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
 
+import static de.mephisto.vpin.server.VPinStudioServer.Features;
+
 @Service
 public class GameStatusService implements TableStatusChangeListener, FrontendStatusChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(GameStatusService.class);
@@ -96,7 +98,8 @@ public class GameStatusService implements TableStatusChangeListener, FrontendSta
 
   public void resetStatus() {
     status.finishPause();
-    if (status.getGameId() != -1) {
+    // in Standalone mode, the pauses are already considered, see StandaloneStatisticsService
+    if (status.getGameId() != -1 && !Features.IS_STANDALONE) {
       long pauseDurationMs = getStatus().getPauseDurationMs();
       alxService.substractPlayTimeForGame(status.getGameId(), pauseDurationMs);
     }

@@ -722,7 +722,7 @@ public class NavigationController implements Initializable, StudioEventListener,
     statisticsBtn.setVisible(Features.STATISTICS_ENABLED);
     backupsBtn.setVisible(Features.BACKUPS_ENABLED);
     emulatorsBtn.setVisible(Features.EMULATORS_ENABLED);
-    screensBtn.setVisible(Features.SCREEN_MANAGER_ENABLED && !Features.IS_STANDALONE);
+    screensBtn.setVisible(Features.SCREEN_MANAGER_ENABLED);
     dofTesterBtn.setVisible(Features.DOF_TESTER_ENABLED || LocalUISettings.getBoolean("doftester.enabled"));
     refreshVpxMobileVisibility();
 

@@ -275,6 +275,31 @@ public class VPinMameService implements InitializingBean {
     return getInteger(values, KEY_SOUND_MODE);
   }
 
+  /**
+   * Sets the PinSound mode found by {@link #getSoundMode(String...)} back to 0 (standard), the other options are kept.
+   *
+   * @return the ROM name whose registry key has been changed, null if it does not use PinSound
+   */
+  @Nullable
+  public String resetPinSoundMode(String... roms) {
+    for (String rom : roms) {
+      if (StringUtils.isEmpty(rom)) {
+        continue;
+      }
+      Map<String, Object> values = getRegistryValues(rom.trim());
+      if (values.isEmpty()) {
+        continue;
+      }
+      if (getInteger(values, KEY_SOUND_MODE) < 2) {
+        return null;
+      }
+      systemService.setUserIntValue(MAME_REG_FOLDER_KEY + rom.trim(), KEY_SOUND_MODE, 0);
+      LOG.info("Reset the sound mode of {}", rom.trim());
+      return rom.trim();
+    }
+    return null;
+  }
+
   @NonNull
   private Map<String, Object> getFirstRegistryValues(String... roms) {
     for (String rom : roms) {

@@ -2,8 +2,10 @@ package de.mephisto.vpin.server.vpinmame;
 
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +57,42 @@ public class VPinMameRomAliasServiceTest {
   void getRomForAlias_returnsNull_whenCacheIsEmpty() {
     String result = service.getRomForAlias(emulator, "somealias");
     assertNull(result);
+  }
+
+  // ---- alias file of the PinMAME plugin ----
+
+  @Test
+  void getPluginAliasFile_prefersTheTableFolderWithRoms(@TempDir Path tempDir) throws Exception {
+    File pluginFolder = Files.createDirectories(tempDir.resolve("VPinMAME")).toFile();
+    File tableFolder = Files.createDirectories(tempDir.resolve("table")).toFile();
+    FolderLookupService folderLookupService = mock(FolderLookupService.class);
+    java.lang.reflect.Field field = VPinMameRomAliasService.class.getDeclaredField("folderLookupService");
+    field.setAccessible(true);
+    field.set(service, folderLookupService);
+    when(folderLookupService.getPinMamePluginFolder(emulator)).thenReturn(pluginFolder);
+    Game game = mock(Game.class);
+    when(game.getGameFolder()).thenReturn(tableFolder);
+    when(game.getEmulator()).thenReturn(emulator);
+
+    assertEquals(new File(pluginFolder, "alias.txt"), service.getPluginAliasFile(game));
+
+    Files.createDirectories(tableFolder.toPath().resolve("pinmame/roms"));
+    assertEquals(new File(tableFolder, "pinmame/alias.txt"), service.getPluginAliasFile(game));
+  }
+
+  @Test
+  void writePluginAliasFile_invalidatesOldAndNewNames(@TempDir Path tempDir) throws IOException {
+    GameCachingService gameCachingService = mock(GameCachingService.class);
+    service.setGameCachingService(gameCachingService);
+    when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(emulator));
+    File aliasFile = Files.writeString(tempDir.resolve("alias.txt"), "old,rom1\r\n").toFile();
+
+    service.writePluginAliasFile(aliasFile, "# comment\nnew,rom2\n");
+
+    assertEquals("# comment\r\nnew,rom2\r\n", Files.readString(aliasFile.toPath()));
+    for (String name : List.of("old", "rom1", "new", "rom2")) {
+      verify(gameCachingService).invalidateByRom(1, name);
+    }
   }
 
   // ---- getVPMAliasFile ----

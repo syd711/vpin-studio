@@ -88,7 +88,7 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
 
   @Override
   public File getPlaylistMediaFolder(@NonNull Playlist playlist, @NonNull VPinScreen screen, boolean create) {
-    // playlists are disabled in Standalone mode, see FrontendType.Standalone
+    // the playlists of the Standalone mode have no media, there is no frontend that shows it
     return null;
   }
 

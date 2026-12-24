@@ -2,12 +2,15 @@ package de.mephisto.vpin.server.vpinmame;
 
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
+import de.mephisto.vpin.restclient.vpinmame.PinMamePluginInfo;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameService;
+import de.mephisto.vpin.server.games.GameValidationService;
 import de.mephisto.vpin.server.games.UniversalUploadService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
@@ -45,6 +49,12 @@ public class VPinMameResource {
 
   @Autowired
   private GameCachingService gameCachingService;
+
+  @Autowired
+  private GameValidationService gameValidationService;
+
+  @Autowired
+  private VPinMameRomAliasService vPinMameRomAliasService;
 
   @GetMapping("/dmddevice.ini") 
   public File getDmdDeviceIni(@RequestParam(value = "emulatorId", defaultValue = "0") int emulatorId) {
@@ -79,6 +89,40 @@ public class VPinMameResource {
   @DeleteMapping("/options/{rom}")
   public Boolean deleteOptions(@PathVariable("rom") String rom) {
     return vPinMameService.deleteOptions(rom);
+  }
+
+  @GetMapping("/plugin/{gameId}")
+  public PinMamePluginInfo getPluginInfo(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    PinMamePluginInfo info = new PinMamePluginInfo();
+    info.setPluginUsed(gameValidationService.isVpx109PinMamePluginUsed(game));
+    if (info.isPluginUsed()) {
+      File aliasFile = vPinMameRomAliasService.getPluginAliasFile(game);
+      info.setAliasFile(aliasFile != null ? aliasFile.getAbsolutePath() : null);
+    }
+    return info;
+  }
+
+  @DeleteMapping("/soundmode/{gameId}")
+  public Boolean resetSoundMode(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    // same order as the PinSound validation
+    String rom = vPinMameService.resetPinSoundMode(game.getRomAlias(), game.getRom(), game.getScannedRom());
+    if (rom == null) {
+      return false;
+    }
+    for (GameEmulator vpxGameEmulator : emulatorService.getVpxGameEmulators()) {
+      gameCachingService.invalidateByRom(vpxGameEmulator.getId(), rom);
+    }
+    return true;
+  }
+
+  private Game getGame(int gameId) {
+    Game game = gameService.getGame(gameId);
+    if (game == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No table found for id " + gameId);
+    }
+    return game;
   }
 
   @GetMapping("/clearcache")

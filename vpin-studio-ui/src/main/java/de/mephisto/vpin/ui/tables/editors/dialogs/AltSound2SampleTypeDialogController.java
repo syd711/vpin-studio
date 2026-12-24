@@ -17,7 +17,6 @@ import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.util.List;
 import java.util.ResourceBundle;
-import java.util.stream.Collectors;
 
 public class AltSound2SampleTypeDialogController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
@@ -180,85 +179,22 @@ public class AltSound2SampleTypeDialogController implements Initializable, Dialo
   }
 
   private void saveDuckingProfiles() {
-    if (ducksMusic.isSelected()) {
-      this.group.addDuck(AltSound2SampleType.music);
-      altSound.addDuckingProfileValue(this.group.getName(), AltSound2SampleType.music);
-    }
-    else {
-      this.group.removeDuck(AltSound2SampleType.music);
-      altSound.removeDuckingProfileValue(this.group.getName(), AltSound2SampleType.music);
-    }
+    saveDuck(ducksMusic, AltSound2SampleType.music);
+    saveDuck(ducksOverlay, AltSound2SampleType.overlay);
+    saveDuck(ducksSolo, AltSound2SampleType.solo);
+    saveDuck(ducksSfx, AltSound2SampleType.sfx);
+    saveDuck(ducksCallout, AltSound2SampleType.callout);
+    altSound.ensureDuckingProfile(this.group.getName());
+  }
 
-    if (ducksOverlay.isSelected()) {
-      if (altSound.getOverlayDuckingProfiles().isEmpty()) {
-        AltSound2DuckingProfile profile = new AltSound2DuckingProfile();
-        profile.setId(1);
-        profile.setType(AltSound2SampleType.overlay);
-        profile.setValues(altSound.getOverlay().getDucks().stream().map(duck -> {
-          AltSoundDuckingProfileValue value = new AltSoundDuckingProfileValue();
-          value.setVolume(60);
-          value.setSampleType(duck);
-          return value;
-        }).collect(Collectors.toList()));
-        altSound.getOverlayDuckingProfiles().add(profile);
-      }
-      this.group.addDuck(AltSound2SampleType.overlay);
-      altSound.addDuckingProfileValue(this.group.getName(), AltSound2SampleType.overlay);
+  private void saveDuck(CheckBox checkBox, AltSound2SampleType duckedType) {
+    if (checkBox.isSelected()) {
+      this.group.addDuck(duckedType);
+      altSound.addDuckingProfileValue(this.group.getName(), duckedType);
     }
     else {
-      this.group.removeDuck(AltSound2SampleType.overlay);
-      altSound.removeDuckingProfileValue(this.group.getName(), AltSound2SampleType.overlay);
-    }
-
-    if (ducksSolo.isSelected()) {
-      this.group.addDuck(AltSound2SampleType.solo);
-      altSound.addDuckingProfileValue(this.group.getName(), AltSound2SampleType.solo);
-    }
-    else {
-      this.group.removeDuck(AltSound2SampleType.solo);
-      altSound.removeDuckingProfileValue(this.group.getName(), AltSound2SampleType.solo);
-    }
-
-    if (ducksSfx.isSelected()) {
-      if (altSound.getSfxDuckingProfiles().isEmpty()) {
-        AltSound2DuckingProfile profile = new AltSound2DuckingProfile();
-        profile.setId(1);
-        profile.setType(AltSound2SampleType.sfx);
-        profile.setValues(altSound.getSfx().getDucks().stream().map(duck -> {
-          AltSoundDuckingProfileValue value = new AltSoundDuckingProfileValue();
-          value.setVolume(60);
-          value.setSampleType(duck);
-          return value;
-        }).collect(Collectors.toList()));
-        altSound.getSfxDuckingProfiles().add(profile);
-      }
-      this.group.addDuck(AltSound2SampleType.sfx);
-      altSound.addDuckingProfileValue(this.group.getName(), AltSound2SampleType.sfx);
-    }
-    else {
-      this.group.removeDuck(AltSound2SampleType.sfx);
-      altSound.removeDuckingProfileValue(this.group.getName(), AltSound2SampleType.sfx);
-    }
-
-    if (ducksCallout.isSelected()) {
-      if (altSound.getCalloutDuckingProfiles().isEmpty()) {
-        AltSound2DuckingProfile profile = new AltSound2DuckingProfile();
-        profile.setId(1);
-        profile.setType(AltSound2SampleType.callout);
-        profile.setValues(altSound.getCallout().getDucks().stream().map(duck -> {
-          AltSoundDuckingProfileValue value = new AltSoundDuckingProfileValue();
-          value.setVolume(60);
-          value.setSampleType(duck);
-          return value;
-        }).collect(Collectors.toList()));
-        altSound.getCalloutDuckingProfiles().add(profile);
-      }
-      this.group.addDuck(AltSound2SampleType.callout);
-      altSound.addDuckingProfileValue(this.group.getName(), AltSound2SampleType.callout);
-    }
-    else {
-      this.group.removeDuck(AltSound2SampleType.callout);
-      altSound.removeDuckingProfileValue(this.group.getName(), AltSound2SampleType.callout);
+      this.group.removeDuck(duckedType);
+      altSound.removeDuckingProfileValue(this.group.getName(), duckedType);
     }
   }
 
@@ -272,15 +208,15 @@ public class AltSound2SampleTypeDialogController implements Initializable, Dialo
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     volumeSlider.valueProperty().addListener((observableValue, number, t1) -> {
-      group.setGroupVol(t1.intValue());
       volumeLabel.setText(String.valueOf(t1.intValue()));
       editingGroup.setGroupVol(t1.intValue());
     });
   }
 
   private void refresh() {
-    volumeLabel.setText(String.valueOf(group.getGroupVol()));
-    volumeSlider.setValue(group.getGroupVol());
+    int volume = group.getGroupVol() != null ? group.getGroupVol() : 100;
+    volumeLabel.setText(String.valueOf(volume));
+    volumeSlider.setValue(volume);
     sampleTypeLabel.setText(group.getName().name().toUpperCase());
 
     ducksCallout.setSelected(false);

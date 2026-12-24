@@ -23,6 +23,7 @@ import de.mephisto.vpin.server.frontend.pinbally.PinballYConnector;
 import de.mephisto.vpin.server.frontend.popper.PinUPConnector;
 import de.mephisto.vpin.server.frontend.standalone.StandaloneConnector;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.playlists.Playlist;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 
 @SpringBootTest
@@ -76,6 +77,45 @@ public class FrontendConnectorsTest extends AbstractVPinServerTest {
 
     int id = testLoad(7, 3);
     testSave(id);
+  }
+
+  @Test
+  public void testStandaloneTableDataAndPlaylists() {
+    setupSystem(FrontendType.Standalone);
+    FrontendConnector connector = frontendService.getFrontendConnector();
+    int gameId = connector.getGames().getFirst().getId();
+
+    TableDetails details = connector.getTableDetails(gameId);
+    details.setStatus(0);
+    details.setGameTheme("Sci-Fi");
+    connector.saveTableDetails(gameId, details);
+    Playlist playlist = new Playlist();
+    playlist.setId(-1);
+    playlist.setName("Own Playlist");
+    playlist.setMenuColor(0xFF0000);
+    int playlistId = connector.savePlaylist(playlist).getId();
+    try {
+      connector.addToPlaylist(playlistId, gameId, 0);
+
+      // read again from the database
+      connector.reloadCache();
+      assertEquals(0, connector.getTableDetails(gameId).getStatus());
+      assertEquals("Sci-Fi", connector.getTableDetails(gameId).getGameTheme());
+      Playlist loaded = connector.getPlaylist(playlistId);
+      assertEquals("Own Playlist", loaded.getName());
+      assertEquals(0xFF0000, loaded.getMenuColor());
+      assertEquals(List.of(gameId), loaded.getGames().stream().map(g -> g.getId()).toList());
+      assertTrue(connector.getPlaylists().stream().anyMatch(p -> p.getId() == playlistId));
+    }
+    finally {
+      connector.deletePlaylist(playlistId);
+      details.setStatus(1);
+      details.setGameTheme(null);
+      connector.saveTableDetails(gameId, details);
+    }
+    connector.reloadCache();
+    assertNull(connector.getPlaylist(playlistId));
+    assertEquals(1, connector.getTableDetails(gameId).getStatus());
   }
 
   @Test

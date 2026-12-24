@@ -86,8 +86,8 @@ public class AltColorServiceFoldersTest {
 
   @Test
   void installedFilesGoToTheFolderVpxReadsThemFrom() throws Exception {
-    when(folderLookupService.getSerumFolder(game, "twst_405")).thenReturn(serumFolder);
-    when(folderLookupService.getVniFolder(game, "twst_405")).thenReturn(vniFolder);
+    when(folderLookupService.getSerumInstallFolder(game, "twst_405")).thenReturn(serumFolder);
+    when(folderLookupService.getVniInstallFolder(game, "twst_405")).thenReturn(vniFolder);
     File download = tempDir.resolve("twst_405.cRZ").toFile();
     Files.writeString(download.toPath(), "serum");
 
@@ -121,8 +121,8 @@ public class AltColorServiceFoldersTest {
 
   @Test
   void serumFileReplacesThePin2dmdFiles() throws Exception {
-    when(folderLookupService.getSerumFolder(game, "twst_405")).thenReturn(serumFolder);
-    when(folderLookupService.getVniFolder(game, "twst_405")).thenReturn(vniFolder);
+    when(folderLookupService.getSerumInstallFolder(game, "twst_405")).thenReturn(serumFolder);
+    when(folderLookupService.getVniInstallFolder(game, "twst_405")).thenReturn(vniFolder);
     create(vniFolder, "pin2dmd.pal");
     create(vniFolder, "pin2dmd.vni");
     File download = tempDir.resolve("twst_405.cROMc").toFile();
@@ -163,8 +163,8 @@ public class AltColorServiceFoldersTest {
     when(clone.getEmulator()).thenReturn(mock(GameEmulator.class));
     when(clone.getRom()).thenReturn("twst_405");
     when(folderLookupService.getAltColorFolders(clone, "twst_405")).thenReturn(List.of(targetSerumFolder, targetVniFolder));
-    when(folderLookupService.getSerumFolder(clone, "twst_405")).thenReturn(targetSerumFolder);
-    when(folderLookupService.getVniFolder(clone, "twst_405")).thenReturn(targetVniFolder);
+    when(folderLookupService.getSerumInstallFolder(clone, "twst_405")).thenReturn(targetSerumFolder);
+    when(folderLookupService.getVniInstallFolder(clone, "twst_405")).thenReturn(targetVniFolder);
 
     altColorService.copyAltColor(game, clone);
 
@@ -178,5 +178,47 @@ public class AltColorServiceFoldersTest {
   private void create(File folder, String name) throws Exception {
     folder.mkdirs();
     new File(folder, name).createNewFile();
+  }
+
+  @Test
+  void aliasTableIsInstalledToTheFolderOfTheAlias() throws Exception {
+    File aliasFolder = tempDir.resolve("serum/twst_alias").toFile();
+    create(serumFolder, "twst_405.cROMc");
+    when(game.getRomAlias()).thenReturn("twst_alias");
+    when(folderLookupService.getAltColorFolders(game, "twst_alias")).thenReturn(List.of(aliasFolder));
+    when(folderLookupService.isColorizationPluginUsed(game)).thenReturn(true);
+    when(folderLookupService.getSerumInstallFolder(game, "twst_alias")).thenReturn(aliasFolder);
+    when(folderLookupService.getVniInstallFolder(game, "twst_alias")).thenReturn(tempDir.resolve("vni/twst_alias").toFile());
+    File download = tempDir.resolve("colors.CROMC").toFile();
+    Files.writeString(download.toPath(), "serum");
+
+    altColorService.installAltColorFromFile(game, download);
+
+    assertThat(new File(aliasFolder, "twst_alias.cROMc")).exists();
+    assertThat(new File(serumFolder, "twst_405.cROMc")).exists();
+  }
+
+  @Test
+  void sharedBackupIsRestoredNextToTheTable() throws Exception {
+    File shared = tempDir.resolve("altcolor/twst_405").toFile();
+    create(new File(shared, "backups"), "pin2dmd[2026-01-01-10-00-00].pal");
+    when(folderLookupService.getAltColorFolders(game, "twst_405")).thenReturn(List.of(serumFolder, vniFolder, shared));
+    when(folderLookupService.getSerumInstallFolder(game, "twst_405")).thenReturn(serumFolder);
+    when(folderLookupService.getVniInstallFolder(game, "twst_405")).thenReturn(vniFolder);
+
+    assertThat(altColorService.restore(game, "pin2dmd[2026-01-01-10-00-00].pal")).isTrue();
+    assertThat(new File(vniFolder, "pin2dmd.pal")).exists();
+
+    assertThat(altColorService.restore(game, "other[2026-01-01-10-00-00].pal")).isFalse();
+    assertThat(altColorService.deleteBackup(game, "pin2dmd[2026-01-01-10-00-00].pal")).isTrue();
+    assertThat(new File(shared, "backups").list()).isEmpty();
+  }
+
+  @Test
+  void suffixesAreCaseInsensitive() throws Exception {
+    create(vniFolder, "PIN2DMD.PAL");
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pal);
+    create(serumFolder, "twst_405.crz");
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.serum);
   }
 }

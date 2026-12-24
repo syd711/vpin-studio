@@ -129,6 +129,12 @@ public class AltSound2EditorController implements Initializable {
   private CheckBox recordSoundCmdsCheckbox;
 
   @FXML
+  private CheckBox newSoundCommandsCheckbox;
+
+  @FXML
+  private CheckBox useLoopPointsCheckbox;
+
+  @FXML
   private Spinner<Integer> skipCountSpinner;
 
   private ChangeListener<String> channelComboChangeListener;
@@ -171,40 +177,8 @@ public class AltSound2EditorController implements Initializable {
           Messages.get("dialog.profile_delete_reset_hint"),
           Messages.get("dialog.profile_delete_ducking_hint"));
       if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-//        altSound.getMusicDuckingProfiles().remove(value);
-//        altSound.getSoloDuckingProfiles().remove(value);
-        altSound.getSfxDuckingProfiles().remove(value);
-        altSound.getOverlayDuckingProfiles().remove(value);
-        altSound.getCalloutDuckingProfiles().remove(value);
-
-        if (altSound.getCalloutDuckingProfiles().isEmpty()) {
-          altSound.getSfx().removeDuck(value.getType());
-          altSound.getSfxDuckingProfiles().forEach(p -> p.removeProfileValue(value.getType()));
-          altSound.getOverlay().removeDuck(value.getType());
-          altSound.getOverlayDuckingProfiles().forEach(p -> p.removeProfileValue(value.getType()));
-        }
-
-        if (altSound.getSfxDuckingProfiles().isEmpty()) {
-          altSound.getCallout().removeDuck(value.getType());
-          altSound.getCalloutDuckingProfiles().forEach(p -> p.removeProfileValue(value.getType()));
-          altSound.getOverlay().removeDuck(value.getType());
-          altSound.getOverlayDuckingProfiles().forEach(p -> p.removeProfileValue(value.getType()));
-        }
-
-        if (altSound.getOverlayDuckingProfiles().isEmpty()) {
-          altSound.getCallout().removeDuck(value.getType());
-          altSound.getCalloutDuckingProfiles().forEach(p -> p.removeProfileValue(value.getType()));
-          altSound.getSfx().removeDuck(value.getType());
-          altSound.getSfxDuckingProfiles().forEach(p -> p.removeProfileValue(value.getType()));
-        }
-
-        List<AltSoundEntry> entries = altSound.getEntries();
-        for (AltSoundEntry entry : entries) {
-          if (entry.getChannel().equalsIgnoreCase(value.getType().name()) && entry.getDuck() == value.getId()) {
-            entry.setDuck(0);
-            LOG.info("Setting " + entry.getFilename() + " to ducking profile 0");
-          }
-        }
+        altSound.removeProfile(value);
+        profilesCombo.setValue(null);
 
         refreshProfiles();
         refresh();
@@ -214,8 +188,12 @@ public class AltSound2EditorController implements Initializable {
 
   @FXML
   private void onProfileEdit() {
-    TableDialogs.openAltSound2ProfileEditor(altSound, this.profilesCombo.getValue());
-    refresh();
+    AltSound2DuckingProfile profile = this.profilesCombo.getValue();
+    AltSound2DuckingProfile edited = TableDialogs.openAltSound2ProfileEditor(altSound, profile);
+    if (edited != null) {
+      profile.setValues(edited.getValues());
+      refresh();
+    }
   }
 
   @FXML
@@ -345,6 +323,8 @@ public class AltSound2EditorController implements Initializable {
     // registered once, they always write into the currently edited ALT sound (which is reloaded on save)
     romVolCtrlCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> altSound.setRomVolumeControl(t1));
     recordSoundCmdsCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> altSound.setRecordSoundCmds(t1));
+    newSoundCommandsCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> altSound.setNewSoundCommands(t1));
+    useLoopPointsCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> altSound.setUseLoopPoints(t1));
     skipCountSpinner.valueProperty().addListener((observable, oldValue, newValue) -> altSound.setCommandSkipCount(newValue));
 
     tableView.getSelectionModel().getSelectedItems().addListener((ListChangeListener<AltSoundEntryModel>) c -> refreshEditorForSelection());
@@ -359,6 +339,8 @@ public class AltSound2EditorController implements Initializable {
 
     romVolCtrlCheckbox.setSelected(altSound.isRomVolumeControl());
     recordSoundCmdsCheckbox.setSelected(altSound.isRecordSoundCmds());
+    newSoundCommandsCheckbox.setSelected(altSound.isNewSoundCommands());
+    useLoopPointsCheckbox.setSelected(altSound.isUseLoopPoints());
     skipCountSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, altSound.getCommandSkipCount()));
 
     refreshProfiles();

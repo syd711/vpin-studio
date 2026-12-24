@@ -26,6 +26,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.scene.Parent;
+import javafx.scene.control.Label;
 import javafx.scene.control.Accordion;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -91,6 +92,9 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
 
   @FXML
   private TitledPane titledPaneMame;
+
+  @FXML
+  private Label mameTitleLabel;
 
   @FXML
   private TitledPane titledPaneVps;
@@ -712,6 +716,9 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
       if (titledPaneAltColor.isExpanded() && titledPaneAltColor.isVisible()) {
         this.tablesSidebarAltColorController.setGame(g);
       }
+      if (g.isPresent()) {
+        mameTitleLabel.setText(getMameSectionName(g.get()));
+      }
       if (titledPaneMame.isExpanded() && titledPaneMame.isVisible()) {
         this.tablesSidebarMameController.setGame(g);
       }
@@ -820,6 +827,14 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
    */
   public enum Section {
     TableData, Backglass, DMD, AltSound, AltColor, Pov, Mame, Vps, ScriptDetails, PupPack
+  }
+
+  /**
+   * VPX 10.9 has its own PinMAME plugin, the VPinMAME options are only used by some of its tables.
+   */
+  public static String getMameSectionName(GameRepresentation game) {
+    GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
+    return Messages.get(emulator != null && emulator.isVpx109Emulator() ? "tables.tables_sidebar_mame.rom_pinmame" : "components.components.vpin_mame");
   }
 
   private TitledPane getTitledPane(Section section) {

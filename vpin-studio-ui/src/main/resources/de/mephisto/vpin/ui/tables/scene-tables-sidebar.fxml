@@ -257,7 +257,7 @@
                   <HBox alignment="CENTER_LEFT" spacing="10.0">
                      <children>
                         <FontIcon iconLiteral="mdi2c-chip" iconSize="18" styleClass="c-icon-muted" />
-                        <Label styleClass="sm-collapsible-title" text="%components.components.vpin_mame" />
+                        <Label fx:id="mameTitleLabel" styleClass="sm-collapsible-title" text="%components.components.vpin_mame" />
                         <Pane HBox.hgrow="ALWAYS" />
                         <HBox alignment="CENTER_RIGHT" spacing="6.0">
                            <children>

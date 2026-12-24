@@ -109,24 +109,70 @@ public class VPinScreenService implements InitializingBean {
    */
   @Nullable
   private FrontendPlayerDisplay getVpxWindowDisplay(@NonNull VPinScreen screen) {
-    DisplayWindow window = getDisplayWindow(screen);
-    if (window == null && !VPinScreen.PlayField.equals(screen)) {
-      return null;
-    }
     GameEmulator emulator = frontendService.getFrontendConnector().getEmulators().stream()
         .filter(GameEmulator::isVpxEmulator).findFirst().orElse(null);
     if (emulator == null) {
       return null;
     }
-    Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
-    List<MonitorInfo> monitors = systemService.getMonitorInfos();
-    FrontendPlayerDisplay display = window != null
-        ? toVpxWindowDisplay(screen, window, emulator.getEmulatorVersion(), values.getOrDefault(window.name().toLowerCase(Locale.ROOT), Map.of()), monitors)
-        : toVpxPlayfieldDisplay(emulator.getEmulatorVersion(), values.getOrDefault("player", Map.of()), monitors);
+    FrontendPlayerDisplay display = toVpxDisplay(screen, emulator.getEmulatorVersion(), vpxSettingsService.getIniValues(emulator), systemService.getMonitorInfos());
     if (display != null) {
-      LOG.info("Using the {} window of VPinballX.ini for the recording of {}: {}", window != null ? window : "Playfield", screen, display);
+      LOG.info("Using the window of VPinballX.ini for the recording of {}: {}", screen, display);
     }
     return display;
+  }
+
+  /**
+   * @param values the lower case sections of the VPinballX.ini with their lower case keys
+   */
+  @Nullable
+  private static FrontendPlayerDisplay toVpxDisplay(@NonNull VPinScreen screen, @Nullable String version,
+                                                    @NonNull Map<String, Map<String, String>> values, @NonNull List<MonitorInfo> monitors) {
+    if (VPinScreen.PlayField.equals(screen)) {
+      return toVpxPlayfieldDisplay(version, values.getOrDefault("player", Map.of()), monitors);
+    }
+    DisplayWindow window = getDisplayWindow(screen);
+    return window == null ? null
+        : toVpxWindowDisplay(screen, window, version, values.getOrDefault(window.name().toLowerCase(Locale.ROOT), Map.of()), monitors);
+  }
+
+  /**
+   * @param emulatorName the name to add to the ones of the windows, null if there is only one emulator
+   * @return the windows of VPX 10.9 that are not embedded in the playfield, empty for older versions
+   */
+  @NonNull
+  static List<FrontendPlayerDisplay> toVpxDisplays(@Nullable String version, @NonNull Map<String, Map<String, String>> values,
+                                                   @NonNull List<MonitorInfo> monitors, @Nullable String emulatorName) {
+    List<FrontendPlayerDisplay> displays = new ArrayList<>();
+    for (VPinScreen screen : List.of(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Topper)) {
+      FrontendPlayerDisplay display = toVpxDisplay(screen, version, values, monitors);
+      if (display != null) {
+        String name = VPinScreen.DMD.equals(screen) ? DisplayWindow.ScoreView.name() : display.getName();
+        display.setName(emulatorName != null ? name + " (" + emulatorName + ")" : name);
+        displays.add(display);
+      }
+    }
+    return displays;
+  }
+
+  /**
+   * There are no frontend displays in Standalone mode, but the windows of all VPX 10.9 installations. The screenres.txt
+   * is only used by the B2S server of older versions and the other emulators.
+   */
+  private FrontendScreenSummary getStandaloneScreenSummary(@NonNull List<MonitorInfo> monitors) {
+    List<GameEmulator> emulators = frontendService.getFrontendConnector().getEmulators().stream()
+        .filter(e -> e.isVpxEmulator() && e.isEnabled()).toList();
+    FrontendScreenSummary summary = new FrontendScreenSummary();
+    for (GameEmulator emulator : emulators) {
+      summary.getVpxDisplaysDisplays().addAll(toVpxDisplays(emulator.getEmulatorVersion(), vpxSettingsService.getIniValues(emulator),
+          monitors, emulators.size() > 1 ? emulator.getName() : null));
+    }
+    if (emulators.isEmpty() || emulators.stream().anyMatch(e -> !EmulatorVersion.isVpx109CommandLine(e.getEmulatorVersion()))) {
+      summary.setScreenResDisplays(getScreenResDisplays());
+      List<String> errors = new ArrayList<>();
+      checkMonitors(errors, monitors);
+      summary.setErrors(errors);
+    }
+    return summary;
   }
 
   /**
@@ -439,6 +485,9 @@ public class VPinScreenService implements InitializingBean {
 
   public FrontendScreenSummary getScreenSummary() {
     List<MonitorInfo> monitors = systemService.getMonitorInfos();
+    if (FrontendType.Standalone.equals(systemService.getFrontendType())) {
+      return getStandaloneScreenSummary(monitors);
+    }
 
     FrontendScreenSummary summary = new FrontendScreenSummary();
     summary.setScreenResDisplays(getScreenResDisplays());

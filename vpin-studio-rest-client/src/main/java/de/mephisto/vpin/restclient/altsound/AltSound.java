@@ -28,6 +28,14 @@ public class AltSound {
   private boolean recordSoundCmds;
   private boolean romVolumeControl;
 
+  //both formats, VPX 10.9 / PinMAME 3.7 and later
+  private boolean newSoundCommands;
+  private boolean useLoopPoints;
+
+  //the comment lines above the header and below the last row of the CSV file
+  private List<String> headerComments = new ArrayList<>();
+  private List<String> trailingComments = new ArrayList<>();
+
   private File csvFile;
 
   private AltSound2Group music;
@@ -44,6 +52,44 @@ public class AltSound {
 
   private AltSound2Group overlay;
   private List<AltSound2DuckingProfile> overlayDuckingProfiles = new ArrayList<>();
+
+  /**
+   * new_sound_commands of the altsound.ini: the pack is made for the real sound commands of the game.
+   */
+  public boolean isNewSoundCommands() {
+    return newSoundCommands;
+  }
+
+  public void setNewSoundCommands(boolean newSoundCommands) {
+    this.newSoundCommands = newSoundCommands;
+  }
+
+  /**
+   * use_loop_points of the altsound.ini: looping samples repeat only the loop stored in the audio file.
+   */
+  public boolean isUseLoopPoints() {
+    return useLoopPoints;
+  }
+
+  public void setUseLoopPoints(boolean useLoopPoints) {
+    this.useLoopPoints = useLoopPoints;
+  }
+
+  public List<String> getHeaderComments() {
+    return headerComments;
+  }
+
+  public void setHeaderComments(List<String> headerComments) {
+    this.headerComments = headerComments != null ? headerComments : new ArrayList<>();
+  }
+
+  public List<String> getTrailingComments() {
+    return trailingComments;
+  }
+
+  public void setTrailingComments(List<String> trailingComments) {
+    this.trailingComments = trailingComments != null ? trailingComments : new ArrayList<>();
+  }
 
   public String getFolder() {
     return folder;
@@ -249,30 +295,43 @@ public class AltSound {
 
   public String toCSV() {
     StringBuilder builder = new StringBuilder();
+    appendLines(builder, headerComments);
     builder.append("\"");
     builder.append(String.join("\",\"", this.headers.isEmpty() ? AltSoundEntry.DEFAULT_HEADERS : this.headers));
     builder.append("\"");
     builder.append("\n");
 
     for (AltSoundEntry entry : this.entries) {
+      appendLines(builder, entry.getComments());
       builder.append(entry.toCSV(this));
       builder.append("\n");
     }
+    appendLines(builder, trailingComments);
 
     return builder.toString();
   }
 
   public String toGSoundCSV() {
     StringBuilder builder = new StringBuilder();
+    appendLines(builder, headerComments);
     builder.append(this.headers.isEmpty() ? "ID,TYPE,GAIN,DUCKING_PROFILE,FNAME" : String.join(",", this.headers));
     builder.append("\n");
 
     for (AltSoundEntry entry : this.entries) {
+      appendLines(builder, entry.getComments());
       builder.append(entry.toGSoundCSV(this));
       builder.append("\n");
     }
+    appendLines(builder, trailingComments);
 
     return builder.toString();
+  }
+
+  private static void appendLines(StringBuilder builder, List<String> lines) {
+    for (String line : lines) {
+      builder.append(line);
+      builder.append("\n");
+    }
   }
 
   public List<AltSound2DuckingProfile> getProfiles(AltSound2SampleType sampleType) {
@@ -308,6 +367,40 @@ public class AltSound {
     }
   }
 
+  /**
+   * Deletes the profile, the samples that use it are reset to the default profile. A sample type without any profile
+   * must not duck others, the pack would not be loaded anymore.
+   */
+  public void removeProfile(AltSound2DuckingProfile profile) {
+    List<AltSound2DuckingProfile> profiles = getProfiles(profile.getType());
+    profiles.remove(profile);
+    for (AltSoundEntry entry : entries) {
+      if (profile.getType().name().equalsIgnoreCase(entry.getChannel()) && entry.getDuck() == profile.getId()) {
+        entry.setDuck(0);
+      }
+    }
+    AltSound2Group group = getGroup(profile.getType());
+    if (profiles.isEmpty() && group != null) {
+      group.setDucks(new ArrayList<>());
+    }
+  }
+
+  /**
+   * Creates the first profile of a sample type that ducks others but has no profile: the pack would not be loaded.
+   */
+  public void ensureDuckingProfile(AltSound2SampleType sampleType) {
+    AltSound2Group group = getGroup(sampleType);
+    List<AltSound2DuckingProfile> profiles = getProfiles(sampleType);
+    if (group == null || group.getDucks().isEmpty() || !profiles.isEmpty()) {
+      return;
+    }
+    AltSound2DuckingProfile profile = new AltSound2DuckingProfile();
+    profile.setId(1);
+    profile.setType(sampleType);
+    group.getDucks().forEach(duck -> profile.addProfileValue(duck, AltSound2DuckingProfile.DEFAULT_VOLUME));
+    profiles.add(profile);
+  }
+
   public AltSound2Group getGroup(AltSound2SampleType sampleType) {
     return switch (sampleType) {
       case sfx -> sfx;
@@ -329,9 +422,9 @@ public class AltSound {
 
   public void addDuckingProfileValue(AltSound2SampleType profileListType, AltSound2SampleType typeToAdd) {
     switch (profileListType) {
-      case sfx -> getSfxDuckingProfiles().forEach(p -> p.addProfileValue(typeToAdd, 60));
-      case callout -> getCalloutDuckingProfiles().forEach(p -> p.addProfileValue(typeToAdd, 60));
-      case overlay -> getOverlayDuckingProfiles().forEach(p -> p.addProfileValue(typeToAdd, 60));
+      case sfx -> getSfxDuckingProfiles().forEach(p -> p.addProfileValue(typeToAdd, AltSound2DuckingProfile.DEFAULT_VOLUME));
+      case callout -> getCalloutDuckingProfiles().forEach(p -> p.addProfileValue(typeToAdd, AltSound2DuckingProfile.DEFAULT_VOLUME));
+      case overlay -> getOverlayDuckingProfiles().forEach(p -> p.addProfileValue(typeToAdd, AltSound2DuckingProfile.DEFAULT_VOLUME));
     }
   }
 }

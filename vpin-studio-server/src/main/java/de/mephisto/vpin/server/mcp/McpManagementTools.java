@@ -15,6 +15,7 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameLifecycleService;
 import de.mephisto.vpin.server.games.GameMediaService;
 import de.mephisto.vpin.server.games.GameService;
+import de.mephisto.vpin.server.games.GameValidationService;
 import de.mephisto.vpin.server.games.GamesResource;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.vps.VpsService;
@@ -72,6 +73,9 @@ public class McpManagementTools implements McpToolProvider {
 
   @Autowired
   private AltColorService altColorService;
+
+  @Autowired
+  private GameValidationService gameValidationService;
 
   @Autowired
   private GameLifecycleService gameLifecycleService;
@@ -139,7 +143,7 @@ public class McpManagementTools implements McpToolProvider {
     tools.add(McpTool.write(McpToolGroup.TABLES, "set_component_enabled", "Enable or disable a table component",
         "Enables or disables the PUP pack, ALT sound or ALT color of a table, or disables its backglass. The files are "
             + "kept. To enable a disabled backglass use set_active_backglass. PUP packs played by the PUP plugin of VPX "
-            + "(default of VPX 10.9) cannot be disabled.",
+            + "(default of VPX 10.9) cannot be disabled, ALT sound played by its AltSound plugin cannot be switched.",
         schema(Map.of(
             "id", prop("integer", "The table id, see search_tables."),
             "component", enumProp("The component.", List.of("PUP_PACK", "ALT_SOUND", "ALT_COLOR", "BACKGLASS")),
@@ -383,6 +387,10 @@ public class McpManagementTools implements McpToolProvider {
         if (!game.isAltSoundAvailable() || StringUtils.isEmpty(game.getRom())) {
           throw new McpToolException("\"" + game.getGameDisplayName() + "\" has no ALT sound.");
         }
+        if (gameValidationService.isVpx109PinMamePluginUsed(game)) {
+          throw new McpToolException("The ALT sound of \"" + game.getGameDisplayName() + "\" cannot be switched: the AltSound plugin of "
+              + "VPX 10.9 plays every pack it finds. Disable the plugin in the VPX settings of the table instead.");
+        }
         altSoundService.setAltSoundEnabled(game.getRom(), enabled);
         gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_SOUND, game.getRom());
       }
@@ -392,6 +400,10 @@ public class McpManagementTools implements McpToolProvider {
         }
         if (!game.isVpxGame()) {
           throw new McpToolException("ALT color can only be switched for Visual Pinball X tables.");
+        }
+        if (gameValidationService.isVpx109PinMamePluginUsed(game)) {
+          throw new McpToolException("The ALT color of \"" + game.getGameDisplayName() + "\" cannot be switched: the Serum and VNI plugins of "
+              + "VPX 10.9 use every colorization they find. Disable the plugins in the VPX settings of the table instead.");
         }
         altColorService.setAltColorEnabled(game, enabled);
       }

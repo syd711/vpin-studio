@@ -59,8 +59,11 @@ public class FeaturesInfo {
   /** Whether statistics are recorded by the frontend */
   public boolean STATISTICS_ENABLED = true;
 
-  /** Whether controls are supported by the frontend */
+  /** Whether the frontend has controls, the keys to show the media of its screens */
   public boolean CONTROLS_ENABLED = true;
+
+  /** Whether the pause menu preferences are available */
+  public boolean PAUSE_MENU_ENABLED = true;
 
   /** Whether the overlay preferences are available */
   public boolean OVERLAY_ENABLED = true;

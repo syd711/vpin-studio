@@ -277,6 +277,9 @@ public class VpxSettingsCheckService {
     if (!folder.isDirectory()) {
       warn(row, Code.PLUGIN_FOLDER_MISSING, kind.name(), folder.getAbsolutePath());
     }
+    else if (kind == FolderKind.ALTSOUND && !VpxPluginFolders.isAltSoundFolderName(folder)) {
+      warn(row, Code.ALTSOUND_FOLDER_NAME, folder.getAbsolutePath());
+    }
     return row;
   }
 
@@ -624,23 +627,23 @@ public class VpxSettingsCheckService {
     String rom = !StringUtils.isEmpty(game.getRom()) ? game.getRom() : game.getScannedRom();
 
     if (!StringUtils.isEmpty(rom)) {
+      // the ALT sound and ALT color folders are named after the alias
+      String folderName = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : rom;
       if (sharedAltSound != null
-          && !new File(tableFolder, "altsound/" + rom).isDirectory()
-          && !new File(tableFolder, FolderLookupService.PINMAME_FOLDER + "/altsound/" + rom).isDirectory()
-          && containsFiles(new File(sharedAltSound, rom))) {
+          && !new File(tableFolder, "altsound/" + folderName).isDirectory()
+          && !new File(tableFolder, FolderLookupService.PINMAME_FOLDER + "/altsound/" + folderName).isDirectory()
+          && containsFiles(new File(sharedAltSound, folderName))) {
         issues.add(TableIssue.ALTSOUND);
       }
 
-      if (sharedAltColor != null && !new File(tableFolder, FolderLookupService.PINMAME_FOLDER + "/altcolor/" + rom).isDirectory()) {
-        File[] shared = new File(sharedAltColor, rom).listFiles(File::isFile);
-        if (shared != null && shared.length > 0) {
-          boolean hasSerum = Arrays.stream(shared).anyMatch(VpxSettingsCheckService::isSerumFile);
-          boolean hasVni = Arrays.stream(shared).anyMatch(f -> !isSerumFile(f));
-          boolean serumMissing = serum && hasSerum && !containsFiles(new File(tableFolder, "serum/" + rom));
-          boolean vniMissing = vni && hasVni && !containsFiles(new File(tableFolder, "vni/" + rom));
-          if (serumMissing || vniMissing) {
-            issues.add(TableIssue.ALTCOLOR);
-          }
+      if (sharedAltColor != null) {
+        // the plugins look for the alias, the files may still be in the folder of the ROM
+        File sharedFolder = new File(sharedAltColor, folderName);
+        File[] shared = (containsFiles(sharedFolder) ? sharedFolder : new File(sharedAltColor, rom)).listFiles(File::isFile);
+        boolean found = java.util.stream.Stream.of("serum/", "serum/pinmame/", "vni/", "vni/pinmame/", FolderLookupService.PINMAME_FOLDER + "/altcolor/")
+            .anyMatch(path -> containsFiles(new File(tableFolder, path + folderName)));
+        if (shared != null && !found && Arrays.stream(shared).anyMatch(f -> isSerumFile(f) ? serum : vni)) {
+          issues.add(TableIssue.ALTCOLOR);
         }
       }
     }

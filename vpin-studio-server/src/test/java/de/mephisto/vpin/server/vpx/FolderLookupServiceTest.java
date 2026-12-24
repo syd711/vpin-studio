@@ -819,4 +819,132 @@ public class FolderLookupServiceTest {
     when(game.getEmulator()).thenReturn(emulator);
     return game;
   }
+
+  // ---- ALT sound next to a table without a pinmame folder (VPX 10.9) ----
+
+  @Test
+  void getAltSoundFolder_vpx109_findsPackNextToTableWithoutPinMameFolder() {
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    File pack = new File(tableFolder, "altsound/twst_405");
+    pack.mkdirs();
+    GameEmulator emulator = legacyEmulator();
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    lenient().when(vpxSettingsService.isPluginEnabled(eq(emulator), anyString())).thenReturn(true);
+    Game game = tableGame(emulator, tableFolder);
+
+    assertThat(folderLookupService.getAltSoundFolder(game, "twst_405")).isEqualTo(pack);
+    assertThat(folderLookupService.getAltSoundRootFolder(game, "twst_405")).isEqualTo(pack.getParentFile());
+    // no pack next to the table: the shared folder
+    assertThat(folderLookupService.getAltSoundFolder(game, "other")).isEqualTo(tempDir.resolve("VPinMAME/altsound/other").toFile());
+
+    // the legacy VPinMAME does not read it
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.0");
+    assertThat(folderLookupService.getAltSoundFolder(game, "twst_405")).isEqualTo(tempDir.resolve("VPinMAME/altsound/twst_405").toFile());
+  }
+
+  @Test
+  void getAltSoundInstallFolder_vpx109_isNextToTheTable() throws Exception {
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    File sharedRoot = tempDir.resolve("VPinMAME/altsound").toFile();
+    File shared = new File(sharedRoot, "twst_405");
+    shared.mkdirs();
+    File next = new File(tableFolder, "altsound/twst_405");
+    GameEmulator emulator = legacyEmulator();
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    lenient().when(vpxSettingsService.isPluginEnabled(eq(emulator), anyString())).thenReturn(true);
+    Game game = tableGame(emulator, tableFolder);
+
+    // an existing shared pack is still shown, but a new one is installed where VPX finds it
+    assertThat(folderLookupService.getAltSoundFolder(game, "twst_405")).isEqualTo(shared);
+    assertThat(folderLookupService.getAltSoundInstallFolder(game, "twst_405")).isEqualTo(next);
+
+    // tables that use the legacy VPinMAME: by the table ini or by the legacy B2S server
+    when(vpxSettingsService.getTableIniValue(game, "Plugin.PinMAME", "Enable")).thenReturn("0");
+    assertThat(folderLookupService.getAltSoundInstallFolder(game, "twst_405")).isEqualTo(shared);
+    when(vpxSettingsService.getTableIniValue(game, "Plugin.PinMAME", "Enable")).thenReturn(null);
+    File backglass = tempDir.resolve("Twister.directb2s").toFile();
+    backglass.createNewFile();
+    when(game.getDirectB2SFile()).thenReturn(backglass);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2S")).thenReturn(false);
+    assertThat(folderLookupService.getAltSoundInstallFolder(game, "twst_405")).isEqualTo(shared);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2S")).thenReturn(true);
+
+    // the folder of the plugin, if the plugin can read it
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(new VpxPluginFolders(null, sharedRoot, null, null, null, null, java.util.List.of()));
+    assertThat(folderLookupService.getAltSoundInstallFolder(game, "twst_405")).isEqualTo(shared);
+    File sounds = tempDir.resolve("sounds").toFile();
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(new VpxPluginFolders(null, sounds, null, null, null, null, java.util.List.of()));
+    assertThat(folderLookupService.getAltSoundInstallFolder(game, "twst_405")).isEqualTo(next);
+
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.1");
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(null);
+    assertThat(folderLookupService.getAltSoundInstallFolder(game, "twst_405")).isEqualTo(shared);
+  }
+
+  // ---- ALT color of VPX 10.9 ----
+
+  @Test
+  void altColor_vpx109_isInstalledNextToTheTable() throws Exception {
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    File shared = tempDir.resolve("VPinMAME/altcolor/twst_405").toFile();
+    shared.mkdirs();
+    new File(shared, "twst_405.cROMc").createNewFile();
+    File serum = new File(tableFolder, "serum/twst_405");
+    File vni = new File(tableFolder, "vni/twst_405");
+    GameEmulator emulator = legacyEmulator();
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    lenient().when(vpxSettingsService.isPluginEnabled(eq(emulator), anyString())).thenReturn(true);
+    Game game = tableGame(emulator, tableFolder);
+
+    // the shared files are still shown
+    assertThat(folderLookupService.getAltColorFolders(game, "twst_405")).containsExactly(shared);
+    assertThat(folderLookupService.isColorizationPluginUsed(game)).isTrue();
+    assertThat(folderLookupService.getSerumInstallFolder(game, "twst_405")).isEqualTo(serum);
+    assertThat(folderLookupService.getVniInstallFolder(game, "twst_405")).isEqualTo(vni);
+
+    // the table uses the legacy VPinMAME
+    when(vpxSettingsService.getTableIniValue(game, "Plugin.PinMAME", "Enable")).thenReturn("0");
+    assertThat(folderLookupService.isColorizationPluginUsed(game)).isFalse();
+    assertThat(folderLookupService.getSerumInstallFolder(game, "twst_405")).isEqualTo(shared);
+    when(vpxSettingsService.getTableIniValue(game, "Plugin.PinMAME", "Enable")).thenReturn(null);
+
+    // the folder set for the plugin
+    File serumPath = tempDir.resolve("serumPath").toFile();
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(pluginFolders(null, null, serumPath, null));
+    assertThat(folderLookupService.getSerumInstallFolder(game, "twst_405")).isEqualTo(new File(serumPath, "twst_405"));
+    assertThat(folderLookupService.getVniInstallFolder(game, "twst_405")).isEqualTo(vni);
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(null);
+
+    // files next to the table replace the shared ones, also those of the other kind
+    vni.mkdirs();
+    new File(vni, "pin2dmd.pal").createNewFile();
+    assertThat(folderLookupService.getAltColorFolders(game, "twst_405")).containsExactly(serum, vni);
+    // same with a pinmame folder next to the table
+    folderLookupService.createPerTableFileStructure(tableFolder);
+    assertThat(folderLookupService.getAltColorFolders(game, "twst_405")).containsExactly(serum, vni);
+    org.apache.commons.io.FileUtils.deleteDirectory(new File(tableFolder, "pinmame"));
+
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.1");
+    assertThat(folderLookupService.getAltColorFolders(game, "twst_405")).containsExactly(shared);
+    assertThat(folderLookupService.getVniInstallFolder(game, "twst_405")).isEqualTo(shared);
+  }
+
+  @Test
+  void altColor_perTableFolder_findsTheFolderOfThePlugin() throws Exception {
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    File serumPath = tempDir.resolve("serumPath").toFile();
+    new File(serumPath, "twst_405").mkdirs();
+    new File(serumPath, "twst_405/twst_405.cROMc").createNewFile();
+    GameEmulator emulator = legacyEmulator();
+    when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    when(vpxSettingsService.getPluginFolders(emulator)).thenReturn(pluginFolders(null, null, serumPath, null));
+    Game game = tableGame(emulator, tableFolder);
+    folderLookupService.createPerTableFileStructure(tableFolder);
+
+    assertThat(folderLookupService.getSerumFolder(game, "twst_405")).isEqualTo(new File(serumPath, "twst_405"));
+    assertThat(folderLookupService.getSerumInstallFolder(game, "twst_405")).isEqualTo(new File(tableFolder, "serum/twst_405"));
+  }
 }

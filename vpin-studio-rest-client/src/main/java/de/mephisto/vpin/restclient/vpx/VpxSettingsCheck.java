@@ -55,6 +55,8 @@ public class VpxSettingsCheck {
     PINMAME_PATH_MISSING(Severity.WARN, true),
     PINMAME_PLUGIN_OFF(Severity.INFO, false),
     PLUGIN_FOLDER_MISSING(Severity.WARN, false),
+    /** the AltSound plugin only finds packs in a folder named "altsound" */
+    ALTSOUND_FOLDER_NAME(Severity.WARN, false),
     PUP_FOLDER_MISMATCH(Severity.WARN, true),
     PUP_FOLDER_UNSET(Severity.WARN, true),
     SHARED_ALTSOUND_UNUSED(Severity.WARN, false),

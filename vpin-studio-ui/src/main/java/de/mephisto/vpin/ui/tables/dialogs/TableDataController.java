@@ -993,7 +993,6 @@ public class TableDataController extends BasePrevNextController implements AutoC
         gameName.setText(oldValue);
       }
     });
-    gameName.setDisable(Features.IS_STANDALONE);
 
     tableDetailsBinder.bindTextField(gameFileName, "gameFileName", (observable, oldValue, newValue) -> {
       if (oldValue != null && oldValue.contains("\\") && !newValue.contains("\\")) {
@@ -1021,7 +1020,6 @@ public class TableDataController extends BasePrevNextController implements AutoC
     });
 
     tableDetailsBinder.bindTextField(gameDisplayName, "gameDisplayName");
-    gameDisplayName.setDisable(Features.IS_STANDALONE);
 
     //---------------
     // TAB Meta Data
@@ -1065,7 +1063,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
     tableDetailsBinder.bindTextField(author, "author");
 
-    tableDetailsBinder.bindSpinner(gameRating, "gameRating", 0, 10);
+    tableDetailsBinder.bindSpinner(gameRating, "gameRating", 0, Features.IS_STANDALONE ? 5 : 10);
 
     tableDetailsBinder.bindTextField(IPDBNum, "IPDBNum");
 
@@ -1247,9 +1245,9 @@ public class TableDataController extends BasePrevNextController implements AutoC
       custom4.setDisable(!isPopper15);
       custom5.setDisable(!isPopper15);
       webDbId.setDisable(!isPopper15);
-      webLink.setDisable(!isPopper15);
+      webLink.setDisable(!isPopper15 && !Features.IS_STANDALONE);
       tourneyId.setDisable(!isPopper15);
-      modCheckbox.setDisable(!isPopper15);
+      modCheckbox.setDisable(!isPopper15 && !Features.IS_STANDALONE);
 
       extrasTab.setDisable(!isPopper15);
 
@@ -1265,8 +1263,10 @@ public class TableDataController extends BasePrevNextController implements AutoC
 
       boolean hasNoDetail = tableDetails == null;
 
-      gameName.setDisable(hasNoDetail);
-      gameDisplayName.setDisable(hasNoDetail);
+      // the game name is the name of the file in Standalone mode, and the display name of Zen tables is their ROM name
+      GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
+      gameName.setDisable(hasNoDetail || Features.IS_STANDALONE);
+      gameDisplayName.setDisable(hasNoDetail || (Features.IS_STANDALONE && emulator != null && emulator.isFxEmulator()));
       autoFillCheckbox.setDisable(hasNoDetail);
 
       if (hasNoDetail) {

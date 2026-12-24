@@ -85,10 +85,10 @@ public class NotificationService implements InitializingBean, PreferenceChangedL
   //------------------------------------------- API -------------------------------------------------------------------
 
   /**
-   * @return true if notifications can be shown at all: not in standalone mode and a display duration is set
+   * @return true if notifications can be shown at all: they are supported and a display duration is set
    */
   public boolean isEnabled() {
-    return !Features.IS_STANDALONE && Features.NOTIFICATIONS_ENABLED && notificationSettings.getDurationSec() > 0;
+    return Features.NOTIFICATIONS_ENABLED && notificationSettings.getDurationSec() > 0;
   }
 
   /**
@@ -171,7 +171,7 @@ public class NotificationService implements InitializingBean, PreferenceChangedL
   }
 
   public NotificationTestResult testNotification() {
-    if (Features.IS_STANDALONE || !Features.NOTIFICATIONS_ENABLED || GraphicsEnvironment.isHeadless()) {
+    if (!Features.NOTIFICATIONS_ENABLED || GraphicsEnvironment.isHeadless()) {
       return NotificationTestResult.NOT_SUPPORTED;
     }
     if (notificationSettings.getDurationSec() <= 0) {

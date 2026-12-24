@@ -21,12 +21,15 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Pane;
 
 import java.net.URL;
 import java.util.*;
 
 import static de.mephisto.vpin.restclient.validation.GameValidationCode.*;
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 
 public class ValidatorsScreensPreferencesController implements Initializable {
@@ -45,6 +48,12 @@ public class ValidatorsScreensPreferencesController implements Initializable {
 
   @FXML
   private Parent preferenceList;
+
+  @FXML
+  private GridPane screensGrid;
+
+  @FXML
+  private Label standaloneHint;
 
   @FXML
   private Pane tagPane;
@@ -177,6 +186,9 @@ public class ValidatorsScreensPreferencesController implements Initializable {
         checkBox.setVisible(false);
         optionCombo.setVisible(false);
         mediaCombo.setVisible(false);
+        if (taggingCheckbox != null) {
+          taggingCheckbox.setVisible(false);
+        }
         continue;
       }
 
@@ -193,6 +205,10 @@ public class ValidatorsScreensPreferencesController implements Initializable {
       mediaCombo.setItems(FXCollections.observableList(new ArrayList<>(Arrays.asList(ValidatorMedia.values()))));
       initMedia(defaultProfile, mediaCombo, validationCode);
     }
+
+    removeHiddenRows();
+    standaloneHint.managedProperty().bind(standaloneHint.visibleProperty());
+    standaloneHint.setVisible(Features.IS_STANDALONE);
 
     List<String> suggestions = client.getTaggingService().getTags();
     TagField tagField = new TagField(suggestions);
@@ -225,6 +241,25 @@ public class ValidatorsScreensPreferencesController implements Initializable {
         client.getPreferenceService().setJsonPreference(taggingSettings);
       }
     });
+  }
+
+  /**
+   * Closes the gaps of the screens that are not validated for the frontend.
+   */
+  private void removeHiddenRows() {
+    screensGrid.getChildren().removeIf(node -> !node.isVisible());
+    List<Integer> rows = screensGrid.getChildren().stream().map(ValidatorsScreensPreferencesController::getRow).distinct().sorted().toList();
+    for (Node node : screensGrid.getChildren()) {
+      GridPane.setRowIndex(node, rows.indexOf(getRow(node)));
+    }
+    if (screensGrid.getRowConstraints().size() > rows.size()) {
+      screensGrid.getRowConstraints().remove(rows.size(), screensGrid.getRowConstraints().size());
+    }
+  }
+
+  private static int getRow(Node node) {
+    Integer row = GridPane.getRowIndex(node);
+    return row != null ? row : 0;
   }
 
   private static int getValidationCode(String id) {

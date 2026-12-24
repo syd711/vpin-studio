@@ -71,6 +71,13 @@ public record VpxPluginFolders(@Nullable File pinMamePath,
         List.copyOf(tableFolders));
   }
 
+  /**
+   * The AltSound plugin looks for {@code altsound/<rom>} in the parent of its folder, so the name must be "altsound".
+   */
+  public static boolean isAltSoundFolderName(@NonNull File folder) {
+    return "altsound".equalsIgnoreCase(folder.getName());
+  }
+
   public boolean isEmpty() {
     return this.equals(NONE);
   }

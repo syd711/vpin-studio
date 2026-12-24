@@ -17,6 +17,7 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -143,6 +144,41 @@
                         </TextField>
                      </children>
                   </GridPane>
+                  <VBox spacing="8.0">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <CheckBox fx:id="newSoundCommandsCheckbox" mnemonicParsing="false" styleClass="c-text-white" text="%tables.editors.editor_altsound.new_sound_commands" />
+                              <Region HBox.hgrow="ALWAYS" />
+                              <Label minWidth="-Infinity">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound.new_sound_commands_hint" wrapText="true" />
+                                 </tooltip>
+                              </Label>
+                           </children>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <CheckBox fx:id="useLoopPointsCheckbox" mnemonicParsing="false" styleClass="c-text-white" text="%tables.editors.editor_altsound.use_loop_points" />
+                              <Region HBox.hgrow="ALWAYS" />
+                              <Label minWidth="-Infinity">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="18" styleClass="c-icon-muted" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip prefWidth="400.0" text="%tables.editors.editor_altsound.use_loop_points_hint" wrapText="true" />
+                                 </tooltip>
+                              </Label>
+                           </children>
+                        </HBox>
+                     </children>
+                     <VBox.margin>
+                        <Insets top="12.0" />
+                     </VBox.margin>
+                  </VBox>
                   <GridPane>
                     <columnConstraints>
                       <ColumnConstraints halignment="CENTER" hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />

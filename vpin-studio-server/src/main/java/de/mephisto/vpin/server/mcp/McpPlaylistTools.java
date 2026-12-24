@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.mcp;
 
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.PlaylistGame;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.mcp.McpToolGroup;
@@ -173,7 +174,9 @@ public class McpPlaylistTools implements McpToolProvider {
       throw new McpToolException("A playlist \"" + name + "\" exists already, see list_playlists.");
     }
     List<Game> games = requireGames(args.getIntList("tableIds"));
-    GameEmulator emulator = resolveEmulator(args.getInt("emulatorId"));
+    Integer emulatorId = args.getInt("emulatorId");
+    // the playlists of the Standalone mode have the tables of all emulators
+    GameEmulator emulator = emulatorId == null && FrontendType.Standalone.equals(frontendService.getFrontendType()) ? null : resolveEmulator(emulatorId);
 
     Playlist playlist = new Playlist();
     playlist.setName(name);
@@ -196,7 +199,7 @@ public class McpPlaylistTools implements McpToolProvider {
 
   private Object renamePlaylist(McpArguments args) {
     requirePlaylistChanges();
-    Playlist playlist = requirePlaylist(args.requireInt("id"));
+    Playlist playlist = requireStoredPlaylist(args.requireInt("id"));
     String name = StringUtils.trimToNull(args.getString("name"));
     if (name == null) {
       throw new McpToolException("Missing argument \"name\".");
@@ -206,6 +209,17 @@ public class McpPlaylistTools implements McpToolProvider {
     playlistService.save(playlist);
     LOG.info("MCP: renamed playlist \"{}\" to \"{}\"", oldName, name);
     return Map.of("id", playlist.getId(), "oldName", oldName, "name", name);
+  }
+
+  /**
+   * The playlists with a negative id are generated, e.g. "Favorites" and "Most Played".
+   */
+  private Playlist requireStoredPlaylist(int id) {
+    Playlist playlist = requirePlaylist(id);
+    if (id < 0) {
+      throw new McpToolException("\"" + playlist.getName() + "\" is a built-in playlist, it can't be renamed or deleted.");
+    }
+    return playlist;
   }
 
   private Object changePlaylist(McpArguments args, boolean add) {
@@ -241,7 +255,7 @@ public class McpPlaylistTools implements McpToolProvider {
 
   private Object deletePlaylist(McpArguments args) {
     requirePlaylistChanges();
-    Playlist playlist = requirePlaylist(args.requireInt("id"));
+    Playlist playlist = requireStoredPlaylist(args.requireInt("id"));
     boolean deleted = playlistService.delete(playlist.getId());
     LOG.info("MCP: deleted playlist \"{}\"", playlist.getName());
     return Map.of("id", playlist.getId(), "name", playlist.getName(), "deleted", deleted);

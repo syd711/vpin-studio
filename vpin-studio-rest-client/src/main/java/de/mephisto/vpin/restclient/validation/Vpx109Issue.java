@@ -12,6 +12,8 @@ public enum Vpx109Issue {
   B2SPRO,
   /** the PinMAME plugin has no PinSound mode */
   PINSOUND,
+  /** the PinMAME plugin does not support the NVOffset of the script, detail: the offset */
+  NVOFFSET,
   /** the screens.pup positions screens on each other in a loop, detail: the loop */
   PUP_CUSTOMPOS_LOOP,
   /** the script uses VPinSPA.Controller, which the PinMAME plugin does not replace */

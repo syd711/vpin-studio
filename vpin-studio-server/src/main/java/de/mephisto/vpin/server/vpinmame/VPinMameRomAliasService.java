@@ -4,6 +4,7 @@ import de.mephisto.vpin.server.textedit.TextFileContent;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
@@ -97,6 +98,44 @@ public class VPinMameRomAliasService implements InitializingBean {
   public File getPluginAliasFile(@NonNull GameEmulator emulator) {
     File folder = folderLookupService != null ? folderLookupService.getPinMamePluginFolder(emulator) : null;
     return folder != null ? new File(folder, PLUGIN_ALIAS_FILE) : null;
+  }
+
+  /**
+   * The alias file the PinMAME plugin of VPX 10.9 reads for the table: pinmame/alias.txt next to the table if there is a
+   * pinmame/roms folder, otherwise the one of its PinMAME folder.
+   *
+   * @return null for other VPX versions or if there is no PinMAME folder; the file may not exist
+   */
+  @Nullable
+  public File getPluginAliasFile(@NonNull Game game) {
+    if (game.getGameFolder() != null && new File(game.getGameFolder(), "pinmame/roms").isDirectory()) {
+      return new File(game.getGameFolder(), TABLE_ALIAS_FILE);
+    }
+    return game.getEmulator() != null ? getPluginAliasFile(game.getEmulator()) : null;
+  }
+
+  /**
+   * Writes the text of an alias.txt of the PinMAME plugin (the previous version is kept as .bak) and invalidates the games
+   * of the previous and the new mappings.
+   */
+  public void writePluginAliasFile(@NonNull File aliasFile, @NonNull String text) throws IOException {
+    Set<String> names = new HashSet<>();
+    addNames(names, getAliasMapping(aliasFile));
+    TextFileContent.write(aliasFile, text, true);
+    LOG.info("Written alias file {}", aliasFile.getAbsolutePath());
+    addNames(names, getAliasMapping(aliasFile));
+
+    // the file may be shared by several emulators
+    if (gameCachingService != null) {
+      for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+        names.forEach(name -> gameCachingService.invalidateByRom(emulator.getId(), name));
+      }
+    }
+  }
+
+  private static void addNames(@NonNull Set<String> names, @NonNull Map<String, String> mapping) {
+    names.addAll(mapping.keySet());
+    names.addAll(mapping.values());
   }
 
   /**
