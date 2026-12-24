@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.frontend;
 
 import java.io.File;
+import java.util.Collections;
 import java.util.List;
 
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
@@ -33,6 +34,39 @@ public interface MediaAccessStrategy {
   File createMedia(@NonNull Game game, @NonNull VPinScreen screen, String suffix, boolean append);
 
   File createMedia(@NonNull Playlist playlist, @NonNull VPinScreen screen, String suffix, boolean append);
+
+  /**
+   * @param files the media files of the screen, see {@link #getScreenMediaFiles}
+   * @return the file the frontend shows, or null if the first one (by name) or the one with a screen suffix is used
+   */
+  @Nullable
+  default File getDefaultMediaFile(@NonNull Game game, @NonNull VPinScreen screen, @NonNull List<File> files) {
+    return null;
+  }
+
+  /**
+   * @return the file for media that replaces the current default media of the screen
+   */
+  default File createReplacement(@NonNull Game game, @NonNull VPinScreen screen, String suffix) {
+    return createMedia(game, screen, suffix, false);
+  }
+
+  /**
+   * @param replaced the default media before the replacement has been written, may be null
+   * @param file     the written replacement
+   * @return the old files to delete, because the frontend would show them instead of the replacement
+   */
+  @NonNull
+  default List<File> getObsoleteMedia(@NonNull Game game, @NonNull VPinScreen screen, @Nullable File replaced, @NonNull File file) {
+    return Collections.emptyList();
+  }
+
+  /**
+   * @return true if the media file of the game is used by the other game too
+   */
+  default boolean isSharingMediaFile(@NonNull Game game, @NonNull Game other, @NonNull VPinScreen screen, @NonNull File file) {
+    return isSharingMedia(game, other);
+  }
 
   /**
    * @return true if the two games use the same media files, so that deleting the media of one would delete the media

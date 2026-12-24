@@ -87,6 +87,14 @@ public class GameMediaServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * @return the names of the other games that use the media file too, e.g. table versions in the same folder
+   */
+  public List<String> getSharingGames(int gameId, VPinScreen screen, String name) {
+    String[] names = getRestClient().get(API + getSegment(false) + "/shared/" + gameId + "/" + screen + "/" + name, String[].class);
+    return names != null ? Arrays.asList(names) : Collections.emptyList();
+  }
+
+  /**
    * @return false if nothing was deleted, e.g. because another table uses the same media
    */
   public boolean deleteMedia(int objectId, boolean playlistMode) {

@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -37,7 +38,7 @@ public class FrontendServiceClient extends VPinStudioClientService {
     super(client);
   }
 
-  private final Map<Integer, FrontendMediaRepresentation> frontendMediaCache = new HashMap<>();
+  private final Map<Integer, FrontendMediaRepresentation> frontendMediaCache = new ConcurrentHashMap<>();
 
   public int getVersion() {
     return getRestClient().get(API + API_SEGMENT_FRONTEND + "/version", Integer.class);
@@ -89,10 +90,23 @@ public class FrontendServiceClient extends VPinStudioClientService {
   }
 
   public FrontendMediaRepresentation getFrontendMedia(int gameId) {
-    if (!frontendMediaCache.containsKey(gameId)) {
-      frontendMediaCache.put(gameId, getRestClient().get(API + API_SEGMENT_FRONTEND + "/media/" + gameId, FrontendMediaRepresentation.class));
+    FrontendMediaRepresentation media = frontendMediaCache.get(gameId);
+    if (media == null) {
+      media = getRestClient().get(API + API_SEGMENT_FRONTEND + "/media/" + gameId, FrontendMediaRepresentation.class);
+      if (media != null) {
+        frontendMediaCache.put(gameId, media);
+      }
     }
-    return frontendMediaCache.get(gameId);
+    return media;
+  }
+
+  /**
+   * Reads the media from the server and updates the cache: files may be added or deleted outside of the Studio, e.g. by
+   * the media capture of VPX.
+   */
+  public FrontendMediaRepresentation reloadFrontendMedia(int gameId) {
+    clearCache(gameId);
+    return getFrontendMedia(gameId);
   }
 
   public void clearCache(int gameId) {

@@ -58,6 +58,42 @@ public class MimeTypeUtil {
       else if (suffix.endsWith("avi")) {
         mimeType = "video/avi";
       }
+      else if (suffix.equals("jpeg")) {
+        mimeType = "image/jpg";
+      }
+      else if (suffix.equals("gif")) {
+        mimeType = "image/gif";
+      }
+      else if (suffix.equals("webp")) {
+        mimeType = "image/webp";
+      }
+      else if (suffix.equals("webm")) {
+        mimeType = "video/webm";
+      }
+      else if (suffix.equals("mkv")) {
+        mimeType = "video/x-matroska";
+      }
+      else if (suffix.equals("mov")) {
+        mimeType = "video/quicktime";
+      }
+      else if (suffix.equals("m4v")) {
+        mimeType = "video/x-m4v";
+      }
+      else if (suffix.equals("mpg") || suffix.equals("mpeg")) {
+        mimeType = "video/mpeg";
+      }
+      else if (suffix.equals("wmv")) {
+        mimeType = "video/x-ms-wmv";
+      }
+      else if (suffix.equals("flv")) {
+        mimeType = "video/x-flv";
+      }
+      else if (suffix.equals("opus")) {
+        mimeType = "audio/opus";
+      }
+      else if (suffix.equals("flac")) {
+        mimeType = "audio/flac";
+      }
       else if (suffix.endsWith("directb2s") || suffix.endsWith("b2spro")) {
         mimeType = "text/xml";
       }

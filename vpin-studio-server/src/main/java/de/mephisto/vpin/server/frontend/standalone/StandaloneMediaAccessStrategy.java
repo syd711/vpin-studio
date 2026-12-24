@@ -7,18 +7,27 @@ import de.mephisto.vpin.server.frontend.DefaultMediaAccessStrategy;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.playlists.Playlist;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -58,6 +67,7 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
     MEDIA_TYPES.put(VPinScreen.GameHelp, new String[]{"GameHelp"});
     MEDIA_TYPES.put(VPinScreen.GameInfo, new String[]{"GameInfo"});
     MEDIA_TYPES.put(VPinScreen.Loading, new String[]{"Loading"});
+    MEDIA_TYPES.put(VPinScreen.Logo, new String[]{"Logo"});
     MEDIA_TYPES.put(VPinScreen.Audio, new String[]{"Audio"});
     MEDIA_TYPES.put(VPinScreen.AudioLaunch, new String[]{"AudioLaunch"});
   }
@@ -73,7 +83,7 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
    */
   @NonNull
   public static VPinScreen getMediaScreen(@NonNull VPinScreen screen) {
-    return VPinScreen.Menu.equals(screen) ? VPinScreen.DMD : screen;
+    return VpxMediaFiles.getStandaloneScreen(screen);
   }
 
   @Override
@@ -117,11 +127,171 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
     }
     // the built-in frontend of VPX names the media it captures after the table file, not after the table folder
     Pattern pattern = mediaPattern(types, getMediaName(game), getTableFileName(game));
+    Pattern typePattern = typePattern(types);
     // listed directly: the inherited getMediaFiles() would start a folder monitor (a WatchService and a thread) for
     // every table, as there is one medias folder per table
     File[] files = getGameMediaFolder(game, screen, null, false)
-        .listFiles(f -> f.isFile() && pattern.matcher(f.getName()).matches());
-    return files != null ? Arrays.asList(files) : Collections.emptyList();
+        .listFiles(f -> f.isFile() && typePattern.matcher(f.getName()).matches());
+    if (files == null) {
+      return Collections.emptyList();
+    }
+    List<File> result = Arrays.stream(files).filter(f -> pattern.matcher(f.getName()).matches()).collect(Collectors.toList());
+    // VPX falls back to media with any name, e.g. of a folder that has been renamed. Not in the tables folder: there,
+    // the medias folder has the media of all tables.
+    if (game.getEmulator() != null && FolderLookupService.isOwnTableFolder(game.getGameFolder(), game.getEmulator().getGamesFolder())) {
+      for (String type : types) {
+        Pattern anyName = typePattern(new String[]{type});
+        if (result.stream().anyMatch(f -> anyName.matcher(f.getName()).matches())) {
+          break;
+        }
+        List<File> others = Arrays.stream(files)
+            .filter(f -> anyName.matcher(f.getName()).matches() && isReadByVpx(screen, f)).toList();
+        if (!others.isEmpty()) {
+          result.addAll(others);
+          break;
+        }
+      }
+    }
+    return result;
+  }
+
+  private static boolean isReadByVpx(@NonNull VPinScreen screen, @NonNull File file) {
+    return VpxMediaFiles.getSuffixes(screen).contains(FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT));
+  }
+
+  /**
+   * The file VPX 10.9 shows (TableCatalog::SelectMediaSet): media named after the table file wins over media named after
+   * the table folder, over all others. With the same rank, animated media wins over still images, then the file name
+   * decides. The types VPX ignores are only used without any "(ScoreView)" media.
+   */
+  @Override
+  @Nullable
+  public File getDefaultMediaFile(@NonNull Game game, @NonNull VPinScreen screen, @NonNull List<File> files) {
+    String[] types = MEDIA_TYPES.get(screen);
+    if (types == null) {
+      return null;
+    }
+    for (String type : types) {
+      Pattern typePattern = typePattern(new String[]{type});
+      List<File> candidates = files.stream()
+          .filter(f -> typePattern.matcher(f.getName()).matches() && isReadByVpx(screen, f))
+          .sorted(Comparator.comparing(f -> f.getName().toLowerCase(Locale.ROOT)))
+          .toList();
+      if (!candidates.isEmpty()) {
+        int best = candidates.stream().mapToInt(f -> getNameRank(game, f)).max().getAsInt();
+        List<File> ranked = candidates.stream().filter(f -> getNameRank(game, f) == best).toList();
+        // the animation check opens PNG files
+        return ranked.size() == 1 ? ranked.getFirst()
+            : ranked.stream().filter(StandaloneMediaAccessStrategy::isAnimated).findFirst().orElse(ranked.getFirst());
+      }
+    }
+    return null;
+  }
+
+  /**
+   * @return 2 for media named after the table file, 1 for the table folder, 0 for all others
+   */
+  private static int getNameRank(@NonNull Game game, @NonNull File file) {
+    String name = getNameOfMedia(file);
+    if (name.equalsIgnoreCase(getTableFileName(game))) {
+      return 2;
+    }
+    return name.equalsIgnoreCase(getMediaName(game)) ? 1 : 0;
+  }
+
+  /**
+   * @return the name behind the type: "Table" for "(Playfield) Table.mp4"
+   */
+  @NonNull
+  private static String getNameOfMedia(@NonNull File file) {
+    String baseName = FilenameUtils.getBaseName(file.getName());
+    return baseName.substring(baseName.indexOf(')') + 1).trim();
+  }
+
+  static boolean isAnimated(@NonNull File file) {
+    String suffix = FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT);
+    return VpxMediaFiles.VIDEO_SUFFIXES.contains(suffix) || ((suffix.equals("png") || suffix.equals("apng")) && isAnimatedPng(file));
+  }
+
+  /**
+   * An animated PNG has an "acTL" chunk before the first "IDAT" chunk.
+   */
+  private static boolean isAnimatedPng(@NonNull File file) {
+    try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(file)))) {
+      in.skipNBytes(8);
+      while (true) {
+        long length = in.readInt() & 0xFFFFFFFFL;
+        String chunk = new String(in.readNBytes(4), StandardCharsets.US_ASCII);
+        if (chunk.equals("acTL")) {
+          return true;
+        }
+        if (chunk.equals("IDAT") || chunk.equals("IEND")) {
+          return false;
+        }
+        in.skipNBytes(length + 4);
+      }
+    }
+    catch (IOException e) {
+      return false;
+    }
+  }
+
+  /**
+   * Media named after the table file (e.g. a capture of VPX) wins over media named after the table folder, so the
+   * replacement keeps the name of the replaced media.
+   */
+  @Override
+  public File createReplacement(@NonNull Game game, @NonNull VPinScreen screen, String suffix) {
+    File file = createMedia(game, screen, suffix, false);
+    VPinScreen mediaScreen = getMediaScreen(screen);
+    File current = getDefaultMediaFile(game, mediaScreen, getScreenMediaFiles(game, mediaScreen, null));
+    if (current == null || getNameRank(game, current) == 0) {
+      return file;
+    }
+    return new File(file.getParentFile(), "(" + MEDIA_TYPES.get(mediaScreen)[0] + ") " + getNameOfMedia(current) + "." + suffix);
+  }
+
+  /**
+   * The replaced media and files with the same type and name, but another suffix. Media with any other name is kept, it
+   * can belong to another table of the folder and does not win over the replacement.
+   */
+  @Override
+  @NonNull
+  public List<File> getObsoleteMedia(@NonNull Game game, @NonNull VPinScreen screen, @Nullable File replaced, @NonNull File file) {
+    VPinScreen mediaScreen = getMediaScreen(screen);
+    List<File> result = new ArrayList<>();
+    if (replaced != null && replaced.exists() && !isSameFile(replaced, file) && getNameRank(game, replaced) > 0) {
+      result.add(replaced);
+    }
+    List<File> files = new ArrayList<>(getScreenMediaFiles(game, mediaScreen, null));
+    files.removeAll(result);
+    File current = getDefaultMediaFile(game, mediaScreen, files);
+    while (current != null && !isSameFile(current, file)
+        && FilenameUtils.getBaseName(current.getName()).equalsIgnoreCase(FilenameUtils.getBaseName(file.getName()))) {
+      result.add(current);
+      files.remove(current);
+      current = getDefaultMediaFile(game, mediaScreen, files);
+    }
+    return result;
+  }
+
+  /**
+   * The replacement may only differ in case from the replaced file, which is the same file on Windows.
+   */
+  private static boolean isSameFile(@NonNull File file, @NonNull File other) {
+    try {
+      return Files.isSameFile(file.toPath(), other.toPath());
+    }
+    catch (IOException e) {
+      return file.equals(other);
+    }
+  }
+
+  @Override
+  public boolean isSharingMediaFile(@NonNull Game game, @NonNull Game other, @NonNull VPinScreen screen, @NonNull File file) {
+    return getGameMediaFolder(game, screen, null, false).getAbsoluteFile()
+        .equals(getGameMediaFolder(other, screen, null, false).getAbsoluteFile())
+        && getScreenMediaFiles(other, screen, null).contains(file);
   }
 
   /**
@@ -260,6 +430,13 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
   static Pattern mediaPattern(String[] types, String... names) {
     return Pattern.compile("\\((?:" + alternatives(types) + ")\\) (?:" + alternatives(names) + ")(?:\\d{2,})?\\.[a-zA-Z0-9]+",
         Pattern.CASE_INSENSITIVE);
+  }
+
+  /**
+   * Matches {@code (Type) <any name>.ext}, case-insensitive.
+   */
+  private static Pattern typePattern(String[] types) {
+    return Pattern.compile("\\((?:" + alternatives(types) + ")\\).*\\.[a-zA-Z0-9]+", Pattern.CASE_INSENSITIVE);
   }
 
   private static String alternatives(String[] values) {

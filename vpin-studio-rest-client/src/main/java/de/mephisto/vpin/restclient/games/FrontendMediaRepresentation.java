@@ -38,6 +38,12 @@ public class FrontendMediaRepresentation {
       return null;
     }
 
+    for (FrontendMediaItemRepresentation gameMediaItem : gameMediaItems) {
+      if (gameMediaItem.isDefaultItem()) {
+        return gameMediaItem;
+      }
+    }
+
     FrontendMediaItemRepresentation fallback = null;
     for (FrontendMediaItemRepresentation gameMediaItem : gameMediaItems) {
       if (fallback == null) {

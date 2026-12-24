@@ -5,11 +5,12 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * The file names of the {@code medias} folder next to a table ({@code medias/(Type) <name>.ext}), see the "Zero install
@@ -30,10 +31,13 @@ public class VpxMediaFiles {
 
   private static final Pattern FILE_PATTERN = Pattern.compile("\\(([^)]+)\\)\\s*(.*)");
 
-  private static final Set<String> MEDIA_SUFFIXES = Set.of(
-      "png", "apng", "jpg", "jpeg", "gif", "webp",
-      "mp4", "mkv", "webm", "avi", "mov", "mpg", "mpeg", "m4v", "f4v", "wmv", "flv",
-      "mp3", "ogg", "opus", "wav", "flac");
+  /**
+   * The formats the frontend of VPX 10.9 reads (TableCatalog.cpp). All types except the audio ones accept images and
+   * videos. The image formats without a preview in the Studio (tga, dds, exr, ...) are left out.
+   */
+  public static final List<String> IMAGE_SUFFIXES = List.of("png", "apng", "jpg", "jpeg", "gif", "webp");
+  public static final List<String> VIDEO_SUFFIXES = List.of("mp4", "mkv", "webm", "avi", "mov", "mpg", "mpeg", "m4v", "f4v", "wmv", "flv");
+  public static final List<String> AUDIO_SUFFIXES = List.of("mp3", "ogg", "opus", "wav", "flac");
 
   /**
    * The screens of the media types. "ScoreView" replaced the "DMD" and "FullDMD" types of the 10.8.1 layout, all are read.
@@ -72,6 +76,26 @@ public class VpxMediaFiles {
   }
 
   /**
+   * @return the suffixes VPX reads for the media of the screen, without a dot
+   */
+  @NonNull
+  public static List<String> getSuffixes(@NonNull VPinScreen screen) {
+    if (VPinScreen.Audio.equals(screen) || VPinScreen.AudioLaunch.equals(screen)) {
+      return AUDIO_SUFFIXES;
+    }
+    return Stream.concat(IMAGE_SUFFIXES.stream(), VIDEO_SUFFIXES.stream()).toList();
+  }
+
+  /**
+   * @return the screen that has the media of the given screen in Standalone mode: there is no FullDMD screen, its media
+   * (e.g. highscore cards) is written as "(ScoreView)" media of the DMD screen
+   */
+  @NonNull
+  public static VPinScreen getStandaloneScreen(@NonNull VPinScreen screen) {
+    return VPinScreen.Menu.equals(screen) ? VPinScreen.DMD : screen;
+  }
+
+  /**
    * @param type the media type as written in the file name, e.g. "ScoreView"
    * @param name the name behind the type, e.g. of the table or its folder, may be empty
    */
@@ -84,7 +108,8 @@ public class VpxMediaFiles {
    */
   @Nullable
   public static MediaFile parse(@NonNull String fileName) {
-    if (!MEDIA_SUFFIXES.contains(FilenameUtils.getExtension(fileName).toLowerCase(Locale.ROOT))) {
+    String suffix = FilenameUtils.getExtension(fileName).toLowerCase(Locale.ROOT);
+    if (!IMAGE_SUFFIXES.contains(suffix) && !VIDEO_SUFFIXES.contains(suffix) && !AUDIO_SUFFIXES.contains(suffix)) {
       return null;
     }
     Matcher matcher = FILE_PATTERN.matcher(FilenameUtils.getBaseName(fileName));

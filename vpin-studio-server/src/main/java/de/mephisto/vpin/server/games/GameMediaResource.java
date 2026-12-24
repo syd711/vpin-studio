@@ -471,7 +471,10 @@ public class GameMediaResource {
           suffix = "png";
       }
       boolean extractAudio = AudioExtractionUtil.isAudioScreen(screen) && AudioExtractionUtil.isVideoSuffix(suffix);
-      File out = gameMediaService.uniqueMediaAsset(gameId, screen, extractAudio ? "mp3" : suffix, append);
+      String targetSuffix = extractAudio ? "mp3" : suffix;
+      File replaced = append ? null : gameMediaService.getDefaultMediaFile(gameId, screen);
+      File out = append ? gameMediaService.uniqueMediaAsset(gameId, screen, targetSuffix, true)
+          : gameMediaService.createReplacement(gameId, screen, targetSuffix);
       if (out == null) {
         LOG.error("No game found for media upload.");
         return JobDescriptorFactory.error(ServerMessages.msg("upload.error.no_game"));
@@ -490,6 +493,9 @@ public class GameMediaResource {
         UploadUtil.upload(file, out);
       }
       out = CommonImageUtil.convertWebPToPngIfNeeded(out);
+      if (!append && out.exists()) {
+        gameMediaService.deleteObsoleteMedia(gameId, screen, replaced, out);
+      }
 
       if (vPinScreen != null) {
         VPinScreen loadingScreen = VPinScreen.valueOfScreen(vPinScreen);
@@ -510,6 +516,11 @@ public class GameMediaResource {
   @GetMapping("/metadata/{gameId}/{screen}/{file}")
   public AssetMetaData metadata(@PathVariable("gameId") int gameId, @PathVariable("screen") VPinScreen screen, @PathVariable("file") String filename) {
     return gameMediaService.getMetadata(gameId, screen, filename);
+  }
+
+  @GetMapping("/shared/{gameId}/{screen}/{file}")
+  public List<String> getSharingGames(@PathVariable("gameId") int gameId, @PathVariable("screen") VPinScreen screen, @PathVariable("file") String filename) {
+    return gameMediaService.getSharingGames(gameId, screen, filename);
   }
 
   @DeleteMapping("/media/{gameId}/{screen}/{file}")

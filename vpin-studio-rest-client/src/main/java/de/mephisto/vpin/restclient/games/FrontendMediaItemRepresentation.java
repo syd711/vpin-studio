@@ -11,6 +11,18 @@ public class FrontendMediaItemRepresentation {
   private String name;
   private OffsetDateTime modificationDate;
   private long size;
+  private boolean defaultItem;
+
+  /**
+   * @return true if the frontend is known to show this file, false for all files of a screen if the default is resolved by name
+   */
+  public boolean isDefaultItem() {
+    return defaultItem;
+  }
+
+  public void setDefaultItem(boolean defaultItem) {
+    this.defaultItem = defaultItem;
+  }
 
   public long getSize() {
     return size;

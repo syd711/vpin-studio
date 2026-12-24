@@ -5,12 +5,15 @@ import java.util.Arrays;
 import java.util.List;
 
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.util.AudioExtractionUtil;
 import de.mephisto.vpin.ui.tables.drophandler.TableMediaFileDropEventHandler;
 import de.mephisto.vpin.ui.util.FileDragEventHandler;
 import javafx.geometry.Insets;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
+
+import static de.mephisto.vpin.ui.Studio.Features;
 
 public class TableAssetManagerPane<P extends TableAssetManagerPane.MediaPane> extends Pane {
 
@@ -59,7 +62,10 @@ public class TableAssetManagerPane<P extends TableAssetManagerPane.MediaPane> ex
     super();
   }
 
-  public void createPanes(MediaPaneItemFactory<P> factory, boolean embeddedMode) {
+  public void createPanes(MediaPaneItemFactory<P> itemFactory, boolean embeddedMode) {
+    // in Standalone mode, the media is only read by VPX itself, which supports more formats than the other frontends
+    MediaPaneItemFactory<P> factory = !Features.IS_STANDALONE ? itemFactory : (rootPane, text, screen, suffixes) ->
+        itemFactory.createPane(rootPane, text, screen, VpxMediaFiles.getSuffixes(screen).toArray(new String[0]));
     audioLaunch = factory.createPane(this, getScreenLabel(VPinScreen.AudioLaunch, embeddedMode), VPinScreen.AudioLaunch, "mp3");
     fullDmd = factory.createPane(this, getScreenLabel(VPinScreen.Menu, embeddedMode), VPinScreen.Menu, "mp4", "png", "jpg", "webp");
     gameInfo = factory.createPane(this, getScreenLabel(VPinScreen.GameInfo, embeddedMode), VPinScreen.GameInfo, "mp4", "png", "jpg", "webp");
@@ -96,6 +102,9 @@ public class TableAssetManagerPane<P extends TableAssetManagerPane.MediaPane> ex
         return Messages.get("dialog.screen_backglass");
       case PlayField:
         return Messages.get("dialog.screen_playfield");
+      case DMD:
+        // VPX 10.9 has a single score window
+        return Features.IS_STANDALONE ? VpxMediaFiles.TYPE_SCORE_VIEW : screen.name();
       default:
         return screen.name();
     }

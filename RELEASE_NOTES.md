@@ -27,6 +27,11 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Pause Menu, Overlay and Notifications**: Available in standalone mode now, also with VPX 10.8 and the other emulators.
   Notifications are enabled by default. The overlay key works without a running table, and the overlay can be shown on
   the start of the server. The pause menu is available for tables launched from the Studio.
+- **Table Media**: The assets section of the table sidebar shows the media VPX 10.9 uses: media named after the table file
+  wins over media named after the folder, and videos win over images. Media with any other name is found too if the table
+  has its own folder. "Overwrite" really replaces the current media, all image, video and audio formats of VPX can be
+  dropped, and logos are supported. The section is disabled for tables of older VPX versions.
+- **Shared Media**: Deleting media in the table sidebar shows which other tables use the same file.
 - **Media Sources and Screen Validators**: These preferences are available if there is a VPX 10.9 emulator. The media
   validators check the playfield, backglass and wheel of VPX 10.9 tables, so the "missing assets" filter works for them.
 - **Tags**: Tags of tables are saved in the `.info` file next to the table, where the frontend of VPX 10.9 reads them too.

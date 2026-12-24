@@ -30,6 +30,12 @@ public class FrontendMedia {
       return null;
     }
 
+    for (FrontendMediaItem frontendMediaItem : frontendMediaItems) {
+      if (frontendMediaItem.isDefaultItem()) {
+        return frontendMediaItem;
+      }
+    }
+
     FrontendMediaItem fallback = null;
     for (FrontendMediaItem frontendMediaItem : frontendMediaItems) {
       if (fallback == null) {

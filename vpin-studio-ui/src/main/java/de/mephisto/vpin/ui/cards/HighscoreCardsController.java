@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.cards.CardTemplate;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.ui.*;
 import de.mephisto.vpin.ui.cards.panels.TemplateEditorController;
@@ -46,6 +47,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.*;
 
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
@@ -102,7 +104,7 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
     if (StringUtils.isNotEmpty(popperScreen)) {
       VPinScreen screen = VPinScreen.valueOfScreen(popperScreen);
       if (screen != null) {
-        return screen;
+        return Features.IS_STANDALONE ? VpxMediaFiles.getStandaloneScreen(screen) : screen;
       }
     }
     return VPinScreen.Other2;

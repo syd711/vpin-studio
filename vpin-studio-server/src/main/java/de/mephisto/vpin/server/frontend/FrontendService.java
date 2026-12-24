@@ -779,6 +779,9 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
   public FrontendMediaItem getDefaultMediaItem(Game game, VPinScreen screen) {
     FrontendMedia media = getGameMedia(game);
+    if (getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
+      return media.getDefaultMediaItem(StandaloneMediaAccessStrategy.getMediaScreen(screen));
+    }
     return media.getDefaultMediaItem(screen);
   }
 
@@ -790,12 +793,36 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
       FrontendMediaItem item = FrontendMediaItem.forGame(game.getId(), screen, file);
       itemList.add(item);
     }
+    markDefaultItem(game, screen, itemList);
     return itemList;
   }
 
   public File getWheelImage(Game game) {
     List<File> mediaFiles = getMediaFiles(game, VPinScreen.Wheel);
-    return mediaFiles.isEmpty() ? null : mediaFiles.getFirst();
+    if (mediaFiles.isEmpty()) {
+      return null;
+    }
+    File defaultFile = getDefaultMediaFile(game, VPinScreen.Wheel, mediaFiles);
+    return defaultFile != null ? defaultFile : mediaFiles.getFirst();
+  }
+
+  private void markDefaultItem(@NonNull Game game, @NonNull VPinScreen screen, @NonNull List<FrontendMediaItem> items) {
+    if (items.isEmpty()) {
+      return;
+    }
+    File defaultFile = getDefaultMediaFile(game, screen, items.stream().map(FrontendMediaItem::getFile).toList());
+    for (FrontendMediaItem item : items) {
+      item.setDefaultItem(item.getFile().equals(defaultFile));
+    }
+  }
+
+  /**
+   * @return the file the frontend shows, or null if the frontend has no own rule for it
+   */
+  @Nullable
+  private File getDefaultMediaFile(@NonNull Game game, @NonNull VPinScreen screen, @NonNull List<File> files) {
+    MediaAccessStrategy mediaStrategy = getFrontendConnector().getMediaAccessStrategy();
+    return mediaStrategy != null ? mediaStrategy.getDefaultMediaFile(game, screen, files) : null;
   }
 
   /**
@@ -842,6 +869,7 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
         FrontendMediaItem item = FrontendMediaItem.forGame(game.getId(), screen, file);
         itemList.add(item);
       }
+      markDefaultItem(game, screen, itemList);
       // compare filenames ignoring case
       Collections.sort(itemList, (i1, i2) -> i1.getName().compareToIgnoreCase(i2.getName()));
       frontendMedia.getMedia().put(screen.name(), itemList);

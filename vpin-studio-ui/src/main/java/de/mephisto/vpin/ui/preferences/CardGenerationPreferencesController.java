@@ -100,10 +100,19 @@ public class CardGenerationPreferencesController implements Initializable {
     }
     // for other frontends supporting medias (pinballX and pinballY)
     else if (Features.MEDIA_ENABLED) {
-      screenNames.addAll("", VPinScreen.Topper.name(), VPinScreen.DMD.name(), VPinScreen.Menu.name());
+      screenNames.addAll("", VPinScreen.Topper.name(), VPinScreen.DMD.name());
+      if (!Features.IS_STANDALONE) {
+        screenNames.add(VPinScreen.Menu.name());
+      }
     }
 
     cardSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.HIGHSCORE_CARD_SETTINGS, CardSettings.class);
+
+    if (Features.IS_STANDALONE && VPinScreen.Menu.name().equals(cardSettings.getPopperScreen())) {
+      // the cards have been written as score view media of the DMD screen before too
+      cardSettings.setPopperScreen(VPinScreen.DMD.name());
+      client.getPreferenceService().setJsonPreference(cardSettings);
+    }
 
     cardTargetScreenCombo.setItems(screenNames);
     cardTargetScreenCombo.setValue(cardSettings.getPopperScreen() != null ? cardSettings.getPopperScreen() : "");

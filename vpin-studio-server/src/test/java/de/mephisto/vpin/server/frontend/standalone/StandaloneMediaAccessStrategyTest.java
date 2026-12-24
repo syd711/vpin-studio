@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,6 +75,116 @@ public class StandaloneMediaAccessStrategyTest {
 
     assertThat(strategy.getScreenMediaFiles(captured, VPinScreen.PlayField, null)).containsExactlyInAnyOrder(video, byFolder);
     assertThat(strategy.getScreenMediaFiles(captured, VPinScreen.BackGlass, null)).containsExactly(still);
+  }
+
+  private File defaultFile(Game game, VPinScreen screen) {
+    return strategy.getDefaultMediaFile(game, screen, strategy.getScreenMediaFiles(game, screen, null));
+  }
+
+  @Test
+  void getDefaultMediaFile_scoreViewWinsOverTheLegacyTypes() throws IOException {
+    media("(DMD) " + TABLE + ".mp4");
+    File fullDmd = media("(FullDMD) " + TABLE + ".mp4");
+    assertThat(defaultFile(game, VPinScreen.DMD)).isEqualTo(fullDmd);
+
+    // VPX shows it although only the legacy media is named after the table
+    File scoreView = media("(ScoreView) Any Name.png");
+    assertThat(defaultFile(game, VPinScreen.DMD)).isEqualTo(scoreView);
+  }
+
+  @Test
+  void getDefaultMediaFile_tableFileThenFolderThenAnyName() throws IOException {
+    Game version = game(new File(tableFolder, "v1.2.vpx"), "Medieval Madness");
+    File other = media("(Playfield) A.mp4");
+    assertThat(defaultFile(version, VPinScreen.PlayField)).isEqualTo(other);
+
+    File byFolder = media("(Playfield) " + TABLE + ".mp4");
+    assertThat(defaultFile(version, VPinScreen.PlayField)).isEqualTo(byFolder);
+
+    File byTable = media("(Playfield) v1.2.webp");
+    assertThat(defaultFile(version, VPinScreen.PlayField)).isEqualTo(byTable);
+  }
+
+  @Test
+  void getDefaultMediaFile_animatedWinsOverStill() throws IOException {
+    File jpg = media("(Backglass) " + TABLE + ".jpg");
+    File png = media("(Backglass) " + TABLE + ".png");
+    assertThat(defaultFile(game, VPinScreen.BackGlass)).isEqualTo(jpg);
+
+    // signature, then an empty acTL chunk
+    Files.write(png.toPath(), new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0, 0, 0, 'a', 'c', 'T', 'L', 0, 0, 0, 0});
+    assertThat(defaultFile(game, VPinScreen.BackGlass)).isEqualTo(png);
+
+    png.delete();
+    File webm = media("(Backglass) " + TABLE + ".webm");
+    assertThat(defaultFile(game, VPinScreen.BackGlass)).isEqualTo(webm);
+  }
+
+  @Test
+  void getDefaultMediaFile_ignoresUnsupportedFiles() throws IOException {
+    media("(Audio) " + TABLE + ".mp4");
+    File ogg = media("(Audio) " + TABLE + ".ogg");
+
+    assertThat(defaultFile(game, VPinScreen.Audio)).isEqualTo(ogg);
+  }
+
+  @Test
+  void createReplacement_replacesTheCaptureOfVpx() throws IOException {
+    Game version = game(new File(tableFolder, "v1.2.vpx"), "Medieval Madness");
+    File capture = media("(Playfield) v1.2.f4v");
+    File still = media("(Playfield) v1.2.jpg");
+    File byFolder = media("(Playfield) " + TABLE + ".mp4");
+
+    File out = strategy.createReplacement(version, VPinScreen.PlayField, "png");
+    assertThat(out).isEqualTo(new File(mediasFolder, "(Playfield) v1.2.png"));
+    out.createNewFile();
+
+    List<File> obsolete = strategy.getObsoleteMedia(version, VPinScreen.PlayField, capture, out);
+    assertThat(obsolete).containsExactlyInAnyOrder(capture, still).doesNotContain(byFolder);
+    obsolete.forEach(File::delete);
+    assertThat(defaultFile(version, VPinScreen.PlayField)).isEqualTo(out);
+  }
+
+  @Test
+  void createReplacement_legacyDmdBecomesScoreView() throws IOException {
+    File dmd = media("(DMD) " + TABLE + ".mp4");
+
+    File out = strategy.createReplacement(game, VPinScreen.DMD, "mp4");
+    assertThat(out).hasName("(ScoreView) " + TABLE + ".mp4");
+    out.createNewFile();
+    assertThat(strategy.getObsoleteMedia(game, VPinScreen.DMD, dmd, out)).containsExactly(dmd);
+  }
+
+  @Test
+  void createReplacement_keepsMediaWithOtherNames() throws IOException {
+    // it can belong to another table version in the same folder
+    File other = media("(Backglass) v1.1.mp4");
+
+    File out = strategy.createReplacement(game, VPinScreen.BackGlass, "png");
+    assertThat(out).hasName("(Backglass) " + TABLE + ".png");
+    out.createNewFile();
+    assertThat(strategy.getObsoleteMedia(game, VPinScreen.BackGlass, other, out)).isEmpty();
+    assertThat(defaultFile(game, VPinScreen.BackGlass)).isEqualTo(out);
+  }
+
+  @Test
+  void createReplacement_sameFile_isNotObsolete() throws IOException {
+    File current = media("(Backglass) " + TABLE + ".mp4");
+
+    File out = strategy.createReplacement(game, VPinScreen.BackGlass, "mp4");
+    assertThat(out).isEqualTo(current);
+    assertThat(strategy.getObsoleteMedia(game, VPinScreen.BackGlass, current, out)).isEmpty();
+  }
+
+  @Test
+  void isSharingMediaFile_onlyForMediaTheOtherTableUses() throws IOException {
+    Game other = game(new File(tableFolder, "v1.1.vpx"), "Medieval Madness");
+    File byFolder = media("(Playfield) " + TABLE + "01.mp4");
+    assertThat(strategy.isSharingMediaFile(game, other, VPinScreen.PlayField, byFolder)).isTrue();
+
+    Game version = game(new File(tableFolder, "v1.2.vpx"), "Medieval Madness");
+    File byTable = media("(Playfield) v1.2.mp4");
+    assertThat(strategy.isSharingMediaFile(version, other, VPinScreen.PlayField, byTable)).isFalse();
   }
 
   @Test
@@ -165,8 +276,8 @@ public class StandaloneMediaAccessStrategyTest {
   void supportedScreens_haveAMediaType() {
     List<VPinScreen> screens = StandaloneMediaAccessStrategy.getSupportedScreens();
 
-    assertThat(screens).contains(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Wheel);
-    assertThat(screens).doesNotContain(VPinScreen.Logo, VPinScreen.Menu);
+    assertThat(screens).contains(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Wheel, VPinScreen.Logo);
+    assertThat(screens).doesNotContain(VPinScreen.Menu);
   }
 
   @Test

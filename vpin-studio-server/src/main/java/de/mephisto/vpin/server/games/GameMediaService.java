@@ -85,6 +85,7 @@ import java.util.stream.Stream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -2010,6 +2011,63 @@ public class GameMediaService extends MediaService {
       return false;
     }
     return super.deleteMedia(gameId);
+  }
+
+  /**
+   * @return the names of the other games that use the media file too
+   */
+  @NonNull
+  public List<String> getSharingGames(int gameId, @NonNull VPinScreen screen, @NonNull String filename) {
+    Game game = frontendService.getOriginalGame(gameId);
+    MediaAccessStrategy mediaStrategy = frontendService.getFrontendConnector().getMediaAccessStrategy();
+    File file = game != null && mediaStrategy != null ? getMediaFile(gameId, screen, filename) : null;
+    if (file == null) {
+      return Collections.emptyList();
+    }
+    return frontendService.getGames().stream()
+        .filter(g -> g.getId() != gameId && mediaStrategy.isSharingMediaFile(game, g, screen, file))
+        .map(Game::getGameDisplayName)
+        .toList();
+  }
+
+  /**
+   * @return the file for uploaded media that overwrites the current default media of the screen
+   */
+  @Nullable
+  public File createReplacement(int gameId, @NonNull VPinScreen screen, String suffix) {
+    Game game = frontendService.getOriginalGame(gameId);
+    return game != null ? frontendService.getFrontendConnector().getMediaAccessStrategy().createReplacement(game, screen, suffix) : null;
+  }
+
+  @Nullable
+  public File getDefaultMediaFile(int gameId, @NonNull VPinScreen screen) {
+    Game game = frontendService.getOriginalGame(gameId);
+    FrontendMediaItem item = game != null ? frontendService.getDefaultMediaItem(game, screen) : null;
+    return item != null ? item.getFile() : null;
+  }
+
+  /**
+   * Deletes the old files the frontend would show instead of the replacement.
+   *
+   * @param replaced the default media before the replacement has been written
+   */
+  public void deleteObsoleteMedia(int gameId, @NonNull VPinScreen screen, @Nullable File replaced, @NonNull File file) {
+    Game game = frontendService.getOriginalGame(gameId);
+    if (game == null) {
+      return;
+    }
+    for (File obsolete : frontendService.getFrontendConnector().getMediaAccessStrategy().getObsoleteMedia(game, screen, replaced, file)) {
+      if (screen.equals(VPinScreen.Wheel)) {
+        new WheelAugmenter(obsolete).deAugment();
+        new WheelIconDelete(obsolete).delete();
+      }
+      if (obsolete.delete()) {
+        LOG.info("Deleted {}, replaced by {}", obsolete.getAbsolutePath(), file.getName());
+      }
+      else {
+        LOG.warn("Failed to delete {}, replaced by {}", obsolete.getAbsolutePath(), file.getName());
+      }
+    }
   }
 
   /**

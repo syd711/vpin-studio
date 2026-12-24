@@ -15,6 +15,7 @@ public class FrontendMediaItem {
   private OffsetDateTime modificationDate;
   private long size;
   private String uri;
+  private boolean defaultItem;
 
   public static FrontendMediaItem forGame(int gameId, VPinScreen screen, File file) {
     return new FrontendMediaItem(screen, file, "media" + "/" + gameId + "/" + screen);
@@ -30,6 +31,17 @@ public class FrontendMediaItem {
     this.modificationDate = OffsetDateTime.ofInstant(Instant.ofEpochMilli(file.lastModified()), ZoneId.systemDefault());
     this.size = file.length();
     this.uri = uri;
+  }
+
+  /**
+   * @return true if the frontend is known to show this file, false for all files of a screen if the default is resolved by name
+   */
+  public boolean isDefaultItem() {
+    return defaultItem;
+  }
+
+  public void setDefaultItem(boolean defaultItem) {
+    this.defaultItem = defaultItem;
   }
 
   public long getSize() {

@@ -85,7 +85,9 @@ public class FrontendMediaUploadProgressModel extends ProgressModel<File> {
   public void processNext(ProgressResultModel progressResultModel, File next) {
     final int fileIndex = index++;
     try {
-      JobDescriptor result = client.getGameMediaService().uploadMedia(next, id, playlistMode, screen, append, loadingScreenId, percent -> progressResultModel.setProgress((fileIndex + percent) / files.size()));
+      // only the first file overwrites, otherwise the files of one upload would replace each other
+      boolean appendFile = append || fileIndex > 0;
+      JobDescriptor result = client.getGameMediaService().uploadMedia(next, id, playlistMode, screen, appendFile, loadingScreenId, percent -> progressResultModel.setProgress((fileIndex + percent) / files.size()));
       if (!StringUtils.isEmpty(result.getError())) {
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
