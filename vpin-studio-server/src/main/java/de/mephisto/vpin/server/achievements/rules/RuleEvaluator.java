@@ -37,6 +37,8 @@ public class RuleEvaluator {
     public Map<String, Object> startAudits = Collections.emptyMap();
     public Map<String, Object> endAudits = Collections.emptyMap();
     public long durationSec;
+    /** Final single-player score, only when a completed game supplies it. */
+    public Long finalScore;
     public boolean multiplayer;
     public List<AchievementRule> globalRules = Collections.emptyList();
     public List<AchievementRule> romRules = Collections.emptyList();
@@ -205,6 +207,14 @@ public class RuleEvaluator {
           continue;
         }
         met = result.sessionDeltas.getOrDefault(field, 0L) >= cond.minOrDefault(0);
+      }
+      else if (RuleCondition.NVRAM_DELTA_ANY.equals(cond.getType())) {
+        met = cond.getFields() != null && cond.minOrDefault(0) > 0
+            && cond.getFields().stream().anyMatch(field -> field != null && toLong(in.startAudits.get(field)) != null
+                && result.sessionDeltas.getOrDefault(field, 0L) >= cond.minOrDefault(0));
+      }
+      else if (RuleCondition.SCORE_AT_LEAST.equals(cond.getType())) {
+        met = in.finalScore != null && cond.minOrDefault(0) > 0 && in.finalScore >= cond.minOrDefault(0);
       }
       else if (RuleCondition.SESSION_TIME.equals(cond.getType())) {
         met = in.durationSec >= cond.sessionSeconds();

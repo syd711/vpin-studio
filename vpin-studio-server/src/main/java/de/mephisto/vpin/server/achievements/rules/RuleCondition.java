@@ -9,13 +9,15 @@ import java.util.List;
 
 /**
  * Condition of an achievement rule, JSON compatible with the Achievement Watcher's rule files.
- * Types: nvram_delta, session_time, nvram_tally, nvram_overall, rom_count, rom_complete_set, rom_multi_brand.
+ * Types: nvram_delta, nvram_delta_any, score_at_least, session_time, nvram_tally, nvram_overall, rom_count, rom_complete_set, rom_multi_brand.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"type", "field", "min", "min_seconds", "manufacturer", "manufacturers", "min_brands"})
+@JsonPropertyOrder({"type", "field", "fields", "min", "min_seconds", "manufacturer", "manufacturers", "min_brands"})
 public class RuleCondition {
   public static final String NVRAM_DELTA = "nvram_delta";
+  public static final String NVRAM_DELTA_ANY = "nvram_delta_any";
+  public static final String SCORE_AT_LEAST = "score_at_least";
   public static final String SESSION_TIME = "session_time";
   public static final String NVRAM_TALLY = "nvram_tally";
   public static final String NVRAM_OVERALL = "nvram_overall";
@@ -28,6 +30,8 @@ public class RuleCondition {
   private String type;
   @JsonProperty("field")
   private String field;
+  @JsonProperty("fields")
+  private List<String> fields;
   @JsonProperty("min")
   private Integer min;
   @JsonProperty("min_seconds")
@@ -71,6 +75,14 @@ public class RuleCondition {
 
   public void setField(String field) {
     this.field = field;
+  }
+
+  public List<String> getFields() {
+    return fields;
+  }
+
+  public void setFields(List<String> fields) {
+    this.fields = fields;
   }
 
   public Integer getMin() {
@@ -139,6 +151,8 @@ public class RuleCondition {
     }
     return switch (type) {
       case NVRAM_DELTA -> field + " ≥ " + min + " in one game";
+      case NVRAM_DELTA_ANY -> "Any of " + String.join(", ", fields != null ? fields : List.of()) + " ≥ " + min + " in one game";
+      case SCORE_AT_LEAST -> "Score ≥ " + min + " in one completed game";
       case SESSION_TIME -> "Play " + (sessionSeconds() / 60) + " minutes in one game";
       case NVRAM_TALLY -> field + " ≥ " + min + " in total over all tables";
       case NVRAM_OVERALL -> field + " reaches " + min;
