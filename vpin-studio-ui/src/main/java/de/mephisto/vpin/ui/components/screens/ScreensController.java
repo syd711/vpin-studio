@@ -3,6 +3,10 @@ package de.mephisto.vpin.ui.components.screens;
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.restclient.frontend.DisplayArea;
+import de.mephisto.vpin.restclient.frontend.DisplayEditing;
+import de.mephisto.vpin.restclient.frontend.DisplayUpdate;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendScreenSummary;
@@ -19,10 +23,14 @@ import javafx.geometry.Side;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.ColumnConstraints;
@@ -34,8 +42,10 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationOptions;
+import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.StudioFXController;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -48,12 +58,15 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.IntConsumer;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
@@ -72,6 +85,11 @@ public class ScreensController implements Initializable, StudioFXController {
   private static final double PAD = 24;
   /** space below the monitors for their captions */
   private static final double CAPTION = 40;
+
+  /** distance on the map in which a dragged screen snaps to the borders of a monitor */
+  private static final double SNAP = 8;
+  private static final int MIN_DRAG_SIZE = 16;
+  private static final int MAX_VALUE = 32767;
 
   private static final String COLOR_MONITOR_BORDER = ThemeColors.MONITOR_BORDER;
   private static final String COLOR_MONITOR_WARN = ThemeColors.ERROR_DIM;
@@ -152,8 +170,17 @@ public class ScreensController implements Initializable, StudioFXController {
   private double zoom = 1;
   private boolean renderScheduled = false;
 
+  /** the displays without the unsaved changes, by the id of their entry */
+  private final Map<String, FrontendPlayerDisplay> originals = new HashMap<>();
+  /** the unsaved changes by the id of their entry, the updates are never modified */
+  private final Map<String, DisplayUpdate> edits = new HashMap<>();
+  private boolean saving = false;
+  /** the map is not rebuilt while a screen is dragged */
+  private boolean dragging = false;
+
   @FXML
   private void onReload() {
+    edits.clear();
     load(true);
   }
 
@@ -242,6 +269,7 @@ public class ScreensController implements Initializable, StudioFXController {
       }
 
       entries.clear();
+      originals.clear();
       errors.clear();
       if (screenSummary != null) {
         addEntries(Source.FRONTEND, screenSummary.getFrontendDisplays());
@@ -249,6 +277,13 @@ public class ScreensController implements Initializable, StudioFXController {
         addEntries(Source.VPX, screenSummary.getVpxDisplaysDisplays());
         errors.addAll(screenSummary.getErrors());
       }
+
+      // keep the other unsaved changes after saving or editing a file
+      edits.entrySet().removeIf(e -> {
+        FrontendPlayerDisplay display = originals.get(e.getKey());
+        return display == null || display.getEditing() == null || display.getEditing().getArea(e.getValue().getAreaId()) == null;
+      });
+      new ArrayList<>(edits.entrySet()).forEach(e -> setEdit(e.getKey(), e.getValue()));
 
       if (selection != null && findEntry(selection) == null && findMonitor(selection) == null) {
         selection = null;
@@ -269,7 +304,253 @@ public class ScreensController implements Initializable, StudioFXController {
         id = id + "'";
       }
       entries.add(new ScreenEntry(id, source, display));
+      originals.put(id, display);
     }
+  }
+
+  //------------------------------------------- editing ----------------------------------------------------------------
+
+  /**
+   * @return the current values of the entry, including unsaved changes
+   */
+  private DisplayUpdate getUpdate(ScreenEntry entry) {
+    DisplayUpdate edit = edits.get(entry.id());
+    return edit != null ? edit : toUpdate(originals.get(entry.id()));
+  }
+
+  private static DisplayUpdate toUpdate(FrontendPlayerDisplay display) {
+    DisplayEditing editing = display.getEditing();
+    DisplayArea area = editing.getArea(editing.getAreaId());
+    return createUpdate(display, area, display.getX() - area.getX(), display.getY() - area.getY(),
+        display.getWidth(), display.getHeight(), editing.isFullscreen());
+  }
+
+  private static DisplayUpdate createUpdate(FrontendPlayerDisplay display, DisplayArea area, int x, int y, int width, int height, boolean fullscreen) {
+    DisplayUpdate update = new DisplayUpdate();
+    update.setTarget(display.getEditing().getTarget());
+    update.setEmulatorId(display.getEditing().getEmulatorId());
+    update.setScreen(display.getScreen());
+    update.setAreaId(area.getId());
+    update.setX(x);
+    update.setY(y);
+    update.setWidth(width);
+    update.setHeight(height);
+    update.setFullscreen(fullscreen);
+    return update;
+  }
+
+  private static boolean isSame(DisplayUpdate a, DisplayUpdate b) {
+    return a.getAreaId() == b.getAreaId() && a.isFullscreen() == b.isFullscreen()
+        && (a.isFullscreen() || (a.getX() == b.getX() && a.getY() == b.getY() && a.getWidth() == b.getWidth() && a.getHeight() == b.getHeight()));
+  }
+
+  /**
+   * Remembers the change and shows it in the list and on the map, it is not saved yet.
+   */
+  private void setEdit(String id, DisplayUpdate update) {
+    FrontendPlayerDisplay original = originals.get(id);
+    ScreenEntry entry = findEntry(id);
+    if (original == null || entry == null) {
+      return;
+    }
+    boolean changed = !isSame(update, toUpdate(original));
+    if (changed) {
+      edits.put(id, update);
+    }
+    else {
+      edits.remove(id);
+    }
+    entries.set(entries.indexOf(entry), new ScreenEntry(id, entry.source(), changed ? createPreview(original, update) : original));
+  }
+
+  private static FrontendPlayerDisplay createPreview(FrontendPlayerDisplay original, DisplayUpdate update) {
+    DisplayArea area = original.getEditing().getArea(update.getAreaId());
+    FrontendPlayerDisplay preview = new FrontendPlayerDisplay(original.getScreen());
+    preview.setName(original.getName());
+    preview.setTechnicalName(original.getTechnicalName());
+    preview.setMonitor(area.getId() == DisplayArea.PLAYFIELD ? original.getMonitor() : area.getId());
+    preview.setRotation(original.getRotation());
+    preview.setInverted(original.isInverted());
+    preview.setEmbedded(original.isEmbedded());
+    preview.setConfigFile(original.getConfigFile());
+    preview.setEditing(original.getEditing());
+    preview.setX(area.getX() + (update.isFullscreen() ? 0 : update.getX()));
+    preview.setY(area.getY() + (update.isFullscreen() ? 0 : update.getY()));
+    preview.setWidth(update.isFullscreen() ? area.getWidth() : update.getWidth());
+    preview.setHeight(update.isFullscreen() ? area.getHeight() : update.getHeight());
+    return preview;
+  }
+
+  /**
+   * Reduces and moves the display into its area, if it must be inside of it.
+   */
+  private static DisplayUpdate fitIntoArea(FrontendPlayerDisplay display, DisplayArea area, int x, int y, int width, int height, boolean fullscreen) {
+    if (display.getEditing().isInsideArea()) {
+      width = Math.min(width, area.getWidth());
+      height = Math.min(height, area.getHeight());
+      x = Math.clamp(x, 0, area.getWidth() - width);
+      y = Math.clamp(y, 0, area.getHeight() - height);
+    }
+    return createUpdate(display, area, x, y, width, height, fullscreen);
+  }
+
+  @Nullable
+  private static String validate(DisplayUpdate update, DisplayEditing editing) {
+    if (update.isFullscreen()) {
+      return null;
+    }
+    if (update.getWidth() <= 0 || update.getHeight() <= 0) {
+      return Messages.get("components.screens.edit_invalid_size");
+    }
+    DisplayArea area = editing.getArea(update.getAreaId());
+    if (editing.isInsideArea() && (update.getX() < 0 || update.getY() < 0
+        || update.getX() + update.getWidth() > area.getWidth() || update.getY() + update.getHeight() > area.getHeight())) {
+      return Messages.get("components.screens.edit_outside", area.getWidth() + " × " + area.getHeight());
+    }
+    return null;
+  }
+
+  private void saveEdits() {
+    // in the order of the list, the playfield has to be saved before the windows embedded in it
+    Map<String, DisplayUpdate> updates = new LinkedHashMap<>();
+    entries.stream().filter(e -> edits.containsKey(e.id())).forEach(e -> updates.put(e.id(), edits.get(e.id())));
+    if (updates.isEmpty() || saving) {
+      return;
+    }
+    saving = true;
+    renderInspector();
+
+    List<String> saved = new CopyOnWriteArrayList<>();
+    JFXFuture.supplyAsync(() -> {
+      for (Map.Entry<String, DisplayUpdate> update : updates.entrySet()) {
+        client.getFrontendService().updateDisplay(update.getValue());
+        saved.add(update.getKey());
+      }
+      return true;
+    }).thenAcceptLater(result -> onSaved(updates, saved)).onErrorLater(e -> {
+      LOG.error("Failed to save the screens: {}", e.getMessage(), e);
+      onSaved(updates, saved);
+      Throwable cause = e.getCause() != null && !(e instanceof IllegalStateException) ? e.getCause() : e;
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), cause.getMessage());
+    });
+  }
+
+  private void onSaved(Map<String, DisplayUpdate> updates, List<String> saved) {
+    saving = false;
+    // keep changes made in the meantime
+    saved.forEach(id -> edits.remove(id, updates.get(id)));
+    renderInspector();
+    load(true);
+  }
+
+  /**
+   * Moves the box with the mouse, or resizes it if a handle is given. Only the nodes follow the mouse, the change is
+   * applied when the button is released.
+   *
+   * @param box    the box of the entry
+   * @param label  shows the position and size while dragging
+   * @param handle the resize handle, null to move the box
+   */
+  private void installDrag(ScreenEntry entry, Region box, Label label, @Nullable Region handle, double scale) {
+    FrontendPlayerDisplay display = entry.display();
+    DisplayEditing editing = display.getEditing();
+    Region source = handle != null ? handle : box;
+    double[] start = new double[4];
+    DisplayUpdate[] result = new DisplayUpdate[1];
+
+    source.setOnMousePressed(e -> {
+      start[0] = e.getSceneX();
+      start[1] = e.getSceneY();
+      start[2] = box.getLayoutX();
+      start[3] = box.getLayoutY();
+      result[0] = null;
+      e.consume();
+    });
+    source.setOnMouseDragged(e -> {
+      e.consume();
+      if (saving || !e.isPrimaryButtonDown() || (!dragging && e.isStillSincePress())) {
+        return;
+      }
+      dragging = true;
+      int deltaX = (int) Math.round((e.getSceneX() - start[0]) / scale);
+      int deltaY = (int) Math.round((e.getSceneY() - start[1]) / scale);
+      double snap = SNAP / scale;
+      DisplayUpdate update = getUpdate(entry);
+      DisplayArea area = editing.getArea(update.getAreaId());
+
+      if (handle != null) {
+        int width = snap(update.getX() + display.getWidth() + deltaX, snap, area.getWidth()) - update.getX();
+        int height = snap(update.getY() + display.getHeight() + deltaY, snap, area.getHeight()) - update.getY();
+        width = Math.clamp(width, MIN_DRAG_SIZE, MAX_VALUE);
+        height = Math.clamp(height, MIN_DRAG_SIZE, MAX_VALUE);
+        if (editing.isInsideArea()) {
+          width = Math.max(1, Math.min(width, area.getWidth() - update.getX()));
+          height = Math.max(1, Math.min(height, area.getHeight() - update.getY()));
+        }
+        update = createUpdate(display, area, update.getX(), update.getY(), width, height, false);
+      }
+      else {
+        int x = display.getX() + deltaX;
+        int y = display.getY() + deltaY;
+        // the monitor below the center of the screen
+        double centerX = x + display.getWidth() / 2.0;
+        double centerY = y + display.getHeight() / 2.0;
+        for (DisplayArea candidate : editing.getAreas()) {
+          if (centerX >= candidate.getX() && centerX < candidate.getX() + candidate.getWidth()
+              && centerY >= candidate.getY() && centerY < candidate.getY() + candidate.getHeight()) {
+            area = candidate;
+            break;
+          }
+        }
+        if (update.isFullscreen()) {
+          update = createUpdate(display, area, update.getX(), update.getY(), update.getWidth(), update.getHeight(), true);
+        }
+        else {
+          int relativeX = snap(x - area.getX(), snap, 0, area.getWidth() - display.getWidth());
+          int relativeY = snap(y - area.getY(), snap, 0, area.getHeight() - display.getHeight());
+          update = fitIntoArea(display, area, relativeX, relativeY, display.getWidth(), display.getHeight(), false);
+        }
+      }
+      result[0] = update;
+
+      FrontendPlayerDisplay preview = createPreview(display, update);
+      box.relocate(start[2] + (preview.getX() - display.getX()) * scale, start[3] + (preview.getY() - display.getY()) * scale);
+      double boxWidth = Math.max(18, preview.getWidth() * scale);
+      double boxHeight = Math.max(14, preview.getHeight() * scale);
+      box.setMinSize(boxWidth, boxHeight);
+      box.setPrefSize(boxWidth, boxHeight);
+      box.setMaxSize(boxWidth, boxHeight);
+      box.resize(boxWidth, boxHeight);
+      if (handle != null) {
+        relocateHandle(handle, box, boxWidth, boxHeight);
+      }
+      label.setText(entry.name() + "  " + (preview.getX() - area.getX()) + ", " + (preview.getY() - area.getY())
+          + " · " + preview.getWidth() + " × " + preview.getHeight());
+    });
+    source.setOnMouseReleased(e -> {
+      e.consume();
+      if (!dragging) {
+        return;
+      }
+      dragging = false;
+      if (result[0] != null) {
+        setEdit(entry.id(), result[0]);
+      }
+      select(entry.id());
+    });
+  }
+
+  private static void relocateHandle(Region handle, Region box, double boxWidth, double boxHeight) {
+    handle.relocate(box.getLayoutX() + boxWidth - handle.getPrefWidth() / 2, box.getLayoutY() + boxHeight - handle.getPrefHeight() / 2);
+  }
+
+  private static int snap(int value, double distance, int... targets) {
+    for (int target : targets) {
+      if (Math.abs(value - target) <= distance) {
+        return target;
+      }
+    }
+    return value;
   }
 
   private void refresh() {
@@ -448,10 +729,11 @@ public class ScreensController implements Initializable, StudioFXController {
     // toggling the visibility must not select the row
     checkBox.addEventHandler(MouseEvent.MOUSE_CLICKED, MouseEvent::consume);
 
-    Label name = new Label(entry.name());
+    String text = edits.containsKey(entry.id()) ? entry.name() + " *" : entry.name();
+    Label name = new Label(text);
     name.setStyle("-fx-font-size: 1em; -fx-text-fill: " + (!visible ? ThemeColors.DISABLED : ThemeColors.WHITE) + ";" + (selected ? " -fx-font-weight: bold;" : ""));
     // reserves the width of the bold name, so that the list does not resize when the selection changes
-    Label boldName = new Label(entry.name());
+    Label boldName = new Label(text);
     boldName.setStyle("-fx-font-size: 1em; -fx-font-weight: bold;");
     boldName.setVisible(false);
     StackPane nameBox = new StackPane(boldName, name);
@@ -515,6 +797,10 @@ public class ScreensController implements Initializable, StudioFXController {
   //------------------------------------------- map --------------------------------------------------------------------
 
   private void renderMap() {
+    if (dragging) {
+      // rendered when the mouse button is released
+      return;
+    }
     canvas.getChildren().clear();
     if (monitors.isEmpty()) {
       return;
@@ -586,6 +872,7 @@ public class ScreensController implements Initializable, StudioFXController {
     List<List<ScreenEntry>> sorted = new ArrayList<>(stacks.values());
     sorted.sort(Comparator.comparingLong((List<ScreenEntry> s) -> s.get(0).area()).reversed());
 
+    Region resizeHandle = null;
     for (List<ScreenEntry> members : sorted) {
       ScreenEntry biggest = members.get(0);
       ScreenEntry lead = members.stream().filter(m -> m.id().equals(selection)).findFirst().orElse(biggest);
@@ -638,8 +925,28 @@ public class ScreensController implements Initializable, StudioFXController {
         box.getChildren().add(badge);
       }
 
+      DisplayEditing editing = lead.display().getEditing();
+      if (editing != null && !editing.isSizeOnly()) {
+        box.setCursor(Cursor.MOVE);
+        installDrag(lead, box, label, null, scale);
+      }
+      if (selected && editing != null && !getUpdate(lead).isFullscreen()) {
+        resizeHandle = new Region();
+        resizeHandle.setPrefSize(12, 12);
+        resizeHandle.resize(12, 12);
+        resizeHandle.setCursor(Cursor.SE_RESIZE);
+        resizeHandle.setStyle("-fx-background-color: " + ThemeColors.WHITE + "; -fx-background-radius: 3; -fx-border-color: " + color + "; -fx-border-width: 2; -fx-border-radius: 3;");
+        // the box of a stack has the size of the biggest screen
+        relocateHandle(resizeHandle, box, Math.max(18, lead.display().getWidth() * scale), Math.max(14, lead.display().getHeight() * scale));
+        installDrag(lead, box, label, resizeHandle, scale);
+      }
+
       Tooltip.install(box, new Tooltip(String.join(", ", members.stream().map(ScreenEntry::name).toList())));
       box.setOnMouseClicked(e -> {
+        if (!e.isStillSincePress()) {
+          // dragged
+          return;
+        }
         // clicking a selected stack cycles through its members
         if (selected && stacked) {
           int index = members.indexOf(lead);
@@ -650,6 +957,9 @@ public class ScreensController implements Initializable, StudioFXController {
         }
       });
       canvas.getChildren().add(box);
+    }
+    if (resizeHandle != null) {
+      canvas.getChildren().add(resizeHandle);
     }
   }
 
@@ -739,6 +1049,7 @@ public class ScreensController implements Initializable, StudioFXController {
 
     if (entry != null) {
       FrontendPlayerDisplay display = entry.display();
+      TextEditorFile configFile = display.getConfigFile();
       Label name = new Label(entry.name());
       name.getStyleClass().add("sm-title");
       FlowPane sourceChips = new FlowPane(6, 6, createSourceChip(Messages.get(entry.source().chipKey), entry.source().color));
@@ -747,31 +1058,14 @@ public class ScreensController implements Initializable, StudioFXController {
       }
       head.getChildren().addAll(name, sourceChips);
 
-      MonitorInfo monitor = getMonitorOf(display);
-      int row = 0;
-      if (monitor != null) {
-        String monitorText = monitor.getFormattedName();
-        if (hasError(monitor)) {
-          monitorText = Messages.get("components.screens.unsupported_position", monitorText);
-        }
-        addDetail(details, row++, Messages.get("components.screens.monitor"), monitorText);
-        addDetail(details, row++, Messages.get("components.screens.position"),
-            "x " + Math.round(display.getX() - monitor.getX()) + " · y " + Math.round(display.getY() - monitor.getY()));
-      }
-      else {
-        addDetail(details, row++, Messages.get("components.screens.position"), "x " + display.getX() + " · y " + display.getY());
-      }
-      addDetail(details, row++, Messages.get("components.screens.size"), display.getWidth() + " × " + display.getHeight());
-      if (monitor != null && monitor.getWidth() > 0 && monitor.getHeight() > 0) {
-        long coverage = Math.round(entry.area() * 100.0 / ((long) monitor.getWidth() * monitor.getHeight()));
-        addDetail(details, row++, Messages.get("components.screens.coverage"), Messages.get("components.screens.coverage_value", coverage));
-      }
-      if (display.getRotation() != 0) {
-        addDetail(details, row, Messages.get("components.screens.rotation"), display.getRotation() + "°");
-      }
+      VBox stackPane = new VBox();
+      stackPane.managedProperty().bind(stackPane.visibleProperty());
+      renderDetails(details, entry);
+      renderStack(stackPane, entry);
       inspector.getChildren().addAll(head, details);
-
-      TextEditorFile configFile = display.getConfigFile();
+      if (display.getEditing() != null) {
+        inspector.getChildren().add(createForm(entry, details, stackPane));
+      }
       if (configFile != null) {
         Button editButton = new Button(Messages.get("dialog.edit_named", getFileName(configFile)), createEditIcon());
         editButton.setMnemonicParsing(false);
@@ -780,27 +1074,7 @@ public class ScreensController implements Initializable, StudioFXController {
         editButton.setOnAction(e -> editConfigFile(configFile));
         inspector.getChildren().add(editButton);
       }
-
-      List<ScreenEntry> others = new ArrayList<>(getStacks().getOrDefault(entry.positionKey(), Collections.emptyList()));
-      others.removeIf(o -> o.id().equals(entry.id()));
-      if (!others.isEmpty() && !hidden.contains(entry.id())) {
-        VBox stackBox = new VBox(8);
-        stackBox.getStyleClass().add("sm-inset");
-        stackBox.setPadding(new Insets(12));
-        Label title = new Label(others.size() == 1 ? Messages.get("components.screens.same_position_one")
-            : Messages.get("components.screens.same_position", others.size()));
-        title.getStyleClass().add("sm-text");
-        title.setWrapText(true);
-        FlowPane chips = new FlowPane(6, 6);
-        for (ScreenEntry other : others) {
-          Button chip = new Button(other.name());
-          chip.getStyleClass().add("sm-chip");
-          chip.setOnAction(e -> select(other.id()));
-          chips.getChildren().add(chip);
-        }
-        stackBox.getChildren().addAll(title, chips);
-        inspector.getChildren().add(stackBox);
-      }
+      inspector.getChildren().add(stackPane);
     }
     else {
       Label name = new Label(selectedMonitor.getFormattedName());
@@ -834,6 +1108,251 @@ public class ScreensController implements Initializable, StudioFXController {
         });
         inspector.getChildren().add(errorBox);
       }
+    }
+  }
+
+  private void renderDetails(GridPane details, ScreenEntry entry) {
+    details.getChildren().clear();
+    FrontendPlayerDisplay display = entry.display();
+    MonitorInfo monitor = getMonitorOf(display);
+    int row = 0;
+    if (monitor != null) {
+      String monitorText = monitor.getFormattedName();
+      if (hasError(monitor)) {
+        monitorText = Messages.get("components.screens.unsupported_position", monitorText);
+      }
+      addDetail(details, row++, Messages.get("components.screens.monitor"), monitorText);
+      addDetail(details, row++, Messages.get("components.screens.position"),
+          "x " + Math.round(display.getX() - monitor.getX()) + " · y " + Math.round(display.getY() - monitor.getY()));
+    }
+    else {
+      addDetail(details, row++, Messages.get("components.screens.position"), "x " + display.getX() + " · y " + display.getY());
+    }
+    addDetail(details, row++, Messages.get("components.screens.size"), display.getWidth() + " × " + display.getHeight());
+    if (monitor != null && monitor.getWidth() > 0 && monitor.getHeight() > 0) {
+      long coverage = Math.round(entry.area() * 100.0 / ((long) monitor.getWidth() * monitor.getHeight()));
+      addDetail(details, row++, Messages.get("components.screens.coverage"), Messages.get("components.screens.coverage_value", coverage));
+    }
+    if (display.getRotation() != 0) {
+      addDetail(details, row, Messages.get("components.screens.rotation"), display.getRotation() + "°");
+    }
+  }
+
+  private void renderStack(VBox stackPane, ScreenEntry entry) {
+    stackPane.getChildren().clear();
+    List<ScreenEntry> others = new ArrayList<>(getStacks().getOrDefault(entry.positionKey(), Collections.emptyList()));
+    others.removeIf(o -> o.id().equals(entry.id()));
+    if (!others.isEmpty() && !hidden.contains(entry.id())) {
+      VBox stackBox = new VBox(8);
+      stackBox.getStyleClass().add("sm-inset");
+      stackBox.setPadding(new Insets(12));
+      Label title = new Label(others.size() == 1 ? Messages.get("components.screens.same_position_one")
+          : Messages.get("components.screens.same_position", others.size()));
+      title.getStyleClass().add("sm-text");
+      title.setWrapText(true);
+      FlowPane chips = new FlowPane(6, 6);
+      for (ScreenEntry other : others) {
+        Button chip = new Button(other.name());
+        chip.getStyleClass().add("sm-chip");
+        chip.setOnAction(e -> select(other.id()));
+        chips.getChildren().add(chip);
+      }
+      stackBox.getChildren().addAll(title, chips);
+      stackPane.getChildren().add(stackBox);
+    }
+    stackPane.setVisible(!stackPane.getChildren().isEmpty());
+  }
+
+  /**
+   * The form to change the size and position of the screen. The changes are shown on the map, but not saved yet.
+   */
+  private VBox createForm(ScreenEntry entry, GridPane details, VBox stackPane) {
+    String id = entry.id();
+    FrontendPlayerDisplay display = entry.display();
+    DisplayEditing editing = display.getEditing();
+    DisplayUpdate values = getUpdate(entry);
+
+    VBox form = new VBox(10);
+    Label caption = new Label(Messages.get("components.screens.edit_title").toUpperCase());
+    caption.getStyleClass().add("sm-caption");
+    form.getChildren().add(caption);
+
+    if (editing.isSizeOnly()) {
+      form.getChildren().add(createHint(Messages.get("components.screens.edit_playfield_hint")));
+    }
+    else if (display.isEmbedded()) {
+      form.getChildren().add(createHint(Messages.get("components.screens.edit_embedded_hint")));
+    }
+    else {
+      form.getChildren().add(createHint(Messages.get("components.screens.edit_drag_hint")));
+      ComboBox<DisplayArea> monitorCombo = new ComboBox<>();
+      monitorCombo.setMaxWidth(Double.MAX_VALUE);
+      monitorCombo.setConverter(new StringConverter<>() {
+        @Override
+        public String toString(DisplayArea area) {
+          MonitorInfo monitor = area != null ? findMonitor("monitor:" + area.getId()) : null;
+          return monitor != null ? monitor.getFormattedName() + " (" + monitor.getWidth() + " × " + monitor.getHeight() + ")" : "";
+        }
+
+        @Override
+        public DisplayArea fromString(String text) {
+          return null;
+        }
+      });
+      monitorCombo.getItems().addAll(editing.getAreas());
+      monitorCombo.setValue(editing.getArea(values.getAreaId()));
+      monitorCombo.setDisable(saving || editing.getAreas().size() < 2);
+      monitorCombo.setOnAction(e -> {
+        DisplayArea area = monitorCombo.getValue();
+        DisplayUpdate current = getUpdate(entry);
+        if (area != null) {
+          setEdit(id, fitIntoArea(display, area, current.getX(), current.getY(), current.getWidth(), current.getHeight(), current.isFullscreen()));
+          // not while the popup is closing
+          Platform.runLater(() -> select(id));
+        }
+      });
+      form.getChildren().add(monitorCombo);
+      if (editing.getTarget() == DisplayUpdate.Target.VpxIni && editing.getAreas().size() < monitors.size()) {
+        form.getChildren().add(createHint(Messages.get("components.screens.edit_monitors_hint")));
+      }
+    }
+
+    if (editing.isFullscreenSupported()) {
+      CheckBox fullscreen = new CheckBox(Messages.get("components.screens.fullscreen"));
+      fullscreen.setSelected(values.isFullscreen());
+      fullscreen.setDisable(saving);
+      fullscreen.setOnAction(e -> {
+        DisplayUpdate current = getUpdate(entry);
+        setEdit(id, createUpdate(display, editing.getArea(current.getAreaId()), current.getX(), current.getY(),
+            current.getWidth(), current.getHeight(), fullscreen.isSelected()));
+        Platform.runLater(() -> select(id));
+      });
+      form.getChildren().add(fullscreen);
+    }
+
+    Label error = new Label();
+    error.getStyleClass().add("sm-field-error");
+    error.setWrapText(true);
+    FontIcon errorIcon = new FontIcon("mdi2a-alert-circle-outline");
+    errorIcon.setIconSize(16);
+    ThemeColors.setIconColor(errorIcon, ThemeColors.ERROR);
+    error.setGraphic(errorIcon);
+    error.managedProperty().bind(error.visibleProperty());
+
+    Button saveButton = new Button();
+    saveButton.getStyleClass().add("sm-accent-button");
+    saveButton.setMaxWidth(Double.MAX_VALUE);
+    saveButton.setOnAction(e -> saveEdits());
+    Button resetButton = new Button(Messages.get("common.reset"));
+    resetButton.getStyleClass().add("sm-button");
+    resetButton.setMaxWidth(Double.MAX_VALUE);
+    resetButton.setOnAction(e -> {
+      setEdit(id, toUpdate(originals.get(id)));
+      select(id);
+    });
+
+    Runnable updateState = () -> {
+      String message = validate(getUpdate(entry), editing);
+      error.setText(message);
+      error.setVisible(message != null);
+      boolean invalid = entries.stream().anyMatch(e -> edits.containsKey(e.id()) && validate(edits.get(e.id()), e.display().getEditing()) != null);
+      saveButton.setText(edits.size() > 1 ? Messages.get("components.screens.save_all", edits.size()) : Messages.get("common.save"));
+      saveButton.setDisable(saving || edits.isEmpty() || invalid);
+      resetButton.setDisable(saving || !edits.containsKey(id));
+    };
+
+    // the form itself is not rendered again, the text fields would lose the focus
+    int[] numbers = {values.getX(), values.getY(), values.getWidth(), values.getHeight()};
+    Runnable onChange = () -> {
+      DisplayUpdate current = getUpdate(entry);
+      setEdit(id, createUpdate(display, editing.getArea(current.getAreaId()), numbers[0], numbers[1], numbers[2], numbers[3], current.isFullscreen()));
+      ScreenEntry updated = findEntry(id);
+      if (updated != null) {
+        renderDetails(details, updated);
+        renderStack(stackPane, updated);
+      }
+      renderList();
+      scheduleRenderMap();
+      updateState.run();
+    };
+
+    GridPane grid = new GridPane();
+    grid.setHgap(10);
+    grid.setVgap(8);
+    boolean disabled = saving || values.isFullscreen();
+    String[] labels = {"X", "Y", Messages.get("tables.dmd_position.label_width"), Messages.get("tables.dmd_position.label_height")};
+    int row = 0;
+    for (int i = editing.isSizeOnly() ? 2 : 0; i < labels.length; i++) {
+      int index = i;
+      int min = i >= 2 ? 1 : editing.isInsideArea() ? 0 : -MAX_VALUE;
+      Label label = new Label(labels[i]);
+      label.getStyleClass().add("sm-hint");
+      label.setMinWidth(Region.USE_PREF_SIZE);
+      Spinner<Integer> spinner = createSpinner(min, numbers[i], value -> {
+        numbers[index] = value;
+        onChange.run();
+      });
+      spinner.setDisable(disabled);
+      grid.addRow(row++, label, spinner);
+    }
+
+    HBox buttons = new HBox(8, resetButton, saveButton);
+    HBox.setHgrow(resetButton, Priority.ALWAYS);
+    HBox.setHgrow(saveButton, Priority.ALWAYS);
+    form.getChildren().addAll(grid, error, buttons);
+    updateState.run();
+    return form;
+  }
+
+  private static Label createHint(String text) {
+    Label hint = new Label(text);
+    hint.getStyleClass().add("sm-small");
+    hint.setWrapText(true);
+    return hint;
+  }
+
+  /**
+   * @param listener called for every valid number, also while typing
+   */
+  private static Spinner<Integer> createSpinner(int min, int value, IntConsumer listener) {
+    SpinnerValueFactory.IntegerSpinnerValueFactory factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(Math.min(min, value), MAX_VALUE, value);
+    factory.setConverter(new StringConverter<>() {
+      @Override
+      public String toString(Integer number) {
+        return String.valueOf(number);
+      }
+
+      @Override
+      public Integer fromString(String text) {
+        Integer number = parseNumber(text);
+        return number != null ? number : factory.getValue();
+      }
+    });
+    Spinner<Integer> spinner = new Spinner<>(factory);
+    spinner.setEditable(true);
+    spinner.setPrefWidth(110);
+    spinner.getEditor().setTextFormatter(new TextFormatter<>(change -> change.getControlNewText().matches("-?\\d{0,5}") ? change : null));
+    spinner.getEditor().textProperty().addListener((obs, o, n) -> {
+      Integer number = parseNumber(n);
+      if (number != null) {
+        listener.accept(number);
+      }
+    });
+    spinner.getEditor().focusedProperty().addListener((obs, o, focused) -> {
+      if (!focused && parseNumber(spinner.getEditor().getText()) == null) {
+        spinner.getEditor().setText(String.valueOf(factory.getValue()));
+      }
+    });
+    return spinner;
+  }
+
+  @Nullable
+  private static Integer parseNumber(String text) {
+    try {
+      return Integer.valueOf(text);
+    }
+    catch (NumberFormatException e) {
+      return null;
     }
   }
 

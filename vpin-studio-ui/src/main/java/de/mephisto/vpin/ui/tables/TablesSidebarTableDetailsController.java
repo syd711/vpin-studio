@@ -23,6 +23,7 @@ import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.input.MouseEvent;
@@ -30,7 +31,9 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -212,6 +215,20 @@ public class TablesSidebarTableDetailsController implements Initializable {
   @FXML
   private Label resFileLabel;
   @FXML
+  private Label resFileTitleLabel;
+  @FXML
+  private HBox resFileButtons;
+  @FXML
+  private Label resUnusedPill;
+  @FXML
+  private Label iniPill;
+  @FXML
+  private Label povFileTitleLabel;
+  @FXML
+  private HBox povFileButtons;
+  @FXML
+  private Label povUnusedPill;
+  @FXML
   private Label iniFileLabel;
   @FXML
   private Label povFileLabel;
@@ -328,6 +345,53 @@ public class TablesSidebarTableDetailsController implements Initializable {
       client.getIniService().delete(this.game.get().getId());
       EventManager.getInstance().notifyTableChange(this.game.get().getId(), this.game.get().getRom());
     }
+  }
+
+  /**
+   * The B2S plugin of VPX 10.9 does not read the .res file: the row is only shown to delete a leftover file then.
+   */
+  private void refreshResRow(@NonNull GameRepresentation game, boolean ignored) {
+    boolean visible = !ignored || game.getResPath() != null;
+    resFileTitleLabel.setVisible(visible);
+    resFileLabel.setVisible(visible);
+    resFileButtons.setVisible(visible);
+    resUnusedPill.setVisible(ignored);
+    resFileUploadBtn.setVisible(!ignored);
+    resFileEditBtn.setVisible(!ignored);
+  }
+
+  /**
+   * VPX only imports the .pov file of a table without an .ini file. VPX 10.9 has no other use for it, so the row is
+   * only shown for an existing file there.
+   */
+  private void refreshPovRow(@NonNull GameRepresentation game, boolean vpx109) {
+    boolean visible = !vpx109 || game.getPovPath() != null;
+    povFileTitleLabel.setVisible(visible);
+    povFileLabel.setVisible(visible);
+    povFileButtons.setVisible(visible);
+    povUnusedPill.setVisible(vpx109 && game.getIniPath() != null);
+  }
+
+  /**
+   * Marks an .ini file that is not named like the table: the one of the folder or of the VPX profile.
+   */
+  private void refreshIniPill(@NonNull GameRepresentation game) {
+    boolean profile = game.getIniPath() != null && !game.isIniShared()
+        && !getBaseName(game.getIniPath()).equalsIgnoreCase(getBaseName(game.getGameFileName()));
+    iniPill.setVisible(game.isIniShared() || profile);
+    iniPill.setText(Messages.get(profile ? "tables.tables_sidebar_tabledata.ini_profile" : "tables.tables_sidebar_tabledata.ini_shared"));
+    iniPill.setTooltip(createHint(profile ? "tables.tables_sidebar_tabledata.ini_profile_hint" : "tables.tables_sidebar_tabledata.ini_shared_hint"));
+  }
+
+  private static String getBaseName(String path) {
+    return FilenameUtils.getBaseName(path.replace('\\', '/'));
+  }
+
+  private static Tooltip createHint(String key) {
+    Tooltip tooltip = new Tooltip(Messages.get(key));
+    tooltip.setWrapText(true);
+    tooltip.setMaxWidth(400);
+    return tooltip;
   }
 
   private void setVrIniRowVisible(boolean visible) {
@@ -513,13 +577,27 @@ public class TablesSidebarTableDetailsController implements Initializable {
       this.resFileLabel.setText(StringUtils.defaultIfEmpty(game.getResPath(), "-"));
       this.resFileDeleteBtn.setDisable(game.getResPath() == null);
       this.resFileEditBtn.setDisable(game.getResPath() == null);
-      //VPX 10.9 does not read .res files
-      this.resFileEditBtn.setVisible(gameEmulator == null || !gameEmulator.isVpx109Emulator());
+      this.resFileUploadBtn.setDisable(false);
+      boolean vpx109 = gameEmulator != null && gameEmulator.isVpx109Emulator();
+      //most 10.9 tables use the plugin, so the row does not flicker for them
+      refreshResRow(game, vpx109);
+      if (vpx109) {
+        ResFileSupport.checkIgnored(game, ignored -> {
+          if (this.game.isPresent() && this.game.get().getId() == game.getId()) {
+            refreshResRow(this.game.get(), ignored);
+          }
+        });
+      }
       this.iniFileLabel.setText(StringUtils.defaultIfEmpty(game.getIniPath(), "-"));
-      this.iniFileDeleteBtn.setDisable(game.getIniPath() == null);
+      this.iniFileUploadBtn.setDisable(false);
+      //the server does not delete the .ini file of the folder, other tables use it too
+      this.iniFileDeleteBtn.setDisable(game.getIniPath() == null || game.isIniShared());
+      refreshIniPill(game);
       this.iniFileEditBtn.setDisable(game.getIniPath() == null);
       this.povFileLabel.setText(StringUtils.defaultIfEmpty(game.getPovPath(), "-"));
+      this.povFileUploadBtn.setDisable(false);
       this.povFileDeleteBtn.setDisable(game.getPovPath() == null);
+      refreshPovRow(game, vpx109);
       this.povFileEditBtn.setDisable(game.getPovPath() == null);
       VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
       setVrIniRowVisible(vrSettings.isEnabled());
@@ -539,6 +617,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
       dateAdded.setText("-");
       emulatorLabel.setText("-");
       gameName.setText("-");
+      gameVersion.setText("-");
       gameFileName.setText("-");
       gameDisplayName.setText("-");
       status.setText("-");
@@ -652,16 +731,21 @@ public class TablesSidebarTableDetailsController implements Initializable {
         gLog.setText(StringUtils.isEmpty(tableDetails.getExtraLog()) ? "" : tableDetails.getExtraLog());
         gPlayLog.setText(StringUtils.isEmpty(tableDetails.getExtraPlayLog()) ? "" : tableDetails.getExtraPlayLog());
       }
+      else {
+        resetExtras();
+      }
     }
     else {
 
       extrasPanel.setVisible(false);
+      resetExtras();
 
+      altLaunch.setText("-");
+      volume.setText("-");
       labelLastPlayed.setText("-");
       labelTimesPlayed.setText("-");
 
       mediaSearch.setText("-");
-      isMod.setText("-");
       gameYear.setText("-");
       gameType.setText("-");
       gameTheme.setText("-");
@@ -678,16 +762,25 @@ public class TablesSidebarTableDetailsController implements Initializable {
       altRunMode.setText("-");
       url.setText("-");
       designedBy.setText("-");
-      gDetails.setText("");
-      gLog.setText("");
-      gPlayLog.setText("");
-      gNotes.setText("");
-      webDbId.setText("-");
       custom2.setText("-");
       custom3.setText("-");
-      custom4.setText("-");
-      custom5.setText("-");
     }
+  }
+
+  /**
+   * Clears the fields only PinUP Popper 1.5 has, so that they do not keep the values of the previous table.
+   */
+  private void resetExtras() {
+    custom4.setText("-");
+    custom5.setText("-");
+    altRomName.setText("-");
+    webDbId.setText("-");
+    webLink.setText("-");
+    isMod.setText("-");
+    gDetails.setText("");
+    gNotes.setText("");
+    gLog.setText("");
+    gPlayLog.setText("");
   }
 
   public void setSidebarController(TablesSidebarController tablesSidebarController) {
@@ -702,7 +795,15 @@ public class TablesSidebarTableDetailsController implements Initializable {
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    resFileEditBtn.managedProperty().bind(resFileEditBtn.visibleProperty());
+    for (Node node : List.of(resFileTitleLabel, resFileLabel, resFileButtons, resUnusedPill, resFileUploadBtn, resFileEditBtn,
+        iniPill, povFileTitleLabel, povFileLabel, povFileButtons, povUnusedPill)) {
+      node.managedProperty().bind(node.visibleProperty());
+    }
+    iniPill.setVisible(false);
+    resUnusedPill.setVisible(false);
+    resUnusedPill.setTooltip(createHint("validation.vpx109.res_file"));
+    povUnusedPill.setVisible(false);
+    povUnusedPill.setTooltip(createHint("tables.tables_sidebar_tabledata.pov_unused_hint"));
     tableFilesBox.managedProperty().bindBidirectional(tableFilesBox.visibleProperty());
 
     autoFillBtn.managedProperty().bindBidirectional(autoFillBtn.visibleProperty());

@@ -248,7 +248,7 @@ public class UniversalUploadService {
         for (String fileNameForAssetType : fileNameForAssetTypes) {
           File temporaryAssetArchiveFile = writeTableFilenameBasedEntry(uploadDescriptor, fileNameForAssetType);
           uploadDescriptor.getTempFiles().add(temporaryAssetArchiveFile);
-          File installedFile = copyGameFileAsset(temporaryAssetArchiveFile, game, assetType, uploadDescriptor.getUploadType(), fileNameForAssetType);
+          File installedFile = copyGameFileAsset(temporaryAssetArchiveFile, game, assetType, uploadDescriptor.getUploadType(), fileNameForAssetType, uploadDescriptor.isBackupRestoreMode());
           if (AssetType.DIRECTB2S.equals(assetType) && installedFile != null) {
             installBackglassDisplaysFile(uploadDescriptor, analysis, fileNameForAssetType, installedFile);
           }
@@ -258,7 +258,7 @@ public class UniversalUploadService {
         }
       }
       else if (uploadDescriptor.isFileAsset(assetType)) {
-        copyGameFileAsset(temporaryUploadDescriptorBundleFile, game, assetType, uploadDescriptor.getUploadType(), uploadDescriptor.getOriginalUploadFileName());
+        copyGameFileAsset(temporaryUploadDescriptorBundleFile, game, assetType, uploadDescriptor.getUploadType(), uploadDescriptor.getOriginalUploadFileName(), uploadDescriptor.isBackupRestoreMode());
         if (AssetType.RES.equals(assetType)) {
           installResFrame(uploadDescriptor, null, game, uploadDescriptor.getOriginalUploadFileName());
         }
@@ -549,7 +549,7 @@ public class UniversalUploadService {
    * @return the installed file or null if there is no matching target
    */
   @Nullable
-  private File copyGameFileAsset(File temporaryUploadDescriptorBundleFile, Game game, AssetType assetType, @Nullable UploadType uploadType, @Nullable String sourceFileName) throws IOException {
+  private File copyGameFileAsset(File temporaryUploadDescriptorBundleFile, Game game, AssetType assetType, @Nullable UploadType uploadType, @Nullable String sourceFileName, boolean backupRestore) throws IOException {
     String fileName = FilenameUtils.getBaseName(game.getGameFileName()) + "." + assetType.getExtension();
     File gameAssetFile = new File(game.getGameFile().getParentFile(), fileName);
 
@@ -574,6 +574,10 @@ public class UniversalUploadService {
     else if (AssetType.INI.equals(assetType) && sourceFileName != null && sourceFileName.toLowerCase().endsWith(VRTableIniSwapper.VR_INI_SUFFIX)) {
       // the VR ini of the table, e.g. from a backup, must not replace the table ini
       gameAssetFile = game.getVRIniFile();
+    }
+    else if (AssetType.INI.equals(assetType) && !backupRestore && game.getTableIniFile().isFile()) {
+      // VPX would keep using an existing profile ini instead of the uploaded one; backups restore profile inis apart
+      gameAssetFile = game.getTableIniFile();
     }
 
     if (gameAssetFile != null && UploadType.uploadAndAppend.equals(uploadType)) {

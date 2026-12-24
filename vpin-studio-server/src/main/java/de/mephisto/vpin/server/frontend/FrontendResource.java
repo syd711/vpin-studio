@@ -16,11 +16,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
 import java.util.Map;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
+import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 
 /**
  *
@@ -140,6 +142,18 @@ public class FrontendResource {
   @GetMapping("/screens")
   public FrontendScreenSummary getScreenSummary() {
     return vpinScreenService.getScreenSummary();
+  }
+
+  @PostMapping("/screens")
+  public boolean updateDisplay(@RequestBody DisplayUpdate update) {
+    try {
+      vpinScreenService.updateDisplay(update);
+      return true;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to update display {}: {}", update, e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
+    }
   }
 
   @GetMapping("/mediadir/{gameId}/{screen}")

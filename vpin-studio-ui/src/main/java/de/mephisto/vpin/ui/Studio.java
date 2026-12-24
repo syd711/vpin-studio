@@ -698,6 +698,13 @@ public class Studio extends Application {
    * changes back to the server.
    */
   public static boolean editGameFile(@NonNull GameRepresentation game, @NonNull String filePath) throws Exception {
+    if (game.isIniShared() && filePath.equals(game.getIniPath())) {
+      Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.ini_shared_edit", FilenameUtils.getName(filePath.replace('\\', '/'))),
+          Messages.get("dialog.ini_shared_edit_help"));
+      if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+        return false;
+      }
+    }
     TextEditorFile textEditorFile = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
     textEditorFile.setFileId(String.valueOf(game.getId()));
     textEditorFile.setPath(filePath);

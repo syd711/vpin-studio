@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.vr;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -11,9 +12,9 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 /**
  * Swaps the table specific .ini file of a VPX table with its VR variant while the table is played in VR mode.
@@ -23,12 +24,16 @@ import java.util.Set;
  * <p>
  * Every active swap is recorded in a journal file (one absolute .ini path per line), so swaps that were never
  * reverted by a game exit event (crash, server restart, launch from Studio) can be restored later.
+ * <p>
+ * With a VPX profile, the replaced ini is the &lt;table&gt;&lt;profile&gt;.ini, while the VR ini keeps its name. The
+ * journal line then also has the path of the VR ini, separated by a tab.
  */
 public class VRTableIniSwapper {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   public static final String VR_INI_SUFFIX = ".vr.ini";
   public static final String DESKTOP_INI_SUFFIX = ".desktop";
+  private static final String JOURNAL_SEPARATOR = "\t";
 
   private final File journalFile;
 
@@ -52,7 +57,15 @@ public class VRTableIniSwapper {
    * @return true if the VR ini is active afterwards
    */
   public synchronized boolean swapIn(@NonNull File iniFile) {
-    File vrIniFile = getVRIniFile(iniFile);
+    return swapIn(iniFile, getVRIniFile(iniFile));
+  }
+
+  /**
+   * Puts the given VR ini in place of the ini VPX reads for the table.
+   *
+   * @return true if the VR ini is active afterwards
+   */
+  public synchronized boolean swapIn(@NonNull File iniFile, @NonNull File vrIniFile) {
     File parkedFile = getParkedDesktopIniFile(iniFile);
 
     if (isSwapped(iniFile)) {
@@ -69,7 +82,7 @@ public class VRTableIniSwapper {
     }
 
     LOG.info("[VR ini] Swapping in VR ini for {}", iniFile.getAbsolutePath());
-    addToJournal(iniFile);
+    addToJournal(iniFile, vrIniFile);
 
     if (iniFile.exists()) {
       if (!rename(iniFile, parkedFile)) {
@@ -124,13 +137,26 @@ public class VRTableIniSwapper {
   }
 
   public synchronized boolean isSwapped(@NonNull File iniFile) {
-    return readJournal().contains(iniFile.getAbsolutePath());
+    return readJournal().containsKey(iniFile.getAbsolutePath());
+  }
+
+  /**
+   * @return the ini the given VR ini is currently in place of, null if it is not swapped in
+   */
+  @Nullable
+  public synchronized File findSwappedIni(@NonNull File vrIniFile) {
+    for (Map.Entry<String, String> entry : readJournal().entrySet()) {
+      if (entry.getValue().equals(vrIniFile.getAbsolutePath())) {
+        return new File(entry.getKey());
+      }
+    }
+    return null;
   }
 
   @NonNull
   public synchronized List<File> getActiveSwaps() {
     List<File> result = new ArrayList<>();
-    for (String path : readJournal()) {
+    for (String path : readJournal().keySet()) {
       result.add(new File(path));
     }
     return result;
@@ -140,7 +166,8 @@ public class VRTableIniSwapper {
    * Restores the at-rest state, regardless of how far the swap-in got.
    */
   private void restore(@NonNull File iniFile) {
-    File vrIniFile = getVRIniFile(iniFile);
+    String vrIniPath = readJournal().get(iniFile.getAbsolutePath());
+    File vrIniFile = vrIniPath != null ? new File(vrIniPath) : getVRIniFile(iniFile);
     File parkedFile = getParkedDesktopIniFile(iniFile);
     LOG.info("[VR ini] Swapping out VR ini for {}", iniFile.getAbsolutePath());
 
@@ -181,14 +208,18 @@ public class VRTableIniSwapper {
 
   //------------------------------------- Journal ---------------------------------------------------------------------
 
+  /**
+   * @return the paths of the VR inis by the paths of the inis they replace
+   */
   @NonNull
-  private Set<String> readJournal() {
-    Set<String> entries = new LinkedHashSet<>();
+  private Map<String, String> readJournal() {
+    Map<String, String> entries = new LinkedHashMap<>();
     if (journalFile.exists()) {
       try {
         for (String line : FileUtils.readLines(journalFile, StandardCharsets.UTF_8)) {
           if (!line.isBlank()) {
-            entries.add(line.trim());
+            String[] paths = line.trim().split(JOURNAL_SEPARATOR, 2);
+            entries.put(paths[0], paths.length > 1 ? paths[1] : getVRIniFile(new File(paths[0])).getAbsolutePath());
           }
         }
       }
@@ -199,20 +230,20 @@ public class VRTableIniSwapper {
     return entries;
   }
 
-  private void addToJournal(@NonNull File iniFile) {
-    Set<String> entries = readJournal();
-    entries.add(iniFile.getAbsolutePath());
+  private void addToJournal(@NonNull File iniFile, @NonNull File vrIniFile) {
+    Map<String, String> entries = readJournal();
+    entries.put(iniFile.getAbsolutePath(), vrIniFile.getAbsolutePath());
     writeJournal(entries);
   }
 
   private void removeFromJournal(@NonNull File iniFile) {
-    Set<String> entries = readJournal();
-    if (entries.remove(iniFile.getAbsolutePath())) {
+    Map<String, String> entries = readJournal();
+    if (entries.remove(iniFile.getAbsolutePath()) != null) {
       writeJournal(entries);
     }
   }
 
-  private void writeJournal(@NonNull Set<String> entries) {
+  private void writeJournal(@NonNull Map<String, String> entries) {
     try {
       if (entries.isEmpty()) {
         if (journalFile.exists() && !journalFile.delete()) {
@@ -220,7 +251,10 @@ public class VRTableIniSwapper {
         }
         return;
       }
-      FileUtils.writeLines(journalFile, StandardCharsets.UTF_8.name(), entries);
+      List<String> lines = new ArrayList<>();
+      entries.forEach((ini, vrIni) -> lines.add(
+          getVRIniFile(new File(ini)).getAbsolutePath().equals(vrIni) ? ini : ini + JOURNAL_SEPARATOR + vrIni));
+      FileUtils.writeLines(journalFile, StandardCharsets.UTF_8.name(), lines);
     }
     catch (IOException e) {
       LOG.error("[VR ini] Failed to write swap journal {}: {}", journalFile.getAbsolutePath(), e.getMessage(), e);

@@ -207,9 +207,20 @@ public class VpaService implements InitializingBean {
     //packed apart, see PROFILE_INI_FOLDER
     File iniFile = Game.findEffectiveIniFile(game.getGameFile());
     File vrIniFile = game.getVRIniFile();
-    if (vrService.isTableIniSwapped(game)) {
-      iniFile = VRTableIniSwapper.getParkedDesktopIniFile(game.getIniFile());
-      vrIniFile = game.getIniFile();
+    File profileIni = game.getEffectiveIniFile();
+    String profileIniName = profileIni.getName();
+    File swappedIni = vrService.getSwappedTableIni(game);
+    if (swappedIni != null) {
+      vrIniFile = swappedIni;
+      File parkedIni = VRTableIniSwapper.getParkedDesktopIniFile(swappedIni);
+      if (swappedIni.getAbsoluteFile().equals(game.getIniFile().getAbsoluteFile())) {
+        iniFile = parkedIni;
+      }
+      else {
+        //the VR ini replaces the profile ini
+        profileIni = parkedIni;
+        profileIniName = swappedIni.getName();
+      }
     }
 
     if (backupSettings.isIni() && iniFile.exists()) {
@@ -220,10 +231,9 @@ public class VpaService implements InitializingBean {
     }
 
     //the ini of the profile of the VPinballX.ini (<table><profile>.ini), restored named after the restored table
-    File profileIni = game.getEffectiveIniFile();
     if (backupSettings.isIni() && profileIni.isFile() && !profileIni.getAbsoluteFile().equals(iniFile.getAbsoluteFile())
         && !profileIni.getAbsoluteFile().equals(game.getIniFile().getAbsoluteFile())
-        && !zipFile(jobDescriptor, profileIni, PROFILE_INI_FOLDER + "/" + profileIni.getName(), zipOut)) {
+        && !zipFile(jobDescriptor, profileIni, PROFILE_INI_FOLDER + "/" + profileIniName, zipOut)) {
       return;
     }
 

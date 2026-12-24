@@ -196,18 +196,6 @@ public class VpxServiceClient extends VPinStudioClientService {
     }
   }
 
-  private static IllegalStateException toException(RestClientResponseException e) {
-    String message = null;
-    try {
-      Map<?, ?> body = e.getResponseBodyAs(Map.class);
-      message = body != null && body.get("message") != null ? String.valueOf(body.get("message")) : null;
-    }
-    catch (Exception ex) {
-      LOG.warn("Unreadable error response: {}", ex.getMessage());
-    }
-    return new IllegalStateException(message != null ? message : e.getMessage(), e);
-  }
-
   public POVRepresentation getPOV(int gameId) {
     Map<String, Object> povData = getRestClient().get(API + "vpx/pov/" + gameId, Map.class);
     return new POVRepresentation(povData);

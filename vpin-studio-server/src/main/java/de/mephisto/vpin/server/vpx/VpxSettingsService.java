@@ -366,6 +366,13 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
    * @throws IllegalStateException if VPX is running or has not created its ini yet
    */
   public void setIniValue(@NonNull GameEmulator emulator, @NonNull String section, @NonNull String key, @NonNull String value) throws IOException {
+    setIniValues(emulator, section, Map.of(key, value));
+  }
+
+  /**
+   * Changes several values of a section, see {@link #setIniValue(GameEmulator, String, String, String)}.
+   */
+  public void setIniValues(@NonNull GameEmulator emulator, @NonNull String section, @NonNull Map<String, String> values) throws IOException {
     File ini = findIniFile(emulator);
     if (ini == null || !ini.isFile()) {
       throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\". Start VPX once to create it.");
@@ -373,8 +380,8 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
     if (isVpxRunning()) {
       throw new IllegalStateException("VPX is running and overwrites its settings when it exits. Close it first.");
     }
-    if (VpxIni.setValues(ini, section, Map.of(key, value))) {
-      LOG.info("Set [{}] {} to \"{}\" in {}", section, key, value, ini.getAbsolutePath());
+    if (VpxIni.setValues(ini, section, values)) {
+      LOG.info("Set [{}] {} in {}", section, values, ini.getAbsolutePath());
     }
   }
 

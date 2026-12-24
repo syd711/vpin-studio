@@ -47,6 +47,10 @@ Standalone mode has its own emulator management now and supports several VPX ins
   playfield are shown too.
 - **Screens Configuration Files**: The files the screens are configured in (`VPinballX.ini`, `screenres.txt` and the
   settings file of the frontend) can be edited in the "Screens" view.
+- **Screen Sizes and Positions**: The displays of the `screenres.txt` and the windows of VPX 10.9 can be moved and resized
+  in the "Screens" view, with the mouse on the map or by entering the values. Windows of VPX can also be switched to
+  fullscreen. A backup of the file (`.studio.bak`) is created before the first change. VPX must not be running when its
+  windows are changed.
 - **Backglass Validators**: The preferences have the "Backglasses" validators page now. The check for the EXE start mode
   of the B2S server is not executed in standalone mode.
 - **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like
@@ -139,6 +143,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
   changed and your own tags are kept. The VPS id is removed from the `.info` file for all frontends, so the next upload
   does not restore the old link.
 - **Auto-Fill**: With "Overwrite existing values", the VPS feature tags are replaced instead of added to the existing ones.
+- **Table Files**: The "Table Data" section of the sidebar marks `.res` and `.pov` files VPX 10.9 does not use, and `.ini`
+  files that belong to the folder or to the VPX profile. The upload of `.res` files is hidden if the B2S plugin is used.
+- **Shared .ini Files**: A confirmation is shown before the `.ini` file of a folder is edited, as other tables use it too.
 - **Table Upload**: The auto-match checkbox keeps its last state. Without auto-match, the VPS id of an `.info` file is not
   linked either.
 
@@ -180,6 +187,11 @@ Standalone mode has its own emulator management now and supports several VPX ins
   tables of older VPX versions use. They are only saved in the table INI file now.
 - **Backglass Settings of VPX 10.9**: The settings of the B2S server are shown and saved if the B2S plugin is disabled.
   Tables without a ROM can be configured too.
+- **VR .ini Files**: The VR `.ini` had no effect if the table has an `.ini` file for the VPX profile, and it was created
+  empty if the table only uses the `.ini` file of its folder.
+- **Table .ini Upload**: The uploaded file had no effect if the table has an `.ini` file for the VPX profile.
+- **Table Data Section**: The upload buttons stayed disabled after the selection was cleared, and some fields kept the
+  values of the previous table.
 - **Backglass Preview of VPX 10.9**: Hidden backglasses, frames and the grill were shown as set for the B2S server, which the
   B2S plugin ignores.
 - **.B2SPro Files of VPX 10.9**: They were shown as active backglass although the B2S plugin does not load them.

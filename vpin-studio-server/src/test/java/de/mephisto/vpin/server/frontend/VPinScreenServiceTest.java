@@ -8,6 +8,8 @@ import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
+import de.mephisto.vpin.restclient.frontend.DisplayArea;
+import de.mephisto.vpin.restclient.frontend.DisplayUpdate;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
@@ -32,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -490,6 +493,96 @@ public class VPinScreenServiceTest {
     assertThat(summary.getFrontendDisplays()).hasSize(1);
     assertThat(summary.getVpxDisplaysDisplays()).extracting(FrontendPlayerDisplay::getName).containsExactly("PlayField (VPX)", "ScoreView (VPX)");
     assertThat(summary.getVpxDisplaysDisplays()).allSatisfy(d -> assertThat(d.getConfigFile().getEmulatorId()).isEqualTo(1));
+  }
+
+  // ---- updateDisplay ----
+
+  private static DisplayUpdate update(VPinScreen screen, int areaId, int x, int y, int width, int height, boolean fullscreen) {
+    DisplayUpdate update = new DisplayUpdate();
+    update.setTarget(DisplayUpdate.Target.ScreenRes);
+    update.setScreen(screen);
+    update.setAreaId(areaId);
+    update.setX(x);
+    update.setY(y);
+    update.setWidth(width);
+    update.setHeight(height);
+    update.setFullscreen(fullscreen);
+    return update;
+  }
+
+  @Test
+  void screenResUpdate_backglassMovedToOtherMonitor_fullDmdStays() {
+    // backglass on DISPLAY3 at 3840, the full DMD on DISPLAY1 at 5760
+    DirectB2sScreenRes res = screenRes("3", 1920, 0);
+    VPinScreenService.applyScreenResUpdate(res, update(VPinScreen.BackGlass, 1, 10, 20, 800, 600, false), enumeratedMonitors());
+
+    assertThat(res.getBackglassDisplay()).isEqualTo("1");
+    assertThat(List.of(res.getBackglassX(), res.getBackglassY(), res.getBackglassWidth(), res.getBackglassHeight())).containsExactly(10, 20, 800, 600);
+    // still at 5760/0
+    assertThat(List.of(res.getDmdX(), res.getDmdY(), res.getDmdWidth())).containsExactly(-10, -20, 1920);
+  }
+
+  @Test
+  void screenResUpdate_keepsTheNotationOfTheMonitor() {
+    for (String[] display : new String[][]{{"@3840", "@5760"}, {"=2", "=3"}}) {
+      DirectB2sScreenRes res = screenRes(display[0], 0, 0);
+      VPinScreenService.applyScreenResUpdate(res, update(VPinScreen.BackGlass, 1, 0, 0, 800, 600, false), enumeratedMonitors());
+      assertThat(res.getBackglassDisplay()).isEqualTo(display[1]);
+    }
+  }
+
+  @Test
+  void screenResUpdate_fullDmdIsRelativeToTheBackglass() {
+    DirectB2sScreenRes res = screenRes("3", 0, 0);
+    res.setBackglassX(100);
+    VPinScreenService.applyScreenResUpdate(res, update(VPinScreen.Menu, 1, 50, 60, 512, 128, false), enumeratedMonitors());
+
+    assertThat(res.getBackglassDisplay()).isEqualTo("3");
+    assertThat(res.getBackglassX()).isEqualTo(100);
+    assertThat(List.of(res.getDmdX(), res.getDmdY(), res.getDmdWidth(), res.getDmdHeight())).containsExactly(1870, 60, 512, 128);
+  }
+
+  @Test
+  void screenResUpdate_backgroundScalesTheBackglassInside() {
+    DirectB2sScreenRes res = screenRes("3", 0, 0);
+    res.setVersion("# V2.0.0");
+    res.setBackgroundWidth(1920);
+    res.setBackgroundHeight(1080);
+    res.setBackglassX(240);
+    res.setBackglassWidth(1440);
+    VPinScreenService.applyScreenResUpdate(res, update(VPinScreen.BackGlass, 2, 100, 0, 960, 540, false), enumeratedMonitors());
+
+    assertThat(List.of(res.getBackgroundX(), res.getBackgroundY(), res.getBackgroundWidth(), res.getBackgroundHeight())).containsExactly(100, 0, 960, 540);
+    assertThat(List.of(res.getBackglassX(), res.getBackglassWidth(), res.getBackglassHeight())).containsExactly(220, 720, 540);
+    // the DMD was at 240
+    assertThat(res.getBackglassX() + res.getDmdX()).isEqualTo(240);
+  }
+
+  private static final Map<String, Map<String, String>> VPX_VALUES = Map.of(
+      "player", Map.of("playfielddisplay", "Primary [0, 0]", "playfieldwidth", "2000", "playfieldheight", "1000"),
+      "backglass", Map.of("backglassoutput", "1", "backglassdisplay", "PnP [3840, 0]", "backglassfullscreen", "1"),
+      "scoreview", Map.of("scoreviewoutput", "2", "scoreviewwidth", "500", "scoreviewheight", "200"));
+
+  @Test
+  void vpxUpdate_monitorAndFullscreen() {
+    // to the display of the playfield, windowed
+    assertThat(VPinScreenService.toVpxIniValues("10.9.0", VPX_VALUES, update(VPinScreen.BackGlass, 0, 10, 20, 800, 600, false), VPX_MONITORS))
+        .containsExactlyInAnyOrderEntriesOf(Map.of("BackglassDisplay", "Primary [0, 0]", "BackglassFullScreen", "0",
+            "BackglassWndX", "10", "BackglassWndY", "20", "BackglassWidth", "800", "BackglassHeight", "600"));
+    // fullscreen on the other monitor
+    assertThat(VPinScreenService.toVpxIniValues("10.9.0", VPX_VALUES, update(VPinScreen.PlayField, 1, 0, 0, 0, 0, true), VPX_MONITORS))
+        .containsExactlyInAnyOrderEntriesOf(Map.of("PlayfieldDisplay", "PnP [3840, 0]", "PlayfieldFullScreen", "1"));
+    // the name of the third display is unknown
+    assertThatThrownBy(() -> VPinScreenService.toVpxIniValues("10.9.0", VPX_VALUES, update(VPinScreen.BackGlass, 2, 0, 0, 800, 600, false), VPX_MONITORS))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void vpxUpdate_embeddedWindowMustBeInsideThePlayfield() {
+    assertThat(VPinScreenService.toVpxIniValues("10.9.0", VPX_VALUES, update(VPinScreen.DMD, DisplayArea.PLAYFIELD, 1500, 0, 500, 200, false), VPX_MONITORS))
+        .containsExactlyInAnyOrderEntriesOf(Map.of("ScoreViewWndX", "1500", "ScoreViewWndY", "0", "ScoreViewWidth", "500", "ScoreViewHeight", "200"));
+    assertThatThrownBy(() -> VPinScreenService.toVpxIniValues("10.9.0", VPX_VALUES, update(VPinScreen.DMD, DisplayArea.PLAYFIELD, 1501, 0, 500, 200, false), VPX_MONITORS))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   private static GameEmulator vpxEmulator(int id, String name) {

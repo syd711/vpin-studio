@@ -15,6 +15,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
@@ -112,6 +113,21 @@ public class FrontendServiceClient extends VPinStudioClientService {
       getRestClient().clearCache(API + API_SEGMENT_FRONTEND + "/screens");
     }
     return getRestClient().getCached(API + API_SEGMENT_FRONTEND + "/screens", FrontendScreenSummary.class);
+  }
+
+  /**
+   * Changes the size and position of a display of the screenres.txt or the VPinballX.ini.
+   *
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public void updateDisplay(DisplayUpdate update) {
+    try {
+      getRestClient().post(API + API_SEGMENT_FRONTEND + "/screens", update, Boolean.class);
+      getRestClient().clearCache(API + API_SEGMENT_FRONTEND + "/screens");
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
   }
 
   public FrontendControls getPinUPControls() {

@@ -411,10 +411,28 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   //-------------------- Table VR ini ---------------------------------------------------------------------------------
 
   /**
-   * Creates the VR ini of the table as a copy of the table ini, or as an empty file if the table has no ini.
+   * The ini the VR ini of the table is or would be swapped with: the one VPX reads for this table, but never a folder
+   * ini. An active swap decides, as the ini of the table may have been resolved with another profile before.
+   */
+  @NonNull
+  private File getSwappableIniFile(@NonNull Game game) {
+    File swappedIni = tableIniSwapper.findSwappedIni(game.getVRIniFile());
+    return swappedIni != null ? swappedIni : game.getTableIniFile();
+  }
+
+  /**
+   * @return the ini the VR ini of the table is currently in place of, null if it is not in use
+   */
+  @Nullable
+  public File getSwappedTableIni(@NonNull Game game) {
+    return tableIniSwapper.findSwappedIni(game.getVRIniFile());
+  }
+
+  /**
+   * Creates the VR ini of the table as a copy of the ini VPX uses for it, or as an empty file if there is none.
    */
   public boolean createTableVRIni(@NonNull Game game) {
-    File iniFile = game.getIniFile();
+    File iniFile = getSwappableIniFile(game);
     File vrIniFile = game.getVRIniFile();
     if (tableIniSwapper.isSwapped(iniFile)) {
       LOG.warn("Cannot create VR ini {}, the VR ini is currently in use.", vrIniFile.getAbsolutePath());
@@ -426,9 +444,11 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     }
 
     try {
-      if (iniFile.exists()) {
-        FileUtils.copyFile(iniFile, vrIniFile);
-        LOG.info("Created VR ini {} → {}", iniFile.getAbsolutePath(), vrIniFile.getAbsolutePath());
+      //the VR ini replaces all settings of the table, also the ones of a folder ini
+      File sourceFile = game.getEffectiveIniFile();
+      if (sourceFile.exists()) {
+        FileUtils.copyFile(sourceFile, vrIniFile);
+        LOG.info("Created VR ini {} → {}", sourceFile.getAbsolutePath(), vrIniFile.getAbsolutePath());
       }
       else {
         FileUtils.touch(vrIniFile);
@@ -446,7 +466,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
    * @return true while the VR ini of the table is in place of the table ini
    */
   public boolean isTableIniSwapped(@NonNull Game game) {
-    return tableIniSwapper.isSwapped(game.getIniFile());
+    return tableIniSwapper.isSwapped(getSwappableIniFile(game));
   }
 
   /**
@@ -456,7 +476,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
    * @return true if the desktop ini is in place afterwards
    */
   public boolean restoreTableIni(@NonNull Game game) {
-    File iniFile = game.getIniFile();
+    File iniFile = getSwappableIniFile(game);
     if (!tableIniSwapper.isSwapped(iniFile)) {
       return true;
     }
@@ -471,7 +491,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
    * @return true if the VR ini is active afterwards
    */
   public boolean toggleTableIni(@NonNull Game game) {
-    File iniFile = game.getIniFile();
+    File iniFile = getSwappableIniFile(game);
     GameStatus status = frontendStatusService.getGameStatus();
     if (status != null && status.isActive() && status.getGameId() == game.getId()) {
       LOG.warn("Cannot switch the ini of \"{}\", the table is currently running.", game.getGameDisplayName());
@@ -484,14 +504,14 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     }
     else {
       LOG.info("Switching to the VR ini for \"{}\"", game.getGameDisplayName());
-      tableIniSwapper.swapIn(iniFile);
+      tableIniSwapper.swapIn(iniFile, game.getVRIniFile());
     }
     return tableIniSwapper.isSwapped(iniFile);
   }
 
   public boolean deleteTableVRIni(@NonNull Game game) {
     File vrIniFile = game.getVRIniFile();
-    if (tableIniSwapper.isSwapped(game.getIniFile())) {
+    if (tableIniSwapper.isSwapped(getSwappableIniFile(game))) {
       LOG.warn("Cannot delete VR ini {}, the VR ini is currently in use.", vrIniFile.getAbsolutePath());
       return false;
     }
@@ -518,7 +538,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     }
 
     //swaps of tables that never received an exit event, e.g. after a launch from the Studio
-    File iniFile = game.getIniFile();
+    File iniFile = getSwappableIniFile(game);
     for (File activeSwap : tableIniSwapper.getActiveSwaps()) {
       if (!activeSwap.getAbsolutePath().equals(iniFile.getAbsolutePath())) {
         tableIniSwapper.swapOut(activeSwap);
@@ -526,7 +546,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     }
 
     LOG.info("VR mode is active, preparing VR ini for \"{}\"", game.getGameDisplayName());
-    tableIniSwapper.swapIn(iniFile);
+    tableIniSwapper.swapIn(iniFile, game.getVRIniFile());
   }
 
   @Override
@@ -540,9 +560,9 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   @Override
   public void tableExited(TableStatusChangedEvent event) {
     Game game = event.getGame();
-    if (tableIniSwapper.isSwapped(game.getIniFile())) {
+    if (tableIniSwapper.isSwapped(getSwappableIniFile(game))) {
       LOG.info("Table \"{}\" exited, restoring desktop ini", game.getGameDisplayName());
-      tableIniSwapper.swapOut(game.getIniFile());
+      tableIniSwapper.swapOut(getSwappableIniFile(game));
     }
   }
 

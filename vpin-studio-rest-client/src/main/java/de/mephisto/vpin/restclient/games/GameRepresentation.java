@@ -88,6 +88,7 @@ public class GameRepresentation {
   private String gameFilePath;
   private String povPath;
   private String iniPath;
+  private boolean iniShared;
   private String vrIniPath;
   private String resPath;
   private String vbsPath;
@@ -240,6 +241,17 @@ public class GameRepresentation {
 
   public void setIniPath(String iniPath) {
     this.iniPath = iniPath;
+  }
+
+  /**
+   * @return true if the ini is named after the folder and also used by other tables in it
+   */
+  public boolean isIniShared() {
+    return iniShared;
+  }
+
+  public void setIniShared(boolean iniShared) {
+    this.iniShared = iniShared;
   }
 
   public String getVrIniPath() {

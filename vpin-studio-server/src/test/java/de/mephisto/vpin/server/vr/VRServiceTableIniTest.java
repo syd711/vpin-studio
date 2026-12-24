@@ -209,6 +209,60 @@ public class VRServiceTableIniTest {
     assertFalse(game.getVRIniFile().exists());
   }
 
+  @Test
+  void createTableVRIni_copiesFolderIni() throws IOException {
+    Game game = vpxGame("Table");
+    File folderIni = tempDir.resolve("Folder.ini").toFile();
+    when(game.getEffectiveIniFile()).thenReturn(folderIni);
+    write(folderIni, "folder");
+
+    assertTrue(vrService.createTableVRIni(game));
+
+    assertEquals("folder", read(game.getVRIniFile()));
+  }
+
+  @Test
+  void launchAndExit_profileIni_isSwapped() throws IOException {
+    activateVRMode();
+    Game game = vpxGame("Table");
+    File profileIni = tempDir.resolve("Table_cab.ini").toFile();
+    when(game.getTableIniFile()).thenReturn(profileIni);
+    write(game.getIniFile(), "default");
+    write(profileIni, "profile");
+    write(game.getVRIniFile(), "vr");
+
+    vrService.tableLaunching(game);
+    assertEquals("vr", read(profileIni));
+    assertEquals("default", read(game.getIniFile()));
+    assertFalse(game.getVRIniFile().exists());
+    assertEquals(profileIni.getAbsoluteFile(), vrService.getSwappedTableIni(game));
+
+    //the profile was changed while the table was running
+    File tableIni = game.getIniFile();
+    lenient().when(game.getTableIniFile()).thenReturn(tableIni);
+    vrService.tableExited(event(game));
+    assertEquals("profile", read(profileIni));
+    assertEquals("default", read(game.getIniFile()));
+    assertEquals("vr", read(game.getVRIniFile()));
+    assertNull(vrService.getSwappedTableIni(game));
+  }
+
+  @Test
+  void restoreAll_profileIni_afterRestart() throws IOException {
+    activateVRMode();
+    Game game = vpxGame("Table");
+    File profileIni = tempDir.resolve("Table_cab.ini").toFile();
+    when(game.getTableIniFile()).thenReturn(profileIni);
+    write(game.getVRIniFile(), "vr");
+    vrService.tableLaunching(game);
+    assertEquals("vr", read(profileIni));
+
+    new VRTableIniSwapper(tempDir.resolve("journal.txt").toFile()).restoreAll();
+
+    assertFalse(profileIni.exists());
+    assertEquals("vr", read(game.getVRIniFile()));
+  }
+
   private void activateVRMode() {
     vrSettings.setEnabled(true);
     vrSettings.setVrEnabled(true);
@@ -219,6 +273,8 @@ public class VRServiceTableIniTest {
     Game game = mock(Game.class);
     lenient().when(game.isVpxGame()).thenReturn(true);
     lenient().when(game.getIniFile()).thenReturn(iniFile);
+    lenient().when(game.getTableIniFile()).thenReturn(iniFile);
+    lenient().when(game.getEffectiveIniFile()).thenReturn(iniFile);
     lenient().when(game.getVRIniFile()).thenReturn(VRTableIniSwapper.getVRIniFile(iniFile));
     lenient().when(game.getGameDisplayName()).thenReturn(name);
     return game;

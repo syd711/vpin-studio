@@ -50,6 +50,7 @@ import javax.imageio.stream.ImageInputStream;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -1704,6 +1705,94 @@ public class BackglassService implements InitializingBean {
       }
     }
     return res;
+  }
+
+  /**
+   * Writes the sizes, positions and the backglass display into the screen res file the given values have been read from,
+   * see {@link #getGlobalScreenRes()}. All other lines are kept, a backup {@code <name>.studio.bak} is written before the
+   * first change.
+   */
+  public void saveGlobalScreenRes(@NonNull DirectB2sScreenRes res) throws IOException {
+    File file = new File(res.getScreenresFilePath());
+    // the encoding is unknown, a single byte charset keeps all bytes of the comments and paths
+    String text = Files.readString(file.toPath(), StandardCharsets.ISO_8859_1);
+    String nl = text.contains("\r\n") ? "\r\n" : "\n";
+    List<String> lines = new ArrayList<>(Arrays.asList(text.split("\\r?\\n", -1)));
+
+    // same as readScreenRes: all lines but the comments are values, also empty ones
+    List<Integer> valueLines = new ArrayList<>();
+    for (int i = 0; i < lines.size(); i++) {
+      String line = lines.get(i);
+      boolean end = i == lines.size() - 1 && line.isEmpty();
+      if (!end && !line.startsWith("#") && !line.replace(" ", "").startsWith("#V")) {
+        valueLines.add(i);
+      }
+    }
+    if (valueLines.size() < 11) {
+      throw new IOException("The file " + file.getAbsolutePath() + " is incomplete, it has only " + valueLines.size() + " values.");
+    }
+
+    List<String> values = valueLines.stream().map(i -> lines.get(i).trim()).toList();
+    ScreenSizes screens = getScreenSizes(values);
+    // percentages are kept for unchanged values, as long as they refer to the same screen
+    boolean sameDisplay = values.get(4).equals(StringUtils.trim(res.getBackglassDisplay()));
+
+    Map<Integer, Integer> pixels = new LinkedHashMap<>();
+    pixels.put(0, res.getPlayfieldWidth());
+    pixels.put(1, res.getPlayfieldHeight());
+    pixels.put(2, res.getBackglassWidth());
+    pixels.put(3, res.getBackglassHeight());
+    pixels.put(5, res.getBackglassX());
+    pixels.put(6, res.getBackglassY());
+    pixels.put(7, res.getDmdWidth());
+    pixels.put(8, res.getDmdHeight());
+    pixels.put(9, res.getDmdX());
+    pixels.put(10, res.getDmdY());
+    if (values.size() > 16 && res.isBackglassCentered()) {
+      pixels.put(12, res.getBackgroundX());
+      pixels.put(13, res.getBackgroundY());
+      pixels.put(14, res.getBackgroundWidth());
+      pixels.put(15, res.getBackgroundHeight());
+    }
+
+    Map<Integer, String> updated = new LinkedHashMap<>();
+    updated.put(4, StringUtils.trimToEmpty(res.getBackglassDisplay()));
+    pixels.forEach((index, value) -> {
+      boolean playfield = index < 2;
+      boolean width = index == 0 || index == 2 || index == 5 || index == 7 || index == 9 || index == 12 || index == 14;
+      int screenSize = playfield ? (width ? screens.playfieldWidth() : screens.playfieldHeight())
+          : (width ? screens.backglassWidth() : screens.backglassHeight());
+      String raw = values.get(index);
+      if (ScreenResValue.parse(raw, screenSize) != value || (ScreenResValue.isPercent(raw) && !playfield && !sameDisplay)) {
+        updated.put(index, Integer.toString(value));
+      }
+    });
+    updated.forEach((index, value) -> {
+      if (!values.get(index).equals(value)) {
+        lines.set(valueLines.get(index), value);
+      }
+    });
+
+    String result = String.join(nl, lines);
+    if (result.equals(text)) {
+      return;
+    }
+
+    File backup = new File(file.getParentFile(), file.getName() + ".studio.bak");
+    if (!backup.exists()) {
+      Files.copy(file.toPath(), backup.toPath());
+    }
+    // written in a temp file first, so the existing file is kept if anything fails
+    File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
+    try {
+      Files.writeString(tmpFile.toPath(), result, StandardCharsets.ISO_8859_1);
+      Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    }
+    finally {
+      Files.deleteIfExists(tmpFile.toPath());
+      cachedGlobalScreenRes = null;
+    }
+    LOG.info("Written screen res file {}", file.getAbsolutePath());
   }
 
   /**

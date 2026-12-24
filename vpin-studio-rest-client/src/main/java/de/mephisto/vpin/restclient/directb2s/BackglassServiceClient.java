@@ -379,6 +379,13 @@ public class BackglassServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * @return true if the B2S plugin of VPX 10.9 shows the backglass of the table, it does not read .res files
+   */
+  public boolean isScreenResIgnored(int gameId) {
+    return Boolean.TRUE.equals(getRestClient().get(API + "directb2s/screenRes/ignored/" + gameId, Boolean.class));
+  }
+
+  /**
    * Scales all table .res files of the emulator to the given resolution.
    *
    * @return the number of affected files

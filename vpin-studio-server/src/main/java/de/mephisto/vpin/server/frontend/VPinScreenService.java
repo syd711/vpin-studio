@@ -2,6 +2,9 @@ package de.mephisto.vpin.server.frontend;
 
 import de.mephisto.vpin.commons.MonitorInfoUtil;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
+import de.mephisto.vpin.restclient.frontend.DisplayArea;
+import de.mephisto.vpin.restclient.frontend.DisplayEditing;
+import de.mephisto.vpin.restclient.frontend.DisplayUpdate;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendScreenSummary;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
@@ -34,9 +37,12 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import java.awt.*;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -148,8 +154,9 @@ public class VPinScreenService implements InitializingBean {
   static List<FrontendPlayerDisplay> toVpxDisplays(@Nullable String version, @NonNull Map<String, Map<String, String>> values,
                                                    @NonNull List<MonitorInfo> monitors, @Nullable String emulatorName) {
     List<FrontendPlayerDisplay> displays = new ArrayList<>();
+    Map<Integer, String> displayIds = getVpxDisplayIds(version, values, monitors);
     FrontendPlayerDisplay playfield = toVpxDisplay(VPinScreen.PlayField, version, values, monitors);
-    for (VPinScreen screen : List.of(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Topper)) {
+    for (VPinScreen screen : VPX_WINDOWS) {
       FrontendPlayerDisplay display = VPinScreen.PlayField.equals(screen) ? playfield : toVpxDisplay(screen, version, values, monitors);
       DisplayWindow window = getDisplayWindow(screen);
       if (display == null && playfield != null && window != null) {
@@ -158,6 +165,7 @@ public class VPinScreenService implements InitializingBean {
       if (display != null) {
         String name = VPinScreen.DMD.equals(screen) ? DisplayWindow.ScoreView.name() : display.getName();
         display.setName(emulatorName != null ? name + " (" + emulatorName + ")" : name);
+        display.setEditing(createVpxEditing(display, playfield, values, displayIds, monitors));
         displays.add(display);
       }
     }
@@ -195,6 +203,260 @@ public class VPinScreenService implements InitializingBean {
   }
 
   /**
+   * VPX only finds a display by its exact "name [x, y]", otherwise it uses the primary one. The SDL name is unknown here,
+   * so only the displays that are already used by a window of the VPinballX.ini can be selected and the primary one.
+   *
+   * @return the value of {@code <Window>Display} by the id of the monitor
+   */
+  @NonNull
+  private static Map<Integer, String> getVpxDisplayIds(@Nullable String version, @NonNull Map<String, Map<String, String>> values,
+                                                       @NonNull List<MonitorInfo> monitors) {
+    Map<Integer, String> result = new HashMap<>();
+    if (EmulatorVersion.isVpx109CommandLine(version)) {
+      // the display is needed to detect the settings format of older versions, see isVpxWindowFormat
+      monitors.stream().filter(MonitorInfo::isPrimary).findFirst().ifPresent(m -> result.put(m.getId(), ""));
+    }
+    for (VPinScreen screen : VPX_WINDOWS) {
+      String displayId = values.getOrDefault(getVpxSection(screen).toLowerCase(Locale.ROOT), Map.of())
+          .get(getVpxPrefix(screen).toLowerCase(Locale.ROOT) + "display");
+      MonitorInfo monitor = matchVpxDisplay(displayId, monitors);
+      if (monitor != null) {
+        result.put(monitor.getId(), displayId);
+      }
+    }
+    return result;
+  }
+
+  private static final List<VPinScreen> VPX_WINDOWS = List.of(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Topper);
+
+  @NonNull
+  private static String getVpxSection(@NonNull VPinScreen screen) {
+    DisplayWindow window = getDisplayWindow(screen);
+    return window != null ? window.name() : "Player";
+  }
+
+  @NonNull
+  private static String getVpxPrefix(@NonNull VPinScreen screen) {
+    DisplayWindow window = getDisplayWindow(screen);
+    return window != null ? window.name() : "Playfield";
+  }
+
+  private static boolean isVpxFullscreen(@NonNull VPinScreen screen, @NonNull Map<String, Map<String, String>> values) {
+    return vpxIniInt(values.getOrDefault(getVpxSection(screen).toLowerCase(Locale.ROOT), Map.of()),
+        getVpxPrefix(screen).toLowerCase(Locale.ROOT) + "fullscreen", 0) != 0;
+  }
+
+  @NonNull
+  private static DisplayEditing createVpxEditing(@NonNull FrontendPlayerDisplay display, @Nullable FrontendPlayerDisplay playfield,
+                                                 @NonNull Map<String, Map<String, String>> values, @NonNull Map<Integer, String> displayIds,
+                                                 @NonNull List<MonitorInfo> monitors) {
+    DisplayEditing editing = new DisplayEditing();
+    editing.setTarget(DisplayUpdate.Target.VpxIni);
+    editing.setInsideArea(true);
+    if (display.isEmbedded() && playfield != null) {
+      editing.setAreaId(DisplayArea.PLAYFIELD);
+      editing.getAreas().add(new DisplayArea(DisplayArea.PLAYFIELD, playfield.getX(), playfield.getY(), playfield.getWidth(), playfield.getHeight()));
+      return editing;
+    }
+    editing.setAreaId(display.getMonitor());
+    editing.setFullscreenSupported(true);
+    editing.setFullscreen(isVpxFullscreen(display.getScreen(), values));
+    monitors.stream().filter(m -> m.getId() == display.getMonitor() || displayIds.containsKey(m.getId()))
+        .forEach(m -> editing.getAreas().add(toArea(m)));
+    return editing;
+  }
+
+  @NonNull
+  private static DisplayArea toArea(@NonNull MonitorInfo monitor) {
+    return new DisplayArea(monitor.getId(), (int) monitor.getX(), (int) monitor.getY(), monitor.getWidth(), monitor.getHeight());
+  }
+
+  /**
+   * Changes the size and position of a display of the global screenres.txt or of a window of VPX 10.9.
+   *
+   * @throws IllegalStateException    if the file can't be changed, e.g. because VPX is running
+   * @throws IllegalArgumentException if the display does not exist or the values are invalid
+   */
+  public synchronized void updateDisplay(@NonNull DisplayUpdate update) throws IOException {
+    if (update.getTarget() == null || update.getScreen() == null) {
+      throw new IllegalArgumentException("No display given.");
+    }
+    if (!update.isFullscreen() && (update.getWidth() <= 0 || update.getHeight() <= 0)) {
+      throw new IllegalArgumentException("Invalid size " + update.getWidth() + "x" + update.getHeight() + ".");
+    }
+    List<MonitorInfo> monitors = systemService.getMonitorInfos();
+    if (DisplayUpdate.Target.ScreenRes.equals(update.getTarget())) {
+      DirectB2sScreenRes screenres = backglassService.getGlobalScreenRes();
+      if (screenres == null) {
+        throw new IllegalStateException("No screenres.txt found.");
+      }
+      applyScreenResUpdate(screenres, update, monitors);
+      backglassService.saveGlobalScreenRes(screenres);
+    }
+    else {
+      GameEmulator emulator = getEnabledVpxEmulators().stream().filter(e -> e.getId() == update.getEmulatorId()).findFirst()
+          .orElseThrow(() -> new IllegalArgumentException("No VPX emulator with id " + update.getEmulatorId() + "."));
+      Map<String, String> values = toVpxIniValues(emulator.getEmulatorVersion(), vpxSettingsService.getIniValues(emulator), update, monitors);
+      vpxSettingsService.setIniValues(emulator, getVpxSection(update.getScreen()), values);
+    }
+    LOG.info("Updated display: {}", update);
+  }
+
+  /**
+   * @return the keys and values to write into the section of the window
+   */
+  @NonNull
+  static Map<String, String> toVpxIniValues(@Nullable String version, @NonNull Map<String, Map<String, String>> iniValues,
+                                            @NonNull DisplayUpdate update, @NonNull List<MonitorInfo> monitors) {
+    VPinScreen screen = update.getScreen();
+    FrontendPlayerDisplay current = FrontendPlayerDisplay.valueOfScreen(toVpxDisplays(version, iniValues, monitors, null), screen);
+    DisplayArea area = current != null ? current.getEditing().getArea(update.getAreaId()) : null;
+    if (area == null) {
+      throw new IllegalArgumentException("The " + screen + " window or its monitor is not available in the VPinballX.ini anymore.");
+    }
+
+    String prefix = getVpxPrefix(screen);
+    DisplayEditing editing = current.getEditing();
+    Map<String, String> result = new LinkedHashMap<>();
+    if (area.getId() != editing.getAreaId()) {
+      result.put(prefix + "Display", getVpxDisplayIds(version, iniValues, monitors).get(area.getId()));
+    }
+    if (editing.isFullscreenSupported() && editing.isFullscreen() != update.isFullscreen()) {
+      result.put(prefix + "FullScreen", update.isFullscreen() ? "1" : "0");
+    }
+    if (editing.isFullscreenSupported() && update.isFullscreen()) {
+      return result;
+    }
+
+    // VPX ignores the position of a window that does not fit
+    if (update.getX() < 0 || update.getY() < 0 || update.getWidth() <= 0 || update.getHeight() <= 0
+        || update.getX() + update.getWidth() > area.getWidth() || update.getY() + update.getHeight() > area.getHeight()) {
+      throw new IllegalArgumentException("The window must be inside of the area of " + area.getWidth() + "x" + area.getHeight() + " pixels.");
+    }
+    result.put(prefix + "WndX", String.valueOf(update.getX()));
+    result.put(prefix + "WndY", String.valueOf(update.getY()));
+    result.put(prefix + "Width", String.valueOf(update.getWidth()));
+    result.put(prefix + "Height", String.valueOf(update.getHeight()));
+    return result;
+  }
+
+  /**
+   * Only changes the given screen: the full DMD is relative to the backglass, but stays where it is if the backglass is
+   * moved. The backglass of a file with a background (frame) is the background, the backglass inside is scaled with it.
+   */
+  static void applyScreenResUpdate(@NonNull DirectB2sScreenRes res, @NonNull DisplayUpdate update, @NonNull List<MonitorInfo> monitors) {
+    int width = update.getWidth();
+    int height = update.getHeight();
+    if (VPinScreen.PlayField.equals(update.getScreen())) {
+      res.setPlayfieldWidth(width);
+      res.setPlayfieldHeight(height);
+      return;
+    }
+
+    MonitorInfo target = monitors.stream().filter(m -> m.getId() == update.getAreaId()).findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("No monitor with id " + update.getAreaId() + "."));
+    MonitorInfo current = getBackglassMonitor(res, monitors);
+    int offsetX = current != null ? (int) current.getX() : 0;
+    int offsetY = current != null ? (int) current.getY() : 0;
+    int x = (int) target.getX() + update.getX();
+    int y = (int) target.getY() + update.getY();
+
+    if (VPinScreen.Menu.equals(update.getScreen()) && res.hasFullDmd()) {
+      res.setDmdX(x - offsetX - res.getBackglassX());
+      res.setDmdY(y - offsetY - res.getBackglassY());
+      res.setDmdWidth(width);
+      res.setDmdHeight(height);
+    }
+    else if (VPinScreen.BackGlass.equals(update.getScreen())) {
+      int dmdX = offsetX + res.getBackglassX() + res.getDmdX();
+      int dmdY = offsetY + res.getBackglassY() + res.getDmdY();
+
+      boolean moved = x != offsetX + res.getFullBackglassX() || y != offsetY + res.getFullBackglassY();
+      if (moved && !target.equals(current)) {
+        res.setBackglassDisplay(toBackglassDisplay(res, target, monitors));
+        offsetX = (int) target.getX();
+        offsetY = (int) target.getY();
+      }
+
+      int newX = x - offsetX;
+      int newY = y - offsetY;
+      if (res.isBackglassCentered()) {
+        double scaleX = (double) width / res.getBackgroundWidth();
+        double scaleY = (double) height / res.getBackgroundHeight();
+        res.setBackglassX(newX + (int) Math.round((res.getBackglassX() - res.getBackgroundX()) * scaleX));
+        res.setBackglassY(newY + (int) Math.round((res.getBackglassY() - res.getBackgroundY()) * scaleY));
+        res.setBackglassWidth((int) Math.round(res.getBackglassWidth() * scaleX));
+        res.setBackglassHeight((int) Math.round(res.getBackglassHeight() * scaleY));
+        res.setBackgroundX(newX);
+        res.setBackgroundY(newY);
+        res.setBackgroundWidth(width);
+        res.setBackgroundHeight(height);
+      }
+      else {
+        res.setBackglassX(newX);
+        res.setBackglassY(newY);
+        res.setBackglassWidth(width);
+        res.setBackglassHeight(height);
+      }
+      if (res.hasFullDmd()) {
+        res.setDmdX(dmdX - offsetX - res.getBackglassX());
+        res.setDmdY(dmdY - offsetY - res.getBackglassY());
+      }
+    }
+    else {
+      throw new IllegalArgumentException("The screenres.txt has no " + update.getScreen() + " screen.");
+    }
+  }
+
+  /**
+   * @return the monitor in the notation the file already uses (number, "@x" or "=index"), or in another one if it does
+   * not identify the monitor
+   */
+  @NonNull
+  private static String toBackglassDisplay(@NonNull DirectB2sScreenRes res, @NonNull MonitorInfo monitor, @NonNull List<MonitorInfo> monitors) {
+    String number = StringUtils.substringAfter(StringUtils.defaultString(monitor.getDeviceName()).toUpperCase(Locale.ROOT), "DISPLAY");
+    String deviceNumber = number.isEmpty() ? String.valueOf(monitor.getId()) : number;
+    String position = "@" + (int) monitor.getX();
+    String index = "=" + (monitors.indexOf(monitor) + 1);
+
+    String used = StringUtils.trimToEmpty(res.getBackglassDisplay());
+    List<String> candidates = used.startsWith("@") ? List.of(position, deviceNumber, index)
+        : used.startsWith("=") ? List.of(index, deviceNumber, position) : List.of(deviceNumber, index, position);
+    for (String candidate : candidates) {
+      DirectB2sScreenRes test = new DirectB2sScreenRes();
+      test.setBackglassDisplay(candidate);
+      if (monitor.equals(getBackglassMonitor(test, monitors))) {
+        return candidate;
+      }
+    }
+    throw new IllegalStateException("The monitor " + monitor.getFormattedName() + " can not be used for the screenres.txt.");
+  }
+
+  private static void addScreenResEditing(@NonNull List<FrontendPlayerDisplay> displays, @NonNull DirectB2sScreenRes screenres,
+                                          @NonNull List<MonitorInfo> monitors) {
+    MonitorInfo backglassMonitor = getBackglassMonitor(screenres, monitors);
+    for (FrontendPlayerDisplay display : displays) {
+      DisplayEditing editing = new DisplayEditing();
+      editing.setTarget(DisplayUpdate.Target.ScreenRes);
+      if (VPinScreen.PlayField.equals(display.getScreen())) {
+        // the file has no position for the playfield, it is always on the first monitor
+        editing.setSizeOnly(true);
+        editing.setAreaId(monitors.getFirst().getId());
+        editing.getAreas().add(toArea(monitors.getFirst()));
+      }
+      else {
+        MonitorInfo monitor = monitors.stream()
+            .filter(m -> display.getX() >= m.getX() && display.getX() < m.getX() + m.getWidth()
+                && display.getY() >= m.getY() && display.getY() < m.getY() + m.getHeight())
+            .findFirst().orElse(backglassMonitor != null ? backglassMonitor : monitors.getFirst());
+        editing.setAreaId(monitor.getId());
+        monitors.forEach(m -> editing.getAreas().add(toArea(m)));
+      }
+      display.setEditing(editing);
+    }
+  }
+
+  /**
    * Sets the file the displays can be edited in with the text editor.
    */
   private static void setConfigFile(@NonNull List<FrontendPlayerDisplay> displays, @NonNull TextEditorFileTypes type, int emulatorId, @Nullable File file) {
@@ -213,6 +475,9 @@ public class VPinScreenService implements InitializingBean {
     List<FrontendPlayerDisplay> displays = screenResToDisplays(screenres);
     if (screenres != null) {
       setConfigFile(displays, TextEditorFileTypes.ScreenResTxt, 0, new File(screenres.getScreenresFilePath()));
+      if (!displays.isEmpty()) {
+        addScreenResEditing(displays, screenres, systemService.getMonitorInfos());
+      }
     }
     return displays;
   }
@@ -236,6 +501,7 @@ public class VPinScreenService implements InitializingBean {
       File ini = vpxService.getVPXFile(emulator);
       if (!displays.isEmpty() && iniFiles.add(ini)) {
         setConfigFile(displays, TextEditorFileTypes.VPinballXIni, emulator.getId(), ini);
+        displays.forEach(display -> display.getEditing().setEmulatorId(emulator.getId()));
         result.addAll(displays);
       }
     }
@@ -385,6 +651,18 @@ public class VPinScreenService implements InitializingBean {
    */
   @Nullable
   static MonitorInfo findVpxDisplay(@Nullable String displayId, @NonNull List<MonitorInfo> monitors) {
+    MonitorInfo match = matchVpxDisplay(displayId, monitors);
+    if (match != null) {
+      return match;
+    }
+    if (StringUtils.isNotBlank(displayId)) {
+      LOG.warn("The display \"{}\" of VPinballX.ini is not available, using the primary display.", displayId);
+    }
+    return monitors.stream().filter(MonitorInfo::isPrimary).findFirst().orElse(monitors.isEmpty() ? null : monitors.getFirst());
+  }
+
+  @Nullable
+  private static MonitorInfo matchVpxDisplay(@Nullable String displayId, @NonNull List<MonitorInfo> monitors) {
     Matcher matcher = VPX_DISPLAY_ID.matcher(StringUtils.strip(StringUtils.defaultString(displayId), "\" \t"));
     if (matcher.matches()) {
       int x = Integer.parseInt(matcher.group(1));
@@ -396,9 +674,8 @@ public class VPinScreenService implements InitializingBean {
           return monitor;
         }
       }
-      LOG.warn("The display \"{}\" of VPinballX.ini is not available, using the primary display.", displayId);
     }
-    return monitors.stream().filter(MonitorInfo::isPrimary).findFirst().orElse(monitors.isEmpty() ? null : monitors.getFirst());
+    return null;
   }
 
   private static int vpxIniInt(Map<String, String> section, String key, int defaultValue) {

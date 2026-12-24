@@ -304,7 +304,7 @@ public class TableDialogs {
       Platform.runLater(() -> {
         String help2 = null;
         if (game.getIniPath() != null) {
-          help2 = Messages.get("dialog.the_existing_ini_file_will_be_overwritten");
+          help2 = Messages.get(game.isIniShared() ? "dialog.ini_upload_shared" : "dialog.the_existing_ini_file_will_be_overwritten");
         }
         Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.upload"), Messages.get("msg.upload_ini_file_for", game.getGameDisplayName()), help2);
         if (result.get().equals(ButtonType.OK)) {

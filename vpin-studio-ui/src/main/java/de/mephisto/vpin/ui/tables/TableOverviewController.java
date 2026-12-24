@@ -1267,15 +1267,19 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         compBtn.setOnAction(new EventHandler<ActionEvent>() {
           @Override
           public void handle(ActionEvent event) {
-            try {
-              GameRepresentation gameRepresentation = value;
-              String resPath = gameRepresentation.getResPath();
-              Studio.editGameFile(gameRepresentation, resPath);
-            }
-            catch (Exception e) {
-              LOG.error("Failed to open .res file: {}", e.getMessage(), e);
-              WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_open_res_file", e.getMessage()));
-            }
+            ResFileSupport.checkIgnored(value, ignored -> {
+              if (ignored) {
+                WidgetFactory.showAlert(Studio.stage, Messages.get("backglass.res.plugin_warning_title"), Messages.get("validation.vpx109.res_file"));
+                return;
+              }
+              try {
+                Studio.editGameFile(value, value.getResPath());
+              }
+              catch (Exception e) {
+                LOG.error("Failed to open .res file: {}", e.getMessage(), e);
+                WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_open_res_file", e.getMessage()));
+              }
+            });
           }
         });
         return compBtn;

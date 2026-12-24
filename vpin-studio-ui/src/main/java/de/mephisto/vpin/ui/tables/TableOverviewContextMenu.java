@@ -226,6 +226,8 @@ public class TableOverviewContextMenu {
     //Nixie and ScoreView plugin layouts
     GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
     boolean vpx109 = emulator != null && emulator.isVpx109Emulator();
+    MenuItem resItem = item(Messages.get("tables.uploads_btn.upload_res_file"), icon, uploads::onResUpload);
+    ResFileSupport.checkIgnored(game, ignored -> resItem.setVisible(!ignored));
     MenuItem nixItem = null;
     MenuItem scvItem = null;
     if (vpx109) {
@@ -251,7 +253,7 @@ public class TableOverviewContextMenu {
         item(Messages.get("tables.uploads_btn.upload_nv_file"), icon, uploads::onNvRamUpload),
         povItem,
         Features.PUPPACKS_ENABLED ? item(Messages.get("tables.uploads_btn.upload_pup_pack"), icon, uploads::onPupPackUpload) : null,
-        item(Messages.get("tables.uploads_btn.upload_res_file"), icon, uploads::onResUpload),
+        resItem,
         item(Messages.get("tables.uploads_btn.upload_roms"), icon, uploads::onRomsUpload),
         scvItem,
         vbsItem);

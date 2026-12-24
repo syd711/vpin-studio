@@ -674,6 +674,30 @@ public class Game {
   }
 
   /**
+   * The ini of this table only, see {@link #findTableIniFile(File, String)}: never a {@code <folder>.ini}, but the
+   * profile ini if VPX uses one. It may not exist.
+   */
+  @NonNull
+  @JsonIgnore
+  public File getTableIniFile() {
+    if (!isIniFallbackSupported()) {
+      return getIniFile();
+    }
+    return findTableIniFile(getGameFile(), getIniProfile());
+  }
+
+  /**
+   * @return true if {@link #getIniPath()} is a folder ini, which other tables of the folder read too
+   */
+  public boolean isIniShared() {
+    if (!isIniFallbackSupported() || getIniFile().isFile()) {
+      return false;
+    }
+    File iniFile = getEffectiveIniFile();
+    return iniFile.isFile() && isFolderIni(iniFile, getGameFile(), getIniProfile());
+  }
+
+  /**
    * The ini named after this table that settings written for this table only go into, created from the folder ini if
    * the table uses one, see
    * {@link #prepareTableIniFile(File, String)}. Never a {@code <folder>.ini}, which other tables of the folder read too.

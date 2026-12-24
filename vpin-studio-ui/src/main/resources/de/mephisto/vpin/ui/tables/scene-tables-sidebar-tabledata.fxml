@@ -76,6 +76,7 @@
                               <Label fx:id="iniFileLabel" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" />
                               <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2">
                                  <children>
+                                    <Label fx:id="iniPill" minWidth="-Infinity" styleClass="sm-pill, sm-pill-unknown" />
                                     <Button fx:id="iniFileUploadBtn" mnemonicParsing="false" onAction="#onIniUpload" styleClass="sm-button, sm-button-icon">
                                        <graphic>
                                           <FontIcon iconLiteral="mdi2u-upload" iconSize="16" styleClass="c-icon-white" />
@@ -102,10 +103,11 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_tabledata.res_file" GridPane.rowIndex="1" />
+                              <Label fx:id="resFileTitleLabel" styleClass="sm-hint" text="%tables.tables_sidebar_tabledata.res_file" GridPane.rowIndex="1" />
                               <Label fx:id="resFileLabel" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                              <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                              <HBox fx:id="resFileButtons" alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
                                  <children>
+                                    <Label fx:id="resUnusedPill" minWidth="-Infinity" styleClass="sm-pill, sm-pill-unknown" text="%tables.tables_sidebar_tabledata.not_used" />
                                     <Button fx:id="resFileUploadBtn" mnemonicParsing="false" onAction="#onResUpload" styleClass="sm-button, sm-button-icon">
                                        <graphic>
                                           <FontIcon iconLiteral="mdi2u-upload" iconSize="16" styleClass="c-icon-white" />
@@ -132,10 +134,11 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <Label styleClass="sm-hint" text="%tables.tables_sidebar_tabledata.pov_file" GridPane.rowIndex="2" />
+                              <Label fx:id="povFileTitleLabel" styleClass="sm-hint" text="%tables.tables_sidebar_tabledata.pov_file" GridPane.rowIndex="2" />
                               <Label fx:id="povFileLabel" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                              <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="2">
+                              <HBox fx:id="povFileButtons" alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="2">
                                  <children>
+                                    <Label fx:id="povUnusedPill" minWidth="-Infinity" styleClass="sm-pill, sm-pill-unknown" text="%tables.tables_sidebar_tabledata.not_used" />
                                     <Button fx:id="povFileUploadBtn" mnemonicParsing="false" onAction="#onPovUpload" styleClass="sm-button, sm-button-icon">
                                        <graphic>
                                           <FontIcon iconLiteral="mdi2u-upload" iconSize="16" styleClass="c-icon-white" />

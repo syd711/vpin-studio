@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.tables.MediaSupport;
+import de.mephisto.vpin.ui.tables.ResFileSupport;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.TablesController;
 import de.mephisto.vpin.ui.util.Dialogs;
@@ -371,6 +372,23 @@ public class UploadsButtonController implements Initializable {
     iniUploadMenuItem.setDisable(disable);
     musicUploadItem.setDisable(disable);
     refreshVersionItems();
+    refreshResItem();
+  }
+
+  /**
+   * The B2S plugin of VPX 10.9 does not read .res files.
+   */
+  private void refreshResItem() {
+    GameRepresentation game = games.size() == 1 ? games.getFirst() : null;
+    if (game == null || emulator == null || !emulator.isVpxEmulator()) {
+      return;
+    }
+    ResFileSupport.checkIgnored(game, ignored -> {
+      // the selection may have changed in the meantime
+      if (games.size() == 1 && games.getFirst().getId() == game.getId()) {
+        resItem.setVisible(!ignored);
+      }
+    });
   }
 
   public void setCompact(boolean b) {

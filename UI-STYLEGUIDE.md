@@ -379,7 +379,9 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   rows on `#1C1C1C`, filter pills + search in the panel header; plain text logs use `sm-log-text`.
 - **Monitor map** (`sm-map`): `#161616` canvas, monitors with `#4A4A4A` border, screens colored by source
   (frontend = `#8C8CE0`), `sm-chip`s for quick selection, legend below.
-- **Inspector** (Screens): `sm-panel` VBox, spacing 16, sections with `sm-caption` headings.
+- **Inspector** (Screens): `sm-panel` VBox, spacing 16, sections with `sm-caption` headings. Editable screens have a form
+  (monitor, fullscreen, x / y / size spinners, "Reset" + accent "Save"). On the map they have a move cursor and, when
+  selected, a white 12px resize handle at the bottom right corner; unsaved screens are marked with ` *` in the list.
 - **Tabs** (`stylesheet-tabpane.css`): every TabPane in the Studio gets `styleClass="primary-tabs"` — underlined tabs,
   14px bold `#BDBDBD` labels, white when selected/hovered, 2px orange underline.
   Section tab panes (Competitions, Achievements, Designer, Updates) sit in a `sm-tile, sm-tile-bordered` wrapper (1px

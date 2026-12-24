@@ -35,6 +35,11 @@ public class FrontendPlayerDisplay {
    */
   private TextEditorFile configFile;
 
+  /**
+   * How the size and position can be changed, null if they can't. Only set for the screen summary.
+   */
+  private DisplayEditing editing;
+
   public FrontendPlayerDisplay() {
   }
 
@@ -148,6 +153,14 @@ public class FrontendPlayerDisplay {
 
   public void setConfigFile(TextEditorFile configFile) {
     this.configFile = configFile;
+  }
+
+  public DisplayEditing getEditing() {
+    return editing;
+  }
+
+  public void setEditing(DisplayEditing editing) {
+    this.editing = editing;
   }
 
   /**

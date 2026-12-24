@@ -542,6 +542,15 @@ public class DirectB2SResource {
     return backglassService.isScreenResIgnored(emulatorId, game);
   }
 
+  /**
+   * @return true if the B2S plugin of VPX 10.9 shows the backglass of the table, it does not read .res files
+   */
+  @GetMapping("/screenRes/ignored/{gameId}")
+  public boolean isScreenResIgnored(@PathVariable("gameId") int gameId) {
+    Game game = gameService.getGame(gameId);
+    return game != null && backglassService.isScreenResIgnored(game.getEmulatorId(), game);
+  }
+
   @PostMapping("/screenRes/bulkResize")
   public int bulkResizeScreenRes(@JsonArg("emulatorId") int emulatorId, @JsonArg("target") String target, @JsonArg("width") int width, @JsonArg("height") int height, @JsonArg("dryRun") boolean dryRun) {
     return backglassService.bulkResizeScreenRes(emulatorId, ScreenResTarget.valueOf(target), width, height, dryRun);

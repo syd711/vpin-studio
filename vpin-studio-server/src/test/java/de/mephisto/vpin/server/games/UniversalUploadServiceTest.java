@@ -127,6 +127,50 @@ public class UniversalUploadServiceTest {
   }
 
   @Test
+  void importFileBasedAssets_iniOfTableWithFolderIni_createsTableIni(@TempDir Path tempDir) throws Exception {
+    Game game = game(tempDir);
+    Path folderIni = tempDir.resolve(tempDir.getFileName() + ".ini");
+    Files.writeString(folderIni, "folder");
+    assertThat(game.isIniShared()).isTrue();
+
+    universalUploadService.importFileBasedAssets(iniUpload(tempDir), AssetType.INI);
+
+    assertThat(Files.readString(folderIni)).isEqualTo("folder");
+    assertThat(Files.readString(game.getIniFile().toPath())).isEqualTo("uploaded");
+    assertThat(game.isIniShared()).isFalse();
+  }
+
+  @Test
+  void importFileBasedAssets_iniOfTableWithProfileIni_replacesProfileIni(@TempDir Path tempDir) throws Exception {
+    Game game = game(tempDir);
+    game.setEmulator(mock(GameEmulator.class));
+    Path profileIni = tempDir.resolve("Table_cab.ini");
+    Files.writeString(profileIni, "profile");
+    Files.writeString(game.getIniFile().toPath(), "default");
+    Game.setProfileNameResolver(emulator -> "_cab");
+    try {
+      assertThat(game.isIniShared()).isFalse();
+      universalUploadService.importFileBasedAssets(iniUpload(tempDir), AssetType.INI);
+    }
+    finally {
+      Game.setProfileNameResolver(null);
+    }
+
+    assertThat(Files.readString(profileIni)).isEqualTo("uploaded");
+    assertThat(Files.readString(game.getIniFile().toPath())).isEqualTo("default");
+  }
+
+  private static UploadDescriptor iniUpload(Path tempDir) throws IOException {
+    Path upload = tempDir.resolve("upload.tmp");
+    Files.writeString(upload, "uploaded");
+    UploadDescriptor descriptor = new UploadDescriptor();
+    descriptor.setGameId(1);
+    descriptor.setOriginalUploadFileName("Some Table.ini");
+    descriptor.setTempFilename(upload.toFile().getAbsolutePath());
+    return descriptor;
+  }
+
+  @Test
   void importFileBasedAssets_archiveWithIniAndVrIni_restoresBoth(@TempDir Path tempDir) throws Exception {
     Game game = game(tempDir);
     File archive = tempDir.resolve("backup.zip").toFile();

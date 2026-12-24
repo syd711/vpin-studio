@@ -7,12 +7,15 @@ import de.mephisto.vpin.restclient.util.FileUploadProgressListener;
 import de.mephisto.vpin.restclient.util.InstallProgressListener;
 import de.mephisto.vpin.restclient.util.ProgressableFileSystemResource;
 import de.mephisto.vpin.restclient.util.UnpackProgressPoller;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory; // Changed import
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
@@ -20,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 
 public class VPinStudioClientService {
+  private final static Logger LOG = LoggerFactory.getLogger(VPinStudioClientService.class);
+
   public final static String API = VPinStudioClient.API;
 
   public VPinStudioClient client;
@@ -71,5 +76,20 @@ public class VPinStudioClientService {
     catch (Exception e) {
       //ignore
     }
+  }
+
+  /**
+   * @return an exception with the message of the server
+   */
+  protected static IllegalStateException toException(RestClientResponseException e) {
+    String message = null;
+    try {
+      Map<?, ?> body = e.getResponseBodyAs(Map.class);
+      message = body != null && body.get("message") != null ? String.valueOf(body.get("message")) : null;
+    }
+    catch (Exception ex) {
+      LOG.warn("Unreadable error response: {}", ex.getMessage());
+    }
+    return new IllegalStateException(message != null ? message : e.getMessage(), e);
   }
 }
