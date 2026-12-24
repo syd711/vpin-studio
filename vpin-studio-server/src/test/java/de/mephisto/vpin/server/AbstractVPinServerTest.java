@@ -78,6 +78,9 @@ abstract public class AbstractVPinServerTest {
   private GameDetailsRepositoryService gameDetailsRepositoryService;
 
   @Autowired
+  private GameCachingService gameCachingService;
+
+  @Autowired
   protected SystemService systemService;
 
   @Autowired
@@ -167,6 +170,8 @@ abstract public class AbstractVPinServerTest {
     competitionsRepository.deleteAll();
     assetRepository.deleteAll();
     playerRepository.deleteAll();
+    // the ids of deleted games are reused, a cached game would be returned without creating its game details again
+    gameCachingService.clearCache();
   }
 
   protected Competition createOfflineCompetition(String filename) {

@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 
@@ -40,6 +41,14 @@ public class EmulatorResource {
   @GetMapping("/validate/template/{template}")
   public EmulatorValidation validate(@PathVariable("template") EmulatorTemplate template) {
     return emulatorService.validate(template);
+  }
+
+  /**
+   * @param values the "installationDirectory" selected for a new emulator of the Standalone mode
+   */
+  @PostMapping("/validate/installation/{emulatorType}")
+  public EmulatorValidation validateInstallation(@PathVariable("emulatorType") EmulatorType emulatorType, @RequestBody Map<String, String> values) {
+    return emulatorService.validateInstallation(emulatorType, values.get("installationDirectory"));
   }
 
   @GetMapping("/backglassemulators")

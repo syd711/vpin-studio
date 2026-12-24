@@ -541,7 +541,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     public List<ValidationState> validateForceStereo(Game game) {
         List<ValidationState> result = new ArrayList<>();
 
-        if (Features.VPINMAME_OPTIONS && isValidationEnabled(game, CODE_FORCE_STEREO) && !StringUtils.isEmpty(game.getRom()) && !game.isAltSoundAvailable()) {
+        if (Features.VPINMAME_OPTIONS && isValidationEnabled(game, CODE_FORCE_STEREO) && !StringUtils.isEmpty(game.getRom()) && !game.isAltSoundAvailable()
+                && !isVpx109PinMamePluginUsed(game)) {
             VPinMameOptions gameOptions = vPinMameService.getOptions(game.getRom());
             VPinMameOptions options = vPinMameService.getOptions(VPinMameOptions.DEFAULT_KEY);
 
@@ -573,8 +574,11 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             return Collections.emptyList();
         }
 
+        // the plugins of VPX 10.9 colorize on their own, without the DmdDevice and the options of VPinMAME
+        boolean legacyVPinMame = !isVpx109PinMamePluginUsed(game);
+
         // skip this check in standalone as DmdDevice is part of the VPX bundle
-        if (!Features.IS_STANDALONE) {
+        if (!Features.IS_STANDALONE && legacyVPinMame) {
             File mameFolder = vPinMameService.getMameFolder();
             File dmdDevicedll = new File(mameFolder, "DmdDevice.dll");
             File dmdDevice64dll = new File(mameFolder, "DmdDevice64.dll");
@@ -620,7 +624,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         }
 
         // without the registry there are no VPinMAME options to check, standalone VPX colorizes through its plugins
-        if (Features.VPINMAME_OPTIONS && game.isVpxGame() && !StringUtils.isEmpty(game.getRom())) {
+        if (Features.VPINMAME_OPTIONS && legacyVPinMame && game.isVpxGame() && !StringUtils.isEmpty(game.getRom())) {
             VPinMameOptions gameOptions = vPinMameService.getOptions(game.getRom());
             if (gameOptions.isExistInRegistry()) {
                 if (isValidationEnabled(game, CODE_ALT_COLOR_COLORIZE_DMD_ENABLED) && !gameOptions.isColorizeDmd()) {
@@ -735,6 +739,15 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     }
 
     /**
+     * False for VPX 10.8 and for VPX 10.9 tables that still use the legacy VPinMAME.
+     */
+    private boolean isVpx109PinMamePluginUsed(@NonNull Game game) {
+        GameEmulator emulator = game.getEmulator();
+        return emulator != null && emulator.isVpxEmulator() && EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())
+                && isPinMamePluginUsed(game, emulator);
+    }
+
+    /**
      * The legacy B2S server creates the legacy VPinMAME, so with the B2S plugin off, only tables without a backglass
      * use the PinMAME plugin.
      */
@@ -776,7 +789,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     public List<ValidationState> validateAltSound(Game game) {
         List<ValidationState> result = new ArrayList<>();
         if (game.isAltSoundAvailable()) {
-            if (Features.VPINMAME_OPTIONS && isValidationEnabled(game, CODE_ALT_SOUND_NOT_ENABLED)) {
+            // the AltSound plugin of VPX 10.9 plays every pack it finds, it has no sound mode
+            if (Features.VPINMAME_OPTIONS && isValidationEnabled(game, CODE_ALT_SOUND_NOT_ENABLED) && !isVpx109PinMamePluginUsed(game)) {
                 if (altSoundService.getAltSoundMode(game) <= 0) {
                     result.add(ValidationStateFactory.create(GameValidationCode.CODE_ALT_SOUND_NOT_ENABLED));
                 }

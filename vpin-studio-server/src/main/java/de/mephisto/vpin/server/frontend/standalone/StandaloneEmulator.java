@@ -4,10 +4,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The configuration of a VPX installation of the Standalone mode, see {@link StandaloneEmulatorStore}.
+ * The configuration of an emulator of the Standalone mode, see {@link StandaloneEmulatorStore}.
  * Empty values are null, the defaults are resolved by the {@link StandaloneConnector}.
  */
 @Entity
@@ -17,6 +19,11 @@ public class StandaloneEmulator {
   @Column(name = "id", nullable = false, unique = true)
   private int id;
 
+  /**
+   * The name of the {@link EmulatorType}, null for Visual Pinball X (rows of the first version of the table)
+   */
+  private String type;
+
   private String name;
 
   private String description;
@@ -24,7 +31,7 @@ public class StandaloneEmulator {
   private String installationDir;
 
   /**
-   * null for the "Tables" folder of the installation folder
+   * null for the default one of the installation folder, see {@link StandaloneEmulatorLayout#getDefaultTablesFolder}
    */
   private String tablesDir;
 
@@ -56,6 +63,15 @@ public class StandaloneEmulator {
 
   public void setId(int id) {
     this.id = id;
+  }
+
+  @NonNull
+  public EmulatorType getType() {
+    return type != null ? EmulatorType.valueOf(type) : EmulatorType.VisualPinball;
+  }
+
+  public void setType(@NonNull EmulatorType type) {
+    this.type = type.name();
   }
 
   @Nullable

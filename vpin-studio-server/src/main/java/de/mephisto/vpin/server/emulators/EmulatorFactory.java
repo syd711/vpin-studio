@@ -8,13 +8,16 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
 import de.mephisto.vpin.server.frontend.popper.pupgames.PUPGameImporter;
+import de.mephisto.vpin.server.frontend.standalone.StandaloneEmulatorLayout;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.steam.SteamService;
 import de.mephisto.vpin.server.system.SystemService;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -40,8 +43,7 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
     public EmulatorValidation create(@NonNull EmulatorType emulatorType) {
         EmulatorValidation validation = new EmulatorValidation();
         if (isStandalone()) {
-            validateStandaloneVPX(emulatorType, null, validation);
-            return validation;
+            return createStandalone(emulatorType, toPath(findInstallationFolder(emulatorType)));
         }
 
         switch (emulatorType) {
@@ -97,8 +99,7 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
     public EmulatorValidation create(@NonNull EmulatorTemplate template) {
         EmulatorValidation validation = new EmulatorValidation();
         if (isStandalone()) {
-            validateStandaloneVPX(template.getEmulatorType(), VPX_109_FOLDER, validation);
-            return validation;
+            return createStandalone(template.getEmulatorType(), toPath(findSiblingFolder(VPX_109_FOLDER)));
         }
         switch (template) {
             case VPX_109: {
@@ -171,24 +172,96 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
     }
 
     /**
-     * Standalone mode: no launch scripts or media folder. The folders stay empty unless the installation is found next to
-     * the default one, since the tables of the folders are listed without an import.
+     * Standalone mode: no launch scripts or media folder, the Studio starts the tables itself. The tables of the folder
+     * are listed without an import, so the user has to confirm the detected folder or to select another one.
+     *
+     * @param installationDirectory the installation folder of the new emulator, empty if it is not known yet
      */
-    private void validateStandaloneVPX(EmulatorType emulatorType, @Nullable String folderName, EmulatorValidation validation) {
+    @NonNull
+    public EmulatorValidation createStandalone(@NonNull EmulatorType emulatorType, @Nullable String installationDirectory) {
+        EmulatorValidation validation = new EmulatorValidation();
+        if (emulatorType != EmulatorType.VisualPinball && !OSUtil.isWindows()) {
+            validation.setErrorTitle(ServerMessages.msg("emulator.setup.windows_only_title"));
+            validation.setErrorText(ServerMessages.msg("emulator.setup.windows_only_text", emulatorType.folderName()));
+            return validation;
+        }
+
         GameEmulatorRepresentation emu = new GameEmulatorRepresentation();
         emu.setId(-1);
         emu.setType(emulatorType);
         emu.setEnabled(true);
-        emu.setGameExt(emulatorType.getExtension());
-
-        File defaultFolder = getSystemService().getStandaloneInstallationFolder();
-        if (folderName != null && defaultFolder != null) {
-            File folder = new File(defaultFolder.getAbsoluteFile().getParentFile(), folderName);
-            if (folder.isDirectory()) {
-                emu.setInstallationDirectory(folder.getAbsolutePath());
-            }
-        }
+        emu.setGameExt(StandaloneEmulatorLayout.getGameExtension(emulatorType));
         validation.setGameEmulator(emu);
+
+        if (StringUtils.isBlank(installationDirectory)) {
+            return validation;
+        }
+
+        File folder = new File(installationDirectory.trim());
+        if (!folder.isAbsolute() || !folder.isDirectory()) {
+            validation.setErrorTitle(ServerMessages.msg("emulator.setup.folder_not_found_title"));
+            validation.setErrorText(ServerMessages.msg("emulator.setup.folder_not_found_text", folder.getPath()));
+            return validation;
+        }
+
+        File tablesFolder = StandaloneEmulatorLayout.getDefaultTablesFolder(emulatorType, folder);
+        emu.setInstallationDirectory(folder.getAbsolutePath());
+        emu.setGamesDirectory(tablesFolder.getAbsolutePath());
+        validation.setExecutableMissing(!StandaloneEmulatorLayout.isExecutableFound(emulatorType, folder, OSUtil.isWindows()));
+        validation.setGameCount(emulatorType.isPupGameImportSupported()
+                ? PUPGameImporter.read(emulatorType, -1).size()
+                : StandaloneEmulatorLayout.findTableFiles(emulatorType, tablesFolder).size());
+        return validation;
+    }
+
+    /**
+     * @return the installation folder of an emulator found on this system, null if there is none. Visual Pinball X is not
+     * searched: the installation found usually is the one of the default emulator.
+     */
+    @Nullable
+    private File findInstallationFolder(@NonNull EmulatorType emulatorType) {
+        if (!OSUtil.isWindows()) {
+            return null;
+        }
+        return switch (emulatorType) {
+            case VisualPinball9 -> getParent(getSystemService().resolveVptExe());
+            case FuturePinball -> getFuturePinballFolder(getSystemService().resolveFpExe());
+            case MAME -> {
+                File folder = new File("C:\\MAME");
+                yield folder.isDirectory() ? folder : null;
+            }
+            case ZenFX, ZenFX2, ZenFX3, PinballM, Zaccaria, PinballArcade -> getSteamService().getGameFolder(emulatorType);
+            default -> null;
+        };
+    }
+
+    /**
+     * The tables may be associated with the loader in the "BAM" subfolder of the installation.
+     */
+    @Nullable
+    static File getFuturePinballFolder(@Nullable File fpExe) {
+        File folder = getParent(fpExe);
+        return folder != null && folder.getName().equalsIgnoreCase("BAM") ? folder.getParentFile() : folder;
+    }
+
+    @Nullable
+    private static File getParent(@Nullable File exe) {
+        return exe != null && exe.isFile() ? exe.getAbsoluteFile().getParentFile() : null;
+    }
+
+    /**
+     * @return the existing folder next to the default installation
+     */
+    @Nullable
+    private File findSiblingFolder(@NonNull String folderName) {
+        File defaultFolder = getSystemService().getStandaloneInstallationFolder();
+        File folder = defaultFolder != null ? new File(defaultFolder.getAbsoluteFile().getParentFile(), folderName) : null;
+        return folder != null && folder.isDirectory() ? folder : null;
+    }
+
+    @Nullable
+    private static String toPath(@Nullable File folder) {
+        return folder != null ? folder.getAbsolutePath() : null;
     }
 
     private void validateDefault(EmulatorType emulatorType, EmulatorValidation validation) {

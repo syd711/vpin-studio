@@ -256,6 +256,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private CheckBox hideB2SDMD;
 
   @FXML
+  private CheckBox hideScoreViewCheckbox;
+
+  @FXML
   private CheckBox hideB2SBackglass;
 
   @FXML
@@ -1452,6 +1455,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     tableScoreViewCombo.setConverter(converter);
     scoreViewCombo.valueProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.ScoreView, n));
     tableScoreViewCombo.valueProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.TableScoreView, n));
+    // the same setting as the combo box of the table
+    hideScoreViewCheckbox.selectedProperty().addListener((obs, o, n) ->
+        saveDmdWindow(DmdWindows.Target.TableScoreView, n ? DmdWindows.OUTPUT_DISABLED : DmdWindows.INHERITED));
     vpinMameWindowCheckbox.selectedProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.VPinMame, n ? 1 : 0));
     virtualDmdCheckbox.selectedProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.VirtualDmd, n ? 1 : 0));
     vpinMameSetupItem.setVisible(Features.VPINMAME_OPTIONS);
@@ -1495,7 +1501,10 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       dmdWindowsGrid.setDisable(windows == null);
       scoreViewCombo.setValue(windows != null ? windows.getScoreViewOutput() : null);
       tableScoreViewCombo.setValue(windows != null ? windows.getTableScoreViewOutput() : null);
-      tableScoreViewCombo.setDisable(windows == null || windows.getTableScoreViewOutput() == null);
+      Integer tableOutput = windows != null ? windows.getTableScoreViewOutput() : null;
+      tableScoreViewCombo.setDisable(tableOutput == null);
+      hideScoreViewCheckbox.setSelected(tableOutput != null && tableOutput == DmdWindows.OUTPUT_DISABLED);
+      hideScoreViewCheckbox.setDisable(tableOutput == null);
 
       Boolean vpinMame = windows != null ? windows.getVpinMameWindow() : null;
       Boolean virtualDmd = windows != null ? windows.getVirtualDmd() : null;
@@ -1541,6 +1550,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     GameRepresentation targetGame = game;
     // no second change until this one is saved
     dmdWindowsGrid.setDisable(true);
+    hideScoreViewCheckbox.setDisable(true);
     JFXFuture.supplyAsync(() -> client.getVpxService().updateDmdWindow(emulatorId, gameId, target, value))
         .thenAcceptLater(windows -> {
           if (generation == dmdWindowsGeneration) {
@@ -1606,6 +1616,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
   /**
    * VPX 10.9 shows the backglass with its B2S plugin, which only uses the grill, dual mode and LED type settings.
+   * The ScoreView only exists in VPX 10.9.
    */
   private void showB2SPluginSettings(boolean b2sPlugin) {
     b2sPluginHint.setVisible(b2sPlugin);
@@ -1614,13 +1625,15 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       node.setVisible(!b2sPlugin);
       node.setManaged(!b2sPlugin);
     }
-    for (GridPane grid : List.of((GridPane) hideGrill.getParent(), (GridPane) usedLEDType.getParent())) {
-      if (b2sPlugin) {
-        GridRows.showOnly(grid, List.of(hideGrill, dualModes, usedLEDType));
-      }
-      else {
-        GridRows.showAll(grid);
-      }
+    GridPane visibilityGrid = (GridPane) hideGrill.getParent();
+    GridPane ledGrid = (GridPane) usedLEDType.getParent();
+    if (b2sPlugin) {
+      GridRows.showOnly(visibilityGrid, List.of(hideScoreViewCheckbox, hideGrill, dualModes));
+      GridRows.showOnly(ledGrid, List.of(usedLEDType));
+    }
+    else {
+      GridRows.showOnly(visibilityGrid, List.of(hideGrill, hideDMD, startBackground, dualModes, hideB2SBackglass, hideB2SDMD));
+      GridRows.showAll(ledGrid);
     }
   }
 

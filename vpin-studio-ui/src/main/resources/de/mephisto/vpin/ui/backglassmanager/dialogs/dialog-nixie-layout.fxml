@@ -51,7 +51,7 @@
                   <VBox spacing="2.0">
                      <children>
                         <Label fx:id="stateLabel" minHeight="-Infinity" styleClass="sm-text" wrapText="true" />
-                        <Label fx:id="pathLabel" minHeight="-Infinity" styleClass="sm-small" wrapText="true" />
+                        <Label fx:id="pathLabel" minHeight="-Infinity" styleClass="sm-small" text=" " textOverrun="LEADING_ELLIPSIS" />
                      </children>
                   </VBox>
                   <GridPane fx:id="form" hgap="12.0" vgap="10.0">

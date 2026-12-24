@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.dmd.DMDPackageTypes;
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.FilterSettings;
@@ -898,8 +899,14 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
    */
   @NonNull
   private GameDetails linkStandaloneGame(@NonNull Game game, @NonNull GameDetails gameDetails) {
-    if (!StringUtils.isEmpty(gameDetails.getExtTableId()) || !game.isVpxGame()
+    EmulatorType type = game.getEmulator() != null ? game.getEmulator().getType() : null;
+    boolean listedTable = type != null && type.isPupGameImportSupported();
+    if (!StringUtils.isEmpty(gameDetails.getExtTableId()) || !(game.isVpxGame() || game.isFpGame() || listedTable)
         || frontendService.getFrontendType() != FrontendType.Standalone) {
+      return gameDetails;
+    }
+    if (listedTable && gameDetails.isVpsAutoMatched()) {
+      // the id of the bundled table list can't be removed, a reset link must stay reset
       return gameDetails;
     }
 

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,8 @@ public class GameMoveCopyServiceMigrationTest {
   private FolderLookupService folderLookupService = new FolderLookupService();
   @Mock
   private VPinMameService vPinMameService;
+  @Mock
+  private BackglassService backglassService;
 
   @InjectMocks
   private GameMoveCopyService service;
@@ -267,5 +270,29 @@ public class GameMoveCopyServiceMigrationTest {
 
     String target = "C:\\Tables\\TZ\\pupvideos\\tz";
     assertThat(GameMoveCopyService.getLongestPath(pack, target)).isEqualTo(target.length() + 1 + "Backglass/intro.mp4".length());
+  }
+
+  @Test
+  void copyResFile_skippedIfTheB2SPluginIgnoresIt() throws IOException {
+    original.setGameFileName("Twilight Zone.vpx");
+    source.setType(de.mephisto.vpin.restclient.frontend.EmulatorType.VisualPinball);
+    write(original.getResFile(), "# V2.0.0\n1920\n1080\n");
+    File targetRes = new File(imported.getGameFile().getParentFile(), "Twilight Zone.res");
+
+    when(backglassService.isScreenResIgnored(imported.getEmulatorId(), imported)).thenReturn(true);
+    assertThat(service.copyResFile(original, imported, imported.getGameFile())).isFalse();
+    assertThat(targetRes).doesNotExist();
+    assertThat(original.getResFile()).exists();
+
+    when(backglassService.isScreenResIgnored(imported.getEmulatorId(), imported)).thenReturn(false);
+    assertThat(service.copyResFile(original, imported, imported.getGameFile())).isTrue();
+    assertThat(targetRes).hasSameTextualContentAs(original.getResFile());
+  }
+
+  @Test
+  void copyResFile_nothingSkippedWithoutResFile() throws IOException {
+    original.setGameFileName("Twilight Zone.vpx");
+    when(backglassService.isScreenResIgnored(imported.getEmulatorId(), imported)).thenReturn(true);
+    assertThat(service.copyResFile(original, imported, imported.getGameFile())).isTrue();
   }
 }

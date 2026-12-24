@@ -236,18 +236,6 @@
                                  </children>
                               </VBox>
 
-                              <!-- only shown for the backglass image -->
-                              <VBox fx:id="hideScoreViewPane" managed="false" spacing="8.0" styleClass="sm-tile, sm-tile-bordered" visible="false">
-                                 <padding>
-                                    <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
-                                 </padding>
-                                 <children>
-                                    <Label styleClass="sm-caption" text="SCOREVIEW" />
-                                    <CheckBox fx:id="hideScoreViewCheckbox" mnemonicParsing="false" onAction="#onHideScoreView" styleClass="sm-accent-checkbox, sm-text" text="%tables.b2s_dmd.hide_scoreview" wrapText="true" />
-                                    <Label styleClass="sm-hint" text="%tables.b2s_dmd.hide_scoreview_hint" wrapText="true" />
-                                 </children>
-                              </VBox>
-
                               <!-- position -->
                               <VBox fx:id="positionPane" spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
                                  <padding>

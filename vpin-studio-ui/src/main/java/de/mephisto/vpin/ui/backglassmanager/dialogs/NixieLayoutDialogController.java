@@ -19,6 +19,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.paint.Color;
@@ -88,7 +89,6 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     SegmentedToggles.keepSelected(tableToggle, globalToggle);
     tableToggle.selectedProperty().addListener((obs, old, selected) -> refresh());
     warningBox.managedProperty().bind(warningBox.visibleProperty());
-    pathLabel.managedProperty().bind(pathLabel.visibleProperty());
 
     dmdStyleCombo.setItems(FXCollections.observableArrayList(NixieSettings.DMD_STYLES));
     segmentStyleCombo.setItems(FXCollections.observableArrayList(NixieSettings.SEGMENT_STYLES));
@@ -209,8 +209,10 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     else {
       stateLabel.setText(Messages.get(layout.isCustom() ? "backglass.nixie.state_global_custom" : "backglass.nixie.state_global_default"));
     }
-    pathLabel.setText(layout.getPath());
-    pathLabel.setVisible(layout.getPath() != null);
+    // always one line high, also without a path: the window does not grow when the scope is switched
+    String path = layout.getPath();
+    pathLabel.setText(path != null ? path : " ");
+    pathLabel.setTooltip(path != null ? new Tooltip(path) : null);
 
     String warning = getWarning();
     warningLabel.setText(warning);

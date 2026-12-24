@@ -45,7 +45,8 @@ public class GameEmulatorValidationService implements InitializingBean {
   public List<ValidationState> validate(@NonNull FrontendType frontendType, @NonNull GameEmulator emulator, boolean findFirst) {
     List<ValidationState> result = new ArrayList<>();
 
-    if (emulator.isFpEmulator() || emulator.isVpxEmulator() || emulator.isMameEmulator() || EmulatorType.OTHER.equals(emulator.getType())) {
+    if (emulator.isFpEmulator() || emulator.isVpxEmulator() || emulator.isMameEmulator() || EmulatorType.OTHER.equals(emulator.getType())
+        || frontendType.equals(FrontendType.Standalone)) {
       if (StringUtils.isEmpty(emulator.getInstallationDirectory()) || !emulator.getInstallationFolder().exists()) {
         result.add(ValidationStateFactory.create(GameEmulatorValidationCode.CODE_NO_INSTALLATION_DIRECTORY));
         if (findFirst) {

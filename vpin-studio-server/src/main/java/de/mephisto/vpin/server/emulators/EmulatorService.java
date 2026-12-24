@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.alx.TableAlxEntry;
 import de.mephisto.vpin.restclient.emulators.EmulatorTemplate;
 import de.mephisto.vpin.restclient.emulators.EmulatorValidation;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.server.alx.AlxService;
@@ -312,6 +313,13 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
     return emulatorFactory.create(template);
   }
 
+  /**
+   * Standalone mode only, see {@link EmulatorFactory#createStandalone(EmulatorType, String)}
+   */
+  public EmulatorValidation validateInstallation(@NonNull EmulatorType emulatorType, @Nullable String installationDirectory) {
+    return emulatorFactory.createStandalone(emulatorType, installationDirectory);
+  }
+
 
   @EventListener(ApplicationReadyEvent.class)
   public void synchronizeEmulators() {
@@ -324,7 +332,8 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
    * Used to synchronize emulators with .pupgames files to the latest lists.
    */
   private void synchronizeEmulator(GameEmulator emulator) {
-    if (!emulator.isEnabled()) {
+    // Standalone mode has no database the games are imported into, the connector lists them
+    if (!emulator.isEnabled() || frontendService.getFrontendType() == FrontendType.Standalone) {
       return;
     }
 

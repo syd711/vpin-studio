@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /*********************************************************************************************************************
@@ -76,6 +77,14 @@ public class EmulatorServiceClient extends VPinStudioClientService {
 
   public EmulatorValidation validate(EmulatorTemplate template) {
     return getRestClient().get(API + API_SEGMENT_EMULATORS + "/validate/template/" + template.name(), EmulatorValidation.class);
+  }
+
+  /**
+   * Standalone mode only: checks the selected installation folder of a new emulator.
+   */
+  public EmulatorValidation validateInstallation(EmulatorType emulatorType, String installationDirectory) {
+    return getRestClient().post(API + API_SEGMENT_EMULATORS + "/validate/installation/" + emulatorType.name(),
+        Map.of("installationDirectory", installationDirectory), EmulatorValidation.class);
   }
 
   public List<GameEmulatorRepresentation> getBackglassGameEmulators() {

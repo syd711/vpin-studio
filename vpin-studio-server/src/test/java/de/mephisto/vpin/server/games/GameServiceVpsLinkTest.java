@@ -67,6 +67,7 @@ public class GameServiceVpsLinkTest {
 
     GameEmulator emulator = new GameEmulator();
     emulator.setId(EMU_ID);
+    emulator.setType(de.mephisto.vpin.restclient.frontend.EmulatorType.VisualPinball);
     emulator.setGamesDirectory(tablesFolder.getAbsolutePath());
     connector = spy(new StandaloneConnector());
     lenient().doReturn(emulator).when(connector).getEmulator(EMU_ID);

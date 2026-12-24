@@ -16,14 +16,14 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class PUPGameImporter {
   private final static Logger LOG = LoggerFactory.getLogger(PUPGameImporter.class);
 
-  private final static Map<String, List<TableDetails>> pupGames = new HashMap<>();
+  private final static Map<String, List<TableDetails>> pupGames = new ConcurrentHashMap<>();
 
   public static List<TableDetails> read(EmulatorType emulatorType, int emulatorId) {
     List<TableDetails> result = new ArrayList<>();
@@ -77,6 +77,7 @@ public class PUPGameImporter {
       }
       else {
         LOG.warn("pupgame file {} not found.", file.getAbsolutePath());
+        return result;
       }
     }
     catch (IOException e) {

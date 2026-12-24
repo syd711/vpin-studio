@@ -97,13 +97,22 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
    */
   @Override
   public File getGameMediaFolder(@NonNull Game game, @NonNull VPinScreen screen, @Nullable String extension, boolean create) {
-    return ensureDirExist(new File(game.getGameFolder(), MEDIAS_FOLDER), create);
+    return ensureDirExist(new File(game.getGameFolder(), MEDIAS_FOLDER), create && isMediaSupported(game));
+  }
+
+  /**
+   * Tables without a table file (Pinball FX, Pinball M, Zaccaria) have no folder their media could be stored in, and
+   * nothing would show it.
+   */
+  private static boolean isMediaSupported(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    return emulator == null || emulator.getType() == null || StandaloneEmulatorLayout.isTableFileSupported(emulator.getType());
   }
 
   @Override
   public List<File> getScreenMediaFiles(@NonNull Game game, @NonNull VPinScreen screen, @Nullable String mediaSearchTerm) {
     String[] types = MEDIA_TYPES.get(screen);
-    if (types == null) {
+    if (types == null || !isMediaSupported(game)) {
       return Collections.emptyList();
     }
     // the built-in frontend of VPX names the media it captures after the table file, not after the table folder
@@ -149,6 +158,9 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
     String[] types = MEDIA_TYPES.get(getMediaScreen(screen));
     if (types == null) {
       throw new UnsupportedOperationException("Screen " + screen + " has no media type in Standalone mode");
+    }
+    if (!isMediaSupported(game)) {
+      throw new UnsupportedOperationException("\"" + game.getGameDisplayName() + "\" has no table folder for media in Standalone mode");
     }
     File mediasFolder = getGameMediaFolder(game, screen, suffix, true);
     String baseName = "(" + types[0] + ") " + getMediaName(game);

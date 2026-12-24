@@ -112,11 +112,6 @@ public class B2SDmdPositionController extends BasePrevNextController {
   private Button detectBtn;
 
   @FXML
-  private VBox hideScoreViewPane;
-  @FXML
-  private CheckBox hideScoreViewCheckbox;
-
-  @FXML
   private VBox positionPane;
   @FXML
   private Spinner<Integer> xSpinner;
@@ -272,7 +267,6 @@ public class B2SDmdPositionController extends BasePrevNextController {
     updating = true;
     ratioOff.setSelected(true);
     updating = false;
-    hideScoreViewCheckbox.setSelected(false);
     setVisible(warningBox, false);
     dmdHintLabel.setText("");
     parentpane.setCenter(progressIndicator);
@@ -292,7 +286,6 @@ public class B2SDmdPositionController extends BasePrevNextController {
   private void setLayout(@NonNull B2SDmdLayout layout) {
     this.layout = layout;
     fileLabel.setText(layout.getFileName() != null ? layout.getFileName() : "--");
-    hideScoreViewCheckbox.setSelected(layout.isScoreViewHidden());
     setDialogDirty(false);
   }
 
@@ -583,8 +576,6 @@ public class B2SDmdPositionController extends BasePrevNextController {
     prevButton.setDisable(busy);
     nextButton.setDisable(busy);
     priorityBtn.setDisable(busy);
-    setVisible(hideScoreViewPane, !isScoreView());
-    hideScoreViewPane.setDisable(!savable);
 
     if (ready) {
       String key = !dragBoxes.isEmpty() ? "tables.b2s_dmd.dmd_hint"
@@ -674,13 +665,6 @@ public class B2SDmdPositionController extends BasePrevNextController {
             WidgetFactory.showAlert(headerController.getStage(), Messages.get("common.error"), e.getMessage());
           }
         });
-  }
-
-  @FXML
-  private void onHideScoreView() {
-    layout.setScoreViewHidden(hideScoreViewCheckbox.isSelected());
-    setDialogDirty(true);
-    refreshWarning();
   }
 
   @FXML

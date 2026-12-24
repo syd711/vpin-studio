@@ -15,7 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * The VPX installations of the Standalone mode, which has no frontend that stores them, in the "Emulators" table.
+ * The emulators of the Standalone mode, which has no frontend that stores them, in the "Emulators" table.
  * <p>
  * The system properties only have the installation the installer has been run with. They select the Standalone mode and
  * are used once, to create the default emulator in the empty table. They are never written here.

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.puppack;
 
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -139,11 +140,63 @@ public class PupPacksServiceStandaloneTest {
     assertThat(pupPacksService.getPupVideosFolder(emulator)).isEqualTo(pupVideos);
   }
 
+  /**
+   * VPX and Future Pinball have packs with the same name, each uses the one of its own player.
+   */
+  @Test
+  void futurePinball_usesThePinUPPlayerFolder() throws Exception {
+    File pinup = new File(root, "PinUPSystem");
+    File playerFolder = new File(pinup, "PUPVideos");
+    playerFolder.mkdirs();
+    File pupFolder = new File(root, "Visual Pinball");
+    pupFolder.mkdirs();
+    setPupFolder(pupFolder);
+    lenient().when(systemService.getPinupInstallationFolder()).thenReturn(pinup);
+
+    GameEmulator fp = mock(GameEmulator.class);
+    lenient().when(fp.getType()).thenReturn(EmulatorType.FuturePinball);
+    lenient().when(emulatorService.getGameEmulators()).thenReturn(List.of(emulator, fp));
+    Game fpGame = mock(Game.class);
+    lenient().when(fpGame.getEmulator()).thenReturn(fp);
+    lenient().when(fpGame.getRom()).thenReturn("cftbl_l4");
+    lenient().when(fpGame.getGameFileName()).thenReturn("Creature.fpt");
+
+    assertThat(install(null).getError()).isNull();
+    assertThat(pupPacksService.hasPupPack(fpGame)).isFalse();
+
+    assertThat(install(null, fpGame).getError()).isNull();
+    File vpxPack = new File(pupFolder, "pupvideos/cftbl_l4");
+    File fpPack = new File(playerFolder, "cftbl_l4");
+    assertThat(pupPacksService.getPupPack(game).getPupPackFolder()).isEqualTo(vpxPack);
+    assertThat(pupPacksService.getPupPack(fpGame).getPupPackFolder()).isEqualTo(fpPack);
+
+    pupPacksService.clearCache();
+    assertThat(pupPacksService.getPupPack(game).getPupPackFolder()).isEqualTo(vpxPack);
+    assertThat(pupPacksService.getPupPack(fpGame).getPupPackFolder()).isEqualTo(fpPack);
+
+    assertThat(pupPacksService.delete(fpGame)).isTrue();
+    assertThat(vpxPack).exists();
+    assertThat(pupPacksService.hasPupPack(game)).isTrue();
+    assertThat(pupPacksService.hasPupPack(fpGame)).isFalse();
+  }
+
+  @Test
+  void futurePinball_withoutPinUPPlayerIsAnError() throws Exception {
+    GameEmulator fp = mock(GameEmulator.class);
+    lenient().when(fp.getType()).thenReturn(EmulatorType.FuturePinball);
+    lenient().when(game.getEmulator()).thenReturn(fp);
+    assertThat(install(null).getError()).contains("PinUP Player");
+  }
+
   private void setPupFolder(File folder) {
     lenient().when(vpxSettingsService.getPluginFolders(any())).thenReturn(new VpxPluginFolders(null, null, null, null, folder, null, List.of()));
   }
 
   private UploadDescriptor install(File tablePupVideosFolder) throws Exception {
+    return install(tablePupVideosFolder, game);
+  }
+
+  private UploadDescriptor install(File tablePupVideosFolder, Game game) throws Exception {
     File zip = new File(root, "cftbl_l4.zip");
     try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(zip))) {
       for (String name : new String[]{"cftbl_l4/screens.pup", "cftbl_l4/Backglass/intro.mp4"}) {

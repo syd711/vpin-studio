@@ -393,18 +393,25 @@
                                                 <ColumnConstraints halignment="RIGHT" hgrow="NEVER" prefWidth="240.0" />
                                              </columnConstraints>
                                              <children>
-                                                <Label styleClass="sm-text" text="%backglass.sidebar.grill" />
-                                                <ComboBox fx:id="hideGrill" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
-                                                <Label styleClass="sm-text" text="%backglass.sidebar.dmd" GridPane.rowIndex="1" />
-                                                <ComboBox fx:id="hideDMD" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                                                <Label styleClass="sm-text" text="%backglass.sidebar.background" GridPane.rowIndex="2" />
-                                                <ComboBox fx:id="startBackground" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                                <Label styleClass="sm-text" text="%backglass.sidebar.dual_mode" GridPane.rowIndex="3" />
-                                                <ComboBox fx:id="dualModes" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                                                <Label styleClass="sm-text" text="%backglass.sidebar.hide_backglass" GridPane.rowIndex="4" />
-                                                <CheckBox fx:id="hideB2SBackglass" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                                <Label styleClass="sm-text" text="%backglass.sidebar.hide_b2s_dmd" GridPane.rowIndex="5" />
-                                                <CheckBox fx:id="hideB2SDMD" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                                                <!-- VPX 10.9 only -->
+                                                <Label styleClass="sm-text" text="ScoreView" />
+                                                <CheckBox fx:id="hideScoreViewCheckbox" maxWidth="1.7976931348623157E308" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%backglass.sidebar.hide_scoreview" wrapText="true" GridPane.columnIndex="1">
+                                                   <tooltip>
+                                                      <Tooltip prefWidth="300.0" text="%backglass.sidebar.hide_scoreview_hint" wrapText="true" />
+                                                   </tooltip>
+                                                </CheckBox>
+                                                <Label styleClass="sm-text" text="%backglass.sidebar.grill" GridPane.rowIndex="1" />
+                                                <ComboBox fx:id="hideGrill" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                                <Label styleClass="sm-text" text="%backglass.sidebar.dmd" GridPane.rowIndex="2" />
+                                                <ComboBox fx:id="hideDMD" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                                <Label styleClass="sm-text" text="%backglass.sidebar.background" GridPane.rowIndex="3" />
+                                                <ComboBox fx:id="startBackground" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                                <Label styleClass="sm-text" text="%backglass.sidebar.dual_mode" GridPane.rowIndex="4" />
+                                                <ComboBox fx:id="dualModes" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                                <Label styleClass="sm-text" text="%backglass.sidebar.hide_backglass" GridPane.rowIndex="5" />
+                                                <CheckBox fx:id="hideB2SBackglass" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                                                <Label styleClass="sm-text" text="%backglass.sidebar.hide_b2s_dmd" GridPane.rowIndex="6" />
+                                                <CheckBox fx:id="hideB2SDMD" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="6" />
                                              </children>
                                              <padding>
                                                 <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

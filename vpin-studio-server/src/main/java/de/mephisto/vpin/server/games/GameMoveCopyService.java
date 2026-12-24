@@ -282,7 +282,8 @@ public class GameMoveCopyService {
    *   <li>{@link MoveCopyDescriptor#getEnablePlugins()}: these plugins are enabled in the VPinballX.ini of the target
    *   first, nothing is moved or copied if that fails.</li>
    *   <li>For VPX 10.9 targets that draw the backglass with the B2S plugin, the DMD is placed on the copied backglass,
-   *   see {@link BackglassService#placeScoreViewDmd(int, String)}.</li>
+   *   see {@link BackglassService#placeScoreViewDmd(int, String)}. The .res file is not copied then, see
+   *   {@link #copyResFile(Game, Game, File)}.</li>
    * </ul>
    */
   public Game moveOrCopyGame(MoveCopyDescriptor descriptor) throws Exception {
@@ -419,7 +420,6 @@ public class GameMoveCopyService {
         EmulatorVersion.isVpx109CommandLine(targetEmulator.getEmulatorVersion()));
     FileUtils.cloneFile(original.getPOVFile(), targetParent, target.getName());
     FileUtils.cloneFile(original.getIniFile(), targetParent, target.getName());
-    FileUtils.cloneFile(original.getResFile(), targetParent, target.getName());
     //script override: the move deletes it from the source, it must be named exactly like the table file
     FileUtils.cloneFile(original.getVBSFile(), targetParent, target.getName());
     //Nixie and ScoreView plugin layouts of VPX 10.8.1+
@@ -457,7 +457,9 @@ public class GameMoveCopyService {
     //a table folder in the VPX 10.8.1 layout may hold more than the files known above (rule sheets, scripts, PinMAME
     //memory maps, ...), which would get lost when the folder is deleted after a move
     if (perTableSource && targetSubFolder != null) {
-      copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME, copiedBackglasses, overwriteExistingFolder);
+      List<File> handledFiles = new ArrayList<>(copiedBackglasses);
+      handledFiles.add(original.getResFile()); //see copyResFile(..)
+      copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME, handledFiles, overwriteExistingFolder);
     }
     //scripts loaded with ExecuteGlobal GetTextFile(..) that the target installation does not have
     copyIncludedScripts(original, importedGame, targetEmulator);
@@ -472,13 +474,8 @@ public class GameMoveCopyService {
           new File(targetParent, FilenameUtils.getBaseName(target.getName()) + ".ini")));
     }
 
-    //the .res file references its frame by an absolute path, the copy must use its own one, a move deletes the
-    //source frame together with the source .res file below
-    File targetRes = new File(targetParent, FilenameUtils.getBaseName(target.getName()) + ".res");
-    if (targetRes.exists()) {
-      ScreenResFrame.relocateFrame(targetRes, original.getDirectB2SFile(),
-          new File(targetParent, FilenameUtils.getBaseName(target.getName()) + BackglassFileType.DIRECTB2S.getSuffix()), false);
-    }
+    //after the table ini is complete, it can disable the B2S plugin
+    boolean resSkipped = !copyResFile(original, importedGame, target);
     if (descriptor.isExportMediasFolder() && perTableTarget && targetSubFolder != null) {
       boolean exported = exportMediasFolder(original, targetSubFolder);
       //with a media folder of the target, mediaCopied=false means a failed copy or media shared with the moved table,
@@ -506,7 +503,8 @@ public class GameMoveCopyService {
       deleteDescriptor.setDeleteDirectB2s(true);
       deleteDescriptor.setDeletePov(true);
       deleteDescriptor.setDeleteIni(true);
-      deleteDescriptor.setDeleteRes(true);
+      //a .res file the target does not read has not been copied, so it must not get lost
+      deleteDescriptor.setDeleteRes(!resSkipped);
       deleteDescriptor.setDeleteVbs(true);
       deleteDescriptor.setDeleteFromFrontend(true);
       //the frontend media of the original must only be deleted when all of it exists as a separate copy for the
@@ -556,6 +554,35 @@ public class GameMoveCopyService {
     LOG.info("{} of \"{}\" to emulator \"{}\" successful.", move ? "Move" : "Copy", importedGame.getGameDisplayName(), targetEmulator.getName());
     Game result = gameService.reload(returningGameId);
     return result != null ? result : gameService.getGame(returningGameId);
+  }
+
+  /**
+   * Copies the .res file of the original table, unless the target draws the backglass with the B2S plugin of VPX 10.9,
+   * which does not read it, see {@link BackglassService#isScreenResIgnored(int, Game)}.
+   *
+   * @return false if the original has a .res file that has been skipped
+   */
+  boolean copyResFile(@NonNull Game original, @NonNull Game importedGame, @NonNull File target) throws IOException {
+    File sourceRes = original.getResFile();
+    if (!sourceRes.exists()) {
+      return true;
+    }
+    if (backglassService.isScreenResIgnored(importedGame.getEmulatorId(), importedGame)) {
+      LOG.info("Skipped \"{}\", the B2S plugin of the target emulator does not read .res files", sourceRes.getAbsolutePath());
+      return false;
+    }
+
+    File targetParent = target.getParentFile();
+    String targetBaseName = FilenameUtils.getBaseName(target.getName());
+    FileUtils.cloneFile(sourceRes, targetParent, target.getName());
+    //the .res file references its frame by an absolute path, the copy must use its own one, a move deletes the
+    //source frame together with the source .res file
+    File targetRes = new File(targetParent, targetBaseName + ".res");
+    if (targetRes.exists()) {
+      ScreenResFrame.relocateFrame(targetRes, original.getDirectB2SFile(),
+          new File(targetParent, targetBaseName + BackglassFileType.DIRECTB2S.getSuffix()), false);
+    }
+    return true;
   }
 
   /**

@@ -291,6 +291,62 @@ public class GameValidationServiceTest {
     assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_CROMC_REQUIRED));
   }
 
+  // ---- VPinMAME checks, not used by the plugins of VPX 10.9 ----
+
+  private void assertVPinMameColorChecks(Game game, boolean expected) {
+    List<ValidationState> result = service.validateAltColor(game);
+    assertEquals(expected, hasCode(result, CODE_ALT_COLOR_COLORIZE_DMD_ENABLED));
+    assertEquals(expected, hasCode(result, CODE_ALT_COLOR_EXTERNAL_DMD_NOT_ENABLED));
+    assertEquals(expected, hasCode(result, CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING));
+  }
+
+  @Test
+  void vpinMameColorChecks_fire_onVpx108() throws Exception {
+    setField("ignoredValidationSettings", noIgnoredValidations());
+    assertVPinMameColorChecks(serumGameOn("10.8.1.3000"), true);
+  }
+
+  @Test
+  void vpinMameColorChecks_skipped_onVpx109() throws Exception {
+    setField("ignoredValidationSettings", noIgnoredValidations());
+    assertVPinMameColorChecks(serumGameOn("10.9.0"), false);
+  }
+
+  @Test
+  void vpinMameColorChecks_fire_onVpx109_withPinMamePluginOff() throws Exception {
+    setField("ignoredValidationSettings", noIgnoredValidations());
+    Game game = serumGameOn("10.9.0");
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "PinMAME")).thenReturn(false);
+    assertVPinMameColorChecks(game, true);
+  }
+
+  private void assertVPinMameSoundChecks(Game game, boolean expected) {
+    when(game.isAltSoundAvailable()).thenReturn(true);
+    assertEquals(expected, hasCode(service.validateAltSound(game), CODE_ALT_SOUND_NOT_ENABLED));
+    when(game.isAltSoundAvailable()).thenReturn(false);
+    assertEquals(expected, hasCode(service.validateForceStereo(game), CODE_FORCE_STEREO));
+  }
+
+  @Test
+  void vpinMameSoundChecks_fire_onVpx108() throws Exception {
+    setField("ignoredValidationSettings", noIgnoredValidations());
+    assertVPinMameSoundChecks(serumGameOn("10.8.1.3000"), true);
+  }
+
+  @Test
+  void vpinMameSoundChecks_skipped_onVpx109() throws Exception {
+    setField("ignoredValidationSettings", noIgnoredValidations());
+    assertVPinMameSoundChecks(serumGameOn("10.9.0"), false);
+  }
+
+  @Test
+  void vpinMameSoundChecks_fire_onVpx109_withPinMamePluginOff() throws Exception {
+    setField("ignoredValidationSettings", noIgnoredValidations());
+    Game game = serumGameOn("10.9.0");
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "PinMAME")).thenReturn(false);
+    assertVPinMameSoundChecks(game, true);
+  }
+
   // ---- not supported by VPX 10.9 ----
 
   @Test

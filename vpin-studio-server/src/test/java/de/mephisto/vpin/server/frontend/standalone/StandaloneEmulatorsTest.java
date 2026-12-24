@@ -1,15 +1,19 @@
 package de.mephisto.vpin.server.frontend.standalone;
 
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.utils.PropertiesStore;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.server.frontend.GameEntry;
 import de.mephisto.vpin.server.frontend.GameEntryRepository;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.mame.MameService;
 import de.mephisto.vpin.server.system.SystemService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
@@ -88,6 +92,9 @@ public class StandaloneEmulatorsTest {
     StandaloneConnector c = new StandaloneConnector();
     ReflectionTestUtils.setField(c, StandaloneConnector.class, "systemService", systemService, SystemService.class);
     ReflectionTestUtils.setField(c, "gameEntryRepository", repository);
+    MameService mameService = mock(MameService.class);
+    when(mameService.resolveMAMENameFor("pacman")).thenReturn("Pac-Man");
+    ReflectionTestUtils.setField(c, "mameService", mameService);
     ReflectionTestUtils.setField(c, "emulatorStore", new StandaloneEmulatorStore(emulatorRepository, systemService));
     c.reloadCache();
     return c;
@@ -246,6 +253,107 @@ public class StandaloneEmulatorsTest {
   void deleteEmulator_defaultEmulator_isKept() {
     assertThat(connector.deleteEmulator(1)).isFalse();
     assertThat(rows.get(1).getInstallationDir()).isEqualTo(vpx108.getAbsolutePath());
+  }
+
+  private GameEmulator newEmulator(EmulatorType type, String... files) throws IOException {
+    File install = new File(folder, type.name());
+    install.mkdirs();
+    for (String name : files) {
+      File file = new File(install, name);
+      file.getParentFile().mkdirs();
+      file.createNewFile();
+    }
+    GameEmulator emulator = newEmulator(type.name(), install);
+    emulator.setType(type);
+    return emulator;
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void futurePinball() throws IOException {
+    GameEmulator saved = connector.saveEmulator(newEmulator(EmulatorType.FuturePinball,
+        "Future Pinball.exe", "BAM/FPLoader.exe", "Tables/Jaws.fpt", "Tables/Other.vpx"));
+
+    assertThat(rows.get(2).getExecutable()).isNull();
+    assertThat(rows.get(2).getTablesDir()).isNull();
+    connector = createConnector();
+    GameEmulator emulator = connector.getEmulator(saved.getId());
+    assertThat(emulator.getType()).isEqualTo(EmulatorType.FuturePinball);
+    assertThat(emulator.getExe()).isEqualTo(new File(folder, "FuturePinball/BAM/FPLoader.exe"));
+    assertThat(connector.getGamesByEmulator(2)).extracting(Game::getGameFileName).containsExactly("Jaws.fpt");
+
+    // the executable of the form is the detected one, so it is still not stored
+    connector.saveEmulator(emulator);
+    assertThat(rows.get(2).getExecutable()).isNull();
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void futurePinball_withoutBam() throws IOException {
+    connector.saveEmulator(newEmulator(EmulatorType.FuturePinball, "Future Pinball.exe"));
+    assertThat(connector.getEmulator(2).getExeName()).isEqualTo("Future Pinball.exe");
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void visualPinball9() throws IOException {
+    connector.saveEmulator(newEmulator(EmulatorType.VisualPinball9, "VPinball994.exe", "VPinballX64.exe", "Tables/Old.vpt", "Tables/New.vpx"));
+    assertThat(connector.getEmulator(2).getExeName()).isEqualTo("VPinball994.exe");
+    assertThat(connector.getGamesByEmulator(2)).extracting(Game::getGameFileName).containsExactly("Old.vpt");
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void mame_hasTheRomsWithTheirNames_andNoInfoFiles() throws IOException {
+    connector.saveEmulator(newEmulator(EmulatorType.MAME, "mame.exe", "roms/pacman.zip"));
+
+    Game game = connector.getGamesByEmulator(2).getFirst();
+    assertThat(game.getGameDisplayName()).isEqualTo("Pac-Man");
+    assertThat(connector.getTableDetails(game.getId()).getRomName()).isEqualTo("pacman");
+    assertThat(connector.getEmulator(2).getExeName()).isNullOrEmpty();
+    connector.vpsLink(game.getId(), "abc", "def");
+    assertThat(new File(folder, "MAME/roms").list()).containsExactly("pacman.zip");
+  }
+
+  /**
+   * The table lists are shared by all emulators of the type.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void steamGames_haveTheBundledTables() throws IOException {
+    String resources = SystemInfo.RESOURCES;
+    SystemInfo.RESOURCES = "../resources/";
+    try {
+      assertBundledTables();
+    }
+    finally {
+      SystemInfo.RESOURCES = resources;
+    }
+  }
+
+  private void assertBundledTables() throws IOException {
+    for (EmulatorType type : List.of(EmulatorType.ZenFX, EmulatorType.ZenFX3, EmulatorType.PinballM, EmulatorType.Zaccaria)) {
+      int first = connector.saveEmulator(newEmulator(type, "game.exe")).getId();
+      int second = connector.saveEmulator(newEmulator(type, "game.exe")).getId();
+
+      List<Game> games = connector.getGamesByEmulator(first);
+      assertThat(games).as(type.name()).isNotEmpty();
+      assertThat(connector.getGamesByEmulator(second)).hasSameSizeAs(games);
+      for (Game game : games) {
+        assertThat(game.getGameDisplayName()).isNotBlank();
+        assertThat(connector.getTableDetails(game.getId()).getEmulatorId()).isEqualTo(first);
+      }
+      assertThat(new File(folder, type.name()).list()).containsExactly("game.exe");
+    }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void theTypeOfAnEmulatorIsNotChanged() throws IOException {
+    GameEmulator fp = newEmulator(EmulatorType.FuturePinball, "Future Pinball.exe");
+    fp.setId(connector.saveEmulator(fp).getId());
+    fp.setType(EmulatorType.VisualPinball);
+    assertThat(connector.saveEmulator(fp).getType()).isEqualTo(EmulatorType.FuturePinball);
   }
 
   private GameEmulator copy(GameEmulator source) {

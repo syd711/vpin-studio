@@ -79,6 +79,11 @@ public class VpaService implements InitializingBean {
    */
   public final static String PROFILE_INI_FOLDER = "ProfileIni";
 
+  /**
+   * The crash report and the memory dump VPX writes into its working directory, which may be the table folder.
+   */
+  private final static Set<String> CRASH_FILES = Set.of("crash.txt", "crash.dmp");
+
   private final static JsonMapper objectMapper;
 
   static {
@@ -497,7 +502,8 @@ public class VpaService implements InitializingBean {
 
   /**
    * Whether a file of a table folder (path relative to it, with '/') is backed up and restored with the table folder
-   * files: never the table files, the backups of changed backglasses, the VPX cache, autosaves and the medias folder; the folders of an asset type only if
+   * files: never the table files, the backups of changed backglasses, the VPX crash files, the VPX cache, autosaves and
+   * the medias folder; the folders of an asset type only if
    * that type is selected (pinmame/roms, samples, memmaps, gamedefs and alias.txt with the ROM, pinmame/nvram and user
    * with the highscores, pinmame/cfg with the registry data, altsound, serum, vni, pinmame/altcolor, music,
    * pupvideos), the files of the folder root of an asset type only with it (ini, vbs, backglass, POV, res). Everything
@@ -506,6 +512,9 @@ public class VpaService implements InitializingBean {
   public static boolean isTableFolderFileEnabled(@NonNull String relativePath, @NonNull BackupSettings settings) {
     String[] parts = relativePath.replace('\\', '/').toLowerCase(Locale.ROOT).split("/");
     if (parts.length == 0 || Arrays.asList(parts).contains("..")) {
+      return false;
+    }
+    if (CRASH_FILES.contains(parts[parts.length - 1])) {
       return false;
     }
     if (parts.length == 1) {

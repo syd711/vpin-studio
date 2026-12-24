@@ -111,6 +111,7 @@ public class StandaloneConnectorTest {
   private StandaloneConnector connector(File tablesFolder) {
     GameEmulator emulator = new GameEmulator();
     emulator.setId(1);
+    emulator.setType(de.mephisto.vpin.restclient.frontend.EmulatorType.VisualPinball);
     emulator.setGamesDirectory(tablesFolder.getAbsolutePath());
     StandaloneConnector connector = spy(new StandaloneConnector());
     doReturn(emulator).when(connector).getEmulator(1);

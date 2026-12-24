@@ -26,8 +26,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class BackglassServiceDmdLayoutTest {
@@ -72,10 +70,10 @@ class BackglassServiceDmdLayoutTest {
     // left over from another backglass
     Files.writeString(backup.toPath(), "older backup", StandardCharsets.UTF_8);
 
-    service.saveDmdLayout(table, layout(new B2SDmdDisplay(B2SDmdDisplay.NEW, true, 1, 2, 128, 32)));
+    service.saveDmdLayout(layout(new B2SDmdDisplay(B2SDmdDisplay.NEW, true, 1, 2, 128, 32)));
     assertThat(Files.readString(backup.toPath())).isEqualTo(ORIGINAL);
 
-    service.saveDmdLayout(table, layout(new B2SDmdDisplay(0, true, 10, 20, 256, 64)));
+    service.saveDmdLayout(layout(new B2SDmdDisplay(0, true, 10, 20, 256, 64)));
     assertThat(Files.readString(backup.toPath())).isEqualTo(ORIGINAL);
     assertThat(service.getDirectB2SData(1, NAME).getDmdDisplayList()).extracting(B2SDmdDisplay::toString)
         .containsExactly("ScoreView[0: 10,20 256x64]");
@@ -86,29 +84,9 @@ class BackglassServiceDmdLayoutTest {
     B2SDmdLayout layout = layout(new B2SDmdDisplay(B2SDmdDisplay.NEW, true, 1, 2, 128, 32));
     assertThat(file.setLastModified(file.lastModified() - 10_000)).isTrue();
 
-    assertThatThrownBy(() -> service.saveDmdLayout(table, layout)).isInstanceOf(VPinStudioException.class);
+    assertThatThrownBy(() -> service.saveDmdLayout(layout)).isInstanceOf(VPinStudioException.class);
     assertThat(Files.readString(file.toPath())).isEqualTo(ORIGINAL);
     assertThat(backup).doesNotExist();
-  }
-
-  @Test
-  void hidingTheScoreViewOnlyChangesTheTableIni() throws Exception {
-    B2SDmdLayout layout = layout();
-    layout.setScoreViewHidden(true);
-
-    when(vpxSettingsService.isVpxRunning()).thenReturn(true);
-    assertThatThrownBy(() -> service.saveDmdLayout(table, layout)).isInstanceOf(VPinStudioException.class);
-    verify(vpxSettingsService, never()).setTableIniValue(any(), any(), any(), any());
-
-    when(vpxSettingsService.isVpxRunning()).thenReturn(false);
-    service.saveDmdLayout(table, layout);
-    verify(vpxSettingsService).setTableIniValue(table, "ScoreView", "ScoreViewOutput", "0");
-    assertThat(Files.readString(file.toPath())).isEqualTo(ORIGINAL);
-    assertThat(backup).doesNotExist();
-
-    when(vpxSettingsService.getTableIniValue(table, "ScoreView", "ScoreViewOutput")).thenReturn("0");
-    service.saveDmdLayout(table, layout());
-    verify(vpxSettingsService).setTableIniValue(table, "ScoreView", "ScoreViewOutput", null);
   }
 
   @Test

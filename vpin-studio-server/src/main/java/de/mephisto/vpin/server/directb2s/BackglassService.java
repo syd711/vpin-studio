@@ -605,11 +605,11 @@ public class BackglassService implements InitializingBean {
 
   /**
    * Writes the DMDs into the backglass. The file without any DMD of the plugin is kept as ".backup", further changes
-   * do not overwrite this backup. The ScoreView is hidden or shown in the ini of the table.
+   * do not overwrite this backup.
    *
    * @throws VPinStudioException if the file can't be edited or has been changed since the layout was read
    */
-  public void saveDmdLayout(@NonNull Game game, @NonNull B2SDmdLayout layout) throws VPinStudioException {
+  public void saveDmdLayout(@NonNull B2SDmdLayout layout) throws VPinStudioException {
     File b2sFile = layout.getFileName() != null ? getB2sFile(layout.getEmulatorId(), layout.getFileName()) : null;
     if (b2sFile == null || !b2sFile.isFile() || !BackglassFileType.isBackglassFile(b2sFile.getName())
         || BackglassFileType.isB2SPro(b2sFile.getName())) {
@@ -618,14 +618,8 @@ public class BackglassService implements InitializingBean {
     if (b2sFile.lastModified() != layout.getLastModified()) {
       throw new VPinStudioException(ServerMessages.msg("dmd.error.backglass_changed"));
     }
-    boolean hiddenChanged = layout.isScoreViewHidden() != SCORE_VIEW_DISABLED.equals(getTableScoreViewOutput(game));
-    if (hiddenChanged && vpxSettingsService.isVpxRunning()) {
-      // checked first, so that nothing is saved partially
-      throw new VPinStudioException(ServerMessages.msg("dmd.error.vpx_running"));
-    }
     try {
       DirectB2SData data = getDirectB2SData(b2sFile, layout.getEmulatorId(), layout.getFileName());
-      // only the ScoreView checkbox may have been changed
       if (!data.getDmdDisplayList().toString().equals(layout.getDisplays().toString())) {
         boolean backup = data.getDmdDisplays() == 0 || !DirectB2SDataUpdater.getBackupFile(b2sFile).exists();
         new DirectB2SDataUpdater().updateDmdDisplays(b2sFile, layout.getDisplays(), backup);
@@ -636,16 +630,6 @@ public class BackglassService implements InitializingBean {
     catch (Exception e) {
       LOG.error("Failed to save the DMDs of {}: {}", b2sFile.getAbsolutePath(), e.getMessage(), e);
       throw new VPinStudioException(ServerMessages.msg("dmd.error.backglass_not_saved"), e);
-    }
-    if (hiddenChanged) {
-      try {
-        VpxSettingsCheck.DisplayWindow window = VpxSettingsCheck.DisplayWindow.ScoreView;
-        vpxSettingsService.setTableIniValue(game, window.name(), window.getOutputKey(), layout.isScoreViewHidden() ? SCORE_VIEW_DISABLED : null);
-      }
-      catch (Exception e) {
-        LOG.error("Failed to save the ScoreView state of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
-        throw new VPinStudioException(ServerMessages.msg("dmd.error.scoreview_not_saved"), e);
-      }
     }
   }
 

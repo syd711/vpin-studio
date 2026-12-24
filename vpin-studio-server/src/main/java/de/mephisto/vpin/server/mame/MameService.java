@@ -18,13 +18,19 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static de.mephisto.vpin.commons.SystemInfo.RESOURCES;
 
 @Service
 public class MameService {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  private Map<String, String> gameNames;
+  private File gameNamesFile;
+  private long gameNamesModified;
 
   public boolean play(@NonNull Game game) {
     try {
@@ -70,26 +76,41 @@ public class MameService {
   }
 
   public String resolveMAMENameFor(String baseName) {
+    return getGameNames().getOrDefault(baseName.toLowerCase(), baseName);
+  }
+
+  /**
+   * The list has about 48.000 lines and is requested for every ROM of a folder, so it is only read once.
+   */
+  @NonNull
+  private synchronized Map<String, String> getGameNames() {
     File gameList = new File(RESOURCES, "mame-gamelist.txt");
+    if (gameNames != null && gameList.equals(gameNamesFile) && gameList.lastModified() == gameNamesModified) {
+      return gameNames;
+    }
+    Map<String, String> names = new HashMap<>();
     if (gameList.exists()) {
       try (BufferedReader reader = new BufferedReader(new FileReader(gameList))) {
         String line;
         while ((line = reader.readLine()) != null) {
           int sep = line.indexOf(' ');
-          if (sep > 0 && line.substring(0, sep).equalsIgnoreCase(baseName)) {
+          if (sep > 0) {
             String quoted = line.substring(sep).trim();
             int start = quoted.indexOf('"');
             int end = quoted.lastIndexOf('"');
             if (start >= 0 && end > start) {
-              return quoted.substring(start + 1, end);
+              names.putIfAbsent(line.substring(0, sep).toLowerCase(), quoted.substring(start + 1, end));
             }
           }
         }
       }
       catch (Exception e) {
-        LOG.error("Failed to resolve MAME name for \"{}\": {}", baseName, e.getMessage());
+        LOG.error("Failed to read the MAME names of {}: {}", gameList.getAbsolutePath(), e.getMessage());
       }
     }
-    return baseName;
+    gameNames = names;
+    gameNamesFile = gameList;
+    gameNamesModified = gameList.lastModified();
+    return names;
   }
 }

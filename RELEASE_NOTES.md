@@ -7,6 +7,13 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Emulator Management**: Emulators are added, edited and deleted in the "Emulators" view and are stored in the database
   of the server. The first one is created from the installation folder selected in the installer (Linux:
   `system-linux.properties`), it can be changed but not deleted.
+- **Emulator Types**: On Windows, all emulator types of the PinUP Popper setup can be created: Visual Pinball 9, Future
+  Pinball, Pinball FX, Pinball FX3, Pinball M, Zaccaria, Pinball Arcade and MAME. The tables of Pinball Arcade can't be
+  listed or launched.
+- **Installation Folder**: The dialog for new emulators has a folder selection. A detected installation is preselected, and
+  the dialog shows how many tables the folder has and if the executable of the emulator is missing.
+- **Future Pinball PUP Packs**: They are installed into and read from the `PUPVideos` folder of the PinUP Player, not from
+  the `PUPFolder` of VPX. Packs with the same name in both folders are kept apart.
 - **Table Overview**: Has the emulator selection and the emulator column now.
 - **Media Actions**: The asset manager, the asset manager view and the media pack upload are only shown for VPX 10.9
   emulators. The media recorder and the designer (highscore cards, wheels) only list the tables of these emulators.
@@ -35,9 +42,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **DMD Position**: VPX 10.9 emulators with the B2S and PinMAME plugins have their own "DMD Position" dialog now. It moves,
   resizes, adds and removes the DMDs on the DMD image (ScoreView) and the backglass image and saves them in the
   `.directb2s` file. All other emulators keep the existing dialog.
-- **Hide ScoreView**: The "Backglass" tab of the new "DMD Position" dialog has an option to hide the ScoreView for the
-  table, e.g. if the DMD is placed on the backglass. It is saved in the ini file of the table, the backglass DMD validation
-  skips these tables.
+- **Hide ScoreView**: The settings of the backglass manager have an option to hide the ScoreView for the table of a VPX 10.9
+  backglass, e.g. if the DMD is placed on the backglass. It is saved in the ini file of the table, the backglass DMD
+  validation skips these tables.
 - **Backglass Manager Toolbar**: The buttons to edit the matching table, show it in the table overview, launch it and stop
   the emulator moved from the "Matching Table" tab into the toolbar. They are disabled if a backglass has no matching table.
 - **.res Editor**: The `.res` editor and "Change Resolution of all .res Files…" show a warning if the B2S plugin of VPX 10.9
@@ -76,6 +83,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
   target. Disabled VPX plugins the tables need can be enabled there with one option.
 - **Automatic DMD Placement**: The DMD is placed on the copied backglass if the target is a VPX 10.9 emulator with the B2S
   and PinMAME plugins.
+- **.res Files**: They are no longer copied to VPX 10.9 emulators with an enabled B2S plugin, because it does not read them.
 - **Long Paths**: Asks before files are copied to paths VPX can not open, for the selected subfolder naming pattern.
 - **VPX 10.9 Compatibility Check**: New table validation for everything the plugins of VPX 10.9 do not support: PAC
   colorizations, `.B2SPro` backglasses, PinSound, VPinSPA, `.res` files and PUP pack screens positioned in a loop.
@@ -116,11 +124,16 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **VPX 10.9**: Running tables were not detected with the latest VPX 10.9 builds because the title of the player window has
   changed, so recordings failed with "the table could not be launched".
   The launch script of new VPX 10.9 emulators for PinUP Popper uses the new title too.
+- **VPX 10.9 Validation**: "Colorize DMD not enabled", "External DMD not enabled", "DMD device files missing", the ALT
+  sound mode and "Force Stereo" were reported although the plugins of VPX 10.9 don't use them. They are only checked for
+  tables that use VPinMAME now.
 - **Media Recorder**: The table row still showed the old media after a recording. It is refreshed now as soon as the
   recording of the table has finished, also if several tables are recorded.
 - **Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings of another table could be
   shown.
 - **Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.
+- **Pinball FX / Pinball M**: Tables were launched from the Studio with their name instead of their table id.
+- **Backups**: The crash files of VPX (`crash.txt`, `crash.dmp`) in a table folder were packed into the backup.
 - **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
 - **Linux/macOS**: Tables launched from the Studio were treated as exited after 90 seconds, so highscores were not scanned
   when the game was actually closed.

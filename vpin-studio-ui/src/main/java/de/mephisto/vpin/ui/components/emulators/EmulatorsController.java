@@ -214,13 +214,14 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   }
 
   /**
-   * VPX emulators: when the launch folder changes and the tables folder does not exist (anymore),
-   * the "Tables" subfolder of the new launch folder is used. Folders are checked on the server.
+   * VPX, FP and MAME emulators: when the launch folder changes and the tables folder does not exist (anymore),
+   * the "Tables" (MAME: "roms") subfolder of the new launch folder is used. Folders are checked on the server.
    */
   private void updateTablesFolderFromLaunchFolder() {
-    if (emulator.isEmpty() || !emulator.get().isVpxEmulator()) {
+    if (emulator.isEmpty() || !(emulator.get().isVpxEmulator() || emulator.get().isFpEmulator() || emulator.get().isMameEmulator())) {
       return;
     }
+    String tablesFolderName = emulator.get().isMameEmulator() ? "roms" : "Tables";
     String launchFolder = launchFolderField.getText();
     if (StringUtils.isBlank(launchFolder) || folderExists(gamesFolderField.getText())) {
       return;
@@ -231,7 +232,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
         return;
       }
       folder.getChildren().stream()
-          .filter(child -> "Tables".equalsIgnoreCase(child.getName()))
+          .filter(child -> tablesFolderName.equalsIgnoreCase(child.getName()))
           .findFirst()
           .ifPresent(tables -> gamesFolderField.setText(tables.getPath()));
     }
@@ -763,6 +764,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       }
       else if (frontendType.equals(FrontendType.Standalone)) {
         customField2.setText(emu.getExeName());
+        // the other types are started via Steam or have a fixed executable
+        customField2.setDisable(!emu.isVpxEmulator() && !emu.isFpEmulator());
       }
 
       if (emu.isVpxEmulator()) {

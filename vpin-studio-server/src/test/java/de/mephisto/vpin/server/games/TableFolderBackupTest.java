@@ -42,6 +42,9 @@ public class TableFolderBackupTest {
     assertThat(VpaService.isTableFolderFileEnabled("scripts/helper.vbs", settings)).isTrue();
     assertThat(VpaService.isTableFolderFileEnabled("pinmame/alias.txt", settings)).isTrue();
     assertThat(VpaService.isTableFolderFileEnabled("../outside.txt", settings)).isFalse();
+    assertThat(VpaService.isTableFolderFileEnabled("crash.txt", settings)).isFalse();
+    assertThat(VpaService.isTableFolderFileEnabled("Crash.dmp", settings)).isFalse();
+    assertThat(VpaService.isTableFolderFileEnabled("scripts/crash.dmp", settings)).isFalse();
 
     settings.setRom(false);
     settings.setHighscore(false);

@@ -50,7 +50,7 @@ public class SteamService implements InitializingBean {
 
       switch (type) {
         case ZenFX: {
-          String cmd = String.format(FX_LAUNCH, game.getRom());
+          String cmd = String.format(FX_LAUNCH, getTableId(game));
           params.addAll(Arrays.asList(cmd.split(" ")));
           break;
         }
@@ -60,7 +60,7 @@ public class SteamService implements InitializingBean {
           break;
         }
         case PinballM: {
-          String cmd = String.format(M_LAUNCH, game.getRom());
+          String cmd = String.format(M_LAUNCH, getTableId(game));
           params.addAll(Arrays.asList(cmd.split(" ")));
           break;
         }
@@ -87,6 +87,13 @@ public class SteamService implements InitializingBean {
       LOG.error("Error executing Steam command: {}", e.getMessage(), e);
     }
     return false;
+  }
+
+  /**
+   * The ROM of Zen games is their display name (see GameCachingService), the table id is the ROM of the table list.
+   */
+  private static String getTableId(@NonNull Game game) {
+    return !StringUtils.isEmpty(game.getScannedRom()) ? game.getScannedRom() : game.getRom();
   }
 
   public File getSteamFolder() {

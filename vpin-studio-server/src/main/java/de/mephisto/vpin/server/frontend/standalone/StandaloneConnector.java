@@ -6,26 +6,26 @@ import de.mephisto.vpin.restclient.validation.BackglassValidationCode;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.server.frontend.BaseConnector;
 import de.mephisto.vpin.server.frontend.GameEntry;
+import de.mephisto.vpin.server.frontend.popper.pupgames.PUPGameImporter;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.mame.MameService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -73,6 +73,9 @@ public class StandaloneConnector extends BaseConnector {
 
   @Autowired
   private StandaloneEmulatorStore emulatorStore;
+
+  @Autowired
+  private MameService mameService;
 
   /** The information files of the tables by the path of their table file, see {@link #readInfo(File)} */
   private final Map<String, CachedInfo> infoCache = new ConcurrentHashMap<>();
@@ -186,11 +189,11 @@ public class StandaloneConnector extends BaseConnector {
    * Emulators whose folders are missing are created too, so that they can be fixed in the emulator management.
    */
   private GameEmulator createEmulator(@NonNull StandaloneEmulator config) {
-    EmulatorType type = EmulatorType.VisualPinball;
+    EmulatorType type = config.getType();
     GameEmulator e = new GameEmulator();
     e.setType(type);
     e.setId(config.getId());
-    e.setGameExt(type.getExtension());
+    e.setGameExt(StandaloneEmulatorLayout.getGameExtension(type));
     e.setEnabled(config.isEnabled());
     e.setDescription(config.getDescription() == null && config.getId() == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID ? "default" : config.getDescription());
 
@@ -200,27 +203,32 @@ public class StandaloneConnector extends BaseConnector {
       if (name == null) {
         name = installDir.getName();
       }
-      File tablesDir = config.getTablesDir() != null ? new File(config.getTablesDir()) : getDefaultTablesFolder(installDir);
+      File tablesDir = config.getTablesDir() != null ? new File(config.getTablesDir()) : StandaloneEmulatorLayout.getDefaultTablesFolder(type, installDir);
       e.setInstallationDirectory(installDir.getAbsolutePath());
       e.setGamesDirectory(tablesDir.getAbsolutePath());
 
-      File vpxExe = resolveExe(installDir, config.getExecutable(), OSUtil.isWindows());
-      // a configured launcher, e.g. a wrapper script, may live outside the installation folder,
-      // which must still point at VPX itself
-      e.setExeName(installDir.equals(vpxExe.getParentFile()) ? vpxExe.getName() : vpxExe.getAbsolutePath());
-      if (!vpxExe.exists()) {
-        LOG.error("No VPX executable found in \"{}\", the tables of emulator \"{}\" can't be launched.", installDir, name);
+      File exe = StandaloneEmulatorLayout.resolveExe(type, installDir, config.getExecutable(), OSUtil.isWindows());
+      if (exe == null) {
+        LOG.info("Emulator \"{}\" ({}) uses tables folder {}", name, type, tablesDir.getAbsolutePath());
       }
       else {
-        LOG.info("Emulator \"{}\" uses VPX executable {} and tables folder {}", name, vpxExe.getAbsolutePath(), tablesDir.getAbsolutePath());
+        // a configured launcher, e.g. a wrapper script, may live outside the installation folder,
+        // which must still point at the emulator itself
+        e.setExeName(getExeName(installDir, exe));
+        if (!exe.exists()) {
+          LOG.error("No {} executable found in \"{}\", the tables of emulator \"{}\" can't be launched.", type, installDir, name);
+        }
+        else {
+          LOG.info("Emulator \"{}\" ({}) uses executable {} and tables folder {}", name, type, exe.getAbsolutePath(), tablesDir.getAbsolutePath());
+        }
       }
     }
     else {
-      LOG.error("Emulator {} has no VPX installation folder.", config.getId());
+      LOG.error("Emulator {} has no installation folder.", config.getId());
       e.setGamesDirectory(config.getTablesDir());
     }
     if (StringUtils.isEmpty(name)) {
-      name = VPX_EMUNAME;
+      name = type == EmulatorType.VisualPinball ? VPX_EMUNAME : type.folderName();
     }
     e.setSafeName(name);
     e.setName(name);
@@ -228,28 +236,27 @@ public class StandaloneConnector extends BaseConnector {
   }
 
   /**
-   * Initial loading of Games from filesystem discovery
+   * @return the path relative to the installation folder, e.g. "BAM\\FPLoader.exe", or the absolute one outside of it
+   */
+  @NonNull
+  private static String getExeName(@NonNull File installDir, @NonNull File exe) {
+    return exe.toPath().startsWith(installDir.toPath()) ? installDir.toPath().relativize(exe.toPath()).toString() : exe.getAbsolutePath();
+  }
+
+  /**
+   * Initial loading of Games from filesystem discovery. Pinball FX, Pinball M and Zaccaria have no table files that can be
+   * discovered: their tables are the ones of the bundled lists, which are imported with the other frontends, too.
    */
   @Override
   protected List<String> loadGames(GameEmulator emu) {
-    List<String> filenames = new ArrayList<>();
+    if (emu.isPupGameImportSupported()) {
+      return !emu.isValid() ? new ArrayList<>()
+          : new ArrayList<>(PUPGameImporter.read(emu.getType(), emu.getId()).stream().map(TableDetails::getGameFileName).distinct().toList());
+    }
     if (StringUtils.isEmpty(emu.getGamesDirectory())) {
-      return filenames;
+      return new ArrayList<>();
     }
-    File vpxTableDir = new File(emu.getGamesDirectory());
-    Path pTables = Path.of(emu.getGamesDirectory());
-    if (vpxTableDir.exists()) {
-      Iterator<File> tablesIterator = FileUtils.iterateFiles(vpxTableDir, new String[]{"vpx"}, true);
-      while (tablesIterator.hasNext()) {
-        File tableFile = tablesIterator.next();
-
-        Path pfile = tableFile.toPath();
-        Path pRelative = pTables.relativize(pfile);
-        String gameFileName = pRelative.toString();
-        filenames.add(gameFileName);
-      }
-    }
-    return filenames;
+    return new ArrayList<>(StandaloneEmulatorLayout.findTableFiles(emu.getType(), new File(emu.getGamesDirectory())));
   }
 
   //------------------------------------------------------------
@@ -260,6 +267,14 @@ public class StandaloneConnector extends BaseConnector {
    */
   @Override
   protected TableDetails getGameFromDb(int emuId, String filename) {
+    GameEmulator emulator = getEmulator(emuId);
+    if (emulator != null && emulator.isPupGameImportSupported()) {
+      TableDetails listed = getListedTable(emulator, filename);
+      if (listed != null) {
+        return listed;
+      }
+    }
+
     TableDetails details = new TableDetails();
     details.setEmulatorId(emuId);
     details.setStatus(1);
@@ -267,6 +282,10 @@ public class StandaloneConnector extends BaseConnector {
     String basename = FilenameUtils.getBaseName(filename);
     details.setGameDisplayName(basename);
     details.setGameName(basename);
+    if (emulator != null && emulator.isMameEmulator()) {
+      details.setRomName(basename);
+      details.setGameDisplayName(StringUtils.defaultIfEmpty(mameService.resolveMAMENameFor(basename), basename));
+    }
 
     File tableFile = getTableFile(emuId, filename);
     VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
@@ -275,6 +294,25 @@ public class StandaloneConnector extends BaseConnector {
       details.setWebGameId(info.getVpsId());
     }
     return details;
+  }
+
+  /**
+   * @return a copy of the entry of the bundled table list, the list is shared by all emulators of the type
+   */
+  @Nullable
+  private static TableDetails getListedTable(@NonNull GameEmulator emulator, String filename) {
+    for (TableDetails entry : PUPGameImporter.read(emulator.getType(), emulator.getId())) {
+      if (entry.getGameFileName().equalsIgnoreCase(filename)) {
+        TableDetails details = new TableDetails();
+        BeanUtils.copyProperties(entry, details);
+        details.setEmulatorId(emulator.getId());
+        details.setStatus(1);
+        // the lists have the id of the VPS table in this field
+        details.setWebGameId(StringUtils.trimToNull(entry.getCustom3()));
+        return details;
+      }
+    }
+    return null;
   }
 
   /**
@@ -311,6 +349,12 @@ public class StandaloneConnector extends BaseConnector {
   @Nullable
   @Override
   public String getTableInfoVpsId(int id) {
+    GameEntry entry = getGameEntry(id);
+    GameEmulator emulator = entry != null ? getEmulator(entry.getEmuId()) : null;
+    if (emulator != null && emulator.isPupGameImportSupported()) {
+      TableDetails listed = getListedTable(emulator, entry.getFilename());
+      return listed != null ? listed.getWebGameId() : null;
+    }
     File tableFile = getTableFile(id);
     VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
     return info != null ? info.getVpsId() : null;
@@ -345,10 +389,15 @@ public class StandaloneConnector extends BaseConnector {
         || (details.getGameYear() != null && details.getGameYear() > 0);
   }
 
+  /**
+   * @return the table file an information file can be stored for, null for the types without table files and for MAME,
+   * whose ROMs folder is left alone
+   */
   @Nullable
   private File getTableFile(int emuId, String filename) {
     GameEmulator emulator = getEmulator(emuId);
-    if (emulator == null || StringUtils.isEmpty(filename)) {
+    if (emulator == null || StringUtils.isEmpty(filename) || StringUtils.isEmpty(emulator.getGamesDirectory())
+        || !(emulator.isVpxEmulator() || emulator.isFpEmulator())) {
       return null;
     }
     return new File(emulator.getGamesDirectory(), filename);
@@ -405,14 +454,19 @@ public class StandaloneConnector extends BaseConnector {
    */
   @Override
   public synchronized GameEmulator saveEmulator(GameEmulator emulator) {
-    if (emulator.getType() != EmulatorType.VisualPinball) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only VPX emulators are supported in Standalone mode.");
-    }
     boolean isNew = emulator.getId() <= 0;
     int id = isNew ? emulatorStore.nextId() : emulator.getId();
     GameEmulator existing = getEmulator(id);
     if (!isNew && existing == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No emulator found for id " + id);
+    }
+    // the type of an emulator can't be changed, its tables would be other ones
+    EmulatorType type = existing != null ? existing.getType() : emulator.getType();
+    if (type == null || (id == StandaloneEmulatorStore.DEFAULT_EMULATOR_ID && type != EmulatorType.VisualPinball)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid emulator type: " + type);
+    }
+    if (type != EmulatorType.VisualPinball && !OSUtil.isWindows()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The emulator type " + type + " is only supported on Windows.");
     }
 
     String installationDir = StringUtils.trimToNull(emulator.getInstallationDirectory());
@@ -422,18 +476,19 @@ public class StandaloneConnector extends BaseConnector {
     }
     // unchanged folders are not checked: they may be on a drive that is currently not available
     checkFolder(installationDir, existing != null ? existing.getInstallationDirectory() : null);
-    checkFolder(tablesDir, existing != null ? existing.getGamesDirectory() : null);
 
     String executable = null;
     if (installationDir != null) {
       File installFolder = new File(installationDir);
-      if (tablesDir != null && new File(tablesDir).equals(getDefaultTablesFolder(installFolder))) {
+      if (tablesDir != null && new File(tablesDir).equals(StandaloneEmulatorLayout.getDefaultTablesFolder(type, installFolder))) {
         tablesDir = null;
       }
-      executable = getCustomExecutable(installFolder, StringUtils.trimToNull(emulator.getExeName()));
+      executable = getCustomExecutable(type, installFolder, StringUtils.trimToNull(emulator.getExeName()));
     }
+    checkFolder(tablesDir, existing != null ? existing.getGamesDirectory() : null);
 
     StandaloneEmulator config = new StandaloneEmulator(id);
+    config.setType(type);
     config.setName(StringUtils.trimToNull(emulator.getName()));
     config.setDescription(StringUtils.trimToNull(emulator.getDescription()));
     config.setInstallationDir(installationDir);
@@ -460,8 +515,8 @@ public class StandaloneConnector extends BaseConnector {
    * one of the previous installation folder
    */
   @Nullable
-  static String getCustomExecutable(@NonNull File installFolder, @Nullable String executable) {
-    if (executable == null) {
+  static String getCustomExecutable(@NonNull EmulatorType type, @NonNull File installFolder, @Nullable String executable) {
+    if (executable == null || !StandaloneEmulatorLayout.isExecutableSupported(type)) {
       return null;
     }
     File file = new File(executable);
@@ -469,10 +524,10 @@ public class StandaloneConnector extends BaseConnector {
       file = new File(installFolder, executable);
     }
     if (!file.isFile()) {
-      LOG.warn("VPX executable {} does not exist, the default one is used.", file.getAbsolutePath());
+      LOG.warn("Executable {} does not exist, the default one is used.", file.getAbsolutePath());
       return null;
     }
-    return file.equals(resolveExe(installFolder, null, OSUtil.isWindows())) ? null : executable;
+    return file.equals(StandaloneEmulatorLayout.resolveExe(type, installFolder, null, OSUtil.isWindows())) ? null : executable;
   }
 
   //----------------------------------
@@ -485,15 +540,23 @@ public class StandaloneConnector extends BaseConnector {
   }
 
   /**
-   * There is no frontend, any of the VPX installations may be running.
+   * There is no frontend, any of the emulators may be running.
    */
   @Override
   protected boolean isFrontendCommand(String command) {
-    return getEmulators().stream().map(StandaloneConnector::getExeFileName).anyMatch(name -> name != null && command.contains(name));
+    return getEmulators().stream().anyMatch(emulator -> {
+      String name = getExeFileName(emulator);
+      return (name != null && command.contains(name))
+          // started by the BAM loader
+          || (emulator.isFpEmulator() && command.contains(StandaloneEmulatorLayout.FP_EXE));
+    });
   }
 
   @Nullable
   private static String getExeFileName(@NonNull GameEmulator emulator) {
+    if (emulator.isMameEmulator()) {
+      return StandaloneEmulatorLayout.MAME_EXE;
+    }
     return StringUtils.isBlank(emulator.getExeName()) ? null : new File(emulator.getExeName()).getName();
   }
 }

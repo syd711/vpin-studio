@@ -5,6 +5,18 @@ public class EmulatorValidation {
   private String errorText;
   private GameEmulatorRepresentation gameEmulator;
   private int gameCount;
+  /**
+   * Standalone mode only: the installation folder exists, but has no executable the tables can be started with
+   */
+  private boolean executableMissing;
+
+  public boolean isExecutableMissing() {
+    return executableMissing;
+  }
+
+  public void setExecutableMissing(boolean executableMissing) {
+    this.executableMissing = executableMissing;
+  }
 
   public int getGameCount() {
     return gameCount;

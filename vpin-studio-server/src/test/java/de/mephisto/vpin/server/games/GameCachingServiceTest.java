@@ -424,6 +424,28 @@ public class GameCachingServiceTest {
   }
 
   @Test
+  void tableInfoVpsId_linksFuturePinballTables() {
+    setUpStandalone(FrontendType.Standalone);
+    emulator.setType(EmulatorType.FuturePinball);
+
+    assertLink(service.getGame(1), "abc123", "v1", "1.1");
+  }
+
+  /**
+   * The ids of the bundled table lists can't be removed.
+   */
+  @Test
+  void tableInfoVpsId_resetLinkOfASteamTableStaysReset() {
+    setUpStandalone(FrontendType.Standalone);
+    emulator.setType(EmulatorType.ZenFX3);
+    autoMatched = true;
+    assertLink(service.getGame(1), null, null, null);
+
+    autoMatched = false;
+    assertLink(service.invalidate(1), "abc123", "v1", "1.1");
+  }
+
+  @Test
   void tableInfoVpsId_otherFrontendsAreNotLinked() {
     setUpStandalone(FrontendType.Popper);
 

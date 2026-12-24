@@ -6,11 +6,17 @@ import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.server.system.SystemService;
 import org.junit.jupiter.api.Test;
 import de.mephisto.vpin.restclient.emulators.EmulatorTemplate;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationContext;
+
+import java.io.File;
+import java.nio.file.Files;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -59,6 +65,51 @@ public class EmulatorFactoryTest {
     assertThat(result.getGameEmulator()).isNotNull();
     assertThat(result.getGameEmulator().getType()).isEqualTo(EmulatorType.PinballArcade);
     assertThat(result.getGameEmulator().isEnabled()).isTrue();
+  }
+
+  // ---- Standalone mode ----
+
+  @TempDir
+  File folder;
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void createStandalone_futurePinball() throws Exception {
+    File tables = Files.createDirectories(new File(folder, "Tables").toPath()).toFile();
+    Files.createFile(new File(tables, "Jaws.fpt").toPath());
+
+    EmulatorValidation result = emulatorFactory.createStandalone(EmulatorType.FuturePinball, folder.getAbsolutePath());
+    assertThat(result.getErrorTitle()).isNull();
+    assertThat(result.isExecutableMissing()).isTrue();
+    assertThat(result.getGameCount()).isEqualTo(1);
+    assertThat(result.getGameEmulator().getType()).isEqualTo(EmulatorType.FuturePinball);
+    assertThat(result.getGameEmulator().getInstallationDirectory()).isEqualTo(folder.getAbsolutePath());
+    assertThat(result.getGameEmulator().getGamesDirectory()).isEqualTo(tables.getAbsolutePath());
+
+    Files.createFile(new File(folder, "Future Pinball.exe").toPath());
+    assertThat(emulatorFactory.createStandalone(EmulatorType.FuturePinball, folder.getAbsolutePath()).isExecutableMissing()).isFalse();
+  }
+
+  @Test
+  void createStandalone_folderIsSelectedLater() {
+    EmulatorValidation result = emulatorFactory.createStandalone(EmulatorType.VisualPinball, null);
+    assertThat(result.getErrorTitle()).isNull();
+    assertThat(result.getGameEmulator().getInstallationDirectory()).isNull();
+  }
+
+  @Test
+  void createStandalone_missingFolder() {
+    EmulatorValidation result = emulatorFactory.createStandalone(EmulatorType.VisualPinball, new File(folder, "missing").getAbsolutePath());
+    assertThat(result.getErrorTitle()).isNotBlank();
+    assertThat(result.getErrorText()).contains("missing");
+  }
+
+  @Test
+  void futurePinballFolder_ofTheBamLoader() throws Exception {
+    File bam = Files.createDirectories(new File(folder, "BAM").toPath()).toFile();
+    File loader = Files.createFile(new File(bam, "FPLoader.exe").toPath()).toFile();
+    assertThat(EmulatorFactory.getFuturePinballFolder(loader)).isEqualTo(folder);
+    assertThat(EmulatorFactory.getFuturePinballFolder(null)).isNull();
   }
 
   // ---- VPX 10.9 template ----

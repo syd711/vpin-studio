@@ -1,7 +1,9 @@
 package de.mephisto.vpin.ui.components.emulators;
 
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.ProgressModel;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import javafx.application.Platform;
@@ -23,6 +25,7 @@ public class EmulatorCreateProgressModel extends ProgressModel<GameEmulatorRepre
 
   /** the created emulator as returned by the server, with its id */
   private GameEmulatorRepresentation saved;
+  private String error;
 
   public EmulatorCreateProgressModel(GameEmulatorRepresentation emulator, EmulatorsController emulatorsController) {
     super(Messages.get("dialog.creating_quoted", emulator.getName()));
@@ -64,7 +67,10 @@ public class EmulatorCreateProgressModel extends ProgressModel<GameEmulatorRepre
     super.finalizeModel(progressResultModel);
     Platform.runLater(() -> {
       emulatorsController.onReload();
-      emulatorsController.select(emulators.getFirst());
+      emulatorsController.select(saved != null ? saved : emulators.getFirst());
+      if (error != null) {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.emulator_creation_failed"), error);
+      }
       if (saved != null) {
         emulatorsController.openTableImportIfTablesFound(saved);
       }
@@ -79,6 +85,7 @@ public class EmulatorCreateProgressModel extends ProgressModel<GameEmulatorRepre
     }
     catch (Exception e) {
       LOG.error("Failed to create emulator: " + e.getMessage(), e);
+      error = e.getMessage();
     }
   }
 

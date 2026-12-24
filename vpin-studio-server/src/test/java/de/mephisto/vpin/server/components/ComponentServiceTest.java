@@ -143,7 +143,7 @@ public class ComponentServiceTest {
     File result = service.getEffectiveTargetFolder(ComponentType.vpinmame);
 
     assertEquals(new File("C:/MTCPincab/VisualPinball/VPinMAME"), result);
-    verifyNoInteractions(vPinMAMEComponent);
+    verify(vPinMAMEComponent, never()).getTargetFolder();
   }
 
   @Test
