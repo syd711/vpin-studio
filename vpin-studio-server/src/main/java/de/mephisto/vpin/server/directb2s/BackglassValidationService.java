@@ -101,7 +101,17 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
       }
     }
 
-    if (isValidationEnabled(directb2s, CODE_NO_FULLDMD)) {
+    if (isValidationEnabled(directb2s, CODE_NO_VISIBLE_DMD)) {
+      if (directb2s.isNoVisibleDmd()) {
+        result.add(ValidationStateFactory.create(CODE_NO_VISIBLE_DMD));
+        if (findFirst) {
+          return result;
+        }
+      }
+    }
+
+    // the DMD image is only shown on the score view
+    if (isValidationEnabled(directb2s, CODE_NO_FULLDMD) && !directb2s.isDmdImageUnused()) {
       if (!directb2s.isDmdImageAvailable()) {
         result.add(ValidationStateFactory.create(CODE_NO_FULLDMD));
         if (findFirst) {
@@ -110,7 +120,7 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
       }
     }
 
-    if (isValidationEnabled(directb2s, CODE_WRONG_FULLDMD_RATIO)) {
+    if (isValidationEnabled(directb2s, CODE_WRONG_FULLDMD_RATIO) && !directb2s.isDmdImageUnused()) {
       if (directb2s.isDmdImageAvailable() && !directb2s.isFullDmd()) {
         result.add(ValidationStateFactory.create(CODE_WRONG_FULLDMD_RATIO));
         if (findFirst) {

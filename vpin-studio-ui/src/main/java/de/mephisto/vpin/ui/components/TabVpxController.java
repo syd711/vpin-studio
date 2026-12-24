@@ -324,6 +324,12 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
       return;
     }
     pluginsController.setOpenIniAction(this::onOpen);
+    pluginsController.setChangeListener(() -> {
+      // the check shows the folders of disabled plugins and the renderers of the enabled ones
+      if (settingsCheckController != null) {
+        settingsCheckController.refresh();
+      }
+    });
     pluginsTab = componentUpdateController.addView(Messages.get("components.vpx.plugins.view"),
         pluginsController.getRoot(), pluginsController.getTools());
     // until the emulators are loaded

@@ -44,7 +44,7 @@ public class BackupMatcherTest {
     backup.setGameDisplayName("Medieval Madness");
 
     assertThat(BackupMatcher.isBackupOf(backup, moved)).isTrue();
-    // the copy keeps the original, its own name differs
+    // another display name, e.g. a copy made by an older version
     assertThat(BackupMatcher.isBackupOf(backup, game("Medieval Madness (copy)", "Medieval Madness\\mm.vpx", 2))).isFalse();
     // another file, or the same emulator (another version of the table in another folder)
     assertThat(BackupMatcher.isBackupOf(backup, game("Medieval Madness", "Medieval Madness\\mm_v2.vpx", 2))).isFalse();

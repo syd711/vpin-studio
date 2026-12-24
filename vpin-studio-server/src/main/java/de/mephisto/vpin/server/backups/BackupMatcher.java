@@ -50,8 +50,8 @@ public class BackupMatcher {
   /**
    * A table moved to (or restored into) another emulator keeps its file name and display name, but usually gets its own
    * folder there (always for VPX 10.8.1/10.9), so the path of the manifest may no longer match. Its backups still belong
-   * to it when the file name and the display name are the same and the emulators differ. A copy is not matched, its
-   * display name gets " (copy)".
+   * to it when the file name and the display name are the same and the emulators differ. A copy
+   * matches too, {@link #isBackupOf(TableDetails, Game, Predicate)} excludes it as long as the original is installed.
    */
   static boolean isBackupOfMovedTable(@NonNull TableDetails manifest, @NonNull Game game) {
     if (manifest.getEmulatorId() <= 0 || game.getEmulatorId() <= 0 || manifest.getEmulatorId() == game.getEmulatorId()) {

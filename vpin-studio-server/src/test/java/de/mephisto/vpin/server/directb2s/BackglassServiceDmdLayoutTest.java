@@ -2,6 +2,8 @@ package de.mephisto.vpin.server.directb2s;
 
 import de.mephisto.vpin.restclient.directb2s.B2SDmdDisplay;
 import de.mephisto.vpin.restclient.directb2s.B2SDmdLayout;
+import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
+import de.mephisto.vpin.restclient.directb2s.DirectB2SDataScore;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SDetail;
 import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -92,19 +94,79 @@ class BackglassServiceDmdLayoutTest {
   @Test
   void theTableIniDecidesIfTheScoreViewIsChecked() {
     DirectB2SDetail detail = new DirectB2SDetail();
+    DirectB2SData data = new DirectB2SData();
+    data.setDmdDisplayList(List.of(new B2SDmdDisplay(0, false, 1, 2, 128, 32)));
     when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
     when(vpxSettingsService.isPluginEnabled(emulator, "B2S")).thenReturn(true);
     when(vpxSettingsService.getCachedIniValues(emulator))
         .thenReturn(Map.of("scoreview", Map.of("scoreviewoutput", "1", "priority.nixie", "20", "priority.b2s", "10")));
 
-    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, emulator, table);
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, data, emulator, table);
     assertThat(detail.isB2sScoreViewHidden()).isTrue();
+    assertThat(detail.isDmdImageUnused()).isFalse();
 
     detail = new DirectB2SDetail();
     when(vpxSettingsService.getTableIniValue(table, "ScoreView", "ScoreViewOutput")).thenReturn("0");
-    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, emulator, table);
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, data, emulator, table);
     assertThat(detail.isB2sScoreViewHidden()).isFalse();
     assertThat(detail.isB2sScoreView()).isFalse();
+    assertThat(detail.isDmdImageUnused()).isTrue();
+
+    // hidden by the table: the position of the DMD does not matter
+    detail = new DirectB2SDetail();
+    data.setDmdDisplayList(List.of());
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, data, emulator, table);
+    assertThat(detail.isDmdImageUnused()).isTrue();
+  }
+
+  @Test
+  void aTableWithHiddenScoreViewNeedsADmdOnTheBackglass() {
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    when(vpxSettingsService.isPluginEnabled(any(), any())).thenReturn(true);
+    when(vpxSettingsService.getTableIniValue(table, "ScoreView", "ScoreViewOutput")).thenReturn("0");
+    DirectB2SData data = new DirectB2SData();
+    data.setBackgroundAvailable(true);
+
+    assertThat(isNoVisibleDmd(data)).isTrue();
+    data.setDmdDisplayList(List.of(new B2SDmdDisplay(0, true, 1, 2, 128, 32)));
+    assertThat(isNoVisibleDmd(data)).isTrue();
+
+    // the windows of VPinMAME / freezy show the DMD
+    when(vpxSettingsService.isPluginEnabled(emulator, "PinMAME")).thenReturn(false);
+    assertThat(isNoVisibleDmd(data)).isFalse();
+    when(vpxSettingsService.isPluginEnabled(emulator, "PinMAME")).thenReturn(true);
+
+    // EM and alphanumeric games
+    data.setScores(List.of(new DirectB2SDataScore()));
+    assertThat(isNoVisibleDmd(data)).isFalse();
+    data.setScores(List.of());
+
+    data.setDmdDisplayList(List.of(new B2SDmdDisplay(0, false, 1, 2, 128, 32)));
+    assertThat(isNoVisibleDmd(data)).isFalse();
+  }
+
+  private boolean isNoVisibleDmd(DirectB2SData data) {
+    DirectB2SDetail detail = new DirectB2SDetail();
+    detail.setFilename(NAME);
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, data, emulator, table);
+    return detail.isNoVisibleDmd();
+  }
+
+  @Test
+  void aGloballyDisabledScoreViewNeedsTheDmdOnTheBackglass() {
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2S")).thenReturn(true);
+    when(vpxSettingsService.getCachedIniValues(emulator)).thenReturn(Map.of("scoreview", Map.of("scoreviewoutput", "0")));
+    DirectB2SData data = new DirectB2SData();
+
+    data.setDmdDisplayList(List.of(new B2SDmdDisplay(0, true, 1, 2, 128, 32)));
+    DirectB2SDetail detail = new DirectB2SDetail();
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, data, emulator, table);
+    assertThat(detail.isDmdImageUnused()).isFalse();
+
+    data.setDmdDisplayList(List.of(new B2SDmdDisplay(0, false, 1, 2, 128, 32)));
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, data, emulator, table);
+    assertThat(detail.isDmdImageUnused()).isTrue();
   }
 
   @Test

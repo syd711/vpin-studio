@@ -513,6 +513,8 @@ public class TablesSidebarTableDetailsController implements Initializable {
       this.resFileLabel.setText(StringUtils.defaultIfEmpty(game.getResPath(), "-"));
       this.resFileDeleteBtn.setDisable(game.getResPath() == null);
       this.resFileEditBtn.setDisable(game.getResPath() == null);
+      //VPX 10.9 does not read .res files
+      this.resFileEditBtn.setVisible(gameEmulator == null || !gameEmulator.isVpx109Emulator());
       this.iniFileLabel.setText(StringUtils.defaultIfEmpty(game.getIniPath(), "-"));
       this.iniFileDeleteBtn.setDisable(game.getIniPath() == null);
       this.iniFileEditBtn.setDisable(game.getIniPath() == null);
@@ -700,6 +702,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    resFileEditBtn.managedProperty().bind(resFileEditBtn.visibleProperty());
     tableFilesBox.managedProperty().bindBidirectional(tableFilesBox.visibleProperty());
 
     autoFillBtn.managedProperty().bindBidirectional(autoFillBtn.visibleProperty());

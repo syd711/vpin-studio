@@ -21,7 +21,7 @@ import java.util.TreeMap;
 
 /**
  * The plugins of a VPX 10.9 emulator as configured in the {@code [Plugin.<id>]} sections of its VPinballX.ini, with the
- * names and descriptions of the installed plugins ({@code plugins/<folder>/plugin.cfg}). Read-only.
+ * names and descriptions of the installed plugins ({@code plugins/<folder>/plugin.cfg}).
  */
 @Service
 public class VpxPluginsService {
@@ -63,6 +63,22 @@ public class VpxPluginsService {
         .thenComparing(p -> !p.isEnabled())
         .thenComparing(Plugin::getName, String.CASE_INSENSITIVE_ORDER));
     return result;
+  }
+
+  /**
+   * Writes the {@code Enable} value of an installed plugin into the VPinballX.ini.
+   *
+   * @throws IllegalArgumentException if the ini has no section for the plugin or the plugin is not installed
+   * @throws IllegalStateException    if VPX is running or has not created its ini yet
+   */
+  public synchronized void setPluginEnabled(@NonNull GameEmulator emulator, @NonNull String pluginId, boolean enabled) throws IOException {
+    Plugin plugin = getPlugins(emulator).getPlugins().stream()
+        .filter(p -> p.isInstalled() && p.getId().equalsIgnoreCase(pluginId))
+        .findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("No installed plugin \"" + pluginId + "\" found for \"" + emulator.getName() + "\"."));
+    if (plugin.isEnabled() != enabled) {
+      vpxSettingsService.setIniValue(emulator, "Plugin." + plugin.getId(), "Enable", enabled ? "1" : "0");
+    }
   }
 
   @NonNull

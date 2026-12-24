@@ -44,11 +44,14 @@ Standalone mode has its own emulator management now and supports several VPX ins
   `.directb2s` file. All other emulators keep the existing dialog.
 - **Hide ScoreView**: The settings of the backglass manager have an option to hide the ScoreView for the table of a VPX 10.9
   backglass, e.g. if the DMD is placed on the backglass. It is saved in the ini file of the table, the backglass DMD
-  validation skips these tables.
+  validation and the validations for a missing full DMD image and its aspect ratio skip these tables. If the ScoreView is
+  disabled for all tables, the full DMD image validations only skip backglasses with a DMD placed on the backglass image.
+- **Visible DMD Validation**: New backglass validation for VPX 10.9 that reports tables with a hidden ScoreView and no DMD
+  on the backglass image, like the warning of the "DMD Position" dialog.
 - **Backglass Manager Toolbar**: The buttons to edit the matching table, show it in the table overview, launch it and stop
   the emulator moved from the "Matching Table" tab into the toolbar. They are disabled if a backglass has no matching table.
-- **.res Editor**: The `.res` editor and "Change Resolution of all .res Files…" show a warning if the B2S plugin of VPX 10.9
-  is enabled, because it does not read `.res` files.
+- **.res Editor**: The `.res` editor, "Change Resolution of all .res Files…" and the `.res` edit button of the table
+  sidebar are hidden for VPX 10.9 tables and backglasses, because VPX 10.9 does not read `.res` files.
 - **DMD Windows**: New card in the settings of the backglass manager for VPX 10.9 backglasses. It enables or disables the
   ScoreView for all tables or the selected one, and the VPinMAME window and the virtual DMD of freezy if the table still
   uses them. Its "More Settings" menu opens the DMD position dialog, the VPinMAME setup and the matching ini files.
@@ -71,6 +74,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 - **Plugins View**: For VPX 10.9 emulators, the "Visual Pinball" tab of the "Updates" view has a new "Plugins" tab. It lists
   all plugins of the `VPinballX.ini` with their settings and shows if they are enabled, disabled or not installed.
+  Installed plugins can be enabled and disabled there, as long as VPX is not running.
 - **Tabs**: The log and "Settings & folders" are shown as tabs too, instead of the previous switch.
 - **PUP Pack Folders**: The "PUP Pack" section of the tables sidebar lists the folders a PUP pack is installed in (next to
   the table, PinUP Player / Popper) and marks the one that is shown and the one that is used when the table runs.
@@ -79,6 +83,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
 ### Move / Copy Tables
 
 - **Copy by Default**: The move/copy dialog preselects "Copy" instead of "Move".
+- **Display Name of Copies**: Copied tables keep the display name of the original, the suffix "(copy)" is no longer added.
 - **Required Plugins**: The move/copy dialog and the backup restore dialog no longer list what has to be done by hand on the
   target. Disabled VPX plugins the tables need can be enabled there with one option.
 - **Automatic DMD Placement**: The DMD is placed on the copied backglass if the target is a VPX 10.9 emulator with the B2S
@@ -137,6 +142,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
 - **Linux/macOS**: Tables launched from the Studio were treated as exited after 90 seconds, so highscores were not scanned
   when the game was actually closed.
+- **Text Editor**: The embedded text editor only remembered its position. The size is restored now too, and the window can
+  be maximized.
 - **PUP Packs**: PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
 - **ALT Sound**: The generation with rom2altsound always failed when the factory settings were skipped.
 - **Live Tracking**: The VPX plugins of an older VPX 10.9 build could be installed although newer matching ones were

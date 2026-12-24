@@ -432,9 +432,10 @@ public class BackglassService implements InitializingBean {
   /**
    * Sets which plugin of VPX 10.9 draws the score view of the emulator: a DMD image of a backglass is only shown if B2S
    * does, and it shows a DMD only if one is placed on it. The ini of the table can enable or disable the score view, its
-   * priorities are not checked.
+   * priorities are not checked. The DMD image is not needed if the table hides the score view, or if the score view is
+   * disabled for all tables and the DMD is placed on the backglass image instead.
    */
-  private void setScoreViewState(@NonNull DirectB2SDetail detail, @Nullable GameEmulator emulator, @Nullable Game game) {
+  private void setScoreViewState(@NonNull DirectB2SDetail detail, @NonNull DirectB2SData data, @Nullable GameEmulator emulator, @Nullable Game game) {
     if (!isB2SPluginEmulator(emulator) || !vpxSettingsService.isPluginEnabled(emulator, "B2S")) {
       return;
     }
@@ -444,6 +445,14 @@ public class BackglassService implements InitializingBean {
     if (tableOutput != null ? !SCORE_VIEW_DISABLED.equals(tableOutput) : scoreView.isEnabled()) {
       detail.setB2sScoreView(scoreView.hasB2SBeforeNixie());
       detail.setB2sScoreViewHidden(!scoreView.hasB2SBeforeNixie());
+    }
+    else {
+      boolean hiddenForTable = tableOutput != null;
+      boolean dmdOnBackglass = data.getDmdDisplayList().stream().anyMatch(display -> !display.isScoreView());
+      detail.setDmdImageUnused(hiddenForTable || dmdOnBackglass);
+      // same condition as the warning of the DMD position dialog, score displays are for games without DMD
+      detail.setNoVisibleDmd(hiddenForTable && !dmdOnBackglass && data.isBackgroundAvailable() && data.getNbScores() == 0
+          && !BackglassFileType.isB2SPro(detail.getFilename()) && isPluginDmd(game));
     }
   }
 
@@ -683,7 +692,7 @@ public class BackglassService implements InitializingBean {
       detail.setGrillHeight(data.getGrillHeight());
       detail.setNbScores(data.getNbScores());
       detail.setDmdDisplays(data.getDmdDisplays());
-      setScoreViewState(detail, emulatorService.getGameEmulator(emuId), game);
+      setScoreViewState(detail, data, emulatorService.getGameEmulator(emuId), game);
 
       DirectB2sScreenRes screenres = getScreenRes(b2sFile, true);
       if (screenres != null) {

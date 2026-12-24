@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -23,6 +24,7 @@ public class VpxPluginsServiceTest {
 
   private VpxPluginsService service;
   private GameEmulator emulator;
+  private boolean vpxRunning;
 
   @BeforeEach
   void setUp() {
@@ -30,6 +32,11 @@ public class VpxPluginsServiceTest {
       @Override
       File appData() {
         return tempDir.resolve("appdata").toFile();
+      }
+
+      @Override
+      public boolean isVpxRunning() {
+        return vpxRunning;
       }
     };
     service = new VpxPluginsService();
@@ -67,6 +74,29 @@ public class VpxPluginsServiceTest {
     assertThat(pup.getDescription()).isEqualTo("Videos");
     assertThat(pup.getSettings()).extracting(VpxPlugins.Setting::getKey).containsExactly("Enable", "MainVol", "PUPFolder");
     assertThat(pup.getSettings()).extracting(VpxPlugins.Setting::getValue).containsExactly("", "", "C:\\PinUPSystem");
+  }
+
+  @Test
+  void enablesAndDisablesPlugins() throws Exception {
+    String ini = "appdata/VPinballX/10.9/VPinballX.ini";
+    write("vpx/plugins/pup/plugin.cfg", "[configuration]\nid = \"PUP\"\nname = \"PUP\"\n");
+    write("vpx/plugins/dof/plugin.cfg", "[configuration]\nid = \"DOF\"\nname = \"DOF\"\n");
+    write(ini, "[Plugin.PUP]\r\nEnable = \r\nMainVol = 5\r\n[Plugin.DOF]\r\nDOFPath = x\r\n[Plugin.Old]\r\nEnable = 0\r\n");
+
+    // already the default of VPX, nothing is written
+    service.setPluginEnabled(emulator, "PUP", true);
+    assertThat(Files.readString(tempDir.resolve(ini))).startsWith("[Plugin.PUP]\r\nEnable = \r\n");
+
+    service.setPluginEnabled(emulator, "pup", false);
+    service.setPluginEnabled(emulator, "DOF", true);
+    assertThat(Files.readString(tempDir.resolve(ini)))
+        .isEqualTo("[Plugin.PUP]\r\nEnable = 0\r\nMainVol = 5\r\n[Plugin.DOF]\r\nDOFPath = x\r\nEnable = 1\r\n[Plugin.Old]\r\nEnable = 0\r\n");
+    assertThat(service.getPlugins(emulator).getPlugins()).filteredOn(VpxPlugins.Plugin::isEnabled)
+        .extracting(VpxPlugins.Plugin::getId).containsExactly("DOF");
+
+    assertThatThrownBy(() -> service.setPluginEnabled(emulator, "Old", true)).isInstanceOf(IllegalArgumentException.class);
+    vpxRunning = true;
+    assertThatThrownBy(() -> service.setPluginEnabled(emulator, "PUP", true)).isInstanceOf(IllegalStateException.class);
   }
 
   @Test

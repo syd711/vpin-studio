@@ -42,6 +42,12 @@ public class DirectB2SDetail {
   /** the score view is enabled, but the Nixie plugin draws it instead of the B2S plugin because of the priorities */
   private boolean b2sScoreViewHidden;
 
+  /** VPX 10.9 shows no score view on purpose: it is hidden for the table, or the DMD is placed on the backglass image */
+  private boolean dmdImageUnused;
+
+  /** the plugins of VPX 10.9 draw the DMD, but the table hides the score view and has no DMD on the backglass image */
+  private boolean noVisibleDmd;
+
   private List<ValidationState> validations;
 
   //--------------------------------------------------
@@ -68,6 +74,22 @@ public class DirectB2SDetail {
 
   public void setB2sScoreViewHidden(boolean b2sScoreViewHidden) {
     this.b2sScoreViewHidden = b2sScoreViewHidden;
+  }
+
+  public boolean isNoVisibleDmd() {
+    return noVisibleDmd;
+  }
+
+  public void setNoVisibleDmd(boolean noVisibleDmd) {
+    this.noVisibleDmd = noVisibleDmd;
+  }
+
+  public boolean isDmdImageUnused() {
+    return dmdImageUnused;
+  }
+
+  public void setDmdImageUnused(boolean dmdImageUnused) {
+    this.dmdImageUnused = dmdImageUnused;
   }
 
   public boolean isB2sProUnsupported() {

@@ -1,6 +1,7 @@
 package de.mephisto.vpin.ui.components;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
@@ -8,12 +9,14 @@ import de.mephisto.vpin.restclient.vpx.VpxPlugins.Plugin;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins.Setting;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
+import de.mephisto.vpin.ui.Studio;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -29,6 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.net.URL;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +41,8 @@ import java.util.ResourceBundle;
 import static de.mephisto.vpin.ui.Studio.client;
 
 /**
- * Read-only list of the plugins in the VPinballX.ini of a VPX 10.9 emulator with their settings. Shown in the right
- * panel of the VPX tab, see {@link TabVpxController}.
+ * The plugins in the VPinballX.ini of a VPX 10.9 emulator with their settings, installed ones can be enabled and
+ * disabled. Shown in the right panel of the VPX tab, see {@link TabVpxController}.
  */
 public class VpxPluginsController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(VpxPluginsController.class);
@@ -63,6 +67,9 @@ public class VpxPluginsController implements Initializable {
   @Nullable
   private Runnable openIniAction;
 
+  @Nullable
+  private Runnable changeListener;
+
   /** the rows the user opened or closed, by plugin id, kept over a refresh */
   private final Map<String, Boolean> expanded = new HashMap<>();
 
@@ -79,6 +86,13 @@ public class VpxPluginsController implements Initializable {
 
   public void setOpenIniAction(@Nullable Runnable openIniAction) {
     this.openIniAction = openIniAction;
+  }
+
+  /**
+   * @param changeListener called after a plugin has been enabled or disabled
+   */
+  public void setChangeListener(@Nullable Runnable changeListener) {
+    this.changeListener = changeListener;
   }
 
   /**
@@ -105,6 +119,7 @@ public class VpxPluginsController implements Initializable {
     int id = ++loadId;
     GameEmulatorRepresentation target = emulator;
     refreshBtn.setDisable(true);
+    content.setDisable(false);
     if (target == null) {
       content.getChildren().clear();
       return;
@@ -122,6 +137,44 @@ public class VpxPluginsController implements Initializable {
             refreshBtn.setDisable(false);
             content.getChildren().setAll(VpxSettingsCheckController.findingRow(Severity.WARN, Messages.get(KEY + "failed", e.getMessage())));
           }
+        });
+  }
+
+  /**
+   * Writes the new state into the VPinballX.ini, the check box is reset if that fails.
+   */
+  private void setPluginEnabled(Plugin plugin, CheckBox checkBox) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null) {
+      return;
+    }
+    boolean enabled = checkBox.isSelected();
+    List<String> order = content.getChildren().stream().map(Node::getId).toList();
+    int id = ++loadId;
+    refreshBtn.setDisable(true);
+    content.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getVpxService().setPluginEnabled(target.getId(), plugin.getId(), enabled))
+        .thenAcceptLater(plugins -> {
+          // another emulator may have been selected in the meantime
+          if (id == loadId) {
+            refreshBtn.setDisable(false);
+            content.setDisable(false);
+            // the server lists enabled plugins first, but the changed row must not jump away
+            plugins.getPlugins().sort(Comparator.comparingInt(p -> order.indexOf(p.getId())));
+            show(plugins);
+            if (changeListener != null) {
+              changeListener.run();
+            }
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to change the VPX plugin {}: {}", plugin.getId(), e.getMessage(), e);
+          if (id == loadId) {
+            refreshBtn.setDisable(false);
+            content.setDisable(false);
+            checkBox.setSelected(!enabled);
+          }
+          WidgetFactory.showAlert(Studio.stage, Messages.get(KEY + "update_failed", plugin.getName()), e.getMessage());
         });
   }
 
@@ -157,7 +210,6 @@ public class VpxPluginsController implements Initializable {
     if (changed > 0) {
       header.getChildren().add(VpxSettingsCheckController.small(Messages.get(KEY + "changed", changed)));
     }
-    header.getChildren().add(statePill(plugin));
     header.setAlignment(Pos.CENTER_LEFT);
     Button toggle = new Button();
     toggle.getStyleClass().add("sm-section-header");
@@ -192,21 +244,32 @@ public class VpxPluginsController implements Initializable {
       expanded.put(plugin.getId(), details.isVisible());
     });
 
-    VBox box = new VBox(8, toggle, details);
+    // next to the toggle button, not inside of it: a click must not open the row
+    HBox.setHgrow(toggle, Priority.ALWAYS);
+    HBox titleRow = new HBox(12, toggle, plugin.isInstalled() ? enabledCheckBox(plugin) : notInstalledPill());
+    titleRow.setAlignment(Pos.CENTER_LEFT);
+
+    VBox box = new VBox(8, titleRow, details);
+    box.setId(plugin.getId());
     box.getStyleClass().add("sm-inset");
     box.setPadding(new Insets(10, 12, 10, 12));
     return box;
   }
 
-  private static Label statePill(Plugin plugin) {
-    if (!plugin.isInstalled()) {
-      Label pill = VpxSettingsCheckController.pill(Messages.get(KEY + "not_installed"), "sm-pill-unknown");
-      pill.setTooltip(new Tooltip(Messages.get(KEY + "not_installed_tooltip")));
-      return pill;
-    }
-    return plugin.isEnabled()
-        ? VpxSettingsCheckController.pill(Messages.get(KEY + "enabled"), "sm-pill-ok")
-        : VpxSettingsCheckController.pill(Messages.get(KEY + "disabled"), "sm-pill-unknown");
+  private CheckBox enabledCheckBox(Plugin plugin) {
+    CheckBox checkBox = new CheckBox(Messages.get(KEY + "enabled"));
+    checkBox.getStyleClass().add("sm-text");
+    checkBox.setMinWidth(Region.USE_PREF_SIZE);
+    checkBox.setSelected(plugin.isEnabled());
+    checkBox.setTooltip(new Tooltip(Messages.get(KEY + "enable_tooltip")));
+    checkBox.setOnAction(e -> setPluginEnabled(plugin, checkBox));
+    return checkBox;
+  }
+
+  private static Label notInstalledPill() {
+    Label pill = VpxSettingsCheckController.pill(Messages.get(KEY + "not_installed"), "sm-pill-unknown");
+    pill.setTooltip(new Tooltip(Messages.get(KEY + "not_installed_tooltip")));
+    return pill;
   }
 
   @Override

@@ -83,6 +83,21 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Enables or disables an installed plugin in the VPinballX.ini of the emulator.
+   *
+   * @return the new plugin list
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public VpxPlugins setPluginEnabled(int emulatorId, String pluginId, boolean enabled) {
+    try {
+      return getRestClient().post(API + "vpx/plugins/" + emulatorId + "/" + pluginId + "/" + enabled, new HashMap<>(), VpxPlugins.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
    * Writes the recommended renderer priorities of the display windows whose priorities tie into the VPinballX.ini
    * (VPX 10.9, the ini is backed up before the first change of the Studio).
    *

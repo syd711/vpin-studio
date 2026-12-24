@@ -89,6 +89,7 @@
                            <children>
                               <Button fx:id="validationUploadDmdBtn" mnemonicParsing="false" onAction="#onDMDUpload" styleClass="sm-alert-button" text="%backglass.sidebar.upload_dmd" />
                               <Button fx:id="validationPlaceDmdBtn" mnemonicParsing="false" onAction="#onPlaceScoreViewDmd" styleClass="sm-alert-button" text="%backglass.sidebar.place_dmd" />
+                              <Button fx:id="validationDmdPositionBtn" mnemonicParsing="false" onAction="#onDmdPosition" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dmd_position" />
                               <Button fx:id="validationServerBtn" mnemonicParsing="false" onAction="#onB2SServer" styleClass="sm-alert-button" text="%backglass.sidebar.change_b2s_server" />
                               <Button mnemonicParsing="false" onAction="#onValidationSettings" styleClass="sm-alert-button">
                                  <graphic>

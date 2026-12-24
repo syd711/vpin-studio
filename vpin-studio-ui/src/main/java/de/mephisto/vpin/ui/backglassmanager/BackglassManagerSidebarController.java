@@ -141,6 +141,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private Button validationServerBtn;
   @FXML
   private Button validationPlaceDmdBtn;
+  @FXML
+  private Button validationDmdPositionBtn;
 
   @FXML
   private Label nameLabel;
@@ -817,6 +819,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     validationUploadDmdBtn.managedProperty().bindBidirectional(validationUploadDmdBtn.visibleProperty());
     validationServerBtn.managedProperty().bindBidirectional(validationServerBtn.visibleProperty());
     validationPlaceDmdBtn.managedProperty().bindBidirectional(validationPlaceDmdBtn.visibleProperty());
+    validationDmdPositionBtn.managedProperty().bindBidirectional(validationDmdPositionBtn.visibleProperty());
     placeDmdBtn.managedProperty().bindBidirectional(placeDmdBtn.visibleProperty());
     placeDmdBtn.setVisible(false);
     editIniBtn.managedProperty().bindBidirectional(editIniBtn.visibleProperty());
@@ -1746,6 +1749,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
           || validationCode == BackglassValidationCode.CODE_WRONG_FULLDMD_RATIO);
       validationServerBtn.setVisible(validationCode == BackglassValidationCode.CODE_B2SPRO_UNSUPPORTED);
       validationPlaceDmdBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_SCOREVIEW_DMD);
+      validationDmdPositionBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_VISIBLE_DMD);
       validationError.setVisible(true);
     }
     else {

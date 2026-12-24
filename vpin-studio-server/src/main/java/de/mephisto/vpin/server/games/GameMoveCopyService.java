@@ -401,7 +401,7 @@ public class GameMoveCopyService {
     String targetFileName = targetSubFolder != null ? FileUtils.joinGameFileName(targetSubFolder.getName(), target.getName()) : target.getName();
     TableDetails targetTableDetails = resolveTargetTableDetails(original, returningGameId, importedGame, targetEmulator);
     targetTableDetails.setGameFileName(targetFileName);
-    targetTableDetails.setGameDisplayName(move ? original.getGameDisplayName() : original.getGameDisplayName() + " (copy)");
+    targetTableDetails.setGameDisplayName(original.getGameDisplayName());
     gameMediaService.saveTableDetails(targetTableDetails, returningGameId, false);
     frontendService.updateTableFileUpdated(returningGameId);
 

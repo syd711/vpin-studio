@@ -433,6 +433,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
             return;
           }
           TableOverviewController.saveEmulatorSelection(EMULATOR_SELECTION, newValue);
+          refreshResButton(getSelectedModel());
           doReload();
         }
       });
@@ -520,7 +521,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     dmdPositionItem.setDisable(!hasGame || b2sEmulator == null || !b2sEmulator.isVpxEmulator());
 
     Menu resMenu = null;
-    if (Features.RES_EDITOR) {
+    if (isResEditorAvailable(b2sEmulator)) {
       MenuItem resEdit = ContextMenus.item(Messages.get("backglass.context_menu.res_editor"), "mdi2i-image-edit-outline", () -> onResEdit(null));
       resEdit.setDisable(b2sEmulator != null && b2sEmulator.isFxEmulator());
       GameEmulatorRepresentation emulator = emulatorCombo.getValue();
@@ -743,6 +744,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
       NavigationController.setBreadCrumb(List.of(Messages.get("tables.tables.backglasses")));
     }
 
+    refreshResButton(model);
     this.dmdPositionBtn.setDisable(true);
     this.uploadBtn.setDisable(true);
     this.renameBtn.setDisable(true);
@@ -779,6 +781,23 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
         setMatchingTableActionsDisabled(false);
       });
     }
+  }
+
+  /**
+   * Uses the emulator of the selected backglass, or the emulator filter if nothing is selected.
+   */
+  private void refreshResButton(@Nullable DirectB2SModel model) {
+    GameEmulatorRepresentation emulator = model != null
+        ? client.getEmulatorService().getGameEmulator(model.getEmulatorId())
+        : emulatorCombo.getValue();
+    resBtn.setVisible(isResEditorAvailable(emulator));
+  }
+
+  /**
+   * VPX 10.9 does not read .res files, the backglass window is part of the VPX settings.
+   */
+  private static boolean isResEditorAvailable(@Nullable GameEmulatorRepresentation emulator) {
+    return Features.RES_EDITOR && (emulator == null || !emulator.isVpx109Emulator());
   }
 
   private void setMatchingTableActionsDisabled(boolean disabled) {

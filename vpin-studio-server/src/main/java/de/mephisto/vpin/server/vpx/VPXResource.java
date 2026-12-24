@@ -126,6 +126,21 @@ public class VPXResource {
   }
 
   /**
+   * Enables or disables a plugin in the VPinballX.ini and returns the new plugin list.
+   */
+  @PostMapping("/plugins/{emulatorId}/{pluginId}/{enabled}")
+  public VpxPlugins setPluginEnabled(@PathVariable("emulatorId") int emulatorId, @PathVariable("pluginId") String pluginId,
+                                     @PathVariable("enabled") boolean enabled) {
+    try {
+      vpxPluginsService.setPluginEnabled(getVpxEmulator(emulatorId), pluginId, enabled);
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
+    return plugins(emulatorId);
+  }
+
+  /**
    * Writes the recommended renderer priorities of the display windows whose priorities tie into the VPinballX.ini
    * (VPX 10.9) and returns the new check.
    */

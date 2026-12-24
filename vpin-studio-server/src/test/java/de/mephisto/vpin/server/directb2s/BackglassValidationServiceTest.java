@@ -187,6 +187,34 @@ public class BackglassValidationServiceTest {
     assertThat(result).noneMatch(v -> v.getCode() == CODE_WRONG_FULLDMD_RATIO);
   }
 
+  @Test
+  void validate_skipsTheDmdImage_whenTheImageIsUnused() {
+    when(emulatorService.getGameEmulator(1)).thenReturn(vpxEmulator);
+    DirectB2SDetail d = detail(1, "game");
+    d.setDmdImageUnused(true);
+
+    assertThat(backglassValidationService.validate(d, null, null, new DirectB2ServerSettings(), false))
+        .noneMatch(v -> v.getCode() == CODE_NO_FULLDMD);
+
+    d.setDmdImageAvailable(true);
+    d.setFullDmd(false);
+    assertThat(backglassValidationService.validate(d, null, null, new DirectB2ServerSettings(), false))
+        .noneMatch(v -> v.getCode() == CODE_WRONG_FULLDMD_RATIO);
+  }
+
+  @Test
+  void validate_reportsNoVisibleDmd() {
+    when(emulatorService.getGameEmulator(1)).thenReturn(vpxEmulator);
+    DirectB2SDetail d = detail(1, "game");
+    d.setDmdImageUnused(true);
+    assertThat(backglassValidationService.validate(d, null, null, new DirectB2ServerSettings(), false))
+        .noneMatch(v -> v.getCode() == CODE_NO_VISIBLE_DMD);
+
+    d.setNoVisibleDmd(true);
+    assertThat(backglassValidationService.validate(d, null, null, new DirectB2ServerSettings(), false))
+        .anyMatch(v -> v.getCode() == CODE_NO_VISIBLE_DMD);
+  }
+
   // ---- findFirst ----
 
   @Test
