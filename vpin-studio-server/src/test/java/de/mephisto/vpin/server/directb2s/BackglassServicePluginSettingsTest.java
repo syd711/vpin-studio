@@ -96,6 +96,17 @@ class BackglassServicePluginSettingsTest {
   }
 
   @Test
+  void theTableIniIsNotWritableWhileVpxIsRunning() throws Exception {
+    service.checkTableSettingsWritable(game);
+    when(vpxSettingsService.isVpxRunning()).thenReturn(true);
+    assertThatThrownBy(() -> service.checkTableSettingsWritable(game)).isInstanceOf(VPinStudioException.class);
+
+    // the B2S server reads its own file
+    pluginEnabled(false);
+    service.checkTableSettingsWritable(game);
+  }
+
+  @Test
   void thePluginIgnoresTheHiddenStatesOfTheServer() {
     when(game.getRom()).thenReturn("rom1");
     assertThat(service.getTableSettings(game).isHideB2SBackglass()).isFalse();

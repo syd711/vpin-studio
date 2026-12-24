@@ -32,6 +32,7 @@ public class B2SDmdLayout {
   private boolean scoreViewHidden;
   /** the B2S plugin draws the ScoreView, not the Nixie plugin */
   private boolean b2sBeforeNixie;
+  private boolean tablePriorities;
 
   private List<B2SDmdDisplay> displays = new ArrayList<>();
 
@@ -129,6 +130,15 @@ public class B2SDmdLayout {
 
   public void setScoreViewHidden(boolean scoreViewHidden) {
     this.scoreViewHidden = scoreViewHidden;
+  }
+
+  /** @return true if the ini of the table sets the priorities of the ScoreView, not only the VPinballX.ini */
+  public boolean isTablePriorities() {
+    return tablePriorities;
+  }
+
+  public void setTablePriorities(boolean tablePriorities) {
+    this.tablePriorities = tablePriorities;
   }
 
   public boolean isB2sBeforeNixie() {

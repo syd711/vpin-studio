@@ -90,6 +90,14 @@
                                     <Tooltip text="%backglass.directb2s_admin.rename_the_backglass_including_versions" />
                                  </tooltip>
                               </Button>
+                              <Button fx:id="deleteBtn" disable="true" mnemonicParsing="false" onAction="#onDelete" styleClass="sm-danger-button, sm-button-icon">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%backglass.directb2s_sidebar.delete_backglass_file" />
+                                 </tooltip>
+                              </Button>
                               <Separator orientation="VERTICAL" />
                               <SplitMenuButton fx:id="resBtn" mnemonicParsing="false" onAction="#onResEdit" text="%backglass.directb2s_admin.res_editor">
                                  <items>

@@ -19,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -103,6 +104,63 @@ class BackglassServiceDmdLayoutTest {
     assertThat(service.setDmdImageFromMedia(1, NAME, FrontendMediaItem.forGame(1, VPinScreen.DMD, gif))).isTrue();
     // iVBORw0KGgo = PNG signature
     assertThat(Files.readString(file.toPath())).contains("other.png").contains("iVBORw0KGgo").doesNotContain("table.png");
+  }
+
+  @Test
+  void thePlacedDmdFollowsANewDmdImage() throws Exception {
+    Files.writeString(file.toPath(), "<DirectB2SData Version=\"1.27\"><Images><DMDImage Value=\"" + png(400, 200) + "\"/></Images>"
+        + "<Displays><DMD Target=\"Backglass\" X=\"1\" Y=\"2\" W=\"128\" H=\"32\"/>"
+        + "<DMD Target=\"ScoreView\" X=\"100\" Y=\"50\" W=\"200\" H=\"50\" Style=\"3\"/></Displays></DirectB2SData>", StandardCharsets.UTF_8);
+
+    assertThat(service.setDmdImage(1, NAME, "same.png", png(400, 200))).isTrue();
+    assertThat(displays()).containsExactly("Backglass[0: 1,2 128x32]", "ScoreView[1: 100,50 200x50]");
+
+    assertThat(service.setDmdImage(1, NAME, "big.png", png(800, 400))).isTrue();
+    assertThat(displays()).containsExactly("Backglass[0: 1,2 128x32]", "ScoreView[1: 200,100 400x100]");
+    assertThat(Files.readString(file.toPath())).contains("Style=\"3\"").contains("big.png");
+
+    // another aspect ratio: the center stays, the DMD is not distorted
+    assertThat(service.setDmdImage(1, NAME, "wide.png", png(1600, 400))).isTrue();
+    assertThat(displays()).containsExactly("Backglass[0: 1,2 128x32]", "ScoreView[1: 600,100 400x100]");
+
+    assertThat(service.setDmdImage(1, NAME, null, null)).isTrue();
+    assertThat(displays()).containsExactly("Backglass[0: 1,2 128x32]");
+    assertThat(service.getDirectB2SData(1, NAME).isDmdImageAvailable()).isFalse();
+  }
+
+  private List<String> displays() {
+    return service.getDirectB2SData(1, NAME).getDmdDisplayList().stream().map(B2SDmdDisplay::toString).toList();
+  }
+
+  private static String png(int width, int height) throws Exception {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", out);
+    return Base64.getEncoder().encodeToString(out.toByteArray());
+  }
+
+  @Test
+  void theTableIniCanOverrideThePriorities() throws Exception {
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    when(vpxSettingsService.isPluginEnabled(any(), any())).thenReturn(true);
+    when(vpxSettingsService.getCachedIniValues(emulator))
+        .thenReturn(Map.of("scoreview", Map.of("scoreviewoutput", "1", "priority.nixie", "20", "priority.b2s", "30")));
+    File ini = folder.resolve("table.ini").toFile();
+    when(table.getEffectiveIniFile()).thenReturn(ini);
+
+    DirectB2SDetail detail = new DirectB2SDetail();
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, new DirectB2SData(), emulator, table);
+    assertThat(detail.isB2sScoreView()).isTrue();
+
+    Files.writeString(ini.toPath(), "[ScoreView]\nPriority.B2S = 0\nPriority.Nixie = 40\n", StandardCharsets.UTF_8);
+    detail = new DirectB2SDetail();
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, new DirectB2SData(), emulator, table);
+    assertThat(detail.isB2sScoreView()).isFalse();
+    assertThat(detail.isB2sScoreViewHidden()).isTrue();
+
+    // the plugins too
+    assertThat(service.isPluginDmd(table)).isTrue();
+    Files.writeString(ini.toPath(), "[Plugin.PinMAME]\nEnable = 0\n", StandardCharsets.UTF_8);
+    assertThat(service.isPluginDmd(table)).isFalse();
   }
 
   @Test

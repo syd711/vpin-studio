@@ -25,6 +25,7 @@ import javax.xml.transform.stream.StreamResult;
 
 import de.mephisto.vpin.restclient.directb2s.B2SDmdDisplay;
 
+import org.jspecify.annotations.Nullable;
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
@@ -37,6 +38,14 @@ import org.xml.sax.helpers.XMLFilterImpl;
 public class DirectB2SDataUpdater extends DefaultHandler {
 
   public void updateDmdImage(File directB2SFile, String filename, String dmdBase64, boolean backupOrigin) throws Exception {
+    updateDmdImage(directB2SFile, filename, dmdBase64, null, backupOrigin);
+  }
+
+  /**
+   * @param displays the DMDs of the B2S plugin that fit to the new image, see {@link #updateDmdDisplays}, null to keep them
+   */
+  public void updateDmdImage(File directB2SFile, String filename, String dmdBase64, @Nullable List<B2SDmdDisplay> displays,
+                             boolean backupOrigin) throws Exception {
 
     XMLFilterImpl filter = new XMLFilterImpl() {
       /** wether Images tag is present or not */
@@ -92,7 +101,12 @@ public class DirectB2SDataUpdater extends DefaultHandler {
     };
 
     // Now update the backglass
-    updateBackglass(directB2SFile, filter, backupOrigin);
+    if (displays != null) {
+      updateBackglass(directB2SFile, backupOrigin, createDisplaysFilter(displays), filter);
+    }
+    else {
+      updateBackglass(directB2SFile, filter, backupOrigin);
+    }
   }
 
   //------------------------------------
@@ -159,6 +173,10 @@ public class DirectB2SDataUpdater extends DefaultHandler {
    * list are removed, the ones with the index {@link B2SDmdDisplay#NEW} are added.
    */
   public void updateDmdDisplays(File directB2SFile, List<B2SDmdDisplay> displays, boolean backupOrigin) throws Exception {
+    updateBackglass(directB2SFile, createDisplaysFilter(displays), backupOrigin);
+  }
+
+  private XMLFilterImpl createDisplaysFilter(List<B2SDmdDisplay> displays) {
     Map<Integer, B2SDmdDisplay> existing = new HashMap<>();
     List<B2SDmdDisplay> added = new ArrayList<>();
     for (B2SDmdDisplay display : displays) {
@@ -170,7 +188,7 @@ public class DirectB2SDataUpdater extends DefaultHandler {
       }
     }
 
-    XMLFilterImpl filter = new XMLFilterImpl() {
+    return new XMLFilterImpl() {
       private int depth = 0;
       private int index = 0;
       private boolean inDisplays = false;
@@ -254,7 +272,6 @@ public class DirectB2SDataUpdater extends DefaultHandler {
         setAttribute(atts, "H", String.valueOf(display.getHeight()));
       }
     };
-    updateBackglass(directB2SFile, filter, backupOrigin);
   }
 
   //------------------------------------
@@ -312,6 +329,13 @@ public class DirectB2SDataUpdater extends DefaultHandler {
   }
 
   protected void updateBackglass(File directB2SFile, XMLFilter filter, boolean backupOrigin) throws Exception {
+    updateBackglass(directB2SFile, backupOrigin, filter);
+  }
+
+  /**
+   * @param filters applied in the given order, in one step
+   */
+  private void updateBackglass(File directB2SFile, boolean backupOrigin, XMLFilter... filters) throws Exception {
 
     File destination = new File(directB2SFile.getAbsolutePath() + ".tmp");
 
@@ -320,8 +344,11 @@ public class DirectB2SDataUpdater extends DefaultHandler {
       try (OutputStream out = new BufferedOutputStream(new FileOutputStream(destination))) {
         SAXParser saxParser = DirectB2SDataExtractor.newSecureParserFactory().newSAXParser();
         XMLReader xmlreader = saxParser.getXMLReader();
-        filter.setParent(xmlreader);
-        Source src = new SAXSource(filter, new InputSource(in));
+        for (XMLFilter filter : filters) {
+          filter.setParent(xmlreader);
+          xmlreader = filter;
+        }
+        Source src = new SAXSource(xmlreader, new InputSource(in));
         Result res = new StreamResult(out);
         TransformerFactory.newInstance().newTransformer().transform(src, res);
       }

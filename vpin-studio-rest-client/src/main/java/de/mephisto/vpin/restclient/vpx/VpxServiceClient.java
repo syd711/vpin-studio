@@ -104,24 +104,38 @@ public class VpxServiceClient extends VPinStudioClientService {
    * @return the new check
    */
   public VpxSettingsCheck applyRecommendedPriorities(int emulatorId) {
-    return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/priorities", new HashMap<>(), VpxSettingsCheck.class);
+    try {
+      return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/priorities", new HashMap<>(), VpxSettingsCheck.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
   }
 
   /**
-   * The ScoreView settings and renderer priorities in the VPinballX.ini of a VPX 10.9 emulator.
+   * The ScoreView settings and renderer priorities of a VPX 10.9 emulator.
+   *
+   * @param gameId the table whose ini overrides the ones of the VPinballX.ini, -1 for the settings of all tables
    */
-  public VpxSettingsCheck.DisplayCheck getScoreViewCheck(int emulatorId) {
-    return getRestClient().get(API + "vpx/settingscheck/" + emulatorId + "/scoreview", VpxSettingsCheck.DisplayCheck.class);
+  public VpxSettingsCheck.DisplayCheck getScoreViewCheck(int emulatorId, int gameId) {
+    return getRestClient().get(API + "vpx/settingscheck/" + emulatorId + "/scoreview?gameId=" + gameId, VpxSettingsCheck.DisplayCheck.class);
   }
 
   /**
    * Gives B2S the highest renderer priority on the ScoreView in the VPinballX.ini (VPX 10.9), so the DMD images of the
    * backglasses are shown there.
    *
+   * @param gameId if the ini of this table sets the priorities, they are changed there instead, -1 for all tables
    * @return false if B2S has been the first one already
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
    */
-  public boolean prioritizeB2SOnScoreView(int emulatorId) {
-    return Boolean.TRUE.equals(getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/b2sscoreview", new HashMap<>(), Boolean.class));
+  public boolean prioritizeB2SOnScoreView(int emulatorId, int gameId) {
+    try {
+      return Boolean.TRUE.equals(getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/b2sscoreview?gameId=" + gameId, new HashMap<>(), Boolean.class));
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
   }
 
   /**

@@ -416,8 +416,8 @@ public class BackglassService implements InitializingBean {
     File b2sFile = getB2sFile(emuId, filename);
     if (b2sFile != null && b2sFile.exists()) {
       try {
-        DirectB2SDataUpdater updater = new DirectB2SDataUpdater();
-        updater.updateDmdImage(b2sFile, file, dmdBase64, false);
+        List<B2SDmdDisplay> displays = fitDmdDisplays(getDirectB2SData(b2sFile, emuId, filename), dmdBase64);
+        new DirectB2SDataUpdater().updateDmdImage(b2sFile, file, dmdBase64, displays, false);
         // clean cache
         cacheRemove(emuId, b2sFile);
         return true;
@@ -430,18 +430,71 @@ public class BackglassService implements InitializingBean {
   }
 
 
+  /** the B2S plugin uses this size for backglasses without a DMD image */
+  private static final Dimension DEFAULT_DMD_IMAGE_SIZE = new Dimension(1024, 768);
+
+  /**
+   * The DMDs of the B2S plugin on the DMD image are placed in pixels of the image, so they have to follow a new image of
+   * another size. Their center is kept relative to the image and their aspect ratio does not change. They are removed
+   * together with the image.
+   *
+   * @param dmdBase64 the new DMD image, null if it is removed
+   * @return all DMDs of the backglass, null if nothing has to be changed
+   */
+  @Nullable
+  private static List<B2SDmdDisplay> fitDmdDisplays(@Nullable DirectB2SData data, @Nullable String dmdBase64) {
+    if (data == null || data.getDmdDisplayList().stream().noneMatch(B2SDmdDisplay::isScoreView)) {
+      return null;
+    }
+    if (dmdBase64 == null) {
+      return data.getDmdDisplayList().stream().filter(d -> !d.isScoreView()).toList();
+    }
+
+    BufferedImage image = null;
+    try {
+      image = ImageIO.read(new ByteArrayInputStream(Base64.getMimeDecoder().decode(sanitizeBase64(dmdBase64))));
+    }
+    catch (IOException | IllegalArgumentException e) {
+      LOG.warn("Cannot read the new DMD image of {}: {}", data.getFilename(), e.getMessage());
+    }
+    if (image == null) {
+      return null;
+    }
+    boolean sizeKnown = data.isDmdImageAvailable() && data.getDmdWidth() > 0 && data.getDmdHeight() > 0;
+    double scaleX = image.getWidth() / (double) (sizeKnown ? data.getDmdWidth() : DEFAULT_DMD_IMAGE_SIZE.width);
+    double scaleY = image.getHeight() / (double) (sizeKnown ? data.getDmdHeight() : DEFAULT_DMD_IMAGE_SIZE.height);
+    if (scaleX == 1 && scaleY == 1) {
+      return null;
+    }
+    double scale = Math.min(scaleX, scaleY);
+    List<B2SDmdDisplay> displays = new ArrayList<>();
+    for (B2SDmdDisplay display : data.getDmdDisplayList()) {
+      if (!display.isScoreView()) {
+        displays.add(display);
+        continue;
+      }
+      double width = display.getWidth() * scale;
+      double height = display.getHeight() * scale;
+      double centerX = (display.getX() + display.getWidth() / 2.0) * scaleX;
+      double centerY = (display.getY() + display.getHeight() / 2.0) * scaleY;
+      displays.add(new B2SDmdDisplay(display.getIndex(), true, (int) Math.round(centerX - width / 2), (int) Math.round(centerY - height / 2),
+          Math.max(1, (int) Math.round(width)), Math.max(1, (int) Math.round(height))));
+    }
+    LOG.info("Moved the DMDs of {} for the new DMD image: {}", data.getFilename(), displays);
+    return displays;
+  }
+
   /**
    * Sets which plugin of VPX 10.9 draws the score view of the emulator: a DMD image of a backglass is only shown if B2S
-   * does, and it shows a DMD only if one is placed on it. The ini of the table can enable or disable the score view, its
-   * priorities are not checked. The DMD image is not needed if the table hides the score view, or if the score view is
+   * does, and it shows a DMD only if one is placed on it. The ini of the table can enable or disable the score view and
+   * override the priorities. The DMD image is not needed if the table hides the score view, or if the score view is
    * disabled for all tables and the DMD is placed on the backglass image instead.
    */
   private void setScoreViewState(@NonNull DirectB2SDetail detail, @NonNull DirectB2SData data, @Nullable GameEmulator emulator, @Nullable Game game) {
     if (emulator == null || !isB2SPluginUsed(detail.getEmulatorId(), game)) {
       return;
     }
-    VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkDisplay(vpxSettingsService.getCachedIniValues(emulator),
-        emulator.getEmulatorVersion(), VpxSettingsCheck.DisplayWindow.ScoreView);
+    VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkScoreView(vpxSettingsService.getCachedIniValues(emulator), emulator, game);
     String tableOutput = game != null ? getTableScoreViewOutput(game) : null;
     if (tableOutput != null ? !SCORE_VIEW_DISABLED.equals(tableOutput) : scoreView.isEnabled()) {
       detail.setB2sScoreView(scoreView.hasB2SBeforeNixie());
@@ -523,12 +576,12 @@ public class BackglassService implements InitializingBean {
 
   /**
    * @return true if the plugins of VPX 10.9 draw the backglass and the DMD, so that the position of the DMD is saved in
-   * the backglass. Without the PinMAME plugin the VPinMAME / freezy windows are used, as in older VPX versions.
+   * the backglass. Without the PinMAME plugin the VPinMAME / freezy windows are used, as in older VPX versions. The ini
+   * of the table can override the enabled state of both plugins.
    */
   public boolean isPluginDmd(@Nullable Game game) {
     GameEmulator emulator = game != null ? emulatorService.getGameEmulator(game.getEmulatorId()) : null;
-    return isB2SPluginEmulator(emulator) && vpxSettingsService.isPluginEnabled(emulator, "B2S")
-        && vpxSettingsService.isPluginEnabled(emulator, "PinMAME");
+    return isB2SPluginEmulator(emulator) && isPluginEnabled(emulator, game, "B2S") && isPluginEnabled(emulator, game, "PinMAME");
   }
 
   /**
@@ -548,14 +601,18 @@ public class BackglassService implements InitializingBean {
    */
   public boolean isScreenResIgnored(int emulatorId, @Nullable Game game) {
     GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    if (!isB2SPluginEmulator(emulator)) {
-      return false;
-    }
-    boolean enabled = vpxSettingsService.isPluginEnabled(emulator, "B2S");
+    return isB2SPluginEmulator(emulator) && isPluginEnabled(emulator, game, "B2S");
+  }
+
+  /**
+   * @param game the table whose ini can override the enabled state of the plugin, null to only check the emulator
+   */
+  private boolean isPluginEnabled(@NonNull GameEmulator emulator, @Nullable Game game, @NonNull String pluginId) {
+    boolean enabled = vpxSettingsService.isPluginEnabled(emulator, pluginId);
     File tableIni = game != null ? game.getEffectiveIniFile() : null;
     if (tableIni != null && tableIni.isFile()) {
       try {
-        return VpxPluginFolders.isPluginEnabled(VpxIni.readValues(tableIni), "B2S", enabled);
+        return VpxPluginFolders.isPluginEnabled(VpxIni.readValues(tableIni), pluginId, enabled);
       }
       catch (Exception e) {
         LOG.warn("Failed to read {}: {}", tableIni.getAbsolutePath(), e.getMessage());
@@ -575,12 +632,13 @@ public class BackglassService implements InitializingBean {
 
     GameEmulator emulator = emulatorService.getGameEmulator(game.getEmulatorId());
     if (emulator != null) {
-      VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkDisplay(vpxSettingsService.getCachedIniValues(emulator),
-          emulator.getEmulatorVersion(), VpxSettingsCheck.DisplayWindow.ScoreView);
+      VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkScoreView(vpxSettingsService.getCachedIniValues(emulator), emulator, game);
       String tableOutput = getTableScoreViewOutput(game);
       layout.setScoreViewHidden(SCORE_VIEW_DISABLED.equals(tableOutput));
       layout.setScoreViewEnabled(scoreView.isEnabled() || (tableOutput != null && !layout.isScoreViewHidden()));
       layout.setB2sBeforeNixie(scoreView.hasB2SBeforeNixie());
+      layout.setTablePriorities(Stream.of("Priority.B2S", "Priority.Nixie")
+          .anyMatch(key -> vpxSettingsService.getTableIniValue(game, VpxSettingsCheck.DisplayWindow.ScoreView.name(), key) != null));
     }
 
     DirectB2SData data = getDirectB2SData(game);
@@ -779,6 +837,17 @@ public class BackglassService implements InitializingBean {
           //ignore
         }
       }
+    }
+  }
+
+  /**
+   * The settings of the B2S plugin are saved in the table ini, which VPX overwrites when it exits.
+   *
+   * @throws VPinStudioException if VPX is running
+   */
+  public void checkTableSettingsWritable(@NonNull Game game) throws VPinStudioException {
+    if (isB2SPluginUsed(game.getEmulatorId(), game) && vpxSettingsService.isVpxRunning()) {
+      throw new VPinStudioException("VPX is running and overwrites its settings when it exits. Close it first.");
     }
   }
 
@@ -1031,8 +1100,9 @@ public class BackglassService implements InitializingBean {
     return cacheB2STableSettings.computeIfAbsent(standaloneTableSettingsKey(ini, rom), k -> new B2STableSettingsParser().parseTableSettingsIni(ini, rom));
   }
 
+  /** with the modification time: the ini may be changed by VPX or an editor */
   private static String standaloneTableSettingsKey(@NonNull File ini, @NonNull String rom) {
-    return ini.getAbsolutePath() + "|" + rom;
+    return ini.getAbsolutePath() + "|" + rom + "|" + ini.lastModified();
   }
 
   private static void writePluginSettings(@NonNull File ini, @NonNull DirectB2STableSettings settings, boolean global) throws VPinStudioException {
@@ -2494,7 +2564,7 @@ public class BackglassService implements InitializingBean {
             else {
               hideGrill = (tableSettings != null && tableSettings.getHideGrill() == 1);
             }
-            if (hideGrill) {
+            if (hideGrill && tableData.getGrillHeight() < preview.getHeight()) {
               preview = preview.getSubimage(0, 0, preview.getWidth(), preview.getHeight() - tableData.getGrillHeight());
             }
           }

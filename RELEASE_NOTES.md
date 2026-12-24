@@ -87,6 +87,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
   on the backglass image, like the warning of the "DMD Position" dialog.
 - **Backglass Manager Toolbar**: The buttons to edit the matching table, show it in the table overview, launch it and stop
   the emulator moved from the "Matching Table" tab into the toolbar. They are disabled if a backglass has no matching table.
+  A new button deletes the selected backglass.
 - **.res Editor**: The `.res` editor, "Change Resolution of all .res Files…" and the `.res` edit button of the table
   sidebar are hidden for VPX 10.9 tables and backglasses, because VPX 10.9 does not read `.res` files.
 - **Tables Sidebar**: The "Backglass" section shows if the DMD image of a VPX 10.9 table is visible on the ScoreView, and why
@@ -210,6 +211,18 @@ Standalone mode has its own emulator management now and supports several VPX ins
   backglasses without a grill.
 - **Backglass Preview of VPX 10.9**: Hidden backglasses, frames and the grill were shown as set for the B2S server, which the
   B2S plugin ignores.
+- **DMD Image of VPX 10.9 Backglasses**: A placed DMD kept its position if the DMD image was replaced by one of another size
+  or deleted. It is scaled with the new image and removed with the image now.
+- **ScoreView Priorities of VPX 10.9**: Priorities in the `.ini` file of a table were ignored by the backglass validation,
+  "Place DMD" and the "DMD Position" dialog. If a table has its own ones, they are changed there.
+- **VPX 10.9 Settings**: The ScoreView priorities and the backglass settings are not saved anymore while VPX is running,
+  because VPX overwrites them when it exits.
+- **Backglass Manager**: The matching table, the settings or the images of another backglass could be shown if the selection
+  was changed quickly.
+- **Backglass Manager**: A failed upload or deletion of a DMD image was not reported, the view stayed blocked if the
+  backglasses could not be loaded, and the selection was lost on reload.
+- **Backglass Manager Filter**: Deselecting all emulators showed the backglasses of all emulators.
+- **Hide ScoreView**: Showing the ScoreView again restores the former output of the table.
 - **.B2SPro Files of VPX 10.9**: They were shown as active backglass although the B2S plugin does not load them.
 - **VR .ini Files**: The VR `.ini` had no effect if the table has an `.ini` file for the VPX profile, and it was created
   empty if the table only uses the `.ini` file of its folder.

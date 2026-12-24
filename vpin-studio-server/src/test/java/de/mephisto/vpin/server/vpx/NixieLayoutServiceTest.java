@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -200,6 +201,29 @@ public class NixieLayoutServiceTest {
     assertThat(tempDir.resolve("tables/AFM 1.2/AFM.nix")).doesNotExist();
     assertThat(service.getSettings(emulator, game).getTable().getRenderer()).isNull();
     assertThat(Files.readString(ini.toPath())).isEqualTo(iniBefore);
+  }
+
+  @Test
+  void theTablePrioritiesWin() throws Exception {
+    assertThat(service.isTableRendererSet(emulator, game)).isFalse();
+    assertThat(service.prioritizeB2S(emulator, game)).isFalse();
+
+    service.save(emulator, game, layout(null, null, null, null, "Nixie"));
+    assertThat(service.isTableRendererSet(emulator, game)).isTrue();
+    assertThat(checkScoreView(null).hasB2SBeforeNixie()).isTrue();
+    assertThat(checkScoreView(game).hasB2SBeforeNixie()).isFalse();
+
+    String global = Files.readString(ini.toPath());
+    vpxRunning = true;
+    assertThatThrownBy(() -> service.prioritizeB2S(emulator, game)).isInstanceOf(IllegalStateException.class);
+    vpxRunning = false;
+    assertThat(service.prioritizeB2S(emulator, game)).isTrue();
+    assertThat(checkScoreView(game).hasB2SBeforeNixie()).isTrue();
+    assertThat(Files.readString(ini.toPath())).isEqualTo(global);
+  }
+
+  private VpxSettingsCheck.DisplayCheck checkScoreView(Game table) {
+    return VpxSettingsCheckService.checkScoreView(settingsService.getIniValues(emulator), emulator, table);
   }
 
   @Test

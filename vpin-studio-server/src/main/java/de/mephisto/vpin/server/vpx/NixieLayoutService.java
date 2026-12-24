@@ -294,6 +294,29 @@ public class NixieLayoutService {
 
   //------------------------------------------- priorities ------------------------------------------------------------
 
+  /**
+   * @return true if the ini of the table sets which plugin draws its ScoreView, so that the priorities in the
+   * VPinballX.ini do not matter
+   */
+  public boolean isTableRendererSet(@NonNull GameEmulator emulator, @NonNull Game game) throws IOException {
+    return getTableRenderer(emulator, game, vpxSettingsService.getIniValues(emulator)) != null;
+  }
+
+  /**
+   * Gives B2S the highest priority on the ScoreView of the table, in the ini of the table.
+   *
+   * @return false if B2S is drawn before Nixie already
+   */
+  public boolean prioritizeB2S(@NonNull GameEmulator emulator, @NonNull Game game) throws IOException {
+    checkSupported(emulator);
+    Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
+    if (VpxSettingsCheckService.checkScoreView(values, emulator, game).hasB2SBeforeNixie()) {
+      return false;
+    }
+    saveTableRenderer(emulator, game, values, NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE);
+    return true;
+  }
+
   /** @return null if the ini of the table does not set a priority of the two plugins */
   @Nullable
   private static String getTableRenderer(@NonNull GameEmulator emulator, @NonNull Game game, @NonNull Map<String, Map<String, String>> values) throws IOException {

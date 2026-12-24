@@ -31,6 +31,7 @@ public class VpxSettingsCheckServiceTest {
   @TempDir
   Path tempDir;
 
+  private boolean vpxRunning;
   private VpxSettingsCheckService service;
   private SystemService systemService;
   private VPinMameService vPinMameService;
@@ -51,6 +52,11 @@ public class VpxSettingsCheckServiceTest {
       @Override
       File appData() {
         return tempDir.resolve("appdata").toFile();
+      }
+
+      @Override
+      public boolean isVpxRunning() {
+        return vpxRunning;
       }
     };
     systemService = mock(SystemService.class);
@@ -396,6 +402,18 @@ public class VpxSettingsCheckServiceTest {
     assertThat(Files.readString(ini.toPath())).contains("Priority.Nixie = 20\nPriority.PUP = 10\nPriority.B2S = 30\n");
     assertThat(display(service.check(emulator), VpxSettingsCheck.DisplayWindow.ScoreView).getFindings()).isEmpty();
     assertThat(service.prioritizeB2SOnScoreView(emulator)).isFalse();
+  }
+
+  @Test
+  void prioritiesAreNotChangedWhileVpxIsRunning() throws Exception {
+    String text = "[Backglass]\nBackglassOutput = 1\n\n[ScoreView]\nScoreViewOutput = 1\nPriority.Nixie = 40\nPriority.B2S = 20\n";
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", text);
+    GameEmulator emulator = emulator("10.9.0", "");
+    vpxRunning = true;
+
+    assertThatThrownBy(() -> service.prioritizeB2SOnScoreView(emulator)).isInstanceOf(IllegalStateException.class).hasMessageContaining("VPX is running");
+    assertThatThrownBy(() -> service.applyRecommendedPriorities(emulator)).isInstanceOf(IllegalStateException.class).hasMessageContaining("VPX is running");
+    assertThat(Files.readString(ini.toPath())).isEqualTo(text);
   }
 
   @Test

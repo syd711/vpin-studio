@@ -343,8 +343,12 @@ public class DirectB2SResource {
   @PostMapping("/tablesettings/{gameId}")
   public DirectB2STableSettings saveTableSettings(@PathVariable("gameId") int gameId, @RequestBody DirectB2STableSettings settings) {
     try {
-      Game game = gameService.getGame(gameId);
+      Game game = requireGame(gameId);
+      backglassService.checkTableSettingsWritable(game);
       return backglassService.saveTableSettings(game, settings);
+    }
+    catch (ResponseStatusException e) {
+      throw e;
     }
     catch (Exception e) {
       throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Save error: " + e.getMessage());
@@ -529,7 +533,7 @@ public class DirectB2SResource {
     if (success && FileUtils.isMainFilename(fileName)) {
       Game game = gameService.getGameByDirectB2S(emulatorId, fileName);
       if (game != null) {
-        gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.DIRECTB2S, null);
+        notifyBackglassChanged(game.getId(), fileName);
       }
     }
     return success;

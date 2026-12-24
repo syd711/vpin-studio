@@ -461,6 +461,7 @@ public class VpxSettingsCheckService {
       if (!display.hasPriorityTie()) {
         continue;
       }
+      checkVpxNotRunning();
       Map<String, String> priorities = new LinkedHashMap<>();
       RECOMMENDED_PRIORITIES.get(window).forEach((id, priority) -> priorities.put("Priority." + id, String.valueOf(priority)));
       if (VpxIni.setValues(ini, window.name(), priorities)) {
@@ -473,7 +474,22 @@ public class VpxSettingsCheckService {
 
   @NonNull
   public DisplayCheck checkScoreView(@NonNull GameEmulator emulator) {
-    return checkDisplay(vpxSettingsService.getCachedIniValues(emulator), emulator.getEmulatorVersion(), DisplayWindow.ScoreView);
+    return checkScoreView(vpxSettingsService.getCachedIniValues(emulator), emulator, null);
+  }
+
+  /**
+   * @param values the values of the VPinballX.ini
+   * @param game   the table whose ini can override the output and the priorities, null for the settings of all tables
+   */
+  @NonNull
+  public static DisplayCheck checkScoreView(@NonNull Map<String, Map<String, String>> values, @NonNull GameEmulator emulator, @Nullable Game game) {
+    return checkDisplay(VpxSettingsService.mergeTableIniValues(values, game), emulator.getEmulatorVersion(), DisplayWindow.ScoreView);
+  }
+
+  private void checkVpxNotRunning() {
+    if (vpxSettingsService.isVpxRunning()) {
+      throw new IllegalStateException("VPX is running and overwrites the VPinballX.ini when it exits. Close it first.");
+    }
   }
 
   /**
@@ -494,6 +510,7 @@ public class VpxSettingsCheckService {
     if (display.hasB2SBeforeNixie()) {
       return false;
     }
+    checkVpxNotRunning();
     int highest = display.getRenderers().stream().filter(r -> !"B2S".equals(r.getId()))
         .mapToInt(RendererPriority::getEffectivePriority).max().orElse(0);
     Map<String, String> priorities = new LinkedHashMap<>();

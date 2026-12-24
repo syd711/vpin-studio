@@ -271,6 +271,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
   // validation details of the selected version, null until they are loaded
   private DirectB2SDetail detail;
   private int detailGeneration;
+  private int imageGeneration;
 
   // guards the directB2SCombo listener against programmatic (re-)population in refreshView
   private boolean refreshing;
@@ -509,10 +510,17 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     usedLEDType.setItems(FXCollections.observableList(TABLE_LED_TYPES));
     usedLEDType.valueProperty().addListener((observableValue, aBoolean, t1) -> {
       if (!refreshing && t1 != null) {
+        boolean rendered = t1.getId() == 1;
         tableSettings.setUsedLEDType(t1.getId());
-        glowing.setDisable(t1.getId() == 1);
-        lightBulbOn.setDisable(t1.getId() == 1);
-        lightBulbOn.setSelected(false);
+        glowing.setDisable(rendered);
+        lightBulbOn.setDisable(rendered);
+        if (rendered) {
+          // not available for rendered LEDs, saved together with the LED type
+          tableSettings.setGlowBulbOn(false);
+          refreshing = true;
+          lightBulbOn.setSelected(false);
+          refreshing = false;
+        }
         save();
       }
     });
@@ -737,6 +745,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
   public void refreshView(Optional<GameRepresentation> g) {
     setSaveEnabled(false);
     detailGeneration++;
+    int generation = ++imageGeneration;
     scoreViewInfo.setVisible(false);
     // block the combo listener while we (re-)populate the version selector below
     refreshing = true;
@@ -835,6 +844,16 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
           resolutionLabel.setText(Messages.get("tables.tables_sidebar_directb2s.loading"));
           JFXFuture.supplyAsync(() -> new Image(client.getBackglassServiceClient().getDirectB2sPreviewBackgroundUrl(tableData.getEmulatorId(), tableData.getFilename(), true), false))
               .thenAcceptLater(imageToLoad -> {
+                // another table or version has been selected meanwhile
+                if (generation != imageGeneration) {
+                  return;
+                }
+                if (imageToLoad.isError()) {
+                  LOG.error("Cannot load the backglass image of {}: {}", tableData.getFilename(), String.valueOf(imageToLoad.getException()));
+                  thumbnailImage.setImage(null);
+                  resolutionLabel.setText(Messages.get("tables.tables_sidebar_directb2s.failed_to_read_image_data"));
+                  return;
+                }
                 thumbnailImage.setImage(imageToLoad);
                 if (tableSettings != null && tableSettings.isHideB2SBackglass()) {
                   resolutionLabel.setText(Messages.get("tables.tables_sidebar_directb2s.backglass_hidden"));
@@ -854,6 +873,15 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
           dmdResolutionLabel.setText(Messages.get("tables.tables_sidebar_directb2s.loading"));
           JFXFuture.supplyAsync(() -> new Image(client.getBackglassServiceClient().getDirectB2sDmdUrl(tableData.getEmulatorId(), tableData.getFilename()), false))
               .thenAcceptLater(image -> {
+                if (generation != imageGeneration) {
+                  return;
+                }
+                if (image.isError()) {
+                  LOG.error("Cannot load the DMD image of {}: {}", tableData.getFilename(), String.valueOf(image.getException()));
+                  dmdThumbnailImage.setImage(null);
+                  dmdResolutionLabel.setText(Messages.get("tables.tables_sidebar_directb2s.failed_to_read_image_data"));
+                  return;
+                }
                 dmdThumbnailImage.setImage(image);
                 if (tableSettings != null && tableSettings.isHideB2SDMD()) {
                   dmdResolutionLabel.setText(Messages.get("backglass.directb2s_admin_filter.b2s_dmd_hidden"));

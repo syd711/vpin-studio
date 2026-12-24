@@ -664,6 +664,9 @@ public abstract class BaseTableController<T, M extends BaseLoadingModel<T, M>> {
         selectItem(playlistCombo, p -> p.getId() == selected.getId());
       }
       this.playlistCombo.setDisable(false);
+    }).onErrorLater(ex -> {
+      LOG.error("Failed to load the playlists: {}", ex.getMessage());
+      this.playlistCombo.setDisable(false);
     });
   }
 

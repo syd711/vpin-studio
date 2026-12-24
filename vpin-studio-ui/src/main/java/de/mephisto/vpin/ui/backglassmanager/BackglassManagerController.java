@@ -87,6 +87,9 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
   private Button renameBtn;
 
   @FXML
+  private Button deleteBtn;
+
+  @FXML
   private Button dmdPositionBtn;
 
   @FXML
@@ -301,6 +304,14 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     }
   }
 
+  /**
+   * Deletes the version of the selected backglass that is shown in the sidebar
+   */
+  @FXML
+  private void onDelete(ActionEvent e) {
+    backglassManagerSideBarController.onBackglassDelete(e);
+  }
+
   public void onOpen() {
     DirectB2S selectedItem = getSelection();
     if (selectedItem != null) {
@@ -347,24 +358,38 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     refreshEmulators();
 
     JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getBackglasses()).thenAcceptLater(data -> {
-      GameEmulatorRepresentation emulator = emulatorCombo.getValue();
-      if (emulator == null) {
-        setItems(data);
-      }
-      else if (emulator.getId() == TableOverviewController.ALL_VPX_ID) {
-        Set<Integer> vpxEmulatorIds = emulatorCombo.getItems().stream()
-            .filter(e -> e.isVpxEmulator() && e.getId() != TableOverviewController.ALL_VPX_ID)
-            .map(GameEmulatorRepresentation::getId)
-            .collect(Collectors.toSet());
-        setItems(data.stream().filter(d -> vpxEmulatorIds.contains(d.getEmulatorId())).collect(Collectors.toList()));
-      }
-      else {
-        setItems(data.stream().filter(d -> d.getEmulatorId() == emulator.getId()).collect(Collectors.toList()));
+      DirectB2S selection = getSelection();
+      setItems(data.stream().filter(d -> isEmulatorSelected(d.getEmulatorId())).collect(Collectors.toList()));
+      // the new items have no selection, unless another backglass has been requested meanwhile
+      if (selection != null && getSelectedModel() == null) {
+        DirectB2SModel model = getModel(selection);
+        if (model != null && tableView.getItems().contains(model)) {
+          setSelection(model, true);
+        }
       }
       endReload();
       // load the details of all backglasses, the status summary needs their validation state
       models.forEach(DirectB2SModel::isLoaded);
+    }).onErrorLater(ex -> {
+      LOG.error("Failed to load the backglasses: {}", ex.getMessage());
+      endReload();
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage());
     });
+  }
+
+  /**
+   * @return true if the backglasses of the emulator are shown for the current selection of the emulator combo box
+   */
+  private boolean isEmulatorSelected(int emulatorId) {
+    GameEmulatorRepresentation emulator = emulatorCombo.getValue();
+    if (emulator == null) {
+      return true;
+    }
+    if (emulator.getId() == TableOverviewController.ALL_VPX_ID) {
+      return emulatorCombo.getItems().stream()
+          .anyMatch(e -> e.getId() == emulatorId && e.isVpxEmulator() && e.getId() != TableOverviewController.ALL_VPX_ID);
+    }
+    return emulator.getId() == emulatorId;
   }
 
   public void refreshEmulators() {
@@ -377,6 +402,9 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
 
       Optional<GameEmulatorRepresentation> previous = selected != null ? emulators.stream().filter(e -> e.getId() == selected.getId()).findFirst() : Optional.empty();
       emulatorCombo.setValue(previous.orElseGet(() -> TableOverviewController.getInitialEmulatorSelection(emulators, EMULATOR_SELECTION)));
+      this.emulatorCombo.setDisable(false);
+    }).onErrorLater(ex -> {
+      LOG.error("Failed to load the emulators: {}", ex.getMessage());
       this.emulatorCombo.setDisable(false);
     });
   }
@@ -750,7 +778,9 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     refreshResButton(model);
     this.dmdPositionBtn.setDisable(true);
     this.uploadBtn.setDisable(true);
-    this.renameBtn.setDisable(true);
+    // these only need the backglass file
+    this.renameBtn.setDisable(model == null);
+    this.deleteBtn.setDisable(model == null);
     // only enabled for backglasses with a matching table
     setMatchingTableActionsDisabled(true);
 
@@ -769,7 +799,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
         return client.getGameService().getGame(model.getGameId());
       }).thenAcceptLater(game -> {
         // Ignore old answer when a new backglass has been selected
-        if (game == null || model.getGameId() != game.getId()) {
+        if (game == null || model != getSelectedModel() || model.getGameId() != game.getId()) {
           return;
         }
 
@@ -777,12 +807,11 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
         dmdPositionBtn.setDisable(!emulator.isVpxEmulator());
         resBtn.setDisable(emulator.isFxEmulator());
         uploadBtn.setDisable(false);
-        renameBtn.setDisable(false);
 
         // Pass Game to sidebar so that it also updates the Game section
         backglassManagerSideBarController.setGame(game, model.isGameAvailable());
         setMatchingTableActionsDisabled(false);
-      });
+      }).onErrorLater(ex -> LOG.error("Failed to load the table of {}: {}", model.getName(), ex.getMessage()));
     }
   }
 
@@ -918,7 +947,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     models.removeIf(m -> m.getEmulatorId() == emulatorId
         && Strings.CI.equals(FileUtils.baseUniqueFile(m.getFileName()), baseName)
         && (b2s == null || !m.sameBean(b2s)));
-    if (b2s != null) {
+    if (b2s != null && (getModel(b2s) != null || isEmulatorSelected(b2s.getEmulatorId()))) {
       reloadItem(b2s);
     }
     applyFilter();

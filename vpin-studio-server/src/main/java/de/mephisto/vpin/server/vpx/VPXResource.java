@@ -73,6 +73,9 @@ public class VPXResource {
   private VpxPluginsService vpxPluginsService;
 
   @Autowired
+  private VpxSettingsService vpxSettingsService;
+
+  @Autowired
   private NixieLayoutService nixieLayoutService;
 
   @Autowired
@@ -154,38 +157,51 @@ public class VPXResource {
       vpxSettingsCheckService.applyRecommendedPriorities(emulator);
     }
     catch (Exception e) {
-      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
+      throw settingsError(e);
     }
     return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
   }
 
   /**
-   * The ScoreView part of the settings check only, without checking the folders and tables.
+   * The ScoreView part of the settings check only, without checking the folders and tables. With a gameId, the
+   * settings in the ini of the table are used too.
    */
   @GetMapping("/settingscheck/{emulatorId}/scoreview")
-  public VpxSettingsCheck.DisplayCheck getScoreViewCheck(@PathVariable("emulatorId") int emulatorId) {
-    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    if (emulator == null || !emulator.isVpxEmulator()) {
-      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+  public VpxSettingsCheck.DisplayCheck getScoreViewCheck(@PathVariable("emulatorId") int emulatorId,
+                                                         @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
+    GameEmulator emulator = getVpxEmulator(emulatorId);
+    Game game = getEmulatorGame(emulatorId, gameId);
+    if (game == null) {
+      return vpxSettingsCheckService.checkScoreView(emulator);
     }
-    return vpxSettingsCheckService.checkScoreView(emulator);
+    try {
+      VpxSettingsCheck.DisplayCheck check = VpxSettingsCheckService.checkScoreView(vpxSettingsService.getCachedIniValues(emulator), emulator, game);
+      check.setTablePriorities(nixieLayoutService.isTableRendererSet(emulator, game));
+      return check;
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
   }
 
   /**
    * Gives B2S the highest renderer priority on the ScoreView, see
-   * {@link VpxSettingsCheckService#prioritizeB2SOnScoreView}.
+   * {@link VpxSettingsCheckService#prioritizeB2SOnScoreView}. If a gameId is given and the ini of this table sets the
+   * priorities, they are changed there, for this table only.
    */
   @PostMapping("/settingscheck/{emulatorId}/b2sscoreview")
-  public boolean prioritizeB2SOnScoreView(@PathVariable("emulatorId") int emulatorId) {
-    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
-    if (emulator == null || !emulator.isVpxEmulator()) {
-      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
-    }
+  public boolean prioritizeB2SOnScoreView(@PathVariable("emulatorId") int emulatorId,
+                                          @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
+    GameEmulator emulator = getVpxEmulator(emulatorId);
+    Game game = getEmulatorGame(emulatorId, gameId);
     try {
+      if (game != null && nixieLayoutService.isTableRendererSet(emulator, game)) {
+        return nixieLayoutService.prioritizeB2S(emulator, game);
+      }
       return vpxSettingsCheckService.prioritizeB2SOnScoreView(emulator);
     }
     catch (Exception e) {
-      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
+      throw settingsError(e);
     }
   }
 

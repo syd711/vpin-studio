@@ -441,7 +441,7 @@ public class B2SDmdPositionController extends BasePrevNextController {
     }
     else if (hidden) {
       warningTitle.setText(Messages.get("tables.b2s_dmd.nixie"));
-      warningText.setText(Messages.get("tables.b2s_dmd.nixie_text"));
+      warningText.setText(Messages.get(layout.isTablePriorities() ? "tables.b2s_dmd.nixie_text_table" : "tables.b2s_dmd.nixie_text"));
     }
     setVisible(priorityBtn, hidden);
     setVisible(warningBox, hiddenForTable || noDmd || disabled || hidden);
@@ -675,22 +675,22 @@ public class B2SDmdPositionController extends BasePrevNextController {
   }
 
   /**
-   * Changes the renderer priorities in the VPinballX.ini, the unsaved changes of the dialog are kept
+   * Changes the renderer priorities in the VPinballX.ini, or in the ini of the table if it sets them. The unsaved changes of the dialog are kept
    */
   @FXML
   private void onPriority() {
     int id = loadId;
     int emulatorId = layout.getEmulatorId();
+    int gameId = game.getId();
     setBusy(true);
     JFXFuture.supplyAsync(() -> {
-          client.getVpxService().prioritizeB2SOnScoreView(emulatorId);
-          return client.getVpxService().getScoreViewCheck(emulatorId);
+          client.getVpxService().prioritizeB2SOnScoreView(emulatorId, gameId);
+          return client.getVpxService().getScoreViewCheck(emulatorId, gameId);
         })
         .thenAcceptLater(check -> {
           if (id == loadId) {
             setBusy(false);
-            // the table ini may enable it too
-            layout.setScoreViewEnabled(layout.isScoreViewEnabled() || check.isEnabled());
+            layout.setScoreViewEnabled(check.isEnabled());
             layout.setB2sBeforeNixie(check.hasB2SBeforeNixie());
             refreshWarning();
           }

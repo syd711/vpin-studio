@@ -363,6 +363,16 @@ public class VpxSettingsCheck {
     private List<RendererPriority> renderers = new ArrayList<>();
     private Severity status = Severity.OK;
     private List<Finding> findings = new ArrayList<>();
+    private boolean tablePriorities;
+
+    /** true if the check was made for a table and its ini sets the priorities of B2S or Nixie */
+    public boolean isTablePriorities() {
+      return tablePriorities;
+    }
+
+    public void setTablePriorities(boolean tablePriorities) {
+      this.tablePriorities = tablePriorities;
+    }
 
     public DisplayWindow getWindow() {
       return window;

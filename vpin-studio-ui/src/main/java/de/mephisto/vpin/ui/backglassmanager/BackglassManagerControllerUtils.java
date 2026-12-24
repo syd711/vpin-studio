@@ -44,8 +44,16 @@ public class BackglassManagerControllerUtils {
     return BackglassFileType.isB2SPro(b2sFileName) ? "B2SPro Backglass" : "DirectB2S Backglass";
   }
 
-    public static void updateDMDImage(int emulatorId, String b2sFileName, GameRepresentation game, File selection) {
-    ProgressDialog.createProgressDialog(new BackglassManagerDmdUploadProgressModel(Messages.get("dialog.set_dmd_image"), emulatorId, b2sFileName, selection));
+  public static void updateDMDImage(int emulatorId, String b2sFileName, GameRepresentation game, File selection) {
+    changeDMDImage(Messages.get("dialog.set_dmd_image"), emulatorId, b2sFileName, game, selection);
+  }
+
+  private static void changeDMDImage(String title, int emulatorId, String b2sFileName, GameRepresentation game, @Nullable File image) {
+    ProgressResultModel result = ProgressDialog.createProgressDialog(new BackglassManagerDmdUploadProgressModel(title, emulatorId, b2sFileName, image));
+    if (result.getWithError() > 0) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("backglass.dmd_image_failed", b2sFileName));
+      return;
+    }
     notifyChange(emulatorId, b2sFileName, game);
   }
 
@@ -72,8 +80,7 @@ public class BackglassManagerControllerUtils {
   }
 
   public static void deleteDMDImage(int emulatorId, String b2sFileName, GameRepresentation game) {
-    ProgressDialog.createProgressDialog(new BackglassManagerDmdUploadProgressModel(Messages.get("dialog.delete_dmd_image"), emulatorId, b2sFileName, null));
-    notifyChange(emulatorId, b2sFileName, game);
+    changeDMDImage(Messages.get("dialog.delete_dmd_image"), emulatorId, b2sFileName, game, null);
   }
 
   public static void notifyChange(DirectB2S b2s) {

@@ -18,6 +18,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.io.*;
 import java.lang.invoke.MethodHandles;
@@ -244,6 +245,10 @@ public class BackglassServiceClient extends VPinStudioClientService {
   public DirectB2STableSettings saveTableSettings(int gameId, DirectB2STableSettings settings) {
     try {
       return getRestClient().post(API + "directb2s/tablesettings/" + gameId, settings, DirectB2STableSettings.class);
+    }
+    catch (RestClientResponseException e) {
+      LOG.error("Failed to save b2s table settings: {}", e.getMessage(), e);
+      throw toException(e);
     }
     catch (Exception e) {
       LOG.error("Failed to save b2s table settings: {}", e.getMessage(), e);

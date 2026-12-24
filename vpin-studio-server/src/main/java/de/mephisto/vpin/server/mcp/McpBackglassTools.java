@@ -218,6 +218,7 @@ public class McpBackglassTools implements McpToolProvider {
     }
 
     try {
+      backglassService.checkTableSettingsWritable(game);
       backglassService.saveTableSettings(game, settings);
     }
     catch (Exception e) {

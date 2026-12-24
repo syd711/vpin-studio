@@ -16,6 +16,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -315,6 +316,33 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
       }
     }
     return values;
+  }
+
+  /**
+   * @param values the values of the VPinballX.ini, see {@link #getCachedIniValues(GameEmulator)}
+   * @param game   the table whose ini overrides them, null for the values of all tables
+   * @return the values VPX uses for the table
+   */
+  @NonNull
+  public static Map<String, Map<String, String>> mergeTableIniValues(@NonNull Map<String, Map<String, String>> values, @Nullable Game game) {
+    File ini = game != null ? game.getEffectiveIniFile() : null;
+    if (ini == null || !ini.isFile()) {
+      return values;
+    }
+    try {
+      Map<String, Map<String, String>> merged = new HashMap<>(values);
+      // blank values are left out, VPX uses the ones of the VPinballX.ini for them
+      VpxIni.readValues(ini).forEach((name, tableSection) -> {
+        Map<String, String> section = new HashMap<>(values.getOrDefault(name, Map.of()));
+        section.putAll(tableSection);
+        merged.put(name, section);
+      });
+      return merged;
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to read {}: {}", ini.getAbsolutePath(), e.getMessage());
+      return values;
+    }
   }
 
   /**

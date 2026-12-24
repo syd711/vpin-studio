@@ -9,13 +9,14 @@ import javafx.beans.property.SimpleObjectProperty;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Predicate;
 
 public class BackglassManagerPredicateFactory {
 
-  private final List<Integer> emulatorIds = new ArrayList<>();
+  /** the emulators that are not selected in the filter panel, all are selected initially */
+  private final Set<Integer> hiddenEmulatorIds = new HashSet<>();
 
     //--------------- Filters
 
@@ -31,10 +32,10 @@ public class BackglassManagerPredicateFactory {
 
 
   public void selectEmulator(Integer id) {
-    emulatorIds.add(id);
+    hiddenEmulatorIds.remove(id);
   }
   public void unselectEmulator(Integer id) {
-    emulatorIds.remove(id);
+    hiddenEmulatorIds.add(id);
   }
 
   /**
@@ -46,7 +47,7 @@ public class BackglassManagerPredicateFactory {
       public boolean test(DirectB2SModel model) {
         DirectB2S backglass = model.getBacklass();
 
-        if (emulatorIds!=null && !emulatorIds.isEmpty() && !emulatorIds.contains(backglass.getEmulatorId())) {
+        if (hiddenEmulatorIds.contains(backglass.getEmulatorId())) {
           return false;
         }
 

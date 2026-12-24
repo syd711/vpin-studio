@@ -91,7 +91,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
 
@@ -465,9 +467,12 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     fileChooser.getExtensionFilters().addAll(
         new FileChooser.ExtensionFilter(Messages.get("dialog.filter_image"), "*.png", "*.jpg", "*.jpeg"));
 
+    int emulatorId = getEmulatorId();
+    String selectedVersion = getSelectedVersion();
+    GameRepresentation targetGame = game;
     File selection = fileChooser.showOpenDialog(stage);
     if (selection != null) {
-      BackglassManagerControllerUtils.updateDMDImage(getEmulatorId(), getSelectedVersion(), game, selection);
+      BackglassManagerControllerUtils.updateDMDImage(emulatorId, selectedVersion, targetGame, selection);
     }
   }
 
@@ -538,25 +543,28 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   @FXML
   void onPlaceScoreViewDmd() {
     String selectedVersion = getSelectedVersion();
-    if (directb2s == null || selectedVersion == null) {
+    if (directb2s == null || selectedVersion == null || tableData == null) {
       return;
     }
     int emulatorId = getEmulatorId();
-    JFXFuture.supplyAsync(() -> client.getVpxService().getScoreViewCheck(emulatorId))
+    int gameId = directb2s.getGameId();
+    JFXFuture.supplyAsync(() -> client.getVpxService().getScoreViewCheck(emulatorId, gameId))
         .thenAcceptLater(scoreView -> {
           // another backglass has been selected meanwhile
           if (directb2s != null && getEmulatorId() == emulatorId && selectedVersion.equals(getSelectedVersion())) {
-            placeScoreViewDmd(emulatorId, selectedVersion, scoreView);
+            placeScoreViewDmd(emulatorId, gameId, selectedVersion, scoreView);
           }
         })
         .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
   }
 
   /**
-   * The DMD is only visible if B2S draws the ScoreView: offers to change the priorities if Nixie does
+   * The DMD is only visible if B2S draws the ScoreView: offers to change the priorities if Nixie does, in the ini of the
+   * table if it has own ones
    */
-  private void placeScoreViewDmd(int emulatorId, String selectedVersion, VpxSettingsCheck.@Nullable DisplayCheck scoreView) {
+  private void placeScoreViewDmd(int emulatorId, int gameId, String selectedVersion, VpxSettingsCheck.@Nullable DisplayCheck scoreView) {
     boolean hidden = scoreView != null && !scoreView.hasB2SBeforeNixie();
+    boolean tablePriorities = scoreView != null && scoreView.isTablePriorities();
     String help1 = Messages.get("backglass.place_dmd.help1");
     if (scoreView != null && !scoreView.isEnabled()) {
       help1 += " " + Messages.get("backglass.place_dmd.scoreview_disabled");
@@ -570,7 +578,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     boolean prioritize = false;
     if (hidden) {
       ConfirmationResult result = WidgetFactory.showConfirmationWithCheckboxAndCancel(Studio.stage, title, thisBackglass, allBackglasses,
-          help1, help2 + "\n\n" + Messages.get("backglass.place_dmd.priority_help"), Messages.get("backglass.place_dmd.priority"), true);
+          help1, help2 + "\n\n" + Messages.get(tablePriorities ? "backglass.place_dmd.priority_help_table" : "backglass.place_dmd.priority_help"), Messages.get("backglass.place_dmd.priority"), true);
       if (!result.isOkClicked() && !result.isApplyClicked()) {
         return;
       }
@@ -586,7 +594,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     }
 
     if (all) {
-      placeAllScoreViewDmds(emulatorId, prioritize);
+      placeAllScoreViewDmds(emulatorId, gameId, prioritize);
       return;
     }
 
@@ -595,7 +603,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     GameRepresentation targetGame = game;
     JFXFuture.supplyAsync(() -> {
           if (changePriority) {
-            client.getVpxService().prioritizeB2SOnScoreView(emulatorId);
+            client.getVpxService().prioritizeB2SOnScoreView(emulatorId, gameId);
           }
           return alreadyPlaced ? ScoreViewDmdResult.SKIPPED : client.getBackglassServiceClient().placeScoreViewDmd(emulatorId, selectedVersion);
         })
@@ -608,21 +616,21 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             WidgetFactory.showInformation(Studio.stage, title, Messages.get("backglass.place_dmd.already_placed"));
           }
 
-          // the priority changes the validation of all backglasses
-          if (changePriority) {
+          // the priority changes the validation of all backglasses, unless it is the one of the table
+          if (changePriority && !tablePriorities) {
             getBackglassManagerController().doReload();
           }
-          else if (placed) {
+          else if (placed || changePriority) {
             BackglassManagerControllerUtils.notifyChange(emulatorId, selectedVersion, targetGame);
           }
         })
         .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
   }
 
-  private void placeAllScoreViewDmds(int emulatorId, boolean changePriority) {
+  private void placeAllScoreViewDmds(int emulatorId, int gameId, boolean changePriority) {
     JFXFuture.supplyAsync(() -> {
           if (changePriority) {
-            client.getVpxService().prioritizeB2SOnScoreView(emulatorId);
+            client.getVpxService().prioritizeB2SOnScoreView(emulatorId, gameId);
           }
           return client.getBackglassServiceClient().getBackglasses().stream()
               .filter(b -> b.getEmulatorId() == emulatorId && b.isEnabled() && b.getVersion(0) != null)
@@ -741,10 +749,16 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
   @FXML
   void onDMDDelete() {
+    if (tableData == null) {
+      return;
+    }
+    int emulatorId = getEmulatorId();
+    String selectedVersion = getSelectedVersion();
+    GameRepresentation targetGame = game;
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_dmd_image"),
         Messages.get("msg.delete_dmd_image_from_backglass", tableData.getFilename()), null, Messages.get("common.delete"));
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      BackglassManagerControllerUtils.deleteDMDImage(getEmulatorId(), getSelectedVersion(), game);
+      BackglassManagerControllerUtils.deleteDMDImage(emulatorId, selectedVersion, targetGame);
     }
   }
 
@@ -928,6 +942,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       String selectedVersion = getSelectedVersion();
       if (selectedVersion != null) {
         int emulatorId = getEmulatorId();
+        // the one of the former version
+        tableData = null;
+        refreshTableData(null);
         // parsing a big backglass takes time, never on the FX thread
         JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getDirectB2SData(emulatorId, selectedVersion))
             .thenAcceptLater(data -> {
@@ -1025,9 +1042,16 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       if (refreshingCounter == 0 && tableSettings != null) {
         save(s -> {
           s.setUsedLEDType(t1 != null ? t1.getId() : 0);
-          glowing.setDisable(t1 != null && t1.getId() == 1);
-          lightBulbOn.setDisable(t1 != null && t1.getId() == 1);
-          lightBulbOn.setSelected(false);
+          boolean rendered = t1 != null && t1.getId() == 1;
+          glowing.setDisable(rendered);
+          lightBulbOn.setDisable(rendered);
+          if (rendered) {
+            // not available for rendered LEDs, saved together with the LED type
+            s.setGlowBulbOn(false);
+            refreshingCounter++;
+            lightBulbOn.setSelected(false);
+            refreshingCounter--;
+          }
         });
       }
     });
@@ -1158,7 +1182,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       showBackgroundImage(null, true);
       showDmdImage(null, true);
 
-      loadImages(directB2SData.getEmulatorId(), directB2SData.getFilename());
+      loadImages(directB2SData);
 
       setLabelAndTooltip(filenameLabel, directB2SData.getFilename());
       setLabelAndTooltip(nameLabel, directB2SData.getName());
@@ -1315,6 +1339,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       activateCheckbox.setVisible(false);
     }
 
+    // the one of the former backglass
+    this.tableData = null;
     refreshTableData(null);
 
     int generation = ++setDataGeneration;
@@ -1449,7 +1475,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             finally {
               this.refreshingCounter--;
             }
-          });
+          })
+          .onErrorLater(ex -> LOG.error("Failed to load the backglass settings of table {}: {}", gameId, ex.getMessage(), ex));
     }
   }
 
@@ -1519,6 +1546,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private int dmdWindowsGameId = -1;
   private int dmdWindowsGeneration;
   private boolean dmdWindowsRefreshing;
+  /** the outputs of the tables whose ScoreView has been hidden in this session, by game id */
+  private final Map<Integer, Integer> formerScoreViewOutputs = new HashMap<>();
 
   private void initDmdWindows() {
     scoreViewCombo.setItems(FXCollections.observableArrayList(DmdWindows.OUTPUT_DISABLED, DmdWindows.OUTPUT_FLOATING, DmdWindows.OUTPUT_EMBEDDED));
@@ -1543,9 +1572,20 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     tableScoreViewCombo.setConverter(converter);
     scoreViewCombo.valueProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.ScoreView, n));
     tableScoreViewCombo.valueProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.TableScoreView, n));
-    // the same setting as the combo box of the table
-    hideScoreViewCheckbox.selectedProperty().addListener((obs, o, n) ->
-        saveDmdWindow(DmdWindows.Target.TableScoreView, n ? DmdWindows.OUTPUT_DISABLED : DmdWindows.INHERITED));
+    // the same setting as the combo box of the table, showing it again restores the former output
+    hideScoreViewCheckbox.selectedProperty().addListener((obs, o, n) -> {
+      if (dmdWindowsRefreshing) {
+        return;
+      }
+      if (n) {
+        Integer output = tableScoreViewCombo.getValue();
+        if (output != null && output != DmdWindows.OUTPUT_DISABLED) {
+          formerScoreViewOutputs.put(dmdWindowsGameId, output);
+        }
+      }
+      saveDmdWindow(DmdWindows.Target.TableScoreView,
+          n ? DmdWindows.OUTPUT_DISABLED : formerScoreViewOutputs.getOrDefault(dmdWindowsGameId, DmdWindows.INHERITED));
+    });
     vpinMameWindowCheckbox.selectedProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.VPinMame, n ? 1 : 0));
     virtualDmdCheckbox.selectedProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.VirtualDmd, n ? 1 : 0));
     vpinMameSetupItem.setVisible(Features.VPINMAME_OPTIONS);
@@ -1742,17 +1782,27 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     hideGrill.setDisable(tableSettings == null || tableData == null || tableData.getGrillHeight() == 0);
   }
 
-  private void loadImages(int emulatorId, String fileName) {
+  private static Image loadImage(String url) {
+    Image image = new Image(url);
+    if (image.isError()) {
+      throw new IllegalStateException("Cannot load " + url, image.getException());
+    }
+    return image;
+  }
+
+  private void loadImages(DirectB2SData data) {
+    int emulatorId = data.getEmulatorId();
+    String fileName = data.getFilename();
     JFXFuture.supplyAsync(() -> {
-          if (tableData != null && tableData.isBackgroundAvailable()) {
+          if (data.isBackgroundAvailable()) {
             String url = client.getBackglassServiceClient().getDirectB2sPreviewBackgroundUrl(emulatorId, fileName, true);
-            return new Image(url);
+            return loadImage(url);
           }
           return null;
         })
         .thenAcceptLater(_thumbnail -> {
           // Ignore old answer when a new backglass has been selected
-          if (getEmulatorId() != emulatorId || !getSelectedVersion().equals(fileName)) {
+          if (tableData != data) {
             return;
           }
 
@@ -1767,18 +1817,24 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
               resolutionLabel.setText(Messages.get("backglass.sidebar.resolution", (int) _thumbnail.getWidth(), (int) _thumbnail.getHeight()));
             }
           }
+        })
+        .onErrorLater(ex -> {
+          LOG.error("Cannot load the backglass image of {}: {}", fileName, ex.getMessage());
+          if (tableData == data) {
+            showBackgroundImage(null, false);
+          }
         });
 
     JFXFuture.supplyAsync(() -> {
-          if (tableData != null && tableData.isDmdImageAvailable()) {
+          if (data.isDmdImageAvailable()) {
             String url = client.getBackglassServiceClient().getDirectB2sDmdUrl(emulatorId, fileName);
-            return new Image(url);
+            return loadImage(url);
           }
           return null;
         })
         .thenAcceptLater(_dmdThumbnail -> {
           // Ignore old answer when a new backglass has been selected
-          if (getEmulatorId() != emulatorId || !getSelectedVersion().equals(fileName)) {
+          if (tableData != data) {
             return;
           }
 
@@ -1799,6 +1855,15 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
           else {
             dmdResolutionLabel.setText("");
             fullDmdLabel.setText(Messages.get("common.no"));
+          }
+        })
+        .onErrorLater(ex -> {
+          LOG.error("Cannot load the DMD image of {}: {}", fileName, ex.getMessage());
+          if (tableData == data) {
+            showDmdImage(null, false);
+            // a broken image can be replaced
+            uploadDMDBtn.setDisable(false);
+            uploadDMDEmptyBtn.setDisable(false);
           }
         });
   }
@@ -1880,6 +1945,10 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       .onErrorLater(e -> {
         LOG.error("Failed to save B2STableSettings.xml: " + e.getMessage());
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_save_b2stablesettings_xml", e.getMessage()));
+        // show the saved values again
+        if (this.game == targetGame && this.tableSettings == targetSettings) {
+          refreshTableSettings(targetGame.getId());
+        }
       });
   }
 

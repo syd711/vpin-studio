@@ -63,14 +63,18 @@ public class BackglassManagerDmdUploadProgressModel extends ProgressModel<File> 
   @Override
   public void processNext(ProgressResultModel progressResultModel, File f) {
     try {
-      if (f != null) {
-        client.getBackglassServiceClient().uploadDMDImage(emulatorId, fileName, f);
-      } else {
-        client.getBackglassServiceClient().removeDMDImage(emulatorId, fileName);
+      boolean success = f != null ? client.getBackglassServiceClient().uploadDMDImage(emulatorId, fileName, f)
+          : client.getBackglassServiceClient().removeDMDImage(emulatorId, fileName);
+      if (success) {
+        progressResultModel.addProcessed();
       }
-    } 
+      else {
+        progressResultModel.addError();
+      }
+    }
     catch (Exception e) {
-      LOG.error("Error waiting for server: " + e.getMessage(), e);
+      LOG.error("Failed to change the DMD image of {}: {}", fileName, e.getMessage(), e);
+      progressResultModel.addError();
     }
   }
 }

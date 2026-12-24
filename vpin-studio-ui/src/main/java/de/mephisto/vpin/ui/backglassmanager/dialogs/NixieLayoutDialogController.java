@@ -33,6 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
@@ -78,8 +80,9 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
   private int emulatorId;
   private int gameId;
   private NixieSettings settings;
-  private boolean tableDirty;
-  private boolean globalDirty;
+  /** the unsaved changes, applied to the settings already: they are applied again if the other scope is reset */
+  private final List<Consumer<NixieLayout>> tableChanges = new ArrayList<>();
+  private final List<Consumer<NixieLayout>> globalChanges = new ArrayList<>();
   private boolean updating;
   private boolean tableChanged;
   private boolean globalChanged;
@@ -165,17 +168,12 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     return isTableScope() ? settings.getTable() : settings.getGlobal();
   }
 
-  private void change(java.util.function.Consumer<NixieLayout> change) {
+  private void change(Consumer<NixieLayout> change) {
     if (updating || settings == null) {
       return;
     }
     change.accept(getLayout());
-    if (isTableScope()) {
-      tableDirty = true;
-    }
-    else {
-      globalDirty = true;
-    }
+    (isTableScope() ? tableChanges : globalChanges).add(change);
     saveBtn.setDisable(false);
   }
 
@@ -220,7 +218,7 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     form.setDisable(!settings.isLayoutsAvailable());
     glassCombo.setDisable(settings.getGlassImages().isEmpty());
     resetBtn.setDisable(!layout.isCustom() && !(isTableScope() && layout.getRenderer() != null));
-    saveBtn.setDisable(!tableDirty && !globalDirty);
+    saveBtn.setDisable(tableChanges.isEmpty() && globalChanges.isEmpty());
   }
 
   private void refreshTintReset() {
@@ -268,13 +266,21 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
       client.getVpxService().resetNixieLayout(emulatorId, table ? gameId : -1);
       markChanged(table);
       return client.getVpxService().getNixieSettings(emulatorId, gameId);
-    }, false);
+    }, updated -> {
+      settings = updated;
+      (table ? tableChanges : globalChanges).clear();
+      if (settings.getTable() != null) {
+        tableChanges.forEach(change -> change.accept(settings.getTable()));
+      }
+      globalChanges.forEach(change -> change.accept(settings.getGlobal()));
+      refresh();
+    });
   }
 
   @FXML
   private void onSave() {
-    NixieLayout table = tableDirty ? settings.getTable() : null;
-    NixieLayout global = globalDirty ? settings.getGlobal() : null;
+    NixieLayout table = !tableChanges.isEmpty() ? settings.getTable() : null;
+    NixieLayout global = !globalChanges.isEmpty() ? settings.getGlobal() : null;
     run(() -> {
       // the table first: its unchanged values are compared with the ones it inherited so far
       if (table != null) {
@@ -286,7 +292,7 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
         markChanged(false);
       }
       return settings;
-    }, true);
+    }, saved -> stage.close());
   }
 
   private void markChanged(boolean table) {
@@ -298,19 +304,12 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     }
   }
 
-  private void run(java.util.function.Supplier<NixieSettings> action, boolean close) {
+  private void run(Supplier<NixieSettings> action, Consumer<NixieSettings> onSuccess) {
     stage.getScene().getRoot().setDisable(true);
     JFXFuture.supplyAsync(action::get)
         .thenAcceptLater(updated -> {
           stage.getScene().getRoot().setDisable(false);
-          if (close) {
-            stage.close();
-            return;
-          }
-          settings = updated;
-          tableDirty = false;
-          globalDirty = false;
-          refresh();
+          onSuccess.accept(updated);
         })
         .onErrorLater(ex -> {
           stage.getScene().getRoot().setDisable(false);
