@@ -44,10 +44,10 @@
    <center>
       <HBox spacing="14.0" BorderPane.alignment="CENTER">
          <children>
-            <!-- screen list -->
-            <VBox maxWidth="290.0" minWidth="290.0" prefWidth="290.0" styleClass="sm-tile, sm-tile-bordered">
+            <!-- screen list: as wide as its longest row, but at least the width of the header -->
+            <VBox maxWidth="-Infinity" minWidth="-Infinity" styleClass="sm-tile, sm-tile-bordered">
                <children>
-                  <HBox alignment="BASELINE_LEFT" spacing="8.0" styleClass="sm-divider">
+                  <HBox alignment="BASELINE_LEFT" minWidth="288.0" spacing="8.0" styleClass="sm-divider">
                      <padding>
                         <Insets bottom="10.0" left="14.0" right="14.0" top="14.0" />
                      </padding>
@@ -56,7 +56,8 @@
                         <Label fx:id="countLabel" styleClass="sm-small" />
                      </children>
                   </HBox>
-                  <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
+                  <!-- minViewportHeight: includes the vertical scrollbar in the preferred width -->
+                  <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minViewportHeight="1.0" styleClass="sm-transparent-scroll" VBox.vgrow="ALWAYS">
                      <content>
                         <VBox fx:id="groupsBox" spacing="8.0">
                            <padding>

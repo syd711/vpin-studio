@@ -7,6 +7,8 @@ import de.mephisto.vpin.restclient.frontend.FrontendScreenSummary;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
+import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.system.SystemService;
@@ -31,11 +33,14 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.awt.*;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.Objects;
@@ -137,14 +142,19 @@ public class VPinScreenService implements InitializingBean {
 
   /**
    * @param emulatorName the name to add to the ones of the windows, null if there is only one emulator
-   * @return the windows of VPX 10.9 that are not embedded in the playfield, empty for older versions
+   * @return the windows of VPX 10.9, including the ones embedded in the playfield, empty for older versions
    */
   @NonNull
   static List<FrontendPlayerDisplay> toVpxDisplays(@Nullable String version, @NonNull Map<String, Map<String, String>> values,
                                                    @NonNull List<MonitorInfo> monitors, @Nullable String emulatorName) {
     List<FrontendPlayerDisplay> displays = new ArrayList<>();
+    FrontendPlayerDisplay playfield = toVpxDisplay(VPinScreen.PlayField, version, values, monitors);
     for (VPinScreen screen : List.of(VPinScreen.PlayField, VPinScreen.BackGlass, VPinScreen.DMD, VPinScreen.Topper)) {
-      FrontendPlayerDisplay display = toVpxDisplay(screen, version, values, monitors);
+      FrontendPlayerDisplay display = VPinScreen.PlayField.equals(screen) ? playfield : toVpxDisplay(screen, version, values, monitors);
+      DisplayWindow window = getDisplayWindow(screen);
+      if (display == null && playfield != null && window != null) {
+        display = toVpxEmbeddedDisplay(screen, window, values.getOrDefault(window.name().toLowerCase(Locale.ROOT), Map.of()), playfield);
+      }
       if (display != null) {
         String name = VPinScreen.DMD.equals(screen) ? DisplayWindow.ScoreView.name() : display.getName();
         display.setName(emulatorName != null ? name + " (" + emulatorName + ")" : name);
@@ -155,19 +165,93 @@ public class VPinScreenService implements InitializingBean {
   }
 
   /**
+   * Places a window that is embedded in the playfield window like VPX 10.9 does (vpinball {@code RenderOutput::SetMode}):
+   * {@code <Window>WndX}, {@code <Window>WndY} are relative to the playfield window, the size is limited to it and the
+   * window is moved if it would exceed the right or bottom border.
+   *
+   * @param playfield the playfield window, it is only available for the current settings format
+   * @return null if the window is not embedded ({@code <Window>Output} is not 2)
+   */
+  @Nullable
+  static FrontendPlayerDisplay toVpxEmbeddedDisplay(@NonNull VPinScreen screen, @NonNull DisplayWindow window,
+                                                    @NonNull Map<String, String> section, @NonNull FrontendPlayerDisplay playfield) {
+    String prefix = window.name().toLowerCase(Locale.ROOT);
+    if (vpxIniInt(section, window.getOutputKey().toLowerCase(Locale.ROOT), 0) != 2) {
+      return null;
+    }
+    int width = Math.min(vpxIniInt(section, prefix + "width", 16384), playfield.getWidth());
+    int height = Math.min(vpxIniInt(section, prefix + "height", 16384), playfield.getHeight());
+    if (width <= 0 || height <= 0) {
+      return null;
+    }
+    FrontendPlayerDisplay display = new FrontendPlayerDisplay(screen);
+    display.setMonitor(playfield.getMonitor());
+    display.setEmbedded(true);
+    display.setX(playfield.getX() + Math.min(vpxIniInt(section, prefix + "wndx", 0), playfield.getWidth() - width));
+    display.setY(playfield.getY() + Math.min(vpxIniInt(section, prefix + "wndy", 0), playfield.getHeight() - height));
+    display.setWidth(width);
+    display.setHeight(height);
+    return display;
+  }
+
+  /**
+   * Sets the file the displays can be edited in with the text editor.
+   */
+  private static void setConfigFile(@NonNull List<FrontendPlayerDisplay> displays, @NonNull TextEditorFileTypes type, int emulatorId, @Nullable File file) {
+    if (file == null || !file.exists()) {
+      return;
+    }
+    TextEditorFile configFile = new TextEditorFile(type);
+    configFile.setEmulatorId(emulatorId);
+    configFile.setPath(file.getAbsolutePath());
+    displays.forEach(display -> display.setConfigFile(configFile));
+  }
+
+  @NonNull
+  private List<FrontendPlayerDisplay> getEditableScreenResDisplays() {
+    DirectB2sScreenRes screenres = backglassService.getGlobalScreenRes();
+    List<FrontendPlayerDisplay> displays = screenResToDisplays(screenres);
+    if (screenres != null) {
+      setConfigFile(displays, TextEditorFileTypes.ScreenResTxt, 0, new File(screenres.getScreenresFilePath()));
+    }
+    return displays;
+  }
+
+  @NonNull
+  private List<GameEmulator> getEnabledVpxEmulators() {
+    return frontendService.getFrontendConnector().getEmulators().stream()
+        .filter(e -> e.isVpxEmulator() && e.isEnabled()).toList();
+  }
+
+  /**
+   * @return the windows of all VPX 10.9 installations, only once for emulators that share a VPinballX.ini
+   */
+  @NonNull
+  private List<FrontendPlayerDisplay> getVpxWindowDisplays(@NonNull List<GameEmulator> emulators, @NonNull List<MonitorInfo> monitors) {
+    List<FrontendPlayerDisplay> result = new ArrayList<>();
+    Set<File> iniFiles = new HashSet<>();
+    for (GameEmulator emulator : emulators) {
+      List<FrontendPlayerDisplay> displays = toVpxDisplays(emulator.getEmulatorVersion(), vpxSettingsService.getIniValues(emulator),
+          monitors, emulators.size() > 1 ? emulator.getName() : null);
+      File ini = vpxService.getVPXFile(emulator);
+      if (!displays.isEmpty() && iniFiles.add(ini)) {
+        setConfigFile(displays, TextEditorFileTypes.VPinballXIni, emulator.getId(), ini);
+        result.addAll(displays);
+      }
+    }
+    return result;
+  }
+
+  /**
    * There are no frontend displays in Standalone mode, but the windows of all VPX 10.9 installations. The screenres.txt
    * is only used by the B2S server of older versions and the other emulators.
    */
   private FrontendScreenSummary getStandaloneScreenSummary(@NonNull List<MonitorInfo> monitors) {
-    List<GameEmulator> emulators = frontendService.getFrontendConnector().getEmulators().stream()
-        .filter(e -> e.isVpxEmulator() && e.isEnabled()).toList();
+    List<GameEmulator> emulators = getEnabledVpxEmulators();
     FrontendScreenSummary summary = new FrontendScreenSummary();
-    for (GameEmulator emulator : emulators) {
-      summary.getVpxDisplaysDisplays().addAll(toVpxDisplays(emulator.getEmulatorVersion(), vpxSettingsService.getIniValues(emulator),
-          monitors, emulators.size() > 1 ? emulator.getName() : null));
-    }
+    summary.getVpxDisplaysDisplays().addAll(getVpxWindowDisplays(emulators, monitors));
     if (emulators.isEmpty() || emulators.stream().anyMatch(e -> !EmulatorVersion.isVpx109CommandLine(e.getEmulatorVersion()))) {
-      summary.setScreenResDisplays(getScreenResDisplays());
+      summary.setScreenResDisplays(getEditableScreenResDisplays());
       List<String> errors = new ArrayList<>();
       checkMonitors(errors, monitors);
       summary.setErrors(errors);
@@ -490,16 +574,20 @@ public class VPinScreenService implements InitializingBean {
     }
 
     FrontendScreenSummary summary = new FrontendScreenSummary();
-    summary.setScreenResDisplays(getScreenResDisplays());
+    summary.setScreenResDisplays(getEditableScreenResDisplays());
     //we do not want the cached version here
     //do not add monitorInfo as it is already done  by the connector
     summary.setFrontendDisplays(getFrontendDisplays(true));
+    setConfigFile(summary.getFrontendDisplays(), TextEditorFileTypes.LOCAL_GAME_FILE, 0, frontendService.getFrontendConnector().getDisplayConfigFile());
     summary.setVpxDisplaysDisplays(getVpxDisplays(true));
 
     List<String> errors = new ArrayList<>();
     checkMonitors(errors, monitors);
     checkDisplays(errors, summary.getVpxDisplaysDisplays(), summary.getScreenResDisplays(), summary.getFrontendDisplays());
     summary.setErrors(errors);
+
+    // only shown: the windows of VPX 10.9 do not have to match the screens of the frontend
+    summary.getVpxDisplaysDisplays().addAll(getVpxWindowDisplays(getEnabledVpxEmulators(), monitors));
     return summary;
   }
 

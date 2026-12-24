@@ -40,13 +40,17 @@ public class McpBackglassTools implements McpToolProvider {
 
   private static final int MAX_SKIP_FRAMES = 100;
 
+  /** the settings the B2S plugin of VPX 10.9 uses */
+  private static final List<String> PLUGIN_SETTINGS = List.of("hideGrill", "dualMode", "ledType");
+
   /**
    * The values of the visibility options of a table, as offered in the Backglass Manager.
    */
   static final Choice VISIBILITY = new Choice("VISIBLE", 0, "HIDDEN", 1, "STANDARD", 2);
   static final Choice START_AS_EXE = new Choice("NO", 0, "YES", 1, "SERVER_DEFAULT", 2);
   static final Choice LED_TYPE = new Choice("SIMPLE", 1, "DREAM7", 2);
-  static final Choice DUAL_MODE = new Choice("AUTHENTIC", 1, "FANTASY", 2);
+  static final Choice TABLE_LED_TYPE = new Choice("SIMPLE", 1, "DREAM7", 2, "STANDARD", 0);
+  static final Choice DUAL_MODE = new Choice("AUTHENTIC", 1, "FANTASY", 2, "STANDARD", 0);
   static final Choice GLOWING = new Choice("OFF", 0, "LOW", 1, "MEDIUM", 2, "HIGH", 3, "DEFAULT", -1);
   static final Choice FORM_POSITION = new Choice("BACK", DirectB2sConstants.FORM_TO_BACK, "FRONT", DirectB2sConstants.FORM_TO_FRONT,
       "STANDARD", DirectB2sConstants.FORM_TO_STANDARD);
@@ -76,6 +80,7 @@ public class McpBackglassTools implements McpToolProvider {
         "Returns the B2S backglass server settings of a table, as shown in the Backglass Manager: visibility of the "
             + "grill, the DMD and the backglass, start as EXE, skip frames, LED type, glowing and window position. "
             + "The settings are stored per ROM (or table name), so tables sharing a ROM share them. "
+            + "Tables shown by the B2S plugin of VPX 10.9 have their own settings and only use hideGrill, dualMode and ledType. "
             + "STANDARD and SERVER_DEFAULT mean the server default applies, see get_backglass_server_settings.",
         schema(Map.of("id", prop("integer", "The table id, see search_tables.")), List.of("id")),
         args -> {
@@ -91,7 +96,7 @@ public class McpBackglassTools implements McpToolProvider {
     tableProps.put("hideB2SDMD", prop("boolean", "true hides the B2S DMD (the score display of the backglass file)."));
     tableProps.put("hideB2SBackglass", prop("boolean", "true hides the backglass."));
     tableProps.put("startAsExe", enumProp("Start the backglass server as separate EXE.", START_AS_EXE.names()));
-    tableProps.put("ledType", enumProp("The LED type of the score displays.", LED_TYPE.names()));
+    tableProps.put("ledType", enumProp("The LED type of the score displays.", TABLE_LED_TYPE.names()));
     tableProps.put("dualMode", enumProp("For backglasses with two modes.", DUAL_MODE.names()));
     tableProps.put("glowing", enumProp("Glowing of the lights.", GLOWING.names()));
     tableProps.put("glowBulbOn", prop("boolean", "Light bulbs on."));
@@ -191,7 +196,7 @@ public class McpBackglassTools implements McpToolProvider {
     bool(args, "hideB2SDMD", settings::setHideB2SDMD, updated);
     bool(args, "hideB2SBackglass", settings::setHideB2SBackglass, updated);
     choice(args, "startAsExe", START_AS_EXE, settings::setStartAsEXE, updated);
-    choice(args, "ledType", LED_TYPE, settings::setUsedLEDType, updated);
+    choice(args, "ledType", TABLE_LED_TYPE, settings::setUsedLEDType, updated);
     choice(args, "dualMode", DUAL_MODE, settings::setDualMode, updated);
     choice(args, "glowing", GLOWING, settings::setGlowIndex, updated);
     bool(args, "glowBulbOn", settings::setGlowBulbOn, updated);
@@ -203,6 +208,13 @@ public class McpBackglassTools implements McpToolProvider {
     bool(args, "formNoFocus", settings::setFormNoFocus, updated);
     if (updated.isEmpty()) {
       throw new McpToolException("Nothing to update: pass at least one setting, see get_backglass_settings.");
+    }
+    if (settings.isPluginUsed()) {
+      List<String> ignored = updated.stream().filter(name -> !PLUGIN_SETTINGS.contains(name)).toList();
+      if (!ignored.isEmpty()) {
+        throw new McpToolException("The B2S plugin of VPX 10.9 shows this backglass, it only supports " + PLUGIN_SETTINGS
+            + ". Not supported: " + ignored + ".");
+      }
     }
 
     try {
@@ -225,13 +237,14 @@ public class McpBackglassTools implements McpToolProvider {
     m.put("tableId", game.getId());
     m.put("tableName", game.getGameDisplayName());
     m.put("rom", s.getRom());
+    m.put("b2sPluginUsed", s.isPluginUsed());
     m.put("hideGrill", VISIBILITY.name(s.getHideGrill()));
     m.put("hideDMD", VISIBILITY.name(s.getHideDMD()));
     m.put("startBackground", VISIBILITY.name(s.getStartBackground()));
     m.put("hideB2SDMD", s.isHideB2SDMD());
     m.put("hideB2SBackglass", s.isHideB2SBackglass());
     m.put("startAsExe", START_AS_EXE.name(s.getStartAsEXE()));
-    m.put("ledType", LED_TYPE.name(s.getUsedLEDType()));
+    m.put("ledType", TABLE_LED_TYPE.name(s.getUsedLEDType()));
     m.put("dualMode", DUAL_MODE.name(s.getDualMode()));
     m.put("glowing", GLOWING.name(s.getGlowIndex()));
     m.put("glowBulbOn", s.isGlowBulbOn());

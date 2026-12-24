@@ -3,7 +3,9 @@ package de.mephisto.vpin.restclient.textedit;
 public enum TextEditorFileTypes {
   DmdDeviceIni, VPinballXIni, VPMAliasTxt, VBScript, DOFLinxINI, LOCAL_GAME_FILE,
   /** the alias.txt the PinMAME plugin of VPX 10.9 reads for a table, the file id is the table id */
-  PinMameAliasTxt;
+  PinMameAliasTxt,
+  /** the global screenres.txt of the B2S server */
+  ScreenResTxt;
 
 //  @Override
 //  public String toString() {

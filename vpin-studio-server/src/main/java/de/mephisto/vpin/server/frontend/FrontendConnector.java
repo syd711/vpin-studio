@@ -129,6 +129,14 @@ public interface FrontendConnector {
 
   List<FrontendPlayerDisplay> getFrontendPlayerDisplays();
 
+  /**
+   * @return the file {@link #getFrontendPlayerDisplays()} are read from, null if the frontend has none
+   */
+  @Nullable
+  default File getDisplayConfigFile() {
+    return null;
+  }
+
   //----------------------------------
   // Playlists management
 

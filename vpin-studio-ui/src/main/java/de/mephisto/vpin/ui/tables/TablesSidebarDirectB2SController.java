@@ -4,7 +4,9 @@ import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.assets.AssetType;
+import de.mephisto.vpin.restclient.directb2s.B2SDmdDisplay;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
+import de.mephisto.vpin.restclient.directb2s.DirectB2SDetail;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
@@ -37,6 +39,7 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -79,7 +82,15 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
       new B2SLedType(2, Messages.get("dialog.b2s_dream7_leds"))
   );
 
+  /** the B2S server settings have their own empty value */
+  public final static List<B2SLedType> TABLE_LED_TYPES = Arrays.asList(
+      new B2SLedType(0, Messages.get("dialog.b2s_standard")),
+      LED_TYPES.get(0),
+      LED_TYPES.get(1)
+  );
+
   public final static List<B2SDualMode> DUAL_MODES = Arrays.asList(
+      new B2SDualMode(0, Messages.get("dialog.b2s_standard")),
       new B2SDualMode(1, Messages.get("dialog.b2s_authentic")),
       new B2SDualMode(2, Messages.get("dialog.b2s_fantasy"))
   );
@@ -171,6 +182,15 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
   private Pane noneActiveInfo;
 
   @FXML
+  private Label noneActiveLabel;
+
+  @FXML
+  private Pane scoreViewInfo;
+
+  @FXML
+  private Label scoreViewLabel;
+
+  @FXML
   private Label directB2SLabel;
 
   @FXML
@@ -247,6 +267,10 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
   private boolean saveEnabled;
   private PauseTransition saveEnableDelay;
   private String latestSelection;
+
+  // validation details of the selected version, null until they are loaded
+  private DirectB2SDetail detail;
+  private int detailGeneration;
 
   // guards the directB2SCombo listener against programmatic (re-)population in refreshView
   private boolean refreshing;
@@ -336,6 +360,8 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     emptyDataBox.managedProperty().bindBidirectional(emptyDataBox.visibleProperty());
     versionSelectorPane.managedProperty().bindBidirectional(versionSelectorPane.visibleProperty());
     noneActiveInfo.managedProperty().bindBidirectional(noneActiveInfo.visibleProperty());
+    scoreViewInfo.managedProperty().bindBidirectional(scoreViewInfo.visibleProperty());
+    scoreViewInfo.setVisible(false);
     directB2SCombo.managedProperty().bindBidirectional(directB2SCombo.visibleProperty());
     directB2SLabel.managedProperty().bindBidirectional(directB2SLabel.visibleProperty());
     versionSelectorPane.setVisible(false);
@@ -398,6 +424,9 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
     hideDMD.setItems(FXCollections.observableList(VISIBILITIES));
     hideDMD.valueProperty().addListener((observableValue, aBoolean, t1) -> {
+      if (refreshing) {
+        return;
+      }
       tableSettings.setHideDMD(t1.getId());
       save();
     });
@@ -405,6 +434,9 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     SpinnerValueFactory.IntegerSpinnerValueFactory factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 0);
     skipLampFrames.setValueFactory(factory);
     factory.valueProperty().addListener((observableValue, integer, t1) -> {
+      if (refreshing) {
+        return;
+      }
       debouncer.debounce("skipLampFrames", () -> {
         tableSettings.setLampsSkipFrames(t1);
         save();
@@ -414,6 +446,9 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 0);
     skipGIFrames.setValueFactory(factory);
     factory.valueProperty().addListener((observableValue, integer, t1) -> {
+      if (refreshing) {
+        return;
+      }
       debouncer.debounce("skipGIFrames", () -> {
         tableSettings.setGiStringsSkipFrames(t1);
         save();
@@ -423,6 +458,9 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 0);
     skipSolenoidFrames.setValueFactory(factory);
     factory.valueProperty().addListener((observableValue, integer, t1) -> {
+      if (refreshing) {
+        return;
+      }
       debouncer.debounce("skipSolenoidFrames", () -> {
         tableSettings.setSolenoidsSkipFrames(t1);
         save();
@@ -432,6 +470,9 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 0);
     skipLEDFrames.setValueFactory(factory);
     factory.valueProperty().addListener((observableValue, integer, t1) -> {
+      if (refreshing) {
+        return;
+      }
       debouncer.debounce("skipLEDFrames", () -> {
         tableSettings.setLedsSkipFrames(t1);
         save();
@@ -441,24 +482,33 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
     glowing.setItems(FXCollections.observableList(GLOWINGS));
     glowing.valueProperty().addListener((observableValue, aBoolean, t1) -> {
+      if (refreshing) {
+        return;
+      }
       tableSettings.setGlowIndex(t1.getId());
       save();
     });
 
     lightBulbOn.selectedProperty().addListener((observable, oldValue, newValue) -> {
+      if (refreshing) {
+        return;
+      }
       tableSettings.setGlowBulbOn(newValue);
       save();
     });
 
     startAsExe.setItems(FXCollections.observableList(START_AS_EXE));
     startAsExe.valueProperty().addListener((observable, oldValue, newValue) -> {
+      if (refreshing) {
+        return;
+      }
       tableSettings.setStartAsEXE(newValue.getId());
       save();
     });
 
-    usedLEDType.setItems(FXCollections.observableList(LED_TYPES));
+    usedLEDType.setItems(FXCollections.observableList(TABLE_LED_TYPES));
     usedLEDType.valueProperty().addListener((observableValue, aBoolean, t1) -> {
-      if (t1 != null) {
+      if (!refreshing && t1 != null) {
         tableSettings.setUsedLEDType(t1.getId());
         glowing.setDisable(t1.getId() == 1);
         lightBulbOn.setDisable(t1.getId() == 1);
@@ -469,7 +519,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
     dualModes.setItems(FXCollections.observableList(DUAL_MODES));
     dualModes.valueProperty().addListener((observableValue, aBoolean, t1) -> {
-      if (t1 != null) {
+      if (!refreshing && t1 != null) {
         tableSettings.setDualMode(t1.getId());
         save();
       }
@@ -478,17 +528,26 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
     startBackground.setItems(FXCollections.observableList(VISIBILITIES));
     startBackground.valueProperty().addListener((observableValue, aBoolean, t1) -> {
+      if (refreshing) {
+        return;
+      }
       tableSettings.setStartBackground(t1.getId());
       save();
     });
 
     formToPosition.setItems(FXCollections.observableList(FORM_POSITIONS));
     formToPosition.valueProperty().addListener((observable, oldValue, newValue) -> {
+      if (refreshing) {
+        return;
+      }
       tableSettings.setFormToPosition(newValue.getId());
       save();
     });
 
     formNoFocus.selectedProperty().addListener((observable, oldValue, newValue) -> {
+      if (refreshing) {
+        return;
+      }
       tableSettings.setFormNoFocus(newValue);
       save();
     });
@@ -500,25 +559,81 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     activateCheckbox.setSelected(false);
     String selectedVersion = getSelectedVersion();
     if (selectedVersion != null && game.isPresent()) {
-      activateCheckbox.setSelected(isActiveVersion(selectedVersion, game.get().getDirectB2SVersions()));
+      activateCheckbox.setSelected(isActiveVersion(selectedVersion, game.get().getDirectB2SVersions(), isB2SProLoaded()));
     }
+    boolean b2sProIgnored = !isB2SProLoaded() && BackglassFileType.isB2SPro(selectedVersion);
+    activateCheckbox.setDisable(b2sProIgnored);
+    noneActiveLabel.setText(Messages.get(b2sProIgnored ? "validation.backglass.b2spro_unsupported.label"
+        : "backglass.directb2s_sidebar.none_of_the_backglasses_is_currently_activated"));
     noneActiveInfo.setVisible(!activateCheckbox.isSelected());
     activateCheckbox.selectedProperty().addListener(activationChangeListener);
   }
 
 
+  private boolean isB2SProLoaded() {
+    return detail == null || detail.isB2sProLoaded();
+  }
+
+  /**
+   * Loads what the server knows about the selected version: if .B2SPro files are loaded and what VPX 10.9 shows on its
+   * ScoreView. Not loaded together with the data of the backglass, the sidebar does not have to wait for it.
+   */
+  private void refreshDetail(@NonNull GameRepresentation game, @NonNull String version, @Nullable DirectB2SData data) {
+    int generation = ++detailGeneration;
+    JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().getDirectB2SDetail(game.getEmulatorId(), version, game.getId()))
+        .thenAcceptLater(result -> {
+          // another table or version has been selected meanwhile
+          if (generation != detailGeneration) {
+            return;
+          }
+          detail = result;
+          refreshStatusCheckbox();
+          String key = getScoreViewKey(tableSettings, data, result);
+          scoreViewInfo.setVisible(key != null);
+          scoreViewLabel.setText(key != null ? Messages.get(key) : "");
+        })
+        .onErrorLater(ex -> LOG.error("Failed to read the details of {}: {}", version, ex.getMessage()));
+  }
+
+  /**
+   * @return the message that tells if the DMD image is visible in VPX 10.9, which only shows it on its ScoreView; null if
+   * the B2S plugin does not show the backglass or if there is no DMD image
+   */
+  @Nullable
+  static String getScoreViewKey(@Nullable DirectB2STableSettings settings, @Nullable DirectB2SData data, @Nullable DirectB2SDetail detail) {
+    if (settings == null || !settings.isPluginUsed() || data == null || detail == null || !data.isDmdImageAvailable()
+        || BackglassFileType.isB2SPro(data.getFilename())) {
+      return null;
+    }
+    if (detail.isB2sScoreViewHidden()) {
+      return "tables.tables_sidebar_directb2s.scoreview_nixie";
+    }
+    if (!detail.isB2sScoreView()) {
+      return "tables.tables_sidebar_directb2s.scoreview_disabled";
+    }
+    if (data.getDmdDisplayList().stream().anyMatch(B2SDmdDisplay::isScoreView)) {
+      return "tables.tables_sidebar_directb2s.scoreview_dmd";
+    }
+    // score displays are for games without DMD
+    return data.getNbScores() > 0 ? "tables.tables_sidebar_directb2s.scoreview_image" : "tables.tables_sidebar_directb2s.scoreview_no_dmd";
+  }
+
   /**
    * Same semantics as DirectB2S#addVersion / the backglass manager: a version is active when it is a main file
-   * (no unique " (n)" marker). When both a main .directb2s and a main .B2SPro file exist, the .B2SPro one wins.
+   * (no unique " (n)" marker). When both a main .directb2s and a main .B2SPro file exist, the .B2SPro one wins, unless
+   * the B2S server or plugin does not load .B2SPro files.
    * Do not compare with the game's directB2SPath, it is resolved differently (table name / folder name lookup)
    * and may not match the backglass group the versions belong to.
    */
-  static boolean isActiveVersion(@NonNull String version, @NonNull List<String> versions) {
+  static boolean isActiveVersion(@NonNull String version, @NonNull List<String> versions, boolean b2sProLoaded) {
     String name = FilenameUtils.getName(version);
     if (!FileUtils.isMainFilename(name)) {
       return false;
     }
     if (BackglassFileType.isB2SPro(name)) {
+      return b2sProLoaded;
+    }
+    if (!b2sProLoaded) {
       return true;
     }
     return versions.stream()
@@ -621,6 +736,8 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
   public void refreshView(Optional<GameRepresentation> g) {
     setSaveEnabled(false);
+    detailGeneration++;
+    scoreViewInfo.setVisible(false);
     // block the combo listener while we (re-)populate the version selector below
     refreshing = true;
 
@@ -695,11 +812,14 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
           tableData = client.getBackglassServiceClient().getDirectB2SData(g.get().getEmulatorId(), selectedVersion);
         }
         refreshStatusCheckbox();
+        if (selectedVersion != null) {
+          refreshDetail(g.get(), selectedVersion, tableData);
+        }
 
         GameRepresentation game = g.get();
         GameEmulatorRepresentation emulatorRepresentation = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
         dmdPositionBtn.setVisible(emulatorRepresentation.isVpxEmulator());
-        showB2SPluginSettings(emulatorRepresentation.isB2SPluginEmulator());
+        showB2SPluginSettings(tableSettings != null && tableSettings.isPluginUsed());
         nameLabel.setText(tableData.getName());
         typeLabel.setText(DirectB2SData.getTableType(tableData.getTableType()));
         authorLabel.setText(tableData.getAuthor());
@@ -711,14 +831,12 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
         bulbsLabel.setText(String.valueOf(tableData.getIlluminations()));
         modificationDateLabel.setText(tableData.getModificationDate() != null ? SimpleDateFormat.getDateTimeInstance().format(Date.from(tableData.getModificationDate())) : "");
 
-        hideGrill.setDisable(tableData.getGrillHeight() == 0);
-
         if (tableData.isBackgroundAvailable()) {
           resolutionLabel.setText(Messages.get("tables.tables_sidebar_directb2s.loading"));
           JFXFuture.supplyAsync(() -> new Image(client.getBackglassServiceClient().getDirectB2sPreviewBackgroundUrl(tableData.getEmulatorId(), tableData.getFilename(), true), false))
               .thenAcceptLater(imageToLoad -> {
                 thumbnailImage.setImage(imageToLoad);
-                if (tableSettings.isHideB2SBackglass()) {
+                if (tableSettings != null && tableSettings.isHideB2SBackglass()) {
                   resolutionLabel.setText(Messages.get("tables.tables_sidebar_directb2s.backglass_hidden"));
                   JFXHelper.setImageDisabled(thumbnailImage, true);
                 }
@@ -737,7 +855,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
           JFXFuture.supplyAsync(() -> new Image(client.getBackglassServiceClient().getDirectB2sDmdUrl(tableData.getEmulatorId(), tableData.getFilename()), false))
               .thenAcceptLater(image -> {
                 dmdThumbnailImage.setImage(image);
-                if (tableSettings.isHideB2SDMD()) {
+                if (tableSettings != null && tableSettings.isHideB2SDMD()) {
                   dmdResolutionLabel.setText(Messages.get("backglass.directb2s_admin_filter.b2s_dmd_hidden"));
                   JFXHelper.setImageDisabled(dmdThumbnailImage, true);
                 }
@@ -763,7 +881,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
           skipLEDFrames.getValueFactory().valueProperty().set(tableSettings.getLedsSkipFrames());
           lightBulbOn.selectedProperty().setValue(tableSettings.isGlowBulbOn());
           glowing.setValue(GLOWINGS.stream().filter(v -> v.getId() == tableSettings.getGlowIndex()).findFirst().orElse(null));
-          usedLEDType.setValue(LED_TYPES.stream().filter(v -> v.getId() == tableSettings.getUsedLEDType()).findFirst().orElse(null));
+          usedLEDType.setValue(TABLE_LED_TYPES.stream().filter(v -> v.getId() == tableSettings.getUsedLEDType()).findFirst().orElse(null));
           startBackground.setValue(VISIBILITIES.stream().filter(v -> v.getId() == tableSettings.getStartBackground()).findFirst().orElse(null));
           formToPosition.setValue(FORM_POSITIONS.stream().filter(v -> v.getId() == tableSettings.getFormToPosition()).findFirst().orElse(null));
           startAsExe.setValue(START_AS_EXE.stream().filter(v -> v.getId() == tableSettings.getStartAsEXE()).findFirst().orElse(null));
@@ -778,13 +896,18 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
         startAsExeServer.setDisable(true);
 
-        skipGIFrames.setDisable(tableData.getIlluminations() == 0);
-        skipSolenoidFrames.setDisable(tableData.getIlluminations() == 0);
-        skipLampFrames.setDisable(tableData.getIlluminations() == 0);
-        skipLEDFrames.setDisable(tableData.getIlluminations() == 0);
-        glowing.setDisable(usedLEDType.getValue() != null && usedLEDType.getValue().getId() == 1);
-        lightBulbOn.setDisable(usedLEDType.getValue() != null && usedLEDType.getValue().getId() == 1);
-        dualModes.setDisable(tableData.getDualBackglass() == 0);
+        // a table without ROM has no settings of the B2S server
+        boolean noSettings = tableSettings == null;
+        boolean noIlluminations = noSettings || tableData.getIlluminations() == 0;
+        boolean noGlow = noSettings || tableSettings.getUsedLEDType() == 1;
+        hideGrill.setDisable(noSettings || tableData.getGrillHeight() == 0);
+        skipGIFrames.setDisable(noIlluminations);
+        skipSolenoidFrames.setDisable(noIlluminations);
+        skipLampFrames.setDisable(noIlluminations);
+        skipLEDFrames.setDisable(noIlluminations);
+        glowing.setDisable(noGlow);
+        lightBulbOn.setDisable(noGlow);
+        dualModes.setDisable(noSettings || tableData.getDualBackglass() == 0);
 
         // all controls are populated now, re-enable the settings listeners
         refreshing = false;

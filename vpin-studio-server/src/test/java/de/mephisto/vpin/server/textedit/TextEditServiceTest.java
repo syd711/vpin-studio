@@ -4,6 +4,8 @@ import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
+import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
+import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -26,6 +28,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -61,6 +65,9 @@ public class TextEditServiceTest {
 
   @Mock
   private VPXService vpxService;
+
+  @Mock
+  private BackglassService backglassService;
 
   @InjectMocks
   private TextEditService textEditService;
@@ -224,6 +231,36 @@ public class TextEditServiceTest {
 
     assertArrayEquals("@echo off\r\n:start\r\nrem ä\r\ngoto start\r\n".getBytes(TextFileContent.WINDOWS_1252),
         Files.readAllBytes(testFile.toPath()));
+  }
+
+  @Test
+  void save_keepsUtf16_forLocalGameFile() throws Exception {
+    for (Charset charset : List.of(StandardCharsets.UTF_16LE, StandardCharsets.UTF_16BE)) {
+      File ini = new File(allowedDir.toFile(), "PinballX.ini");
+      Files.write(ini.toPath(), "\uFEFF[Display]\r\nMonitor=0\r\n".getBytes(charset));
+
+      TextEditorFile file = textEditService.getText(new TextEditorFile(ini));
+      assertEquals("[Display]\nMonitor=0\n", file.getContent());
+
+      file.setContent("[Display]\nMonitor=1\n");
+      textEditService.save(file);
+      assertArrayEquals("\uFEFF[Display]\r\nMonitor=1\r\n".getBytes(charset), Files.readAllBytes(ini.toPath()));
+    }
+  }
+
+  @Test
+  void screenRes_isLoadedAndSaved_outsideOfTheKnownFolders(@TempDir Path b2sDir) throws Exception {
+    File txt = new File(b2sDir.toFile(), "ScreenRes.txt");
+    Files.writeString(txt.toPath(), "1920\n1080\n");
+    DirectB2sScreenRes screenRes = new DirectB2sScreenRes();
+    screenRes.setScreenresFilePath(txt.getAbsolutePath());
+    when(backglassService.getGlobalScreenRes()).thenReturn(screenRes);
+
+    TextEditorFile file = textEditService.getText(new TextEditorFile(TextEditorFileTypes.ScreenResTxt));
+    assertEquals("1920\n1080\n", file.getContent());
+    file.setContent("3840\n2160\n");
+    textEditService.save(file);
+    assertEquals("3840\n2160\n", Files.readString(txt.toPath()));
   }
 
   @Test

@@ -274,7 +274,7 @@ public class VpaService implements InitializingBean {
         }
 
         if (backupSettings.isB2sSettings()) {
-          DirectB2STableSettings tableSettings = backglassService.getTableSettings(game);
+          DirectB2STableSettings tableSettings = backglassService.getStoredTableSettings(game);
           if (tableSettings != null) {
             zipB2STableSettings(jobDescriptor, tableSettings, zipOut);
           }

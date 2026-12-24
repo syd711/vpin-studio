@@ -804,6 +804,11 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
 //  }
 
   @Override
+  public File getDisplayConfigFile() {
+    return new File(getInstallationFolder(), "PinUpPlayer.ini");
+  }
+
+  @Override
   public List<FrontendPlayerDisplay> getFrontendPlayerDisplays() {
     List<FrontendPlayerDisplay> result = new ArrayList<>();
     try {

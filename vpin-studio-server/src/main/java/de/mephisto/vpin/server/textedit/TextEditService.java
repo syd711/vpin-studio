@@ -5,6 +5,8 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
+import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
+import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -70,6 +72,9 @@ public class TextEditService {
   @Autowired
   private VPXService vpxService;
 
+  @Autowired
+  private BackglassService backglassService;
+
   public TextEditorFile getText(TextEditorFile textEditorFile) throws Exception {
     try {
       TextEditorFileTypes type = getType(textEditorFile);
@@ -82,6 +87,9 @@ public class TextEditService {
         }
         case VPinballXIni: {
           return load(textEditorFile, vpxService.getVPXFile(getVpxEmulator(textEditorFile)));
+        }
+        case ScreenResTxt: {
+          return load(textEditorFile, getScreenResFile());
         }
         case VPMAliasTxt: {
           GameEmulator emulator = getEmulator(textEditorFile);
@@ -148,6 +156,9 @@ public class TextEditService {
         }
         case VPinballXIni: {
           return write(textEditorFile, vpxService.getVPXFile(getVpxEmulator(textEditorFile)));
+        }
+        case ScreenResTxt: {
+          return write(textEditorFile, getScreenResFile());
         }
         case LOCAL_GAME_FILE: {
           return write(textEditorFile, getLocalFile(textEditorFile));
@@ -299,6 +310,14 @@ public class TextEditService {
       throw new ResponseStatusException(NOT_FOUND, "The PinMAME plugin has no PinMAME folder.");
     }
     return aliasFile;
+  }
+
+  private File getScreenResFile() {
+    DirectB2sScreenRes screenRes = backglassService.getGlobalScreenRes();
+    if (screenRes == null) {
+      throw new ResponseStatusException(NOT_FOUND, "The screenres.txt of the B2S server was not found.");
+    }
+    return new File(screenRes.getScreenresFilePath());
   }
 
   private GameEmulator getEmulator(TextEditorFile textEditorFile) {

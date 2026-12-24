@@ -80,7 +80,8 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
       }
     }
 
-    if (isValidationEnabled(directb2s, CODE_NOT_RUN_AS_EXE)) {
+    // the B2S plugin of VPX 10.9 has no start mode
+    if (isValidationEnabled(directb2s, CODE_NOT_RUN_AS_EXE) && (tableSettings == null || !tableSettings.isPluginUsed())) {
       boolean serverLaunchAsExe = serverSettings != null && serverSettings.getDefaultStartMode() == DirectB2ServerSettings.EXE_START_MODE;
       // when no tableSettings, use standard
       int tableLaunchAsExe = tableSettings != null ? tableSettings.getStartAsEXE() : 2;

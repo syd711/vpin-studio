@@ -33,6 +33,9 @@ public class DirectB2SDetail {
   /** a .B2SPro file, but the installed B2S server can't load it */
   private boolean b2sProUnsupported;
 
+  /** .B2SPro files are loaded, otherwise the .directb2s file is the active one if both exist */
+  private boolean b2sProLoaded = true;
+
   /** the number of DMDs placed with the B2S plugin of VPX 10.9 (<Displays><DMD> elements) */
   private int dmdDisplays;
 
@@ -90,6 +93,14 @@ public class DirectB2SDetail {
 
   public void setDmdImageUnused(boolean dmdImageUnused) {
     this.dmdImageUnused = dmdImageUnused;
+  }
+
+  public boolean isB2sProLoaded() {
+    return b2sProLoaded;
+  }
+
+  public void setB2sProLoaded(boolean b2sProLoaded) {
+    this.b2sProLoaded = b2sProLoaded;
   }
 
   public boolean isB2sProUnsupported() {

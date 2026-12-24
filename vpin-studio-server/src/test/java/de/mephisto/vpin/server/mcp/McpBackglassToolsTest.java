@@ -172,7 +172,7 @@ class McpBackglassToolsTest {
     @SuppressWarnings("unchecked")
     Map<String, Object> result = (Map<String, Object>) call("get_backglass_settings", Map.of("id", 7));
     assertThat(result).containsEntry("rom", "jaws").containsEntry("hideGrill", "HIDDEN")
-        .containsEntry("startAsExe", "SERVER_DEFAULT").containsEntry("ledType", "NOT_SET");
+        .containsEntry("startAsExe", "SERVER_DEFAULT").containsEntry("ledType", "STANDARD");
   }
 
   @Test
@@ -189,6 +189,17 @@ class McpBackglassToolsTest {
     assertThat(saved.getValue().getGlowIndex()).isEqualTo(3);
     assertThat(tableSettings.isHideB2SDMD()).isFalse();
     verify(gameLifecycleService).notifyGameAssetsChanged(eq(7), any(), any());
+  }
+
+  @Test
+  void theB2SPluginOnlySupportsSomeTableSettings() throws Exception {
+    tableSettings.setPluginUsed(true);
+    assertThatThrownBy(() -> call("update_backglass_settings", Map.of("id", 7, "hideB2SDMD", true)))
+        .isInstanceOf(McpToolException.class).hasMessageContaining("hideB2SDMD");
+    verify(backglassService, never()).saveTableSettings(any(), any());
+
+    call("update_backglass_settings", Map.of("id", 7, "dualMode", "FANTASY"));
+    verify(backglassService).saveTableSettings(eq(game), any());
   }
 
   @Test

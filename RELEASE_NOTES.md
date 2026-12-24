@@ -43,7 +43,10 @@ Standalone mode has its own emulator management now and supports several VPX ins
   name can be changed for all tables except the ones of Pinball FX, FX3 and Pinball M.
 - **Table Status**: Tables can be disabled and enabled in standalone mode, and the table filter has the status.
 - **Screens**: The "Screens" view is available in standalone mode. It shows the playfield, backglass, ScoreView and topper
-  windows of all VPX 10.9 installations, and the `screenres.txt` for older versions.
+  windows of all VPX 10.9 installations, and the `screenres.txt` for older versions. Windows that are embedded in the
+  playfield are shown too.
+- **Screens Configuration Files**: The files the screens are configured in (`VPinballX.ini`, `screenres.txt` and the
+  settings file of the frontend) can be edited in the "Screens" view.
 - **Backglass Validators**: The preferences have the "Backglasses" validators page now. The check for the EXE start mode
   of the B2S server is not executed in standalone mode.
 - **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like
@@ -51,6 +54,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### VPX 10.9 Backglasses
 
+- **Screens**: The "Screens" view shows the playfield, backglass, ScoreView and topper windows of VPX 10.9 with all
+  frontends.
 - **Backglass DMD Validation**: New backglass validation for VPX 10.9: the B2S plugin shows the DMD image of a backglass on
   the ScoreView, but the DMD only if one has been placed on it. Backglasses of EM and alphanumeric games (with score
   displays) are skipped. It also reports placed DMDs that are hidden, because the Nixie plugin has priority on the
@@ -72,6 +77,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
   the emulator moved from the "Matching Table" tab into the toolbar. They are disabled if a backglass has no matching table.
 - **.res Editor**: The `.res` editor, "Change Resolution of all .res Files…" and the `.res` edit button of the table
   sidebar are hidden for VPX 10.9 tables and backglasses, because VPX 10.9 does not read `.res` files.
+- **Tables Sidebar**: The "Backglass" section shows if the DMD image of a VPX 10.9 table is visible on the ScoreView, and why
+  not. The dual mode and the LED type can be reset to "Standard".
 - **DMD Windows**: New card in the settings of the backglass manager for VPX 10.9 backglasses. It enables or disables the
   ScoreView for all tables or the selected one, and the VPinMAME window and the virtual DMD of freezy if the table still
   uses them. Its "More Settings" menu opens the DMD position dialog, the VPinMAME setup and the matching ini files.
@@ -169,6 +176,15 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **VPX 10.9 Validation**: "Colorize DMD not enabled", "External DMD not enabled", "DMD device files missing", the ALT
   sound mode and "Force Stereo" were reported although the plugins of VPX 10.9 don't use them. They are only checked for
   tables that use VPinMAME now.
+- **Backglass Settings of VPX 10.9**: Changing them also overwrote the settings of the B2S server for the same ROM, which
+  tables of older VPX versions use. They are only saved in the table INI file now.
+- **Backglass Settings of VPX 10.9**: The settings of the B2S server are shown and saved if the B2S plugin is disabled.
+  Tables without a ROM can be configured too.
+- **Backglass Preview of VPX 10.9**: Hidden backglasses, frames and the grill were shown as set for the B2S server, which the
+  B2S plugin ignores.
+- **.B2SPro Files of VPX 10.9**: They were shown as active backglass although the B2S plugin does not load them.
+- **Backglass Settings**: "LED bulb light on" could be lost by selecting another table, and the grill option was enabled for
+  backglasses without a grill.
 - **ALT Sound Editors**: Saving removed the values of newer CSV columns like `STOPS` or `LOOP_START`, commented rows and the
   comments of the `altsound.ini`, and set decimal volumes to 0. Decimal volumes are rounded now, everything else is kept.
 - **ALT Sound Files Missing**: Rows that only stop other sounds and commented rows were reported as missing files.

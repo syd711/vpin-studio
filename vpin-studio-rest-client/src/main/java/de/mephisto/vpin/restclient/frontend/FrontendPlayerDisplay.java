@@ -1,5 +1,7 @@
 package de.mephisto.vpin.restclient.frontend;
 
+import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -22,6 +24,16 @@ public class FrontendPlayerDisplay {
    * TODO check how much this is redundant with rotation=270
    */
   private boolean inverted;
+
+  /**
+   * True for a window of VPX 10.9 that is drawn inside the playfield window
+   */
+  private boolean embedded;
+
+  /**
+   * The file this display is configured in, without its content. Only set for the screen summary.
+   */
+  private TextEditorFile configFile;
 
   public FrontendPlayerDisplay() {
   }
@@ -121,6 +133,22 @@ public class FrontendPlayerDisplay {
 	public void setInverted(boolean inverted) {
 		this.inverted = inverted;
 	}
+
+  public boolean isEmbedded() {
+    return embedded;
+  }
+
+  public void setEmbedded(boolean embedded) {
+    this.embedded = embedded;
+  }
+
+  public TextEditorFile getConfigFile() {
+    return configFile;
+  }
+
+  public void setConfigFile(TextEditorFile configFile) {
+    this.configFile = configFile;
+  }
 
   /**
    * Return true if the _x, _y point is within the bounds of that display

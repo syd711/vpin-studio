@@ -436,7 +436,7 @@ public class BackglassService implements InitializingBean {
    * disabled for all tables and the DMD is placed on the backglass image instead.
    */
   private void setScoreViewState(@NonNull DirectB2SDetail detail, @NonNull DirectB2SData data, @Nullable GameEmulator emulator, @Nullable Game game) {
-    if (!isB2SPluginEmulator(emulator) || !vpxSettingsService.isPluginEnabled(emulator, "B2S")) {
+    if (emulator == null || !isB2SPluginUsed(detail.getEmulatorId(), game)) {
       return;
     }
     VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkDisplay(vpxSettingsService.getCachedIniValues(emulator),
@@ -528,6 +528,14 @@ public class BackglassService implements InitializingBean {
     GameEmulator emulator = game != null ? emulatorService.getGameEmulator(game.getEmulatorId()) : null;
     return isB2SPluginEmulator(emulator) && vpxSettingsService.isPluginEnabled(emulator, "B2S")
         && vpxSettingsService.isPluginEnabled(emulator, "PinMAME");
+  }
+
+  /**
+   * @param game the table whose ini can override the enabled state of the plugin, null to only check the emulator
+   * @return true if the B2S plugin of VPX 10.9 shows the backglass, false if the B2S server does
+   */
+  public boolean isB2SPluginUsed(int emulatorId, @Nullable Game game) {
+    return isScreenResIgnored(emulatorId, game);
   }
 
   /**
@@ -665,11 +673,16 @@ public class BackglassService implements InitializingBean {
 
   /**
    * Only the B2S Pro server loads .B2SPro files, the standard one uses the .directb2s file or shows nothing.
-   * VPX 10.9 shows backglasses with its plugins, so the installed server does not matter there.
+   * The B2S plugin of VPX 10.9 only loads .directb2s files too, the B2S Pro plugin has to be installed for .B2SPro files.
    */
-  private boolean isB2SProUnsupported(@Nullable GameEmulator emulator) {
-    return emulator != null && !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())
-        && B2SProServerDetector.isStandardServer(getBackglassServerFolder());
+  private boolean isB2SProUnsupported(@Nullable GameEmulator emulator, @Nullable Game game) {
+    if (emulator == null) {
+      return false;
+    }
+    if (isB2SPluginEmulator(emulator) && VpxPluginFolders.isPluginEnabled(vpxSettingsService.getCachedIniValues(emulator), "B2SPro", false)) {
+      return false;
+    }
+    return isB2SPluginUsed(emulator.getId(), game) || B2SProServerDetector.isStandardServer(getBackglassServerFolder());
   }
 
   public DirectB2SDetail getBackglassDetail(int emuId, String filename, Game game) {
@@ -712,9 +725,9 @@ public class BackglassService implements InitializingBean {
       }
     }
 
-    if (BackglassFileType.isB2SPro(filename)) {
-      detail.setB2sProUnsupported(isB2SProUnsupported(emulatorService.getGameEmulator(emuId)));
-    }
+    boolean b2sProUnsupported = isB2SProUnsupported(emulatorService.getGameEmulator(emuId), game);
+    detail.setB2sProLoaded(!b2sProUnsupported);
+    detail.setB2sProUnsupported(b2sProUnsupported && BackglassFileType.isB2SPro(filename));
 
     DirectB2ServerSettings serverSettings = getServerSettings(emulatorService.getGameEmulator(emuId));
 
@@ -770,6 +783,13 @@ public class BackglassService implements InitializingBean {
 
   public DirectB2STableSettings saveTableSettings(Game game, DirectB2STableSettings settings) throws VPinStudioException {
     try {
+      if (isB2SPluginUsed(game.getEmulatorId(), game)) {
+        // the plugin only reads the ini. The B2STableSettings.xml entry is not touched, it is shared by all tables of the
+        // ROM, including the ones of older VPX versions. The settings of this table only, never into a folder ini.
+        writePluginSettings(game.prepareTableIniFile(), settings, false);
+        return settings;
+      }
+
       if (Features.IS_STANDALONE) {
         DirectB2ServerSettings server = getServerSettings(game.getEmulator());
         // the ini of this table, never a folder ini the other tables of the folder read too
@@ -795,17 +815,15 @@ public class BackglassService implements InitializingBean {
         }
       }
       else {
+        if (StringUtils.isEmpty(settings.getRom())) {
+          // without a name, the values would be written as the settings of the server
+          throw new VPinStudioException("The B2S server stores its table settings by ROM, but \"" + game.getGameDisplayName() + "\" has none.");
+        }
         File settingsXml = getB2STableSettingsXml();
         B2STableSettingsSerializer tableSettingsSerializer = new B2STableSettingsSerializer();
         tableSettingsSerializer.serializeXml(settings, settingsXml, true);
         // recreate tableSettings cache
         reloadTableSettings();
-      }
-
-      // VPX 10.9 shows the backglass with its B2S plugin, which ignores the settings above
-      if (isB2SPluginEmulator(game.getEmulator())) {
-        // the settings of this table only, never into a folder ini the other tables of the folder read too
-        writePluginSettings(game.prepareTableIniFile(), settings, false);
       }
       return settings;
     }
@@ -845,13 +863,31 @@ public class BackglassService implements InitializingBean {
   }
 
   /**
-   * @return the settings of the table, null if it has no ROM or does not exist (anymore)
+   * @return the settings that apply to the table: without the hidden states of the B2S server if the B2S plugin of VPX
+   * 10.9 shows the backglass, as it ignores them. Null if the table does not exist (anymore), or if it has no ROM and
+   * the plugin is not used.
    */
   @Nullable
   public DirectB2STableSettings getTableSettings(@Nullable Game game) {
+    DirectB2STableSettings settings = getStoredTableSettings(game);
+    if (settings != null && settings.isPluginUsed()) {
+      // always a copy
+      settings.setHideB2SBackglass(false);
+      settings.setHideB2SDMD(false);
+      settings.setHideDMD(2);
+    }
+    return settings;
+  }
+
+  /**
+   * Same as {@link #getTableSettings(Game)}, but with the values the B2S plugin ignores, e.g. for backups.
+   */
+  @Nullable
+  public DirectB2STableSettings getStoredTableSettings(@Nullable Game game) {
     if (game == null) {
       return null;
     }
+    boolean pluginUsed = isB2SPluginUsed(game.getEmulatorId(), game);
     String rom = game.getRom();
     if (!StringUtils.isEmpty(game.getRomAlias())) {
       rom = game.getRomAlias();
@@ -872,17 +908,24 @@ public class BackglassService implements InitializingBean {
         entry.setRom(rom);
       }
 
-      // VPX 10.9 shows the backglass with its B2S plugin, which reads its settings from the table ini; a copy, as the
-      // cached entries are shared by all tables of a ROM
-      if (isB2SPluginEmulator(game.getEmulator())) {
-        DirectB2STableSettings pluginEntry = new DirectB2STableSettings(entry);
-        pluginEntry.setRom(entry.getRom());
-        B2SPluginSettings.read(game.getEffectiveIniFile(), pluginEntry, false);
-        return pluginEntry;
-      }
-      return entry;
+      return pluginUsed ? toPluginSettings(game, entry) : entry;
     }
-    return null;
+    // the plugin does not need a ROM
+    return pluginUsed ? toPluginSettings(game, new DirectB2STableSettings()) : null;
+  }
+
+  /**
+   * The B2S plugin of VPX 10.9 reads its settings from the table ini.
+   *
+   * @return a copy, as the cached entries are shared by all tables of a ROM
+   */
+  @NonNull
+  private static DirectB2STableSettings toPluginSettings(@NonNull Game game, @NonNull DirectB2STableSettings entry) {
+    DirectB2STableSettings pluginEntry = new DirectB2STableSettings(entry);
+    pluginEntry.setRom(entry.getRom());
+    pluginEntry.setPluginUsed(true);
+    B2SPluginSettings.read(game.getEffectiveIniFile(), pluginEntry, false);
+    return pluginEntry;
   }
 
   /**
@@ -2306,10 +2349,14 @@ public class BackglassService implements InitializingBean {
             LOG.error("Unsupported background image format in {}", tableData.getFilename());
             return null;
           }
+          boolean pluginUsed = isB2SPluginUsed(tableData.getEmulatorId(), game);
           if (tableData.getGrillHeight() > 0) {
             DirectB2STableSettings tableSettings = game != null ? getTableSettings(game) : null;
             boolean hideGrill = false;
-            if (tableSettings != null && tableSettings.getHideGrill() == 2) {
+            if (pluginUsed && (tableSettings == null || tableSettings.getHideGrill() == 2)) {
+              hideGrill = isGrillHiddenByPlugin(tableData.getEmulatorId());
+            }
+            else if (tableSettings != null && tableSettings.getHideGrill() == 2) {
               DirectB2ServerSettings serverSettings = getServerSettings(game.getEmulator());
               hideGrill = serverSettings != null && serverSettings.isHideGrill();
             }
@@ -2321,7 +2368,8 @@ public class BackglassService implements InitializingBean {
             }
           }
 
-          if (includeFrame) {
+          // the plugin does not read the .res file with the frame
+          if (includeFrame && !pluginUsed) {
             File b2sFile = getB2sFile(tableData.getEmulatorId(), tableData.getFilename());
             DirectB2sScreenRes screenres = b2sFile != null ? getScreenRes(b2sFile, true) : null;
             if (screenres != null && screenres.hasFrame()) {
@@ -2357,6 +2405,16 @@ public class BackglassService implements InitializingBean {
     }
     // not found or error
     return null;
+  }
+
+  /**
+   * @return the grill setting of the B2S plugin for all tables, from the VPinballX.ini
+   */
+  private boolean isGrillHiddenByPlugin(int emulatorId) {
+    DirectB2STableSettings global = new DirectB2STableSettings();
+    Map<String, Map<String, String>> values = vpxSettingsService.getCachedIniValues(emulatorService.getGameEmulator(emulatorId));
+    B2SPluginSettings.apply(values.getOrDefault(B2SPluginSettings.SECTION.toLowerCase(Locale.ROOT), Map.of()), global, true);
+    return global.isHideGrill();
   }
 
   public byte[] getPreviewDmd(Game game) {

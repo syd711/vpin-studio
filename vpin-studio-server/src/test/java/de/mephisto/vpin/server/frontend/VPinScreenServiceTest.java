@@ -1,5 +1,12 @@
 package de.mephisto.vpin.server.frontend;
 
+import java.nio.file.Files;
+import java.io.File;
+import org.junit.jupiter.api.io.TempDir;
+import de.mephisto.vpin.restclient.frontend.FrontendScreenSummary;
+import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
@@ -25,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +41,9 @@ public class VPinScreenServiceTest {
 
   @Mock
   private VPXService vpxService;
+
+  @Mock
+  private VpxSettingsService vpxSettingsService;
 
   @Mock
   private BackglassService backglassService;
@@ -433,12 +445,60 @@ public class VPinScreenServiceTest {
         "player", Map.of("playfielddisplay", "Primary [0, 0]", "playfieldfullscreen", "1"),
         "backglass", Map.of("backglassoutput", "1", "backglassdisplay", "PnP [3840, 0]", "backglassfullscreen", "1"),
         "scoreview", Map.of("scoreviewoutput", "1", "scoreviewdisplay", "PnP [-1920, 0]"),
-        "topper", Map.of("topperoutput", "2"));
+        "topper", Map.of("topperoutput", "0"));
 
     assertThat(VPinScreenService.toVpxDisplays("10.9.0", values, VPX_MONITORS, null)).extracting(FrontendPlayerDisplay::getName)
         .containsExactly(VPinScreen.PlayField.name(), VPinScreen.BackGlass.name(), "ScoreView");
     assertThat(VPinScreenService.toVpxDisplays("10.9.0", values, VPX_MONITORS, "VPX 10.9").getLast().getName()).isEqualTo("ScoreView (VPX 10.9)");
     // older versions have no readable windows
     assertThat(VPinScreenService.toVpxDisplays("10.8.0", Map.of("player", Map.of("fullscreen", "1")), VPX_MONITORS, null)).isEmpty();
+  }
+
+  @Test
+  void vpxDisplays_embeddedWindowsArePlacedInsideThePlayfield() {
+    Map<String, Map<String, String>> values = Map.of(
+        "player", Map.of("playfielddisplay", "Primary [3840, 0]", "playfieldwidth", "1000", "playfieldheight", "800", "playfieldwndx", "100", "playfieldwndy", "50"),
+        "backglass", Map.of("backglassoutput", "2", "backglasswndx", "11", "backglasswndy", "323", "backglasswidth", "564", "backglassheight", "269"),
+        // exceeds the right border
+        "scoreview", Map.of("scoreviewoutput", "2", "scoreviewwndx", "900", "scoreviewwndy", "47", "scoreviewwidth", "552", "scoreviewheight", "353"),
+        "topper", Map.of("topperoutput", "0"));
+
+    List<FrontendPlayerDisplay> displays = VPinScreenService.toVpxDisplays("10.9.0", values, VPX_MONITORS, null);
+    assertThat(displays).extracting(FrontendPlayerDisplay::getName).containsExactly("PlayField", "BackGlass", "ScoreView");
+    assertThat(displays).extracting(FrontendPlayerDisplay::isEmbedded).containsExactly(false, true, true);
+    assertThat(displays.get(1).toString()).isEqualTo("BackGlass [3951/373 - 564x269]");
+    assertThat(displays.get(2).toString()).isEqualTo("ScoreView [4388/97 - 552x353]");
+  }
+
+  @Test
+  void screenSummary_withFrontend_listsTheVpxWindowsOncePerIni(@TempDir File folder) throws Exception {
+    File ini = new File(folder, "VPinballX.ini");
+    Files.writeString(ini.toPath(), "");
+    GameEmulator vpx = vpxEmulator(1, "VPX");
+    GameEmulator sameIni = vpxEmulator(2, "VPX Copy");
+    FrontendConnector connector = mock(FrontendConnector.class);
+    when(connector.getEmulators()).thenReturn(List.of(vpx, sameIni));
+    when(frontendService.getFrontendConnector()).thenReturn(connector);
+    when(frontendService.getFrontendPlayerDisplays(true)).thenReturn(List.of(new FrontendPlayerDisplay(VPinScreen.PlayField)));
+    when(systemService.getFrontendType()).thenReturn(FrontendType.PinballX);
+    when(systemService.getMonitorInfos()).thenReturn(VPX_MONITORS);
+    when(vpxService.getVPXFile(any())).thenReturn(ini);
+    when(vpxSettingsService.getIniValues(any())).thenReturn(Map.of("scoreview", Map.of("scoreviewoutput", "2")));
+
+    FrontendScreenSummary summary = service.getScreenSummary();
+    assertThat(summary.getErrors()).isEmpty();
+    assertThat(summary.getFrontendDisplays()).hasSize(1);
+    assertThat(summary.getVpxDisplaysDisplays()).extracting(FrontendPlayerDisplay::getName).containsExactly("PlayField (VPX)", "ScoreView (VPX)");
+    assertThat(summary.getVpxDisplaysDisplays()).allSatisfy(d -> assertThat(d.getConfigFile().getEmulatorId()).isEqualTo(1));
+  }
+
+  private static GameEmulator vpxEmulator(int id, String name) {
+    GameEmulator emulator = new GameEmulator();
+    emulator.setId(id);
+    emulator.setName(name);
+    emulator.setType(EmulatorType.VisualPinball);
+    emulator.setEnabled(true);
+    emulator.setEmulatorVersion("10.9.0");
+    return emulator;
   }
 }

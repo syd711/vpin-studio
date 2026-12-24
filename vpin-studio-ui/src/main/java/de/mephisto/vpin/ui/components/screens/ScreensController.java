@@ -8,15 +8,20 @@ import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendScreenSummary;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.system.SystemSummary;
+import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.ui.util.Dialogs;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Side;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseEvent;
@@ -27,10 +32,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.StudioFXController;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -344,7 +351,12 @@ public class ScreensController implements Initializable, StudioFXController {
         scheduleRenderMap();
         renderInspector();
       });
-      header.getChildren().addAll(createSwatch(source.color), titles, allCheckbox);
+      header.getChildren().addAll(createSwatch(source.color), titles);
+      List<TextEditorFile> configFiles = getConfigFiles(items);
+      if (!configFiles.isEmpty()) {
+        header.getChildren().add(createEditButton(configFiles));
+      }
+      header.getChildren().add(allCheckbox);
       group.getChildren().add(header);
 
       for (ScreenEntry entry : items) {
@@ -359,6 +371,60 @@ public class ScreensController implements Initializable, StudioFXController {
       empty.setWrapText(true);
       empty.setPadding(new Insets(8, 14, 8, 14));
       groupsBox.getChildren().add(empty);
+    }
+  }
+
+  /**
+   * @return the files the given screens are configured in, one per VPX installation for the VPX windows
+   */
+  private static List<TextEditorFile> getConfigFiles(List<ScreenEntry> items) {
+    Map<String, TextEditorFile> files = new LinkedHashMap<>();
+    for (ScreenEntry item : items) {
+      TextEditorFile file = item.display().getConfigFile();
+      if (file != null) {
+        files.putIfAbsent(file.getPath(), file);
+      }
+    }
+    return new ArrayList<>(files.values());
+  }
+
+  private Button createEditButton(List<TextEditorFile> files) {
+    Button button = new Button();
+    button.getStyleClass().addAll("sm-button", "sm-button-icon");
+    button.setMinWidth(Region.USE_PREF_SIZE);
+    button.setGraphic(createEditIcon());
+    button.setTooltip(new Tooltip(Messages.get("dialog.edit_named", getFileName(files.getFirst()))));
+    if (files.size() == 1) {
+      button.setOnAction(e -> editConfigFile(files.getFirst()));
+    }
+    else {
+      ContextMenu menu = new ContextMenu();
+      for (TextEditorFile file : files) {
+        MenuItem item = new MenuItem(file.getPath());
+        // no mnemonics, the paths may contain underscores
+        item.setMnemonicParsing(false);
+        item.setOnAction(e -> editConfigFile(file));
+        menu.getItems().add(item);
+      }
+      button.setOnAction(e -> menu.show(button, Side.BOTTOM, 0, 0));
+    }
+    return button;
+  }
+
+  private static FontIcon createEditIcon() {
+    FontIcon icon = new FontIcon("mdi2f-file-document-edit-outline");
+    icon.setIconSize(18);
+    icon.getStyleClass().add("c-icon-white");
+    return icon;
+  }
+
+  private static String getFileName(TextEditorFile file) {
+    return FilenameUtils.getName(file.getPath());
+  }
+
+  private void editConfigFile(TextEditorFile file) {
+    if (Dialogs.openTextEditor(file.copyWithoutContent(), getFileName(file))) {
+      load(true);
     }
   }
 
@@ -383,15 +449,20 @@ public class ScreensController implements Initializable, StudioFXController {
     checkBox.addEventHandler(MouseEvent.MOUSE_CLICKED, MouseEvent::consume);
 
     Label name = new Label(entry.name());
-    name.setMaxWidth(Double.MAX_VALUE);
     name.setStyle("-fx-font-size: 1em; -fx-text-fill: " + (!visible ? ThemeColors.DISABLED : ThemeColors.WHITE) + ";" + (selected ? " -fx-font-weight: bold;" : ""));
-    HBox.setHgrow(name, Priority.ALWAYS);
+    // reserves the width of the bold name, so that the list does not resize when the selection changes
+    Label boldName = new Label(entry.name());
+    boldName.setStyle("-fx-font-size: 1em; -fx-font-weight: bold;");
+    boldName.setVisible(false);
+    StackPane nameBox = new StackPane(boldName, name);
+    nameBox.setAlignment(Pos.CENTER_LEFT);
+    HBox.setHgrow(nameBox, Priority.ALWAYS);
 
     Label resolution = new Label(entry.display().getWidth() + " × " + entry.display().getHeight());
     resolution.getStyleClass().add("sm-small");
     resolution.setMinWidth(Region.USE_PREF_SIZE);
 
-    row.getChildren().addAll(checkBox, name, resolution);
+    row.getChildren().addAll(checkBox, nameBox, resolution);
     row.setOnMouseClicked(e -> select(entry.id()));
     return row;
   }
@@ -670,7 +741,11 @@ public class ScreensController implements Initializable, StudioFXController {
       FrontendPlayerDisplay display = entry.display();
       Label name = new Label(entry.name());
       name.getStyleClass().add("sm-title");
-      head.getChildren().addAll(name, createSourceChip(Messages.get(entry.source().chipKey), entry.source().color));
+      FlowPane sourceChips = new FlowPane(6, 6, createSourceChip(Messages.get(entry.source().chipKey), entry.source().color));
+      if (display.isEmbedded()) {
+        sourceChips.getChildren().add(createSourceChip(Messages.get("backglass.dmd_windows.output_embedded"), ThemeColors.MUTED));
+      }
+      head.getChildren().addAll(name, sourceChips);
 
       MonitorInfo monitor = getMonitorOf(display);
       int row = 0;
@@ -695,6 +770,16 @@ public class ScreensController implements Initializable, StudioFXController {
         addDetail(details, row, Messages.get("components.screens.rotation"), display.getRotation() + "°");
       }
       inspector.getChildren().addAll(head, details);
+
+      TextEditorFile configFile = display.getConfigFile();
+      if (configFile != null) {
+        Button editButton = new Button(Messages.get("dialog.edit_named", getFileName(configFile)), createEditIcon());
+        editButton.setMnemonicParsing(false);
+        editButton.getStyleClass().add("sm-button");
+        editButton.setTooltip(new Tooltip(configFile.getPath()));
+        editButton.setOnAction(e -> editConfigFile(configFile));
+        inspector.getChildren().add(editButton);
+      }
 
       List<ScreenEntry> others = new ArrayList<>(getStacks().getOrDefault(entry.positionKey(), Collections.emptyList()));
       others.removeIf(o -> o.id().equals(entry.id()));

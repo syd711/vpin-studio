@@ -332,6 +332,11 @@ System1.RunAfter = cmd /c echo Example Run After command! Path=[TABLEPATH], file
   //------------------------------------------------------------
 
   @Override
+  public File getDisplayConfigFile() {
+    return getPinballYSettings();
+  }
+
+  @Override
   public List<FrontendPlayerDisplay> getFrontendPlayerDisplays() {
     Properties settings = loadPinballYSettings();
     List<FrontendPlayerDisplay> displayList = new ArrayList<>();

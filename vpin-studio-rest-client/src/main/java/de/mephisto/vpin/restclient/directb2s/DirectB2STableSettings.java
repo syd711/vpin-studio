@@ -32,6 +32,12 @@ public class DirectB2STableSettings implements DirectB2sConstants {
 
   private boolean formNoFocus;
 
+  /**
+   * True if the B2S plugin of VPX 10.9 shows the backglass: only the grill, dual mode and LED type are used then, they are
+   * stored in the table ini. Set by the server, ignored when saving.
+   */
+  private boolean pluginUsed;
+
   public DirectB2STableSettings() {
   }
 
@@ -53,6 +59,15 @@ public class DirectB2STableSettings implements DirectB2sConstants {
     this.dualMode = that.dualMode;
     this.formToPosition = that.formToPosition;
     this.formNoFocus = that.formNoFocus;
+    this.pluginUsed = that.pluginUsed;
+  }
+
+  public boolean isPluginUsed() {
+    return pluginUsed;
+  }
+
+  public void setPluginUsed(boolean pluginUsed) {
+    this.pluginUsed = pluginUsed;
   }
 
   public boolean isHideB2SBackglass() {

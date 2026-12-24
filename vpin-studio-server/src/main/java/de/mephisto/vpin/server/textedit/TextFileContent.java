@@ -27,20 +27,28 @@ public record TextFileContent(String text, Charset charset, boolean bom) {
   private final static Logger LOG = LoggerFactory.getLogger(TextFileContent.class);
 
   private static final byte[] UTF8_BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+  private static final byte[] UTF16LE_BOM = {(byte) 0xFF, (byte) 0xFE};
+  private static final byte[] UTF16BE_BOM = {(byte) 0xFE, (byte) 0xFF};
   public static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
   public static final String CRLF = "\r\n";
   public static final String LF = "\n";
 
   /**
    * Reads the file as UTF-8, falling back to windows-1252 and finally ISO-8859-1 (which never fails).
-   * A UTF-8 BOM is stripped from the text and remembered.
+   * A UTF-8 BOM is stripped from the text and remembered. UTF-16 (e.g. PinballX.ini) is detected by its BOM.
    */
   public static TextFileContent read(File file) throws IOException {
     return decode(Files.readAllBytes(file.toPath()));
   }
 
   public static TextFileContent decode(byte[] raw) {
-    boolean bom = raw.length >= 3 && raw[0] == UTF8_BOM[0] && raw[1] == UTF8_BOM[1] && raw[2] == UTF8_BOM[2];
+    for (Charset utf16 : List.of(StandardCharsets.UTF_16LE, StandardCharsets.UTF_16BE)) {
+      byte[] utf16Bom = bomOf(utf16);
+      if (startsWith(raw, utf16Bom)) {
+        return new TextFileContent(new String(raw, utf16Bom.length, raw.length - utf16Bom.length, utf16), utf16, true);
+      }
+    }
+    boolean bom = startsWith(raw, UTF8_BOM);
     byte[] body = bom ? Arrays.copyOfRange(raw, 3, raw.length) : raw;
     for (Charset cs : List.of(StandardCharsets.UTF_8, WINDOWS_1252)) {
       try {
@@ -54,6 +62,20 @@ public record TextFileContent(String text, Charset charset, boolean bom) {
       }
     }
     return new TextFileContent(new String(body, StandardCharsets.ISO_8859_1), StandardCharsets.ISO_8859_1, bom);
+  }
+
+  private static boolean startsWith(byte[] raw, byte[] prefix) {
+    return raw.length >= prefix.length && Arrays.equals(raw, 0, prefix.length, prefix, 0, prefix.length);
+  }
+
+  private static byte[] bomOf(Charset charset) {
+    if (StandardCharsets.UTF_8.equals(charset)) {
+      return UTF8_BOM;
+    }
+    if (StandardCharsets.UTF_16LE.equals(charset)) {
+      return UTF16LE_BOM;
+    }
+    return StandardCharsets.UTF_16BE.equals(charset) ? UTF16BE_BOM : new byte[0];
   }
 
   /**
@@ -102,13 +124,13 @@ public record TextFileContent(String text, Charset charset, boolean bom) {
 
   public static byte[] encode(String text, Charset charset, boolean bom) {
     byte[] bytes = text.getBytes(charset);
-    if (bom && StandardCharsets.UTF_8.equals(charset)) {
-      byte[] withBom = new byte[UTF8_BOM.length + bytes.length];
-      System.arraycopy(UTF8_BOM, 0, withBom, 0, UTF8_BOM.length);
-      System.arraycopy(bytes, 0, withBom, UTF8_BOM.length, bytes.length);
-      return withBom;
+    byte[] prefix = bom ? bomOf(charset) : new byte[0];
+    if (prefix.length == 0) {
+      return bytes;
     }
-    return bytes;
+    byte[] withBom = Arrays.copyOf(prefix, prefix.length + bytes.length);
+    System.arraycopy(bytes, 0, withBom, prefix.length, bytes.length);
+    return withBom;
   }
 
   /**

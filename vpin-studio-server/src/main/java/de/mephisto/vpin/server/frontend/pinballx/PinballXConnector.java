@@ -533,6 +533,11 @@ public class PinballXConnector extends BaseConnector {
   //------------------------------------------------------------
 
   @Override
+  public File getDisplayConfigFile() {
+    return getPinballXIni();
+  }
+
+  @Override
   public List<FrontendPlayerDisplay> getFrontendPlayerDisplays() {
     INIConfiguration iniConfiguration = loadPinballXIni();
     List<FrontendPlayerDisplay> displayList = new ArrayList<>();
