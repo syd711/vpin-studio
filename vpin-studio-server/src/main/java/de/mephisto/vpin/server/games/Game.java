@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.games;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.mephisto.vpin.connectors.vps.model.VPSChanges;
 import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
+import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.dmd.DMDPackageTypes;
@@ -118,7 +119,20 @@ public class Game {
 
   private boolean backedUp;
 
+  /**
+   * The installed assets the plugins of VPX 10.9 don't use, see GameValidationService#getUnusedAssets.
+   */
+  private List<AssetType> unusedAssets = new ArrayList<>();
+
   public Game() {
+  }
+
+  public List<AssetType> getUnusedAssets() {
+    return unusedAssets;
+  }
+
+  public void setUnusedAssets(List<AssetType> unusedAssets) {
+    this.unusedAssets = unusedAssets;
   }
 
   public boolean isBackedUp() {
@@ -549,6 +563,9 @@ public class Game {
   @NonNull
   @JsonIgnore
   public File getEffectiveVBSFile() {
+    if (!isIniFallbackSupported()) {
+      return getVBSFile();
+    }
     return findEffectiveVBSFile(getGameFile());
   }
 

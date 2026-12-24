@@ -242,6 +242,7 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
       if (emulator.isVpxEmulator()) {
         String oldVersion = emulator.getEmulatorVersion();
         emulator.setEmulatorVersion(EmulatorVersion.resolve(emulator));
+        emulator.setVpxBuild(EmulatorVersion.resolveBuild(emulator));
         emulator.setPerTableFileStructureSupported(emulator.isPerTableFileStructure() || EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion()));
         if (!Objects.equals(oldVersion, emulator.getEmulatorVersion())) {
           LOG.info("VPX emulator \"{}\": version changed from {} to {}", emulator.getName(), oldVersion, emulator.getEmulatorVersion());
@@ -271,6 +272,7 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
 
       emulator.setPerTableFileStructure(emulator.isVpxEmulator() && !FolderLookupService.isPreferLegacyFileStructure(emulator, OSUtil.isWindows()));
       emulator.setEmulatorVersion(EmulatorVersion.resolve(emulator));
+      emulator.setVpxBuild(EmulatorVersion.resolveBuild(emulator));
       if (emulator.isVpxEmulator()) {
         emulator.setPerTableFileStructureSupported(emulator.isPerTableFileStructure() || EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion()));
         LOG.info("VPX emulator \"{}\": version {}, per table file layout supported: {}", emulator.getName(),

@@ -60,6 +60,7 @@
         <VBox fx:id="componentHint">
             <children>
                 <Label text="%components.vpx.the_32_and_64_bit_installations_may_only" />
+                <Label text="%components.vpx.builds_hint" />
             </children>
         </VBox>
     </fx:define>

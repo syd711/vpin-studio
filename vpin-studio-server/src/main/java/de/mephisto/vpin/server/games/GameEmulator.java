@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.vpx.VpxBuild;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.mephisto.vpin.connectors.vps.model.VpsFeatures;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
@@ -44,6 +45,10 @@ public class GameEmulator {
    * The file version of the emulator executable, e.g. "10.8.1.3788" for VPX, null if unknown (always on non-Windows platforms).
    */
   private String emulatorVersion;
+  /**
+   * The build of the VPX installation, null if unknown.
+   */
+  private VpxBuild vpxBuild;
   /**
    * True if tables can be stored in the VPX 10.8.1 per table file layout, i.e. VPX 10.8.1 or newer, or a standalone
    * installation that always uses this layout.
@@ -283,6 +288,14 @@ public class GameEmulator {
 
   public String getEmulatorVersion() {
     return emulatorVersion;
+  }
+
+  public VpxBuild getVpxBuild() {
+    return vpxBuild;
+  }
+
+  public void setVpxBuild(VpxBuild vpxBuild) {
+    this.vpxBuild = vpxBuild;
   }
 
   public void setEmulatorVersion(String emulatorVersion) {

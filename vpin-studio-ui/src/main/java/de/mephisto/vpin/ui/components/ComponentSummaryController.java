@@ -3,6 +3,8 @@ package de.mephisto.vpin.ui.components;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.components.ComponentRepresentation;
+import de.mephisto.vpin.restclient.components.GithubReleaseRepresentation;
+import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.util.StudioFolderChooser;
@@ -256,14 +258,37 @@ public class ComponentSummaryController implements Initializable {
     if (overrideFolder != null) {
       setFolder(overrideFolder);
       installedVersionLabel.setText(overrideVersion != null ? overrideVersion : "?");
-      // the status is only tracked for the component folder
-      statusRow.setVisible(false);
-      latestVersionLabel.getStyleClass().removeAll(VERSION_STYLES);
+      refreshOverrideStatus(component);
       setVersionBtn.setVisible(false);
       resetVersionBtn.setVisible(false);
       folderBtn.setVisible(false);
       folderResetBtn.setVisible(false);
     }
+  }
+
+  /**
+   * The component status is only tracked for the component folder, the one of other VPX installations results from
+   * their file version.
+   */
+  private void refreshOverrideStatus(ComponentRepresentation component) {
+    latestVersionLabel.getStyleClass().removeAll(VERSION_STYLES);
+    statusLabel.getStyleClass().removeAll(STATUS_STYLES);
+    // it would ignore the latest version of the component folder
+    ignoreBtn.setVisible(false);
+
+    GithubReleaseRepresentation latest = ComponentShortSummaryController.getLatestVpxRelease(component, overrideVersion);
+    if (latest != null) {
+      latestVersionLabel.setText(latest.getTag());
+    }
+    if (latest == null || VpxVersions.compare(overrideVersion, latest.getTag()) == null) {
+      statusLabel.setText(Messages.get("components.overview.status_unknown"));
+      statusLabel.getStyleClass().add("sm-pill-unknown");
+      return;
+    }
+    boolean upToDate = ComponentShortSummaryController.isLatestVpxVersion(overrideVersion, latest.getTag());
+    statusLabel.setText(Messages.get(upToDate ? "components.overview.status_up_to_date" : "components.overview.status_update_available"));
+    statusLabel.getStyleClass().add(upToDate ? "sm-pill-ok" : "sm-pill-warn");
+    latestVersionLabel.getStyleClass().add(upToDate ? "sm-version-ok" : "sm-version-warn");
   }
 
   private void setFolder(String folder) {

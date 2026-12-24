@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.server.backups.BackupDescriptor;
 import de.mephisto.vpin.server.backups.BackupService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
@@ -9,7 +10,11 @@ import tools.jackson.databind.ser.PropertyWriter;
 import tools.jackson.databind.ser.bean.BeanSerializerBase;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Objects;
 
 public class GameSerializer extends ValueSerializer<Game> {
 
@@ -47,7 +52,10 @@ public class GameSerializer extends ValueSerializer<Game> {
     }
 
     gen.writeBooleanProperty("romExists", vPinMameService.isRomExists(game));
-    gen.writeBooleanProperty("backedUp", !backupService.getBackupDescriptorForGame(game.getId()).isEmpty());
+    List<BackupDescriptor> backups = backupService.getBackupDescriptorForGame(game.getId());
+    gen.writeBooleanProperty("backedUp", !backups.isEmpty());
+    Instant backupDate = backups.stream().map(BackupDescriptor::getCreatedAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+    context.defaultSerializeProperty("backupDate", backupDate, gen);
 
     gen.writeEndObject();
   }

@@ -3,6 +3,9 @@ package de.mephisto.vpin.server.components.facades;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.components.Component;
 import de.mephisto.vpin.server.components.ComponentRepository;
+import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
+import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,11 +15,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
-import java.util.Date;
+import java.util.List;
 import java.util.Optional;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -29,6 +35,9 @@ public class VpxComponentTest {
 
   @Mock
   private ComponentRepository componentRepository;
+
+  @Mock
+  private EmulatorService emulatorService;
 
   @InjectMocks
   private VpxComponent component;
@@ -122,6 +131,48 @@ public class VpxComponentTest {
 
     assertNotNull(result);
     verifyNoInteractions(systemService);
+  }
+
+  @Test
+  void detectsVpx109OfAnEmulator(@TempDir File folder) throws Exception {
+    assertTrue(new File(folder, "VPinballX_BGFX64.exe").createNewFile());
+    GameEmulator emulator = new GameEmulator();
+    emulator.setInstallationDirectory(folder.getAbsolutePath());
+    when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(emulator));
+
+    assertTrue(component.isInstalled());
+    assertEquals(folder, component.getTargetFolder());
+  }
+
+  @Test
+  void cleanUp_movesSupersededPlugins(@TempDir File root) throws Exception {
+    File folder = new File(root, "vpx");
+    for (String plugin : List.of("b2slegacy", "scoreview", "b2s", "custom")) {
+      assertTrue(new File(folder, "plugins/" + plugin).mkdirs());
+    }
+    Files.writeString(new File(folder, "plugins/b2slegacy/plugin.cfg").toPath(), "old");
+    ReleaseArtifactActionLog log = new ReleaseArtifactActionLog(false, false);
+
+    // a release that still has the old plugins, or no successors like VPX 10.8
+    component.cleanUp(folder, archive(root, "plugins/b2slegacy/plugin.cfg", "plugins/b2s/plugin.cfg", "plugins/scoreview/plugin.cfg"), log);
+    component.cleanUp(folder, archive(root, "VPinballX64.exe"), log);
+    assertEquals(4, new File(folder, "plugins").list().length);
+
+    component.cleanUp(folder, archive(root, "plugins/b2s/plugin.cfg", "plugins/nixie/plugin.cfg"), log);
+    assertArrayEquals(new String[]{"b2s", "custom"}, new File(folder, "plugins").list());
+    assertEquals("old", Files.readString(new File(folder, "plugins.old/b2slegacy/plugin.cfg").toPath()));
+    assertTrue(new File(folder, "plugins.old/scoreview").isDirectory());
+  }
+
+  private static File archive(File root, String... entries) throws Exception {
+    File file = new File(root, "archive.zip");
+    try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(file))) {
+      for (String entry : entries) {
+        zip.putNextEntry(new ZipEntry(entry));
+        zip.closeEntry();
+      }
+    }
+    return file;
   }
 
   @Test

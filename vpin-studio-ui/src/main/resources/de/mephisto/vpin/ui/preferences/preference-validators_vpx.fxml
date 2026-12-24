@@ -40,6 +40,8 @@
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_a_rom_name_was_resolved_for" wrapText="true" />
                         <CheckBox fx:id="pref_4" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.vpx_file_check" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_the_vpx_file_for_the_selected" wrapText="true" />
+                        <CheckBox fx:id="pref_20" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.backglass_or_pup_pack_check" />
+                        <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_the_table_has_a_directb2s_or_pup_pack" wrapText="true" />
                         <CheckBox fx:id="pref_23" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.vpx_force_backglass_disabled_check" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_the_table_has_a_backglass_but" wrapText="true" />
                         <CheckBox fx:id="pref_10" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.screen_settings_check" />

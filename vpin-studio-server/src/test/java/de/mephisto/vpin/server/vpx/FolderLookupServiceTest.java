@@ -470,6 +470,9 @@ public class FolderLookupServiceTest {
     File tableRom = new File(tableFolder, "pinmame/roms/twst_405.zip");
     tableRom.createNewFile();
     assertThat(folderLookupService.getRomFile(game)).isEqualTo(tableRom);
+    // a ROM name that differs from the saved one
+    assertThat(folderLookupService.getRomFile(game, org.apache.commons.io.FilenameUtils.getBaseName(tableRom.getName()))).isEqualTo(tableRom);
+    assertThat(folderLookupService.getRomFile(game, "unknown")).satisfiesAnyOf(f -> assertThat(f).isNull(), f -> assertThat(f).doesNotExist());
   }
 
   @Test

@@ -1,9 +1,15 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.altcolor.AltColor;
 import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
 import de.mephisto.vpin.restclient.altsound.AltSound;
 import de.mephisto.vpin.restclient.frontend.Frontend;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
+import de.mephisto.vpin.restclient.frontend.TableDetails;
+import de.mephisto.vpin.restclient.games.GameScoreValidation;
+import de.mephisto.vpin.restclient.highscores.HighscoreFiles;
+import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.restclient.validation.IgnoredValidationSettings;
 import de.mephisto.vpin.restclient.validation.ValidationSettings;
@@ -412,10 +418,16 @@ public class GameValidationServiceTest {
 
     assertEquals(List.of("PAC", "B2SPRO", "PINSOUND", "VPINSPA", "RES_FILE"), service.getVpx109Issues(game));
 
+    when(game.isVpxGame()).thenReturn(true);
+    when(game.getDirectB2SPath()).thenReturn(backglass.getAbsolutePath());
+    when(game.getResPath()).thenReturn(res.getAbsolutePath());
+    assertEquals(List.of(AssetType.ALT_COLOR, AssetType.DIRECTB2S, AssetType.RES), service.getUnusedAssets(game));
+
     // the table ini disables the plugins: the legacy components are used
     java.io.File ini = java.nio.file.Files.writeString(dir.resolve("Table.ini"), "[Plugin.PinMAME]\nEnable = 0\n[Plugin.B2S]\nEnable = 0\n").toFile();
     when(game.getEffectiveIniFile()).thenReturn(ini);
     assertEquals(List.of("VPINSPA"), service.getVpx109Issues(game));
+    assertTrue(service.getUnusedAssets(game).isEmpty());
   }
 
   @Test
@@ -431,6 +443,32 @@ public class GameValidationServiceTest {
     IgnoredValidationSettings settings = new IgnoredValidationSettings();
     settings.setIgnoredValidators(new HashMap<>());
     return settings;
+  }
+
+  // ---- validateHighscoreStatus ----
+
+  @Test
+  void highscoreStatus_searchesTheRomForTheTable() {
+    Game game = mock(Game.class);
+    when(game.isRomRequired()).thenReturn(true);
+    GameDetails details = new GameDetails();
+    details.setRomName("rom");
+    TableDetails tableDetails = new TableDetails();
+    when(highscoreService.getHighscoreFiles(game)).thenReturn(new HighscoreFiles());
+    ServerSettings settings = new ServerSettings();
+
+    assertEquals(GameScoreValidation.STATUS_ROM_NOT_FOUND,
+        service.validateHighscoreStatus(game, details, tableDetails, FrontendType.Popper, settings).getRomStatus());
+
+    when(vPinMameService.isRomExists(game, "rom")).thenReturn(true);
+    assertNotEquals(GameScoreValidation.STATUS_ROM_NOT_FOUND,
+        service.validateHighscoreStatus(game, details, tableDetails, FrontendType.Popper, settings).getRomStatus());
+
+    // the name edited in the dialog is an alias
+    tableDetails.setRomName("alias");
+    when(VPinMameRomAliasService.getRomForAlias(any(), any(), eq("alias"))).thenReturn("rom");
+    assertNotEquals(GameScoreValidation.STATUS_ROM_NOT_FOUND,
+        service.validateHighscoreStatus(game, details, tableDetails, FrontendType.Popper, settings).getRomStatus());
   }
 
   // ---- validatePupPack ----

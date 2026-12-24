@@ -19,6 +19,7 @@ import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.VPXService;
 import de.mephisto.vpin.server.vpx.VPXUtil;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -109,9 +110,13 @@ public class TextEditService {
           return textEditorFile;
         }
         case VBScript: {
-          ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
-          File gameFile = getGameFile(textEditorFile);
-          TextFileContent script = VPXUtil.exportVBSContent(gameFile, serverSettings.isKeepVbsFiles());
+          Game game = getGame(textEditorFile);
+          File override = getScriptOverride(game);
+          if (override != null) {
+            return load(textEditorFile, override);
+          }
+          File gameFile = game.getGameFile();
+          TextFileContent script = VPXUtil.exportVBSContent(gameFile);
           textEditorFile.setContent(script.normalizedText());
           textEditorFile.setCharset(script.charset().name());
           textEditorFile.setLineSeparator(script.lineSeparator());
@@ -184,6 +189,14 @@ public class TextEditService {
           ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
           Game game = getGame(textEditorFile);
           File gameFile = game.getGameFile();
+          if ("vbs".equalsIgnoreCase(FilenameUtils.getExtension(textEditorFile.getPath()))) {
+            // a script override has been loaded, see getScriptOverride
+            File override = game.getEffectiveVBSFile();
+            if (override == null || !override.getAbsoluteFile().equals(new File(textEditorFile.getPath()).getAbsoluteFile())) {
+              throw new ResponseStatusException(NOT_FOUND, "\"" + textEditorFile.getPath() + "\" is no longer the script VPX uses for this table.");
+            }
+            return write(textEditorFile, override);
+          }
           checkVersion(textEditorFile, gameFile);
 
           String lineSeparator = textEditorFile.getLineSeparator() != null ? textEditorFile.getLineSeparator() : TextFileContent.CRLF;
@@ -300,8 +313,18 @@ public class TextEditService {
     return game;
   }
 
-  private File getGameFile(TextEditorFile textEditorFile) {
-    return getGame(textEditorFile).getGameFile();
+  /**
+   * The .vbs VPX runs instead of the script of the table, so this is the one to edit. A copy of the table script next
+   * to the table ("Keep .vbs files") is no override: the table script is edited then and the copy is updated.
+   */
+  @Nullable
+  private static File getScriptOverride(Game game) {
+    File vbsFile = game.getEffectiveVBSFile();
+    if (vbsFile == null || !vbsFile.isFile()) {
+      return null;
+    }
+    boolean copy = vbsFile.equals(game.getVBSFile()) && !VPXUtil.isScriptOverride(game.getGameFile(), vbsFile);
+    return copy ? null : vbsFile;
   }
 
   private File getPluginAliasFile(TextEditorFile textEditorFile) {

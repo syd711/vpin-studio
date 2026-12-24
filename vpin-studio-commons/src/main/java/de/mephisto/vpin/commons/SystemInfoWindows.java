@@ -93,6 +93,18 @@ public class SystemInfoWindows {
         f = resolveVpxExe();
       }
     }
+    if (f == null) {
+      // VPX 10.9
+      f = resolveExe("HKEY_CLASSES_ROOT\\Applications\\VPinballX_BGFX64.exe\\shell\\open\\command", null);
+    }
+    if (f == null) {
+      for (String name : SystemInfo.VPX_EXES) {
+        File exe = new File(resolveFolder("Visual Pinball"), name);
+        if (exe.exists()) {
+          return exe;
+        }
+      }
+    }
     return f;
   }
 

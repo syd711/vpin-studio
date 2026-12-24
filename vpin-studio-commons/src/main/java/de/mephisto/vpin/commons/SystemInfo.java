@@ -43,6 +43,11 @@ public class SystemInfo {
   public final static String LINUX_SYSTEM_PROPERTIES_NAME = "system-linux";
 
 
+  /**
+   * The executables of a VPX installation, 64 bit first. VPX 10.9 has no VPinballX64.exe anymore.
+   */
+  public final static String[] VPX_EXES = {"VPinballX64.exe", "VPinballX_BGFX64.exe", "VPinballX_GL64.exe", "VPinballX.exe", "VPinballX_BGFX.exe", "VPinballX_GL.exe"};
+
   public final static String DOT_NET = "SOFTWARE\\Microsoft\\NET Framework Setup\\NDP";
 
   public File resolvePinUPSystemInstallationFolder() {

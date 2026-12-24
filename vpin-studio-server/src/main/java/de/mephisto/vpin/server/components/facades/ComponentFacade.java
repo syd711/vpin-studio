@@ -88,6 +88,21 @@ public interface ComponentFacade {
   }
 
   /**
+   * @return the reason why nothing can be installed into the folder at the moment, null if it is possible
+   */
+  @Nullable
+  default String getInstallBlocker(@NonNull File targetFolder) {
+    return null;
+  }
+
+  /**
+   * Removes files of older releases that the extraction of the archive did not replace.
+   */
+  default void cleanUp(@NonNull File targetFolder, @NonNull File archive, @NonNull ReleaseArtifactActionLog install) {
+
+  }
+
+  /**
    * Executed after the installation of an update.
    * @param releaseArtifact
    * @param install

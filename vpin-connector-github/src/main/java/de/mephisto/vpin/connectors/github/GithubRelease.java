@@ -13,6 +13,8 @@ public class GithubRelease {
   private String releaseNotes;
   private List<ReleaseArtifact> artifacts = new ArrayList<>();
   private String tag;
+  /** true if the release is marked as pre-release on GitHub */
+  private boolean preRelease;
 
   /**
    * Loads the artifacts and the complete release notes of a release.
@@ -47,6 +49,14 @@ public class GithubRelease {
       loader.load(this);
       detailsLoader = null;
     }
+  }
+
+  public boolean isPreRelease() {
+    return preRelease;
+  }
+
+  public void setPreRelease(boolean preRelease) {
+    this.preRelease = preRelease;
   }
 
   public String getReleaseNotes() {

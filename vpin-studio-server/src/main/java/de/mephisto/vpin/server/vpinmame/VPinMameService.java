@@ -380,17 +380,15 @@ public class VPinMameService implements InitializingBean {
   }
 
   public boolean isRomExists(@NonNull Game game) {
-    File romFile = folderLookupService.getRomFile(game);
-    return romFile != null && romFile.exists();
+    return isRomExists(game, game.getRom());
   }
 
-  //TODO
-  public boolean isRomExists(String name) {
-    if (StringUtils.isEmpty(name)) {
-      return false;
-    }
-    File romFile = new File(getRomsFolder(), name + ".zip");
-    return romFile.exists();
+  /**
+   * @param rom the ROM name to check for the table, it may differ from the saved one
+   */
+  public boolean isRomExists(@NonNull Game game, @Nullable String rom) {
+    File romFile = folderLookupService.getRomFile(game, rom);
+    return romFile != null && romFile.exists();
   }
 
   public boolean isValidRom(String name) {

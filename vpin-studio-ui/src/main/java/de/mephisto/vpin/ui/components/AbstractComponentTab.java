@@ -5,7 +5,9 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentSummaryEntry;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.components.GithubReleaseRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
@@ -28,6 +30,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -99,6 +102,52 @@ abstract public class AbstractComponentTab implements StudioEventListener {
   }
 
   /**
+   * @return the reason why the selected release can't be installed over the existing installation, null if it can
+   */
+  @Nullable
+  protected String getInstallBlockedReason() {
+    return null;
+  }
+
+  /**
+   * @return the release that is selected initially, null if there are no releases
+   */
+  @Nullable
+  protected GithubReleaseRepresentation getDefaultRelease(@NonNull ComponentRepresentation component) {
+    return component.getReleases().isEmpty() ? null : component.getReleases().getFirst();
+  }
+
+  /**
+   * @return the artifact of a release that is selected initially, null if there are none
+   */
+  @Nullable
+  protected String getDefaultArtifact(@NonNull List<String> artifacts) {
+    return artifacts.isEmpty() ? null : artifacts.getFirst();
+  }
+
+  /**
+   * @return the message key of the hint that VPX 10.9 has its own plugin for the component, null for none
+   */
+  @Nullable
+  protected String getVpx109HintKey() {
+    return null;
+  }
+
+  private void loadVpx109Hint() {
+    String key = getVpx109HintKey();
+    if (key == null) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> client.getEmulatorService().getGameEmulatorsUncached().stream()
+            .anyMatch(e -> e.isVpxEmulator() && VpxVersions.isVpx109(e.getEmulatorVersion())))
+        .thenAcceptLater(installed -> {
+          if (installed) {
+            componentUpdateController.addHint(Messages.get(key));
+          }
+        });
+  }
+
+  /**
    * @return true if the selected release can also be installed as a new emulator next to the existing installation
    */
   protected boolean isNewEmulatorSupported() {
@@ -149,6 +198,7 @@ abstract public class AbstractComponentTab implements StudioEventListener {
       left.getChildren().add(componentCustomValues);
     }
     componentUpdateController.setHint(componentHint);
+    loadVpx109Hint();
 
     JFXFuture.supplyAsync(() -> client.getComponentService().getComponent(getComponentType()))
         .thenAcceptLater(comp -> {

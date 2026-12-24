@@ -324,6 +324,33 @@ public class TextEditServiceTest {
   }
 
   @Test
+  void vbscript_editsTheOverrideVpxRuns() throws Exception {
+    Path vpx = Files.writeString(allowedDir.resolve("table.vpx"), "binary");
+    Path override = Files.createDirectories(allowedDir.resolve("user")).resolve("table.vbs");
+    Files.writeString(override, "' override\r\n");
+    lenient().when(preferencesService.getJsonPreference(any(), eq(ServerSettings.class))).thenReturn(new ServerSettings());
+    Game game = mock(Game.class);
+    when(game.getGameFile()).thenReturn(vpx.toFile());
+    when(game.getVBSFile()).thenReturn(allowedDir.resolve("table.vbs").toFile());
+    when(game.getEffectiveVBSFile()).thenReturn(override.toFile());
+    when(frontendService.getOriginalGame(7)).thenReturn(game);
+    TextEditorFile request = new TextEditorFile(TextEditorFileTypes.VBScript);
+    request.setFileId("7");
+
+    TextEditorFile loaded = textEditService.getText(request);
+    assertEquals("' override\n", loaded.getContent());
+    loaded.setContent("' changed\n");
+    textEditService.save(loaded);
+    assertEquals("' changed\r\n", Files.readString(override));
+    assertEquals("binary", Files.readString(vpx));
+
+    // no other file than the override is written
+    loaded.setPath(allowedDir.resolve("other.vbs").toString());
+    assertThrows(ResponseStatusException.class, () -> textEditService.save(loaded));
+    assertFalse(Files.exists(allowedDir.resolve("other.vbs")));
+  }
+
+  @Test
   void request_withoutType_isRejected() {
     TextEditorFile request = new TextEditorFile();
     request.setContent("LOCAL_GAME_FILE");

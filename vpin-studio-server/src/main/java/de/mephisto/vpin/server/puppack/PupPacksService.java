@@ -94,7 +94,7 @@ public class PupPacksService implements InitializingBean {
   private final Map<String, PupPack> playerPupPackCache = new ConcurrentHashMap<>();
 
   /**
-   * Standalone mode only: the packs in the pupvideos folders next to the tables by folder, empty for folders without media.
+   * Only used by the PUP plugin of VPX: the packs in the pupvideos folders next to the tables by folder, empty for folders without media.
    */
   private final Map<File, Optional<PupPack>> tablePupPackCache = new ConcurrentHashMap<>();
 
@@ -227,15 +227,13 @@ public class PupPacksService implements InitializingBean {
 
   @Nullable
   private PupPack getCachedPupPack(@NonNull Game game) {
-    if (Features.IS_STANDALONE) {
-      //VPX prefers the pack next to the table over the shared one
-      File tablePupPackFolder = folderLookupService.getTablePupPackFolder(game);
-      if (tablePupPackFolder != null) {
-        Optional<PupPack> tablePupPack = tablePupPackCache.computeIfAbsent(tablePupPackFolder,
-            folder -> Optional.ofNullable(createPupPack(folder)).filter(PupPacksService::isValidPupPack));
-        if (tablePupPack.isPresent()) {
-          return tablePupPack.get();
-        }
+    //VPX prefers the pack next to the table over the shared one, the PinUP Player does not know it
+    File tablePupPackFolder = folderLookupService.getTablePupPackFolder(game);
+    if (tablePupPackFolder != null && (Features.IS_STANDALONE || isVpxPupPluginUsed(game))) {
+      Optional<PupPack> tablePupPack = tablePupPackCache.computeIfAbsent(tablePupPackFolder,
+          folder -> Optional.ofNullable(createPupPack(folder)).filter(PupPacksService::isValidPupPack));
+      if (tablePupPack.isPresent()) {
+        return tablePupPack.get();
       }
     }
 
@@ -270,8 +268,7 @@ public class PupPacksService implements InitializingBean {
       return false;
     }
     boolean enabled = vpxSettingsService.isPluginEnabled(emulator, "PUP");
-    File gameFile = game.getGameFile();
-    File tableIni = gameFile != null ? new File(gameFile.getParentFile(), FilenameUtils.getBaseName(gameFile.getName()) + ".ini") : null;
+    File tableIni = game.getEffectiveIniFile();
     if (tableIni != null && tableIni.isFile()) {
       try {
         return VpxPluginFolders.isPluginEnabled(VpxIni.readValues(tableIni), "PUP", enabled);
@@ -292,6 +289,39 @@ public class PupPacksService implements InitializingBean {
   }
 
   /**
+   * @return true if the PUP plugin of VPX is used, but finds no pack for the table: the one shown for it is in the
+   * folder of the PinUP Player, and this is not the PUPFolder of the VPinballX.ini
+   */
+  public boolean isPupPackUnused(@NonNull Game game) {
+    PupPack pupPack = getCachedPupPack(game);
+    if (pupPack == null || pupPack.getPupPackFolder() == null || game.getGameFile() == null || !isVpxPupPluginUsed(game)) {
+      return false;
+    }
+    Set<String> names = getPackNames(game, pupPack);
+    if (findPackFolder(findPupVideosFolder(game.getGameFile().getParentFile()), names) != null) {
+      return false;
+    }
+    File pupFolder = vpxSettingsService.getPluginFolders(game.getEmulator()).pupFolder();
+    if (pupFolder == null) {
+      return true;
+    }
+    File pupVideosFolder = findPupVideosFolder(pupFolder);
+    return !isSameFolder(pupVideosFolder, pupPack.getPupPackFolder().getAbsoluteFile().getParentFile())
+        && findPackFolder(pupVideosFolder, names) == null;
+  }
+
+  @NonNull
+  private static Set<String> getPackNames(@NonNull Game game, @NonNull PupPack shownPupPack) {
+    Set<String> names = new LinkedHashSet<>();
+    for (String name : new String[]{game.getScannedPupPackName(), game.getRomAlias(), game.getRom(), game.getTableName(), shownPupPack.getName()}) {
+      if (!StringUtils.isBlank(name)) {
+        names.add(name);
+      }
+    }
+    return names;
+  }
+
+  /**
    * The existing PUP pack folders of a table and the one that is played (vpinball sources, PUPManager::FindGameDir): the
    * PUP plugin of VPX searches the pupvideos folder next to the table first and then the one in PUPFolder of the
    * VPinballX.ini, PinUP Player only knows its own PUPVideos folder.
@@ -301,12 +331,7 @@ public class PupPacksService implements InitializingBean {
   @NonNull
   public List<PupPackLocation> getPupPackLocations(@NonNull Game game, @NonNull PupPack shownPupPack) {
     File shown = shownPupPack.getPupPackFolder();
-    Set<String> names = new LinkedHashSet<>();
-    for (String name : new String[]{game.getScannedPupPackName(), game.getRomAlias(), game.getRom(), game.getTableName(), shownPupPack.getName()}) {
-      if (!StringUtils.isBlank(name)) {
-        names.add(name);
-      }
-    }
+    Set<String> names = getPackNames(game, shownPupPack);
 
     boolean plugin = isVpxPupPluginUsed(game);
     File tablePack = game.isVpxGame() && game.getGameFile() != null

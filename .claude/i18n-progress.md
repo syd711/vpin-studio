@@ -89,6 +89,7 @@ local UI language. Jobs that capture a `locale` field at creation use `ServerMes
 
 ## Log
 
+- 2026-12-24: VPX 10.9 handling of the component updates (batch `component_manager_vpx109.py`, 10 keys, Java changed by hand).
 - 2026-11-24: achievement notifications (batch `server_achievement_notifications.py`, 6 keys, Java changed by hand): always in the
   local UI language (`ServerMessages.resolveLocalLocale()`); badge names are read from the UI bundle (`achievements.badge.<id>.name`).
 - 2026-11-01: `vpin-studio-server` (batch `server.py`, 133 keys, 140 replacements in 38 files): rom2altsound errors,

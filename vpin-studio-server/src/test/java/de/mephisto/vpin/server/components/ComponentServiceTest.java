@@ -280,7 +280,7 @@ public class ComponentServiceTest {
     when(componentRepository.findByType(ComponentType.vpinball)).thenReturn(Optional.of(component));
     when(vpxComponent.loadReleases()).thenReturn(List.of(release));
     when(vpxComponent.getExtractionFolder(any(), any())).thenAnswer(i -> i.getArgument(0));
-    when(vpxComponent.getRootFolderInArchiveIndicators()).thenReturn(List.of("VPinballX64.exe"));
+    lenient().when(vpxComponent.getRootFolderInArchiveIndicators()).thenReturn(List.of("VPinballX64.exe"));
     lenient().when(vpxComponent.getTargetFolder()).thenReturn(vpx108);
     when(archiveCache.supplier(any(), any(), any())).thenReturn(log -> archive);
     return vpx108;
@@ -339,6 +339,36 @@ public class ComponentServiceTest {
   }
 
   // ---- helper ----
+
+  @Test
+  void install_nothingIsChanged_whenVpxIsRunning(@TempDir File root) throws Exception {
+    File vpx108 = setUpVpxRelease(root, "VPinballX_BGFX64.exe");
+    // the first check is done before the download, the second one after it
+    when(vpxComponent.getInstallBlocker(vpx108)).thenReturn(null, "running");
+
+    assertEquals("running", service.install(ComponentType.vpinball, TAG, "vpx.zip", vpx108.getAbsolutePath(), false).getStatus());
+    assertArrayEquals(new String[]{"VPinballX64.exe"}, vpx108.list());
+    verify(vpxComponent, never()).cleanUp(any(), any(), any());
+  }
+
+  @Test
+  void check_latestVpxRelease_isThePreReleaseForNewerInstallationsOnly(@TempDir File folder) throws Exception {
+    GithubRelease rc = new GithubRelease();
+    rc.setTag("v10.9.0-7477-001ea6b4f");
+    rc.setPreRelease(true);
+    GithubRelease stable = new GithubRelease();
+    stable.setTag("v10.8.0-2051-28dd6c3");
+    Component component = componentWithType(ComponentType.vpinball);
+    when(componentRepository.findByType(ComponentType.vpinball)).thenReturn(Optional.of(component));
+    when(vpxComponent.loadReleases()).thenReturn(List.of(rc, stable));
+    when(vpxComponent.getTargetFolder()).thenReturn(folder);
+
+    service.check(ComponentType.vpinball, "-latest-", "-latest-", ComponentService.ANY_TARGET_FOLDER, true);
+    assertEquals(stable.getTag(), component.getLatestReleaseVersion());
+
+    service.setVersion(ComponentType.vpinball, "v10.9.0-7468-24fe1d6c7");
+    assertEquals(rc.getTag(), component.getLatestReleaseVersion());
+  }
 
   private Component componentWithType(ComponentType type) {
     Component c = new Component();

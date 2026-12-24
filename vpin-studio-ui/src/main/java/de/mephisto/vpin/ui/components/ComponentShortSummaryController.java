@@ -5,7 +5,9 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.components.GithubReleaseRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
@@ -40,9 +42,6 @@ import static de.mephisto.vpin.ui.Studio.client;
  */
 public class ComponentShortSummaryController implements Initializable, StudioEventListener, PreferenceChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(ComponentShortSummaryController.class);
-
-  /** vpinball release tags: v10.8.1-5436-af26b2d93 */
-  private static final Pattern VPX_TAG_PATTERN = Pattern.compile("v?(\\d+\\.\\d+\\.\\d+)(?:-(\\d+))?.*");
 
   /** github urls: https://github.com/vpinball/pinmame/releases */
   private static final Pattern GITHUB_REPO_PATTERN = Pattern.compile("https?://github\\.com/([^/]+/[^/?#]+).*");
@@ -212,7 +211,7 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
       Label versionLabel = new Label(StringUtils.isEmpty(version) ? "?" : version);
       versionLabel.getStyleClass().add("sm-text");
       if (!StringUtils.isEmpty(version) && component.getLatestReleaseVersion() != null) {
-        versionLabel.getStyleClass().add(isLatestVpxVersion(version, component.getLatestReleaseVersion()) ? "sm-version-ok" : "sm-version-warn");
+        versionLabel.getStyleClass().add(isUpToDate(component, version) ? "sm-version-ok" : "sm-version-warn");
       }
       if (!StringUtils.isEmpty(emulator.getInstallationDirectory())) {
         versionLabel.setTooltip(new Tooltip(emulator.getInstallationDirectory()));
@@ -233,25 +232,26 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
   }
 
   /**
+   * The release offered as update for a VPX installation, null if the releases are not loaded.
+   */
+  @Nullable
+  static GithubReleaseRepresentation getLatestVpxRelease(ComponentRepresentation component, @Nullable String version) {
+    return VpxVersions.getLatestRelease(version, component.getReleases(), GithubReleaseRepresentation::getTag, GithubReleaseRepresentation::isPreRelease);
+  }
+
+  private static boolean isUpToDate(ComponentRepresentation component, String version) {
+    GithubReleaseRepresentation latest = getLatestVpxRelease(component, version);
+    return isLatestVpxVersion(version, latest != null ? latest.getTag() : component.getLatestReleaseVersion());
+  }
+
+  /**
    * @param exeVersion the file version of the VPX executable, e.g. "10.8.1.5436"
    * @param releaseTag the vpinball release tag, e.g. "v10.8.1-5436-af26b2d93"
+   * @return true if the installation is not older than the release
    */
   static boolean isLatestVpxVersion(String exeVersion, String releaseTag) {
-    Matcher m = VPX_TAG_PATTERN.matcher(releaseTag.trim());
-    if (!m.matches()) {
-      return false;
-    }
-    String[] exe = exeVersion.trim().split("\\.");
-    String[] tag = m.group(2) != null ? (m.group(1) + "." + m.group(2)).split("\\.") : m.group(1).split("\\.");
-    if (exe.length < tag.length) {
-      return false;
-    }
-    for (int i = 0; i < tag.length; i++) {
-      if (!exe[i].equals(tag[i])) {
-        return false;
-      }
-    }
-    return true;
+    Integer c = VpxVersions.compare(exeVersion, releaseTag);
+    return c != null && c >= 0;
   }
 
   private void fireChange() {

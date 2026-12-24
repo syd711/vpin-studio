@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.emulators;
 
+import de.mephisto.vpin.restclient.vpx.VpxBuild;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +46,17 @@ public class EmulatorVersionTest {
     assertThat(EmulatorVersion.compare("10.9.0.1", "10.8.1.3788")).isPositive();
     assertThat(EmulatorVersion.compare("10.10", "10.9")).isPositive();
     assertThat(EmulatorVersion.compare("10.8.1", "10.8.1.0")).isZero();
+  }
+
+  @Test
+  void getBuild_legacyBuildsHaveTheScriptEditor(@org.junit.jupiter.api.io.TempDir java.io.File folder) throws Exception {
+    java.io.File exe = new java.io.File(folder, "VPinballX_BGFX64.exe");
+    assertThat(EmulatorVersion.getBuild(exe)).isEqualTo(VpxBuild.BGFX_X64);
+    assertThat(new java.io.File(folder, "SciLexerVP64.dll").createNewFile()).isTrue();
+    assertThat(EmulatorVersion.getBuild(exe)).isEqualTo(VpxBuild.LEGACY_BGFX_X64);
+    // the editor of VPX 10.8 in the same folder
+    assertThat(new java.io.File(folder, "VPinballX64.exe").createNewFile()).isTrue();
+    assertThat(EmulatorVersion.getBuild(exe)).isEqualTo(VpxBuild.BGFX_X64);
   }
 
   @Test

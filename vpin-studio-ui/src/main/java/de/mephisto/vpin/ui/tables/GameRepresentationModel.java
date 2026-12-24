@@ -12,8 +12,6 @@ import de.mephisto.vpin.restclient.validation.*;
 import de.mephisto.vpin.ui.tables.panels.BaseGameModel;
 import de.mephisto.vpin.ui.tables.panels.BaseLoadingModel;
 
-import java.time.Instant;
-
 import static de.mephisto.vpin.ui.Studio.client;
 
 public class GameRepresentationModel extends BaseLoadingModel<GameRepresentation, GameRepresentationModel> implements BaseGameModel {
@@ -23,8 +21,6 @@ public class GameRepresentationModel extends BaseLoadingModel<GameRepresentation
   GameEmulatorRepresentation gameEmulator;
 
   FrontendMediaRepresentation frontendMedia;
-
-  Instant backupDate;
 
   public GameRepresentationModel(GameRepresentation game) {
     super(game);
@@ -59,11 +55,23 @@ public class GameRepresentationModel extends BaseLoadingModel<GameRepresentation
     return gameEmulator;
   }
 
+  /**
+   * @return true if the media of the screen is not validated, for this table or by the frontend
+   */
+  static boolean isScreenIgnored(GameRepresentation game, VPinScreen screen) {
+    int code = screen.getValidationCode();
+    return game.getIgnoredValidations().contains(code)
+        || client.getFrontendService().getFrontendCached().getIgnoredValidations().contains(code);
+  }
+
   public String getStatusColor(VPinScreen screen, ValidationSettings validationSettings) {
+    if (!MediaSupport.isSupported(bean)) {
+      return ThemeColors.ICON_DISABLED;
+    }
     FrontendMediaItemRepresentation defaultMediaItem = getFrontendMedia().getDefaultMediaItem(screen);
     ValidationProfile defaultProfile = validationSettings.getDefaultProfile();
     ValidationConfig config = defaultProfile.getOrCreateConfig(screen.getValidationCode());
-    boolean ignored = bean.getIgnoredValidations().contains(screen.getValidationCode());
+    boolean ignored = isScreenIgnored(bean, screen);
 
     if (defaultMediaItem != null) {
       String mimeType = defaultMediaItem.getMimeType();

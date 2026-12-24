@@ -57,6 +57,11 @@ public class TabDOFController extends AbstractComponentTab implements Initializa
   }
 
   @Override
+  protected String getVpx109HintKey() {
+    return "components.vpx109_hint.dof";
+  }
+
+  @Override
   protected ComponentType getComponentType() {
     return ComponentType.dof;
   }

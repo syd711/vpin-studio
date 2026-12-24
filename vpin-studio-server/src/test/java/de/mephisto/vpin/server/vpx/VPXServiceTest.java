@@ -335,4 +335,14 @@ public class VPXServiceTest {
 
     assertThat(service.waitForPlayer()).isTrue();
   }
+
+  @Test
+  void applyNvOffset_addsReplacesAndRemoves() {
+    String script = "With Controller\n  .GameName = cGameName\nEnd With\n";
+    String added = VPXService.applyNvOffset(script, 2);
+    assertThat(added).isEqualTo("With Controller\n  .GameName = cGameName\n\t\tNVOffset (2)\nEnd With\n");
+    assertThat(VPXService.applyNvOffset(added, 3)).contains("NVOffset (3)").doesNotContain("NVOffset (2)");
+    assertThat(VPXService.applyNvOffset(added, 0)).isEqualTo(script);
+    assertThat(VPXService.applyNvOffset("Option Explicit\n", 2)).isNull();
+  }
 }

@@ -1,6 +1,8 @@
 package de.mephisto.vpin.connectors.github;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.jsoup.Connection;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -24,6 +26,7 @@ public class GithubReleaseFactory {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   private static final String READ_MORE = "Read more";
+  private static final String PRE_RELEASE = "Pre-release";
 
   /**
    * The releases of the release page, without their artifacts: they are loaded on demand with
@@ -49,6 +52,30 @@ public class GithubReleaseFactory {
     }
     GithubRelease release = githubReleases.getFirst();
     release.loadDetails();
+    return release;
+  }
+
+  /**
+   * The release GitHub marks as "Latest", which is never a pre-release. The release page may not contain it anymore if
+   * there are many newer pre-releases.
+   *
+   * @return the release without its artifacts, null if there are only pre-releases
+   */
+  @Nullable
+  public static GithubRelease loadLatestStableRelease(@NonNull String url, @NonNull List<String> allowList, @NonNull List<String> ignoreList) throws IOException {
+    // redirects to the release
+    Connection.Response response = Jsoup.connect(url + "/latest").userAgent("Mozilla").execute();
+    String releaseUrl = response.url().toString();
+    if (!releaseUrl.contains("/releases/tag/")) {
+      return null;
+    }
+    GithubRelease release = new GithubRelease();
+    release.setReleasesUrl(url);
+    release.setUrl(releaseUrl);
+    release.setTag(releaseUrl.substring(releaseUrl.lastIndexOf('/') + 1));
+    Element title = response.parse().selectFirst("h1.d-inline");
+    release.setName(title != null && !title.text().isBlank() ? title.text() : release.getTag());
+    release.setDetailsLoader(r -> loadDetails(r, allowList, ignoreList, true));
     return release;
   }
 
@@ -158,6 +185,7 @@ public class GithubReleaseFactory {
       boolean truncated = section.select("a").stream()
           .anyMatch(a -> a != titleLink && href.equals(a.attr("href")) && READ_MORE.equalsIgnoreCase(a.text().trim()));
       release.setDetailsLoader(r -> loadDetails(r, allowList, ignoreList, truncated));
+      release.setPreRelease(section.select("span.Label").stream().anyMatch(l -> PRE_RELEASE.equalsIgnoreCase(l.text().trim())));
 
       result.add(release);
       if (latestOnly) {

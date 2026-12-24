@@ -825,12 +825,20 @@ public class FolderLookupService {
 
   @Nullable
   public File getRomFile(@NonNull Game game) {
-    if (StringUtils.isEmpty(game.getRom())) {
+    return getRomFile(game, game.getRom());
+  }
+
+  /**
+   * @param rom the ROM name to search for the table, e.g. one that is not saved yet
+   */
+  @Nullable
+  public File getRomFile(@NonNull Game game, @Nullable String rom) {
+    if (StringUtils.isEmpty(rom)) {
       return null;
     }
 
     File romFolder = getRomFolder(game);
-    File romFile = romFolder.exists() ? findIgnoreCase(romFolder, game.getRom() + ".zip") : null;
+    File romFile = romFolder.exists() ? findIgnoreCase(romFolder, rom + ".zip") : null;
     if (romFile != null && romFile.exists()) {
       return romFile;
     }
@@ -839,7 +847,7 @@ public class FolderLookupService {
     if (isPerTableFileStructure(game)) {
       File legacyRomFolder = getLegacyRomFolder(game.getEmulator());
       if (legacyRomFolder != null && legacyRomFolder.exists()) {
-        File legacyRomFile = findIgnoreCase(legacyRomFolder, game.getRom() + ".zip");
+        File legacyRomFile = findIgnoreCase(legacyRomFolder, rom + ".zip");
         if (legacyRomFile.exists()) {
           return legacyRomFile;
         }

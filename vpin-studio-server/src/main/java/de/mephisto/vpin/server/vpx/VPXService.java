@@ -385,33 +385,57 @@ public class VPXService implements InitializingBean {
 
   public boolean setNvOffset(Game game, int nvOffset, boolean keepVbsFiles) throws Exception {
     if (game.isVpxGame() && game.getNvOffset() != nvOffset) {
-      TextFileContent exported = VPXUtil.exportVBSContent(game.getGameFile(), true);
-      String script = exported.text();
-      List<String> lines = Arrays.stream(script.split("\n")).filter(l -> !l.contains("NVOffset(") && !l.contains("NVOffset (")).toList();
-
-      boolean replaced = nvOffset == 0;
-      StringBuilder builder = new StringBuilder();
-      for (String line : lines) {
-        if (nvOffset > 0 && line.trim().matches("^\\s*\\.GameName\\s*=\\s*cGameName")) {
-          builder.append(line);
-          builder.append("\n");
-          builder.append("\t\tNVOffset (" + nvOffset + ")");
-          builder.append("\n");
-
-          replaced = true;
+      TextFileContent exported = VPXUtil.exportVBSContent(game.getGameFile());
+      String script = applyNvOffset(exported.text(), nvOffset);
+      if (script != null) {
+        //VPX runs the script override instead of the table script, so it needs the offset too
+        File vbsFile = game.getEffectiveVBSFile();
+        TextFileContent override = vbsFile != null && vbsFile.isFile() ? TextFileContent.read(vbsFile) : null;
+        if (override != null && VPXUtil.isSameScript(exported, override) && vbsFile.equals(game.getVBSFile())) {
+          override = null; //only a copy, it is written by the import
         }
-        else {
-          builder.append(line);
-          builder.append("\n");
-        }
-      }
 
-      if (replaced) {
-        VPXUtil.importVBS(game.getGameFile(), builder.toString(), exported.charset(), keepVbsFiles);
+        VPXUtil.importVBS(game.getGameFile(), script, exported.charset(), keepVbsFiles);
+        if (override != null) {
+          String overrideScript = applyNvOffset(override.text(), nvOffset);
+          if (overrideScript != null) {
+            TextFileContent.write(vbsFile, overrideScript, true);
+          }
+          else {
+            LOG.warn("The NVOffset could not be set in the script override {}", vbsFile.getAbsolutePath());
+          }
+        }
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * @return the script with the given NVOffset, 0 removes it, null if the script has no line it can be added to
+   */
+  @Nullable
+  static String applyNvOffset(@NonNull String script, int nvOffset) {
+    List<String> lines = Arrays.stream(script.split("\n")).filter(l -> !l.contains("NVOffset(") && !l.contains("NVOffset (")).toList();
+
+    boolean replaced = nvOffset == 0;
+    StringBuilder builder = new StringBuilder();
+    for (String line : lines) {
+      if (nvOffset > 0 && line.trim().matches("^\\s*\\.GameName\\s*=\\s*cGameName")) {
+        builder.append(line);
+        builder.append("\n");
+        builder.append("\t\tNVOffset (" + nvOffset + ")");
+        builder.append("\n");
+
+        replaced = true;
+      }
+      else {
+        builder.append(line);
+        builder.append("\n");
+      }
+    }
+
+    return replaced ? builder.toString() : null;
   }
 
   //-------------- Config Loading -------------------------------------

@@ -20,8 +20,8 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * The plugins of a VPX 10.9 emulator as configured in the {@code [Plugin.<id>]} sections of its VPinballX.ini, with the
- * names and descriptions of the installed plugins ({@code plugins/<folder>/plugin.cfg}).
+ * The plugins of a VPX 10.9 emulator: the ones configured in the {@code [Plugin.<id>]} sections of its VPinballX.ini and
+ * the installed ones ({@code plugins/<folder>/plugin.cfg}).
  */
 @Service
 public class VpxPluginsService {
@@ -56,9 +56,11 @@ public class VpxPluginsService {
     for (Map.Entry<String, Map<String, String>> section : VpxIni.readSections(ini).entrySet()) {
       if (section.getKey().toLowerCase(Locale.ROOT).startsWith(SECTION_PREFIX)) {
         String id = section.getKey().substring(SECTION_PREFIX.length());
-        result.getPlugins().add(createPlugin(id, section.getValue(), installed.get(id)));
+        result.getPlugins().add(createPlugin(id, section.getValue(), installed.remove(id)));
       }
     }
+    // VPX adds the section with its next start, e.g. after an update
+    installed.forEach((id, config) -> result.getPlugins().add(createPlugin(id, Map.of(), config)));
     result.getPlugins().sort(Comparator.comparing((Plugin p) -> !p.isInstalled())
         .thenComparing(p -> !p.isEnabled())
         .thenComparing(Plugin::getName, String.CASE_INSENSITIVE_ORDER));
@@ -68,7 +70,7 @@ public class VpxPluginsService {
   /**
    * Writes the {@code Enable} value of an installed plugin into the VPinballX.ini.
    *
-   * @throws IllegalArgumentException if the ini has no section for the plugin or the plugin is not installed
+   * @throws IllegalArgumentException if the plugin is not installed
    * @throws IllegalStateException    if VPX is running or has not created its ini yet
    */
   public synchronized void setPluginEnabled(@NonNull GameEmulator emulator, @NonNull String pluginId, boolean enabled) throws IOException {

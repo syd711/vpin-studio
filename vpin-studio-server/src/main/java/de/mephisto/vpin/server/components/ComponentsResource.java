@@ -111,6 +111,7 @@ public class ComponentsResource {
       emulatorRepresentation.setName(emulator.getName());
       emulatorRepresentation.setInstallationDirectory(emulator.getInstallationDirectory());
       emulatorRepresentation.setEmulatorVersion(emulator.getEmulatorVersion());
+      emulatorRepresentation.setVpxBuild(emulator.getVpxBuild());
       representation.setEmulator(emulatorRepresentation);
     }
     return representation;
@@ -128,6 +129,7 @@ public class ComponentsResource {
     rep.setName(release.getName());
     rep.setReleaseNotes(release.getReleaseNotes());
     rep.setTag(release.getTag());
+    rep.setPreRelease(release.isPreRelease());
     rep.setReleasesUrl(release.getReleasesUrl());
     rep.setUrl(release.getUrl());
     rep.setDetailsLoaded(release.isDetailsLoaded());

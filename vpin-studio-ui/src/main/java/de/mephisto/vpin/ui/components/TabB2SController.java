@@ -168,6 +168,11 @@ public class TabB2SController extends AbstractComponentTab implements Initializa
   }
 
   @Override
+  protected String getVpx109HintKey() {
+    return "components.vpx109_hint.b2s";
+  }
+
+  @Override
   protected ComponentType getComponentType() {
     return ComponentType.b2sbackglass;
   }

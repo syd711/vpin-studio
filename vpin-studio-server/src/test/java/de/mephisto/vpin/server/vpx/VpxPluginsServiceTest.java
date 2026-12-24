@@ -100,6 +100,21 @@ public class VpxPluginsServiceTest {
   }
 
   @Test
+  void listsAndEnablesInstalledPluginsWithoutSection() throws Exception {
+    String ini = "appdata/VPinballX/10.9/VPinballX.ini";
+    write("vpx/plugins/dof/plugin.cfg", "[configuration]\nid = \"DOF\"\nname = \"DOF\"\n");
+    write("vpx/plugins/b2s/plugin.cfg", "[configuration]\nid = \"B2S\"\nname = \"B2S\"\n");
+    write(ini, "[Player]\r\nFoo = 1\r\n");
+
+    assertThat(service.getPlugins(emulator).getPlugins()).extracting(p -> p.getId() + p.isEnabled() + p.isInstalled())
+        .containsExactly("B2Struetrue", "DOFfalsetrue");
+
+    service.setPluginEnabled(emulator, "DOF", true);
+    assertThat(Files.readString(tempDir.resolve(ini))).startsWith("[Player]\r\nFoo = 1\r\n").contains("[Plugin.DOF]\r\nEnable = 1\r\n");
+    assertThat(service.getPlugins(emulator).getPlugins()).allMatch(VpxPlugins.Plugin::isEnabled);
+  }
+
+  @Test
   void withoutIni() throws Exception {
     VpxPlugins plugins = service.getPlugins(emulator);
     assertThat(plugins.isIniExists()).isFalse();

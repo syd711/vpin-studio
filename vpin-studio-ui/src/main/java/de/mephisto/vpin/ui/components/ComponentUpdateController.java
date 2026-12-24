@@ -17,6 +17,8 @@ import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
@@ -32,6 +34,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -199,6 +202,15 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
   @FXML
   private Label emptyLabel;
+
+  /** the reason why the installation is blocked, shown as first hint: tooltips don't work for disabled buttons */
+  private final Label blockedLabel = new Label();
+
+  /** true if nothing can be installed, neither over the existing installation nor as new emulator */
+  private final BooleanProperty installUnavailable = new SimpleBooleanProperty(true);
+
+  /** true if the selected release can't be installed over the existing installation */
+  private final BooleanProperty installBlocked = new SimpleBooleanProperty(false);
 
   private AbstractComponentTab componentTab;
   private ComponentRepresentation component;
@@ -449,18 +461,42 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
    * Sets the component specific instructions shown below the install buttons.
    */
   public void setHint(@Nullable VBox hint) {
-    hintBox.getChildren().clear();
+    hintBox.getChildren().setAll(blockedLabel);
     if (hint != null) {
       for (Node node : new ArrayList<>(hint.getChildren())) {
         if (node instanceof Label label) {
-          label.getStyleClass().setAll("label", "sm-small");
-          label.setWrapText(true);
-          label.setMinHeight(Region.USE_PREF_SIZE);
+          styleHint(label);
         }
         hintBox.getChildren().add(node);
       }
     }
-    hintRow.setVisible(!hintBox.getChildren().isEmpty());
+    refreshHintRow();
+  }
+
+  public void addHint(String text) {
+    Label label = new Label(text);
+    styleHint(label);
+    hintBox.getChildren().add(label);
+    refreshHintRow();
+  }
+
+  private static void styleHint(Label label) {
+    label.getStyleClass().setAll("label", "sm-small");
+    label.setWrapText(true);
+    label.setMinHeight(Region.USE_PREF_SIZE);
+  }
+
+  private void refreshHintRow() {
+    hintRow.setVisible(hintBox.getChildren().stream().anyMatch(n -> n != blockedLabel || n.isVisible()));
+  }
+
+  /**
+   * Selects the release and artifact that match the installation, called by the tab when another one has been selected.
+   */
+  public void selectDefaults() {
+    releasesCombo.valueProperty().removeListener(this);
+    refresh(null, null);
+    releasesCombo.valueProperty().addListener(this);
   }
 
   public void refresh(@Nullable GithubReleaseRepresentation release, @Nullable String artifactId) {
@@ -469,11 +505,11 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
     boolean remoteBlocked = localInstallOnly && !client.getSystemService().isLocal();
 
-    checkBtn.setVisible(component.isInstalled());
+    checkBtn.setVisible(component.isInstalled() || targetFolder != null);
     checkBtn.setDisable(component.getReleases().isEmpty() || artifactCombo.getValue() == null);
     simBtn.setDisable(component.getReleases().isEmpty() || artifactCombo.getValue() == null);
-    installBtn.setDisable(component.getReleases().isEmpty() || artifactCombo.getValue() == null || remoteBlocked);
-    installBtn.setTooltip(installBtn.isDisabled() ? new Tooltip(Messages.get("dialog.component_not_updatable_remote")) : null);
+    installUnavailable.set(component.getReleases().isEmpty() || artifactCombo.getValue() == null || remoteBlocked);
+    installBtn.setTooltip(remoteBlocked ? new Tooltip(Messages.get("dialog.component_not_updatable_remote")) : null);
 
     releaseNotes.setText("");
     if (!component.getReleases().isEmpty()) {
@@ -482,7 +518,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
         releasesCombo.setValue(release);
       }
       else {
-        releasesCombo.setValue(component.getReleases().getFirst());
+        releasesCombo.setValue(componentTab.getDefaultRelease(component));
       }
 
       release = releasesCombo.getValue();
@@ -490,7 +526,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
       List<String> artifacts = release.getArtifacts();
       artifactCombo.setItems(FXCollections.observableList(artifacts));
-      artifactCombo.setValue(artifacts.isEmpty() ? null : artifacts.getFirst());
+      artifactCombo.setValue(componentTab.getDefaultArtifact(artifacts));
       if (artifactId != null && artifacts.contains(artifactId)) {
         artifactCombo.setValue(artifactId);
       }
@@ -540,6 +576,12 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
    * Called for every selected release and by the tab when the selected installation has been changed.
    */
   public void refreshNewEmulatorButton() {
+    String blockedReason = componentTab != null ? componentTab.getInstallBlockedReason() : null;
+    installBlocked.set(blockedReason != null);
+    blockedLabel.setText(blockedReason != null ? blockedReason : "");
+    blockedLabel.setVisible(blockedReason != null);
+    refreshHintRow();
+
     String tag = getSelectedReleaseTag();
     boolean visible = !StringUtils.isEmpty(tag) && componentTab != null && componentTab.isNewEmulatorSupported();
     installNewBtn.setVisible(visible);
@@ -586,14 +628,32 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     simBtn.setDisable(true);
-    installBtn.setDisable(true);
     artifactCombo.setDisable(true);
     releasesCombo.setDisable(true);
     checkBtn.setDisable(true);
 
     checkBtn.managedProperty().bind(checkBtn.visibleProperty());
     installNewBtn.managedProperty().bind(installNewBtn.visibleProperty());
-    installNewBtn.disableProperty().bind(installBtn.disableProperty());
+    installBtn.disableProperty().bind(installUnavailable.or(installBlocked));
+    installNewBtn.disableProperty().bind(installUnavailable);
+    styleHint(blockedLabel);
+    blockedLabel.getStyleClass().add("c-text-warn");
+    blockedLabel.managedProperty().bind(blockedLabel.visibleProperty());
+    blockedLabel.setVisible(false);
+    releasesCombo.setConverter(new StringConverter<>() {
+      @Override
+      public String toString(GithubReleaseRepresentation release) {
+        if (release == null) {
+          return "";
+        }
+        return release.isPreRelease() ? Messages.get("components.component_update_panel.pre_release", release.getName()) : release.getName();
+      }
+
+      @Override
+      public GithubReleaseRepresentation fromString(String s) {
+        return null;
+      }
+    });
     installNewBtn.setVisible(false);
     releaseNotes.managedProperty().bind(releaseNotes.visibleProperty());
     hintRow.managedProperty().bind(hintRow.visibleProperty());
@@ -604,8 +664,8 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     releasesCombo.valueProperty().addListener(this);
 
     artifactCombo.valueProperty().addListener((observableValue, s, t1) -> {
-      checkBtn.setDisable(!component.isInstalled() || t1 == null);
-      installBtn.setDisable(t1 == null || (localInstallOnly && !client.getSystemService().isLocal()));
+      checkBtn.setDisable(t1 == null);
+      installUnavailable.set(t1 == null || (localInstallOnly && !client.getSystemService().isLocal()));
       simBtn.setDisable(t1 == null);
     });
 

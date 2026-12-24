@@ -2,11 +2,13 @@ package de.mephisto.vpin.restclient.games;
 
 import de.mephisto.vpin.connectors.vps.model.VPSChanges;
 import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
+import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,10 +98,35 @@ public class GameRepresentation {
   private boolean musicScripted;
 
   private boolean backedUp;
+  private Instant backupDate;
+
+  private List<AssetType> unusedAssets = new ArrayList<>();
 
   private List<String> tags = new ArrayList<>();
 
   private List<String> directB2SVersions = new ArrayList<>();
+
+  /**
+   * @return the date of the newest backup, null if there is none
+   */
+  public Instant getBackupDate() {
+    return backupDate;
+  }
+
+  public void setBackupDate(Instant backupDate) {
+    this.backupDate = backupDate;
+  }
+
+  /**
+   * @return the installed assets the plugins of VPX 10.9 don't use
+   */
+  public List<AssetType> getUnusedAssets() {
+    return unusedAssets;
+  }
+
+  public void setUnusedAssets(List<AssetType> unusedAssets) {
+    this.unusedAssets = unusedAssets != null ? unusedAssets : new ArrayList<>();
+  }
 
   public boolean isBackedUp() {
     return backedUp;

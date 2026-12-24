@@ -13,6 +13,15 @@ public class GithubReleaseRepresentation {
   private String tag;
   /** false if the artifacts are not loaded yet, see ComponentServiceClient#getRelease */
   private boolean detailsLoaded;
+  private boolean preRelease;
+
+  public boolean isPreRelease() {
+    return preRelease;
+  }
+
+  public void setPreRelease(boolean preRelease) {
+    this.preRelease = preRelease;
+  }
 
   public boolean isDetailsLoaded() {
     return detailsLoaded;

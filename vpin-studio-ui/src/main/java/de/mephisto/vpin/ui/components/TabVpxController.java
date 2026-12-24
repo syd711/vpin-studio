@@ -4,9 +4,11 @@ import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.components.GithubReleaseRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
+import de.mephisto.vpin.restclient.vpx.VpxBuild;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
@@ -76,6 +78,10 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
 
   /** true while the plugins tab is shown or hidden, the selection change is not one of the user then */
   private boolean updatingViews;
+
+  /** the installation whose release and artifact have been selected, see ComponentUpdateController#selectDefaults */
+  @Nullable
+  private VpxTarget defaultsTarget;
 
   /** the emulator of the last side by side installation, selected with the next refresh, -1 for none */
   private int installedEmulatorId = -1;
@@ -192,13 +198,50 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   }
 
   private boolean isMinorVersionChange() {
-    return component != null && component.isInstalled()
+    VpxTarget target = emulatorCombo.getValue();
+    return component != null && (component.isInstalled() || (target != null && target.emulator() != null))
         && VpxVersions.isMinorVersionChange(getInstalledMinorVersion(), componentUpdateController.getSelectedReleaseTag());
   }
 
   @Override
   protected boolean isNewEmulatorSupported() {
     return Features.EMULATORS_CRUD && isMinorVersionChange();
+  }
+
+  /**
+   * VPX 10.9 has another executable than the older versions. The old one would stay in the folder and the emulator
+   * would still start it.
+   */
+  private boolean isExecutableChange() {
+    return isMinorVersionChange()
+        && VpxVersions.isVpx109(getInstalledMinorVersion()) != VpxVersions.isVpx109(componentUpdateController.getSelectedReleaseTag());
+  }
+
+  @Override
+  protected String getInstallBlockedReason() {
+    if (!isNewEmulatorSupported() || !isExecutableChange()) {
+      return null;
+    }
+    return Messages.get("components.vpx.new_emulator.install_blocked", getInstalledMinorVersion(),
+        VpxVersions.getMinorVersion(componentUpdateController.getSelectedReleaseTag()));
+  }
+
+  @Override
+  protected GithubReleaseRepresentation getDefaultRelease(@NonNull ComponentRepresentation component) {
+    VpxTarget target = emulatorCombo.getValue();
+    if (target != null && target.emulator() != null && !isSameFolder(target.folder(), component.getTargetFolder())) {
+      return ComponentShortSummaryController.getLatestVpxRelease(component, target.emulator().getEmulatorVersion());
+    }
+    return component.getReleases().stream().filter(r -> r.getTag().equals(component.getLatestReleaseVersion())).findFirst()
+        .orElseGet(() -> super.getDefaultRelease(component));
+  }
+
+  @Override
+  protected String getDefaultArtifact(@NonNull List<String> artifacts) {
+    VpxTarget target = emulatorCombo.getValue();
+    VpxBuild build = target != null && target.emulator() != null ? target.emulator().getVpxBuild() : null;
+    String artifact = VpxBuild.selectArtifact(build, artifacts);
+    return artifact != null ? artifact : super.getDefaultArtifact(artifacts);
   }
 
   @Override
@@ -213,6 +256,9 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     }
     String warning = Messages.get("components.vpx.new_emulator.overwrite_warning", getInstalledMinorVersion(),
         VpxVersions.getMinorVersion(componentUpdateController.getSelectedReleaseTag()), getTargetFolder());
+    if (isExecutableChange()) {
+      warning += "\n" + Messages.get("components.vpx.new_emulator.executable_warning");
+    }
     return isNewEmulatorSupported() ? warning + "\n" + Messages.get("components.vpx.new_emulator.overwrite_hint") : warning;
   }
 
@@ -376,6 +422,11 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
 
   private void refreshCheckSummary(@Nullable VpxSettingsCheck check) {
     checkStatusPill.getStyleClass().removeAll("sm-pill-ok", "sm-pill-warn", "sm-pill-info", "sm-pill-unknown");
+    VpxTarget target = emulatorCombo.getValue();
+    if (target != null && target.emulator() != null) {
+      // stays enabled while the check is running or if it failed
+      openBtn.setDisable(check != null && !check.getIni().isExists());
+    }
     if (check == null) {
       checkFileLabel.setText("…");
       checkFileLabel.setTooltip(null);
@@ -398,7 +449,6 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     // an installation may change the version and with it the settings location
     checkedEmulatorId = -1;
     openFolderButton.setDisable(!component.isInstalled());
-    openBtn.setDisable(!component.isInstalled() || client.getVpxService().getVpxFile() == null);
 
     // uncached, the versions of the emulators change with an installation
     JFXFuture.supplyAsync(() -> client.getEmulatorService().getGameEmulatorsUncached().stream()
@@ -465,6 +515,16 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
       return;
     }
     refreshSettingsCheck(target, false);
+    if (target == null || target.emulator() == null) {
+      openBtn.setDisable(true);
+      JFXFuture.supplyAsync(() -> client.getVpxService().getVpxFile() != null)
+          .thenAcceptLater(exists -> {
+            VpxTarget current = emulatorCombo.getValue();
+            if (current == null || current.emulator() == null) {
+              openBtn.setDisable(!exists);
+            }
+          });
+    }
     boolean isComponentFolder = target == null || isSameFolder(target.folder(), component.getTargetFolder());
     componentUpdateController.setTargetFolder(isComponentFolder ? null : target.folder(), keepLog);
     if (isComponentFolder) {
@@ -472,6 +532,10 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     }
     else {
       componentSummaryController.setTargetOverride(target.folder(), target.emulator() != null ? target.emulator().getEmulatorVersion() : null);
+    }
+    if (target != null && (defaultsTarget == null || !isSameTarget(defaultsTarget, target))) {
+      defaultsTarget = target;
+      componentUpdateController.selectDefaults();
     }
     componentUpdateController.refreshNewEmulatorButton();
   }

@@ -21,6 +21,7 @@ public class GithubReleaseFactoryParseTest {
         <section id="release-v3.7.0-1262-22e78fd">
           <h2 class="sr-only">PinMAME 3.7 RC1</h2>
           <span><a href="/vpinball/pinmame/releases/tag/v3.7.0-1262-22e78fd" class="Link--primary Link">PinMAME 3.7 RC1</a></span>
+          <span class="Label Label--warning Label--large">Pre-release</span>
           <div class="markdown-body my-3"><p>First line<br>second line</p><ul><li>fix one</li></ul></div>
           <div class="Box-footer"><a href="/vpinball/pinmame/releases/expanded_assets/v3.7.0-1262-22e78fd">assets</a></div>
         </section>
@@ -54,6 +55,7 @@ public class GithubReleaseFactoryParseTest {
     assertTrue(first.getReleaseNotes().contains("First line\nsecond line"), first.getReleaseNotes());
     assertTrue(first.getReleaseNotes().contains("- fix one"), first.getReleaseNotes());
     assertTrue(first.getArtifacts().isEmpty());
+    assertEquals(List.of(true, false, false), releases.stream().map(GithubRelease::isPreRelease).toList());
     assertFalse(first.isDetailsLoaded());
 
     assertNull(releases.get(1).getReleaseNotes());

@@ -10,6 +10,7 @@ import de.mephisto.vpin.ui.tables.panels.BaseColumnSorter;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 
+import java.time.Instant;
 import java.util.Comparator;
 
 import static de.mephisto.vpin.ui.Studio.client;
@@ -39,7 +40,7 @@ public class TableOverviewColumnSorter implements BaseColumnSorter<GameRepresent
         comp = Comparator.comparing(o -> String.valueOf(o.getGame().getPatchVersion()));
       }
       else if (column.equals(tableOverviewController.columnStatus)) {
-        comp = Comparator.comparing(o -> String.valueOf(o.getGame().getValidationState().getCode()));
+        comp = Comparator.comparingInt(o -> o.getGame().getValidationState() != null ? o.getGame().getValidationState().getCode() : -1);
       }
       else if (column.equals(tableOverviewController.columnRating)) {
         comp = Comparator.comparing(o -> o.getGame().getRating());
@@ -68,10 +69,12 @@ public class TableOverviewColumnSorter implements BaseColumnSorter<GameRepresent
       }
       else if (column.equals(tableOverviewController.columnBackupDate)) {
         comp = (o1, o2) -> {
-          if (o1.backupDate == null && o2.backupDate == null) return 0;
-          if (o1.backupDate == null) return 1;
-          if (o2.backupDate == null) return -1;
-          return o1.backupDate.compareTo(o2.backupDate);
+          Instant date1 = o1.getGame().getBackupDate();
+          Instant date2 = o2.getGame().getBackupDate();
+          if (date1 == null && date2 == null) return 0;
+          if (date1 == null) return 1;
+          if (date2 == null) return -1;
+          return date1.compareTo(date2);
         };
       }
       else if (column.equals(tableOverviewController.columnB2S)) {
@@ -150,7 +153,7 @@ public class TableOverviewColumnSorter implements BaseColumnSorter<GameRepresent
         comp = Comparator.comparing(o -> o.getStatusColor(VPinScreen.Audio, validationSettings));
       }
       else if (column.equals(tableOverviewController.columnAudioLaunch)) {
-        comp = Comparator.comparing(o -> o.getStatusColor(VPinScreen.Audio, validationSettings));
+        comp = Comparator.comparing(o -> o.getStatusColor(VPinScreen.AudioLaunch, validationSettings));
       }
       else if (column.equals(tableOverviewController.columnInfo)) {
         comp = Comparator.comparing(o -> o.getStatusColor(VPinScreen.GameInfo, validationSettings));

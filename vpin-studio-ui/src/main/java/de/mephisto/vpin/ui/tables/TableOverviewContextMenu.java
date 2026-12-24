@@ -216,7 +216,6 @@ public class TableOverviewContextMenu {
         () -> uploads.openUploadDialogWithCheck(UploadType.uploadAndReplace));
     MenuItem cloneItem = item(Messages.get("tables.context_menu.upload_and_clone_table"), "mdi2c-content-copy",
         () -> uploads.openUploadDialogWithCheck(UploadType.uploadAndClone));
-    cloneItem.setDisable(game.getGameFileName().contains("\\"));
 
     boolean noSelection = tableView.getSelectionModel().isEmpty();
     MenuItem povItem = item(Messages.get("tables.uploads_btn.upload_pov_file"), icon, uploads::onPOVUpload);

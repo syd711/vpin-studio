@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
@@ -184,8 +185,12 @@ public class VPXUtil {
 
   /**
    * Imports the script into the table.
+   * <p>
+   * vpxtool only imports the .vbs next to the table. A script override located there (see
+   * {@link #isScriptOverride(File, File)}) is restored afterwards, as well as any .vbs if the import fails.
    *
-   * @param charset the charset the script was exported with, see {@link #exportVBSContent(File, boolean)};
+   * @param keepVbsFile keep the imported script as .vbs next to the table, unless there is a script override
+   * @param charset the charset the script was exported with, see {@link #exportVBSContent(File)};
    *                null for windows-1252. UTF-8 is used when the charset cannot encode the script.
    * @throws IOException when vpxtool failed or did not update the table
    */
@@ -193,10 +198,10 @@ public class VPXUtil {
     File vbsFile = new File(vpxFile.getParentFile(), FilenameUtils.getBaseName(vpxFile.getName()) + ".vbs");
     long lastModified = vpxFile.lastModified();
     long length = vpxFile.length();
+    byte[] existing = vbsFile.isFile() ? Files.readAllBytes(vbsFile.toPath()) : null;
+    boolean override = existing != null && isScriptOverride(vpxFile, vbsFile);
+    boolean imported = false;
     try {
-      if (vbsFile.exists() && !vbsFile.delete()) {
-        throw new IOException("Failed to delete existing script file " + vbsFile.getAbsolutePath());
-      }
       Charset scriptCharset = TextFileContent.charsetFor(vbs, charset != null ? charset : TextFileContent.WINDOWS_1252);
       Files.write(vbsFile.toPath(), vbs.getBytes(scriptCharset));
 
@@ -213,6 +218,7 @@ public class VPXUtil {
       if (!error.isEmpty()) {
         LOG.warn("vpxtool importvbs for {} reported: {}", vpxFile.getAbsolutePath(), error);
       }
+      imported = true;
       LOG.info("Imported script into {} ({})", vpxFile.getAbsolutePath(), scriptCharset);
     }
     catch (IOException e) {
@@ -224,28 +230,49 @@ public class VPXUtil {
       throw new IOException("Importing the script into \"" + vpxFile.getName() + "\" failed: " + e.getMessage(), e);
     }
     finally {
-      if (!keepVbsFile && vbsFile.exists() && !vbsFile.delete()) {
+      if (existing != null && (override || !imported)) {
+        Files.write(vbsFile.toPath(), existing);
+      }
+      else if ((!keepVbsFile || !imported) && vbsFile.exists() && !vbsFile.delete()) {
         LOG.error("Failed to delete VBS import file {}", vbsFile.getAbsolutePath());
       }
     }
   }
 
-  public static String exportVBS(@NonNull File vpxFile, boolean keepVbsFile) throws Exception {
-    return exportVBSContent(vpxFile, keepVbsFile).text();
+  /**
+   * VPX runs the .vbs next to a table instead of the script of the table.
+   *
+   * @return true if the .vbs differs from the script of the table, false if it is only a copy of it (see "Keep .vbs
+   * files"). A .vbs that can't be compared counts as override, so that it is never lost.
+   */
+  public static boolean isScriptOverride(@NonNull File vpxFile, @NonNull File vbsFile) {
+    if (!vbsFile.isFile()) {
+      return false;
+    }
+    try {
+      return !isSameScript(exportVBSContent(vpxFile), TextFileContent.read(vbsFile));
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to compare {} with the script of the table: {}", vbsFile.getAbsolutePath(), e.getMessage());
+      return true;
+    }
+  }
+
+  static boolean isSameScript(@NonNull TextFileContent a, @NonNull TextFileContent b) {
+    return a.normalizedText().stripTrailing().equals(b.normalizedText().stripTrailing());
   }
 
   /**
    * Extracts the script of the table. VPX scripts are usually stored in the ANSI codepage, the charset is detected
    * (UTF-8, windows-1252) and returned with the text, so that the script can be imported unchanged.
+   * The script is extracted into a temporary folder: a .vbs next to the table may be a script override of the user.
    */
-  public static TextFileContent exportVBSContent(@NonNull File vpxFile, boolean keepVbsFile) throws Exception {
+  public static TextFileContent exportVBSContent(@NonNull File vpxFile) throws Exception {
     String error = null;
+    File tempFolder = Files.createTempDirectory("vbs-export").toFile();
     try {
-      File vbsFile = new File(vpxFile.getParentFile(), FilenameUtils.getBaseName(vpxFile.getName()) + ".vbs");
-      if (vbsFile.exists()) {
-        vbsFile.delete();
-      }
-      SystemCommandExecutor executor = vpxTool("extractvbs", vpxFile);
+      File vbsFile = new File(tempFolder, "script.vbs");
+      SystemCommandExecutor executor = vpxTool("extractvbs", vpxFile, vbsFile);
       executor.executeCommand();
 
       StringBuilder standardErrorFromCommand = executor.getStandardErrorFromCommand();
@@ -253,15 +280,14 @@ public class VPXUtil {
         error = standardErrorFromCommand.toString();
       }
 
-      TextFileContent script = TextFileContent.read(vbsFile);
-      if (!keepVbsFile && !vbsFile.delete()) {
-        LOG.error("Failed to delete VBS export file {}", vbsFile.getAbsolutePath());
-      }
-      return script;
+      return TextFileContent.read(vbsFile);
     }
     catch (Exception e) {
       LOG.error("Exporting VBS failed for {}: {} - {}", vpxFile.getAbsolutePath(), error, e.getMessage(), e);
       throw new Exception("Exporting VBS failed for \"" + vpxFile.getAbsolutePath() + "\": " + (error != null && !error.isBlank() ? error : e.getMessage()));
+    }
+    finally {
+      org.apache.commons.io.FileUtils.deleteQuietly(tempFolder);
     }
   }
 
@@ -308,7 +334,7 @@ public class VPXUtil {
   }
 
   private static SystemCommandExecutor vpxTool(@NonNull Object... args) {
-    File resourcesFolder = new File("./resources");
+    File resourcesFolder = new File(SystemInfo.RESOURCES);
     boolean windows = OSUtil.isWindows();
     if (!windows && !new File(resourcesFolder, VPX_TOOL).canExecute()) {
       LOG.error("{} not found in {}, install the release for this platform from https://github.com/francisdb/vpxtool/releases",

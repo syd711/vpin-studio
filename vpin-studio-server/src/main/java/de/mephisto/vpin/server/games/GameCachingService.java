@@ -999,6 +999,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     if (validationStates.isEmpty()) {
       validationStates.add(ValidationStateFactory.empty());
     }
+    game.setUnusedAssets(gameValidationService.getUnusedAssets(game));
     game.setValidationState(validationStates.get(0)); //Note: .getFirst() will not return an empty value, so don't use it here.
 
     GameScoreValidation scoreValidation = gameValidationService.validateHighscoreStatus(game, gameDetailsInfo.gameDetails, gameDetailsInfo.tableDetails, frontendService.getFrontendType(), serverSettings);
@@ -1163,6 +1164,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
   private void refreshPupPackNames() {
     for (Game game : getCachedGames()) {
       resolvePupPackName(game);
+      game.setUnusedAssets(gameValidationService.getUnusedAssets(game));
     }
   }
 

@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentProgressRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.components.facades.*;
+import de.mephisto.vpin.restclient.vpx.VpxBuild;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
@@ -27,6 +28,7 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -172,6 +174,7 @@ public class ComponentService implements InitializingBean {
       }
       Component component = byType.get();
       component.setInstalledVersion(version);
+      refreshLatestVersion(component);
       componentRepository.saveAndFlush(component);
       getComponent(type).setInstalledVersion(version);
       LOG.info("Applied version {} for {}", version, type.name());
@@ -287,7 +290,7 @@ public class ComponentService implements InitializingBean {
       reloadAllowed = false;
     }
 
-    GithubRelease githubRelease = findRelease(component, tag, reloadAllowed);
+    GithubRelease githubRelease = findRelease(component, tag, new File(targetDirectory), reloadAllowed);
     if (githubRelease == null) {
       ReleaseArtifactActionLog log = new ReleaseArtifactActionLog(false, true);
       log.setStatus("No release information available for " + type + ", the GitHub release page could not be loaded.");
@@ -299,7 +302,7 @@ public class ComponentService implements InitializingBean {
       return log;
     }
 
-    ReleaseArtifact releaseArtifact = getReleaseArtifact(artifact, githubRelease);
+    ReleaseArtifact releaseArtifact = getReleaseArtifact(type, artifact, githubRelease, new File(targetDirectory));
     if (releaseArtifact == null) {
       throw new UnsupportedOperationException(type + " release artifact \"" + artifact + "\" not found for " + githubRelease.getTag() + ".");
     }
@@ -312,6 +315,7 @@ public class ComponentService implements InitializingBean {
     }
     else if (!install.isDiffering() && isEffectiveTargetFolder(type, targetFolder)) {
       component.setInstalledVersion(githubRelease.getTag());
+      refreshLatestVersion(component);
       LOG.info("Applied current version \"{}\" for {}", githubRelease.getTag(), component.getType());
     }
 
@@ -325,7 +329,7 @@ public class ComponentService implements InitializingBean {
    * An unknown tag reloads the releases once, the tag may have been published after the last check.
    */
   @Nullable
-  private GithubRelease findRelease(@NonNull Component component, @NonNull String tag, boolean reloadAllowed) {
+  private GithubRelease findRelease(@NonNull Component component, @NonNull String tag, @NonNull File targetFolder, boolean reloadAllowed) {
     List<GithubRelease> githubReleases = reloadAllowed ? getCached(component) : releaseCache.getOrDefault(component.getType(), List.of());
     Optional<GithubRelease> match = githubReleases.stream().filter(r -> r.getTag().equals(tag)).findFirst();
     if (match.isEmpty() && !"-latest-".equals(tag) && reloadAllowed) {
@@ -336,7 +340,72 @@ public class ComponentService implements InitializingBean {
     if (match.isPresent()) {
       return match.get();
     }
-    return githubReleases.isEmpty() ? null : githubReleases.getFirst();
+    String installed = isEffectiveTargetFolder(component.getType(), targetFolder) ? resolveInstalledVersion(component) : resolveVpxVersion(targetFolder);
+    return getLatestRelease(component, installed, githubReleases);
+  }
+
+  /**
+   * The newest release. The ones of VPX include the pre-releases of the next version, see {@link VpxVersions#getLatestRelease}.
+   */
+  @Nullable
+  private static GithubRelease getLatestRelease(@NonNull Component component, @Nullable String installed, @NonNull List<GithubRelease> releases) {
+    if (component.getType() == ComponentType.vpinball) {
+      return VpxVersions.getLatestRelease(installed, releases, GithubRelease::getTag, GithubRelease::isPreRelease);
+    }
+    return releases.isEmpty() ? null : releases.getFirst();
+  }
+
+  /**
+   * The latest version of VPX depends on the installed one.
+   */
+  private void refreshLatestVersion(@NonNull Component component) {
+    List<GithubRelease> releases = releaseCache.getOrDefault(component.getType(), List.of());
+    if (component.getType() == ComponentType.vpinball && !releases.isEmpty()) {
+      GithubRelease latest = getLatestRelease(component, resolveInstalledVersion(component), releases);
+      component.setLatestReleaseVersion(latest != null ? latest.getTag() : null);
+    }
+  }
+
+  /**
+   * The version of the component folder. It may contain several VPX versions, so the newer one of the executable and
+   * the last installed release is used.
+   */
+  @Nullable
+  private String resolveInstalledVersion(@NonNull Component component) {
+    if (component.getType() != ComponentType.vpinball) {
+      return component.getInstalledVersion();
+    }
+    File folder = getEffectiveTargetFolder(component.getType());
+    String fileVersion = folder != null ? resolveVpxVersion(folder) : null;
+    Integer c = VpxVersions.compare(fileVersion, component.getInstalledVersion());
+    if (c != null) {
+      return c > 0 ? fileVersion : component.getInstalledVersion();
+    }
+    return fileVersion != null ? fileVersion : component.getInstalledVersion();
+  }
+
+  @Nullable
+  private String resolveVpxVersion(@NonNull File folder) {
+    GameEmulator emulator = findVpxEmulator(folder);
+    return emulator != null && emulator.getEmulatorVersion() != null ? emulator.getEmulatorVersion() : EmulatorVersion.resolve(folder);
+  }
+
+  @Nullable
+  private VpxBuild resolveVpxBuild(@NonNull File folder) {
+    GameEmulator emulator = findVpxEmulator(folder);
+    if (emulator != null && emulator.getVpxBuild() != null) {
+      return emulator.getVpxBuild();
+    }
+    File exe = EmulatorVersion.findVpxExe(folder);
+    return exe != null ? EmulatorVersion.getBuild(exe) : null;
+  }
+
+  @Nullable
+  private GameEmulator findVpxEmulator(@NonNull File folder) {
+    Path path = folder.getAbsoluteFile().toPath().normalize();
+    return emulatorService.getVpxGameEmulators().stream()
+        .filter(e -> e.getInstallationFolder() != null && path.equals(e.getInstallationFolder().getAbsoluteFile().toPath().normalize()))
+        .findFirst().orElse(null);
   }
 
   /**
@@ -371,10 +440,16 @@ public class ComponentService implements InitializingBean {
   }
 
   @Nullable
-  private ReleaseArtifact getReleaseArtifact(@NonNull String artifact, GithubRelease githubRelease) {
+  private ReleaseArtifact getReleaseArtifact(@NonNull ComponentType type, @NonNull String artifact, @NonNull GithubRelease githubRelease, @NonNull File targetFolder) {
     ReleaseArtifact releaseArtifact = null;
     if (artifact.equals("-latest-")) {
-      if (githubRelease.getArtifacts().size() == 1) {
+      // the build that is installed, e.g. the OpenGL one
+      String name = type == ComponentType.vpinball
+          ? VpxBuild.selectArtifact(resolveVpxBuild(targetFolder), githubRelease.getArtifacts().stream().map(ReleaseArtifact::getName).toList()) : null;
+      if (name != null) {
+        releaseArtifact = githubRelease.getArtifacts().stream().filter(a -> a.getName().equals(name)).findFirst().orElse(null);
+      }
+      else if (githubRelease.getArtifacts().size() == 1) {
         releaseArtifact = githubRelease.getLatestArtifact();
       }
       else {
@@ -530,6 +605,13 @@ public class ComponentService implements InitializingBean {
       return log;
     }
 
+    String blocker = componentFacade.getInstallBlocker(targetFolder);
+    if (blocker != null) {
+      ReleaseArtifactActionLog log = new ReleaseArtifactActionLog(false, false, operation);
+      log.setStatus(blocker);
+      return log;
+    }
+
     // download before stopping running processes, so they are not stopped during the download
     ReleaseArtifactActionLog download = new ReleaseArtifactActionLog(false, false, operation);
     File archiveFile;
@@ -541,6 +623,13 @@ public class ComponentService implements InitializingBean {
       if (download.getStatus() == null) {
         download.setStatus(e.getMessage());
       }
+      return download;
+    }
+
+    // the download may have taken minutes
+    blocker = componentFacade.getInstallBlocker(targetFolder);
+    if (blocker != null) {
+      download.setStatus(blocker);
       return download;
     }
 
@@ -570,7 +659,10 @@ public class ComponentService implements InitializingBean {
       }
       if (type.equals(ComponentType.vpinball)) {
         emulatorService.refreshVpxVersions();
+        refreshLatestVersion(component);
+        componentRepository.saveAndFlush(component);
       }
+      componentFacade.cleanUp(targetFolder, archiveFile, install);
 
       //execute optional post processing
       componentFacade.postProcess(releaseArtifact, install);
@@ -595,9 +687,10 @@ public class ComponentService implements InitializingBean {
         githubReleases = githubReleases.stream().filter(release -> !component.getIgnoredVersions().contains(release.getTag())).collect(Collectors.toList());
       }
       if (!githubReleases.isEmpty()) {
-        component.setLatestReleaseVersion(githubReleases.getFirst().getTag());
+        GithubRelease latest = getLatestRelease(component, resolveInstalledVersion(component), githubReleases);
+        component.setLatestReleaseVersion(latest.getTag());
         // the latest release is the one usually installed, the others are loaded when they are selected
-        loadDetails(githubReleases.getFirst());
+        loadDetails(latest);
       }
       componentRepository.saveAndFlush(component);
       this.releaseCache.put(component.getType(), githubReleases);

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.restclient.components;
 
+import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.time.OffsetDateTime;
@@ -188,6 +189,13 @@ public class ComponentRepresentation {
       return false;
     }
 
+    if (ComponentType.vpinball.equals(type)) {
+      // a newer build than the latest release is no update
+      Integer c = VpxVersions.compare(installedVersion, latestReleaseVersion);
+      if (c != null && c >= 0) {
+        return false;
+      }
+    }
     return !installedVersion.equals(latestReleaseVersion);
   }
 

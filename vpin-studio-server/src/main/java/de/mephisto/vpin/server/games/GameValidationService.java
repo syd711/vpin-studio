@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.altcolor.AltColor;
 import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
 import de.mephisto.vpin.restclient.altsound.AltSound;
+import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
@@ -814,6 +815,48 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     }
 
     /**
+     * The installed assets of a VPX 10.9 table that are not used in the game, the table overview marks them. Ignored
+     * validations are left out.
+     */
+    @NonNull
+    public List<AssetType> getUnusedAssets(@NonNull Game game) {
+        List<AssetType> result = new ArrayList<>();
+        if (!isVpx109(game)) {
+            return result;
+        }
+        GameEmulator emulator = game.getEmulator();
+        if (game.isAltSoundAvailable() && isValidationEnabled(game, CODE_ALT_SOUND_VPX109_UNUSED)
+                && isVpx109PinMamePluginUsed(game) && validateAltSoundPlugin(game, emulator) != null) {
+            result.add(AssetType.ALT_SOUND);
+        }
+
+        boolean unsupportedEnabled = isValidationEnabled(game, CODE_VPX109_UNSUPPORTED);
+        if (game.getAltColorType() != null) {
+            boolean unusedPac = AltColorTypes.pac.equals(game.getAltColorType()) && unsupportedEnabled && isVpx109PinMamePluginUsed(game);
+            if (unusedPac || validateAltColor(game).stream()
+                    .anyMatch(s -> s.getCode() == CODE_ALT_COLOR_VPX109_UNUSED || s.getCode() == CODE_ALT_COLOR_SERUM_CROMC_REQUIRED)) {
+                result.add(AssetType.ALT_COLOR);
+            }
+        }
+        if (game.getPupPackName() != null && pupPacksService.isPupPackUnused(game)) {
+            result.add(AssetType.PUP_PACK);
+        }
+        if (unsupportedEnabled && isPluginEnabled(game, emulator, "B2S")) {
+            if (BackglassFileType.isB2SPro(game.getDirectB2SPath()) && !isB2SProPluginEnabled(emulator)) {
+                result.add(AssetType.DIRECTB2S);
+            }
+            if (game.getResPath() != null) {
+                result.add(AssetType.RES);
+            }
+        }
+        // VPX only imports the .pov file of a table without an .ini file
+        if (game.getPovPath() != null && game.getIniPath() != null) {
+            result.add(AssetType.POV);
+        }
+        return result;
+    }
+
+    /**
      * False for VPX 10.8 and for VPX 10.9 tables that still use the legacy VPinMAME.
      */
     public boolean isVpx109PinMamePluginUsed(@NonNull Game game) {
@@ -1003,19 +1046,20 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     if (StringUtils.isEmpty(rom)) {
       rom = gameDetails.getRomName();
     }
-    if (game.isRomRequired() && !vPinMameService.isRomExists(rom)) {
+    String originalRom = VPinMameRomAliasService.getRomForAlias(game.getEmulator(), game.getGameFile() != null ? game.getGameFile().getParentFile() : null, rom);
+    boolean aliasedRom = false;
+    if (!StringUtils.isEmpty(originalRom)) {
+        aliasedRom = true;
+        rom = originalRom;
+    }
+
+    // only the original ROM of an alias exists as file
+    if (game.isRomRequired() && !vPinMameService.isRomExists(game, rom)) {
       validation.setRomIcon(GameScoreValidation.ERROR_ICON);
       validation.setRomIconColor(GameScoreValidation.ERROR_COLOR);
       validation.setRomStatus(GameScoreValidation.STATUS_ROM_NOT_FOUND);
       return validation;
     }
-
-        String originalRom = VPinMameRomAliasService.getRomForAlias(game.getEmulator(), game.getGameFile() != null ? game.getGameFile().getParentFile() : null, rom);
-        boolean aliasedRom = false;
-        if (!StringUtils.isEmpty(originalRom)) {
-            aliasedRom = true;
-            rom = originalRom;
-        }
 
         String tableName = TableDataUtil.getEffectiveTableName(tableDetails, gameDetails, frontendType);
         String hsName = TableDataUtil.getEffectiveHighscoreFilename(tableDetails, gameDetails, serverSettings, frontendType);

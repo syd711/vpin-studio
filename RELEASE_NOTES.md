@@ -109,6 +109,14 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Overwrite Warning**: Replacing an installation with another minor version shows a warning first.
 - **Emulator Navigation**: The "Emulators" view has a button to open the "Visual Pinball" tab of the "Updates" view for the
   selected VPX emulator, the tab has a button to open the settings of the emulator.
+- **Visual Pinball Updates**: Pre-releases of VPX are marked in the release list and are only offered as update to
+  installations that are newer than the latest stable release. The build of the installation (e.g. Legacy OpenGL) is
+  selected and compared, and every VPX emulator shows its own update status.
+- **Visual Pinball Updates**: VPX 10.9 can't be installed over VPX 10.8 or older anymore, because the emulator would still
+  start the old executable. "Install as new emulator" installs it into its own folder.
+- **Components of VPX 10.9**: The PinMAME, DMD, FlexDMD, Serum, B2S and DOF tabs show if VPX 10.9 uses its own plugin
+  instead.
+- **VPX Plugins**: The "Plugins" tab also lists installed plugins that are not in the `VPinballX.ini` yet.
 
 ### VPX 10.9 Plugins
 
@@ -154,6 +162,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Auto-Fill**: With "Overwrite existing values", the VPS feature tags are replaced instead of added to the existing ones.
 - **Table Files**: The "Table Data" section of the sidebar marks `.res` and `.pov` files VPX 10.9 does not use, and `.ini`
   files that belong to the folder or to the VPX profile. The upload of `.res` files is hidden if the B2S plugin is used.
+- **Table Overview**: ALT sound, ALT color, PUP packs, `.B2SPro` backglasses, `.res` and `.pov` files that VPX 10.9 does not
+  use are marked in their columns, with the reason as tooltip. The INI column marks the `.ini` file of a folder.
 - **Shared .ini Files**: A confirmation is shown before the `.ini` file of a folder is edited, as other tables use it too.
 - **Table Upload**: The auto-match checkbox keeps its last state. Without auto-match, the VPS id of an `.info` file is not
   linked either.
@@ -191,6 +201,23 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### Fixes
 
+- **Visual Pinball Updates**: The WebAssembly package was preselected for VPX 10.9 instead of the Windows one.
+- **Visual Pinball Detection**: Installations that only have VPX 10.9 were not detected.
+- **Visual Pinball Installation**: Files were only partly replaced if VPX was running, the installation is not started then.
+- **Visual Pinball Plugins**: Plugins that were replaced by newer ones (B2SLegacy, ScoreView) stayed after an update. They
+  are moved to the folder `plugins.old`.
+- **VPinballX.ini Button**: It was disabled if only VPX 10.9 has a settings file.
+- **Table Scripts**: Opening, saving or changing the script of a table deleted or replaced a `.vbs` file next to it, which VPX
+  runs instead of the table script. It is kept now, and the script editor opens the script VPX runs.
+- **Table Validators**: The check "No PUP pack and no directb2s file found" could not be disabled for all tables. It has a
+  checkbox in the table validator preferences again.
+- **NVOffset**: The offset is also set in the `.vbs` file VPX runs instead of the table script.
+- **PUP Packs of VPX 10.9**: The table overview did not show packs in the `pupvideos` folder next to the table.
+- **Score Status**: The table data dialog showed "ROM not found" for ROMs that are only next to the table and for ROM
+  aliases.
+- **Table Clones**: "Clone Table" was disabled for tables in subfolders.
+- **Asset Manager View**: Screens were shown as missing for tables and screens without media support in Standalone mode.
+- **Table Overview Sorting**: Sorting by backup date, status and launch audio used wrong or incomplete values.
 - **VPX 10.9 Table Detection**: Running tables were not detected with the latest VPX 10.9 builds because the title of
   the player window has changed, so recordings failed with "the table could not be launched". The launch script of new
   VPX 10.9 emulators for PinUP Popper uses the new title too.

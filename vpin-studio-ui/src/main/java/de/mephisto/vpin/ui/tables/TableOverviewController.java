@@ -14,7 +14,10 @@ import de.mephisto.vpin.connectors.vps.VPS;
 import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.altsound.AltSound;
+import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.backups.BackupDescriptorRepresentation;
+import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
+import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.competitions.CompetitionRepresentation;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
@@ -1153,9 +1156,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         StringBuilder builder = new StringBuilder(Messages.get("dialog.rom_aliased_hint", value.getRom()));
         List<GameRepresentation> sharedGames = getData().stream().filter(g -> !StringUtils.isEmpty(g.getRom()) && g.getRom().equals(rom) && g.getId() != value.getId()).collect(Collectors.toList());
         if (!sharedGames.isEmpty()) {
-          builder.append("\n\n" + Messages.get("dialog.tables_share_same_rom") + "\n");
+          builder.append("\n\n" + Messages.get("dialog.tables_share_same_rom"));
           for (GameRepresentation sharedGame : sharedGames) {
-            builder.append("- " + sharedGame.getGameDisplayName());
+            builder.append("\n- " + sharedGame.getGameDisplayName());
           }
         }
         label.setTooltip(new Tooltip(builder.toString()));
@@ -1186,9 +1189,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       boolean hasUpdate = this.showVpsUpdates && vpsSettings.isVpsBackglass() && value.getVpsUpdates().contains(VpsDiffTypes.b2s);
       if (value.getDirectB2SPath() != null) {
         int nbVersions = value.getDirectB2SVersions().size();
+        // the .B2SPro wins if there are both files, but the B2S plugin of VPX 10.9 skips it and shows the .directb2s
+        boolean b2sProSkipped = isUnused(value, AssetType.DIRECTB2S);
+        String directB2S = b2sProSkipped ? getMainDirectB2S(value) : null;
+        String backglassPath = directB2S != null ? directB2S : value.getDirectB2SPath();
         // the icon depends on the backglass type (.directb2s or .B2SPro) and the number of versions
-        String iconLiteral = BackglassManagerControllerUtils.getBackglassIconLiteral(value.getDirectB2SPath(), nbVersions);
-        FontIcon icon = nbVersions > 1 ?
+        String iconLiteral = BackglassManagerControllerUtils.getBackglassIconLiteral(backglassPath, nbVersions);
+        boolean unusedBackglass = b2sProSkipped && directB2S == null;
+        FontIcon icon = unusedBackglass ? WidgetFactory.createIcon(iconLiteral, getUnusedColor(value)) : nbVersions > 1 ?
             WidgetFactory.createIcon(iconLiteral, getIconColor(value)) :
             WidgetFactory.createIcon(iconLiteral, value.isDisabled() ? ThemeColors.ICON_DISABLED : ThemeColors.WHITE);
 
@@ -1206,8 +1214,11 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         if (hasUpdate) {
           button.setTooltip(new Tooltip(Messages.get("dialog.new_backglass_version_available")));
         }
+        else if (unusedBackglass) {
+          button.setTooltip(createHintTooltip(Messages.get("validation.vpx109.b2spro")));
+        }
         else {
-          button.setTooltip(new Tooltip(BackglassManagerControllerUtils.getBackglassTypeLabel(value.getDirectB2SPath()) + "\n" + value.getDirectB2SPath()));
+          button.setTooltip(new Tooltip(BackglassManagerControllerUtils.getBackglassTypeLabel(backglassPath) + "\n" + backglassPath));
         }
 
         return button;
@@ -1227,6 +1238,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       if (value.getPovPath() != null) {
         if (model.getGame().isIgnoreUpdates()) {
           return WidgetFactory.createCheckAndIgnoredIcon(Messages.get("dialog.updates_for_this_table_are_ignored"));
+        }
+        if (isUnused(value, AssetType.POV)) {
+          return createUnusedIcon(value, Messages.get("tables.tables_sidebar_tabledata.pov_unused_hint"), hasUpdate ? Messages.get("dialog.new_pov_version_available") : null);
         }
         if (hasUpdate) {
           return WidgetFactory.createCheckAndUpdateIcon(Messages.get("dialog.new_pov_version_available"));
@@ -1261,7 +1275,11 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         Button compBtn = new Button();
         compBtn.getStyleClass().add("table-media-button");
         compBtn.setTooltip(new Tooltip(Messages.get("dialog.edit_named", value.getResPath())));
-        FontIcon cmpIcon = WidgetFactory.createEditIcon(null);
+        boolean unused = isUnused(value, AssetType.RES);
+        if (unused) {
+          compBtn.setTooltip(createHintTooltip(Messages.get("validation.vpx109.res_file")));
+        }
+        FontIcon cmpIcon = WidgetFactory.createEditIcon(unused ? getUnusedColor(value) : null);
         cmpIcon.setIconSize(22);
         compBtn.setGraphic(cmpIcon);
         compBtn.setOnAction(new EventHandler<ActionEvent>() {
@@ -1299,7 +1317,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
           @Override
           public void handle(ActionEvent event) {
             try {
-              // the script is extracted from the table like in the Script sidebar, the .vbs next to it is not needed
+              // opens the .vbs if it overrides the table script, a copy of the script is updated with the table script
               VBSManager.getInstance().edit(Optional.of(value));
             }
             catch (Exception e) {
@@ -1318,6 +1336,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       if (value.isAltSoundAvailable()) {
         if (model.getGame().isIgnoreUpdates()) {
           return WidgetFactory.createCheckAndIgnoredIcon(Messages.get("dialog.updates_for_this_table_are_ignored"));
+        }
+        if (isUnused(value, AssetType.ALT_SOUND)) {
+          return createUnusedIcon(value, Messages.get("tables.table_overview.unused_alt_sound"), hasUpdate ? Messages.get("dialog.new_altsound_version_available") : null);
         }
         if (hasUpdate) {
           return WidgetFactory.createCheckAndUpdateIcon(Messages.get("dialog.new_altsound_version_available"));
@@ -1346,6 +1367,12 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
         Label label = new Label(value.getAltColorType().name());
         label.getStyleClass().add("sm-text");
         label.setStyle(getLabelCss(value));
+        if (isUnused(value, AssetType.ALT_COLOR)) {
+          label.setTooltip(createHintTooltip(Messages.get("tables.table_overview.unused_alt_color")));
+          if (!value.isDisabled()) {
+            label.setStyle("-fx-text-fill: " + ThemeColors.WARN + ";");
+          }
+        }
 
         if (hasUpdate) {
           //add update icon
@@ -1365,6 +1392,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       if (value.getPupPackName() != null) {
         if (model.getGame().isIgnoreUpdates()) {
           return WidgetFactory.createCheckAndIgnoredIcon(Messages.get("dialog.updates_for_this_table_are_ignored"));
+        }
+        if (isUnused(value, AssetType.PUP_PACK)) {
+          return createUnusedIcon(value, Messages.get("tables.table_overview.unused_pup_pack", value.getPupPackName()), hasUpdate ? Messages.get("dialog.new_puppack_version_available") : null);
         }
         if (hasUpdate) {
           return WidgetFactory.createCheckAndUpdateIcon(Messages.get("dialog.new_puppack_version_available"));
@@ -1631,14 +1661,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
     columnBackupDate.setSortable(true);
     BaseLoadingColumn.configureColumn(columnBackupDate, (value, model) -> {
-      List<BackupDescriptorRepresentation> backupsForGame = client.getBackupService().getBackups();
       Label label = new Label("-");
-      for (BackupDescriptorRepresentation backup : backupsForGame) {
-        if (value.getGameFileName() != null && value.getGameFileName().equals(backup.getTableDetails().getGameFileName())) {
-          model.backupDate = backup.getCreatedAt();
-          label.setText(dateTimeFormat.format(LocalDateTime.ofInstant(backup.getCreatedAt(), ZoneId.systemDefault())));
-          break;
-        }
+      if (value.getBackupDate() != null) {
+        label.setText(dateTimeFormat.format(LocalDateTime.ofInstant(value.getBackupDate(), ZoneId.systemDefault())));
       }
       label.getStyleClass().add("sm-text");
       label.setStyle(getLabelCss(value));
@@ -1798,10 +1823,60 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     return tooltip;
   }
 
+  private static boolean isUnused(GameRepresentation game, AssetType assetType) {
+    return game.getUnusedAssets().contains(assetType);
+  }
+
+  private static String getUnusedColor(GameRepresentation game) {
+    return game.isDisabled() ? ThemeColors.ICON_DISABLED : ThemeColors.WARN;
+  }
+
+  private static Tooltip createHintTooltip(String text) {
+    Tooltip tooltip = new Tooltip(text);
+    tooltip.setWrapText(true);
+    tooltip.setMaxWidth(400);
+    return tooltip;
+  }
+
+  /**
+   * The icon of an asset that is installed, but not used by VPX 10.9.
+   *
+   * @param updateText the tooltip of the additional update icon, null for none
+   */
+  private static Node createUnusedIcon(GameRepresentation game, String text, @Nullable String updateText) {
+    Label label = new Label();
+    label.setGraphic(WidgetFactory.createWarningIcon(getUnusedColor(game)));
+    label.setTooltip(createHintTooltip(text));
+    if (updateText == null) {
+      return label;
+    }
+    HBox box = new HBox(3, WidgetFactory.createUpdateIcon(updateText), label);
+    box.setAlignment(Pos.CENTER);
+    return box;
+  }
+
+  /**
+   * @return the path of the active .directb2s next to the .B2SPro of the table, null if there is none
+   */
+  @Nullable
+  private static String getMainDirectB2S(GameRepresentation game) {
+    String path = game.getDirectB2SPath();
+    String folder = path.substring(0, Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1);
+    return game.getDirectB2SVersions().stream()
+        .map(version -> FilenameUtils.getName(version))
+        .filter(name -> FileUtils.isMainFilename(name) && !BackglassFileType.isB2SPro(name))
+        .map(name -> folder + name)
+        .findFirst().orElse(null);
+  }
+
   private Button createIniButton(GameRepresentation game, String iniPath, String iconLiteral) {
     Button iniBtn = new Button();
     iniBtn.getStyleClass().add("table-media-button");
     iniBtn.setTooltip(new Tooltip(Messages.get("dialog.edit_named", iniPath)));
+    if (game.isIniShared() && iniPath.equals(game.getIniPath())) {
+      iconLiteral = "mdi2f-folder-edit-outline";
+      iniBtn.setTooltip(createHintTooltip(Messages.get("dialog.edit_named", iniPath) + "\n\n" + Messages.get("tables.tables_sidebar_tabledata.ini_shared_hint")));
+    }
     FontIcon iniIcon = WidgetFactory.createIcon(iconLiteral, game.isDisabled() ? ThemeColors.ICON_DISABLED : ThemeColors.WHITE);
     iniIcon.setIconSize(22);
     iniBtn.setGraphic(iniIcon);
@@ -1835,11 +1910,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   //------------------------------
 
   public static Node createAssetStatus(GameRepresentation value, GameRepresentationModel model, VPinScreen screen, EventHandler eventHandler) {
+    if (!MediaSupport.isSupported(value)) {
+      return new Label();
+    }
     ValidationSettings validationSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VALIDATION_SETTINGS, ValidationSettings.class);
     FrontendMediaItemRepresentation defaultMediaItem = model.getFrontendMedia().getDefaultMediaItem(screen);
     ValidationProfile defaultProfile = validationSettings.getDefaultProfile();
     ValidationConfig config = defaultProfile.getOrCreateConfig(screen.getValidationCode());
-    boolean ignored = value.getIgnoredValidations().contains(screen.getValidationCode());
+    boolean ignored = GameRepresentationModel.isScreenIgnored(value, screen);
 
     StringBuilder tt = new StringBuilder();
     Button btn = new Button();

@@ -38,6 +38,11 @@ public class TabFlexDMDController extends AbstractComponentTab implements Initia
   }
 
   @Override
+  protected String getVpx109HintKey() {
+    return "components.vpx109_hint.flexdmd";
+  }
+
+  @Override
   protected ComponentType getComponentType() {
     return ComponentType.flexdmd;
   }

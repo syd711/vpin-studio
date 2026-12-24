@@ -60,6 +60,11 @@ public class TabSerumController extends AbstractComponentTab implements Initiali
 
 
   @Override
+  protected String getVpx109HintKey() {
+    return "components.vpx109_hint.serum";
+  }
+
+  @Override
   protected ComponentType getComponentType() {
     return ComponentType.serum;
   }

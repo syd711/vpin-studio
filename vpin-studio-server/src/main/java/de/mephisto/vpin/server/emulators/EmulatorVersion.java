@@ -1,7 +1,9 @@
 package de.mephisto.vpin.server.emulators;
 
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.utils.FileVersion;
 import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.restclient.vpx.VpxBuild;
 import de.mephisto.vpin.server.games.GameEmulator;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -25,7 +27,7 @@ public class EmulatorVersion {
   /**
    * The executables of a VPX installation, 64 bit first, as the 32 bit builds are rarely used.
    */
-  private static final String[] VPX_EXES = {"VPinballX64.exe", "VPinballX_BGFX64.exe", "VPinballX_GL64.exe", "VPinballX.exe", "VPinballX_BGFX.exe", "VPinballX_GL.exe"};
+  private static final String[] VPX_EXES = SystemInfo.VPX_EXES;
 
   private static final int[] VPX_PER_TABLE_FILE_LAYOUT_VERSION = {10, 8, 1};
   private static final int[] VPX_109_COMMAND_LINE_VERSION = {10, 9, 0};
@@ -68,6 +70,37 @@ public class EmulatorVersion {
       }
     }
     return newest;
+  }
+
+  /**
+   * @return the build of the VPX installation the emulator starts, null if unknown
+   */
+  @Nullable
+  public static VpxBuild resolveBuild(@NonNull GameEmulator emulator) {
+    if (!emulator.isVpxEmulator()) {
+      return null;
+    }
+    // a launcher configured as executable says nothing about the build
+    return getCandidates(emulator).stream()
+        .filter(f -> f.isFile() && f.getName().toLowerCase().startsWith("vpinballx"))
+        .findFirst().map(EmulatorVersion::getBuild).orElse(null);
+  }
+
+  @NonNull
+  public static VpxBuild getBuild(@NonNull File exe) {
+    File folder = exe.getParentFile();
+    // the script editor is only part of the builds with the Windows editor; if a DX9 build is installed too, it may be its one
+    boolean legacyEditor = new File(folder, "SciLexerVP64.dll").isFile() && !new File(folder, "VPinballX64.exe").isFile();
+    return VpxBuild.ofExecutable(exe.getName(), legacyEditor);
+  }
+
+  /**
+   * @return the file version of the default executable of a VPX installation, null if unknown
+   */
+  @Nullable
+  public static String resolve(@NonNull File installationFolder) {
+    File exe = OSUtil.isWindows() ? findVpxExe(installationFolder) : null;
+    return exe != null ? readVersion(exe) : null;
   }
 
   /**

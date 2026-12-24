@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.puppacks.PupPackLocation.Type;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VpxPluginFolders;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,7 @@ public class PupPackLocationsTest {
 
   @Mock private SystemService systemService;
   @Mock private VpxSettingsService vpxSettingsService;
+  @Mock private FolderLookupService folderLookupService;
   @Mock private GameEmulator emulator;
   @Mock private Game game;
 
@@ -58,7 +60,55 @@ public class PupPackLocationsTest {
     lenient().when(game.isVpxGame()).thenReturn(true);
     lenient().when(game.getRom()).thenReturn("Apollo13");
     lenient().when(game.getGameFile()).thenReturn(new File(root, "Tables/Apollo 13/Apollo 13.vpx"));
+    lenient().when(game.getEffectiveIniFile()).thenReturn(new File(root, "Tables/Apollo 13/Apollo 13.ini"));
     setPlugin(true, pinup);
+  }
+
+  /**
+   * PinUP Popper: the pack next to the table is shown if the plugin plays it, the PinUP Player only knows the shared one
+   */
+  @Test
+  void shownPack_isTheOneOfTheTableWithThePlugin() throws Exception {
+    boolean standalone = Features.IS_STANDALONE;
+    try {
+      Features.IS_STANDALONE = false;
+      mkdirs(tablePack);
+      Files.writeString(new File(tablePack, "screens.pup").toPath(), "ScreenNum,ScreenDes\n");
+      Files.createDirectories(new File(tablePack, "Attract").toPath());
+      Files.writeString(new File(tablePack, "Attract/a.mp4").toPath(), "x");
+      lenient().when(game.getGameFileName()).thenReturn("Apollo 13\\Apollo 13.vpx");
+      lenient().when(folderLookupService.getTablePupPackFolder(game)).thenReturn(tablePack);
+
+      PupPack pupPack = pupPacksService.getPupPackCached(game);
+      assertThat(pupPack).isNotNull();
+      assertThat(pupPack.getPupPackFolder()).isEqualTo(tablePack);
+      assertThat(pupPacksService.isPupPackUnused(game)).isFalse();
+
+      setPlugin(false, null);
+      assertThat(pupPacksService.getPupPackCached(game)).isNull();
+    }
+    finally {
+      Features.IS_STANDALONE = standalone;
+    }
+  }
+
+  @Test
+  void sharedPack_unusedWithoutPupFolder() throws Exception {
+    mkdirs(pinupPack);
+    Files.createDirectories(new File(pinupPack, "Attract").toPath());
+    Files.writeString(new File(pinupPack, "Attract/a.mp4").toPath(), "x");
+    lenient().when(game.getGameFileName()).thenReturn("Apollo 13\\Apollo 13.vpx");
+    pupPacksService.loadPupPack(pinupPack);
+    assertThat(pupPacksService.getPupPackCached(game)).isNotNull();
+
+    assertThat(pupPacksService.isPupPackUnused(game)).isFalse();
+    setPlugin(true, null);
+    assertThat(pupPacksService.isPupPackUnused(game)).isTrue();
+    // the pack next to the table is used, also in the pinmame subfolder
+    mkdirs(new File(root, "Tables/Apollo 13/pupvideos/pinmame/apollo13"));
+    assertThat(pupPacksService.isPupPackUnused(game)).isFalse();
+    setPlugin(false, null);
+    assertThat(pupPacksService.isPupPackUnused(game)).isFalse();
   }
 
   @Test

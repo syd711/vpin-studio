@@ -69,6 +69,11 @@ public class TabFreezyDMDController extends AbstractComponentTab implements Init
   }
 
   @Override
+  protected String getVpx109HintKey() {
+    return "components.vpx109_hint.freezy";
+  }
+
+  @Override
   protected ComponentType getComponentType() {
     return ComponentType.freezy;
   }

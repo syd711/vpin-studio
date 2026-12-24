@@ -54,6 +54,11 @@ public class TabMameController extends AbstractComponentTab implements Initializ
   }
 
   @Override
+  protected String getVpx109HintKey() {
+    return "components.vpx109_hint.pinmame";
+  }
+
+  @Override
   protected ComponentType getComponentType() {
     return ComponentType.vpinmame;
   }
