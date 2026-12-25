@@ -10,6 +10,8 @@ import net.nvrams.mapping.map.NVRamMap;
 import net.nvrams.mapping.map.NVRamMapParser;
 import net.nvrams.mapping.map.NVRamMapping;
 import net.nvrams.mapping.map.SparseMemory;
+import net.nvrams.mapping.spike.SpikeAuditMemory;
+import net.nvrams.mapping.spike.SpikeGameReader;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -65,7 +67,23 @@ public class NvramAuditReader {
    */
   @Nullable
   public String resolveMapRom(@Nullable String rom) {
-    return resolver.resolve(rom);
+    String resolved = resolver.resolve(rom);
+    if (resolved == null) {
+      return null;
+    }
+    // A SPIKE layout is exact-ROM data, never a family alias.
+    if (rom != null && !rom.equalsIgnoreCase(resolved)) {
+      try {
+        if (SpikeAuditMemory.isSpikeMap(parser.getMap(resolved))
+            || SpikeGameReader.supportedRoms().contains(rom.toLowerCase(Locale.ROOT))) {
+          return null;
+        }
+      }
+      catch (IOException e) {
+        return null;
+      }
+    }
+    return resolved;
   }
 
   public boolean isSupported(@Nullable String rom) {
@@ -106,6 +124,16 @@ public class NvramAuditReader {
   public Map<String, Object> getSyntheticAudits(@NonNull String rom) {
     String mapRom = resolveMapRom(rom);
     if (mapRom == null) {
+      return Collections.emptyMap();
+    }
+    try {
+      NVRamMap map = parser.getMap(mapRom);
+      if (SpikeAuditMemory.isSpikeMap(map)) {
+        return decodeFields(mapRom, SpikeAuditMemory.synthetic(map));
+      }
+    }
+    catch (IOException e) {
+      LOG.warn("Cannot generate SPIKE-1 rules for {}: {}", mapRom, e.getMessage());
       return Collections.emptyMap();
     }
     return read(mapRom, new byte[EMPTY_NVRAM_SIZE]).audits();
@@ -160,19 +188,40 @@ public class NvramAuditReader {
         return NvramSnapshot.empty();
       }
       SparseMemory memory = parser.getMemory(map, data);
-      Map<String, Object> values = new LinkedHashMap<>();
-      for (MapField field : getFields(mapRom)) {
-        Object value = decode(field.node(), memory);
-        if (value != null) {
-          values.put(field.label(), value);
-        }
-      }
-      return new NvramSnapshot(values, readPlayerCount(map, memory));
+      return new NvramSnapshot(decodeFields(mapRom, memory), readPlayerCount(map, memory));
     }
     catch (Exception e) {
       LOG.error("Failed to decode NVRAM for {}: {}", mapRom, e.getMessage(), e);
       return NvramSnapshot.empty();
     }
+  }
+
+  public boolean isSpikeRom(@NonNull String rom) throws IOException {
+    // the parser only knows the ROMs of the index and logs a warning for aliases
+    String mapRom = resolveMapRom(rom);
+    return mapRom != null && SpikeAuditMemory.isSpikeMap(parser.getMap(mapRom));
+  }
+
+  /** Read a confirmed boundary with the same map and field labels used by the rule evaluator. */
+  @NonNull
+  public NvramSnapshot readSpike(@NonNull String rom, SpikeGameReader.AuditSnapshot snapshot,
+                                 int generation) throws IOException {
+    if (!rom.equals(resolveMapRom(rom))) {
+      throw new IOException("No exact SPIKE-1 map for " + rom);
+    }
+    SparseMemory memory = SpikeAuditMemory.read(parser.getMap(rom), snapshot, generation);
+    return new NvramSnapshot(decodeFields(rom, memory), 1);
+  }
+
+  private Map<String, Object> decodeFields(String rom, SparseMemory memory) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    for (MapField field : getFields(rom)) {
+      Object value = decode(field.node(), memory);
+      if (value != null) {
+        values.put(field.label(), value);
+      }
+    }
+    return values;
   }
 
   @Nullable

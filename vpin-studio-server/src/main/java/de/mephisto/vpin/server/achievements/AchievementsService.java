@@ -34,6 +34,7 @@ import de.mephisto.vpin.server.achievements.scoreserver.LiveNvram;
 import de.mephisto.vpin.server.achievements.scoreserver.ScoreServerClient;
 import de.mephisto.vpin.server.achievements.scoreserver.ScoreServerGame;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxPluginInstaller;
+import de.mephisto.vpin.server.achievements.spike.SpikeCompletedGames;
 import de.mephisto.vpin.restclient.achievements.VpxPluginStatus;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.server.alx.AlxService;
@@ -53,6 +54,7 @@ import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import net.nvrams.mapping.spike.SpikeGameReader;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -64,6 +66,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -77,6 +80,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -178,7 +182,11 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     void achievementsChanged(@NonNull Set<Long> playerIds);
   }
 
-  record ActiveSession(int gameId, String rom, File nvFile, long nvModified, NvramSnapshot start, Instant startedAt) {
+  record ActiveSession(int gameId, String rom, File nvFile, long nvModified, NvramSnapshot start, Instant startedAt,
+                       SpikeGameReader.@Nullable Snapshot spikeStart, @Nullable Long spikePlayerId) {
+    ActiveSession(int gameId, String rom, File nvFile, long nvModified, NvramSnapshot start, Instant startedAt) {
+      this(gameId, rom, nvFile, nvModified, start, startedAt, null, null);
+    }
   }
 
   /**
@@ -264,19 +272,38 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
         return;
       }
       File nvFile = folderLookupService.getNvRamFile(game);
-      NvramSnapshot start = ruleStore.read(rom, nvFile);
+      var reader = ruleStore.getAuditReader(rom);
+      SpikeGameReader.Snapshot spikeStart = null;
+      Long spikePlayerId = null;
+      NvramSnapshot start;
+      if (reader.isSpikeRom(rom)) {
+        List<Player> players = getCreditedPlayers(game);
+        if (players.size() != 1) {
+          return; // logged by getCreditedPlayers
+        }
+        if (nvFile == null || !nvFile.isFile()) {
+          LOG.info("Achievements: no .nv file for '{}' yet, the first game of this ROM is not tracked.", rom);
+          return;
+        }
+        spikePlayerId = players.get(0).getId();
+        spikeStart = SpikeGameReader.read(Files.readAllBytes(nvFile.toPath()), rom);
+        start = reader.readSpike(rom, spikeStart.audit(), spikeStart.audit().latestNumber());
+      }
+      else {
+        start = ruleStore.read(rom, nvFile);
+      }
       if (start.isEmpty()) {
         LOG.info("Achievements: no readable .nv file for '{}' yet, the first game of this ROM is not tracked.", rom);
         return;
       }
       ruleStore.ensureRomRules(rom);
-      ActiveSession session = new ActiveSession(game.getId(), rom, nvFile, nvFile.lastModified(), start, Instant.now());
+      ActiveSession session = new ActiveSession(game.getId(), rom, nvFile, nvFile.lastModified(), start, Instant.now(), spikeStart, spikePlayerId);
       activeSessions.put(game.getId(), session);
-      if (scoreServer.isRunning()) {
+      if (spikeStart == null && scoreServer.isRunning()) {
         live = new LiveTable(game, session);
       }
       LOG.info("Achievements: tracking \"{}\" ({}), {} audit fields{}", game.getGameDisplayName(), rom, start.audits().size(),
-          scoreServer.isRunning() ? ", live tracking on" : "");
+          spikeStart != null ? ", SPIKE-1 exit tracking" : scoreServer.isRunning() ? ", live tracking on" : "");
     }
     catch (Exception e) {
       LOG.error("Achievements: failed to start session: {}", e.getMessage(), e);
@@ -293,8 +320,19 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       return;
     }
     Instant endedAt = Instant.now();
+    // Capture the player at exit, not later when another table might already be running.
+    List<Player> spikePlayers = session.spikeStart() != null ? getCreditedPlayers(game) : Collections.emptyList();
     executor.submit(() -> {
       try {
+        if (session.spikeStart() != null) {
+          if (spikePlayers.size() == 1 && Objects.equals(spikePlayers.get(0).getId(), session.spikePlayerId())) {
+            finishSpikeSession(game, session, endedAt, spikePlayers);
+          }
+          else {
+            LOG.info("Achievements: the player of {} changed or is not tracked, the SPIKE-1 session is not evaluated.", session.rom());
+          }
+          return;
+        }
         LiveTable table = live;
         if (table != null && table.session == session) {
           live = null;
@@ -311,6 +349,66 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
         scoreServer.clearFinishedGames();
       }
     });
+  }
+
+  private void finishSpikeSession(Game game, ActiveSession session, Instant endedAt, List<Player> players) throws Exception {
+    File file = session.nvFile();
+    long deadline = System.currentTimeMillis() + NV_FLUSH_TIMEOUT_MS;
+    while (file.lastModified() == session.nvModified() && System.currentTimeMillis() < deadline) {
+      Thread.sleep(500);
+    }
+    if (file.lastModified() == session.nvModified()) {
+      LOG.info("Achievements: {} was not saved since the table start, the SPIKE-1 session is not evaluated.", file.getName());
+      return;
+    }
+    if (isNvFileInUse(file)) {
+      return;
+    }
+    long modified = file.lastModified();
+    byte[] data = Files.readAllBytes(file.toPath());
+    if (file.lastModified() != modified) {
+      LOG.info("Achievements: {} changed while it was read, the SPIKE-1 session is not evaluated.", file.getName());
+      return;
+    }
+    if (isNvFileInUse(file)) {
+      return;
+    }
+    var after = SpikeGameReader.read(data, session.rom());
+    long tableSeconds = Math.max(0, endedAt.getEpochSecond() - session.startedAt().getEpochSecond());
+    var games = SpikeCompletedGames.read(session.spikeStart(), after, tableSeconds);
+    if (games.isEmpty()) {
+      LOG.info("Achievements: no completed single-player game found in the SPIKE-1 session of {}.", session.rom());
+    }
+    var reader = ruleStore.getAuditReader(session.rom());
+    for (var completed : games) {
+      if (completed.seconds() < settings.getMinSessionSeconds()) {
+        LOG.info("Achievements: SPIKE-1 game of {} lasted at least {}s, minimum is {}s, ignored.",
+            session.rom(), completed.seconds(), settings.getMinSessionSeconds());
+        continue;
+      }
+      var a = reader.readSpike(session.rom(), completed.start().snapshot(), completed.start().save().generation());
+      var b = reader.readSpike(session.rom(), completed.end().snapshot(), completed.end().save().generation());
+      // Missing fields must never be interpreted as a zero-valued baseline.
+      if (a.isEmpty() || !a.audits().keySet().equals(b.audits().keySet())) {
+        LOG.warn("Achievements: incomplete audits for a SPIKE-1 game of {}, ignored.", session.rom());
+        continue;
+      }
+      GameExtras extras = new GameExtras(1, null, Map.of(1, completed.score()), false, Collections.emptyMap());
+      evaluateGame(game, session.rom(), a, b, session.startedAt(), endedAt, completed.seconds(), extras, players, completed.score());
+      LOG.info("Achievements: SPIKE-1 completed game on {}: score {}, duration at least {}s",
+          session.rom(), completed.score(), completed.seconds());
+    }
+  }
+
+  /**
+   * @return true if the table was launched again, the .nv file does not belong to the finished session anymore
+   */
+  private boolean isNvFileInUse(@NonNull File nvFile) {
+    boolean inUse = activeSessions.values().stream().anyMatch(other -> nvFile.equals(other.nvFile()));
+    if (inUse) {
+      LOG.info("Achievements: {} is in use by a new session, the previous SPIKE-1 session is not evaluated.", nvFile.getName());
+    }
+    return inUse;
   }
 
   /**
@@ -706,7 +804,12 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
    */
   public synchronized List<Long> evaluateGame(@Nullable Game game, @NonNull String rom, @NonNull NvramSnapshot start, @NonNull NvramSnapshot end,
                                               @NonNull Instant startedAt, @NonNull Instant endedAt, long durationSec, @Nullable GameExtras extras) {
-    List<Player> players = getCreditedPlayers(game);
+    return evaluateGame(game, rom, start, end, startedAt, endedAt, durationSec, extras, getCreditedPlayers(game), null);
+  }
+
+  private synchronized List<Long> evaluateGame(@Nullable Game game, @NonNull String rom, @NonNull NvramSnapshot start,
+                                               @NonNull NvramSnapshot end, @NonNull Instant startedAt, @NonNull Instant endedAt,
+                                               long durationSec, @Nullable GameExtras extras, List<Player> players, @Nullable Long confirmedScore) {
     if (players.isEmpty()) {
       return Collections.emptyList();
     }
@@ -759,7 +862,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       PlayerProgress progress = stateStore.toProgress(state, before);
       int levelBefore = LevelCalculator.compute(uniqueTitles(before)).level;
 
-      RuleEvaluator.Result result = RuleEvaluator.evaluate(input(rom, start, end, durationSec, multiplayer), progress);
+      RuleEvaluator.Input input = input(rom, start, end, durationSec, multiplayer);
+      input.finalScore = confirmedScore;
+      RuleEvaluator.Result result = RuleEvaluator.evaluate(input, progress);
       sessionDeltas = result.sessionDeltas;
 
       List<AchievementUnlock> created = new ArrayList<>();
@@ -1095,6 +1200,14 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
    */
   @Override
   public void activePlayerChanged(@Nullable Player previous, @NonNull Player active, boolean showNotification) {
+    // Without live game boundaries, a player switch makes SPIKE session attribution ambiguous.
+    activeSessions.values().removeIf(session -> {
+      boolean switched = session.spikeStart() != null && !Objects.equals(session.spikePlayerId(), active.getId());
+      if (switched) {
+        LOG.info("Achievements: the player was switched during the SPIKE-1 session of {}, it is not evaluated.", session.rom());
+      }
+      return switched;
+    });
     LiveTable table = live;
     if (table == null || !activePlayerService.isGameRunning(table.game.getId())) {
       // a game that has ended keeps its player, although it may not be evaluated yet

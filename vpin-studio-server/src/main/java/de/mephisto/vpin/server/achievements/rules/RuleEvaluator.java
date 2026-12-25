@@ -37,6 +37,8 @@ public class RuleEvaluator {
     public Map<String, Object> startAudits = Collections.emptyMap();
     public Map<String, Object> endAudits = Collections.emptyMap();
     public long durationSec;
+    /** Final single-player score, only when a completed game supplies it. */
+    public Long finalScore;
     public boolean multiplayer;
     public List<AchievementRule> globalRules = Collections.emptyList();
     public List<AchievementRule> romRules = Collections.emptyList();
@@ -102,7 +104,7 @@ public class RuleEvaluator {
           case RuleCondition.NVRAM_OVERALL -> {
             String field = cond.getField();
             if (field == null || AuditFieldRules.isExcludedField(field)) continue;
-            int need = cond.minOrDefault(1);
+            long need = cond.minOrDefault(1);
             long sv = intCi(in.startAudits, field);
             long ev = intCi(in.endAudits, field);
             met = sv < need && need <= ev;
@@ -126,7 +128,7 @@ public class RuleEvaluator {
           case RuleCondition.ROM_COUNT -> {
             String manufacturer = cond.getManufacturer() == null ? "" : cond.getManufacturer();
             long count;
-            int need;
+            long need;
             if (RuleCondition.ANY_MANUFACTURER.equals(manufacturer)) {
               if (cond.getMinBrands() != null) {
                 Set<String> brands = new HashSet<>();
@@ -205,6 +207,14 @@ public class RuleEvaluator {
           continue;
         }
         met = result.sessionDeltas.getOrDefault(field, 0L) >= cond.minOrDefault(0);
+      }
+      else if (RuleCondition.NVRAM_DELTA_ANY.equals(cond.getType())) {
+        met = cond.getFields() != null && cond.minOrDefault(0) > 0
+            && cond.getFields().stream().anyMatch(field -> field != null && toLong(in.startAudits.get(field)) != null
+                && result.sessionDeltas.getOrDefault(field, 0L) >= cond.minOrDefault(0));
+      }
+      else if (RuleCondition.SCORE_AT_LEAST.equals(cond.getType())) {
+        met = in.finalScore != null && cond.minOrDefault(0) > 0 && in.finalScore >= cond.minOrDefault(0);
       }
       else if (RuleCondition.SESSION_TIME.equals(cond.getType())) {
         met = in.durationSec >= cond.sessionSeconds();

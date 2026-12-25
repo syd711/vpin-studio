@@ -399,6 +399,7 @@ User docs: wiki page `Achievements` (clone at `C:\workspace\vpin-studio.wiki`).
   The UI reads Mania leaderboards directly via `Studio.maniaClient`; all writes go through the Studio server.
 - Plugin build: `.github/workflows/build-vpx-plugins.yml` + `.github/vpx-plugins/*.py` (pre-releases
   `vpx-plugins-*`, never "latest" because the Studio updater uses releases/latest).
+  Checks hourly for new VPX 10.9+ releases and builds them; a failed build opens an issue, closing it retries.
 
 ### Design decisions
 

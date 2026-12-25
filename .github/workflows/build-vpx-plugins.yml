@@ -10,16 +10,23 @@ name: Build VPX Plugins
 #     (https://github.com/vpinball/vpinball/commit/c1ca14346fc30c1ff883a28cf15ec0197a818a94)
 #
 # The Studio server installs the vpx-plugins-* release with the highest VPX build that is not newer than the installed
-# VPX of the same revision (VpxPluginInstaller). Re-run this workflow with the new VPX tag when VPX ships a new PinMAME plugin.
+# VPX of the same revision (VpxPluginInstaller).
+#
+# Runs every hour and builds each VPX 10.9+ release that has no vpx-plugins-* release yet. A failed automatic build opens
+# an issue and is not tried again while this issue is open: close it to retry. Run the workflow by hand to rebuild a
+# release, e.g. after changes of the patch scripts or the score-server.
+#
 # Both plugins are GPLv3+, their sources are the repositories above plus the patch scripts in .github/vpx-plugins.
 
 on:
+  schedule:
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       vpx_ref:
-        description: "vpinball/vpinball release tag to build against (10.8.1+, e.g. v10.8.1-5436-af26b2d93)"
-        required: true
-        default: "v10.8.1-5436-af26b2d93"
+        description: "vpinball/vpinball release tag to build against (10.8.1+, e.g. v10.8.1-5436-af26b2d93), empty: all 10.9+ releases without a build"
+        required: false
+        default: ""
       score_server_ref:
         description: "superhac/score-server branch or commit"
         required: true
@@ -27,13 +34,64 @@ on:
 
 permissions:
   contents: write
+  issues: write
+
+# a build can take longer than the check interval: the next check waits for it instead of building the release twice
+concurrency:
+  group: vpx-plugins-${{ github.event_name == 'schedule' && 'auto' || github.run_id }}
+  cancel-in-progress: false
 
 defaults:
   run:
     shell: bash
 
 jobs:
+  check:
+    # no scheduled builds in forks
+    if: github.event_name != 'schedule' || github.repository == 'syd711/vpin-studio'
+    runs-on: ubuntu-latest
+    outputs:
+      refs: ${{ steps.find.outputs.refs }}
+    steps:
+      - name: Find VPX releases to build
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VPX_REF: ${{ github.event.inputs.vpx_ref }}
+        run: |
+          set -euo pipefail
+          TAG_PATTERN='^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-[0-9a-f]+$'
+          if [ -n "$VPX_REF" ]; then
+            if ! [[ "$VPX_REF" =~ $TAG_PATTERN ]]; then echo "vpx_ref must be a release tag like v10.8.1-5436-af26b2d93"; exit 1; fi
+            REFS=$(jq -nc --arg r "$VPX_REF" '[$r]')
+          else
+            gh api "repos/vpinball/vpinball/releases?per_page=30" > vpx.json
+            # the release text names the VPX tag of the build, see "Publish pre-release"
+            gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+              --jq '.[] | select(.tag_name | startswith("vpx-plugins-")) | .body // ""' > built.txt
+            gh issue list --state open --limit 1000 --json title --jq '.[].title' > issues.txt
+            REFS=$(jq -c --arg pattern "$TAG_PATTERN" --rawfile built built.txt --rawfile issues issues.txt '
+              [ .[] | select(.draft | not) | .tag_name
+                | select(test($pattern))
+                | select((ltrimstr("v") | split("-")[0] | split(".") | map(tonumber)) >= [10, 9, 0])
+                | . as $tag
+                | select($built | contains("`" + $tag + "`") | not)
+                | select($issues | split("\n") | index("VPX plugin build failed: " + $tag) | not)
+              ] | reverse' vpx.json)
+          fi
+          echo "To build: $REFS"
+          echo "refs=$REFS" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: check
+    if: needs.check.outputs.refs != '[]'
+    strategy:
+      fail-fast: false
+      # one after the other, so that the next one can use the third-party cache
+      max-parallel: 1
+      matrix:
+        vpx_ref: ${{ fromJSON(needs.check.outputs.refs) }}
     runs-on: windows-2022
     steps:
       - name: Enable long paths for git
@@ -56,14 +114,14 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: vpinball/vpinball
-          ref: ${{ github.event.inputs.vpx_ref }}
+          ref: ${{ matrix.vpx_ref }}
           path: vpinball
 
       - name: Checkout score-server (with NVRAM maps)
         uses: actions/checkout@v6
         with:
           repository: superhac/score-server
-          ref: ${{ github.event.inputs.score_server_ref }}
+          ref: ${{ github.event.inputs.score_server_ref || 'main' }}
           path: vpinball/plugins/score-server
           submodules: true
 
@@ -149,7 +207,7 @@ jobs:
           SS_HASH=$(sha256sum "$OUT/score-server/plugin-score-server64.dll" | cut -d' ' -f1)
           TAG="vpx-plugins-${{ steps.ver.outputs.short }}-${VPX_SHA}-r${{ github.run_number }}"
           # the plugin API changed during the 10.8.1 betas: the installer only uses a build for this VPX build or newer
-          VPX_BUILD=$(echo "${{ github.event.inputs.vpx_ref }}" | sed -nE 's/^v?[0-9]+\.[0-9]+\.[0-9]+-([0-9]+)-.*/\1/p')
+          VPX_BUILD=$(echo "${{ matrix.vpx_ref }}" | sed -nE 's/^v?[0-9]+\.[0-9]+\.[0-9]+-([0-9]+)-.*/\1/p')
           if [ -z "$VPX_BUILD" ]; then echo "vpx_ref must be a release tag like v10.8.1-5436-af26b2d93"; exit 1; fi
           cat > "$OUT/README.txt" <<EOF
           VPX plugins for the VPin Studio achievements (installed by the VPin Studio server).
@@ -165,7 +223,7 @@ jobs:
             "tag": "${TAG}",
             "vpx_version": "${{ steps.ver.outputs.short }}",
             "vpx_build": "${VPX_BUILD}",
-            "vpx_ref": "${{ github.event.inputs.vpx_ref }}",
+            "vpx_ref": "${{ matrix.vpx_ref }}",
             "vpx_commit": "${VPX_SHA}",
             "score_server_commit": "${SS_SHA}",
             "pinmame_patch": "c1ca14346fc30c1ff883a28cf15ec0197a818a94",
@@ -183,7 +241,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vpx-plugins-win64
+          name: vpx-plugins-win64-${{ matrix.vpx_ref }}
           path: |
             out/vpx-plugins-win64.zip
             out/vpx-plugins-manifest.json
@@ -196,7 +254,7 @@ jobs:
           prerelease: true
           make_latest: false
           body: |
-            VPX ${{ steps.ver.outputs.short }} plugins for the VPin Studio achievements (built from `${{ github.event.inputs.vpx_ref }}`).
+            VPX ${{ steps.ver.outputs.short }} plugins for the VPin Studio achievements (built from `${{ matrix.vpx_ref }}`).
             Installed by the VPin Studio server when "Live tracking" is enabled in the achievements preferences.
 
             - **score-server** by [superhac](https://github.com/superhac/score-server), patched for the VPX 10.8.1 plugin API
@@ -206,3 +264,17 @@ jobs:
           files: |
             out/vpx-plugins-win64.zip
             out/vpx-plugins-manifest.json
+
+      - name: Report failed automatic build
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VPX_REF: ${{ matrix.vpx_ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # the check job looks for exactly this title
+          gh issue create --title "VPX plugin build failed: $VPX_REF" \
+            --body "The automatic build of the achievement plugins for VPX $VPX_REF failed: $RUN_URL
+
+          It is not tried again while this issue is open. Close the issue to retry."

@@ -182,7 +182,7 @@ public class AchievementsQueryService {
           continue;
         }
         long value = e.getValue().getOrDefault(c.getField(), 0L);
-        int min = c.minOrDefault(1);
+        long min = c.minOrDefault(1);
         if (value <= 0 || value >= min) {
           continue;
         }
