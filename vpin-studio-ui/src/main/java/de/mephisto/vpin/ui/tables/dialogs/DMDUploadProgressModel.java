@@ -34,6 +34,7 @@ public class DMDUploadProgressModel extends UploadProgressModel {
     try {
       UploadDescriptor result = Studio.client.getDmdService().uploadDMDPackage(next, game.getId(), createInstallListener(progressResultModel, next));
       if (!StringUtils.isEmpty(result.getError())) {
+        progressResultModel.addError();
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
         });
@@ -50,6 +51,7 @@ public class DMDUploadProgressModel extends UploadProgressModel {
       }
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("DMD bundle upload failed: " + e.getMessage(), e);
     }
   }

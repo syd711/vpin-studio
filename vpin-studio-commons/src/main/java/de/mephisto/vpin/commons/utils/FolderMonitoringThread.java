@@ -89,7 +89,8 @@ public class FolderMonitoringThread {
       else {
         register = p -> {
           if (!p.toFile().exists() || !p.toFile().isDirectory()) {
-            throw new RuntimeException("folder " + p + " does not exist or is not a directory");
+            LOG.warn("Folder \"{}\" does not exist or is not a directory, it is not monitored.", p);
+            return;
           }
           try {
             Files.walkFileTree(p, new SimpleFileVisitor<Path>() {
@@ -135,6 +136,17 @@ public class FolderMonitoringThread {
 
             boolean notifyGlobal = false;
             for (WatchEvent<?> event : wk.pollEvents()) {
+              if (event.kind().equals(StandardWatchEventKinds.OVERFLOW)) {
+                // too many changes at once: the single files are unknown, the event has no path
+                LOG.info("Too many changes in \"{}\", triggering a full refresh.", folder);
+                if (register != null) {
+                  // folders created in the meantime
+                  register.accept(folder.toPath());
+                }
+                notifyGlobal = true;
+                continue;
+              }
+
               final Path filedropped = (Path) event.context();
               File f = new File(dir.toFile(), filedropped.toString());
               if (f.isFile()) {

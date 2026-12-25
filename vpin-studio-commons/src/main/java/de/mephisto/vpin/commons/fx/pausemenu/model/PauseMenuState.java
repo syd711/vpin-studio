@@ -7,6 +7,18 @@ public class PauseMenuState {
   private boolean apronMode;
   private boolean scoreSubmitterEnabled;
   private int visibleItemCount;
+  private boolean tutorialScreenMissing;
+
+  /**
+   * @return true if the tutorials should be shown on a screen the table does not use, they are menu items then
+   */
+  public boolean isTutorialScreenMissing() {
+    return tutorialScreenMissing;
+  }
+
+  public void setTutorialScreenMissing(boolean tutorialScreenMissing) {
+    this.tutorialScreenMissing = tutorialScreenMissing;
+  }
 
   public int getVisibleItemCount() {
     return visibleItemCount;

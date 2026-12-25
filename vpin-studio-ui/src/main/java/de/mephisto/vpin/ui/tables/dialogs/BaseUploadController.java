@@ -121,10 +121,10 @@ public abstract class BaseUploadController implements Initializable, DialogContr
   protected abstract UploadProgressModel createUploadModel();
 
   /**
-   * Upload done,
+   * Upload done, the finalizer is only called if all files have been installed.
    */
   protected void onUploadDone(ProgressResultModel result) {
-    if (finalizer != null) {
+    if (result.isSuccess() && finalizer != null) {
       finalizer.run();
     }
   }

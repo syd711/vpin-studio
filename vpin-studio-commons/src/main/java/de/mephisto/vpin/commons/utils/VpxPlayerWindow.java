@@ -1,7 +1,10 @@
 package de.mephisto.vpin.commons.utils;
 
+import com.sun.jna.platform.win32.Kernel32;
 import com.sun.jna.platform.win32.User32;
 import com.sun.jna.platform.win32.WinDef;
+import com.sun.jna.platform.win32.WinUser;
+import com.sun.jna.ptr.IntByReference;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.NonNull;
@@ -18,6 +21,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * table that is edited, so the window class has to be checked for the new title.
  */
 public class VpxPlayerWindow {
+  private final static long ACTIVATION_TIMEOUT_MS = 500;
+
   private final static String PLAYER_TITLE = "Visual Pinball Player";
   private final static String TABLE_TITLE_SUFFIX = " - Visual Pinball";
   /**
@@ -108,13 +113,79 @@ public class VpxPlayerWindow {
   }
 
   /**
-   * Brings the player window to the front, does nothing if no table is running.
+   * Brings the player window to the front and waits until it is there. The window handle is used, because the editor
+   * has the same title for the same table.
+   *
+   * @return true if VPX gets the keyboard inputs now, false if no table is running or if Windows refused it
    */
-  public static void focus() {
+  public static boolean activate() {
     WinDef.HWND hwnd = find();
-    if (hwnd != null) {
-      NirCmd.focusWindow(getTitle(hwnd, new char[512]));
+    if (hwnd == null) {
+      return false;
     }
+    if (isForeground(hwnd)) {
+      return true;
+    }
+    if (getBounds(hwnd) == null) {
+      User32.INSTANCE.ShowWindow(hwnd, WinUser.SW_RESTORE);
+    }
+    User32.INSTANCE.SetForegroundWindow(hwnd);
+    if (waitForForeground(hwnd)) {
+      return true;
+    }
+
+    // Windows only allows this for the process that owns the foreground window, so share its input state
+    WinDef.HWND foreground = User32.INSTANCE.GetForegroundWindow();
+    WinDef.DWORD foregroundThread = new WinDef.DWORD(foreground != null ? User32.INSTANCE.GetWindowThreadProcessId(foreground, null) : 0);
+    WinDef.DWORD ownThread = new WinDef.DWORD(Kernel32.INSTANCE.GetCurrentThreadId());
+    boolean attached = foregroundThread.intValue() != 0 && !foregroundThread.equals(ownThread)
+        && User32.INSTANCE.AttachThreadInput(ownThread, foregroundThread, true);
+    try {
+      User32.INSTANCE.BringWindowToTop(hwnd);
+      User32.INSTANCE.SetForegroundWindow(hwnd);
+    }
+    finally {
+      if (attached) {
+        User32.INSTANCE.AttachThreadInput(ownThread, foregroundThread, false);
+      }
+    }
+    if (waitForForeground(hwnd)) {
+      return true;
+    }
+
+    NirCmd.focusWindow(getTitle(hwnd, new char[512]));
+    return waitForForeground(hwnd);
+  }
+
+  private static boolean waitForForeground(WinDef.HWND hwnd) {
+    long end = System.currentTimeMillis() + ACTIVATION_TIMEOUT_MS;
+    while (!isForeground(hwnd)) {
+      if (System.currentTimeMillis() >= end) {
+        return false;
+      }
+      try {
+        Thread.sleep(20);
+      }
+      catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The backglass, ScoreView and topper windows of VPX pass the keyboard inputs to the table too.
+   */
+  private static boolean isForeground(WinDef.HWND hwnd) {
+    WinDef.HWND foreground = User32.INSTANCE.GetForegroundWindow();
+    return foreground != null && getProcessId(foreground) == getProcessId(hwnd);
+  }
+
+  private static int getProcessId(WinDef.HWND hwnd) {
+    IntByReference processId = new IntByReference();
+    User32.INSTANCE.GetWindowThreadProcessId(hwnd, processId);
+    return processId.getValue();
   }
 
   static boolean isPlayerWindow(@NonNull String title, @NonNull String className) {

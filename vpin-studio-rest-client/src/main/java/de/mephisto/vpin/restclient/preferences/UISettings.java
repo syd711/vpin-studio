@@ -61,6 +61,7 @@ public class UISettings extends JsonSettings {
   public boolean confirmDropInMoveToTrash = true;
 
   private int dropinPostAction = DROP_IN_POSTACTION_MOVETOTRASH;
+  // legacy, the folder is a local setting of every client: LocalUISettings.DROP_IN_POST_TARGET_FOLDER
   private String dropinPostTargetFolder;
 
   //open after upload

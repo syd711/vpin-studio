@@ -24,6 +24,9 @@ public class VpxTableLog {
   private static final String PLAYER_START_MARKER = "] Creating main window";
   private static final String PLAYER_SWITCH_MARKER = "] Table switch converted to in-place transition";
   private static final String PLAYER_CLOSED_MARKER = "] Player closed.";
+  /** see vpinball {@code Player::SetPlayState}, only logged by VPX 10.8.1 and newer */
+  private static final String PAUSED_MARKER = "] Pausing Game";
+  private static final String RESUMED_MARKER = "] Unpausing Game";
   /** VPX starts a new file after 5 MB */
   private static final long MAX_BYTES = 6 * 1024 * 1024;
 
@@ -110,6 +113,53 @@ public class VpxTableLog {
     if (started) {
       text.substring(Math.max(startIndex, 0)).lines().forEach(this::readLine);
     }
+  }
+
+  /**
+   * @return true if VPX shows its own frontend: its player is open, but no table is played
+   */
+  public boolean isFrontendShown() {
+    return playerOpen && frontend && table == null;
+  }
+
+  /**
+   * Like {@link #isFrontendShown()}, but independent of the time the log has been written.
+   */
+  static boolean isFrontendShown(@NonNull File file) {
+    VpxTableLog log = new VpxTableLog(file);
+    log.changed = true;
+    log.readTable();
+    return log.isFrontendShown();
+  }
+
+  /**
+   * @return if the table VPX is playing is paused, null if this is not logged or if no table is played
+   */
+  @Nullable
+  static Boolean readPaused(@NonNull File file) {
+    Boolean paused = null;
+    try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+      long length = in.length();
+      byte[] bytes = new byte[(int) Math.min(length, MAX_BYTES)];
+      in.seek(length - bytes.length);
+      in.readFully(bytes);
+      for (String line : new String(bytes, StandardCharsets.ISO_8859_1).lines().toList()) {
+        if (line.endsWith(PAUSED_MARKER)) {
+          paused = true;
+        }
+        else if (line.endsWith(RESUMED_MARKER)) {
+          paused = false;
+        }
+        else if (line.endsWith(PLAYER_CLOSED_MARKER) || line.contains(START_MARKER)) {
+          paused = null;
+        }
+      }
+    }
+    catch (IOException e) {
+      LOG.debug("Failed to read {}: {}", file.getAbsolutePath(), e.getMessage());
+      return null;
+    }
+    return paused;
   }
 
   private void clearSession() {

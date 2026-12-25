@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.commons.utils.TrashBin;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.util.DateUtil;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.ui.NavigationController;
@@ -24,19 +25,14 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import org.apache.commons.io.FilenameUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.net.URL;
 import java.util.*;
-import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class DropInContainerController implements Initializable {
-  private final static Logger LOG = LoggerFactory.getLogger(DropInContainerController.class);
-
   private final static int IMAGE_WIDTH = 100;
+  private final static int IMAGE_HEIGHT = 75;
 
   @FXML
   private BorderPane root;
@@ -85,7 +81,7 @@ public class DropInContainerController implements Initializable {
   @FXML
   private void onDelete() {
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_file"), Messages.get("msg.move_to_trash_bin", file.getName()));
-    if (result.get().equals(ButtonType.OK)) {
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
       if (!TrashBin.moveTo(file)) {
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.deletion_failed_another_process_is_blocking_this"));
       }
@@ -110,8 +106,6 @@ public class DropInContainerController implements Initializable {
     dataPanel.setPrefWidth(180.0);
     imageWrapper.setVisible(true);
     imageView.setImage(null);
-    installBtn.setVisible(true);
-    installSeparator.setVisible(true);
     filenameLabel.setText(file.getName());
     filenameLabel.setStyle("-fx-font-size: 1.071em;-fx-font-weight: bold;");
     filenameLabel.setTooltip(new Tooltip(file.getName()));
@@ -119,20 +113,15 @@ public class DropInContainerController implements Initializable {
     sizeLabel.setStyle("-fx-font-size: 0.929em");
 
     String suffix = FilenameUtils.getExtension(file.getName()).toLowerCase();
-    boolean imagePreview = Arrays.asList("png", "jpg").contains(suffix);
+    // images and videos are only used by the asset manager and the bulk importer
+    boolean installable = AssetType.isInstallable(null, suffix);
+    installBtn.setVisible(installable);
+    installSeparator.setVisible(installable);
+
+    boolean imagePreview = Arrays.asList("png", "jpg", "jpeg").contains(suffix);
     if (imagePreview) {
-      boolean hidden = true;//!AssetType.isInstallable(suffix);
-      this.installBtn.setVisible(!hidden);
-      this.installSeparator.setVisible(!hidden);
-      try {
-        FileInputStream fileInputStream = new FileInputStream(file);
-        Image image = new Image(fileInputStream);
-        fileInputStream.close();
-        imageView.setImage(image);
-      }
-      catch (Exception e) {
-        LOG.error("Failed to set image: " + e, e);
-      }
+      // loaded in the background, twice the size for scaled displays
+      imageView.setImage(new Image(file.toURI().toString(), IMAGE_WIDTH * 2, IMAGE_HEIGHT * 2, true, true, true));
       dataPanel.setPrefWidth(dataPanel.getPrefWidth() + 70);
     }
     else {

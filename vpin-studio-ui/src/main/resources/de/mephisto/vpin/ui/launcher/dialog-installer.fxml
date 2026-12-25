@@ -3,6 +3,7 @@
 <?import java.lang.String?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.RadioButton?>
 <?import javafx.scene.control.TextField?>
@@ -57,7 +58,7 @@
                      <children>
                         <Label styleClass="sm-title" text="%launcher.installer.frontend_type_2" />
                         <Label minHeight="-Infinity" styleClass="sm-hint" text="%launcher.installer.select_the_frontend_type_of_your_cabinet" wrapText="true" />
-                        <Label minHeight="-Infinity" styleClass="sm-hint" text="%launcher.installer.note_that_the_vpin_studio_server_will_adjust" wrapText="true" />
+                        <Label fx:id="launchScriptHint" minHeight="-Infinity" styleClass="sm-hint" text="%launcher.installer.note_that_the_vpin_studio_server_will_adjust" wrapText="true" />
                         <GridPane hgap="14.0" vgap="14.0">
                            <columnConstraints>
                               <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
@@ -126,7 +127,13 @@
                   <!-- installation folder -->
                   <VBox spacing="6.0">
                      <children>
-                        <Label styleClass="sm-title" text="%launcher.installer.frontend_installation_folder" />
+                        <Label fx:id="installationFolderLabel" styleClass="sm-title" text="%launcher.installer.frontend_installation_folder" />
+                        <VBox fx:id="detectedBox" spacing="4.0">
+                           <children>
+                              <Label styleClass="sm-text" text="%launcher.installer.detected_installations" />
+                              <ComboBox fx:id="detectedCombo" maxWidth="1.7976931348623157E308" />
+                           </children>
+                        </VBox>
                         <HBox alignment="CENTER_LEFT" spacing="8.0">
                            <children>
                               <TextField fx:id="installationFolderField" editable="false" maxWidth="1.7976931348623157E308" styleClass="sm-mono" HBox.hgrow="ALWAYS" />
@@ -140,6 +147,29 @@
                               <Insets top="6.0" />
                            </VBox.margin>
                         </HBox>
+                        <!-- Standalone only -->
+                        <VBox fx:id="vpxBox" spacing="4.0">
+                           <children>
+                              <Label styleClass="sm-text" text="%launcher.installer.executable" />
+                              <ComboBox fx:id="executableCombo" maxWidth="1.7976931348623157E308" />
+                              <Label fx:id="vpx109Hint" minHeight="-Infinity" styleClass="sm-hint" text="%launcher.installer.vpx_109_hint" wrapText="true" />
+                              <Label styleClass="sm-text" text="%launcher.installer.tables_folder" />
+                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                 <children>
+                                    <TextField fx:id="tablesFolderField" editable="false" maxWidth="1.7976931348623157E308" styleClass="sm-mono" HBox.hgrow="ALWAYS" />
+                                    <Button fx:id="tablesFolderBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onTablesFolderBtn" styleClass="sm-button" text="%backups.backup_download.select_folder">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2f-folder-outline" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                    </Button>
+                                 </children>
+                              </HBox>
+                              <Label fx:id="tablesHint" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" />
+                           </children>
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </VBox>
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

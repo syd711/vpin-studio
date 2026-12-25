@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.preferences.PauseMenuSettings;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.system.SystemSummary;
 import de.mephisto.vpin.restclient.tagging.TaggingSettings;
+import de.mephisto.vpin.restclient.vpx.VpxPauseMenuCheck;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.tags.TagField;
@@ -37,6 +38,8 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class PauseMenuPreferencesController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(PauseMenuPreferencesController.class);
+
+  private VpxPauseMenuCheck pauseMenuCheck;
   public static final int DEBOUNCE_MS = 100;
 
   @FXML
@@ -119,6 +122,15 @@ public class PauseMenuPreferencesController implements Initializable {
 
   @FXML
   private ComboBox<Integer> menuRotationComboBox;
+
+  @FXML
+  private Pane pauseKeyWarning;
+
+  @FXML
+  private Label pauseKeyTitle;
+
+  @FXML
+  private Label pauseKeyText;
 
   @FXML
   private RadioButton tutorialScreenRadio;
@@ -389,7 +401,15 @@ public class PauseMenuPreferencesController implements Initializable {
       pauseMenuSettings.setPressPause(newValue);
       delaySpinner.setDisable(!newValue);
       client.getPreferenceService().setJsonPreference(pauseMenuSettings);
+      refreshPauseKeyWarning();
     });
+    pauseKeyWarning.managedProperty().bindBidirectional(pauseKeyWarning.visibleProperty());
+    JFXFuture.supplyAsync(() -> client.getVpxService().checkPauseMenu())
+        .thenAcceptLater(check -> {
+          this.pauseMenuCheck = check;
+          refreshPauseKeyWarning();
+        })
+        .onErrorLater(e -> LOG.error("Failed to check the VPX settings: {}", e.getMessage(), e));
 
     includeDmdCheckbox.setSelected(pauseMenuSettings.isIncludeDmdFrame());
     includeDmdCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
@@ -501,6 +521,19 @@ public class PauseMenuPreferencesController implements Initializable {
     }, 200));
 
     testBtn.setDisable(gamesCached.isEmpty());
+  }
+
+  /**
+   * Tables keep running behind the pause menu if VPX does not pause them itself and the key is not pressed, or missing.
+   */
+  private void refreshPauseKeyWarning() {
+    boolean pressKey = triggerCheckbox.isSelected();
+    List<String> emulators = pauseMenuCheck == null ? List.of()
+        : pressKey ? pauseMenuCheck.getWithoutPauseKey() : pauseMenuCheck.getWithoutFocusPause();
+    pauseKeyTitle.setText(Messages.get(pressKey ? "pref.pause_menu.pause_key_missing_title" : "pref.pause_menu.pause_key_required_title"));
+    pauseKeyText.setText(Messages.get(pressKey ? "pref.pause_menu.pause_key_missing_text" : "pref.pause_menu.pause_key_required_text",
+        String.join(", ", emulators)));
+    pauseKeyWarning.setVisible(!emulators.isEmpty());
   }
 
   private void setTutorialsDisabled(boolean b) {

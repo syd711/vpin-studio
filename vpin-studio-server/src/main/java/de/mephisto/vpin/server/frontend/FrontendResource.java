@@ -139,6 +139,11 @@ public class FrontendResource {
     return vpinScreenService.getScreenDisplay(screen);
   }
 
+  @GetMapping("/screen/{screen}/{gameId}")
+  public FrontendPlayerDisplay getScreen(@PathVariable("screen") VPinScreen screen, @PathVariable("gameId") int gameId) {
+    return vpinScreenService.getRunningGameDisplay(screen, gameService.getGame(gameId));
+  }
+
   @GetMapping("/screens")
   public FrontendScreenSummary getScreenSummary() {
     return vpinScreenService.getScreenSummary();

@@ -37,6 +37,9 @@ import de.mephisto.vpin.server.webhooks.WebhooksService;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.frontend.standalone.StandaloneTableMonitor;
+import de.mephisto.vpin.server.vpx.VpxInputService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -55,6 +58,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 @Service
 public class InputEventService implements TableStatusChangeListener, FrontendStatusChangeListener, PreferenceChangedListener, GameControllerInputListener, PauseMenuStatusChangeListener {
@@ -80,6 +84,15 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
 
   @Autowired
   private ScreenshotService screenshotService;
+
+  @Autowired
+  private VpxInputService vpxInputService;
+
+  @Autowired
+  private EmulatorService emulatorService;
+
+  @Autowired
+  private StandaloneTableMonitor standaloneTableMonitor;
 
   @Autowired
   private VRService vrService;
@@ -144,7 +157,8 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
     //an open pause menu is always closed with a single press of the pause key
     boolean pauseDouble = pauseMenuSettings.isPauseButtonDoublePress() && !isPauseMenuVisible();
 
-    if (name.equals("Q") && frontendStatusService.getGameStatus().isActive()) {
+    if (name.equals("Q") && frontendStatusService.getGameStatus().isActive()
+        && vpxInputService.isExitedWithQ(gameService.getGame(frontendStatusService.getGameStatus().getGameId()))) {
       HighscoreEventLog highscoreEventLog = SLOG.finalizeEventLog();
       if (highscoreEventLog != null) {
         gameService.saveEventLog(highscoreEventLog);
@@ -214,7 +228,8 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
     //checks the binding, not overlayBtn: that is null for an overlay key that waits for its second press
     if (pauseMenuSettings.getOverlayButton() != null) {
       if (name.equals(overlayBtn) || (showPauseInsteadOfOverlay && name.equals(pauseBtn))) {
-        if (showPauseInsteadOfOverlay && SystemService.isPinballEmulatorRunning()) {
+        if (showPauseInsteadOfOverlay && isPauseMenuAvailable(SystemService.isPinballEmulatorRunning(),
+            frontendStatusService.getGameStatus().isActive(), this::isVpxFrontendShown)) {
           onTogglePauseMenu();
           return;
         }
@@ -229,7 +244,7 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
     //handle pause menu toggling
     //fall back to a live process check: emulatorRunning is only updated via tableLaunched/tableExited callbacks,
     //so if that notification was ever missed the cached flag would otherwise wedge the pause button permanently.
-    if (name.equals(pauseBtn) && !emulatorRunning && SystemService.isPinballEmulatorRunning()) {
+    if (name.equals(pauseBtn) && !emulatorRunning && SystemService.isPinballEmulatorRunning() && !isVpxFrontendShown()) {
       LOG.warn("emulatorRunning flag was stale (false) while the emulator process is actually running, correcting it.");
       emulatorRunning = true;
     }
@@ -255,6 +270,20 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       onPlayerSwitch();
       return;
     }
+  }
+
+  /**
+   * In Standalone mode, VPX may also run with its own frontend: there is nothing to pause, so the overlay is shown.
+   */
+  static boolean isPauseMenuAvailable(boolean emulatorRunning, boolean gameActive, BooleanSupplier vpxFrontendShown) {
+    return emulatorRunning && (gameActive || !vpxFrontendShown.getAsBoolean());
+  }
+
+  /**
+   * Reads the log of VPX: a running VPX without an active game may also be a table that is unknown or was just started.
+   */
+  private boolean isVpxFrontendShown() {
+    return Features.IS_STANDALONE && vpxInputService.isFrontendShown(emulatorService.getVpxGameEmulators());
   }
 
   /**
@@ -509,7 +538,8 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
 
   @Override
   public void tableExited(TableStatusChangedEvent event) {
-    emulatorRunning = systemService.isPinballEmulatorRunning();
+    //VPX is still running if the table returned to the frontend of VPX
+    emulatorRunning = SystemService.isPinballEmulatorRunning() && !isVpxFrontendShown();
     frontendIsRunning = true;
     if (!emulatorRunning) {
       ServerFX.ifAvailable(fx -> fx.exitPauseMenu());
@@ -615,6 +645,12 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       //there is no frontend launch that would show it
       ServerFX.ifAvailable(fx -> fx.showOverlay(true, 1000));
     }
+
+    standaloneTableMonitor.setFrontendListener(() -> {
+      if (launchOverlayOnStartup) {
+        ServerFX.ifAvailable(fx -> fx.showOverlay(true));
+      }
+    });
 
     LOG.info("Added VPin service status listener.");
     frontendStatusService.addTableStatusChangeListener(this);

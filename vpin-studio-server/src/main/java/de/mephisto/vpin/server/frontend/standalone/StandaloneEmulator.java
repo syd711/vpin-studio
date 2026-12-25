@@ -40,6 +40,11 @@ public class StandaloneEmulator {
    */
   private String executable;
 
+  /**
+   * Default emulator only: the run of the installer whose values have been applied, null for older installations
+   */
+  private String installedAt;
+
   @Column(nullable = false)
   private boolean enabled = true;
 
@@ -117,6 +122,15 @@ public class StandaloneEmulator {
 
   public void setExecutable(@Nullable String executable) {
     this.executable = executable;
+  }
+
+  @Nullable
+  public String getInstalledAt() {
+    return installedAt;
+  }
+
+  public void setInstalledAt(@Nullable String installedAt) {
+    this.installedAt = installedAt;
   }
 
   public boolean isEnabled() {

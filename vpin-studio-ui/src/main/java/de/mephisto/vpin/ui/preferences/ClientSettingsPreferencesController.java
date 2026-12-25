@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.RestClient;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.ui.dropins.DropInManager;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -278,11 +279,10 @@ public class ClientSettingsPreferencesController implements Initializable {
 
     dropInFolderCheckbox.setSelected(LocalUISettings.getBoolean(LocalUISettings.DROP_IN_FOLDER_ENABLED));
     dropInFolderCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
-      setDropInFieldEnabled(t1);
+      updateDropInFields();
       LocalUISettings.saveProperty(LocalUISettings.DROP_IN_FOLDER_ENABLED, t1.toString());
     });
 
-    setDropInFieldEnabled(dropInFolderCheckbox.isSelected());
     dropInTextField.setText(LocalUISettings.getString(LocalUISettings.DROP_IN_FOLDER));
 
     sectionPlaylists.managedProperty().bindBidirectional(sectionPlaylists.visibleProperty());
@@ -349,11 +349,9 @@ public class ClientSettingsPreferencesController implements Initializable {
     }
 
     // disable fields depending toggle selection
+    updateDropInFields();
     toggleGroup.selectedToggleProperty().addListener((obs, old, t) -> {
-      dropInMoveTargetCheckbox.setDisable(t!=radioMoveToFolder);
-      dropInMoveTargetButton.setDisable(t!=radioMoveToFolder);
-      dropInMoveTargetTextField.setDisable(t!=radioMoveToFolder);
-      dropInMoveTrashCheckbox.setDisable(t!=radioDoDelete);
+      updateDropInFields();
 
       if (t==radioDoNothing) {
         uiSettings.setDropinPostAction(UISettings.DROP_IN_POSTACTION_DONOTHING);
@@ -386,14 +384,14 @@ public class ClientSettingsPreferencesController implements Initializable {
       client.getPreferenceService().setJsonPreference(uiSettings);
     });
 
-    dropInMoveTargetTextField.setText(uiSettings.getDropinPostTargetFolder());
-    dropInMoveTargetTextField.textProperty().addListener((observableValue, old, newFolder) -> {
-      uiSettings.setDropinPostTargetFolder(newFolder);
-      PreferencesController.markDirty(PreferenceType.uiSettings);
-      client.getPreferenceService().setJsonPreference(uiSettings);
-    });
+    // a folder of this client, not shared with other clients
+    File postTargetFolder = DropInManager.getPostTargetFolder(uiSettings);
+    dropInMoveTargetTextField.setText(postTargetFolder != null ? postTargetFolder.getPath() : "");
+    dropInMoveTargetTextField.textProperty().addListener((observableValue, old, newFolder) ->
+        LocalUISettings.saveProperty(LocalUISettings.DROP_IN_POST_TARGET_FOLDER, newFolder));
 
     dropInMoveTrashCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
+      updateDropInFields();
       uiSettings.setDropinPostAction(t1 ? UISettings.DROP_IN_POSTACTION_MOVETOTRASH : UISettings.DROP_IN_POSTACTION_DELETE);
       PreferencesController.markDirty(PreferenceType.uiSettings);
       client.getPreferenceService().setJsonPreference(uiSettings);
@@ -866,18 +864,27 @@ public class ClientSettingsPreferencesController implements Initializable {
     });
   }
 
-  private void setDropInFieldEnabled(Boolean enabled) {
+  /**
+   * The options of an action are only enabled if the action is selected, changing them saves the action.
+   */
+  private void updateDropInFields() {
+    boolean enabled = dropInFolderCheckbox.isSelected();
     dropInTextField.setDisable(!enabled);
     dropInFolderButton.setDisable(!enabled);
     radioDoNothing.setDisable(!enabled);
     radioMoveToFolder.setDisable(!enabled);
     radioDoMove.setDisable(!enabled);
     radioDoDelete.setDisable(!enabled);
-    dropInMoveTargetTextField.setDisable(!enabled);
-    dropInFolderButton.setDisable(!enabled);
-    dropInMoveTargetCheckbox.setDisable(!enabled);
-    dropInMoveTrashCheckbox.setDisable(!enabled);
-    dropInMoveTargetButton.setDisable(!enabled);
+
+    boolean move = enabled && radioMoveToFolder.isSelected();
+    dropInMoveTargetTextField.setDisable(!move);
+    dropInMoveTargetButton.setDisable(!move);
+    dropInMoveTargetCheckbox.setDisable(!move);
+
+    boolean delete = enabled && radioDoDelete.isSelected();
+    dropInMoveTrashCheckbox.setDisable(!delete);
+    // a permanent deletion is always confirmed
+    dropInConfirmDeletionCheckbox.setDisable(!delete || !dropInMoveTrashCheckbox.isSelected());
   }
 
   private void refreshNetworkStatusLabel(String newValue) {

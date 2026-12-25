@@ -19,6 +19,7 @@ import org.apache.commons.configuration2.INIConfiguration;
 import org.apache.commons.configuration2.ex.ConversionException;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -51,6 +52,14 @@ public class PinVolService implements InitializingBean {
   private static final String PIN_VOL_TABLES_INI = "PinVolTables.ini";
   private static final String PIN_VOL_SETTINGS_INI = "PinVolSettings.ini";
   private static final String PIN_VOL_VOL_INI = "PinVolVol.ini";
+
+  /**
+   * PinVol only knows the title "Visual Pinball - [&lt;table&gt;]" of the VPX editor, which is not opened anymore when a
+   * table is played. VPX 10.9 (since build 7468) uses "&lt;table file&gt; - Visual Pinball" for the player window.
+   * The table name ends like in {@link PinVolPreferences#getKey}, so that both titles use the same entry.
+   */
+  static final String VPX_WINDOW_PATTERN = "^(.*?)[\\]*]*\\.vp[xt](?: \\[READ ONLY\\])?\\*? - Visual Pinball$";
+  private static final String VPX_PROGRAM = "Program = displayName:\"VP.$1\",appType:\"VP\",windowPattern:\"" + VPX_WINDOW_PATTERN + "\"";
 
   private static final int CLOSE_TIMEOUT_MS = 3000;
   /** several changes in a row, e.g. the deletion of multiple tables, should only restart PinVol once */
@@ -140,6 +149,7 @@ public class PinVolService implements InitializingBean {
     try {
       File pinVolExe = getPinVolExe();
       if (pinVolExe.exists()) {
+        addVpxProgram();
         String pinVolDir = pinVolExe.getParentFile().getAbsolutePath();
         // launch PinVol directly minimized: going through an intermediate batch file opened an extra
         // (non-minimized) console window and PinVol did not reliably receive the minimized show state
@@ -155,6 +165,34 @@ public class PinVolService implements InitializingBean {
     }
     catch (Exception e) {
       LOG.error("Failed to launch PinVol.exe: {}", e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Adds the window title of VPX 10.9 to the programs of PinVol, otherwise it uses the system volume for these tables.
+   * Skipped while PinVol is running, because it would overwrite the file with its next save.
+   */
+  void addVpxProgram() {
+    synchronized (lock) {
+      File settingsIni = getPinVolSettingsIniFile();
+      try {
+        if (isRunning()) {
+          return;
+        }
+        String content = settingsIni.exists() ? Files.readString(settingsIni.toPath(), StandardCharsets.UTF_8) : "";
+        //also keeps an entry the user has added
+        boolean exists = content.lines()
+            .map(String::stripLeading)
+            .anyMatch(line -> Strings.CI.startsWith(line, "Program") && line.contains("- Visual Pinball"));
+        if (!exists) {
+          String separator = content.isEmpty() || content.endsWith("\n") ? "" : "\r\n";
+          writeFile(settingsIni, content + separator + VPX_PROGRAM + "\r\n");
+          LOG.info("Added the VPX 10.9 window title to {}", settingsIni.getAbsolutePath());
+        }
+      }
+      catch (Exception e) {
+        LOG.error("Failed to add the VPX 10.9 window title to {}: {}", settingsIni.getAbsolutePath(), e.getMessage(), e);
+      }
     }
   }
 

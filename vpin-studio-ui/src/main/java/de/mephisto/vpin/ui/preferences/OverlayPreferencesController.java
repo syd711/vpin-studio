@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.preferences;
 
+import javafx.scene.layout.Pane;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -49,6 +50,12 @@ public class OverlayPreferencesController implements Initializable {
   private TextField externalPageUrl;
 
   @FXML
+  private Pane exclusiveFullscreenWarning;
+
+  @FXML
+  private Label exclusiveFullscreenText;
+
+  @FXML
   private void onOpenExternalPage() {
     String url = this.externalPageUrl.getText();
     Studio.browse(url);
@@ -85,6 +92,14 @@ public class OverlayPreferencesController implements Initializable {
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    exclusiveFullscreenWarning.managedProperty().bindBidirectional(exclusiveFullscreenWarning.visibleProperty());
+    JFXFuture.supplyAsync(() -> client.getVpxService().checkPauseMenu().getExclusiveFullscreen())
+        .thenAcceptLater(emulators -> {
+          exclusiveFullscreenText.setText(Messages.get("pref.inputs.exclusive_fullscreen_text", String.join(", ", emulators)));
+          exclusiveFullscreenWarning.setVisible(!emulators.isEmpty());
+        })
+        .onErrorLater(e -> LOG.error("Failed to check the VPX settings: {}", e.getMessage(), e));
+
     OverlaySettings overlaySettings = client.getPreferenceService().getJsonPreference(PreferenceNames.OVERLAY_SETTINGS, OverlaySettings.class);
 
     screenInfoComboBox.setItems(FXCollections.observableList(client.getSystemService().getSystemSummary().getMonitorInfos()));

@@ -52,6 +52,9 @@ public class FrontendScreenController implements Initializable {
       if (screenAsset.getDisplay() != null) {
         showOnDisplay(screenAsset);
       }
+      else if (screenAsset.getMimeType() != null && screenAsset.getMimeType().startsWith("video")) {
+        LOG.warn("Skipped video {}, there is no display for it.", screenAsset.getUrl());
+      }
       else {
         MonitorInfo screen = ServerFX.client.getSystemService().getScreenInfo(-1);
         showCentered(screenAsset, screen);

@@ -22,6 +22,8 @@ import org.mockito.quality.Strictness;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -125,6 +127,59 @@ public class PinVolServiceFilesTest {
     assertThat(PinVolPreferences.getKey("sub\\Taxi [VPW].vpx", true, false)).isEqualTo("VP.Taxi [VPW");
     assertThat(PinVolPreferences.getKey("Taxi [VPW] 1.0.vpx", true, false)).isEqualTo("VP.Taxi [VPW] 1.0");
     assertThat(PinVolPreferences.getKey("Taxi [A].fpt", false, true)).isEqualTo("FP.Taxi [A]");
+  }
+
+  @Test
+  void addsTheVpxWindowTitleOnce() throws Exception {
+    Path settings = dir.resolve("PinVolSettings.ini");
+    String original = Files.readString(settings);
+
+    pinVolService.addVpxProgram();
+    String expected = original + "Program = displayName:\"VP.$1\",appType:\"VP\",windowPattern:\"" + PinVolService.VPX_WINDOW_PATTERN + "\"\r\n";
+    assertThat(Files.readString(settings)).isEqualTo(expected);
+    assertThat(pinVolService.getPinVolTablePreferences().getSsfDbLimit()).isEqualTo(12);
+
+    pinVolService.addVpxProgram();
+    assertThat(Files.readString(settings)).isEqualTo(expected);
+  }
+
+  @Test
+  void addsTheVpxWindowTitleWithoutSettingsOrLineEnd() throws Exception {
+    Path settings = dir.resolve("PinVolSettings.ini");
+    Files.writeString(settings, "SSFdBLimit = 12");
+    pinVolService.addVpxProgram();
+    assertThat(Files.readAllLines(settings)).hasSize(2).first().isEqualTo("SSFdBLimit = 12");
+
+    Files.delete(settings);
+    pinVolService.addVpxProgram();
+    assertThat(Files.readAllLines(settings)).hasSize(1);
+  }
+
+  @Test
+  void keepsOwnVpxProgramAndTheFileOfARunningPinVol() throws Exception {
+    Path settings = dir.resolve("PinVolSettings.ini");
+    String own = "program = displayName:\"VPX\",windowPattern:\"^.* - Visual Pinball$\"\r\n";
+    Files.writeString(settings, own);
+    pinVolService.addVpxProgram();
+    assertThat(Files.readString(settings)).isEqualTo(own);
+
+    Files.writeString(settings, "SSFdBLimit = 12\r\n");
+    when(systemService.isProcessRunning("PinVol")).thenReturn(true);
+    pinVolService.addVpxProgram();
+    assertThat(Files.readString(settings)).isEqualTo("SSFdBLimit = 12\r\n");
+  }
+
+  @Test
+  void vpxWindowTitleMatchesTheTableEntry() {
+    for (String fileName : List.of("Taxi (Williams 1988).vpx", "Taxi v1.2 [VPW].vpx", "Taxi*]].vpx", "Old.vpt")) {
+      for (String suffix : List.of("", "*", " [READ ONLY]", " [READ ONLY]*")) {
+        Matcher matcher = Pattern.compile(PinVolService.VPX_WINDOW_PATTERN).matcher(fileName + suffix + " - Visual Pinball");
+        assertThat(matcher.find()).isTrue();
+        assertThat("VP." + matcher.group(1)).isEqualTo(PinVolPreferences.getKey(fileName, true, false));
+      }
+    }
+    assertThat("Visual Pinball Player").doesNotContainPattern(PinVolService.VPX_WINDOW_PATTERN);
+    assertThat("Visual Pinball - [Taxi]").doesNotContainPattern(PinVolService.VPX_WINDOW_PATTERN);
   }
 
   @Test

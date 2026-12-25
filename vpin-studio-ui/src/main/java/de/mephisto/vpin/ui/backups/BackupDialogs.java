@@ -30,13 +30,13 @@ public class BackupDialogs {
   }
 
   public static boolean openArchiveUploadDialog() {
-    return openArchiveUploadDialog(null);
+    return openArchiveUploadDialog(null, null);
   }
 
-  public static boolean openArchiveUploadDialog(@Nullable File file) {
+  public static boolean openArchiveUploadDialog(@Nullable File file, @Nullable Runnable finalizer) {
     Stage stage = Dialogs.createStudioDialogStage(BackupUploadController.class, "dialog-backup-upload.fxml", Messages.get("dialog.upload"));
     BackupUploadController controller = (BackupUploadController) stage.getUserData();
-    controller.setFile(file);
+    controller.setFile(file, finalizer);
     stage.showAndWait();
 
     return controller.uploadFinished();

@@ -7,6 +7,10 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Emulator Management**: Emulators are added, edited and deleted in the "Emulators" view and are stored in the database
   of the server. The first one is created from the installation folder selected in the installer (Linux:
   `system-linux.properties`), it can be changed but not deleted.
+- **Service Installation**: The dialog lists the detected VPX installations with their versions, the newest first. The
+  executable can be selected if the folder has several versions, e.g. 10.8 and 10.9, and the tables folder can be changed.
+  Running the installation again now replaces the frontend and the VPX folder that were selected before.
+- **VPX Updates**: The VPX component uses the installation of the first emulator, not the one registered in Windows.
 - **Emulator Types**: On Windows, all emulator types of the PinUP Popper setup can be created: Visual Pinball 9, Future
   Pinball, Pinball FX, Pinball FX3, Pinball M, Zaccaria, Pinball Arcade and MAME. The tables of Pinball Arcade can't be
   listed or launched.
@@ -118,7 +122,22 @@ Standalone mode has its own emulator management now and supports several VPX ins
   VPinMAME options.
 - **DMD Device Settings**: New card to stream the DMD of VPX 10.9 tables to VPin Studio with the DMDUtil plugin, which is
   needed for the DMD frame of the pause menu.
+- **PinVol**: The PinVol table volumes are applied to VPX 10.9 tables again (build 7468 or newer). The new window title is
+  added to the `PinVolSettings.ini` when VPin Studio starts PinVol.
 - **VR Support**: Shows if config files are shared with other emulators and whose VR version is used then.
+
+### VPX 10.9 Pause Menu
+
+- **Pausing Tables**: VPX 10.9 (build 7447 or newer) does not pause anymore when the pause menu is shown. VPin Studio brings
+  VPX to the front, presses its pause key and checks in the log of VPX if the table is paused, so that a table does
+  not run on behind the menu or stay paused afterwards.
+- **Pause Key**: The pause key is read from the input settings of VPX instead of always using "P". The preferences show a
+  warning if it is not assigned to the keyboard, or if the option to press it is disabled but required.
+- **Overlay**: A table is also paused while the overlay is shown during a game, and VPX is activated again when it is
+  closed.
+- **Overlay on Startup**: In Standalone mode, the overlay is also shown when VPX is started with its own frontend.
+- **Exclusive Fullscreen**: The controller and overlay preferences show a warning if the playfield of a VPX 10.9 emulator uses the
+  exclusive fullscreen mode, because it hides the pause menu, the overlay and notifications.
 
 ### Side-by-Side VPX Installations
 
@@ -234,9 +253,32 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 - **Sorting**: The files of the drop-in menu can be sorted by name, date and size, ascending or descending. The newest files
   are shown first by default, the selected order is kept.
+- **Unfinished Files**: Files are shown once they are completely copied or downloaded, including downloads of Firefox and
+  Opera.
+- **Target Folder**: The folder for installed files is stored per client, like the drop-in folder.
 
 ### Fixes
 
+- **Pause Menu**: Tutorials were not shown on the selected screen in Standalone mode. If the table does not use the screen,
+  they are menu items now.
+- **Pause Menu**: With "Show pause menu instead of overlay", the overlay did not open while VPX showed its own frontend in
+  Standalone mode.
+- **Pause Menu**: It stayed open if a table returned to the frontend of VPX in Standalone mode.
+- **Pause Menu**: A table stayed paused if the pause menu could not be shown.
+- **Key Bindings**: The key "Q" was ignored during a game, also if it does not exit the table.
+- **Drop-In Files**: An installed file was deleted if it was moved to the folder it is already in and overwriting was
+  confirmed.
+- **Drop-In Files**: Files were also moved or deleted if their installation failed.
+- **Drop-In Files**: With a folder per table, PUP packs, ALT sound and other archives were not moved, or later into the
+  folder of another table. Table names with characters like `:` did not work.
+- **Drop-In Files**: The selected action was not executed for media packs and archives with several asset types.
+- **Drop-In Files**: Errors of the selected action were not shown, and moving large files blocked the Studio.
+- **Drop-In Menu**: It was not updated anymore after many files were added at once, and was missing if a subfolder could not be
+  read.
+- **Drop-In Menu**: The marker for new files was also shown after deletions, and "Install" for files that can't be installed.
+- **Drop-In Preferences**: Options of an action that was not selected could be changed, which saved another action than the
+  one shown.
+- **Backup Upload**: `.vpa` files dropped on the table overview or the drop-in folder could not be installed.
 - **Deleted Emulators**: The table overview, backglass manager, designer, media recorder and DOF tester still showed the
   tables of a deleted emulator.
 - **Visual Pinball Emulators**: The "Visual Pinball" tab of the "Updates" view did not list emulators that were created

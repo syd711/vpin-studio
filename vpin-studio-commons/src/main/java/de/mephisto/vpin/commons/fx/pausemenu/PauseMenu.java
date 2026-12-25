@@ -42,7 +42,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.*;
-import java.awt.event.KeyEvent;
 import java.lang.invoke.MethodHandles;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -50,6 +49,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static de.mephisto.vpin.commons.fx.ServerFX.client;
@@ -57,8 +57,6 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class PauseMenu extends Application {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
-
-  private static Robot robot;
 
   private Stage stage;
   private boolean visible = false;
@@ -69,6 +67,9 @@ public class PauseMenu extends Application {
    * Incremented on every show request and exit, a menu whose preparation has been overtaken by an exit is not shown.
    */
   private final AtomicInteger toggleRequest = new AtomicInteger();
+
+  /** identifies the pause of the game while the menu is shown, replaced on every show request */
+  private volatile Object pauseOwner = new Object();
 
   private final List<FrontendScreenAsset> screenAssets = new ArrayList<>();
   private final List<PauseMenuStatusChangeListener> listeners = new ArrayList<>();
@@ -82,15 +83,6 @@ public class PauseMenu extends Application {
       INSTANCE = new PauseMenu();
     }
     return INSTANCE;
-  }
-
-  static {
-    try {
-      robot = new Robot();
-    }
-    catch (AWTException e) {
-      LOG.error("Failed to create robot: {}", e.getMessage());
-    }
   }
 
   public static void main(String[] args) {
@@ -271,7 +263,8 @@ public class PauseMenu extends Application {
   private record PreparedPauseMenu(@NonNull GameRepresentation game, @NonNull PauseMenuSettings settings,
                                    boolean scoreSubmitterEnabled,
                                    @Nullable FrontendPlayerDisplay tutorialDisplay,
-                                   @Nullable FrontendMediaItemRepresentation tutorialItem) {
+                                   @Nullable FrontendMediaItemRepresentation tutorialItem,
+                                   boolean tutorialScreenMissing) {
   }
 
   /**
@@ -295,7 +288,9 @@ public class PauseMenu extends Application {
 
     preparing = true;
     int request = toggleRequest.incrementAndGet();
-    JFXFuture.supplyAsync(() -> preparePauseMenu(status, test))
+    Object owner = new Object();
+    pauseOwner = owner;
+    JFXFuture.supplyAsync(() -> preparePauseMenu(status, test, owner))
         .thenAcceptLater(prepared -> {
           preparing = false;
           if (prepared == null) {
@@ -305,7 +300,7 @@ public class PauseMenu extends Application {
           if (request != toggleRequest.get()) {
             LOG.info("Skipped showing pause menu, it has been closed during its preparation.");
             if (!test) {
-              new Thread(() -> client.getGameStatusService().finishPause(), "Pause Menu Exit").start();
+              new Thread(() -> abortPause(owner), "Pause Menu Exit").start();
             }
             return;
           }
@@ -314,6 +309,9 @@ public class PauseMenu extends Application {
         .onErrorLater(e -> {
           preparing = false;
           LOG.error("Failed to init pause menu: " + e.getMessage(), e);
+          if (!test) {
+            new Thread(() -> abortPause(owner), "Pause Menu Exit").start();
+          }
         });
   }
 
@@ -321,13 +319,9 @@ public class PauseMenu extends Application {
    * Runs in the background, everything blocking happens here.
    */
   @Nullable
-  private PreparedPauseMenu preparePauseMenu(@Nullable GameStatus status, boolean test) {
+  private PreparedPauseMenu preparePauseMenu(@Nullable GameStatus status, boolean test, @NonNull Object owner) {
     client.getPreferenceService().clearCache();
-    if (!test) {
-      status = client.getGameStatusService().startPause();
-    }
-
-    if (status == null) {
+    if (status == null || !test) {
       status = client.getGameStatusService().getStatus();
     }
     if (!status.isActive()) {
@@ -341,21 +335,44 @@ public class PauseMenu extends Application {
     GameRepresentation game = client.getGameService().getGame(status.getGameId());
     PauseMenuSettings pauseMenuSettings = client.getJsonPreference(PreferenceNames.PAUSE_MENU_SETTINGS, PauseMenuSettings.class);
 
-    if (!test && pauseMenuSettings.isPressPause()) {
-      togglePauseKey(0);
+    CompletableFuture<Void> pausing = CompletableFuture.completedFuture(null);
+    if (!test) {
+      client.getGameStatusService().startPause();
+      if (pauseMenuSettings.isPressPause()) {
+        int gameId = status.getGameId();
+        pausing = CompletableFuture.runAsync(() -> GamePause.getInstance().pause(owner, gameId));
+      }
     }
 
+    try {
+      return createPauseMenu(game, pauseMenuSettings);
+    }
+    finally {
+      //the menu takes the focus, so the key must have been released before
+      pausing.join();
+    }
+  }
+
+  @NonNull
+  private PreparedPauseMenu createPauseMenu(@NonNull GameRepresentation game, @NonNull PauseMenuSettings pauseMenuSettings) {
+    boolean tutorialScreenMissing = false;
     FrontendPlayerDisplay tutorialDisplay = null;
     FrontendMediaItemRepresentation tutorialItem = null;
     if (pauseMenuSettings.isTutorialsOnScreen() && pauseMenuSettings.isShowTutorials()) {
       List<VpsTutorialUrls> videoTutorials = PauseMenuItemsFactory.getVideoTutorials(game, pauseMenuSettings);
       if (!videoTutorials.isEmpty()) {
         VPinScreen tutorialScreen = pauseMenuSettings.getTutorialsScreen();
-        tutorialDisplay = client.getFrontendService().getScreenDisplay(tutorialScreen);
-        tutorialItem = new FrontendMediaItemRepresentation();
-        tutorialItem.setMimeType("video/mp4");
-        tutorialItem.setScreen(tutorialScreen);
-        tutorialItem.setUri(PauseMenuItemsFactory.createVideoUrl(game));
+        tutorialDisplay = client.getFrontendService().getScreenDisplay(tutorialScreen, game.getId());
+        if (tutorialDisplay != null) {
+          tutorialItem = new FrontendMediaItemRepresentation();
+          tutorialItem.setMimeType("video/mp4");
+          tutorialItem.setScreen(tutorialScreen);
+          tutorialItem.setUri(PauseMenuItemsFactory.createVideoUrl(game));
+        }
+        else {
+          LOG.info("The table does not use the screen {}, the tutorials are shown in the pause menu.", tutorialScreen);
+          tutorialScreenMissing = true;
+        }
       }
     }
 
@@ -364,7 +381,7 @@ public class PauseMenu extends Application {
     if (scoreSubmitterEnabled || pauseMenuSettings.isAlwaysTakeScreenshot()) {
       client.takeScoreScreenshot();
     }
-    return new PreparedPauseMenu(game, pauseMenuSettings, scoreSubmitterEnabled, tutorialDisplay, tutorialItem);
+    return new PreparedPauseMenu(game, pauseMenuSettings, scoreSubmitterEnabled, tutorialDisplay, tutorialItem, tutorialScreenMissing);
   }
 
   /**
@@ -375,9 +392,14 @@ public class PauseMenu extends Application {
     try {
       screenAssets.clear();
       if (prepared.tutorialItem() != null) {
-        FrontendScreenAsset assetScreen = PauseMenuScreensFactory.createScreenStage(client, prepared.game(), prepared.tutorialDisplay(),
-            prepared.tutorialItem().getScreen(), prepared.tutorialItem(), pauseMenuSettings);
-        screenAssets.add(assetScreen);
+        try {
+          screenAssets.add(PauseMenuScreensFactory.createScreenStage(client, prepared.game(), prepared.tutorialDisplay(),
+              prepared.tutorialItem().getScreen(), prepared.tutorialItem(), pauseMenuSettings));
+        }
+        catch (Exception e) {
+          //the game is paused already, so the menu has to open without the tutorial
+          LOG.error("Failed to show the tutorial: {}", e.getMessage(), e);
+        }
       }
 
       StateMananger.getInstance().setControls(pauseMenuSettings);
@@ -387,6 +409,7 @@ public class PauseMenu extends Application {
       PauseMenuState state = new PauseMenuState();
       state.setGame(prepared.game());
       state.setScoreSubmitterEnabled(prepared.scoreSubmitterEnabled());
+      state.setTutorialScreenMissing(prepared.tutorialScreenMissing());
       state.setApronMode(pauseMenuSettings.isApronMode());
       state.setVisibleItemCount(pauseMenuSettings.getVisibleItemCount());
 
@@ -423,6 +446,7 @@ public class PauseMenu extends Application {
     boolean wasVisible = visible;
     boolean wasTest = test;
     boolean wasMuted = alreadyMuted;
+    Object owner = pauseOwner;
     visible = false;
 
     StateMananger.getInstance().exit();
@@ -453,22 +477,18 @@ public class PauseMenu extends Application {
         PauseMenuSettings pauseMenuSettings = client.getJsonPreference(PreferenceNames.PAUSE_MENU_SETTINGS, PauseMenuSettings.class);
 
         if (!wasTest) {
-          VpxPlayerWindow.focus();
+          VpxPlayerWindow.activate();
         }
 
         if (pauseMenuSettings.isMuteOnPause() && !wasMuted) {
           NirCmd.muteSystem(false);
         }
 
-        if (wasVisible && pauseMenuSettings.isPressPause() && !wasTest) {
-          long delay = 1000;
-          if (pauseMenuSettings.getUnpauseDelay() > 0) {
-            delay = pauseMenuSettings.getUnpauseDelay();
-          }
-          togglePauseKey(delay);
-        }
-
         listeners.forEach(PauseMenuStatusChangeListener::pauseMenuHide);
+
+        if (wasVisible && !wasTest) {
+          GamePause.getInstance().resume(owner, GamePause.getResumeDelay(pauseMenuSettings));
+        }
       }
       catch (Exception e) {
         LOG.error("Failed to finish pause menu exit: {}", e.getMessage(), e);
@@ -476,18 +496,15 @@ public class PauseMenu extends Application {
     }, "Pause Menu Exit").start();
   }
 
-  private static void togglePauseKey(long delay) {
-    new Thread(() -> {
-      try {
-        Thread.sleep(delay);
-        robot.keyPress(KeyEvent.VK_P);
-        Thread.sleep(100);
-        robot.keyRelease(KeyEvent.VK_P);
-        LOG.info("Sending Pause key 'P'");
-      }
-      catch (Exception e) {
-        LOG.error("Failed sending pause key toggle: {}", e.getMessage(), e);
-      }
-    }).start();
+  /**
+   * The menu is not shown after all, so the game must not stay paused.
+   */
+  private void abortPause(@NonNull Object owner) {
+    try {
+      client.getGameStatusService().finishPause();
+    }
+    finally {
+      GamePause.getInstance().resume(owner, 0);
+    }
   }
 }

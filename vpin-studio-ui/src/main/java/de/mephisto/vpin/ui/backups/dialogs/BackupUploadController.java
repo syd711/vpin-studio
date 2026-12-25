@@ -18,6 +18,7 @@ import javafx.scene.control.TextField;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,6 +48,8 @@ public class BackupUploadController implements Initializable, DialogController {
 
   private List<File> selection;
 
+  private Runnable finalizer;
+
   private boolean result = false;
 
   @FXML
@@ -73,7 +76,9 @@ public class BackupUploadController implements Initializable, DialogController {
         if (progressResult.isCancelled()) {
           result = false;
         }
-
+        else if (progressResult.isSuccess() && finalizer != null) {
+          finalizer.run();
+        }
       }
       catch (Exception e) {
         LOG.error("Upload failed: " + e.getMessage(), e);
@@ -115,8 +120,10 @@ public class BackupUploadController implements Initializable, DialogController {
     repositoryCombo.getSelectionModel().select(0);
   }
 
-  public void setFile(File file) {
-    if(file != null) {
+  public void setFile(@Nullable File file, @Nullable Runnable finalizer) {
+    this.finalizer = finalizer;
+    if (file != null) {
+      selection = List.of(file);
       fileNameField.setText(file.getAbsolutePath());
     }
   }

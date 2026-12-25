@@ -9,18 +9,15 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.preferences.UISettings;
-import de.mephisto.vpin.restclient.util.FileUtils;
-import de.mephisto.vpin.restclient.util.PackageUtil;
-import org.apache.commons.io.FilenameUtils;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.UploadAnalysisDispatcher;
+import de.mephisto.vpin.ui.tables.UploadFinalizer;
+import de.mephisto.vpin.ui.tables.dialogs.bulk.BulkImportProgressModel;
 import de.mephisto.vpin.ui.util.StudioFolderChooser;
 import javafx.application.Platform;
-import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.fxml.FXMLLoader;
@@ -43,39 +40,47 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.awt.*;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
+import java.util.function.Supplier;
 
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class DropInManager implements LocalSettingsChangeListener, StudioEventListener, FolderChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(DropInManager.class);
-  public Debouncer searchDebouncer = new Debouncer();
+  private static final int SCAN_DELAY_MS = 100;
+  private static final int PENDING_SCAN_DELAY_MS = 2000;
+  private static final int MAX_PENDING_SCAN_DELAY_MS = 30000;
+  private static final int MAX_LIST_HEIGHT = 600;
+
+  private final Debouncer scanDebouncer = new Debouncer();
 
   private static DropInManager instance;
 
   private MenuButton dropInsBtn;
 
-  private File dropinsFolder;
+  private volatile File dropinsFolder;
   private FolderMonitoringThread dropinsMonitor;
 
-  private GameRepresentation gameSelection;
+  private volatile GameRepresentation gameSelection;
 
-  private final Object pendingMoveLock = new Object();
-  private int uploadedGameId = -1;
-  private File pendingMove;
-  private File pendingMoveTarget;
   private ListView<File> fileListView;
+
+  // all files of the drop-in folder without filter, null until the folder has been scanned
+  private List<File> allFiles;
+  // only the result of the latest sort is shown
+  private int listVersion = 0;
+  // grows while files are still copied, so that a long download does not scan the folder all the time
+  private volatile int pendingScanDelay = PENDING_SCAN_DELAY_MS;
 
   private boolean enabled = false;
   private TextField filter = new TextField();
@@ -111,19 +116,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     filter.setStyle("-fx-font-size: 1em;");
     filter.setPromptText(Messages.get("dialog.filter_for_assets"));
     HBox.setMargin(filter, new Insets(0, 0, 3, 3));
-    filter.textProperty().addListener(new ChangeListener<String>() {
-      @Override
-      public void changed(ObservableValue<? extends String> observable, String oldValue, String newValue) {
-        searchDebouncer.debounce("dropinsearch", () -> {
-          Platform.runLater(() -> {
-            reload();
-            Platform.runLater(() -> {
-              filter.requestFocus();
-            });
-          });
-        }, 100);
-      }
-    });
+    filter.textProperty().addListener((observable, oldValue, newValue) -> updateList(filter::requestFocus));
 
     Button resetBtn = new Button();
     HBox.setMargin(resetBtn, new Insets(0, 3, 3, 0));
@@ -168,15 +161,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     btn.setOnAction(new EventHandler<ActionEvent>() {
       @Override
       public void handle(ActionEvent event) {
-        Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_all_drop_in_files"), Messages.get("dialog.all_files_will_be_moved_to_the"));
-        if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-          for (File f : new ArrayList<>(fileListView.getItems())) {
-            if (!TrashBin.moveTo(f)) {
-              WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.deletion_failed_another_process_is_blocking_this"));
-            }
-          }
-        }
-        reload();
+        onDeleteAll();
       }
     });
     box.getChildren().add(btn);
@@ -249,8 +234,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
       sort = sort.select(field);
       LocalUISettings.saveProperty(LocalUISettings.DROP_IN_SORT, sort.toSetting());
       updateSortButtons();
-      reload();
-      fileListView.scrollTo(0);
+      updateList(() -> fileListView.scrollTo(0));
       event.consume();
     });
     sortButtons.put(field, button);
@@ -268,35 +252,75 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     });
   }
 
-  public boolean isDropInFile(@NonNull File file) {
-    if (enabled && dropinsFolder != null && dropinsFolder.exists()) {
-      String path = dropinsFolder.getAbsolutePath();
-      return file.getAbsolutePath().startsWith(path);
+  private void onDeleteAll() {
+    List<File> files = new ArrayList<>(fileListView.getItems());
+    if (files.isEmpty()) {
+      return;
     }
-    return false;
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dropins.drop_in_manager.delete_files", files.size()), Messages.get("dropins.drop_in_manager.delete_files_info"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      long failed = files.stream().filter(f -> !TrashBin.moveTo(f)).count();
+      if (failed > 0) {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dropins.drop_in_manager.delete_failed", failed));
+      }
+    }
+    reload();
   }
 
   /**
-   * Should run on JavaFX Thread !
+   * Scans the drop-in folder in the background and updates the menu.
    */
   public void reload() {
-    List<File> files = new ArrayList<>();
-    if (dropinsFolder != null && dropinsFolder.exists() && dropinsFolder.isDirectory()) {
-      try (Stream<Path> paths = Files.walk(dropinsFolder.toPath())) {
-        String filterText = filter.getText();
-        paths.filter(p -> Files.isRegularFile(p) && !p.toFile().isHidden() && !FileUtils.isTempFile(p.toFile()))
-            .filter(p -> StringUtils.isEmpty(filterText) || p.toFile().getName().toLowerCase().contains(filterText.toLowerCase()))
-            .forEach(p -> files.add(p.toFile()));
-      }
-      catch (IOException e) {
-        LOG.error("Failed to walk drop in folder: " + e.getMessage(), e);
-      }
+    pendingScanDelay = PENDING_SCAN_DELAY_MS;
+    reload(SCAN_DELAY_MS);
+  }
+
+  private void reload(int delayMs) {
+    scanDebouncer.debounce("scan", () -> {
+      File folder = dropinsFolder;
+      DropInFiles.Scan scan = folder != null && folder.isDirectory() ? DropInFiles.scan(folder) : new DropInFiles.Scan(List.of(), false);
+      Platform.runLater(() -> {
+        if (Objects.equals(folder, dropinsFolder)) {
+          onScanFinished(scan);
+        }
+      });
+    }, delayMs);
+  }
+
+  private void onScanFinished(DropInFiles.Scan scan) {
+    if (allFiles != null && !new HashSet<>(allFiles).containsAll(scan.files())) {
+      dropInsBtn.getGraphic().setVisible(true);
     }
-    if (fileListView != null) {
-      fileListView.getItems().setAll(sort.sort(files));
-      double maxHeight = 600.0;
-      fileListView.setPrefHeight(files.isEmpty() ? 50 : Math.min(files.size() * 90.0, maxHeight));
+    allFiles = scan.files();
+    updateList(null);
+
+    if (scan.pending() && enabled) {
+      // there is no event once a copy is finished
+      reload(pendingScanDelay);
+      pendingScanDelay = Math.min(pendingScanDelay * 2, MAX_PENDING_SCAN_DELAY_MS);
     }
+  }
+
+  /**
+   * Applies the filter and the sort order to the scanned files. Runs on the JavaFX thread, only the file attributes
+   * for the sorting are read in the background.
+   */
+  private void updateList(@Nullable Runnable finished) {
+    int version = ++listVersion;
+    DropInSort currentSort = sort;
+    String term = StringUtils.defaultString(filter.getText()).toLowerCase();
+    List<File> files = allFiles == null ? List.of() : allFiles.stream().filter(f -> f.getName().toLowerCase().contains(term)).toList();
+    JFXFuture.supplyAsync(() -> currentSort.sort(files))
+        .thenAcceptLater(sorted -> {
+          if (version != listVersion) {
+            return;
+          }
+          fileListView.getItems().setAll(sorted);
+          fileListView.setPrefHeight(sorted.isEmpty() ? 50 : Math.min(sorted.size() * 90.0, MAX_LIST_HEIGHT));
+          if (finished != null) {
+            Platform.runLater(finished);
+          }
+        });
   }
 
   @Override
@@ -311,6 +335,9 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
 
         if (enabled) {
           dropinsMonitor.startMonitoring();
+          // files that were added in the meantime are not reported by the monitor
+          allFiles = null;
+          reload();
         }
         else {
           dropinsMonitor.stopMonitoring();
@@ -321,6 +348,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
       if (value != null) {
         File dropFolder = new File(value);
         this.dropinsFolder = dropFolder;
+        this.allFiles = null;
 
         dropinsMonitor.setFolder(dropFolder);
         reload();
@@ -342,168 +370,155 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
 
   @Override
   public void tablesSelected(List<GameRepresentation> games) {
-    this.gameSelection = null;
-    if (!games.isEmpty()) {
-      this.gameSelection = games.getFirst();
-    }
-  }
-
-  private static boolean isTableFile(File file) {
-    String ext = FilenameUtils.getExtension(file.getName()).toLowerCase();
-    return ext.equals("vpx") || ext.equals("vpt") || ext.equals("fpt") || PackageUtil.isSupportedArchive(ext);
-  }
-
-  private void moveToGameFolder(File file, File targetRoot, int gameId) {
-    GameRepresentation game = client.getGameService().getGame(gameId);
-    Platform.runLater(() -> {
-      if (game != null) {
-        moveFile(file, targetRoot, game.getGameDisplayName());
-      }
-      else {
-        WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.no_game_selected"), Messages.get("dialog.no_game_selected_so_cannot_determine_target"));
-      }
-    });
-  }
-
-  /**
-   * The upload event and the install finalizer are executed on different threads,
-   * whichever arrives last triggers the move.
-   */
-  @Override
-  public void tableUploaded(UploadDescriptor uploadDescriptor) {
-    if (uploadDescriptor == null || uploadDescriptor.getGameId() <= 0) {
-      return;
-    }
-    synchronized (pendingMoveLock) {
-      if (pendingMove != null) {
-        File file = pendingMove;
-        File target = pendingMoveTarget;
-        pendingMove = null;
-        pendingMoveTarget = null;
-        moveToGameFolder(file, target, uploadDescriptor.getGameId());
-      }
-      else {
-        uploadedGameId = uploadDescriptor.getGameId();
-      }
-    }
+    this.gameSelection = games.isEmpty() ? null : games.getFirst();
   }
 
   public void install(File file) {
-    synchronized (pendingMoveLock) {
-      uploadedGameId = -1;
-      pendingMove = null;
-      pendingMoveTarget = null;
-    }
-    UploadAnalysisDispatcher.dispatch(file, gameSelection, () -> {
+    GameRepresentation game = gameSelection;
+    UploadAnalysisDispatcher.dispatch(file, game, new UploadFinalizer() {
+      @Override
+      public void run() {
+        runPostAction(file, () -> game);
+      }
 
-      JFXFuture
-          .supplyAsync(() -> client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class))
-          .thenAcceptLater(uiSettings -> {
-            int postAction = uiSettings.getDropinPostAction();
-            switch (postAction) {
-              case UISettings.DROP_IN_POSTACTION_DONOTHING: {
-                break;
-              }
-              case UISettings.DROP_IN_POSTACTION_MOVETOFOLDER: {
-                moveFile(file, new File(uiSettings.getDropinPostTargetFolder()), null);
-                break;
-              }
-              case UISettings.DROP_IN_POSTACTION_MOVETOTABLEFOLDER: {
-                File targetRoot = new File(uiSettings.getDropinPostTargetFolder());
-                if (isTableFile(file)) {
-                  // a table upload creates a new game, use that one instead of the current selection
-                  synchronized (pendingMoveLock) {
-                    if (uploadedGameId > 0) {
-                      int gameId = uploadedGameId;
-                      uploadedGameId = -1;
-                      moveToGameFolder(file, targetRoot, gameId);
-                    }
-                    else {
-                      pendingMove = file;
-                      pendingMoveTarget = targetRoot;
-                    }
-                  }
-                }
-                else if (gameSelection != null) {
-                  moveFile(file, targetRoot, gameSelection.getGameDisplayName());
-                }
-                else {
-                  WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.no_game_selected"), Messages.get("dialog.no_game_selected_so_cannot_determine_target"));
-                }
-                break;
-              }
-              case UISettings.DROP_IN_POSTACTION_MOVETO: {
-                StudioFolderChooser chooser = new StudioFolderChooser();
-                chooser.setTitle(Messages.get("dialog.select_target_folder"));
-                File targetFolder = chooser.showOpenDialog(Studio.stage);
-                moveFile(file, targetFolder, null);
-                break;
-              }
-              case UISettings.DROP_IN_POSTACTION_MOVETOTRASH: {
-                boolean confirmed1 = true;
-                if (uiSettings.isConfirmDropInMoveToTrash()) {
-                  Optional<ButtonType> result1 = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_file_2"), Messages.get("msg.delete", file.getAbsolutePath()), Messages.get("dialog.the_file_will_be_moved_to_the"));
-                  confirmed1 = result1.isPresent() && result1.get().equals(ButtonType.OK);
-                }
-                if (confirmed1 && !Desktop.getDesktop().moveToTrash(file)) {
-                  WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.cannot_move_file_to_trash"), Messages.get("msg.the_file_couldn_t_be_moved_to", file.getAbsolutePath()));
-                }
-                break;
-              }
-              case UISettings.DROP_IN_POSTACTION_DELETE: {
-                Optional<ButtonType> result2 = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_file_2"), Messages.get("msg.delete_file", file.getAbsolutePath()), Messages.get("dialog.the_file_cannot_be_recovered"));
-                boolean confirmed2 = result2.isPresent() && result2.get().equals(ButtonType.OK);
-                if (confirmed2 && !file.delete()) {
-                  WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.cannot_delete_file"), Messages.get("msg.the_file_couldn_t_be_deleted", file.getAbsolutePath()));
-                }
-                break;
-              }
-            }
-          });
+      @Override
+      public void tableUploaded(@NonNull UploadDescriptor uploadDescriptor) {
+        // a table upload may create a new game, use that one instead of the selection
+        int gameId = uploadDescriptor.getGameId();
+        runPostAction(file, () -> gameId > 0 ? client.getGameService().getGame(gameId) : null);
+      }
     });
   }
 
-  private boolean moveFile(File file, File target, String subfolder) {
+  private record PostAction(UISettings settings, @Nullable GameRepresentation game) {
+  }
+
+  private void runPostAction(File file, Supplier<GameRepresentation> gameSupplier) {
+    JFXFuture.supplyAsync(() -> {
+          UISettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
+          boolean gameRequired = settings.getDropinPostAction() == UISettings.DROP_IN_POSTACTION_MOVETOTABLEFOLDER;
+          return new PostAction(settings, gameRequired ? gameSupplier.get() : null);
+        })
+        .thenAcceptLater(action -> executePostAction(file, action))
+        .onErrorLater(e -> {
+          LOG.error("Drop-in post action failed for \"{}\": {}", file.getAbsolutePath(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dropins.drop_in_manager.post_action_failed", file.getName()), e.getMessage());
+        });
+  }
+
+  private void executePostAction(File file, PostAction action) {
+    UISettings uiSettings = action.settings();
+    switch (uiSettings.getDropinPostAction()) {
+      case UISettings.DROP_IN_POSTACTION_MOVETOFOLDER: {
+        moveFile(file, getPostTargetFolder(uiSettings), null);
+        break;
+      }
+      case UISettings.DROP_IN_POSTACTION_MOVETOTABLEFOLDER: {
+        if (action.game() != null) {
+          moveFile(file, getPostTargetFolder(uiSettings), BulkImportProgressModel.folderName(action.game()));
+        }
+        else {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.no_game_selected"), Messages.get("dialog.no_game_selected_so_cannot_determine_target"));
+        }
+        break;
+      }
+      case UISettings.DROP_IN_POSTACTION_MOVETO: {
+        StudioFolderChooser chooser = new StudioFolderChooser();
+        chooser.setTitle(Messages.get("dialog.select_target_folder"));
+        File targetFolder = chooser.showOpenDialog(Studio.stage);
+        if (targetFolder != null) {
+          moveFile(file, targetFolder, null);
+        }
+        break;
+      }
+      case UISettings.DROP_IN_POSTACTION_MOVETOTRASH: {
+        if (!TrashBin.isSupported()) {
+          deleteFile(file);
+          break;
+        }
+        boolean confirmed = true;
+        if (uiSettings.isConfirmDropInMoveToTrash()) {
+          Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_file_2"), Messages.get("msg.delete", file.getAbsolutePath()), Messages.get("dialog.the_file_will_be_moved_to_the"));
+          confirmed = result.isPresent() && result.get().equals(ButtonType.OK);
+        }
+        if (confirmed && !TrashBin.moveTo(file)) {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.cannot_move_file_to_trash"), Messages.get("msg.the_file_couldn_t_be_moved_to", file.getAbsolutePath()));
+        }
+        break;
+      }
+      case UISettings.DROP_IN_POSTACTION_DELETE: {
+        deleteFile(file);
+        break;
+      }
+      default: {
+        // DROP_IN_POSTACTION_DONOTHING
+      }
+    }
+  }
+
+  private void deleteFile(File file) {
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_file_2"), Messages.get("msg.delete_file", file.getAbsolutePath()), Messages.get("dialog.the_file_cannot_be_recovered"));
+    boolean confirmed = result.isPresent() && result.get().equals(ButtonType.OK);
+    if (confirmed && !file.delete()) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.cannot_delete_file"), Messages.get("msg.the_file_couldn_t_be_deleted", file.getAbsolutePath()));
+    }
+  }
+
+  /**
+   * The folder of this client the installed files are moved to. Older versions stored it on the server.
+   */
+  @Nullable
+  public static File getPostTargetFolder(@NonNull UISettings uiSettings) {
+    String path = LocalUISettings.getString(LocalUISettings.DROP_IN_POST_TARGET_FOLDER);
+    if (StringUtils.isBlank(path)) {
+      path = uiSettings.getDropinPostTargetFolder();
+    }
+    return StringUtils.isBlank(path) ? null : new File(path);
+  }
+
+  private void moveFile(File file, @Nullable File target, @Nullable String subfolder) {
+    if (target == null) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("dropins.drop_in_manager.no_target_folder"), Messages.get("dropins.drop_in_manager.no_target_folder_info"));
+      return;
+    }
     if (!target.exists()) {
       WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.target_folder_doesn_t_exist"), Messages.get("msg.the_target_folder_doesn_t_exist", target.getAbsolutePath()));
-      return false;
+      return;
     }
     if (subfolder != null) {
       target = new File(target, subfolder);
       if (!target.exists() && !target.mkdirs()) {
         WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.cannot_create_target_table_folder"), Messages.get("msg.the_target_table_folder_couldn_t_be", target.getAbsolutePath()));
-        return false;
+        return;
       }
     }
     File targetFile = new File(target, file.getName());
+    if (DropInFiles.isSameFile(file, targetFile)) {
+      LOG.info("Drop-in file \"{}\" is already in the target folder.", file.getAbsolutePath());
+      return;
+    }
     if (targetFile.exists()) {
       Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.overwrite_file"), Messages.get("msg.a_file_with_same_name_already_exists", file.getName()), Messages.get("dialog.do_you_want_to_overwrite_it"));
-      if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-        targetFile.delete();
-      }
-      else {
-        return false;
+      if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+        return;
       }
     }
-    Platform.runLater(() -> {
-      try {
-        Files.copy(file.toPath(), targetFile.toPath());
-        Files.delete(file.toPath());
-      }
-      catch (IOException ioe) {
-        LOG.error("Cannot move file " + file.getName(), ioe);
-        WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.file_cannot_be_copied"), Messages.get("msg.the_file_couldn_t_be_copied_in", file.getName()));
-      }
-    });
-    return false;
+    JFXFuture.runAsync(() -> {
+          try {
+            DropInFiles.move(file, targetFile);
+          }
+          catch (IOException e) {
+            LOG.error("Cannot move file \"{}\" to \"{}\": {}", file.getAbsolutePath(), targetFile.getAbsolutePath(), e.getMessage(), e);
+            throw new UncheckedIOException(e);
+          }
+        })
+        .thenLater(this::reload)
+        .onErrorLater(e -> WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.file_cannot_be_copied"), Messages.get("msg.the_file_couldn_t_be_copied_in", file.getName())));
   }
 
   @Override
   public void notifyFolderChange(@NonNull File folder, @Nullable File file) {
-    Platform.runLater(() -> {
-      reload();
-      dropInsBtn.getGraphic().setVisible(true);
-    });
+    reload();
   }
 
   private static class DropInListCell extends ListCell<File> {

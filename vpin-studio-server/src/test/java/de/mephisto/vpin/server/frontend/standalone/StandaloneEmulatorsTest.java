@@ -220,6 +220,44 @@ public class StandaloneEmulatorsTest {
     assertThat(connector.getEmulator(1).getInstallationFolder()).isEqualTo(vpx109);
   }
 
+  private void runInstaller(File install, String executable, String installedAt) throws IOException {
+    PropertiesStore store = PropertiesStore.create(propertiesFile);
+    store.set("visualPinball.installationDir", install.getAbsolutePath());
+    if (executable != null) {
+      store.set("visualPinball.executable", executable);
+    }
+    store.set("visualPinball.installedAt", installedAt);
+    initialProperties = Files.readString(propertiesFile.toPath());
+    connector = createConnector();
+  }
+
+  @Test
+  void installerRunAgain_changesTheDefaultEmulatorOnce() throws IOException {
+    runInstaller(vpx109, GL, "1");
+    GameEmulator emulator = connector.getEmulator(1);
+    assertThat(emulator.getInstallationFolder()).isEqualTo(vpx109);
+    assertThat(emulator.getName()).isEqualTo("VisualPinball109");
+    assertThat(emulator.getExeName()).isEqualTo(GL);
+
+    // changed in the Studio afterwards
+    emulator = copy(emulator);
+    emulator.setInstallationDirectory(vpx108.getAbsolutePath());
+    emulator.setGamesDirectory(new File(vpx108, "Tables").getAbsolutePath());
+    connector.saveEmulator(emulator);
+    assertThat(createConnector().getEmulator(1).getInstallationFolder()).isEqualTo(vpx108);
+
+    runInstaller(vpx109, GL, "2");
+    assertThat(connector.getEmulator(1).getInstallationFolder()).isEqualTo(vpx109);
+  }
+
+  @Test
+  void installerRunAgain_folderOfAnotherEmulator_isNotAddedTwice() throws IOException {
+    connector.saveEmulator(newEmulator("VPX 10.9", vpx109));
+    runInstaller(vpx109, null, "1");
+    assertThat(connector.getEmulator(1).getInstallationFolder()).isEqualTo(vpx108);
+    assertThat(connector.getEmulator(2).getInstallationFolder()).isEqualTo(vpx109);
+  }
+
   @Test
   void saveEmulator_rejectsMissingFolders() {
     GameEmulator emulator = copy(connector.getEmulator(1));

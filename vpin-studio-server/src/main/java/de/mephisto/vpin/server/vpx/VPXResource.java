@@ -10,6 +10,8 @@ import de.mephisto.vpin.restclient.vpx.DmdWindows;
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
+import de.mephisto.vpin.restclient.vpx.VpxPauseKey;
+import de.mephisto.vpin.restclient.vpx.VpxPauseMenuCheck;
 import de.mephisto.vpin.restclient.vpx.VpxPluginSettings;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
@@ -18,6 +20,7 @@ import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameService;
+import de.mephisto.vpin.server.games.GameStatusService;
 import de.mephisto.vpin.server.games.UniversalUploadService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.resources.ResourceLoader;
@@ -87,6 +90,28 @@ public class VPXResource {
 
   @Autowired
   private EmulatorService emulatorService;
+
+  @Autowired
+  private VpxInputService vpxInputService;
+
+  @Autowired
+  private GameStatusService gameStatusService;
+
+  /**
+   * The key that pauses the running table, and if it is paused.
+   */
+  @GetMapping("/pausekey/{gameId}")
+  public VpxPauseKey getPauseKey(@PathVariable("gameId") int gameId) {
+    return vpxInputService.getPauseKey(gameService.getGame(gameId), gameStatusService.getStatus().getStarted());
+  }
+
+  /**
+   * The VPX emulators whose settings do not work with the pause menu.
+   */
+  @GetMapping("/pausemenu/check")
+  public VpxPauseMenuCheck checkPauseMenu() {
+    return vpxInputService.checkPauseMenu(emulatorService.getVpxGameEmulators().stream().filter(GameEmulator::isEnabled).toList());
+  }
 
   @GetMapping("/script/{id}")
   public String script(@PathVariable("id") int id) {

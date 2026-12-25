@@ -32,6 +32,7 @@ public class PovUploadProgressModel extends UploadProgressModel {
     try {
       UploadDescriptor result = Studio.client.getVpxService().uploadPov(next, gameId, percent -> progressResultModel.setProgress(percent));
       if (!StringUtils.isEmpty(result.getError())) {
+        progressResultModel.addError();
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
         });
@@ -44,6 +45,7 @@ public class PovUploadProgressModel extends UploadProgressModel {
       progressResultModel.addProcessed();
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("POV upload failed: " + e.getMessage(), e);
     }
   }

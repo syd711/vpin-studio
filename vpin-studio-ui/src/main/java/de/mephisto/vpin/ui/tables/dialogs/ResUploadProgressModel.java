@@ -31,6 +31,7 @@ public class ResUploadProgressModel extends UploadProgressModel {
       UploadDescriptor result = Studio.client.getResService().uploadResFile(next, gameId, percent -> progressResultModel.setProgress(percent));
       progressResultModel.addProcessed();
       if (!StringUtils.isEmpty(result.getError())) {
+        progressResultModel.addError();
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
         });
@@ -43,6 +44,7 @@ public class ResUploadProgressModel extends UploadProgressModel {
       progressResultModel.addProcessed();
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("Res upload failed: " + e.getMessage(), e);
     }
   }

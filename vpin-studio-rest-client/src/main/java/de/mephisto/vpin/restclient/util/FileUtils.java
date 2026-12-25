@@ -130,6 +130,10 @@ public class FileUtils {
     String filename = file.getName();
     return Strings.CI.endsWith(filename, "tmp")
         || Strings.CI.endsWith(filename, "crdownload")
+        || Strings.CI.endsWith(filename, ".part") // Firefox
+        || Strings.CI.endsWith(filename, ".partial")
+        || Strings.CI.endsWith(filename, ".opdownload") // Opera
+        || Strings.CI.endsWith(filename, ".download") // Safari
         || Strings.CI.startsWith(filename, ".");
     //Should that be case sensitive? Originally was startsWith vs. startsWithIgnoreCase
   }

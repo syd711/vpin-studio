@@ -42,6 +42,7 @@ public class NvRamUploadProgressModel extends UploadProgressModel {
       }
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("NV upload failed: " + e.getMessage(), e);
       Platform.runLater(() -> {
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.nv_upload_failed", e.getMessage()));

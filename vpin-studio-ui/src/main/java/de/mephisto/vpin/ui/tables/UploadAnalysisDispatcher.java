@@ -48,7 +48,11 @@ public class UploadAnalysisDispatcher {
       return;
     }
 
-    if (PackageUtil.isSupportedArchive(extension)) {
+    if (assetType == AssetType.VPA) {
+      // backups are archives too, but installed as a whole and without a table
+      BackupDialogs.openArchiveUploadDialog(file, finalizer);
+    }
+    else if (PackageUtil.isSupportedArchive(extension)) {
       validateArchive(file, game, finalizer);
     }
     else {
@@ -159,11 +163,11 @@ public class UploadAnalysisDispatcher {
         break;
       }
       case FRONTEND_MEDIA: {
-        TableDialogs.openMediaUploadDialog(Studio.stage, game, file, analysis, null, -1);
+        TableDialogs.openMediaUploadDialog(Studio.stage, game, file, analysis, null, -1, finalizer);
         break;
       }
       case VPA: {
-        BackupDialogs.openArchiveUploadDialog(file);
+        BackupDialogs.openArchiveUploadDialog(file, finalizer);
         break;
       }
       default: {
@@ -236,7 +240,7 @@ public class UploadAnalysisDispatcher {
           dispatchBySuffix(file, game, assetTypes.getFirst(), analysis, finalizer);
         }
         else {
-          TableDialogs.openMediaUploadDialog(Studio.stage, game, file, analysis, null, -1);
+          TableDialogs.openMediaUploadDialog(Studio.stage, game, file, analysis, null, -1, finalizer);
         }
       }
       else {

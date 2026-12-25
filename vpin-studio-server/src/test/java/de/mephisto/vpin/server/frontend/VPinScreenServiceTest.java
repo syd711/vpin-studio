@@ -403,6 +403,23 @@ public class VPinScreenServiceTest {
     assertThat(service.getRecordingScreenDisplay(VPinScreen.BackGlass, game)).isNull();
   }
 
+  @Test
+  void runningGameDisplay_usesTheWindowsOfTheTableInStandaloneMode(@TempDir File folder) {
+    when(systemService.getFrontendType()).thenReturn(FrontendType.Standalone);
+    when(systemService.getMonitorInfos()).thenReturn(List.of(vpxMonitor(1, 0, 0, 3840, 2160, true)));
+    File noIni = new File(folder, "none.ini");
+    Game game = recordedGame(1, "100", noIni);
+    VPinScreenService closedWindow = org.mockito.Mockito.spy(service);
+    lenient().doReturn(null).when(closedWindow).getVpxWindowBounds(any());
+
+    // the settings are used as long as the window is not open
+    assertThat(closedWindow.getRunningGameDisplay(VPinScreen.BackGlass, game).getX()).isEqualTo(100);
+    // not used by the table
+    Game withoutWindow = recordedGame(2, null, noIni);
+    when(backglassService.isB2SPluginUsed(2, withoutWindow)).thenReturn(true);
+    assertThat(closedWindow.getRunningGameDisplay(VPinScreen.BackGlass, withoutWindow)).isNull();
+  }
+
   private static MonitorInfo vpxMonitor(int id, int x, int y, int width, int height, boolean primary) {
     MonitorInfo monitor = new MonitorInfo();
     monitor.setId(id);

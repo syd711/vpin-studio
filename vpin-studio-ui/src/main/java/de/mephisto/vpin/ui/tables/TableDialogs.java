@@ -212,14 +212,7 @@ public class TableDialogs {
    * @param game preselects the table, needed if the server keeps the ROMs next to each table
    */
   public static void onRomUploads(GameEmulatorRepresentation emulator, @Nullable GameRepresentation game, File file, Runnable finalizer) {
-    TableDialogs.openRomUploadDialog(emulator, game, file, () -> {
-      EventManager.getInstance().notifyTablesChanged();
-      Platform.runLater(() -> {
-        if (finalizer != null) {
-          finalizer.run();
-        }
-      });
-    });
+    TableDialogs.openRomUploadDialog(emulator, game, file, finalizer);
   }
 
   public static void onMusicUploads(File file, UploaderAnalysis analysis, int gameId, Runnable finalizer) {
@@ -269,7 +262,7 @@ public class TableDialogs {
       if (result.get().equals(ButtonType.OK)) {
         DirectB2SUploadProgressModel model = new DirectB2SUploadProgressModel(game.getId(), Messages.get("dialog.directb2s_upload"), file, false);
         ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
-        if (/*resultModel.isSuccess() &&*/ finalizer != null) {
+        if (resultModel.isSuccess() && finalizer != null) {
           finalizer.run();
         }
         return true;
@@ -289,7 +282,7 @@ public class TableDialogs {
         Platform.runLater(() -> {
           ResUploadProgressModel model = new ResUploadProgressModel(game.getId(), Messages.get("dialog.res_file_upload"), file);
           ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
-          if (/*resultModel.isSuccess() &&*/ finalizer != null) {
+          if (resultModel.isSuccess() && finalizer != null) {
             finalizer.run();
           }
         });
@@ -310,7 +303,7 @@ public class TableDialogs {
         if (result.get().equals(ButtonType.OK)) {
           IniUploadProgressModel model = new IniUploadProgressModel(game.getId(), Messages.get("dialog.ini_upload"), file);
           ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
-          if (/*resultModel.isSuccess() &&*/ finalizer != null) {
+          if (resultModel.isSuccess() && finalizer != null) {
             finalizer.run();
           }
         }
@@ -331,7 +324,7 @@ public class TableDialogs {
         if (result.get().equals(ButtonType.OK)) {
           VbsUploadProgressModel model = new VbsUploadProgressModel(game.getId(), Messages.get("dialog.vbs_upload"), file);
           ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
-          if (/*resultModel.isSuccess() &&*/ finalizer != null) {
+          if (resultModel.isSuccess() && finalizer != null) {
             finalizer.run();
           }
         }
@@ -354,8 +347,8 @@ public class TableDialogs {
         if (result.get().equals(ButtonType.OK)) {
           TableLayoutUploadProgressModel model = new TableLayoutUploadProgressModel(game.getId(), assetType,
               Messages.get("dialog.table_layout_upload", suffix), file);
-          ProgressDialog.createProgressDialog(model);
-          if (finalizer != null) {
+          ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
+          if (resultModel.isSuccess() && finalizer != null) {
             finalizer.run();
           }
         }
@@ -373,7 +366,7 @@ public class TableDialogs {
         if (result.get().equals(ButtonType.OK)) {
           BamCfgUploadProgressModel model = new BamCfgUploadProgressModel(Messages.get("dialog.bam_cfg_upload"), Arrays.asList(file), game.getId());
           ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
-          if (/*resultModel.isSuccess() &&*/ finalizer != null) {
+          if (resultModel.isSuccess() && finalizer != null) {
             finalizer.run();
           }
         }
@@ -394,7 +387,7 @@ public class TableDialogs {
         if (result.get().equals(ButtonType.OK)) {
           PovUploadProgressModel model = new PovUploadProgressModel(game.getId(), Messages.get("dialog.pov_upload"), file);
           ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
-          if (/*resultModel.isSuccess() &&*/ finalizer != null) {
+          if (resultModel.isSuccess() && finalizer != null) {
             finalizer.run();
           }
         }
@@ -686,6 +679,13 @@ public class TableDialogs {
   }
 
   public static boolean openMediaUploadDialog(Stage parent, @Nullable GameRepresentation game, File file, @Nullable UploaderAnalysis analysis, @Nullable AssetType filterMode, int emulatorId) {
+    return openMediaUploadDialog(parent, game, file, analysis, filterMode, emulatorId, null);
+  }
+
+  /**
+   * @param finalizer called once the media has been uploaded and installed successfully
+   */
+  public static boolean openMediaUploadDialog(Stage parent, @Nullable GameRepresentation game, File file, @Nullable UploaderAnalysis analysis, @Nullable AssetType filterMode, int emulatorId, @Nullable Runnable finalizer) {
     String title = Messages.get("dialog.media_pack");
     if (game != null) {
       title = Messages.get("msg.media_for", game.getGameDisplayName());
@@ -696,6 +696,7 @@ public class TableDialogs {
     Stage stage = Dialogs.createStudioDialogStage(parent, MediaUploadController.class, "dialog-media-upload.fxml", title, null);
     MediaUploadController controller = (MediaUploadController) stage.getUserData();
     controller.setData(game, analysis, file, stage, filterMode, emulatorId);
+    controller.setFinalizer(finalizer);
     stage.showAndWait();
 
     return controller.uploadFinished();

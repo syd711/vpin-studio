@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
+import de.mephisto.vpin.ui.tables.UploadFinalizer;
 import de.mephisto.vpin.ui.tables.panels.AssetFilterPanelController;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.UploadProgressModel;
@@ -129,12 +130,9 @@ public class PatchUploadController extends BaseUploadController {
         GamePatcherUploadPostProcessingProgressModel progressModel = new GamePatcherUploadPostProcessingProgressModel(Messages.get("dialog.patching_game"), uploadDescriptor, game);
         result = UniversalUploadUtil.postProcess(progressModel);
 
-        // call finalizer
-        if (finalizer != null) {
-          finalizer.run();
-        }
-
         if (result.isPresent()) {
+          UploadFinalizer.run(finalizer, result.get());
+
           // notify listeners of table import done
           EventManager.getInstance().notifyTableUploaded(result.get());
         }

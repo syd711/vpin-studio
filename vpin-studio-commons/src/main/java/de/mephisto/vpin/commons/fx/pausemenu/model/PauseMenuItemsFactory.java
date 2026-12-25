@@ -116,7 +116,7 @@ public class PauseMenuItemsFactory {
       }
     }
 
-    if (pauseMenuSettings.isShowTutorials() && !pauseMenuSettings.isTutorialsOnScreen()) {
+    if (pauseMenuSettings.isShowTutorials() && (!pauseMenuSettings.isTutorialsOnScreen() || state.isTutorialScreenMissing())) {
       createTutorialEntries(game, pauseMenuSettings, pauseMenuItems);
     }
 

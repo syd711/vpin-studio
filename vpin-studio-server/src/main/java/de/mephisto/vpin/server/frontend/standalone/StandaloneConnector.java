@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.frontend.standalone;
 
 import com.google.gson.JsonObject;
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.restclient.alx.TableAlxEntry;
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.playlists.PlaylistRepresentation;
@@ -102,8 +103,7 @@ public class StandaloneConnector extends BaseConnector {
   private final Map<String, CachedInfo> infoCache = new ConcurrentHashMap<>();
 
   /** VPX 10.8.1+ may only ship the BGFX or GL build, e.g. "Visual Pinball X 10.8.1" contains just VPinballX_BGFX64.exe */
-  static final String[] WINDOWS_EXES = {"VPinballX64.exe", "VPinballX_BGFX64.exe", "VPinballX_GL64.exe",
-      "VPinballX.exe", "VPinballX_BGFX.exe", "VPinballX_GL.exe", "VPinball995.exe"};
+  static final String[] WINDOWS_EXES = SystemInfo.VPX_EXES;
   /** Names of the standalone builds, BGFX first as it is the default renderer since 10.8.1 */
   private static final String[] STANDALONE_EXES = {"VPinballX_BGFX", "VPinballX_GL", "VPinballX"};
 

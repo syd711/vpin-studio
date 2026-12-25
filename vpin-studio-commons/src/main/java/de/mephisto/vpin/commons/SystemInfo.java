@@ -31,6 +31,8 @@ public class SystemInfo {
   public final static String STANDALONE_TABLES_DIR = "visualPinball.tablesFolder";
   /** Optional launcher for standalone VPX, absolute or relative to the installation dir, e.g. a wrapper script */
   public final static String STANDALONE_EXECUTABLE = "visualPinball.executable";
+  /** Set by every run of the installer, so that the server applies the values above once, see StandaloneEmulatorStore */
+  public final static String STANDALONE_INSTALLED_AT = "visualPinball.installedAt";
 
   public final static String B2SSERVER_INSTALLATION_DIR = "B2SServer.installationDir";
 
@@ -83,6 +85,17 @@ public class SystemInfo {
       return SystemInfoWindows.INSTANCE.resolveVpx64InstallFolder();
     }
     return null;
+  }
+
+  /**
+   * @return all VPX installations found on this system, the ones with the newest version first
+   */
+  @NonNull
+  public List<VpxInstallation> findVpxInstallations() {
+    if (OSUtil.isWindows()) {
+      return SystemInfoWindows.INSTANCE.findVpxInstallations();
+    }
+    return Collections.emptyList();
   }
 
   public File resolveVpx64Exe() {

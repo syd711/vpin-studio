@@ -1,5 +1,8 @@
 package de.mephisto.vpin.commons.fx;
 
+import de.mephisto.vpin.restclient.preferences.PauseMenuSettings;
+import de.mephisto.vpin.commons.utils.VpxPlayerWindow;
+import de.mephisto.vpin.commons.fx.pausemenu.GamePause;
 import de.mephisto.vpin.commons.FrontendScreensManager;
 import de.mephisto.vpin.commons.MonitorInfoUtil;
 import de.mephisto.vpin.commons.fx.apng.ApngImageLoaderFactory;
@@ -93,6 +96,17 @@ public class ServerFX extends Application {
     t.setDaemon(true);
     return t;
   });
+
+  /**
+   * The pause of the game that is covered by the overlay, null if there is none. Only used by the overlay executor.
+   */
+  private OverlayPause overlayPause;
+
+  /**
+   * @param timed true if the play time is stopped for the overlay, an open pause menu does this on its own
+   */
+  private record OverlayPause(boolean timed, long resumeDelay, Object owner) {
+  }
 
   public static ServerFX getInstance() {
     return INSTANCE;
@@ -194,7 +208,12 @@ public class ServerFX extends Application {
         prepareAndShowOverlay(generation);
       }
       else {
-        Platform.runLater(this::hideOverlayStage);
+        OverlayPause pause = overlayPause;
+        overlayPause = null;
+        Platform.runLater(() -> {
+          hideOverlayStage();
+          returnToGame(generation, pause);
+        });
       }
     }, delayMs, TimeUnit.MILLISECONDS);
   }
@@ -218,6 +237,7 @@ public class ServerFX extends Application {
       //the settings may have been changed by another client: this client's cache is never invalidated otherwise
       OverlaySettings overlaySettings = getOverlaySettings(true);
       MonitorInfo monitor = resolveOverlayMonitor(overlaySettings);
+      pauseGame();
 
       Platform.runLater(() -> {
         if (generation != overlayGeneration.get()) {
@@ -256,8 +276,65 @@ public class ServerFX extends Application {
 
   private void resetVisibility(int generation) {
     if (generation == overlayGeneration.get()) {
-      overlayVisible = false;
+      //also resumes the game
+      showOverlay(false);
     }
+  }
+
+  /**
+   * The overlay can be opened during a game, which would run on behind it.
+   */
+  private void pauseGame() {
+    if (overlayPause != null) {
+      //hidden and shown again before the game was resumed
+      return;
+    }
+    try {
+      GameStatus status = client.getGameStatusService().getStatus();
+      if (status == null || !status.isActive()) {
+        return;
+      }
+      client.getPreferenceService().clearCache(PreferenceNames.PAUSE_MENU_SETTINGS);
+      PauseMenuSettings settings = client.getJsonPreference(PreferenceNames.PAUSE_MENU_SETTINGS, PauseMenuSettings.class);
+      if (!settings.isPressPause()) {
+        return;
+      }
+      boolean timed = !PauseMenu.getInstance().isVisible();
+      overlayPause = new OverlayPause(timed, GamePause.getResumeDelay(settings), new Object());
+      if (timed) {
+        client.getGameStatusService().startPause();
+      }
+      GamePause.getInstance().pause(overlayPause.owner(), status.getGameId());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to pause the game for the overlay: {}", e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Windows activates any window after the overlay has been hidden, VPX would not get the keyboard inputs then.
+   */
+  private void returnToGame(int generation, @Nullable OverlayPause pause) {
+    Thread t = new Thread(() -> {
+      try {
+        if (generation == overlayGeneration.get() && !PauseMenu.getInstance().isVisible()) {
+          VpxPlayerWindow.activate();
+        }
+        if (pause != null && pause.timed()) {
+          client.getGameStatusService().finishPause();
+        }
+      }
+      catch (Exception e) {
+        LOG.error("Failed to return to the game: {}", e.getMessage(), e);
+      }
+      finally {
+        if (pause != null) {
+          GamePause.getInstance().resume(pause.owner(), pause.resumeDelay());
+        }
+      }
+    }, "Overlay Exit");
+    t.setDaemon(true);
+    t.start();
   }
 
   private void hideOverlayStage() {

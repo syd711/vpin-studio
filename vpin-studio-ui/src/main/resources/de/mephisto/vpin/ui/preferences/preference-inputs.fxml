@@ -86,6 +86,27 @@
 
                            </children>
                         </GridPane>
+                        <HBox fx:id="exclusiveFullscreenWarning" managed="false" spacing="12.0" styleClass="sm-alert" visible="false">
+                           <children>
+                              <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
+                                 <children>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-exclamation-thick" iconSize="14" />
+                                 </children>
+                              </StackPane>
+                              <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <Label text="%pref.inputs.exclusive_fullscreen_title" styleClass="sm-alert-title" wrapText="true" />
+                                    <Label fx:id="exclusiveFullscreenText" styleClass="sm-alert-text" wrapText="true" />
+                                 </children>
+                              </VBox>
+                           </children>
+                           <padding>
+                              <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                           </padding>
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </HBox>
                         <HBox fx:id="fullScreenWarning" spacing="12.0" styleClass="sm-alert">
                            <children>
                               <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">

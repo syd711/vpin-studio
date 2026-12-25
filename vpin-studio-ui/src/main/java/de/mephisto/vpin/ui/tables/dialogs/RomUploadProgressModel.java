@@ -47,6 +47,7 @@ public class RomUploadProgressModel extends UploadProgressModel {
       }
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("ROM upload failed: " + e.getMessage(), e);
       Platform.runLater(() -> {
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.rom_upload_failed", e.getMessage()));

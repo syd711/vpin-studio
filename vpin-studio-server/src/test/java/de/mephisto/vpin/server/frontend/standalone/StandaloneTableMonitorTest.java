@@ -94,6 +94,28 @@ class StandaloneTableMonitorTest {
   }
 
   @Test
+  void reportsTheStartOfTheFrontendOnce() throws IOException {
+    java.util.concurrent.atomic.AtomicInteger starts = new java.util.concurrent.atomic.AtomicInteger();
+    monitor.setFrontendListener(starts::incrementAndGet);
+    log("Starting VPX - v10.9.0");
+    running.set(true);
+    monitor.check();
+    org.junit.jupiter.api.Assertions.assertEquals(0, starts.get());
+    log("Creating main window");
+    monitor.check();
+    monitor.check();
+    org.junit.jupiter.api.Assertions.assertEquals(1, starts.get());
+
+    // a table returns to the frontend
+    load("First.vpx");
+    log("Table switch converted to in-place transition");
+    monitor.check();
+    log("Table switch converted to in-place transition");
+    monitor.check();
+    org.junit.jupiter.api.Assertions.assertEquals(1, starts.get());
+  }
+
+  @Test
   void nextTableOfTheFrontend_exitsThePreviousOne() throws IOException {
     log("Starting VPX - v10.9.0");
     running.set(true);

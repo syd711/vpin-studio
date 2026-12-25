@@ -1,6 +1,7 @@
 package de.mephisto.vpin.ui.preferences;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
@@ -9,6 +10,7 @@ import de.mephisto.vpin.ui.preferences.dialogs.PreferencesDialogs;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextField;
@@ -37,6 +39,12 @@ public class InputPreferencesController implements Initializable {
   private Pane fullScreenWarning;
 
   @FXML
+  private Pane exclusiveFullscreenWarning;
+
+  @FXML
+  private Label exclusiveFullscreenText;
+
+  @FXML
   private Spinner<Integer> inputDebounceSpinner;
 
   @FXML
@@ -47,6 +55,7 @@ public class InputPreferencesController implements Initializable {
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     fullScreenWarning.managedProperty().bindBidirectional(fullScreenWarning.visibleProperty());
+    exclusiveFullscreenWarning.managedProperty().bindBidirectional(exclusiveFullscreenWarning.visibleProperty());
 
     PauseMenuSettings pauseMenuSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.PAUSE_MENU_SETTINGS, PauseMenuSettings.class);
 
@@ -63,6 +72,13 @@ public class InputPreferencesController implements Initializable {
       pauseMenuSettings.setInputFilterList(t1);
       client.getPreferenceService().setJsonPreference(pauseMenuSettings);
     }, 500));
+
+    JFXFuture.supplyAsync(() -> client.getVpxService().checkPauseMenu().getExclusiveFullscreen())
+        .thenAcceptLater(emulators -> {
+          exclusiveFullscreenText.setText(Messages.get("pref.inputs.exclusive_fullscreen_text", String.join(", ", emulators)));
+          exclusiveFullscreenWarning.setVisible(!emulators.isEmpty());
+        })
+        .onErrorLater(e -> LOG.error("Failed to check the VPX settings: {}", e.getMessage(), e));
 
     if (client.getFrontendService().getFrontendCached().getFrontendType().equals(FrontendType.Popper)) {
       JFXFuture.supplyAsync(() -> {

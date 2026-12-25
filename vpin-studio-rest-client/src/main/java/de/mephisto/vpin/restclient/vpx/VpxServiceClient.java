@@ -69,6 +69,20 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * The key that pauses the running table, and if it is paused.
+   */
+  public VpxPauseKey getPauseKey(int gameId) {
+    return getRestClient().get(API + "vpx/pausekey/" + gameId, VpxPauseKey.class);
+  }
+
+  /**
+   * The VPX emulators whose settings do not work with the pause menu.
+   */
+  public VpxPauseMenuCheck checkPauseMenu() {
+    return getRestClient().get(API + "vpx/pausemenu/check", VpxPauseMenuCheck.class);
+  }
+
+  /**
    * Read-only check of the VPinballX.ini and the folders of a VPX emulator, takes a few seconds on big installations.
    */
   public VpxSettingsCheck getSettingsCheck(int emulatorId) {

@@ -122,6 +122,13 @@ public class FrontendServiceClient extends VPinStudioClientService {
     return getRestClient().get(API + API_SEGMENT_FRONTEND + "/screen/" + screen, FrontendPlayerDisplay.class);
   }
 
+  /**
+   * The area of the screen while the given table is running, null if there is none.
+   */
+  public FrontendPlayerDisplay getScreenDisplay(VPinScreen screen, int gameId) {
+    return getRestClient().get(API + API_SEGMENT_FRONTEND + "/screen/" + screen + "/" + gameId, FrontendPlayerDisplay.class);
+  }
+
   public FrontendScreenSummary getScreenSummary(boolean forceReload) {
     if (forceReload) {
       getRestClient().clearCache(API + API_SEGMENT_FRONTEND + "/screens");

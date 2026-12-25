@@ -40,6 +40,7 @@ public class FplUploadProgressModel extends UploadProgressModel {
       }
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error(".fpl file upload failed: " + e.getMessage(), e);
       Platform.runLater(() -> {
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.fpl_file_upload_failed", e.getMessage()));

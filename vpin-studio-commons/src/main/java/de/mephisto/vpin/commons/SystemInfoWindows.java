@@ -14,6 +14,8 @@ import java.io.InputStream;
 import java.io.StringWriter;
 import java.lang.invoke.MethodHandles;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class SystemInfoWindows {
@@ -106,6 +108,19 @@ public class SystemInfoWindows {
       }
     }
     return f;
+  }
+
+  @NonNull
+  List<VpxInstallation> findVpxInstallations() {
+    List<File> known = new ArrayList<>();
+    known.add(resolveVpx64InstallFolder());
+    for (String name : SystemInfo.VPX_EXES) {
+      File exe = extractExe("HKEY_CLASSES_ROOT\\Applications\\" + name + "\\shell\\open\\command");
+      if (exe != null) {
+        known.add(exe);
+      }
+    }
+    return VpxInstallation.find(known, List.of(new File("C:/vPinball"), new File("C:/")), VpxInstallation::readVersion);
   }
 
   public File resolveVpxExe() {

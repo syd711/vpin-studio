@@ -37,6 +37,7 @@ public class TableLayoutUploadProgressModel extends UploadProgressModel {
       UploadDescriptor result = Studio.client.getVpxService().uploadTableLayoutFile(next, assetType, gameId, percent -> progressResultModel.setProgress(percent));
       progressResultModel.addProcessed();
       if (!StringUtils.isEmpty(result.getError())) {
+        progressResultModel.addError();
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
         });
@@ -44,6 +45,7 @@ public class TableLayoutUploadProgressModel extends UploadProgressModel {
       EventManager.getInstance().notifyTableChange(gameId, null);
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("Table layout upload failed: " + e.getMessage(), e);
       Platform.runLater(() -> {
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());

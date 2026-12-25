@@ -21,6 +21,7 @@ import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
+import de.mephisto.vpin.ui.tables.UploadFinalizer;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.UploadAnalysisDispatcher;
 import de.mephisto.vpin.ui.util.*;
@@ -351,11 +352,9 @@ public class TableUploadController implements Initializable, DialogController {
         GameMediaUploadPostProcessingProgressModel progressModel = new GameMediaUploadPostProcessingProgressModel(Messages.get("dialog.importing_game_media"), uploadDescriptor);
         result = UniversalUploadUtil.postProcess(progressModel);
 
-        if (finalizer != null) {
-          finalizer.run();
-        }
-
         if (result.isPresent()) {
+          UploadFinalizer.run(finalizer, result.get());
+
           // notify listeners of table import done
           EventManager.getInstance().notifyTableUploaded(result.get());
         }

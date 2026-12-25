@@ -42,6 +42,7 @@ public class CfgUploadProgressModel extends UploadProgressModel {
       }
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("Cfg upload failed: " + e.getMessage(), e);
       Platform.runLater(() -> {
         WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.cfg_upload_failed", e.getMessage()));

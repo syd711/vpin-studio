@@ -33,6 +33,7 @@ public class PupPackUploadProgressModel extends UploadProgressModel {
     try {
       UploadDescriptor result = Studio.client.getPupPackService().uploadPupPack(next, gameId, createInstallListener(progressResultModel, next));
       if (!StringUtils.isEmpty(result.getError())) {
+        progressResultModel.addError();
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
         });
@@ -46,6 +47,7 @@ public class PupPackUploadProgressModel extends UploadProgressModel {
       EventManager.getInstance().notifyTableChange(-1, rom);
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("PUP pack upload failed: " + e.getMessage(), e);
     }
   }

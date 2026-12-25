@@ -14,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.file.Files;
@@ -68,6 +69,21 @@ public class VpxComponentTest {
     File result = component.getTargetFolder();
 
     assertSame(folder, result);
+  }
+
+  @Test
+  void getTargetFolder_standalone_isTheOneOfTheDefaultEmulator(@TempDir Path tempDir) throws Exception {
+    File folder = tempDir.resolve("VisualPinball109").toFile();
+    Files.createDirectories(folder.toPath());
+    Files.writeString(new File(folder, "VPinballX_BGFX64.exe").toPath(), "x");
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.getId()).thenReturn(1);
+    when(emulator.getInstallationFolder()).thenReturn(folder);
+    when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(emulator));
+    when(systemService.getFrontendType()).thenReturn(FrontendType.Standalone);
+
+    assertEquals(folder, component.getTargetFolder());
+    verify(systemService, never()).resolveVpx64Exe();
   }
 
   @Test

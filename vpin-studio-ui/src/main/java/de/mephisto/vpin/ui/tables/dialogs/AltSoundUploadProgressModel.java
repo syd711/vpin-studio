@@ -34,6 +34,7 @@ public class AltSoundUploadProgressModel extends UploadProgressModel {
     try {
       UploadDescriptor result = Studio.client.getAltSoundService().uploadAltSound(next, emulatorId, gameId, createInstallListener(progressResultModel, next));
       if (!StringUtils.isEmpty(result.getError())) {
+        progressResultModel.addError();
         Platform.runLater(() -> {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
         });
@@ -45,6 +46,7 @@ public class AltSoundUploadProgressModel extends UploadProgressModel {
       progressResultModel.addProcessed();
     }
     catch (Exception e) {
+      progressResultModel.addError();
       LOG.error("Alt sound upload failed: " + e.getMessage(), e);
     }
   }

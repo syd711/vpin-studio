@@ -51,7 +51,7 @@
          <items>
             <Button fx:id="installBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onInstall" text="%dropins.dropin_container.install" styleClass="sm-button">
                <tooltip>
-                  <Tooltip prefWidth="300.0" text="%components.doftester.toy_container.updates_can_only_be_installed_when_vpin_studio" wrapText="true" />
+                  <Tooltip prefWidth="300.0" text="%dropins.dropin_container.install_tooltip" wrapText="true" />
                </tooltip>
             </Button>
             <Separator fx:id="installSeparator" orientation="VERTICAL" prefHeight="0.0" prefWidth="12.0" />
@@ -60,7 +60,7 @@
                   <FontIcon styleClass="c-icon-danger" iconLiteral="mdi2d-delete-outline" iconSize="18" text="󰧧" />
                </graphic>
                <tooltip>
-                  <Tooltip text="%dropins.dropin_container.delete_table_and_assets" />
+                  <Tooltip text="%dropins.dropin_container.delete_file" />
                </tooltip>
             </Button>
             <Button fx:id="openBtn" mnemonicParsing="false" onAction="#onOpen" styleClass="sm-button, sm-button-icon, folder-component">
@@ -68,7 +68,7 @@
                   <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                </graphic>
                <tooltip>
-                  <Tooltip text="%dropins.dropin_container.open_folder" />
+                  <Tooltip text="%common.open" />
                </tooltip>
             </Button>
          </items>

@@ -33,6 +33,12 @@
                         <Label styleClass="preference-description" text="%pref.pinvol.settings_for_the_pinvol_service" wrapText="true" />
                         <Label styleClass="preference-description" text="%pref.dof.for_more_information_visit" wrapText="true" />
                         <Hyperlink styleClass="sm-link" onAction="#onLink" text="%pref.pinvol.http_mjrnet_org_pinscape_pinvol_html" />
+                        <HBox spacing="6.0">
+                           <children>
+                              <FontIcon styleClass="c-icon-muted" iconLiteral="mdi2i-information-outline" iconSize="16" />
+                              <Label styleClass="preference-description" text="%pref.pinvol.vpx109_build_hint" wrapText="true" HBox.hgrow="ALWAYS" />
+                           </children>
+                        </HBox>
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

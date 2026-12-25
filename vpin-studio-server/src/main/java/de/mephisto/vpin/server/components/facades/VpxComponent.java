@@ -5,6 +5,8 @@ import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.GithubReleaseFactory;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.server.components.Component;
 import de.mephisto.vpin.server.components.ComponentRepository;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -102,7 +104,8 @@ public class VpxComponent implements ComponentFacade {
   }
 
   /**
-   * The executable of the override folder, else the one registered in Windows, else the one of the first VPX emulator:
+   * The executable of the override folder, else (Standalone) the one of the default emulator, else the one registered in
+   * Windows, else the one of the first VPX emulator:
    * VPX 10.9 does not have to be registered.
    */
   @Nullable
@@ -110,6 +113,10 @@ public class VpxComponent implements ComponentFacade {
     File override = resolveOverrideFolder();
     if (override != null) {
       return EmulatorVersion.findVpxExe(override);
+    }
+    File standaloneExe = resolveStandaloneExe();
+    if (standaloneExe != null) {
+      return standaloneExe;
     }
     File exe = systemService.resolveVpx64Exe();
     if (exe != null && exe.exists()) {
@@ -121,6 +128,26 @@ public class VpxComponent implements ComponentFacade {
         .map(EmulatorVersion::findVpxExe)
         .filter(Objects::nonNull)
         .findFirst().orElse(null);
+  }
+
+  /**
+   * Standalone mode: the installation selected in the installer, Windows may have another version registered.
+   */
+  @Nullable
+  private File resolveStandaloneExe() {
+    if (systemService.getFrontendType() != FrontendType.Standalone) {
+      return null;
+    }
+    GameEmulator emulator = emulatorService.getVpxGameEmulators().stream()
+        .filter(e -> e.getId() == GameEmulatorRepresentation.STANDALONE_DEFAULT_ID)
+        .findFirst().orElse(null);
+    File exe = emulator != null ? emulator.getExe() : null;
+    // may be a launcher script
+    if (exe != null && exe.isFile() && exe.getName().toLowerCase(Locale.ROOT).matches("vpinballx.*\\.exe")) {
+      return exe;
+    }
+    File folder = emulator != null ? emulator.getInstallationFolder() : systemService.getStandaloneInstallationFolder();
+    return folder != null ? EmulatorVersion.findVpxExe(folder) : null;
   }
 
   /**

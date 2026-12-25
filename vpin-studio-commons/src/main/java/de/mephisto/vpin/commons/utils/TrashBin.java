@@ -11,9 +11,16 @@ import java.lang.invoke.MethodHandles;
 public class TrashBin {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+  /**
+   * Without a trash bin {@link #moveTo(File)} deletes the file.
+   */
+  public static boolean isSupported() {
+    return Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.MOVE_TO_TRASH);
+  }
+
   public static boolean moveTo(@Nullable File file) {
     if (file != null) {
-      if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.MOVE_TO_TRASH)) {
+      if (isSupported()) {
         if (!Desktop.getDesktop().moveToTrash(file)) {
           LOG.error("Failed moving file to trash: " + file.getAbsolutePath());
           return false;

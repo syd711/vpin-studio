@@ -197,6 +197,22 @@ public class VPinScreenService implements InitializingBean {
     return VPinScreen.PlayField.equals(display.getScreen()) ? display : getScreenResFallback(display.getScreen(), emulator, game);
   }
 
+  /**
+   * The area to show something on the screen while the table is running, e.g. a tutorial of the pause menu. There are no
+   * frontend displays in Standalone mode, so the open windows of VPX 10.9 are used, or their settings if they are not open.
+   *
+   * @return null if the table does not use the screen
+   */
+  @Nullable
+  public FrontendPlayerDisplay getRunningGameDisplay(@NonNull VPinScreen screen, @Nullable Game game) {
+    if (game == null || !FrontendType.Standalone.equals(systemService.getFrontendType())) {
+      return getScreenDisplay(screen);
+    }
+    FrontendPlayerDisplay display = getRecordingScreenDisplay(screen, game);
+    FrontendPlayerDisplay window = display != null ? getCaptureDisplay(game, display) : null;
+    return window != null ? window : display;
+  }
+
   @Nullable
   Rectangle getVpxWindowBounds(@NonNull VPinScreen screen) {
     return switch (screen) {

@@ -124,6 +124,8 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
   private List<String> allData;
   private List<MediaUploadArchiveItem> filteredData;
   private AssetType filterMode;
+  @Nullable
+  private Runnable finalizer;
 
   private List<String> excludedFiles = new ArrayList<>();
   private List<String> excludedFolders = new ArrayList<>();
@@ -177,6 +179,9 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
             result = UniversalUploadUtil.postProcess(progressModel);
 
             EventManager.getInstance().notifyTableChange(game.getId(), game.getRom(), game.getGameName());
+            if (result.isPresent() && finalizer != null) {
+              finalizer.run();
+            }
           }
         });
       }
@@ -287,6 +292,10 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
   @Override
   public void onDialogCancel() {
     result = false;
+  }
+
+  public void setFinalizer(@Nullable Runnable finalizer) {
+    this.finalizer = finalizer;
   }
 
   public boolean uploadFinished() {

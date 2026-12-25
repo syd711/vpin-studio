@@ -62,6 +62,9 @@ public class StandaloneTableMonitor {
   private String currentTable;
   private boolean ignored;
   private int misses;
+  /** the frontend of VPX is only reported on the start of VPX, not when a table returns to it */
+  private boolean started;
+  private volatile Runnable frontendListener;
 
   public StandaloneTableMonitor(@NonNull FrontendStatusService frontendStatusService, @NonNull GameService gameService,
                                 @NonNull EmulatorService emulatorService, @NonNull VpxSettingsService vpxSettingsService,
@@ -71,6 +74,13 @@ public class StandaloneTableMonitor {
     this.emulatorService = emulatorService;
     this.vpxSettingsService = vpxSettingsService;
     this.vpxCommandLineService = vpxCommandLineService;
+  }
+
+  /**
+   * @param listener called when VPX has been started with its own frontend
+   */
+  public void setFrontendListener(@Nullable Runnable listener) {
+    this.frontendListener = listener;
   }
 
   @EventListener(ApplicationReadyEvent.class)
@@ -96,6 +106,7 @@ public class StandaloneTableMonitor {
         misses++;
         if (misses >= REQUIRED_MISSES) {
           ignored = false;
+          started = false;
           exitCurrentTable();
           if (misses % LOG_FILES_INTERVAL == REQUIRED_MISSES) {
             // emulators may have been added
@@ -117,6 +128,15 @@ public class StandaloneTableMonitor {
       }
 
       String table = readTable();
+      if (table != null) {
+        started = true;
+      }
+      else if (!started && logs.values().stream().anyMatch(VpxTableLog::isFrontendShown)) {
+        started = true;
+        if (frontendListener != null) {
+          frontendListener.run();
+        }
+      }
       if (table != null && table.equals(currentTable)) {
         return;
       }

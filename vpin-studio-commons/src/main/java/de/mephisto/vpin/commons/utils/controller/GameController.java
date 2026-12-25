@@ -1,5 +1,6 @@
 package de.mephisto.vpin.commons.utils.controller;
 
+import de.mephisto.vpin.commons.utils.WindowsKeyboard;
 import net.java.games.input.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,6 +59,11 @@ public class GameController {
           while (queue.getNextEvent(event)) {
             Component comp = event.getComponent();
             if (comp.isAnalog()) {
+              continue;
+            }
+
+            //e.g. the pause key: it would hide the overlay it is pressed for
+            if (controller.getType().equals(Controller.Type.KEYBOARD) && WindowsKeyboard.isPressing()) {
               continue;
             }
 
