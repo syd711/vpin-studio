@@ -854,6 +854,7 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
   public boolean clearCache() {
     this.frontendPlayerDisplays = null;
+    systemService.refreshMonitorInfos();
     return true;
   }
 

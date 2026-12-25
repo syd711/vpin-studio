@@ -36,8 +36,12 @@ public class MonitoringManager {
   private final Map<FrontendPlayerDisplay, CachedImage> screenCache = new ConcurrentHashMap<>();
   private final Map<MonitorInfo, CachedImage> monitorCache = new ConcurrentHashMap<>();
   private volatile int cacheTimeSeconds = 2;
-  private int recordingRefresh = 2;
-  private int monitoringRefresh = 2;
+  /**
+   * Integer.MAX_VALUE while the view is not shown, the smaller one is used
+   */
+  private int recordingRefresh = Integer.MAX_VALUE;
+  private int monitoringRefresh = Integer.MAX_VALUE;
+  private String serverUrl;
 
   /**
    * true while the server is recording, previews are not requested then
@@ -105,13 +109,27 @@ public class MonitoringManager {
     });
   }
 
+  /**
+   * The images of another cabinet must not be shown after switching the connection.
+   */
+  private synchronized String getServerUrl() {
+    String url = client.getRestClient().getBaseUrl();
+    if (!url.equals(serverUrl)) {
+      serverUrl = url;
+      screenCache.clear();
+      monitorCache.clear();
+      previewPaused = false;
+    }
+    return url;
+  }
+
   public Image getRecordableScreenImage(FrontendPlayerDisplay recordingScreen) {
-    String url = client.getRestClient().getBaseUrl() + API + "recorder/preview/" + recordingScreen.getScreen().name();
+    String url = getServerUrl() + API + "recorder/preview/" + recordingScreen.getScreen().name();
     return screenCache.computeIfAbsent(recordingScreen, k -> new CachedImage()).getImage(url);
   }
 
   public Image getMonitorImage(MonitorInfo monitorInfo) {
-    String url = client.getRestClient().getBaseUrl() + API + "recorder/previewmonitor/" + monitorInfo.getId();
+    String url = getServerUrl() + API + "recorder/previewmonitor/" + monitorInfo.getId();
     return monitorCache.computeIfAbsent(monitorInfo, k -> new CachedImage()).getImage(url);
   }
 

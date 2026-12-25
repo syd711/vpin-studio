@@ -8,6 +8,8 @@ import de.mephisto.vpin.restclient.monitor.MonitoringSettings;
 import de.mephisto.vpin.restclient.monitor.PlayfieldRotation;
 import de.mephisto.vpin.ui.monitor.panels.ScreenPanelController;
 import javafx.beans.binding.DoubleBinding;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -51,6 +53,8 @@ public class StreamingView implements IMonitoringView {
   private final Stage stage;
   private final ScrollPane scrollPane;
   private final HBox root;
+  /** 0 if the PlayField is hidden, so that the other screens use the whole width. */
+  private final DoubleProperty leftColumnRatio = new SimpleDoubleProperty(LEFT_COLUMN_RATIO);
 
   /** Controller for the PlayField panel (left column) */
   private ScreenPanelController playFieldController;
@@ -108,8 +112,10 @@ public class StreamingView implements IMonitoringView {
     // width so the width StreamingView hands down to each panel (see refresh()) always
     // matches what the columns actually render - avoids drift that causes horizontal scrolling.
     root = new HBox(COLUMN_GAP);
-    leftColumn.prefWidthProperty().bind(availableContentWidth().multiply(LEFT_COLUMN_RATIO));
-    rightColumn.prefWidthProperty().bind(availableContentWidth().multiply(1 - LEFT_COLUMN_RATIO));
+    leftColumn.prefWidthProperty().bind(availableContentWidth().multiply(leftColumnRatio));
+    rightColumn.prefWidthProperty().bind(availableContentWidth().multiply(leftColumnRatio.negate().add(1)));
+    leftColumn.visibleProperty().bind(leftColumnRatio.greaterThan(0));
+    leftColumn.managedProperty().bind(leftColumn.visibleProperty());
     leftColumn.setMaxWidth(Region.USE_PREF_SIZE);
     rightColumn.setMaxWidth(Region.USE_PREF_SIZE);
     root.getChildren().addAll(leftColumn, rightColumn);
@@ -137,6 +143,10 @@ public class StreamingView implements IMonitoringView {
     for (Map.Entry<VPinScreen, ScreenPanelController> entry : otherControllers.entrySet()) {
       entry.getValue().setVisible(!disabledScreens.contains(entry.getKey()));
     }
+    boolean playfieldVisible = playFieldController != null && playFieldController.isCurrentlyVisible();
+    boolean othersVisible = otherControllers.values().stream().anyMatch(ScreenPanelController::isCurrentlyVisible);
+    leftColumnRatio.set(!playfieldVisible ? 0 : othersVisible ? LEFT_COLUMN_RATIO : 1);
+    refresh();
   }
 
   @Override
@@ -170,8 +180,8 @@ public class StreamingView implements IMonitoringView {
     double contentW = Math.max(0, scrollPane.getWidth() - 20 - COLUMN_GAP);
 
     // Left column: portrait playfield; right column: remaining screens, stacked
-    double leftColumnW = contentW * LEFT_COLUMN_RATIO;
-    double rightColumnW = contentW * (1 - LEFT_COLUMN_RATIO);
+    double leftColumnW = contentW * leftColumnRatio.get();
+    double rightColumnW = contentW * (1 - leftColumnRatio.get());
 
     // Width actually available to the panel once the column's own padding is subtracted
     double leftPanelW = Math.max(0, leftColumnW - 2 * COLUMN_PADDING);

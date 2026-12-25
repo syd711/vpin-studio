@@ -5,12 +5,20 @@ import java.util.concurrent.*;
 import javafx.application.Platform;
 
 public class Debouncer {
-  private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+  private final ScheduledExecutorService scheduler = createScheduler();
   private final ConcurrentHashMap<String, Future<?>> delayedMap = new ConcurrentHashMap<>();
 
   /**
-   *
+   * The thread ends if nothing has been debounced for a while: most debouncers belong to dialogs that never shut them down.
    */
+  private static ScheduledExecutorService createScheduler() {
+    ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1);
+    executor.setKeepAliveTime(10, TimeUnit.SECONDS);
+    executor.allowCoreThreadTimeOut(true);
+    executor.setRemoveOnCancelPolicy(true);
+    return executor;
+  }
+
   public void debounce(final String key, final Runnable runnable, int ms) {
     debounce(key, runnable, ms, false);
   }

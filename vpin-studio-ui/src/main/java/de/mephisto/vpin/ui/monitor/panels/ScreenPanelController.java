@@ -5,11 +5,11 @@ import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.monitor.PlayfieldRotation;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
-import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.monitor.CabMonitorController;
 import de.mephisto.vpin.ui.monitor.MonitoringManager;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -50,8 +50,6 @@ public class ScreenPanelController implements Initializable {
   public void setData(Stage stage, CabMonitorController recorderController, FrontendPlayerDisplay recordingScreen) {
     this.stage = stage;
     this.recorderController = recorderController;
-    root.prefWidthProperty().bind(Studio.stage.widthProperty().subtract(960));
-
     this.recordingScreen = recordingScreen;
     screenName.setText(recordingScreen.getScreen().name());
     if (recordingScreen.getScreen().name().equalsIgnoreCase("Menu")) {
@@ -65,7 +63,6 @@ public class ScreenPanelController implements Initializable {
     this.stage = stage;
     this.recorderController = recorderController;
     this.monitorInfo = monitorInfo;
-    root.prefWidthProperty().bind(Studio.stage.widthProperty().subtract(960));
     screenName.setText(Messages.get("monitor.screen_monitor_panel.monitor_dimensions", monitorInfo.getId(), monitorInfo.getWidth(), monitorInfo.getHeight()));
     refresh();
   }
@@ -102,6 +99,12 @@ public class ScreenPanelController implements Initializable {
 
   public void setVisible(boolean b) {
     root.setVisible(b);
+    // the margin of the panel would leave a gap
+    Parent panel = root.getParent();
+    if (panel != null) {
+      panel.setVisible(b);
+      panel.setManaged(b);
+    }
   }
 
   public boolean isCurrentlyVisible() {
@@ -124,53 +127,48 @@ public class ScreenPanelController implements Initializable {
    *                 StreamingView's column actually hands to this panel, after
    *                 the column's own padding)
    * @param rotation rotation applied to the captured (landscape) image; 90°/270°
-   *                 swap the box to a portrait aspect, 0°/180° keep it landscape
+   *                 swap width and height
    */
   public void refreshWithSize(double widthPx, PlayfieldRotation rotation) {
     if (!root.isVisible()) {
       return;
     }
 
-    // The default binding sizes this panel for the single-column ScreensView layout;
-    // unbind it so the BorderPane can stretch the panel to the width StreamingView
-    // actually assigns it instead.
-    if (root.prefWidthProperty().isBound()) {
-      root.prefWidthProperty().unbind();
+    Image image = null;
+    if (recordingScreen != null) {
+      image = MonitoringManager.getInstance().getRecordableScreenImage(recordingScreen);
+    }
+    else if (monitorInfo != null) {
+      image = MonitoringManager.getInstance().getMonitorImage(monitorInfo);
     }
 
-    double availableW = widthPx - PANEL_INTERNAL_OVERHEAD;
+    // the playfield may already be captured in portrait mode, 16:9 is only used until the image is loaded
+    double aspect = image != null && image.getWidth() > 0 && image.getHeight() > 0 ? image.getWidth() / image.getHeight() : 16.0 / 9.0;
+    double availableW = Math.max(1, widthPx - PANEL_INTERNAL_OVERHEAD);
     int degrees = rotation.getDegrees();
     boolean swapped = degrees == 90 || degrees == 270;
 
     // Always use the full available width so the preview is as large as possible;
     // the manual zoom slider is ignored here (it only applies to the other views) and
     // the surrounding scroll pane accommodates whatever height that produces.
-    // Sizes are computed pre-rotation (assuming a 16:9 source), since setRotate()
+    // Sizes are computed pre-rotation, since setRotate()
     // below swaps the rendered width/height for a 90°/270° turn.
     double fitW;
     double fitH;
     if (swapped) {
       fitH = availableW;
-      fitW = fitH * 16.0 / 9.0;
+      fitW = fitH * aspect;
     }
     else {
       fitW = availableW;
-      fitH = fitW * 9.0 / 16.0;
+      fitH = fitW / aspect;
     }
 
     imageView.setPreserveRatio(true);
     imageView.setFitWidth(fitW);
     imageView.setFitHeight(fitH);
     imageView.setRotate(degrees);
-
-    if (recordingScreen != null) {
-      Image image = MonitoringManager.getInstance().getRecordableScreenImage(recordingScreen);
-      imageView.setImage(image);
-    }
-    else if (monitorInfo != null) {
-      Image image = MonitoringManager.getInstance().getMonitorImage(monitorInfo);
-      imageView.setImage(image);
-    }
+    imageView.setImage(image);
     pausedLabel.setVisible(MonitoringManager.getInstance().isPreviewPaused());
   }
 

@@ -276,6 +276,16 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Custom Server Port**: The calls in the scripts of the frontends ignored the port set with `-Dserver.port`. They are
   updated on the start of the server now, old calls are removed from the PinUP Popper scripts.
 - **Screenshot Key**: The screenshots included the screens that are disabled in the cabinet monitor.
+- **Cabinet Monitor**: The previews and screenshots showed the wrong area of monitors with a Windows scaling above 100%,
+  also the screenshots of the pause menu and WOVP.
+- **Cabinet Monitor**: Changing the mode or the refresh interval reset the zoom, the rotation and the disabled screens.
+- **Cabinet Monitor**: A refresh interval above 2 seconds was ignored.
+- **Cabinet Monitor**: The previews were always shown in one column, "All Monitors" did not follow the size of the window.
+- **Cabinet Monitor**: "Reload screen positioning" did not show new screens and monitors, or changed sizes.
+- **Cabinet Monitor**: In the streaming view, playfields in portrait mode were tiny, and a hidden playfield left a gap.
+- **Cabinet Monitor**: It was also opened on other clients, e.g. on the cabinet, if it was open when the Studio was closed.
+- **Screenshots**: The playfield was turned sideways if Windows uses the portrait mode, and a single failed screen removed the
+  summary image. Failed downloads show an error now, and "All Monitors" takes screenshots of the monitors.
 - **Pause Menu**: Tutorials were not shown on the selected screen in Standalone mode. If the table does not use the screen,
   they are menu items now.
 - **Pause Menu**: With "Show pause menu instead of overlay", the overlay did not open while VPX showed its own frontend in

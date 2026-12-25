@@ -9,7 +9,6 @@ import de.mephisto.vpin.restclient.client.VPinStudioClient;
 import de.mephisto.vpin.restclient.dof.DOFSettings;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.hooks.HookCommand;
-import de.mephisto.vpin.restclient.monitor.MonitoringSettings;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
@@ -276,8 +275,6 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
   private void toggleMonitor() {
     if (!monitorOpen) {
       LocalUISettings.setModal(CabMonitorController.MODAL_STATE_ID, false);
-      monitorOpen = true;
-      monitorBtn.getStyleClass().add("toggle-button-selected");
       monitorStage = Dialogs.createStudioDialogStage(CabMonitorController.class, "dialog-cab-monitor.fxml", Messages.get("dialog.cabinet_monitor"), CabMonitorController.MODAL_STATE_ID);
       CabMonitorController controller = (CabMonitorController) monitorStage.getUserData();
       controller.setData(monitorStage);
@@ -285,6 +282,8 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
       monitorStage.setMinWidth(600);
       monitorStage.setMinHeight(500);
 
+      monitorOpen = true;
+      monitorBtn.getStyleClass().add("toggle-button-selected");
       monitorStage.show();
     }
     else {
@@ -422,8 +421,7 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
 
     Platform.runLater(() -> {
       DropInManager.getInstance().init(dropInsBtn);
-      MonitoringSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.MONITORING_SETTINGS, MonitoringSettings.class);
-      if (settings != null && settings.isOpen()) {
+      if (monitorBtn.isVisible() && LocalUISettings.getBoolean(CabMonitorController.OPEN_STATE)) {
         toggleMonitor();
       }
     });

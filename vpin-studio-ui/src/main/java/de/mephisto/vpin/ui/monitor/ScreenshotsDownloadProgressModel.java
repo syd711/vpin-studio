@@ -16,13 +16,15 @@ import static de.mephisto.vpin.ui.Studio.client;
 public class ScreenshotsDownloadProgressModel extends ProgressModel<File> {
   private final static Logger LOG = LoggerFactory.getLogger(ScreenshotsDownloadProgressModel.class);
   private final File targetFolder;
+  private final boolean monitors;
   private Iterator<File> fileIterator;
   private List<File> files;
   private boolean hasNext = true;
 
-  public ScreenshotsDownloadProgressModel(String title, File targetFolder) {
+  public ScreenshotsDownloadProgressModel(String title, File targetFolder, boolean monitors) {
     super(title);
     this.targetFolder = targetFolder;
+    this.monitors = monitors;
     this.files = Arrays.asList(targetFolder);
     this.fileIterator = files.iterator();
   }
@@ -61,10 +63,10 @@ public class ScreenshotsDownloadProgressModel extends ProgressModel<File> {
     try {
       File f = new File(targetFolder, "vpin-studio-screenshots.zip");
       File file = FileUtils.uniqueFile(f);
-      client.download("recorder/screenshots", file);
+      client.download("recorder/screenshots?monitors=" + monitors, file);
       progressResultModel.getResults().add(file);
     } catch (Exception e) {
-      LOG.error("Logs download error: " + e.getMessage(), e);
+      LOG.error("Screenshots download error: " + e.getMessage(), e);
     }
   }
 }

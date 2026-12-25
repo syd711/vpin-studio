@@ -27,12 +27,12 @@
             <ToolBar styleClass="floating-toolbar" prefHeight="40.0" prefWidth="200.0" BorderPane.alignment="CENTER">
               <items>
                   <ComboBox fx:id="monitoringModeCombo" prefWidth="200.0" />
-                <Button mnemonicParsing="false" onAction="#zoomIn" styleClass="sm-button, sm-button-icon, c-text-white">
+                <Button fx:id="zoomInBtn" mnemonicParsing="false" onAction="#zoomIn" styleClass="sm-button, sm-button-icon, c-text-white">
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-magnify-plus" iconSize="18" />
                      </graphic>
                   </Button>
-                  <Button layoutX="10.0" layoutY="11.0" mnemonicParsing="false" onAction="#zoomOut" styleClass="sm-button, sm-button-icon, c-text-white">
+                  <Button fx:id="zoomOutBtn" layoutX="10.0" layoutY="11.0" mnemonicParsing="false" onAction="#zoomOut" styleClass="sm-button, sm-button-icon, c-text-white">
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2m-magnify-minus" iconSize="18" />
                      </graphic>
@@ -63,7 +63,7 @@
                         </ComboBox>
                      </children>
                   </HBox>
-                  <Button layoutX="256.0" layoutY="11.0" mnemonicParsing="false" onAction="#onClearCache" styleClass="sm-button, sm-button-icon, c-text-white">
+                  <Button fx:id="reloadBtn" layoutX="256.0" layoutY="11.0" mnemonicParsing="false" onAction="#onClearCache" styleClass="sm-button, sm-button-icon, c-text-white">
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
                      </graphic>

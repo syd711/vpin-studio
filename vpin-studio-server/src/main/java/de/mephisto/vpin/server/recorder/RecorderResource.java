@@ -94,17 +94,18 @@ public class RecorderResource {
   }
 
   @GetMapping("/screenshots")
-  public void takeScreenshots(HttpServletResponse response) {
+  public void takeScreenshots(@RequestParam(value = "monitors", defaultValue = "false") boolean monitors, HttpServletResponse response) {
+    if (recorderService.isCapturing()) {
+      // see preview
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "No screenshots are taken while the screens are recorded.");
+    }
     InputStream in = null;
     OutputStream out = null;
+    File target = null;
     try {
-      File target = File.createTempFile("vpin-studio-screenshots", ".zip");
-      target.deleteOnExit();
-      if (target.exists() && !target.delete()) {
-        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to delete existing screenshots archive.");
-      }
+      target = File.createTempFile("vpin-studio-screenshots", ".zip");
       LOG.info("Created temporary screenshot archive {}", target.getAbsolutePath());
-      screenshotService.takeScreenshots(target);
+      screenshotService.takeScreenshots(target, monitors);
 
       in = new FileInputStream(target);
       out = response.getOutputStream();
@@ -128,6 +129,9 @@ public class RecorderResource {
       }
       catch (IOException e) {
         LOG.error("Error closing streams: {}", e.getMessage(), e);
+      }
+      if (target != null && target.exists() && !target.delete()) {
+        LOG.warn("Failed to delete temporary screenshot archive {}", target.getAbsolutePath());
       }
     }
   }

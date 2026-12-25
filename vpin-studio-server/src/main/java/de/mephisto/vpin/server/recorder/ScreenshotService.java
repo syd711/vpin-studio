@@ -10,7 +10,6 @@ import de.mephisto.vpin.restclient.preferences.PauseMenuSettings;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.util.DateUtil;
 import de.mephisto.vpin.restclient.util.FileUtils;
-import de.mephisto.vpin.restclient.util.ZipUtil;
 import de.mephisto.vpin.server.competitions.ScoreSummary;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
@@ -36,6 +35,7 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.*;
 import java.util.List;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static de.mephisto.vpin.commons.SystemInfo.RESOURCES;
@@ -167,17 +167,19 @@ public class ScreenshotService {
       String dateSuffix = DateUtil.formatTimeString(new Date()) + ".zip";
       String name = game != null ? FileUtils.replaceWindowsChars(game.getGameDisplayName()) + dateSuffix : "menu-" + dateSuffix;
       File target = new File(targetFolder, name);
-      List<File> files = takeVPinScreenScreenshots(getDisabledScreens());
-      zipScreenshots(target, files);
+      writeScreenshots(target, takeVPinScreenScreenshots(getDisabledScreens()));
     }
     catch (IOException e) {
       LOG.error("Failed to write internal screenshots: {}", e.getMessage(), e);
     }
   }
 
-  public void takeScreenshots(@NonNull File targetArchive) throws IOException {
-    List<File> files = takeVPinScreenScreenshots(getDisabledScreens());
-    zipScreenshots(targetArchive, files);
+  /**
+   * @param monitors true for the monitors, false for the screens that are enabled in the cabinet monitor
+   * @throws IOException if there is no screenshot
+   */
+  public void takeScreenshots(@NonNull File targetArchive, boolean monitors) throws IOException {
+    writeScreenshots(targetArchive, monitors ? takeMonitorScreenshots() : takeVPinScreenScreenshots(getDisabledScreens()));
   }
 
   /**
@@ -188,71 +190,68 @@ public class ScreenshotService {
     return monitoringSettings.getDisabledScreens();
   }
 
-  public void zipScreenshots(@NonNull File targetArchive, @NonNull List<File> screenshotFiles) throws IOException {
-    FileOutputStream fos = new FileOutputStream(targetArchive);
-    ZipOutputStream zipOut = new ZipOutputStream(fos);
+  /**
+   * @param images the images by the names of their files in the archive
+   */
+  private void writeScreenshots(@NonNull File targetArchive, @NonNull Map<String, BufferedImage> images) throws IOException {
+    if (images.isEmpty()) {
+      throw new IOException("No screen could be captured.");
+    }
+    for (BufferedImage image : images.values()) {
+      drawTimestamp(image);
+    }
+    Map<String, BufferedImage> entries = new LinkedHashMap<>(images);
+    BufferedImage summaryImage = generateSummaryImage(new ArrayList<>(images.values()));
+    if (summaryImage != null) {
+      entries.put("screenshot-summary.jpg", summaryImage);
+    }
 
-    for (File screenshotFile : screenshotFiles) {
-      if (screenshotFile.exists()) {
-        ZipUtil.zipFile(screenshotFile, screenshotFile.getName(), zipOut);
+    try (ZipOutputStream zipOut = new ZipOutputStream(new FileOutputStream(targetArchive))) {
+      for (Map.Entry<String, BufferedImage> entry : entries.entrySet()) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        writeJPG(entry.getValue(), out);
+        zipOut.putNextEntry(new ZipEntry(entry.getKey()));
+        zipOut.write(out.toByteArray());
+        zipOut.closeEntry();
       }
     }
-    zipOut.close();
-    fos.close();
-
-    for (File screenshotFile : screenshotFiles) {
-      if (!screenshotFile.delete()) {
-        LOG.warn("Failed to delete temporary screenshot file {}", screenshotFile.getAbsolutePath());
-      }
-      else {
-        LOG.info("Delete temporary screenshot {}", screenshotFile.getAbsolutePath());
-      }
-    }
+    LOG.info("Written {} screenshots to {}", entries.size(), targetArchive.getAbsolutePath());
   }
 
-  private List<File> takeVPinScreenScreenshots(List<VPinScreen> disabledScreens) {
-    List<File> screenshotFiles = new ArrayList<>();
-    List<FrontendPlayerDisplay> recordingScreens = recorderService.getRecordingScreens();
-    List<BufferedImage> images = new ArrayList<>();
-    for (FrontendPlayerDisplay recordingScreen : recordingScreens) {
-      try {
-        VPinScreen screen = recordingScreen.getScreen();
-        if (!disabledScreens.contains(screen)) {
-          File file = File.createTempFile("screenshot", ".jpg");
-          ByteArrayOutputStream out = new ByteArrayOutputStream();
-          recorderService.refreshPreview(out, screen);
-          out.close();
-
-          FileOutputStream fileOutputStream = new FileOutputStream(file);
-          fileOutputStream.write(out.toByteArray());
-          fileOutputStream.close();
-
-          String name = "screenshot-" + screen.name() + ".jpg";
-          File target = new File(file.getParentFile(), name);
-          if (target.exists() && !target.delete()) {
-            throw new Exception("Failed to delete temporary screenshot file " + target.getAbsolutePath());
-          }
-
-          BufferedImage bufferedImage = loadImage(file);
-          if (screen == VPinScreen.PlayField) {
-            bufferedImage = rotateRight(bufferedImage);
-            write(bufferedImage, file);
-          }
-          images.add(bufferedImage);
-          drawTimestamp(bufferedImage);
-          file.renameTo(target);
-
-          screenshotFiles.add(target);
-          LOG.info("Written screenshot {}", target.getAbsolutePath());
-        }
+  @NonNull
+  private Map<String, BufferedImage> takeVPinScreenScreenshots(@NonNull List<VPinScreen> disabledScreens) {
+    Map<String, BufferedImage> images = new LinkedHashMap<>();
+    for (FrontendPlayerDisplay recordingScreen : recorderService.getRecordingScreens()) {
+      VPinScreen screen = recordingScreen.getScreen();
+      if (disabledScreens.contains(screen)) {
+        continue;
       }
-      catch (Exception e) {
-        LOG.error("Error writing screenshot: {}", e.getMessage(), e);
+      BufferedImage image = recorderService.captureScreen(recordingScreen);
+      if (image == null) {
+        LOG.warn("Skipped screenshot of {}, it could not be captured.", recordingScreen);
+        continue;
       }
+      // the playfield is upright already if Windows uses the portrait mode
+      if (screen == VPinScreen.PlayField && image.getWidth() > image.getHeight()) {
+        image = rotateRight(image);
+      }
+      images.put("screenshot-" + screen.name() + ".jpg", image);
     }
+    return images;
+  }
 
-    writeSummaryScreenshot(images, screenshotFiles);
-    return screenshotFiles;
+  @NonNull
+  private Map<String, BufferedImage> takeMonitorScreenshots() {
+    Map<String, BufferedImage> images = new LinkedHashMap<>();
+    for (MonitorInfo monitorInfo : systemService.getMonitorInfos()) {
+      BufferedImage image = screenPreviewService.capture(monitorInfo);
+      if (image == null) {
+        LOG.warn("Skipped screenshot of {}, it could not be captured.", monitorInfo);
+        continue;
+      }
+      images.put("screenshot-monitor-" + monitorInfo.getId() + ".jpg", image);
+    }
+    return images;
   }
 
   private BufferedImage takeMonitorsScreenshots(boolean rotateMain) {
@@ -291,6 +290,9 @@ public class ScreenshotService {
     for (MonitorInfo monitorInfo : screenshotMonitors) {
       try {
         BufferedImage bufferedImage = screenPreviewService.capture(monitorInfo);
+        if (bufferedImage == null) {
+          continue;
+        }
         if (rotateMain && monitorInfo.isPrimary()) {
           bufferedImage = ImageUtil.rotateRight(bufferedImage);
         }
@@ -363,29 +365,5 @@ public class ScreenshotService {
       LOG.error("Failed generating summary image: {}", e.getMessage(), e);
     }
     return null;
-  }
-
-  private void writeSummaryScreenshot(List<BufferedImage> images, List<File> screenshotFiles) {
-    try {
-      if (!images.isEmpty()) {
-        BufferedImage summaryImage = generateSummaryImage(images);
-        File file = File.createTempFile("screenshot", ".jpg");
-        write(summaryImage, file);
-
-        String name = "screenshot-summary.jpg";
-        File target = new File(file.getParentFile(), name);
-        if (target.exists() && !target.delete()) {
-          throw new Exception("Failed to delete temporary screenshot file " + target.getAbsolutePath());
-        }
-
-        file.renameTo(target);
-        LOG.info("Written screenshot summary {} ({})", target.getAbsolutePath(), FileUtils.readableFileSize(target.length()));
-        target.deleteOnExit();
-        screenshotFiles.add(target);
-      }
-    }
-    catch (Exception e) {
-      LOG.error("Failed writing summary timestamp: {}", e.getMessage(), e);
-    }
   }
 }

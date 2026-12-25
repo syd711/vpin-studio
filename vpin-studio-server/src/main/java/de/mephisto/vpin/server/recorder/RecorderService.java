@@ -46,6 +46,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -266,6 +267,14 @@ public class RecorderService {
     if (monitor.isPresent()) {
       screenPreviewService.capture(out, monitor.get());
     }
+  }
+
+  /**
+   * @return null if the screen could not be captured
+   */
+  @Nullable
+  public BufferedImage captureScreen(@NonNull FrontendPlayerDisplay display) {
+    return screenPreviewService.capture(display);
   }
 
   public JobDescriptor isRecording() {

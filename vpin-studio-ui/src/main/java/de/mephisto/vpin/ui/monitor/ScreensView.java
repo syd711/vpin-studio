@@ -47,6 +47,8 @@ public class ScreensView implements IMonitoringView {
       }
     }
 
+    // otherwise the panels are wrapped at the default width of the pane instead of the one of the window
+    scrollPane.setFitToWidth(true);
     scrollPane.setContent(flowPane);
   }
 
