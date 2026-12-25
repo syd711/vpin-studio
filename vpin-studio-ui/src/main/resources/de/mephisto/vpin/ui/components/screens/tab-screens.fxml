@@ -17,30 +17,6 @@
    <padding>
       <Insets bottom="12.0" right="12.0" />
    </padding>
-   <top>
-      <!-- validation errors -->
-      <HBox fx:id="errorBox" alignment="CENTER_LEFT" spacing="12.0" styleClass="sm-alert" BorderPane.alignment="CENTER">
-         <padding>
-            <Insets bottom="10.0" left="14.0" right="14.0" top="10.0" />
-         </padding>
-         <BorderPane.margin>
-            <Insets bottom="14.0" />
-         </BorderPane.margin>
-         <children>
-            <StackPane maxHeight="26.0" maxWidth="26.0" minHeight="26.0" minWidth="26.0" styleClass="sm-alert-icon">
-               <children>
-                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-exclamation-thick" iconSize="16" />
-               </children>
-            </StackPane>
-            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
-               <children>
-                  <Label styleClass="sm-alert-title" text="%components.screens.errors_title" />
-                  <VBox fx:id="errorList" spacing="2.0" />
-               </children>
-            </VBox>
-         </children>
-      </HBox>
-   </top>
    <center>
       <HBox spacing="14.0" BorderPane.alignment="CENTER">
          <children>
@@ -123,4 +99,28 @@
          </children>
       </HBox>
    </center>
+   <bottom>
+      <!-- validation errors -->
+      <HBox fx:id="errorBox" alignment="CENTER_LEFT" spacing="12.0" styleClass="sm-alert" BorderPane.alignment="CENTER">
+         <padding>
+            <Insets bottom="10.0" left="14.0" right="14.0" top="10.0" />
+         </padding>
+         <BorderPane.margin>
+            <Insets top="14.0" />
+         </BorderPane.margin>
+         <children>
+            <StackPane maxHeight="26.0" maxWidth="26.0" minHeight="26.0" minWidth="26.0" styleClass="sm-alert-icon">
+               <children>
+                  <FontIcon styleClass="c-icon-white" iconLiteral="mdi2e-exclamation-thick" iconSize="16" />
+               </children>
+            </StackPane>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="sm-alert-title" text="%components.screens.errors_title" />
+                  <VBox fx:id="errorList" spacing="2.0" />
+               </children>
+            </VBox>
+         </children>
+      </HBox>
+   </bottom>
 </BorderPane>
