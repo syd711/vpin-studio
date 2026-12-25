@@ -307,6 +307,19 @@ public class WovpService implements InitializingBean, PreferenceChangedListener,
     return account != null ? account.getApiKey() : null;
   }
 
+  /**
+   * The challenge of the game. The matched table wins, but the same table version may be installed for other emulators too.
+   */
+  static Optional<Competition> findCompetition(@NonNull List<Competition> weeklyCompetitions, @NonNull Game game) {
+    Optional<Competition> competition = weeklyCompetitions.stream().filter(c -> c.getGameId() == game.getId()).findFirst();
+    if (competition.isPresent() || StringUtils.isEmpty(game.getExtTableId()) || StringUtils.isEmpty(game.getExtTableVersionId())) {
+      return competition;
+    }
+    return weeklyCompetitions.stream()
+        .filter(c -> c.getGameId() > 0 && game.getExtTableId().equals(c.getVpsTableId()) && game.getExtTableVersionId().equals(c.getVpsTableVersionId()))
+        .findFirst();
+  }
+
   public ScoreSubmit submitScore(@NonNull WovpPlayer wovpPlayer, @Nullable String message, boolean simulate) {
     return submitScore(wovpPlayer, message, simulate, -1);
   }
@@ -356,7 +369,7 @@ public class WovpService implements InitializingBean, PreferenceChangedListener,
     }
 
     List<Competition> weeklyCompetitions = competitionService.getWeeklyCompetitions();
-    Optional<Competition> competition = weeklyCompetitions.stream().filter(c -> c.getGameId() == game.getId()).findFirst();
+    Optional<Competition> competition = findCompetition(weeklyCompetitions, game);
     if (competition.isEmpty()) {
       SLOG.info("[WOVP simulate=" + simulate + "] " + "No matching challenge found for this game.");
       result.setErrorMessage(ServerMessages.msg("wovp.error.no_challenge"));

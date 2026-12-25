@@ -28,6 +28,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
@@ -82,6 +83,11 @@ public class FrontendStatusService implements InitializingBean {
   private GameLifecycleService gameLifecycleService;
 
   private boolean eventsEnabled = true;
+
+  private final AtomicInteger tableExitsInProgress = new AtomicInteger();
+
+  /** the table that has been started outside of the Studio, see {@link #notifyExternalLaunch(Game)} */
+  private volatile Game externalGame;
 
   public FrontendControl getPinUPControlFor(VPinScreen screen) {
     return frontendService.getPinUPControlFor(screen);
@@ -312,12 +318,53 @@ public class FrontendStatusService implements InitializingBean {
     }
 
     LOG.info("Received Studio launch event for \"{}\"", game.getGameDisplayName());
+    externalGame = null;
     startStudioLaunchMonitor(game);
 
     new Thread(() -> {
       Thread.currentThread().setName("Studio Game Launch Thread");
       notifyTableStatusChange(game, true, TableStatusChangedOrigin.ORIGIN_STUDIO);
     }).start();
+  }
+
+  /**
+   * Fires the launch event of a table that has been started outside of the Studio, see StandaloneTableMonitor. The
+   * listeners can't prepare the launch, VPX is running already.
+   */
+  public void notifyExternalLaunch(@NonNull Game game) {
+    if (!eventsEnabled) {
+      LOG.info("Skipping external launch event, because the event handling is disabled");
+      return;
+    }
+    LOG.info("Detected the launch of \"{}\" outside of the Studio.", game.getGameDisplayName());
+    externalGame = game;
+    notifyTableStatusChange(game, true, TableStatusChangedOrigin.ORIGIN_EXTERNAL);
+  }
+
+  /**
+   * Fires the exit event for the table of the last {@link #notifyExternalLaunch(Game)} and waits until it has been processed.
+   */
+  public void notifyExternalExit() {
+    Game game = externalGame;
+    if (game == null) {
+      return;
+    }
+    LOG.info("Detected the exit of \"{}\", which has been launched outside of the Studio.", game.getGameDisplayName());
+    tableExitsInProgress.incrementAndGet();
+    try {
+      externalGame = null;
+      processGameExit(game, TableStatusChangedOrigin.ORIGIN_EXTERNAL, true);
+    }
+    finally {
+      tableExitsInProgress.decrementAndGet();
+    }
+  }
+
+  /**
+   * @return true if a table has been launched from the Studio and is not exited yet
+   */
+  public synchronized boolean isStudioLaunchActive() {
+    return activeStudioLaunchMonitor != null;
   }
 
   private synchronized void startStudioLaunchMonitor(@NonNull Game game) {
@@ -408,23 +455,41 @@ public class FrontendStatusService implements InitializingBean {
     }
   }
 
+  /**
+   * @return true while the exit of a table is processed, which includes the scan of its highscores, or if the exit of a
+   * table launched outside of the Studio has not been detected yet
+   */
+  public boolean isTableExitInProgress() {
+    return tableExitsInProgress.get() > 0 || externalGame != null;
+  }
+
   private boolean onGameExit(@NonNull Game game, @NonNull TableStatusChangedOrigin origin, boolean emulatorStarted) {
+    tableExitsInProgress.incrementAndGet();
     new Thread(() -> {
       Thread.currentThread().setName("Game Exit Thread [" + game.getGameDisplayName() + "]");
-      SLOG.initLog(game.getId());
-      if (!gameStatusService.getStatus().isActive()) {
-        LOG.info("Skipped exit event, since no game is currently running.");
-        SLOG.info("Skipped event processing, since the no game is currently running.");
-        return;
+      try {
+        processGameExit(game, origin, emulatorStarted);
       }
-
-      notifyTableStatusChange(game, false, origin, emulatorStarted);
-      HighscoreEventLog highscoreEventLog = SLOG.finalizeEventLog();
-      if (highscoreEventLog != null) {
-        gameService.saveEventLog(highscoreEventLog);
+      finally {
+        tableExitsInProgress.decrementAndGet();
       }
     }).start();
     return true;
+  }
+
+  private void processGameExit(@NonNull Game game, @NonNull TableStatusChangedOrigin origin, boolean emulatorStarted) {
+    SLOG.initLog(game.getId());
+    if (!gameStatusService.getStatus().isActive()) {
+      LOG.info("Skipped exit event, since no game is currently running.");
+      SLOG.info("Skipped event processing, since the no game is currently running.");
+      return;
+    }
+
+    notifyTableStatusChange(game, false, origin, emulatorStarted);
+    HighscoreEventLog highscoreEventLog = SLOG.finalizeEventLog();
+    if (highscoreEventLog != null) {
+      gameService.saveEventLog(highscoreEventLog);
+    }
   }
 
   public void augmentWheel(Game game, String badge) {

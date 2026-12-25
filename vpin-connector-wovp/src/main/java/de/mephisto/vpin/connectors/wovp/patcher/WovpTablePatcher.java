@@ -164,6 +164,46 @@ public class WovpTablePatcher {
   }
 
   /**
+   * Adds the telemetry script to a script file next to the table (or updates an outdated one), which VPX loads instead of
+   * the script of the table. The timers can only be added to the table itself.
+   */
+  @NonNull
+  public static WovpPatchStatus patchScriptFile(@NonNull File scriptFile) throws IOException {
+    byte[] script = Files.readAllBytes(scriptFile.toPath());
+    String text = new String(script, StandardCharsets.ISO_8859_1);
+    if (isCurrentPatch(text)) {
+      return WovpPatchStatus.ALREADY_PATCHED;
+    }
+    if (!isPatched(text)) {
+      Files.write(scriptFile.toPath(), injectScript(script, loadScriptTemplate()));
+      LOG.info("Injected WoVP script into {}", scriptFile.getAbsolutePath());
+      return WovpPatchStatus.PATCHED;
+    }
+    byte[] updated = replaceScript(script, loadScriptTemplate());
+    if (updated == null) {
+      LOG.info("The WoVP script in {} has not been recognized, nothing changed.", scriptFile.getAbsolutePath());
+      return WovpPatchStatus.ALREADY_PATCHED;
+    }
+    Files.write(scriptFile.toPath(), updated);
+    LOG.info("Updated WoVP script of {} to {}", scriptFile.getAbsolutePath(), getScriptVersionMarker());
+    return WovpPatchStatus.UPDATED;
+  }
+
+  /**
+   * Removes the telemetry script from a script file next to the table.
+   */
+  @NonNull
+  public static WovpPatchStatus unpatchScriptFile(@NonNull File scriptFile) throws IOException {
+    byte[] cleaned = removeScript(Files.readAllBytes(scriptFile.toPath()));
+    if (cleaned == null) {
+      return WovpPatchStatus.NOT_PATCHED;
+    }
+    Files.write(scriptFile.toPath(), cleaned);
+    LOG.info("Removed WoVP script from {}", scriptFile.getAbsolutePath());
+    return WovpPatchStatus.UNPATCHED;
+  }
+
+  /**
    * The timers of a patched table are kept, only an outdated telemetry block is replaced by the current one,
    * same as wovp.ps1 does.
    */

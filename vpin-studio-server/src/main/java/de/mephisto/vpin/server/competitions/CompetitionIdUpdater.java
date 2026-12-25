@@ -95,7 +95,7 @@ public class CompetitionIdUpdater implements CompetitionChangeListener, Initiali
   private void setGamesTournamentId(@NonNull Competition competition) {
     CompetitionType competitionType = CompetitionType.valueOf(competition.getType().toUpperCase());
     if (competitionType.equals(CompetitionType.ISCORED)) {
-      for (Game game : gameService.getGamesByVpsTableId(competition.getVpsTableId(), competition.getVpsTableVersionId())) {
+      for (Game game : gameService.getVpxAndFpGamesByVpsTableId(competition.getVpsTableId(), competition.getVpsTableVersionId())) {
         TableDetails tableDetails = gameMediaService.getTableDetails(game.getId());
         setTourneyId(competition, tableDetails, game.getId());
       }
@@ -109,7 +109,7 @@ public class CompetitionIdUpdater implements CompetitionChangeListener, Initiali
   private void unsetGamesTournamentId(@NonNull Competition competition) {
     CompetitionType competitionType = CompetitionType.valueOf(competition.getType().toUpperCase());
     if (competitionType.equals(CompetitionType.ISCORED)) {
-      List<Game> matches = gameService.getGamesByVpsTableId(competition.getVpsTableId(), competition.getVpsTableVersionId());
+      List<Game> matches = gameService.getVpxAndFpGamesByVpsTableId(competition.getVpsTableId(), competition.getVpsTableVersionId());
       for (Game game : matches) {
         TableDetails tableDetails = gameMediaService.getTableDetails(game.getId());
         unsetTourneyId(competition, tableDetails, game.getId());

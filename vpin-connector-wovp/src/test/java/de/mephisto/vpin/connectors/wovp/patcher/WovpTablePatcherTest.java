@@ -197,4 +197,17 @@ public class WovpTablePatcherTest {
     assertTrue(template.contains("Sub WoVP_BIH_Check()"));
     assertEquals("PATCH|script=2.0", WovpTablePatcher.getScriptVersionMarker());
   }
+
+  @org.junit.jupiter.api.Test
+  void patchScriptFile_addsAndRemovesTheTelemetry(@org.junit.jupiter.api.io.TempDir java.io.File folder) throws Exception {
+    java.nio.file.Path script = folder.toPath().resolve("table.vbs");
+    java.nio.file.Files.writeString(script, "Option Explicit\r\n");
+
+    org.junit.jupiter.api.Assertions.assertEquals(WovpPatchStatus.PATCHED, WovpTablePatcher.patchScriptFile(script.toFile()));
+    org.junit.jupiter.api.Assertions.assertTrue(WovpTablePatcher.isCurrentPatch(java.nio.file.Files.readString(script, java.nio.charset.StandardCharsets.ISO_8859_1)));
+    org.junit.jupiter.api.Assertions.assertEquals(WovpPatchStatus.ALREADY_PATCHED, WovpTablePatcher.patchScriptFile(script.toFile()));
+    org.junit.jupiter.api.Assertions.assertEquals(WovpPatchStatus.UNPATCHED, WovpTablePatcher.unpatchScriptFile(script.toFile()));
+    org.junit.jupiter.api.Assertions.assertEquals("Option Explicit\r\n", java.nio.file.Files.readString(script));
+    org.junit.jupiter.api.Assertions.assertEquals(WovpPatchStatus.NOT_PATCHED, WovpTablePatcher.unpatchScriptFile(script.toFile()));
+  }
 }

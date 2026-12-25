@@ -12,6 +12,7 @@ import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
 import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.highscores.cards.CardService;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
@@ -56,6 +57,13 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
    * Several events are fired per change, and the media monitors need a moment to notice it.
    */
   private static final int UPDATE_DELAY_SECONDS = 3;
+
+  /**
+   * The first file of a screen gets the name without a number, which VPX prefers: a generated highscore card or wheel,
+   * otherwise "Table.mp4" and not "Table01.mp4".
+   */
+  static final Comparator<File> COPY_ORDER = Comparator.comparing((File file) -> !CardService.isGeneratedCard(file))
+      .thenComparing(File::getName, String.CASE_INSENSITIVE_ORDER);
 
   @Autowired
   private FrontendService frontendService;
@@ -163,11 +171,10 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
     int count = 0;
     Set<String> used = new HashSet<>();
     for (Map.Entry<VPinScreen, String> type : GameMoveCopyService.getMediaTypes(media).entrySet()) {
-      //sorted, so that "Table.mp4" gets the name without a number and not "Table01.mp4"
       List<File> files = media.getMediaItems(type.getKey()).stream()
           .map(FrontendMediaItem::getFile)
           .filter(file -> file != null && file.isFile())
-          .sorted(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER))
+          .sorted(COPY_ORDER)
           .toList();
       int index = 0;
       for (File file : files) {

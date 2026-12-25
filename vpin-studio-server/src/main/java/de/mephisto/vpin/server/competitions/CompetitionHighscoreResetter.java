@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.competitions;
 
+import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.highscores.HighscoreBackupService;
 import de.mephisto.vpin.server.highscores.HighscoreService;
@@ -9,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 /**
  * Applies the highscore reset of synchronized competitions (WOVP, VPin Mania) once per competition.
@@ -23,6 +26,19 @@ public class CompetitionHighscoreResetter {
   @Autowired
   private HighscoreService highscoreService;
 
+  @Autowired
+  private FrontendStatusService frontendStatusService;
+
+  /**
+   * An emulator that is running would write its highscores again when it is closed. The scores of a table that has just
+   * been closed must be scanned first.
+   */
+  public boolean isResetBlocked() {
+    return SystemService.isPinballEmulatorRunning()
+        || frontendStatusService.isStudioLaunchDetected()
+        || frontendStatusService.isTableExitInProgress();
+  }
+
   /**
    * Resets the highscore of the given game if the competition requires it and it has not been done yet.
    * The reset is only applied when a table is matched for the first time, so a table that drops out of the matching
@@ -36,14 +52,24 @@ public class CompetitionHighscoreResetter {
    * @return false if the reset is due, but has been postponed because an emulator is running
    */
   public boolean applyResetOnce(@NonNull Competition competition, @NonNull Game game, int previousGameId) {
+    return applyResetOnce(competition, game, List.of(game), previousGameId);
+  }
+
+  /**
+   * Same as {@link #applyResetOnce(Competition, Game, int)}, but resets all given copies of the table, e.g. the same table
+   * installed for two emulators. The scores of all of them count for VPin Mania.
+   */
+  public boolean applyResetOnce(@NonNull Competition competition, @NonNull Game game, @NonNull List<Game> copies, int previousGameId) {
     if (competition.isHighscoreReset() && !competition.isHighscoreResetDone() && previousGameId != game.getId()) {
-      if (SystemService.isPinballEmulatorRunning()) {
-        LOG.info("Postponed highscore reset of \"{}\" for {}, an emulator is running.", game.getGameDisplayName(), competition);
+      if (isResetBlocked()) {
+        LOG.info("Postponed highscore reset of \"{}\" for {}, a table is played.", game.getGameDisplayName(), competition);
         return false;
       }
-      if (highscoreBackupService.backup(game) != null) {
-        highscoreService.resetHighscore(game);
-        LOG.info("Reset highscore of \"{}\" for {}", game.getGameDisplayName(), competition);
+      for (Game copy : copies) {
+        if (highscoreBackupService.backup(copy) != null) {
+          highscoreService.resetHighscore(copy);
+          LOG.info("Reset highscore of \"{}\" for {}", copy.getGameDisplayName(), competition);
+        }
       }
     }
     competition.setHighscoreResetDone(true);

@@ -57,6 +57,26 @@ public class WheelAugmenter {
     return backupWheelIcon;
   }
 
+  /**
+   * The file to use for copies of a media file: the original wheel icon if the given one has a competition badge.
+   */
+  public static File getOriginal(File mediaFile) {
+    WheelAugmenter augmenter = new WheelAugmenter(mediaFile);
+    return augmenter.isAugmented() ? augmenter.backupWheelIcon : mediaFile;
+  }
+
+  /**
+   * Must be called when the wheel icon has been replaced by another file: the backup of the previous one would be
+   * restored otherwise once the badge is removed.
+   */
+  public void discardBackup() {
+    for (File file : new File[]{backupWheelIcon, backupWheelIconThumbnail, backupWheelIconThumbnailSm}) {
+      if (file.exists() && !file.delete()) {
+        LOG.warn("Failed to delete outdated wheel backup {}", file.getAbsolutePath());
+      }
+    }
+  }
+
   public void augment(File badgeFile, boolean rotate) {
     if (!wheelIcon.exists()) {
       LOG.error("Could not augment wheel icon {}, file does not exist.", wheelIcon.getAbsolutePath());

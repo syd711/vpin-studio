@@ -330,4 +330,42 @@ public class StandaloneMediaAccessStrategyTest {
 
     assertThat(strategy.getScreenMediaFiles(foo, VPinScreen.PlayField, null)).containsExactlyInAnyOrder(fooMedia, foo01);
   }
+
+  @Test
+  void createGeneratedMedia_winsAfterTheBackupOfTheVideo() throws IOException {
+    File video = media("(Topper) " + TABLE + ".mp4");
+    File still = media("(Topper) " + TABLE + ".jpg");
+
+    File card = strategy.createGeneratedMedia(game, VPinScreen.Topper, "png");
+    assertThat(card).hasName("(Topper) " + TABLE + ".png");
+    card.createNewFile();
+
+    List<File> hiding = strategy.getObsoleteMedia(game, VPinScreen.Topper, null, card);
+    assertThat(hiding).containsExactlyInAnyOrder(video, still);
+    for (File file : hiding) {
+      assertThat(StandaloneMediaAccessStrategy.backupMedia(game, file)).exists();
+    }
+    assertThat(defaultFile(game, VPinScreen.Topper)).isEqualTo(card);
+    assertThat(new File(mediasFolder, "(Topper) " + TABLE + "01.mp4")).exists();
+    // the next generation has nothing to rename
+    assertThat(strategy.getObsoleteMedia(game, VPinScreen.Topper, null, card)).isEmpty();
+  }
+
+  @Test
+  void createGeneratedMedia_severalTablesInTheFolder_usesTheTableFileName() throws IOException {
+    File byFolder = media("(Wheel) " + TABLE + ".apng");
+    new File(tableFolder, "v1.vpx").createNewFile();
+    new File(tableFolder, "v101.vpx").createNewFile();
+    Game version = game(new File(tableFolder, "v1.vpx"), "Medieval Madness");
+
+    File card = strategy.createGeneratedMedia(version, VPinScreen.Wheel, "png");
+    assertThat(card).hasName("(Wheel) v1.png");
+    card.createNewFile();
+    // the wheel named after the folder is still used by the other table
+    assertThat(strategy.getObsoleteMedia(version, VPinScreen.Wheel, null, card)).isEmpty();
+    assertThat(byFolder).exists();
+    assertThat(defaultFile(version, VPinScreen.Wheel)).isEqualTo(card);
+    // "v101" is the name of the other table
+    assertThat(StandaloneMediaAccessStrategy.backupMedia(version, card)).hasName("(Wheel) v102.png");
+  }
 }

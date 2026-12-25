@@ -87,6 +87,7 @@ public class ManiaChallengeCompetitionSynchronizerTest {
     CompetitionHighscoreResetter resetter = new CompetitionHighscoreResetter();
     ReflectionTestUtils.setField(resetter, "highscoreBackupService", highscoreBackupService);
     ReflectionTestUtils.setField(resetter, "highscoreService", highscoreService);
+    ReflectionTestUtils.setField(resetter, "frontendStatusService", frontendStatusService);
     ReflectionTestUtils.setField(synchronizer, "highscoreResetter", resetter);
 
     systemService = mockStatic(SystemService.class);

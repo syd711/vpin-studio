@@ -12,6 +12,15 @@ import java.util.Objects;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class HighscoreVersion {
 
+  /**
+   * The changed position of the empty version that is created with the first scan of a table.
+   */
+  public static final int INITIAL_VERSION = -1;
+  /**
+   * Same as {@link #INITIAL_VERSION}, but the table has not been played before the scan: all scores are older.
+   */
+  public static final int INITIAL_VERSION_EXISTING_SCORES = -2;
+
   @Column(nullable = false)
   private Instant createdAt;
 

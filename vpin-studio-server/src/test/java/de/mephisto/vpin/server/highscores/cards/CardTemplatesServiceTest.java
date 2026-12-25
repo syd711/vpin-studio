@@ -181,4 +181,58 @@ public class CardTemplatesServiceTest {
 
     assertThat(service.assignTemplate(1, 10L, false, CardTemplateType.HIGSCORE_CARD)).isFalse();
   }
+
+  // ---- copyAssignments ----
+
+  @Test
+  void copyAssignments_copiesTheOwnDesignAndSharesTheTemplate() throws Exception {
+    CardTemplate design = new CardTemplate();
+    design.setId(5L);
+    design.setParentId(1L);
+    design.setName(CardTemplate.CARD_TEMPLATE_PREFIX + "10");
+    design.setTemplateType(CardTemplateType.HIGSCORE_CARD);
+    TemplateMapping designMapping = new TemplateMapping();
+    designMapping.setCardTemplate(design);
+    CardTemplate parent = new CardTemplate();
+    parent.setId(1L);
+    parent.setName("Parent");
+    parent.setTemplateType(CardTemplateType.HIGSCORE_CARD);
+    TemplateMapping parentMapping = new TemplateMapping();
+    parentMapping.setCardTemplate(parent);
+    CardTemplate wheel = new CardTemplate();
+    wheel.setId(7L);
+    wheel.setName("My Wheel");
+    wheel.setTemplateType(CardTemplateType.WHEEL);
+    TemplateMapping wheelMapping = new TemplateMapping();
+    wheelMapping.setCardTemplate(wheel);
+    TemplateMapping[] saved = new TemplateMapping[1];
+    when(templateMappingRepository.findById(any())).thenAnswer(i -> switch (((Long) i.getArgument(0)).intValue()) {
+      case 1 -> Optional.of(parentMapping);
+      case 5 -> Optional.of(designMapping);
+      case 7 -> Optional.of(wheelMapping);
+      case 20 -> Optional.ofNullable(saved[0]);
+      default -> Optional.empty();
+    });
+    when(templateMappingRepository.saveAndFlush(any())).thenAnswer(i -> {
+      saved[0] = i.getArgument(0);
+      saved[0].setId(20L);
+      return saved[0];
+    });
+    Game original = new Game();
+    original.setId(10);
+    original.setCardDisabled(true);
+    original.setHighscoreCardTemplateId(5L);
+    original.setWheelTemplateId(7L);
+    Game target = new Game();
+    target.setId(11);
+
+    service.copyAssignments(original, target);
+
+    assertThat(target.getHighscoreCardTemplateId()).isEqualTo(20L);
+    assertThat(saved[0].getTemplate().getName()).isEqualTo(CardTemplate.CARD_TEMPLATE_PREFIX + "11");
+    assertThat(saved[0].getTemplate().getParentId()).isEqualTo(1L);
+    assertThat(target.getWheelTemplateId()).isEqualTo(7L);
+    assertThat(target.isCardDisabled()).isTrue();
+    verify(gameService).save(target);
+  }
 }

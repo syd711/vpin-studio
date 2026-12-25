@@ -31,6 +31,12 @@ Standalone mode has its own emulator management now and supports several VPX ins
   wins over media named after the folder, and videos win over images. Media with any other name is found too if the table
   has its own folder. "Overwrite" really replaces the current media, all image, video and audio formats of VPX can be
   dropped, and logos are supported. The section is disabled for tables of older VPX versions.
+- **Highscore Cards and Wheels**: Generated files are shown by VPX 10.9 even if the table already has a video or an animated
+  wheel. The existing file is kept as a numbered backup, e.g. `(Wheel) Table01.apng`. Tables in the same folder get their
+  own files, and the card pop-up works for tables launched from the Studio.
+- **Tables Started Outside of the Studio**: Tables started with the frontend or the editor of VPX are detected, so their
+  highscores are read and submitted once the table is closed. This needs the log file of VPX, which is enabled by
+  default.
 - **Shared Media**: Deleting media in the table sidebar shows which other tables use the same file.
 - **Media Sources and Screen Validators**: These preferences are available if there is a VPX 10.9 emulator. The media
   validators check the playfield, backglass and wheel of VPX 10.9 tables, so the "missing assets" filter works for them.
@@ -343,3 +349,25 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
 - **Text Editor**: The embedded text editor only remembered its position. The size is restored now too, and the window can
   be maximized.
+- Highscore cards and wheels were not updated in the `medias` folder of VPX 10.9 tables after they were generated, and VPX
+  showed the video of the same screen instead.
+- Card templates, own designs and the disabled card generation were lost when a table was moved, copied or cloned.
+- The designer did not show wheels in the WebP format, and no wheel at all if the frontend uses a video.
+- The "Other media" layer could show another image than the frontend, or the generated card itself.
+- **Highscore Reset**: Old scores came back if a table has an NVRAM file next to it and in the VPinMAME folder. The
+  highscores of Future Pinball tables were not reset at all.
+- **Highscore Reset of Competitions**: It could run while a table was played or before its last score was read. It waits
+  for the end of the game now.
+- **Offline Competitions**: Default scores of the ROM and scores from before the start could win if the table had not been
+  scanned before.
+- **Offline Competitions**: The table selection shows the emulator of tables that are installed more than once.
+- **Move Table**: Competitions and the score history were lost. A copied table does not take part in the competitions of
+  the original anymore, except for iScored.
+- **Move, Copy and Clone Table**: The competition badge became a permanent part of the copied wheel icon.
+- **WOVP**: The telemetry had no effect if the table has a `.vbs` file, and it was not removed from tables that had been
+  moved. The script check of the challenges uses the `.vbs` file too.
+- **WOVP and VPin Mania Challenges**: Only one of several installed copies of a table was supported.
+- **iScored**: Future Pinball tables did not get the competition id and the highscore reset.
+- **iScored Playlist Templates**: The playlists were always empty.
+- **Highscore Monitoring**: Highscore files next to the tables of VPX 10.8.1 and newer were not monitored.
+- **NVRAM Files with NVOffset**: The highscores could not be read if the ROM of the table has an alias.

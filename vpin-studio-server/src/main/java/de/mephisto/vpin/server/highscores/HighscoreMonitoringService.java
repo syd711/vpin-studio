@@ -15,6 +15,7 @@ import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
 import jakarta.annotation.PreDestroy;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -75,6 +76,9 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
   @Autowired
   private HighscoreService highscoreService;
 
+  @Autowired
+  private FolderLookupService folderLookupService;
+
   private final Debouncer debouncer = new Debouncer();
 
   /**
@@ -91,7 +95,9 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
   private volatile long lastFileChangeMs = 0;
 
   private enum FileKind {
-    NVRAM, VPX_USER, FP_RAM
+    NVRAM, VPX_USER, FP_RAM,
+    /** the tables folder with its subfolders: VPX 10.8.1+ keeps the highscores of a table next to it */
+    TABLE_FOLDERS
   }
 
   /**
@@ -115,9 +121,14 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
     Map<String, FolderWatch> watchesByPath = new LinkedHashMap<>();
     for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
       registerWatch(watchesByPath, resolveNvRamFolder(emulator), FileKind.NVRAM, emulator);
+      // the folder set for the PinMAME plugin of VPX 10.9
+      registerWatch(watchesByPath, folderLookupService.getSharedPinMameFolder(emulator, "nvram"), FileKind.NVRAM, emulator);
       registerWatch(watchesByPath, resolveUserFolder(emulator), FileKind.VPX_USER, emulator);
       // VPX 10.9 writes into the user folder next to the table, for tables directly in the tables folder this one
       registerWatch(watchesByPath, new File(emulator.getGamesFolder(), "user"), FileKind.VPX_USER, emulator);
+      if (emulator.isPerTableFileStructureSupported()) {
+        registerWatch(watchesByPath, emulator.getGamesFolder(), FileKind.TABLE_FOLDERS, emulator);
+      }
     }
 
     for (GameEmulator emulator : emulatorService.getFpGameEmulators()) {
@@ -168,7 +179,7 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
         pendingFileChanges.put(file, watch);
         debouncer.debounce(HIGHSCORE_DEBOUNCE_KEY, this::flushPendingFileChanges, HIGHSCORE_DEBOUNCE_MS);
       }
-    }, true, false);
+    }, true, watch.kind == FileKind.TABLE_FOLDERS);
     monitor.setFolder(folder);
     monitor.startMonitoring();
     folderMonitors.add(monitor);
@@ -239,9 +250,51 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
         return resolveVpxUserGames(watch.emulators, file);
       case FP_RAM:
         return resolveFpRamGames(watch.emulators, file);
+      case TABLE_FOLDERS:
+        return resolveTableFolderGames(watch.emulators, file);
       default:
         return Collections.emptyList();
     }
+  }
+
+  /**
+   * The tables in the folder the highscore file belongs to: {@code <table folder>/pinmame/nvram/<rom>.nv} or
+   * {@code <table folder>/user/...}.
+   */
+  @NonNull
+  private List<Game> resolveTableFolderGames(@NonNull List<GameEmulator> emulators, @NonNull File file) {
+    boolean nvRam = isNvRamFile(file);
+    File tableFolder = nvRam ? file.getParentFile().getParentFile().getParentFile() : file.getParentFile().getParentFile();
+    List<Game> games = new ArrayList<>();
+    for (GameEmulator emulator : emulators) {
+      if (tableFolder == null || tableFolder.equals(emulator.getGamesFolder())) {
+        // not the folder of a table, the user folder in it is watched separately
+        continue;
+      }
+      for (Game game : gameService.getKnownGames(emulator.getId())) {
+        if (game.getGameFile() != null && tableFolder.equals(game.getGameFile().getParentFile())) {
+          games.add(game);
+        }
+      }
+    }
+    if (nvRam && games.size() > 1) {
+      String rom = extractNvRamRomName(file);
+      List<Game> romGames = games.stream().filter(game -> rom.equalsIgnoreCase(game.getRom())).toList();
+      return romGames.isEmpty() ? games : romGames;
+    }
+    return games;
+  }
+
+  static boolean isTableFolderFile(@NonNull File file) {
+    File parent = file.getParentFile();
+    if (parent == null || parent.getParentFile() == null) {
+      return false;
+    }
+    if (isNvRamFile(file)) {
+      return parent.getName().equalsIgnoreCase("nvram") && parent.getParentFile().getName().equalsIgnoreCase("pinmame")
+          && parent.getParentFile().getParentFile() != null;
+    }
+    return parent.getName().equalsIgnoreCase("user") && isVpxUserHighscoreFile(file);
   }
 
   @NonNull
@@ -401,6 +454,8 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
         return isVpxUserHighscoreFile(file);
       case FP_RAM:
         return isFpRamFile(file);
+      case TABLE_FOLDERS:
+        return isTableFolderFile(file);
       default:
         return false;
     }

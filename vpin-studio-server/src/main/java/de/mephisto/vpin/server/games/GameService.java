@@ -127,6 +127,15 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     return getGamesByVpsTableId(knownGames, vpsTableId, vpsTableVersionId);
   }
 
+  /**
+   * Same as {@link #getGamesByVpsTableId(String, String)}, but includes Future Pinball tables.
+   */
+  public List<Game> getVpxAndFpGamesByVpsTableId(@NonNull String vpsTableId, @Nullable String vpsTableVersionId) {
+    List<Game> knownGames = new ArrayList<>(getKnownGames(-1));
+    knownGames.addAll(getKnownFpGames(-1));
+    return getGamesByVpsTableId(knownGames, vpsTableId, vpsTableVersionId);
+  }
+
   public List<Game> getGamesByVpsTableId(@NonNull List<Game> knownGames, @NonNull String vpsTableId, @Nullable String vpsTableVersionId) {
     List<Game> matches = new ArrayList<>();
     for (Game game : knownGames) {

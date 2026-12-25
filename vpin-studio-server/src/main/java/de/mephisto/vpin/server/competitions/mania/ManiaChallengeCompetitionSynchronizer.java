@@ -390,7 +390,7 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
         Game game = gameMatches.getFirst();
         //the highscore is only reset once per challenge, when a table is matched for the first time,
         //and never while a table is played: the competition is not saved then, the next sync applies it.
-        if (!highscoreResetter.applyResetOnce(competition, game, previousGameId)) {
+        if (!highscoreResetter.applyResetOnce(competition, game, gameMatches, previousGameId)) {
           return;
         }
         competition.setGameId(game.getId());

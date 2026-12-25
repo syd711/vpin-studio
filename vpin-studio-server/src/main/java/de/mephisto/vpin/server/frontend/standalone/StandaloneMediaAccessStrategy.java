@@ -290,6 +290,56 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
   }
 
   /**
+   * With several tables in the folder, media named after the folder would be shared by all of them, so generated media is
+   * named after the table file then.
+   */
+  @Override
+  public File createGeneratedMedia(@NonNull Game game, @NonNull VPinScreen screen, String suffix) {
+    File file = createReplacement(game, screen, suffix);
+    if (!hasSeveralTables(game.getGameFolder())) {
+      return file;
+    }
+    return new File(file.getParentFile(), "(" + MEDIA_TYPES.get(getMediaScreen(screen))[0] + ") " + getTableFileName(game) + "." + suffix);
+  }
+
+  private static boolean hasSeveralTables(@Nullable File folder) {
+    File[] tables = folder != null ? folder.listFiles(f -> f.isFile() && isTableFile(f)) : null;
+    return tables != null && tables.length > 1;
+  }
+
+  private static boolean isTableFile(@NonNull File file) {
+    return FilenameUtils.isExtension(file.getName().toLowerCase(Locale.ROOT), "vpx", "vpt");
+  }
+
+  /**
+   * Renames a media file to a numbered name, e.g. "(Wheel) Table.apng" to "(Wheel) Table01.apng". VPX prefers the media
+   * with the plain name, but the numbered file is still listed for the table.
+   *
+   * @return the backup
+   */
+  @NonNull
+  public static File backupMedia(@NonNull Game game, @NonNull File file) throws IOException {
+    String baseName = FilenameUtils.getBaseName(file.getName());
+    String suffix = FilenameUtils.getExtension(file.getName());
+    int index = 1;
+    File backup;
+    do {
+      backup = new File(file.getParentFile(), baseName + String.format("%02d", index++) + "." + suffix);
+    }
+    while (backup.exists() || isMediaOfOtherTable(game, backup));
+    Files.move(file.toPath(), backup.toPath());
+    return backup;
+  }
+
+  /**
+   * @return true if there is a table with the name of the media, e.g. "Table01.vpx" for "(Wheel) Table01.apng"
+   */
+  private static boolean isMediaOfOtherTable(@NonNull Game game, @NonNull File media) {
+    String name = getNameOfMedia(media);
+    return new File(game.getGameFolder(), name + ".vpx").exists() || new File(game.getGameFolder(), name + ".vpt").exists();
+  }
+
+  /**
    * The replacement may only differ in case from the replaced file, which is the same file on Windows.
    */
   private static boolean isSameFile(@NonNull File file, @NonNull File other) {

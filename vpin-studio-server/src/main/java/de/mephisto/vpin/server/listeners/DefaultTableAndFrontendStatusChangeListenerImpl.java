@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.cards.CardSettings;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
 import de.mephisto.vpin.restclient.notifications.NotificationSettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
@@ -16,6 +17,7 @@ import de.mephisto.vpin.server.discord.DiscordService;
 import de.mephisto.vpin.server.frontend.*;
 import de.mephisto.vpin.server.games.*;
 import de.mephisto.vpin.server.highscores.HighscoreService;
+import de.mephisto.vpin.server.highscores.cards.CardService;
 import de.mephisto.vpin.server.notifications.NotificationService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
@@ -29,6 +31,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import static de.mephisto.vpin.server.VPinStudioServer.Features;
 
 @Service
 public class DefaultTableAndFrontendStatusChangeListenerImpl implements InitializingBean, TableStatusChangeListener, FrontendStatusChangeListener {
@@ -89,8 +93,9 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
       LOG.info("Failed to refresh game: {}", e.getMessage(), e);
     }
 
-    //this only works for Popper since for other methods VPX is already running
-    if (event.getOrigin().equals(TableStatusChangedOrigin.ORIGIN_POPPER)) {
+    //with a frontend, only its own launches show the card. Standalone mode has none, all tables are launched by the Studio
+    if (event.getOrigin().equals(TableStatusChangedOrigin.ORIGIN_POPPER)
+        || (Features.IS_STANDALONE && event.getOrigin().equals(TableStatusChangedOrigin.ORIGIN_STUDIO))) {
       showTableStartupScreens(game);
     }
   }
@@ -105,12 +110,19 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
       if (popperScreen != null && !popperScreen.isEmpty()) {
         VPinScreen screen = VPinScreen.valueOf(popperScreen);
         FrontendMediaItem defaultMediaItem = frontendService.getDefaultMediaItem(game, screen);
-        if (defaultMediaItem != null && defaultMediaItem.getFile().exists()) {
+        if (defaultMediaItem != null && defaultMediaItem.getFile().exists()
+            //the score view and topper usually have other media in Standalone mode
+            && (!Features.IS_STANDALONE || CardService.isGeneratedCard(defaultMediaItem.getFile()))) {
           Platform.runLater(() -> {
             FrontendPlayerDisplay pupPlayerDisplay = null;
             if (cardSettings.isNotificationOnPopperScreen()) {
-              frontendService.getFrontendPlayerDisplays(true);
-              pupPlayerDisplay = vpinScreenService.getScreenDisplay(screen);
+              if (Features.IS_STANDALONE) {
+                pupPlayerDisplay = vpinScreenService.getRecordingScreenDisplay(VpxMediaFiles.getStandaloneScreen(screen), game);
+              }
+              else {
+                frontendService.getFrontendPlayerDisplays(true);
+                pupPlayerDisplay = vpinScreenService.getScreenDisplay(screen);
+              }
             }
             FrontendPlayerDisplay display = pupPlayerDisplay;
             ServerFX.ifAvailable(fx -> fx.showHighscoreCard(cardSettings, display, defaultMediaItem.getMimeType(), defaultMediaItem.getFile()));

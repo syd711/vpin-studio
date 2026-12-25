@@ -33,13 +33,9 @@ public class StudioPlaylistFactory {
         List<CompetitionRepresentation> iScoredSubscriptions = client.getCompetitionService().getIScoredSubscriptions();
         for (CompetitionRepresentation value : iScoredSubscriptions) {
           GameRoom gameRoom = IScored.getGameRoom(value.getUrl(), false);
-          IScoredGame gameByVps = gameRoom.getGameByVps(value.getVpsTableId(), value.getVpsTableVersionId());
+          IScoredGame gameByVps = gameRoom != null ? gameRoom.getGameByVps(value.getVpsTableId(), value.getVpsTableVersionId()) : null;
           if (gameByVps != null && !gameByVps.isGameHidden()) {
-            int gameId = value.getGameId();
-            GameRepresentation game = client.getGameService().getGame(gameId);
-            if (game != null) {
-              result.add(game);
-            }
+            addSubscribedGames(result, value);
           }
         }
         break;
@@ -47,11 +43,7 @@ public class StudioPlaylistFactory {
       case 1: {
         List<CompetitionRepresentation> iScoredSubscriptions = client.getCompetitionService().getIScoredSubscriptions();
         for (CompetitionRepresentation iScoredSubscription : iScoredSubscriptions) {
-          int gameId = iScoredSubscription.getGameId();
-          GameRepresentation game = client.getGameService().getGame(gameId);
-          if (game != null) {
-            result.add(game);
-          }
+          addSubscribedGames(result, iScoredSubscription);
         }
         break;
       }
@@ -74,9 +66,24 @@ public class StudioPlaylistFactory {
       Collections.shuffle(result);
     }
     if (count > 0) {
-      result = result.subList(0, count);
+      result = result.subList(0, Math.min(count, result.size()));
     }
     return result;
+  }
+
+  /**
+   * iScored subscriptions are not bound to a game id: all tables with the VPS table and version belong to them, and
+   * several subscriptions may match the same table.
+   */
+  private static void addSubscribedGames(List<GameRepresentation> result, CompetitionRepresentation subscription) {
+    if (subscription.getVpsTableId() == null) {
+      return;
+    }
+    for (GameRepresentation game : client.getGameService().getGamesByVpsTable(subscription.getVpsTableId(), subscription.getVpsTableVersionId())) {
+      if (result.stream().noneMatch(g -> g.getId() == game.getId())) {
+        result.add(game);
+      }
+    }
   }
 
   //could be used instead of SQL

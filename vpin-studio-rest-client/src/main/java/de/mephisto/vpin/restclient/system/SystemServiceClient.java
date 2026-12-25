@@ -83,6 +83,12 @@ public class SystemServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Development switch (-Dstudio.forceRemote=true): the client behaves as if the server runs on another machine,
+   * see the run configuration "Studio (Remote)".
+   */
+  private static final boolean FORCE_REMOTE = Boolean.getBoolean("studio.forceRemote");
+
+  /**
    * the base url the local check below was made for and its result, the check may need a name lookup
    */
   private volatile String localCheckedUrl;
@@ -93,6 +99,9 @@ public class SystemServiceClient extends VPinStudioClientService {
    * network addresses (e.g. a client on the cabinet connected via 192.168.x.y), not only localhost.
    */
   public boolean isLocal() {
+    if (FORCE_REMOTE) {
+      return false;
+    }
     String url = getRestClient().getBaseUrl();
     if (!url.equals(localCheckedUrl)) {
       local = isLocalUrl(url);

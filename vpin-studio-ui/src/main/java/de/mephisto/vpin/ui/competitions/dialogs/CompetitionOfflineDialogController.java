@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.client.VPinStudioClient;
 import de.mephisto.vpin.restclient.competitions.CompetitionRepresentation;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.discord.DiscordChannel;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.FrontendMediaRepresentation;
@@ -25,6 +26,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
+import javafx.util.StringConverter;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +38,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
@@ -117,6 +120,28 @@ public class CompetitionOfflineDialogController implements Initializable, Dialog
     stage.close();
   }
 
+  /**
+   * The same table may be installed for several emulators, their name is only shown for these tables.
+   */
+  private static StringConverter<GameRepresentation> createGameConverter(List<GameRepresentation> games) {
+    Map<String, Long> names = games.stream().collect(Collectors.groupingBy(String::valueOf, Collectors.counting()));
+    return new StringConverter<>() {
+      @Override
+      public String toString(GameRepresentation game) {
+        if (game == null) {
+          return "";
+        }
+        GameEmulatorRepresentation emulator = names.getOrDefault(String.valueOf(game), 0L) > 1 ? client.getEmulatorService().getGameEmulator(game.getEmulatorId()) : null;
+        return emulator != null ? game + " (" + emulator.getName() + ")" : String.valueOf(game);
+      }
+
+      @Override
+      public GameRepresentation fromString(String s) {
+        return null;
+      }
+    };
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     this.nvRamList = client.getNvRamsService().getResettedNVRams();
@@ -173,6 +198,7 @@ public class CompetitionOfflineDialogController implements Initializable, Dialog
 
     List<GameRepresentation> games = client.getGameService().getVpxGamesCached();
     ObservableList<GameRepresentation> gameRepresentations = FXCollections.observableArrayList(games);
+    tableCombo.setConverter(createGameConverter(games));
     tableCombo.getItems().addAll(gameRepresentations);
     tableCombo.valueProperty().addListener((observableValue, gameRepresentation, t1) -> {
       competition.setGameId(t1.getId());

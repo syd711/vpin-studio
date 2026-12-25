@@ -14,10 +14,14 @@ import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.highscores.ScoreRepresentation;
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
 import de.mephisto.vpin.server.competitions.ScoreSummary;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
+import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
 import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
+import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.MediasFolderService;
 import de.mephisto.vpin.server.games.TableStatusChangedEvent;
 import de.mephisto.vpin.server.highscores.*;
 import de.mephisto.vpin.server.mania.ManiaService;
@@ -60,6 +64,11 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
   private final static String CARD_MARKER = "Highscore Card";
 
   /**
+   * The image formats the card layers can render, WebP images are converted
+   */
+  private final static List<String> IMAGE_SUFFIXES = List.of("png", "apng", "jpg", "jpeg", "gif", "bmp", "webp");
+
+  /**
    * How long the friends scores of the previews are kept
    */
   private final static long FRIENDS_SCORES_CACHE_MS = 5 * 60 * 1000;
@@ -88,6 +97,8 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
   @Autowired
   private ManiaService maniaService;
 
+  @Autowired
+  private MediasFolderService mediasFolderService;
 
   private CardSettings cardSettings;
 
@@ -183,6 +194,13 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
    */
   public synchronized boolean generateCard(Game game, CardTemplate template) {
     try {
+      boolean standalone = isStandalone();
+      if (standalone && !isVpx109(game)) {
+        LOG.info("Skipped card generation for \"{}\", only VPX 10.9 uses media in Standalone mode.", game.getGameDisplayName());
+        SLOG.info("Skipped card generation for \"" + game.getGameDisplayName() + "\", only VPX 10.9 uses media in Standalone mode.");
+        return false;
+      }
+
       String screenName = cardSettings.getPopperScreen();
       boolean wheelTemplate = template.getTemplateType() != null && template.getTemplateType().equals(CardTemplateType.WHEEL);
 
@@ -212,8 +230,14 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
       BufferedImage bufferedImage = doGenerateCardImage(game, summary, template);
       if (bufferedImage != null) {
         File highscoreCard = getCardFile(game, screenName);
+        if (standalone) {
+          if (highscoreCard.exists() && !isGeneratedCard(highscoreCard)) {
+            // fails if the file is locked, it is never overwritten
+            LOG.info("Kept existing media as {}", StandaloneMediaAccessStrategy.backupMedia(game, highscoreCard).getAbsolutePath());
+          }
+        }
         // the original wheel is always kept: it is the wheel icon input of the next generation (see getWheelImage)
-        if (wheelTemplate || cardSettings.isBackupAsset()) {
+        else if (wheelTemplate || cardSettings.isBackupAsset()) {
           //Prepend cards and Backup existing asset
           highscoreCard = ImageUtil.backupPNGByMarker(highscoreCard, CARD_MARKER);
         }
@@ -226,6 +250,11 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
           ImageUtil.writePNG(bufferedImage, highscoreCard, CARD_MARKER);
           LOG.info("Written highscore card: {}", highscoreCard.getAbsolutePath());
           SLOG.info("Written highscore card: " + highscoreCard.getAbsolutePath());
+          if (standalone) {
+            backupHidingMedia(game, VPinScreen.valueOfScreen(screenName), highscoreCard);
+          }
+          // the copy VPX 10.9 shows. No asset event: it would evict the game, which may be scanned right now
+          mediasFolderService.requestUpdate(game.getId());
           return true;
         }
       }
@@ -236,6 +265,41 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
       SLOG.error("Failed to generate highscore card: " + e.getMessage());
     }
     return false;
+  }
+
+  /**
+   * VPX prefers videos and animated images over the generated PNG file when they have the same name, so they are renamed.
+   */
+  private void backupHidingMedia(@NonNull Game game, @NonNull VPinScreen screen, @NonNull File card) {
+    for (File file : getMediaAccessStrategy().getObsoleteMedia(game, screen, null, card)) {
+      try {
+        LOG.info("Kept existing media as {}", StandaloneMediaAccessStrategy.backupMedia(game, file).getAbsolutePath());
+      }
+      catch (IOException e) {
+        LOG.warn("Failed to rename {}, VPX shows it instead of the generated card: {}", file.getAbsolutePath(), e.getMessage());
+        SLOG.warn("Failed to rename " + file.getAbsolutePath() + ", VPX shows it instead of the generated card.");
+      }
+    }
+  }
+
+  /**
+   * @return true if the file has been written by the card generator
+   */
+  public static boolean isGeneratedCard(@NonNull File file) {
+    return ImageUtil.hasMarker(file, CARD_MARKER);
+  }
+
+  private MediaAccessStrategy getMediaAccessStrategy() {
+    return frontendService.getFrontendConnector().getMediaAccessStrategy();
+  }
+
+  private boolean isStandalone() {
+    return getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy;
+  }
+
+  private static boolean isVpx109(@NonNull Game game) {
+    return game.isVpxGame() && game.getEmulator() != null
+        && EmulatorVersion.isVpx109CommandLine(game.getEmulator().getEmulatorVersion());
   }
 
   /*
@@ -444,7 +508,7 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
       else if ("wheel".equals(imageName)) {
         File wheel = getWheelImage(game, template);
         if (wheel != null) {
-          return org.apache.commons.io.FileUtils.readFileToByteArray(wheel);
+          return readImage(wheel);
         }
       }
       else if ("manufacturerLogo".equals(imageName)) {
@@ -455,11 +519,10 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
       }
       else if ("otherMedia".equals(imageName)) {
         if (template.getOtherMediaScreen() != null) {
-          List<FrontendMediaItem> medias = frontendService.getMediaItems(game, template.getOtherMediaScreen());
-          for (FrontendMediaItem media : medias) {
-            if (media.getFile().exists() && media.getMimeType().contains("image")) {
-              return org.apache.commons.io.FileUtils.readFileToByteArray(media.getFile());
-            }
+          // a generated card must never be drawn into itself
+          File media = findImage(game, template.getOtherMediaScreen(), false);
+          if (media != null) {
+            return readImage(media);
           }
         }
       }
@@ -478,28 +541,52 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
   @Nullable
   private File getWheelImage(Game game, @Nullable CardTemplate template) {
     boolean wheelTemplate = template != null && CardTemplateType.WHEEL.equals(template.getTemplateType());
-    FrontendMediaItem media = frontendService.getDefaultMediaItem(game, VPinScreen.Wheel);
-    if (media == null || !media.getFile().exists()) {
+    return findImage(game, VPinScreen.Wheel, !wheelTemplate);
+  }
+
+  /**
+   * @return the image the frontend shows, or another image of the screen if the cards can not render it (e.g. a video)
+   */
+  @Nullable
+  private File findImage(@NonNull Game game, @NonNull VPinScreen screen, boolean includeGenerated) {
+    MediaAccessStrategy strategy = getMediaAccessStrategy();
+    VPinScreen mediaScreen = isStandalone() ? StandaloneMediaAccessStrategy.getMediaScreen(screen) : screen;
+    FrontendMediaItem defaultItem = frontendService.getDefaultMediaItem(game, mediaScreen);
+    if (defaultItem != null && isUsableImage(defaultItem.getFile(), includeGenerated)) {
+      return defaultItem.getFile();
+    }
+    List<File> images = frontendService.getMediaItems(game, mediaScreen).stream()
+        .map(FrontendMediaItem::getFile)
+        .filter(file -> isUsableImage(file, includeGenerated))
+        .sorted(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER))
+        .toList();
+    if (images.isEmpty()) {
       return null;
     }
-    if (!wheelTemplate || !ImageUtil.hasMarker(media.getFile(), CARD_MARKER)) {
-      return media.getFile();
+    File image = strategy.getDefaultMediaFile(game, mediaScreen, images);
+    return image != null ? image : images.getFirst();
+  }
+
+  private boolean isUsableImage(@NonNull File file, boolean includeGenerated) {
+    return file.exists() && IMAGE_SUFFIXES.contains(FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT))
+        && (includeGenerated || !isGeneratedCard(file));
+  }
+
+  /**
+   * JavaFX has no WebP support, so these images are converted to PNG.
+   */
+  private static byte[] readImage(@NonNull File file) throws IOException {
+    if ("webp".equalsIgnoreCase(FilenameUtils.getExtension(file.getName()))) {
+      return ImageUtil.toBytes(ImageUtil.loadImage(file));
     }
-    // the default wheel has been generated, use the original wheel (backup) if there is one
-    for (FrontendMediaItem item : frontendService.getMediaItems(game, VPinScreen.Wheel)) {
-      File file = item.getFile();
-      if (file.exists() && item.getMimeType() != null && item.getMimeType().contains("image") && !ImageUtil.hasMarker(file, CARD_MARKER)) {
-        return file;
-      }
-    }
-    return null;
+    return org.apache.commons.io.FileUtils.readFileToByteArray(file);
   }
 
   @NonNull
   public File getCardFile(@NonNull Game game, @NonNull String screenName) {
     VPinScreen screen = VPinScreen.valueOf(screenName);
     // the media strategy names the file, e.g. "(Backglass) <table>.png" in the medias folder of Standalone mode
-    return frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, "png", false);
+    return getMediaAccessStrategy().createGeneratedMedia(game, screen, "png");
   }
 
   @Override

@@ -36,6 +36,7 @@ import javafx.scene.layout.VBox;
 import javafx.geometry.Insets;
 import javafx.scene.layout.HBox;
 import javafx.geometry.Pos;
+import javafx.scene.text.TextAlignment;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -165,7 +166,7 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
           setItems(games);
 
           if (games.isEmpty()) {
-            tableView.setPlaceholder(new Label(Messages.get("cards.highscore_cards.no_tables_found")));
+            tableView.setPlaceholder(createPlaceholder());
           }
           templateEditorPane.setVisible(!games.isEmpty());
 
@@ -176,6 +177,15 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
           setSelectionOrFirst(selectedItem);
           endReload();
         });
+  }
+
+  private static Label createPlaceholder() {
+    Label label = new Label(Messages.get(MediaSupport.isSupportedByAnyEmulator()
+        ? "cards.highscore_cards.no_tables_found" : "cards.highscore_cards.no_vpx109_emulator"));
+    label.setWrapText(true);
+    label.setTextAlignment(TextAlignment.CENTER);
+    label.setPadding(new Insets(12));
+    return label;
   }
 
   @Override

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.commons.fx.ImageUtil;
 import de.mephisto.vpin.restclient.frontend.FrontendMedia;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -67,6 +69,25 @@ public class MediasFolderServiceTest {
     assertThat(content("(Playfield) Twister.mp4")).isEqualTo("one");
     assertThat(content("(Playfield) Twister01.mp4")).isEqualTo("two");
     assertThat(MediasFolderService.updateCopies(media(second, first), tableFolder, "Twister")).isZero();
+  }
+
+  @Test
+  void generatedCardWinsOverTheVideo() throws IOException {
+    File video = write(new File(popMedia, "Twister.mp4"), "video");
+    MediasFolderService.updateCopies(media(video), tableFolder, "Twister");
+
+    File card = new File(popMedia, "Twister.png");
+    ImageUtil.writePNG(new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB), card, "Highscore Card");
+    MediasFolderService.updateCopies(media(video, card), tableFolder, "Twister");
+    assertThat(names()).containsExactly("(Playfield) Twister.png", "(Playfield) Twister01.mp4");
+
+    // without the card, the video is shown again
+    MediasFolderService.updateCopies(media(video), tableFolder, "Twister");
+    assertThat(names()).containsExactly("(Playfield) Twister.mp4");
+
+    File exported = new File(tempDir, "exported/medias");
+    assertThat(GameMoveCopyService.exportMedias(media(video, card), exported, "Twister")).isTrue();
+    assertThat(exported.list()).containsExactlyInAnyOrder("(Playfield) Twister.png", "(Playfield) Twister01.mp4");
   }
 
   @Test

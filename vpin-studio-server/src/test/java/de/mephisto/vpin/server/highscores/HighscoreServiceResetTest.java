@@ -1,0 +1,165 @@
+package de.mephisto.vpin.server.highscores;
+
+import de.mephisto.vpin.restclient.highscores.HighscoreType;
+import de.mephisto.vpin.restclient.highscores.NVRamList;
+import de.mephisto.vpin.server.competitions.ScoreSummary;
+import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameService;
+import de.mephisto.vpin.server.highscores.parsing.HighscoreParsingService;
+import de.mephisto.vpin.server.nvrams.NVRamService;
+import de.mephisto.vpin.server.players.Player;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class HighscoreServiceResetTest {
+  private static final Instant SCAN = Instant.parse("2026-12-25T10:00:00Z");
+
+  @TempDir
+  File folder;
+
+  @Mock
+  private HighscoreRepository highscoreRepository;
+  @Mock
+  private HighscoreVersionRepository highscoreVersionRepository;
+  @Mock
+  private HighscoreParsingService highscoreParser;
+  @Mock
+  private HighscoreResolver highscoreResolver;
+  @Mock
+  private NVRamService nvRamService;
+  @Mock
+  private GameService gameService;
+
+  @InjectMocks
+  private HighscoreService highscoreService;
+
+  private Game game(int id, HighscoreType type) {
+    Game game = mock(Game.class);
+    when(game.getId()).thenReturn(id);
+    when(game.getRom()).thenReturn("rom");
+    when(game.getHighscoreType()).thenReturn(type);
+    return game;
+  }
+
+  private File file(String name) throws IOException {
+    File file = new File(folder, name);
+    file.getParentFile().mkdirs();
+    Files.writeString(file.toPath(), name);
+    return file;
+  }
+
+  @Test
+  void reset_removesBothNvRamFiles() throws IOException {
+    when(nvRamService.getResettedNVRams()).thenReturn(new NVRamList());
+    Game game = game(1, HighscoreType.NVRam);
+    File table = file("table/rom.nv");
+    File shared = file("shared/rom.nv");
+    when(highscoreResolver.getNvRamFile(game)).thenReturn(table);
+    when(highscoreResolver.getNvRamFiles(game)).thenReturn(List.of(shared));
+
+    highscoreService.resetHighscore(game);
+
+    assertFalse(table.exists());
+    assertFalse(shared.exists());
+    assertTrue(new File(folder, "shared/rom.nv.bak").exists());
+  }
+
+  @Test
+  void reset_keepsNvRamFileOfOtherTable() throws IOException {
+    highscoreService.setGameService(gameService);
+    when(nvRamService.getResettedNVRams()).thenReturn(new NVRamList());
+    Game game = game(1, HighscoreType.NVRam);
+    Game other = game(2, HighscoreType.NVRam);
+    File table = file("table/rom.nv");
+    File shared = file("shared/rom.nv");
+    when(highscoreResolver.getNvRamFile(game)).thenReturn(table);
+    when(highscoreResolver.getNvRamFile(other)).thenReturn(shared);
+    when(highscoreResolver.getNvRamFiles(game)).thenReturn(List.of(shared));
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(game, other));
+
+    highscoreService.resetHighscore(game);
+
+    assertFalse(table.exists());
+    assertTrue(shared.exists());
+  }
+
+  @Test
+  void reset_deletesFpRam() throws IOException {
+    when(nvRamService.getResettedNVRams()).thenReturn(new NVRamList());
+    Game game = game(1, HighscoreType.FPRam);
+    File fpRam = file("table.fpRAM");
+    when(highscoreResolver.getFpRamFile(game)).thenReturn(fpRam);
+
+    highscoreService.resetHighscore(game);
+
+    assertFalse(fpRam.exists());
+  }
+
+  private static HighscoreVersion version(int position, String oldRaw, String newRaw) {
+    HighscoreVersion version = new HighscoreVersion();
+    version.setChangedPosition(position);
+    version.setOldRaw(oldRaw);
+    version.setNewRaw(newRaw);
+    version.setCreatedAt(SCAN);
+    return version;
+  }
+
+  private List<Score> datedScores(int initialPosition, boolean skipInitialScores) {
+    Game game = game(1, HighscoreType.NVRam);
+    Highscore highscore = new Highscore();
+    highscore.setGameId(1);
+    highscore.setRaw("raw");
+    highscore.setCreatedAt(SCAN);
+    when(highscoreRepository.findByGameId(1)).thenReturn(Optional.of(highscore));
+    when(highscoreVersionRepository.findByGameIdOrderByCreatedAtDesc(1)).thenReturn(List.of(
+        version(2, "empty", "raw"), version(1, "empty", "raw"), version(initialPosition, null, "empty")));
+    when(highscoreParser.parseScores(any(), eq("raw"), any(), anyLong())).thenAnswer(i -> new ArrayList<>(List.of(
+        new Score(SCAN, 1, "BRE", null, "", 5000, 1), new Score(SCAN, 1, "MFA", mock(Player.class), "", 4000, 2))));
+    ScoreSummary summary = highscoreService.getScoreSummaryWithDates(-1, game, skipInitialScores);
+    assertEquals(2, summary.getScores().size());
+    return summary.getScores();
+  }
+
+  @Test
+  void initialScan_afterGame_onlyDatesKnownPlayers() {
+    List<Score> scores = datedScores(HighscoreVersion.INITIAL_VERSION, true);
+    assertNull(scores.get(0).getCreatedAt());
+    assertEquals(SCAN, scores.get(1).getCreatedAt());
+  }
+
+  @Test
+  void initialScan_ofExistingScores_hasNoDates() {
+    List<Score> scores = datedScores(HighscoreVersion.INITIAL_VERSION_EXISTING_SCORES, true);
+    assertNull(scores.get(0).getCreatedAt());
+    assertNull(scores.get(1).getCreatedAt());
+  }
+
+  @Test
+  void initialScan_keepsDatesForCards() {
+    List<Score> scores = datedScores(HighscoreVersion.INITIAL_VERSION_EXISTING_SCORES, false);
+    assertEquals(SCAN, scores.get(0).getCreatedAt());
+    assertEquals(SCAN, scores.get(1).getCreatedAt());
+  }
+}

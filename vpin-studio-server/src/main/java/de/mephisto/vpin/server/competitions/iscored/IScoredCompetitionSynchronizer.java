@@ -240,6 +240,9 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
     }
 
     TableDetails tableDetails = frontendService.getTableDetails(game.getId());
+    if (tableDetails == null) {
+      return;
+    }
     List<String> tagList = TaggingUtil.getTags(tableDetails.getTags());
     boolean dirty = false;
     for (String tag : roomTags) {

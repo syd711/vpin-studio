@@ -14,6 +14,19 @@ import java.util.List;
 public class IScoredResetState extends JsonSettings {
   private List<String> resetKeys = new ArrayList<>();
 
+  /**
+   * Resets that are due, but have been postponed because a table was played.
+   */
+  private List<String> pendingKeys = new ArrayList<>();
+
+  public List<String> getPendingKeys() {
+    return pendingKeys;
+  }
+
+  public void setPendingKeys(List<String> pendingKeys) {
+    this.pendingKeys = pendingKeys != null ? pendingKeys : new ArrayList<>();
+  }
+
   public List<String> getResetKeys() {
     return resetKeys;
   }

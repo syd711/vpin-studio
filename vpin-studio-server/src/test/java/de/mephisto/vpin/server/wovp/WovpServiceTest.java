@@ -90,6 +90,21 @@ public class WovpServiceTest {
   // ---- validateKey ----
 
   @Test
+  void findCompetition_matchesCopiesOfTheTable() {
+    de.mephisto.vpin.server.competitions.Competition competition = new de.mephisto.vpin.server.competitions.Competition();
+    competition.setGameId(1);
+    competition.setVpsTableId("vps");
+    competition.setVpsTableVersionId("v1");
+    de.mephisto.vpin.server.games.Game copy = new de.mephisto.vpin.server.games.Game();
+    copy.setId(2);
+    copy.setExtTableId("vps");
+    copy.setExtTableVersionId("v1");
+    org.junit.jupiter.api.Assertions.assertTrue(WovpService.findCompetition(List.of(competition), copy).isPresent());
+    copy.setExtTableVersionId("v2");
+    org.junit.jupiter.api.Assertions.assertTrue(WovpService.findCompetition(List.of(competition), copy).isEmpty());
+  }
+
+  @Test
   void validateKey_returnsFailure_whenApiKeyIsNull() {
     ApiKeyValidationResponse response = service.validateKey(null);
 

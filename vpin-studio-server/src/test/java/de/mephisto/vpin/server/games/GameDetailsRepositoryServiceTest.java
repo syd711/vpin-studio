@@ -1,5 +1,8 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.cards.CardTemplate;
+import de.mephisto.vpin.server.highscores.cards.TemplateMapping;
+import de.mephisto.vpin.server.highscores.cards.TemplateMappingRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -10,6 +13,7 @@ import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -19,6 +23,9 @@ public class GameDetailsRepositoryServiceTest {
 
   @Mock
   private GameDetailsRepository gameDetailsRepository;
+
+  @Mock
+  private TemplateMappingRepository templateMappingRepository;
 
   @InjectMocks
   private GameDetailsRepositoryService service;
@@ -165,5 +172,29 @@ public class GameDetailsRepositoryServiceTest {
 
     // 2000 ids → batches of 999: [0..998], [999..1997], [1998..1999]
     verify(gameDetailsRepository, times(3)).deleteByPupId(anyList());
+  }
+
+  @Test
+  void delete_removesOwnDesignsButKeepsTemplates() {
+    CardTemplate design = new CardTemplate();
+    design.setId(5L);
+    design.setParentId(1L);
+    TemplateMapping designMapping = new TemplateMapping();
+    designMapping.setCardTemplate(design);
+    CardTemplate template = new CardTemplate();
+    template.setId(7L);
+    TemplateMapping sharedMapping = new TemplateMapping();
+    sharedMapping.setCardTemplate(template);
+    when(templateMappingRepository.findById(5L)).thenReturn(Optional.of(designMapping));
+    when(templateMappingRepository.findById(7L)).thenReturn(Optional.of(sharedMapping));
+    GameDetails details = new GameDetails();
+    details.setTemplateId(5L);
+    details.setWheelTemplateId(7L);
+
+    service.delete(details);
+
+    verify(templateMappingRepository).delete(designMapping);
+    verify(templateMappingRepository, never()).delete(sharedMapping);
+    verify(gameDetailsRepository).delete(details);
   }
 }

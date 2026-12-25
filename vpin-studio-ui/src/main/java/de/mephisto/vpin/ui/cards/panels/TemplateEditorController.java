@@ -15,6 +15,7 @@ import de.mephisto.vpin.restclient.cards.CardTemplate;
 import de.mephisto.vpin.restclient.cards.CardTemplateType;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.FrontendMediaRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
@@ -712,6 +713,9 @@ public class TemplateEditorController implements Initializable, MediaPlayerListe
       JFXFuture.supplyAsync(() -> client.getFrontendService().getFrontendMedia(this.gameRepresentation.get().getId()))
           .thenAcceptLater(frontendMedia -> {
             VPinScreen overlayScreen = VPinScreen.valueOf(template.getOverlayScreen());
+            if (Features.IS_STANDALONE) {
+              overlayScreen = VpxMediaFiles.getStandaloneScreen(overlayScreen);
+            }
             FrontendMediaItemRepresentation defaultMediaItem = frontendMedia.getDefaultMediaItem(overlayScreen);
             if (defaultMediaItem != null) {
               assetMediaPlayer = WidgetFactory.createAssetMediaPlayer(client, defaultMediaItem, true, false);

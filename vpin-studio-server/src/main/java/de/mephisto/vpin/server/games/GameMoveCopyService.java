@@ -45,6 +45,7 @@ import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import de.mephisto.vpin.server.highscores.cards.CardTemplatesService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -56,6 +57,10 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import de.mephisto.vpin.server.competitions.CompetitionGameMoveService;
+import de.mephisto.vpin.server.frontend.WheelAugmenter;
+import de.mephisto.vpin.server.wovp.WovpPatchService;
+
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -181,6 +186,9 @@ public class GameMoveCopyService {
   private MediasFolderService mediasFolderService;
 
   @Autowired
+  private CardTemplatesService cardTemplatesService;
+
+  @Autowired
   private BackglassService backglassService;
 
   @Autowired
@@ -210,6 +218,10 @@ public class GameMoveCopyService {
   @Lazy
   @Autowired
   private VRService vrService;
+
+  @Lazy
+  @Autowired
+  private CompetitionGameMoveService competitionGameMoveService;
 
   @Autowired
   private VPinMameRomAliasService romAliasService;
@@ -399,7 +411,7 @@ public class GameMoveCopyService {
     copyTableInfoFile(sourceFile, target, targetEmulator);
 
     String targetFileName = targetSubFolder != null ? FileUtils.joinGameFileName(targetSubFolder.getName(), target.getName()) : target.getName();
-    TableDetails targetTableDetails = resolveTargetTableDetails(original, returningGameId, importedGame, targetEmulator);
+    TableDetails targetTableDetails = resolveTargetTableDetails(original, returningGameId, importedGame, targetEmulator, move);
     targetTableDetails.setGameFileName(targetFileName);
     targetTableDetails.setGameDisplayName(original.getGameDisplayName());
     gameMediaService.saveTableDetails(targetTableDetails, returningGameId, false);
@@ -437,6 +449,7 @@ public class GameMoveCopyService {
       copyTableNamedFiles(sourceFile, targetParent, target.getName());
       copyTableNamedFolders(sourceFile, targetParent);
     }
+    copyTelemetryBackups(sourceFile, target);
     String script = readScript(original);
 
     //carry over ROM/NVRAM, ALT sound/color, DMD package and music assets, see method javadoc
@@ -493,8 +506,11 @@ public class GameMoveCopyService {
     if (StringUtils.isNotEmpty(original.getExtTableId())) {
       gameService.vpsLink(importedGame.getId(), original.getExtTableId(), original.getExtTableVersionId());
     }
+    cardTemplatesService.copyAssignments(original, gameService.getGame(importedGame.getId()));
 
     if (move) {
+      //before the scores of the original are deleted
+      competitionGameMoveService.reassign(original.getId(), returningGameId);
       //clean up the original table now that the copy at the target emulator succeeded;
       //assets not covered by copying above are intentionally left in place, see method javadoc
       DeleteDescriptor deleteDescriptor = new DeleteDescriptor();
@@ -529,6 +545,9 @@ public class GameMoveCopyService {
       if (!gameMediaService.deleteGame(deleteDescriptor)) {
         LOG.warn("Failed to fully clean up the original table \"{}\" after moving it.", original.getGameDisplayName());
       }
+      if (!sourceFile.exists()) {
+        deleteTelemetryBackups(sourceFile);
+      }
 
       if (perTableSource) {
         if (skipPinMAME) {
@@ -549,6 +568,9 @@ public class GameMoveCopyService {
     //the game has been scanned before its backglasses were copied: the backglass cache has no entry for them yet and
     //the cached game has no backglass versions (table overview, backglass side panel), both are refreshed here
     backglassService.getDirectB2SAndVersions(importedGame);
+
+    //the media has been copied without a competition badge
+    competitionGameMoveService.refreshWheelBadge(gameService.getGame(returningGameId));
 
     mediasFolderService.requestUpdate(returningGameId);
     LOG.info("{} of \"{}\" to emulator \"{}\" successful.", move ? "Move" : "Copy", importedGame.getGameDisplayName(), targetEmulator.getName());
@@ -615,11 +637,12 @@ public class GameMoveCopyService {
    *   <li>emulator id, game name (the media of the copy is named after it)</li>
    *   <li>the launcher list of the target emulator; the alternative launcher of the original is only kept if the
    *   target emulator offers it too</li>
+   *   <li>the competition ids, see {@link CompetitionGameMoveService#resolveTourneyId(String, String, boolean)}</li>
    *   <li>the media search term is cleared, the cloned media files are named after the game name</li>
    * </ul>
    * Falls back to the table details of the imported game when the ones of the original can't be read.
    */
-  private TableDetails resolveTargetTableDetails(Game original, int returningGameId, Game importedGame, GameEmulator targetEmulator) {
+  private TableDetails resolveTargetTableDetails(Game original, int returningGameId, Game importedGame, GameEmulator targetEmulator, boolean move) {
     TableDetails importedTableDetails = gameMediaService.getTableDetails(returningGameId);
     TableDetails targetTableDetails = gameMediaService.getTableDetails(original.getId());
     if (targetTableDetails == null) {
@@ -637,6 +660,8 @@ public class GameMoveCopyService {
       }
       targetTableDetails.setMediaSearch(null);
     }
+    String importedTourneyId = importedTableDetails != null ? importedTableDetails.getTourneyId() : null;
+    targetTableDetails.setTourneyId(CompetitionGameMoveService.resolveTourneyId(targetTableDetails.getTourneyId(), importedTourneyId, move));
     targetTableDetails.setEmulatorId(targetEmulator.getId());
     targetTableDetails.setGameName(importedGame.getGameName());
     return targetTableDetails;
@@ -680,6 +705,7 @@ public class GameMoveCopyService {
 
     if (folderLookupService.isPerTableFileStructure(original)) {
       List<File> skipped = new ArrayList<>(List.of(original.getVBSFile(), original.getResFile(),
+          WovpPatchService.getBackupFile(sourceFile), WovpPatchService.getScriptBackupFile(original.getVBSFile()),
           new File(sourceFile.getParentFile(), sourceFile.getParentFile().getName() + ".vbs")));
       // files named after the table keep its name, also if the folder of the original has the same name
       File[] tableFiles = sourceFile.getParentFile().listFiles(file -> file.isFile() && !skipped.contains(file)
@@ -1517,6 +1543,42 @@ public class GameMoveCopyService {
   }
 
   /**
+   * The backups created by the WOVP telemetry patch mark the tables whose telemetry has to be removed once the challenge
+   * is over, so they must stay with the patched table. A backup of an overwritten table is deleted.
+   */
+  static void copyTelemetryBackups(File sourceFile, File target) {
+    String sourceName = FilenameUtils.getBaseName(sourceFile.getName()) + ".vbs";
+    String targetName = FilenameUtils.getBaseName(target.getName()) + ".vbs";
+    copyTelemetryBackup(WovpPatchService.getBackupFile(sourceFile), WovpPatchService.getBackupFile(target));
+    copyTelemetryBackup(WovpPatchService.getScriptBackupFile(new File(sourceFile.getParentFile(), sourceName)),
+        WovpPatchService.getScriptBackupFile(new File(target.getParentFile(), targetName)));
+  }
+
+  private static void copyTelemetryBackup(File source, File target) {
+    try {
+      if (source.isFile()) {
+        org.apache.commons.io.FileUtils.copyFile(source, target);
+        LOG.info("Copied \"{}\" to \"{}\"", source.getAbsolutePath(), target.getAbsolutePath());
+      }
+      else if (target.isFile() && !target.delete()) {
+        LOG.warn("Failed to delete outdated backup \"{}\"", target.getAbsolutePath());
+      }
+    }
+    catch (IOException e) {
+      LOG.error("Failed to copy \"{}\": {}", source.getAbsolutePath(), e.getMessage(), e);
+    }
+  }
+
+  private static void deleteTelemetryBackups(File sourceFile) {
+    File script = new File(sourceFile.getParentFile(), FilenameUtils.getBaseName(sourceFile.getName()) + ".vbs");
+    for (File backup : List.of(WovpPatchService.getBackupFile(sourceFile), WovpPatchService.getScriptBackupFile(script))) {
+      if (backup.isFile() && !backup.delete()) {
+        LOG.warn("Failed to delete \"{}\"", backup.getAbsolutePath());
+      }
+    }
+  }
+
+  /**
    * Copies the folders named after the table that lie next to it in a folder shared with other tables, e.g.
    * {@code <table>.UltraDMD} or {@code <table>_assets}: {@code <table>}, {@code <table>.*} and {@code <table>_*}. Folders of
    * the installation (music, user, ...) and folders holding a table are left out. They keep their name, the script
@@ -1987,7 +2049,7 @@ public class GameMoveCopyService {
       File targetFile = new File(target, renamed != null ? renamed : file.getName());
       if (!targetFile.exists()) {
         target.mkdirs();
-        java.nio.file.Files.copy(file.toPath(), targetFile.toPath());
+        java.nio.file.Files.copy(WheelAugmenter.getOriginal(file).toPath(), targetFile.toPath());
         count++;
       }
     }
@@ -2001,18 +2063,36 @@ public class GameMoveCopyService {
     int count = 0;
     try (java.util.stream.Stream<java.nio.file.Path> paths = java.nio.file.Files.walk(source.toPath())) {
       for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) paths::iterator) {
-        File targetFile = target.toPath().resolve(source.toPath().relativize(path)).toFile();
+        java.nio.file.Path relative = source.toPath().relativize(path);
+        if (isWheelThumbsPath(relative)) {
+          continue;
+        }
+        File targetFile = target.toPath().resolve(relative).toFile();
         if (java.nio.file.Files.isDirectory(path)) {
           targetFile.mkdirs();
         }
         else if (overwrite || !targetFile.exists()) {
           targetFile.getParentFile().mkdirs();
-          java.nio.file.Files.copy(path, targetFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+          java.nio.file.Files.copy(WheelAugmenter.getOriginal(path.toFile()).toPath(), targetFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+          new WheelAugmenter(targetFile).discardBackup();
           count++;
         }
       }
     }
     return count;
+  }
+
+  /**
+   * The thumbnails of the wheel icons and the backups of the ones with a competition badge, both belong to the source.
+   */
+  private static boolean isWheelThumbsPath(java.nio.file.Path relative) {
+    for (java.nio.file.Path element : relative) {
+      String name = element.toString();
+      if (name.equalsIgnoreCase("vsthumbs") || name.equalsIgnoreCase("pthumbs")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -2048,11 +2128,11 @@ public class GameMoveCopyService {
     int count = 0;
     Map<VPinScreen, String> mediaTypes = getMediaTypes(media);
     for (VPinScreen screen : VPinScreen.values()) {
-      //sorted, so that "Table.mp4" gets the name without a number and not "Table01.mp4"
       List<File> files = media.getMediaItems(screen).stream()
           .map(FrontendMediaItem::getFile)
           .filter(file -> file != null && file.isFile())
-          .sorted(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER))
+          .sorted(MediasFolderService.COPY_ORDER)
+          .map(WheelAugmenter::getOriginal)
           .toList();
       int index = 0;
       for (File file : files) {

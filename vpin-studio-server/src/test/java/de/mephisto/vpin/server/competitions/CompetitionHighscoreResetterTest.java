@@ -27,6 +27,9 @@ class CompetitionHighscoreResetterTest {
   @Mock
   private HighscoreService highscoreService;
 
+  @Mock
+  private de.mephisto.vpin.server.frontend.FrontendStatusService frontendStatusService;
+
   @InjectMocks
   private CompetitionHighscoreResetter resetter;
 
@@ -62,6 +65,28 @@ class CompetitionHighscoreResetterTest {
 
     verify(highscoreService).resetHighscore(game);
     assertTrue(competition.isHighscoreResetDone());
+  }
+
+  @Test
+  void resetsAllCopies() {
+    Game copy = mock(Game.class);
+    when(highscoreBackupService.backup(any())).thenReturn(new File("backup"));
+
+    assertTrue(resetter.applyResetOnce(competition(true, false), game, java.util.List.of(game, copy), -1));
+
+    verify(highscoreService).resetHighscore(game);
+    verify(highscoreService).resetHighscore(copy);
+  }
+
+  @Test
+  void postponesReset_whileTableExitIsProcessed() {
+    when(frontendStatusService.isTableExitInProgress()).thenReturn(true);
+    Competition competition = competition(true, false);
+
+    assertFalse(resetter.applyResetOnce(competition, game, -1));
+
+    verifyNoInteractions(highscoreService);
+    assertFalse(competition.isHighscoreResetDone());
   }
 
   @Test

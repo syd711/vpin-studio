@@ -1187,6 +1187,9 @@ public class FolderLookupService {
     }
 
     File nvRamFile = resolveNvRamFile(game, getNvRamFolder(game));
+    if (isTableNvRamFolderUsed(game, emulator)) {
+      return nvRamFile;
+    }
     // VPinMAME may still write the nvram of a table in the per table layout into its shared nvram folder,
     // so use the shared one if there is no table specific one or the shared one has been written more recently
     File legacyNvRamFolder = getLegacyNvRamFolder(emulator);
@@ -1197,6 +1200,47 @@ public class FolderLookupService {
       }
     }
     return nvRamFile;
+  }
+
+  /**
+   * All existing nvram files {@link #getNvRamFile(Game)} chooses from. For tables in the per table layout, there may be one
+   * next to the table and one in the shared folder of VPinMAME.
+   */
+  @NonNull
+  public List<File> getNvRamFiles(@NonNull Game game) {
+    List<File> result = new ArrayList<>();
+    GameEmulator emulator = game.getEmulator();
+    File current = getNvRamFile(game);
+    if (emulator == null || current == null) {
+      return result;
+    }
+    if (current.exists()) {
+      result.add(current);
+    }
+    if (isPerTableFileStructure(game)) {
+      File tableNvRam = resolveNvRamFile(game, getNvRamFolder(game));
+      if (tableNvRam.exists() && !result.contains(tableNvRam)) {
+        result.add(tableNvRam);
+      }
+      File legacyNvRamFolder = isTableNvRamFolderUsed(game, emulator) ? null : getLegacyNvRamFolder(emulator);
+      if (legacyNvRamFolder != null && legacyNvRamFolder.exists()) {
+        File legacyNvRam = resolveNvRamFile(game, legacyNvRamFolder);
+        if (legacyNvRam.exists() && !result.contains(legacyNvRam)) {
+          result.add(legacyNvRam);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The PinMAME plugin of VPX 10.9 only uses the pinmame folder next to the table if it contains a roms folder. The shared
+   * folder of VPinMAME is not read or written then.
+   */
+  private boolean isTableNvRamFolderUsed(@NonNull Game game, @NonNull GameEmulator emulator) {
+    return isPluginUsed(emulator, "PinMAME")
+        && new File(game.getGameFolder(), PINMAME_FOLDER + "/roms").isDirectory()
+        && isPinMamePluginUsed(game, emulator);
   }
 
   @NonNull
@@ -1223,7 +1267,7 @@ public class FolderLookupService {
     if (!StringUtils.isEmpty(game.getScannedRom())) {
       File versionTextFile2 = findIgnoreCase(nvRamFolder, game.getScannedRom() + " v" + game.getNvOffset() + ".txt");
       if (versionTextFile2.exists()) {
-        return versionTextFile2;
+        return findIgnoreCase(nvRamFolder, game.getScannedRom() + ".nv");
       }
     }
 

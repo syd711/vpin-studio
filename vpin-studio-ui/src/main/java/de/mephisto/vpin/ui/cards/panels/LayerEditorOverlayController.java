@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import static de.mephisto.vpin.ui.Studio.Features;
+
 public class LayerEditorOverlayController extends LayerEditorBaseController {
 
   @FXML
@@ -25,6 +27,9 @@ public class LayerEditorOverlayController extends LayerEditorBaseController {
     setIconLock(cardTemplate.isLockOverlay(), cardTemplate.isTemplate());
 
     String overlayScreen = templateEditorController.getBeanBinder().getBean().getOverlayScreen();
+    if (Features.IS_STANDALONE && VPinScreen.Menu.name().equals(overlayScreen)) {
+      overlayScreen = VPinScreen.DMD.name();
+    }
     screensComboBox.setValue(overlayScreen);
   }
 
@@ -37,7 +42,8 @@ public class LayerEditorOverlayController extends LayerEditorBaseController {
     VPinScreens.remove(VPinScreen.AudioLaunch);
     VPinScreens.remove(VPinScreen.GameInfo);
     VPinScreens.remove(VPinScreen.GameHelp);
-    VPinScreens.remove(VPinScreen.DMD);
+    // there is no FullDMD screen in Standalone mode, its media is shown on the score view (DMD)
+    VPinScreens.remove(Features.IS_STANDALONE ? VPinScreen.Menu : VPinScreen.DMD);
     VPinScreens.remove(VPinScreen.Logo);
     VPinScreens.remove(VPinScreen.Wheel);
     VPinScreens.remove(VPinScreen.Other2);

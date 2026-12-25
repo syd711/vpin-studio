@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Service;
@@ -59,6 +60,10 @@ public class CompetitionService implements InitializingBean {
 
   @Autowired
   private CompetitionLifecycleService competitionLifecycleService;
+
+  @Lazy
+  @Autowired
+  private CompetitionHighscoreResetter highscoreResetter;
 
   private ScheduledFuture<?> competitionCheck;
 
@@ -203,6 +208,10 @@ public class CompetitionService implements InitializingBean {
     List<Competition> activeCompetitions = getActiveCompetitions();
     for (Competition activeCompetition : activeCompetitions) {
       if (activeCompetition.isActive() && !activeCompetition.isStarted()) {
+        if (activeCompetition.isHighscoreReset() && CompetitionType.OFFLINE.name().equals(activeCompetition.getType()) && highscoreResetter.isResetBlocked()) {
+          LOG.info("Postponed the start of {}: its highscore reset is due, but a table is played.", activeCompetition);
+          continue;
+        }
         try {
           LOG.info("Starting {}", activeCompetition);
           //update state
@@ -338,9 +347,13 @@ public class CompetitionService implements InitializingBean {
    * @param excluded the competitions that do not count as owner
    */
   public boolean isWheelBadgeClaimed(@Nullable Game game, @NonNull Predicate<Competition> excluded) {
-    if (game == null) {
-      return false;
-    }
+    return game != null && getWheelBadgeOwner(game, excluded).isPresent();
+  }
+
+  /**
+   * @return an active competition of the game that has a badge
+   */
+  public Optional<Competition> getWheelBadgeOwner(@NonNull Game game, @NonNull Predicate<Competition> excluded) {
     for (Competition competition : competitionsRepository.findAll()) {
       if (excluded.test(competition)) {
         continue;
@@ -349,10 +362,10 @@ public class CompetitionService implements InitializingBean {
         continue;
       }
       if (isCompetitionForGame(competition, game)) {
-        return true;
+        return Optional.of(competition);
       }
     }
-    return false;
+    return Optional.empty();
   }
 
   private static boolean isCompetitionForGame(@NonNull Competition competition, @NonNull Game game) {
@@ -383,7 +396,7 @@ public class CompetitionService implements InitializingBean {
       return highscoreService.getScoreSummary(serverId, game);
     }
 
-    ScoreSummary summary = highscoreService.getScoreSummaryWithDates(serverId, game);
+    ScoreSummary summary = highscoreService.getScoreSummaryWithDates(serverId, game, true);
     Instant start = competition.getStartDate();
     Instant end = competition.getEndDate();
     List<Score> scores = new ArrayList<>();

@@ -46,6 +46,7 @@ import de.mephisto.vpin.server.frontend.WheelAugmenter;
 import de.mephisto.vpin.server.frontend.WheelIconDelete;
 import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.highscores.cards.CardService;
+import de.mephisto.vpin.server.highscores.cards.CardTemplatesService;
 import de.mephisto.vpin.server.listeners.EventOrigin;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
@@ -160,6 +161,9 @@ public class GameMediaService extends MediaService {
 
   @Autowired
   private CardService cardService;
+
+  @Autowired
+  private CardTemplatesService cardTemplatesService;
 
   @Autowired
   private VpsService vpsService;
@@ -1102,6 +1106,7 @@ public class GameMediaService extends MediaService {
       else {
         frontendService.vpsLink(importedGame.getId(), original.getExtTableId(), original.getExtTableVersionId());
       }
+      cardTemplatesService.copyAssignments(original, gameService.getGame(importedGame.getId()));
       LOG.info("Cloning of \"{}\" successful.", importedGame.getGameDisplayName());
     }
 
@@ -1162,7 +1167,9 @@ public class GameMediaService extends MediaService {
 
           // never delete the target up front: Files.copy() replaces it and does nothing if it is the source itself
           cloneTarget.getParentFile().mkdirs();
-          Files.copy(mediaFile.toPath(), cloneTarget.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+          // without the badge of a competition, the clone does not have to be part of it
+          Files.copy(WheelAugmenter.getOriginal(mediaFile).toPath(), cloneTarget.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+          new WheelAugmenter(cloneTarget).discardBackup();
           LOG.info("Cloned media asset: {} to {}", mediaFile.getAbsolutePath(), cloneTarget.getAbsolutePath());
         }
         catch (Exception e) {

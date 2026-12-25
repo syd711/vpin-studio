@@ -7,6 +7,7 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.apache.commons.collections4.ListUtils;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -306,6 +307,49 @@ public class CardTemplatesService {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Applies the templates and the card settings of a table to its copy. An own design is copied too, as it is deleted
+   * with its table.
+   */
+  public synchronized void copyAssignments(@NonNull Game original, @NonNull Game target) {
+    try {
+      boolean changed = original.isCardDisabled() != target.isCardDisabled();
+      target.setCardDisabled(original.isCardDisabled());
+
+      for (CardTemplateType templateType : CardTemplateType.values()) {
+        Long templateId = original.getTemplateId(templateType);
+        CardTemplate template = templateId != null
+            ? templateMappingRepository.findById(templateId).map(TemplateMapping::getTemplate).orElse(null) : null;
+        if (template == null) {
+          continue;
+        }
+
+        Long oldTemplateId = target.getTemplateId(templateType);
+        if (!template.isTemplate()) {
+          template.setId(null);
+          template.setName(CardTemplate.CARD_TEMPLATE_PREFIX + target.getId());
+          templateId = save(template).getId();
+        }
+        target.setTemplateId(templateType, templateId);
+        changed = true;
+
+        if (oldTemplateId != null && !oldTemplateId.equals(templateId)) {
+          // the target has been overwritten
+          templateMappingRepository.findById(oldTemplateId)
+              .filter(mapping -> !mapping.getTemplate().isTemplate())
+              .ifPresent(templateMappingRepository::delete);
+        }
+      }
+
+      if (changed) {
+        gameService.save(target);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy the card templates of \"{}\": {}", original.getGameDisplayName(), e.getMessage(), e);
+    }
   }
 
   //-------------------------------------------------- Merge of templates

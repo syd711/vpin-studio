@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
 public class VPXCommandLineService implements ApplicationContextAware {
@@ -32,6 +33,17 @@ public class VPXCommandLineService implements ApplicationContextAware {
   private SystemService systemService;
 
   private ApplicationContext applicationContext;
+
+  private final AtomicInteger activeLaunches = new AtomicInteger();
+  private volatile long lastLaunchAt = 0;
+
+  /**
+   * @return true if a VPX process started by the Studio is running or has been started during the given time. This
+   * includes starts that are no actual play, e.g. the camera mode, exports and recordings.
+   */
+  public boolean isLaunchedByStudio(long withinMs) {
+    return activeLaunches.get() > 0 || System.currentTimeMillis() - lastLaunchAt < withinMs;
+  }
 
   /**
    * Resolves the executable used to launch the given game: the explicit alt exe, the table's alt launch exe
@@ -93,13 +105,18 @@ public class VPXCommandLineService implements ApplicationContextAware {
       GameStatusService gameStatusService = applicationContext.getBean(GameStatusService.class);
       gameStatusService.setCrash(null);
       long launchedAt = System.currentTimeMillis();
+      lastLaunchAt = launchedAt;
       Thread launchThread = new Thread(() -> {
+        activeLaunches.incrementAndGet();
         try {
           int exitCode = executor.executeCommand();
           checkForCrash(game, vpxExe, launchedAt, exitCode, gameStatusService);
         }
         catch (Exception e) {
           LOG.error("Failed to execute VPX command {}: {}", String.join(" ", strings), e.getMessage(), e);
+        }
+        finally {
+          activeLaunches.decrementAndGet();
         }
       });
       launchThread.setName("VPX Process [" + game.getGameDisplayName() + "]");
@@ -155,6 +172,7 @@ public class VPXCommandLineService implements ApplicationContextAware {
       // prependCmd=false: see execute() for the code page rationale
       SystemCommandExecutor executor = new SystemCommandExecutor(strings, false);
       executor.setDir(vpxExe.getParentFile());
+      lastLaunchAt = System.currentTimeMillis();
       executor.executeCommandAsync();
 
       StringBuilder standardErrorFromCommand = executor.getStandardErrorFromCommand();

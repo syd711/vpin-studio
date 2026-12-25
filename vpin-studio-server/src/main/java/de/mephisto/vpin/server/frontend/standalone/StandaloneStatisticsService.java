@@ -7,6 +7,7 @@ import de.mephisto.vpin.server.frontend.standalone.StandaloneConnector.InfoCount
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameStatusService;
 import de.mephisto.vpin.server.games.TableStatusChangedEvent;
+import de.mephisto.vpin.server.games.TableStatusChangedOrigin;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -64,6 +65,11 @@ public class StandaloneStatisticsService implements TableStatusChangeListener, I
   @Override
   public synchronized void tableLaunched(TableStatusChangedEvent event) {
     if (!Features.IS_STANDALONE) {
+      return;
+    }
+    if (TableStatusChangedOrigin.ORIGIN_EXTERNAL.equals(event.getOrigin())) {
+      // VPX has already increased its counters, so they can't be compared anymore
+      session = null;
       return;
     }
     if (session == null || session.gameId != event.getGame().getId()) {

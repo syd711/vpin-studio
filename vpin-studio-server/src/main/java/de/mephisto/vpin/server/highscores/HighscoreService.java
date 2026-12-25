@@ -127,6 +127,8 @@ public class HighscoreService implements InitializingBean {
     try {
       setPauseHighscoreEvents(true);
       HighscoreType highscoreType = game.getHighscoreType();
+      //resolved before anything is deleted, this is the file the emulator uses
+      File nvRamFile = highscoreResolver.getNvRamFile(game);
       boolean result = false;
       if (highscoreType != null) {
         switch (highscoreType) {
@@ -135,8 +137,12 @@ public class HighscoreService implements InitializingBean {
             break;
           }
           case NVRam: {
-            File nvRamFile = highscoreResolver.getNvRamFile(game);
-            result = nvRamFile == null || !nvRamFile.exists() || nvRamFile.delete();
+            result = deleteNvRamFiles(game, nvRamFile);
+            break;
+          }
+          case FPRam: {
+            File fpRamFile = highscoreResolver.getFpRamFile(game);
+            result = fpRamFile == null || !fpRamFile.exists() || fpRamFile.delete();
             break;
           }
           case Ini: {
@@ -159,7 +165,6 @@ public class HighscoreService implements InitializingBean {
       //always check nvram in case the highscore type was not determined
       NVRamList nvRamList = nvRamService.getResettedNVRams();
       if (nvRamList.contains(game.getRom()) || nvRamList.contains(game.getTableName())) {
-        File nvRamFile = highscoreResolver.getNvRamFile(game);
         if (nvRamFile != null && !nvRamService.copyResettedNvRam(nvRamFile)) {
           result = false;
         }
@@ -178,6 +183,41 @@ public class HighscoreService implements InitializingBean {
     return false;
   }
 
+  /**
+   * Tables in the per table layout may have a second, older nvram file in the shared folder of VPinMAME (or vice versa).
+   * It would be used again once the current one is deleted, so that the old scores are back.
+   */
+  private boolean deleteNvRamFiles(@NonNull Game game, @Nullable File nvRamFile) {
+    boolean result = nvRamFile == null || !nvRamFile.exists() || nvRamFile.delete();
+    for (File file : highscoreResolver.getNvRamFiles(game)) {
+      if (file.equals(nvRamFile)) {
+        continue;
+      }
+      if (isUsedByOtherGame(game, file)) {
+        LOG.warn("Kept outdated nvram file {}, it is used by another table.", file.getAbsolutePath());
+        continue;
+      }
+      //not part of the highscore backup
+      File backup = new File(file.getParentFile(), file.getName() + ".bak");
+      if ((!backup.exists() || backup.delete()) && file.renameTo(backup)) {
+        LOG.info("Renamed outdated nvram file {} to {}", file.getAbsolutePath(), backup.getName());
+      }
+      else {
+        LOG.error("Failed to rename outdated nvram file {}", file.getAbsolutePath());
+        result = false;
+      }
+    }
+    return result;
+  }
+
+  private boolean isUsedByOtherGame(@NonNull Game game, @NonNull File nvRamFile) {
+    if (gameService == null || StringUtils.isEmpty(game.getRom())) {
+      return false;
+    }
+    return gameService.getKnownGames(-1).stream()
+        .filter(other -> other.getId() != game.getId() && game.getRom().equalsIgnoreCase(other.getRom()))
+        .anyMatch(other -> nvRamFile.equals(highscoreResolver.getNvRamFile(other)));
+  }
 
   public void deleteHighscore(Game game) {
     resetHighscore(game);
@@ -374,10 +414,23 @@ public class HighscoreService implements InitializingBean {
   }
 
   public ScoreSummary getScoreSummaryWithDates(long serverId, @NonNull Game game) {
+    return getScoreSummaryWithDates(serverId, game, false);
+  }
+
+  /**
+   * @param skipInitialScores the first scan of a table dates all scores with the time of the scan, although the default
+   *                          scores of the ROM and scores made before are older. If set, these scores have no date.
+   *                          If the scan has been run after a game, the scores of known players keep it, since one of
+   *                          them may just have been made.
+   */
+  public ScoreSummary getScoreSummaryWithDates(long serverId, @NonNull Game game, boolean skipInitialScores) {
     ScoreSummary summary = getScoreSummary(serverId, game);
     List<Score> scores = summary.getScores();
     if (!scores.isEmpty()) {
       List<HighscoreVersion> versions = getHighscoreVersionsByGame(game.getId());
+      HighscoreVersion initialVersion = skipInitialScores ? versions.stream()
+          .filter(version -> version.getChangedPosition() < 0 && version.getOldRaw() == null)
+          .findFirst().orElse(null) : null;
       // to avoid parsing a version multiple time, use a local cache
       Map<HighscoreVersion, List<Score>> parsedVersions = new HashMap<>(versions.size());
 
@@ -408,7 +461,10 @@ public class HighscoreService implements InitializingBean {
             if (newScore.matches(oldScore)) {
               found = true;
               offset++;
-              newScore.setCreatedAt(version.getCreatedAt());
+              boolean undated = initialVersion != null && initialVersion.getNewRaw() != null
+                  && initialVersion.getNewRaw().equals(version.getOldRaw())
+                  && (initialVersion.getChangedPosition() == HighscoreVersion.INITIAL_VERSION_EXISTING_SCORES || newScore.getPlayer() == null);
+              newScore.setCreatedAt(undated ? null : version.getCreatedAt());
               // found score so stop iteration
               break;
             }
@@ -556,7 +612,8 @@ public class HighscoreService implements InitializingBean {
       newHighscore.setRaw(emptyRaw.toString());
       Highscore updatedNewHighScore = highscoreRepository.saveAndFlush(newHighscore);
 
-      HighscoreVersion highscoreVersion = newHighscore.toVersion(-1, emptyRaw.toString());
+      HighscoreVersion highscoreVersion = newHighscore.toVersion(isPlayed(eventOrigin)
+          ? HighscoreVersion.INITIAL_VERSION : HighscoreVersion.INITIAL_VERSION_EXISTING_SCORES, emptyRaw.toString());
       //!!! this is the first highscore version, so the old RAW value must be corrected to NULL
       highscoreVersion.setOldRaw(null);
       highscoreVersionRepository.saveAndFlush(highscoreVersion);
@@ -652,6 +709,13 @@ public class HighscoreService implements InitializingBean {
     triggerHighscoreUpdate(game, oldHighscore);
 
     return Optional.of(oldHighscore);
+  }
+
+  /**
+   * Whether the scan has been triggered by a table that was played, so that the scores may include new ones.
+   */
+  private static boolean isPlayed(@NonNull EventOrigin eventOrigin) {
+    return EventOrigin.TABLE_EXIT_EVENT.equals(eventOrigin) || EventOrigin.HIGHSCORE_FILE_CHANGE.equals(eventOrigin);
   }
 
   /**

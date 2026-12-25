@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.server.highscores.cards.TemplateMappingRepository;
 import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -12,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.invoke.MethodHandles;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class GameDetailsRepositoryService {
@@ -23,6 +26,9 @@ public class GameDetailsRepositoryService {
 
   @Autowired
   private EntityManager entityManager;
+
+  @Autowired
+  private TemplateMappingRepository templateMappingRepository;
 
   public GameDetails findByPupId(int pupId) {
     try {
@@ -36,7 +42,8 @@ public class GameDetailsRepositoryService {
         GameDetails keep = selectDuplicateToKeep(allByPupId);
         for (GameDetails duplicate : allByPupId) {
           if (duplicate != keep) {
-            delete(duplicate);
+            // the kept entry may use the same card design
+            gameDetailsRepository.delete(duplicate);
             LOG.warn("Deleted duplicate GameDetails entry {} of PUP id {}, kept entry {}", duplicate.getId(), pupId, keep.getId());
           }
         }
@@ -115,7 +122,27 @@ public class GameDetailsRepositoryService {
   }
 
   public void delete(@NonNull GameDetails byPupId) {
+    deleteCardDesigns(byPupId);
     gameDetailsRepository.delete(byPupId);
+  }
+
+  /**
+   * Deletes the own card and wheel designs of a table, shared templates are kept.
+   */
+  private void deleteCardDesigns(@NonNull GameDetails details) {
+    for (Long templateId : new Long[]{details.getTemplateId(), details.getInstructionCardTemplateId(), details.getWheelTemplateId()}) {
+      if (templateId == null) {
+        continue;
+      }
+      try {
+        templateMappingRepository.findById(templateId)
+            .filter(mapping -> !mapping.getTemplate().isTemplate())
+            .ifPresent(templateMappingRepository::delete);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to delete card design {}: {}", templateId, e.getMessage(), e);
+      }
+    }
   }
 
   public List<GameDetails> findAll() {
@@ -132,7 +159,13 @@ public class GameDetailsRepositoryService {
 
   @Transactional
   public void deleteByPupId(List<Long> ids) {
+    if (ids.isEmpty()) {
+      return;
+    }
     try {
+      Set<Long> pupIds = new HashSet<>(ids);
+      gameDetailsRepository.findAll().stream().filter(d -> pupIds.contains((long) d.getPupId())).forEach(this::deleteCardDesigns);
+
       int batchSize = 999;
       for (int i = 0; i < ids.size(); i += batchSize) {
         gameDetailsRepository.deleteByPupId(ids.subList(i, Math.min(i + batchSize, ids.size())));

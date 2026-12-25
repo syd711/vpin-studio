@@ -426,6 +426,45 @@ public class FolderLookupServiceTest {
   }
 
   @Test
+  void getNvRamFiles_returnsTableAndSharedFile() throws Exception {
+    File gamesFolder = tempDir.resolve("Tables").toFile();
+    File tableFolder = new File(gamesFolder, "Twister (1996)");
+    File tableNvRam = new File(tableFolder, "pinmame/nvram/twst_405.nv");
+    tableNvRam.getParentFile().mkdirs();
+    tableNvRam.createNewFile();
+    File sharedNvRam = tempDir.resolve("VPinMAME/nvram/twst_405.nv").toFile();
+    sharedNvRam.getParentFile().mkdirs();
+    sharedNvRam.createNewFile();
+    sharedNvRam.setLastModified(System.currentTimeMillis() - 60_000);
+
+    GameEmulator emulator = legacyEmulator();
+    lenient().when(emulator.getGamesFolder()).thenReturn(gamesFolder);
+    when(vPinMameService.getNvRamFolder()).thenReturn(sharedNvRam.getParentFile());
+    Game game = mockGame(emulator);
+    when(game.getGameFolder()).thenReturn(tableFolder);
+    when(game.getRom()).thenReturn("twst_405");
+
+    assertThat(folderLookupService.getNvRamFiles(game)).containsExactly(tableNvRam, sharedNvRam);
+  }
+
+  @Test
+  void nvOffsetMarkerOfScannedRom_returnsTheNvRamFile() throws Exception {
+    File nvRamFolder = tempDir.resolve("nvram").toFile();
+    nvRamFolder.mkdirs();
+    File nvRam = new File(nvRamFolder, "real.nv");
+    nvRam.createNewFile();
+    new File(nvRamFolder, "real v2.txt").createNewFile();
+    GameEmulator emulator = legacyEmulator();
+    when(vPinMameService.getNvRamFolder()).thenReturn(nvRamFolder);
+    Game game = mockGame(emulator);
+    when(game.getRom()).thenReturn("alias");
+    when(game.getScannedRom()).thenReturn("real");
+    when(game.getNvOffset()).thenReturn(2);
+
+    assertThat(folderLookupService.getNvRamFile(game)).isEqualTo(nvRam);
+  }
+
+  @Test
   void nvRamIsResolvedFromRegistryFolderWithoutMameDirectoryOrPinMameFolder() throws Exception {
     // VPinMAME not installed inside the VPX folder (e.g. a separate VPX 10.8.1 installation): the emulator has no
     // mame directory, the table folder has no pinmame folder, but the registry knows the shared nvram folder

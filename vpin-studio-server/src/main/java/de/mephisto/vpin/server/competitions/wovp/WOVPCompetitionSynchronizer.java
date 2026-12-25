@@ -23,7 +23,6 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.GameStatusService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
-import de.mephisto.vpin.server.vpx.VPXUtil;
 import de.mephisto.vpin.server.wovp.WovpPatchService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -34,6 +33,7 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
@@ -197,9 +197,34 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
     }
     for (Competition competition : competitionService.getWeeklyCompetitions()) {
       if (competition.getGameId() > 0) {
-        applyTelemetryPatch(gameService.getGame(competition.getGameId()), wovpSettings, true);
+        for (Game game : getTelemetryGames(competition)) {
+          applyTelemetryPatch(game, wovpSettings, true);
+        }
       }
     }
+  }
+
+  /**
+   * The matched table and its copies: the same table version may be installed for several emulators, a score can be
+   * submitted for each of them.
+   */
+  private List<Game> getTelemetryGames(@NonNull Competition competition) {
+    List<Game> result = new ArrayList<>();
+    if (competition.getGameId() <= 0) {
+      return result;
+    }
+    Game matched = gameService.getGame(competition.getGameId());
+    if (matched != null) {
+      result.add(matched);
+    }
+    if (!StringUtils.isEmpty(competition.getVpsTableId()) && !StringUtils.isEmpty(competition.getVpsTableVersionId())) {
+      for (Game copy : gameService.getGamesByVpsTableId(competition.getVpsTableId(), competition.getVpsTableVersionId())) {
+        if (copy.getId() != competition.getGameId() && copy.getGameFile() != null && copy.getGameFile().exists()) {
+          result.add(copy);
+        }
+      }
+    }
+    return result;
   }
 
   /**
@@ -214,7 +239,7 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
       return;
     }
     for (Game game : gameService.getGames()) {
-      if (game.isVpxGame() && WovpPatchService.getBackupFile(game.getGameFile()).exists()) {
+      if (game.isVpxGame() && WovpPatchService.hasBackup(game)) {
         applyTelemetryPatch(game, wovpSettings, false);
       }
     }
@@ -231,11 +256,11 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
     }
     String action = add ? "patch" : "removal";
     try {
-      if (!add && competitionService.getWeeklyCompetitions().stream().anyMatch(c -> c.getGameId() == game.getId())) {
+      if (!add && competitionService.getWeeklyCompetitions().stream().anyMatch(c -> getTelemetryGames(c).stream().anyMatch(g -> g.getId() == game.getId()))) {
         return;
       }
       //tables patched with an outdated telemetry script are updated
-      boolean done = add ? wovpPatchService.isPatchUpToDate(game.getId()) : !wovpPatchService.isPatched(game.getId());
+      boolean done = add ? wovpPatchService.isPatchUpToDate(game.getId()) : !wovpPatchService.isTelemetryPresent(game.getId());
       if (done) {
         return;
       }
@@ -421,9 +446,10 @@ public class WOVPCompetitionSynchronizer implements InitializingBean {
 
   private boolean validateGameScript(Game game, @Nullable List<String> terms) {
     if (terms != null) {
-      String s = VPXUtil.readScript(game.getGameFile());
+      //the .vbs file next to the table wins over the script of the table
+      String s = WovpPatchService.readEffectiveScript(game);
       for (String term : terms) {
-        if (!s.contains(term)) {
+        if (s == null || !s.contains(term)) {
           return false;
         }
       }

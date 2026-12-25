@@ -124,7 +124,9 @@ public class CardGenerationPreferencesController implements Initializable {
       });
     });
 
-    cardBackupAssetCheckbox.setSelected(cardSettings.isBackupAsset());
+    // existing media is always kept in Standalone mode
+    cardBackupAssetCheckbox.setSelected(cardSettings.isBackupAsset() || Features.IS_STANDALONE);
+    cardBackupAssetCheckbox.setDisable(Features.IS_STANDALONE);
     cardBackupAssetCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
       Platform.runLater(() -> {
         cardSettings.setBackupAsset(newValue);

@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 @Service
 public class HighscoreResolver implements InitializingBean {
@@ -111,6 +112,14 @@ public class HighscoreResolver implements InitializingBean {
   @Nullable
   public File getNvRamFile(@NonNull Game game) {
     return folderLookupService.getNvRamFile(game);
+  }
+
+  /**
+   * All existing nvram files of the game, see {@link FolderLookupService#getNvRamFiles(Game)}.
+   */
+  @NonNull
+  public List<File> getNvRamFiles(@NonNull Game game) {
+    return folderLookupService.getNvRamFiles(game);
   }
 
   @Nullable

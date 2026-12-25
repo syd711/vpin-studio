@@ -135,7 +135,7 @@ public class PreferencesController extends SettingsSceneController implements In
       return;
     }
     boolean mediaSupported = MediaSupport.isSupportedByAnyEmulator();
-    for (String screen : List.of("preference-asset-sources.fxml", "preference-validators_screens.fxml")) {
+    for (String screen : List.of("preference-asset-sources.fxml", "preference-validators_screens.fxml", "preference-highscore_cards.fxml")) {
       navigation.find(screen).setEnabled(mediaSupported);
       if (!mediaSupported && screen.equals(lastScreen)) {
         lastScreen = "preference-settings-cabinet.fxml";
