@@ -427,10 +427,16 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     if (!Objects.equals(this.targetFolder, targetFolder)) {
       this.targetFolder = targetFolder;
       if (!keepLog) {
-        // the log belongs to the previous folder
-        showLog(null, LogType.COMPARISON, null);
+        clearLog();
       }
     }
+  }
+
+  /**
+   * Removes the shown log, e.g. because it belongs to another folder.
+   */
+  public void clearLog() {
+    showLog(null, LogType.COMPARISON, null);
   }
 
   /**

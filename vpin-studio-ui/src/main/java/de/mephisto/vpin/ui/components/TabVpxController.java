@@ -481,6 +481,10 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     }
     if (target != null && (defaultsTarget == null || !isSameTarget(defaultsTarget, target)
         || !isSameFolder(defaultsTarget.folder(), target.folder()))) {
+      if (!keepLog && defaultsTarget != null && !isSameFolder(defaultsTarget.folder(), target.folder())) {
+        // the update panel does not know a changed component folder
+        componentUpdateController.clearLog();
+      }
       defaultsTarget = target;
       componentUpdateController.selectDefaults();
     }
