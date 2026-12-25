@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 @Service
 public class FrontendStatusService implements InitializingBean {
@@ -89,6 +90,9 @@ public class FrontendStatusService implements InitializingBean {
   /** the table that has been started outside of the Studio, see {@link #notifyExternalLaunch(Game)} */
   private volatile Game externalGame;
 
+  /** the last launch event without an exit event, null if no table is running */
+  private volatile TableStatusChangedEvent activeLaunch;
+
   public FrontendControl getPinUPControlFor(VPinScreen screen) {
     return frontendService.getPinUPControlFor(screen);
   }
@@ -120,7 +124,14 @@ public class FrontendStatusService implements InitializingBean {
       return;
     }
 
-    TableStatusChangedEvent event = new TableStatusChangedEvent() {
+    TableStatusChangedEvent event = createEvent(game, origin, emulatorStarted);
+    activeLaunch = started ? event : null;
+    notifyTableStatusChange(event, started, listener -> true);
+  }
+
+  @NonNull
+  private static TableStatusChangedEvent createEvent(@NonNull Game game, @NonNull TableStatusChangedOrigin origin, boolean emulatorStarted) {
+    return new TableStatusChangedEvent() {
       private final Date eventTime = new Date();
 
       @NonNull
@@ -144,8 +155,13 @@ public class FrontendStatusService implements InitializingBean {
         return emulatorStarted;
       }
     };
+  }
 
+  private void notifyTableStatusChange(@NonNull TableStatusChangedEvent event, boolean started, @NonNull Predicate<TableStatusChangeListener> filter) {
     for (TableStatusChangeListener listener : this.tableStatusChangeListeners) {
+      if (!filter.test(listener)) {
+        continue;
+      }
       try {
         if (started) {
           listener.tableLaunched(event);
@@ -159,7 +175,7 @@ public class FrontendStatusService implements InitializingBean {
         // e.g. InputEventService (which tracks emulatorRunning for the pause button) registers last
         // and would otherwise silently stop receiving table launch/exit events until a restart.
         LOG.error("Listener {} failed to handle table {} event for \"{}\": {}",
-            listener.getClass().getSimpleName(), started ? "launch" : "exit", game.getGameDisplayName(), e.getMessage(), e);
+            listener.getClass().getSimpleName(), started ? "launch" : "exit", event.getGame().getGameDisplayName(), e.getMessage(), e);
       }
     }
   }
@@ -257,11 +273,24 @@ public class FrontendStatusService implements InitializingBean {
     }
   }
 
+  /**
+   * The frontend and all emulators have been terminated. Nobody else reports the end of a table that was running.
+   */
   public void notifyFrontendExit() {
+    notifyFrontendExit(true);
+  }
+
+  /**
+   * @param fireTableExit false on the shutdown of the server, the table is still running then
+   */
+  private void notifyFrontendExit(boolean fireTableExit) {
     if (!eventsEnabled) {
       LOG.info("Skipping notifyFrontendExit, because the event handling is disabled");
       return;
     }
+
+    //before the reset of the game status, the listeners still need the pauses of the game
+    TableStatusChangedEvent killedTable = fireTableExit ? notifyTableKilled() : null;
 
     //reset game status
     GameStatus status = gameStatusService.getStatus();
@@ -282,6 +311,54 @@ public class FrontendStatusService implements InitializingBean {
         LOG.error("Listener {} failed to handle frontendExited event: {}", listener.getClass().getSimpleName(), e.getMessage(), e);
       }
     }
+
+    if (killedTable != null) {
+      finishTableKilled(killedTable);
+    }
+  }
+
+  /**
+   * Fires the exit event of the running table for all listeners that process it right away, the next table may be launched
+   * directly after this call.
+   *
+   * @return the exit event for the remaining listeners, null if no table was running
+   */
+  @Nullable
+  private TableStatusChangedEvent notifyTableKilled() {
+    TableStatusChangedEvent launch = activeLaunch;
+    if (launch == null || !gameStatusService.getStatus().isActive()) {
+      return null;
+    }
+    boolean emulatorStarted;
+    synchronized (this) {
+      emulatorStarted = activeStudioLaunchMonitor == null || activeStudioLaunchMonitor.emulatorDetected;
+      stopStudioLaunchMonitor();
+    }
+    externalGame = null;
+    activeLaunch = null;
+
+    LOG.info("\"{}\" has been terminated, firing table exit.", launch.getGame().getGameDisplayName());
+    TableStatusChangedEvent event = createEvent(launch.getGame(), launch.getOrigin(), emulatorStarted);
+    notifyTableStatusChange(event, false, listener -> !listener.isTableExitSlow());
+    return event;
+  }
+
+  private void finishTableKilled(@NonNull TableStatusChangedEvent event) {
+    Game game = event.getGame();
+    tableExitsInProgress.incrementAndGet();
+    SLOG.initLog(game.getId());
+    new Thread(() -> {
+      try {
+        notifyTableStatusChange(event, false, TableStatusChangeListener::isTableExitSlow);
+        HighscoreEventLog highscoreEventLog = SLOG.finalizeEventLog(game.getId());
+        if (highscoreEventLog != null) {
+          gameService.saveEventLog(highscoreEventLog);
+        }
+      }
+      finally {
+        tableExitsInProgress.decrementAndGet();
+      }
+    }, "Game Exit Thread [" + game.getGameDisplayName() + "]").start();
   }
 
   public boolean gameLaunch(@NonNull String table, @Nullable String emuDirOrName) {
@@ -605,7 +682,7 @@ public class FrontendStatusService implements InitializingBean {
 
   @Override
   public void afterPropertiesSet() throws Exception {
-    Thread shutdownHook = new Thread(this::notifyFrontendExit);
+    Thread shutdownHook = new Thread(() -> notifyFrontendExit(false));
     Runtime.getRuntime().addShutdownHook(shutdownHook);
 
     frontendService.setFrontendStatusService(this);

@@ -4,8 +4,10 @@ import de.mephisto.vpin.restclient.achievements.VpxPluginStatus;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.vpx.VpxLaunchOptions;
+import de.mephisto.vpin.server.vpx.VpxPluginFolders;
 import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -34,6 +36,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.List;
@@ -88,6 +91,13 @@ public class VpxPluginInstaller {
   private static final String STATE_ENABLED_INI = "enabledIni";
   /** state.json: the user disabled a plugin in VPX, only an explicit installation enables it again */
   private static final String STATE_USER_DISABLED = "userDisabled";
+  /** state.json: folders the plugins were installed into before, VPX installations side by side share one ini */
+  private static final String STATE_PREVIOUS_FOLDERS = "previousFolders";
+  private static final String PLUGIN_CFG = "plugin.cfg";
+  private static final String PLUGIN_CFG_DISABLED = "plugin.cfg.studio-disabled";
+  /** the builds the Achievement Watcher installs: hash → VPX version */
+  private static final Map<String, String> WATCHER_BUILDS = Map.of(
+      "c99c2ab7488d38485d8888eb43d774a08d79ebacdc3e623151a9b1f0cd131c06", "10.8.1.5436");
 
   @Autowired
   private EmulatorService emulatorService;
@@ -200,23 +210,10 @@ public class VpxPluginInstaller {
         status = result;
         return result;
       }
-      File pmDll = new File(vpxFolder, "plugins/" + PINMAME_FOLDER + "/" + PINMAME_DLL);
-      File backup = new File(pmDll.getParentFile(), PINMAME_DLL + PINMAME_BACKUP_SUFFIX);
-      if (pmDll.isFile() && backup.isFile() && strings(state.get("patchedShas")).contains(sha256(pmDll))) {
-        Files.copy(backup.toPath(), pmDll.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        LOG.info("Restored the official PinMAME plugin {}", pmDll.getAbsolutePath());
-      }
+      restorePinmame(vpxFolder, state);
       disableScoreServer(vpxFolder, state);
       if (removeFiles) {
-        File ssDir = new File(vpxFolder, "plugins/" + SCORE_SERVER_FOLDER);
-        if (ssDir.exists()) {
-          FileUtils.deleteDirectory(ssDir);
-          LOG.info("Deleted the score-server plugin {}", ssDir.getAbsolutePath());
-        }
-        // the backup is only obsolete once the official plugin is back in place
-        if (backup.isFile() && pmDll.isFile() && !strings(state.get("patchedShas")).contains(sha256(pmDll))) {
-          Files.delete(backup.toPath());
-        }
+        deletePluginFiles(vpxFolder, state);
       }
       state.remove("installedTag");
       saveState(state);
@@ -236,24 +233,166 @@ public class VpxPluginInstaller {
     }
   }
 
+  private void restorePinmame(File vpxFolder, ObjectNode state) throws IOException {
+    File pmDll = new File(vpxFolder, "plugins/" + PINMAME_FOLDER + "/" + PINMAME_DLL);
+    File backup = new File(pmDll.getParentFile(), PINMAME_DLL + PINMAME_BACKUP_SUFFIX);
+    if (pmDll.isFile() && strings(state.get("patchedShas")).contains(sha256(pmDll))) {
+      if (!backup.isFile()) {
+        LOG.warn("There is no backup of the official PinMAME plugin for {}, the plugin of the VPin Studio is kept.", pmDll.getAbsolutePath());
+        return;
+      }
+      Files.copy(backup.toPath(), pmDll.toPath(), StandardCopyOption.REPLACE_EXISTING);
+      LOG.info("Restored the official PinMAME plugin {}", pmDll.getAbsolutePath());
+    }
+  }
+
+  /**
+   * Deletes the score-server plugin and the backup of the official PinMAME plugin.
+   */
+  private void deletePluginFiles(File vpxFolder, ObjectNode state) throws IOException {
+    File ssDir = new File(vpxFolder, "plugins/" + SCORE_SERVER_FOLDER);
+    if (ssDir.exists()) {
+      FileUtils.deleteDirectory(ssDir);
+      LOG.info("Deleted the score-server plugin {}", ssDir.getAbsolutePath());
+    }
+    // the backup is only obsolete once the official plugin is back in place
+    File pmDll = new File(vpxFolder, "plugins/" + PINMAME_FOLDER + "/" + PINMAME_DLL);
+    File backup = new File(pmDll.getParentFile(), PINMAME_DLL + PINMAME_BACKUP_SUFFIX);
+    if (backup.isFile() && pmDll.isFile() && !strings(state.get("patchedShas")).contains(sha256(pmDll))) {
+      Files.delete(backup.toPath());
+    }
+  }
+
+  /**
+   * The plugins are only maintained in one VPX installation, but all installations of the same VPX version read the same
+   * ini with the enabled score-server. So the plugins the Studio left in other installations are removed (e.g. after a
+   * newer VPX was installed next to the old one), and builds that crash the VPX there are switched off.
+   */
+  private void cleanupOtherFolders(ObjectNode state, @Nullable File currentFolder) throws IOException {
+    List<File> previous = strings(state.get(STATE_PREVIOUS_FOLDERS), false).stream().map(File::new).toList();
+    Set<File> folders = new LinkedHashSet<>(previous);
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      if (emulator.getInstallationFolder() != null) {
+        folders.add(emulator.getInstallationFolder());
+      }
+    }
+    folders.removeIf(f -> !f.isDirectory() || (currentFolder != null && isSame(f, currentFolder)));
+    boolean complete = true;
+    for (File folder : folders) {
+      File ssDll = scoreServerDll(folder);
+      File pmDll = new File(folder, "plugins/" + PINMAME_FOLDER + "/" + PINMAME_DLL);
+      boolean ownServer = ssDll.isFile() && (containsFolder(previous, folder) || knownBuildVersion(sha256(ssDll)) != null);
+      boolean ownPinmame = pmDll.isFile() && strings(state.get("patchedShas")).contains(sha256(pmDll));
+      if ((ownServer || ownPinmame || isWatcherBuildIncompatible(folder)) && isRunning()) {
+        complete = false; // done by the next check
+        continue;
+      }
+      if (ownServer || ownPinmame) {
+        LOG.info("Removing the VPX plugins of the VPin Studio from {}, they are not maintained there anymore.", folder.getAbsolutePath());
+        restorePinmame(folder, state);
+        if (ownServer) {
+          deletePluginFiles(folder, state);
+        }
+      }
+      disableIncompatibleWatcherBuild(folder);
+    }
+    if (complete && state.has(STATE_PREVIOUS_FOLDERS)) {
+      state.remove(STATE_PREVIOUS_FOLDERS);
+      saveState(state);
+    }
+  }
+
+  private static File scoreServerDll(File vpxFolder) {
+    return new File(vpxFolder, "plugins/" + SCORE_SERVER_FOLDER + "/" + SCORE_SERVER_DLL);
+  }
+
+  private static boolean isSame(File a, File b) {
+    return a.getAbsolutePath().equalsIgnoreCase(b.getAbsolutePath());
+  }
+
+  private static boolean containsFolder(List<File> folders, File folder) {
+    return folders.stream().anyMatch(f -> isSame(f, folder));
+  }
+
+  private boolean isWatcherBuildIncompatible(File vpxFolder) throws IOException {
+    File ssDll = scoreServerDll(vpxFolder);
+    if (!ssDll.isFile() || !new File(ssDll.getParentFile(), PLUGIN_CFG).isFile()) {
+      return false;
+    }
+    String buildVersion = watcherBuilds().get(sha256(ssDll));
+    return buildVersion != null && isIncompatible(vpxFolder, buildVersion);
+  }
+
+  /**
+   * Package visible for tests.
+   */
+  Map<String, String> watcherBuilds() {
+    return WATCHER_BUILDS;
+  }
+
+  /**
+   * The plugin of the Achievement Watcher is not deleted: VPX ignores a plugin folder without a plugin.cfg.
+   */
+  private boolean disableIncompatibleWatcherBuild(File vpxFolder) throws IOException {
+    if (!isWatcherBuildIncompatible(vpxFolder)) {
+      return false;
+    }
+    File cfg = new File(scoreServerDll(vpxFolder).getParentFile(), PLUGIN_CFG);
+    Files.move(cfg.toPath(), new File(cfg.getParentFile(), PLUGIN_CFG_DISABLED).toPath(), StandardCopyOption.REPLACE_EXISTING);
+    LOG.warn("The score-server plugin of the Achievement Watcher in {} was built for another VPX version and crashes VPX {}, renamed {} to {}.",
+        vpxFolder.getAbsolutePath(), getPluginVpxVersions(vpxFolder), PLUGIN_CFG, PLUGIN_CFG_DISABLED);
+    return true;
+  }
+
+  /**
+   * @return true if a plugin of the given build crashes the VPX of the folder, false if the version of VPX is unknown
+   */
+  private boolean isIncompatible(File vpxFolder, String buildVersion) {
+    List<String> versions = getPluginVpxVersions(vpxFolder);
+    return !versions.isEmpty() && versions.stream().noneMatch(v -> VpxIni.isPluginCompatible(v, buildVersion));
+  }
+
+  /**
+   * @return the versions of the VPX in the folder that load plugins: the one of the emulator, or the ones of the
+   * executables if there is no emulator for the folder or it uses an older VPX
+   */
+  private List<String> getPluginVpxVersions(File vpxFolder) {
+    GameEmulator emulator = findEmulator(vpxFolder);
+    if (emulator != null && isSupportedVersion(emulator.getEmulatorVersion())) {
+      return List.of(emulator.getEmulatorVersion());
+    }
+    return readVpxVersions(vpxFolder).stream().filter(VpxPluginInstaller::isSupportedVersion).toList();
+  }
+
+  /**
+   * Package visible for tests.
+   */
+  List<String> readVpxVersions(File vpxFolder) {
+    return EmulatorVersion.getInstalled64BitVersions(vpxFolder);
+  }
+
   /**
    * Disables the score-server in the ini of the VPX version the plugins were installed for and in the ini of the
    * version installed now: a VPX update (10.8 to 10.9) copies the settings into a new ini that VPX reads instead.
    */
   private void disableScoreServer(File vpxFolder, ObjectNode state) throws IOException {
-    Set<File> inis = new LinkedHashSet<>();
-    GameEmulator emulator = findEmulator(vpxFolder);
-    VpxLaunchOptions options = VpxLaunchOptions.of(emulator);
-    inis.add(VpxIni.find(appData(), vpxFolder, state.path("vpxVersion").asString(null), options));
-    if (emulator != null) {
-      inis.add(VpxIni.find(appData(), vpxFolder, emulator.getEmulatorVersion(), options));
+    Map<File, String> inis = new LinkedHashMap<>();
+    VpxLaunchOptions options = VpxLaunchOptions.of(findEmulator(vpxFolder));
+    List<String> versions = new ArrayList<>(getPluginVpxVersions(vpxFolder));
+    versions.add(state.path("vpxVersion").asString(null));
+    for (String version : versions) {
+      File ini = VpxIni.find(appData(), vpxFolder, version, options);
+      if (ini != null) {
+        inis.putIfAbsent(ini, version);
+      }
     }
-    for (File ini : inis) {
-      if (isDisabledByUser(ini, state)) {
+    for (Map.Entry<File, String> entry : inis.entrySet()) {
+      File ini = entry.getKey();
+      if (isDisabledByUser(ini, entry.getValue(), state)) {
         // kept for the next plugin build, e.g. after a VPX update
         state.put(STATE_USER_DISABLED, true);
       }
-      if (ini != null && VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID)) {
+      if (VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID)) {
         VpxIni.setPluginEnabled(ini, SCORE_SERVER_ID, false);
         LOG.info("Disabled the score-server plugin in {}", ini.getAbsolutePath());
       }
@@ -264,7 +403,7 @@ public class VpxPluginInstaller {
   /**
    * Startup check: a VPX update into the same folder leaves the score-server plugin of the old VPX version in place,
    * which crashes the new VPX while it loads its plugins. Runs whether the live tracking is on or not, a plugin
-   * build that is not known (e.g. built by hand) is left alone.
+   * build that is not known (e.g. built by hand) is left alone. The plugins left in other VPX installations are removed.
    *
    * @return true if an incompatible plugin was uninstalled
    */
@@ -272,24 +411,28 @@ public class VpxPluginInstaller {
     if (!OSUtil.isWindows()) {
       return false;
     }
+    lock.lock();
     try {
       ObjectNode state = loadState();
       File vpxFolder = resolveVpxFolder(state);
+      cleanupOtherFolders(state, vpxFolder);
       if (vpxFolder == null) {
         return false;
       }
-      File ssDll = new File(vpxFolder, "plugins/" + SCORE_SERVER_FOLDER + "/" + SCORE_SERVER_DLL);
-      GameEmulator emulator = findEmulator(vpxFolder);
-      if (!ssDll.isFile() || emulator == null || emulator.getEmulatorVersion() == null) {
+      File ssDll = scoreServerDll(vpxFolder);
+      List<String> vpxVersion = getPluginVpxVersions(vpxFolder);
+      if (!ssDll.isFile() || vpxVersion.isEmpty()) {
         return false;
       }
-      String vpxVersion = emulator.getEmulatorVersion();
+      if (isWatcherBuildIncompatible(vpxFolder)) {
+        return !isRunning() && disableIncompatibleWatcherBuild(vpxFolder);
+      }
       String buildVersion = knownBuildVersion(sha256(ssDll));
       if (buildVersion == null) {
         LOG.info("The score-server plugin {} is no VPin Studio build, its compatibility with VPX {} is not checked.", ssDll.getAbsolutePath(), vpxVersion);
         return false;
       }
-      if (VpxIni.isPluginCompatible(vpxVersion, buildVersion)) {
+      if (!isIncompatible(vpxFolder, buildVersion)) {
         return false;
       }
       LOG.warn("The score-server plugin in {} was built for VPX {} and crashes VPX {}, uninstalling it.", vpxFolder.getAbsolutePath(), buildVersion, vpxVersion);
@@ -299,6 +442,9 @@ public class VpxPluginInstaller {
     catch (Exception e) {
       LOG.error("VPX plugin compatibility check failed: {}", e.getMessage(), e);
       return false;
+    }
+    finally {
+      lock.unlock();
     }
   }
 
@@ -331,17 +477,18 @@ public class VpxPluginInstaller {
   }
 
   /**
-   * The VPX emulator installed in the given folder (the plugins belong to it), the newest one if none matches.
+   * The VPX emulator installed in the given folder (the plugins belong to it), null if there is none anymore. The version
+   * and the launch options of another emulator say nothing about the VPX in this folder.
    */
   @Nullable
   private GameEmulator findEmulator(File vpxFolder) {
     for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
       File folder = emulator.getInstallationFolder();
-      if (folder != null && folder.getAbsolutePath().equalsIgnoreCase(vpxFolder.getAbsolutePath())) {
+      if (folder != null && isSame(folder, vpxFolder)) {
         return emulator;
       }
     }
-    return findVpxEmulator();
+    return null;
   }
 
   /**
@@ -349,7 +496,16 @@ public class VpxPluginInstaller {
    */
   public boolean isInstalled() {
     File vpxFolder = resolveVpxFolder(loadState());
-    return vpxFolder != null && new File(vpxFolder, "plugins/" + SCORE_SERVER_FOLDER + "/" + SCORE_SERVER_DLL).isFile();
+    return vpxFolder != null && scoreServerDll(vpxFolder).isFile();
+  }
+
+  /**
+   * @return true if the plugins are installed in the VPX installation of the given emulator
+   */
+  public boolean isInstalledFor(@Nullable GameEmulator emulator) {
+    File vpxFolder = resolveVpxFolder(loadState());
+    return vpxFolder != null && emulator != null && emulator.getInstallationFolder() != null
+        && isSame(vpxFolder, emulator.getInstallationFolder()) && scoreServerDll(vpxFolder).isFile();
   }
 
   /**
@@ -404,7 +560,7 @@ public class VpxPluginInstaller {
       state.remove(STATE_ENABLED_INI);
       saveState(state);
     }
-    else if (isDisabledByUser(findIni(vpxFolder, version), state)) {
+    else if (isDisabledByUser(findIni(vpxFolder, version), version, state)) {
       if (!state.path(STATE_USER_DISABLED).asBoolean(false)) {
         state.put(STATE_USER_DISABLED, true);
         saveState(state);
@@ -412,6 +568,14 @@ public class VpxPluginInstaller {
       res.state = VpxPluginStatus.DISABLED_IN_VPX;
       res.installedTag = state.path("installedTag").asString(null);
       return res;
+    }
+    String previousFolder = state.path("vpxFolder").asString("");
+    if (!previousFolder.isEmpty() && !isSame(new File(previousFolder), vpxFolder)) {
+      // the backup hash belongs to the previous installation
+      state.remove("originalSha");
+      if (!strings(state.get(STATE_PREVIOUS_FOLDERS), false).contains(previousFolder)) {
+        (state.get(STATE_PREVIOUS_FOLDERS) instanceof ArrayNode folders ? folders : state.putArray(STATE_PREVIOUS_FOLDERS)).add(previousFolder);
+      }
     }
     InstallPlan plan = InstallPlan.create(vpxFolder, pkg, state);
     boolean running = isRunning();
@@ -439,6 +603,8 @@ public class VpxPluginInstaller {
     if (plan.needsCopy()) {
       LOG.info("Installed the VPX plugins {} into {}", plan.tag(), vpxFolder.getAbsolutePath());
     }
+
+    cleanupOtherFolders(state, vpxFolder);
 
     if (!enablePlugins(res, state, vpxFolder, version, running)) {
       return res;
@@ -571,12 +737,20 @@ public class VpxPluginInstaller {
    * @return true if the user disabled one of the plugins in VPX: the Studio enabled both in this ini before (or the
    * user disabled them in the ini of the VPX version before) and they are not enabled anymore
    */
-  private static boolean isDisabledByUser(@Nullable File ini, ObjectNode state) throws IOException {
-    if (ini == null || (VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID) && VpxIni.isPluginEnabled(ini, PINMAME_ID))) {
+  private static boolean isDisabledByUser(@Nullable File ini, @Nullable String vpxVersion, ObjectNode state) throws IOException {
+    if (ini == null || arePluginsEnabled(ini, vpxVersion)) {
       return false;
     }
     return state.path(STATE_USER_DISABLED).asBoolean(false)
         || ini.getAbsolutePath().equalsIgnoreCase(state.path(STATE_ENABLED_INI).asString(""));
+  }
+
+  /**
+   * VPX 10.9 enables the PinMAME plugin by default, also with an empty value. The score-server needs {@code Enable = 1}.
+   */
+  private static boolean arePluginsEnabled(File ini, @Nullable String vpxVersion) throws IOException {
+    return VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID)
+        && VpxPluginFolders.isPluginEnabled(VpxIni.readValues(ini), PINMAME_ID, vpxVersion);
   }
 
   /**
@@ -603,7 +777,7 @@ public class VpxPluginInstaller {
       res.detail = "VPinballX.ini not found, start VPX once so that it creates its settings.";
       return false;
     }
-    if (VpxIni.isPluginEnabled(ini, SCORE_SERVER_ID) && VpxIni.isPluginEnabled(ini, PINMAME_ID)) {
+    if (arePluginsEnabled(ini, version)) {
       recordEnabled(state, ini);
       return true;
     }
@@ -977,10 +1151,15 @@ public class VpxPluginInstaller {
   }
 
   private static List<String> strings(@Nullable JsonNode array) {
+    return strings(array, true);
+  }
+
+  private static List<String> strings(@Nullable JsonNode array, boolean lowerCase) {
     List<String> result = new ArrayList<>();
     if (array != null && array.isArray()) {
       for (JsonNode n : array) {
-        result.add(n.asString("").toLowerCase(Locale.ROOT));
+        String value = n.asString("");
+        result.add(lowerCase ? value.toLowerCase(Locale.ROOT) : value);
       }
     }
     return result;

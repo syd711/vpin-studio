@@ -237,6 +237,40 @@ public class FrontendStatusServiceStudioLaunchTest {
     verify(listener, after(NEGATIVE_WAIT_MS).never()).tableExited(any());
   }
 
+  // ---- terminated tables ----
+
+  @Test
+  void terminatedTable_firesExitOnceBeforeTheStatusIsReset() {
+    TableStatusChangeListener slow = mock(TableStatusChangeListener.class);
+    when(slow.isTableExitSlow()).thenReturn(true);
+    frontendStatusService.addTableStatusChangeListener(slow);
+    Game game = game(1, "Medieval Madness");
+    Runnable monitor = launch(game);
+    verify(slow, timeout(POSITIVE_WAIT_MS)).tableLaunched(any());
+    emulatorRunning.set(true);
+    monitor.run();
+    doAnswer(i -> {
+      gameStatus.setGameId(-1);
+      return null;
+    }).when(gameStatusService).frontendExited();
+
+    frontendStatusService.notifyFrontendExit();
+
+    //synchronously, the next table may be launched now
+    var order = inOrder(listener, gameStatusService);
+    order.verify(listener).tableExited(argThat(e -> e.getGame() == game && e.isEmulatorStarted()));
+    order.verify(gameStatusService).frontendExited();
+    verify(slow, timeout(POSITIVE_WAIT_MS)).tableExited(studioEventFor(game));
+    assertNull(frontendStatusService.getActiveStudioLaunchMonitor());
+
+    emulatorRunning.set(false);
+    monitor.run();
+    monitor.run();
+    frontendStatusService.notifyFrontendExit();
+    verify(listener, after(NEGATIVE_WAIT_MS).times(1)).tableExited(any());
+    verify(slow, times(1)).tableExited(any());
+  }
+
   // ---- monitor replacement and cancellation ----
 
   @Test

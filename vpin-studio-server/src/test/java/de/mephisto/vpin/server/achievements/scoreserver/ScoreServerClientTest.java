@@ -91,6 +91,41 @@ public class ScoreServerClientTest {
     assertThat(client.getGamesSince(game.getStarted())).containsExactly(game);
   }
 
+  /**
+   * The RAM of the ROM looks like a new game while it is starting (VPX 10.9).
+   */
+  @Test
+  public void gameReportedDuringTheRomStartNeedsPoints() {
+    String roundStart = "{\"type\":\"round_start\",\"rom\":\"afm_113b\",\"players\":1,\"current_player\":1,\"current_ball\":1}";
+    String gameOver = "{\"type\":\"game_end\",\"rom\":\"afm_113b\",\"reason\":\"game_over\",\"scores\":[]}";
+    send("{\"type\":\"game_start\",\"rom\":\"afm_113b\"}");
+    send(roundStart);
+    scores(2, 1, 3, 7_000, 9_000); // the scores of the last game
+    send(gameOver);
+    assertThat(ended.get(0).isPlayed()).isFalse();
+
+    // the real game starts within the false one: only its own points and players count
+    send(roundStart);
+    scores(2, 1, 3, 7_000, 9_000);
+    t = t.plusSeconds(100);
+    scores(1, 1, 1, 0, 0);
+    scores(1, 1, 1, 500, 0);
+    Instant firstPoints = t;
+    scores(1, 1, 2, 500, 0);
+    send(gameOver);
+    ScoreServerGame game = ended.get(1);
+    assertThat(game.isPlayed()).isTrue();
+    assertThat(game.getStarted()).isEqualTo(firstPoints);
+    assertThat(game.getPlayers()).isEqualTo(1);
+    assertThat(game.getBestBall(1)).isEqualTo(new ScoreServerGame.BestBall(500L, 1));
+
+    // later games are trusted right away
+    send(roundStart);
+    send(gameOver);
+    assertThat(ended.get(2).isBootStart()).isFalse();
+    assertThat(ended.get(2).isPlayed()).isTrue();
+  }
+
   @Test
   public void startsGameWithScoresForPluginsWithoutRoundStart() {
     scores(1, 0, 0, 0); // attract mode: no game for plugins without round_start either

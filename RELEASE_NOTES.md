@@ -134,6 +134,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
   start the old executable. "Install as new emulator" installs it into its own folder.
 - **Components of VPX 10.9**: The PinMAME, DMD, FlexDMD, Serum, B2S and DOF tabs show if VPX 10.9 uses its own plugin
   instead.
+- **Live Tracking of Achievements**: The achievements preferences show if the last launched table could not be tracked live,
+  because it belongs to another VPX installation or uses VPinMAME.
 - **VPX Plugins**: The "Plugins" tab also lists installed plugins that are not in the `VPinballX.ini` yet.
 
 ### VPX 10.9 Plugins
@@ -238,6 +240,19 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **DMD Device Settings**: The page showed the values of the previous emulator if the selected one has no `DmdDevice.ini`.
 - **Visual Pinball Updates**: The WebAssembly package was preselected for VPX 10.9 instead of the Windows one.
 - **Visual Pinball Detection**: Installations that only have VPX 10.9 were not detected.
+- **Terminated Tables**: Tables closed by stopping the emulators in VPin Studio were not evaluated: achievements and
+  highscores of the game were lost. The same happened if another table was launched from the Studio.
+- **Live Tracking**: The plugins of a VPX 10.9 installation were uninstalled if its emulator was not configured, because
+  the version of another VPX was checked.
+- **Live Tracking**: With several VPX installations, the plugins stayed in the old installation after a newer one was
+  added. They are removed there now, and the original PinMAME plugin is restored.
+- **Live Tracking**: An old score-server plugin of the Achievement Watcher is switched off if it was built for another
+  VPX version.
+- **Live Tracking**: VPX 10.9 reported a game while the ROM was starting, which was counted if it lasted long enough.
+- **Live Tracking**: An empty value of the PinMAME plugin in the `VPinballX.ini` of VPX 10.9 was read as disabled.
+- **Achievements**: Games of tables with an NVOffset, or with an `.nv` file next to the table in VPX 10.8.1, were evaluated
+  with the wrong file.
+- **Achievements**: Tables whose emulator did not start or that did not save their `.nv` file were counted as played.
 - **Visual Pinball Installation**: Files were only partly replaced if VPX was running, the installation is not started then.
 - **Visual Pinball Plugins**: Plugins that were replaced by newer ones (B2SLegacy, ScoreView) stayed after an update. They
   are moved to the folder `plugins.old`.

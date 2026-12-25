@@ -23,4 +23,12 @@ public interface TableStatusChangeListener {
   default int getPriority() {
     return -1;
   }
+
+  /**
+   * @return true if {@link #tableExited(TableStatusChangedEvent)} takes a while (delays, network requests). If a running
+   * table is killed, all other listeners have processed its exit before the next table can be launched.
+   */
+  default boolean isTableExitSlow() {
+    return false;
+  }
 }

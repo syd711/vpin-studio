@@ -42,6 +42,8 @@ public class ScoreServerClient {
   private static final long RECONNECT_MS = 3000;
   /** a snapshot that arrives shortly after game_end still belongs to the game */
   private static final long LATE_SNAPSHOT_MS = 5000;
+  /** a game reported this shortly after the table was loaded is not trusted, see {@link ScoreServerGame#isPlayed()} */
+  private static final long BOOT_MS = 15_000;
 
   public interface Listener {
     void roundStarted(@NonNull ScoreServerGame game);
@@ -65,6 +67,8 @@ public class ScoreServerClient {
   private ScoreServerGame current;
   /** the plugin sends round_start (VPin Studio build) */
   private boolean roundProtocol;
+  /** the table was loaded, or the connection was made (both happen when VPX starts a table) */
+  private Instant tableStarted;
 
   public ScoreServerClient(@NonNull Listener listener) {
     this(DEFAULT_URI, listener);
@@ -144,6 +148,9 @@ public class ScoreServerClient {
             .connectTimeout(Duration.ofSeconds(2))
             .buildAsync(uri, new SocketListener(closed))
             .get(5, TimeUnit.SECONDS);
+        synchronized (lock) {
+          tableStarted = Instant.now();
+        }
         connected = true;
         LOG.info("Connected to the score-server plugin");
         while (running && !closed.isDone()) {
@@ -249,13 +256,14 @@ public class ScoreServerClient {
             current.finish(now, null, null);
           }
           current = null;
+          tableStarted = now;
         }
         case "round_start" -> {
           roundProtocol = true;
           if (current != null && current.isRunning()) {
             current.finish(now, null, null); // the end of the previous game was missed
           }
-          current = new ScoreServerGame(rom, now, true);
+          current = new ScoreServerGame(rom, now, true, isBooting(now));
           games.add(current);
           startedGame = current;
         }
@@ -287,7 +295,7 @@ public class ScoreServerClient {
             games.add(current);
           }
           int players = toInt(msg.get("players"));
-          current.update(players > 0 ? players : 1, toInt(msg.get("current_player")), toInt(msg.get("current_ball")), scores(msg));
+          current.update(now, players > 0 ? players : 1, toInt(msg.get("current_player")), toInt(msg.get("current_ball")), scores(msg));
         }
         case "game_end" -> {
           if (current != null && current.isRunning()) {
@@ -317,6 +325,10 @@ public class ScoreServerClient {
     if (endedGame != null) {
       listener.roundEnded(endedGame);
     }
+  }
+
+  private boolean isBooting(@NonNull Instant now) {
+    return tableStarted != null && now.toEpochMilli() - tableStarted.toEpochMilli() < BOOT_MS;
   }
 
   @NonNull

@@ -104,6 +104,23 @@ public class EmulatorVersion {
   }
 
   /**
+   * @return the file versions of all 64 bit VPX executables in the folder, several VPX versions may be installed into it
+   */
+  @NonNull
+  public static List<String> getInstalled64BitVersions(@NonNull File installationFolder) {
+    File[] exes = OSUtil.isWindows()
+        ? installationFolder.listFiles((dir, name) -> name.toLowerCase().matches("vpinballx.*64.*\\.exe")) : null;
+    List<String> versions = new ArrayList<>();
+    for (File exe : exes != null ? exes : new File[0]) {
+      String version = readVersion(exe);
+      if (version != null && !versions.contains(version)) {
+        versions.add(version);
+      }
+    }
+    return versions;
+  }
+
+  /**
    * @return the default executable of a VPX installation, 64 bit first, null if there is none
    */
   @Nullable

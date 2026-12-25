@@ -12,7 +12,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -33,6 +35,9 @@ public class VpxPluginInstallerCompatibilityTest {
   private File ssDll;
   private GameEmulator emulator;
   private VpxPluginInstaller installer;
+  private EmulatorService emulatorService;
+  private final Map<File, List<String>> exeVersions = new HashMap<>();
+  private final Map<String, String> watcherBuilds = new HashMap<>();
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -52,7 +57,7 @@ public class VpxPluginInstallerCompatibilityTest {
 
     emulator = mock(GameEmulator.class);
     when(emulator.getInstallationFolder()).thenReturn(vpxFolder);
-    EmulatorService emulatorService = mock(EmulatorService.class);
+    emulatorService = mock(EmulatorService.class);
     when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(emulator));
 
     installer = new VpxPluginInstaller() {
@@ -64,6 +69,21 @@ public class VpxPluginInstallerCompatibilityTest {
       @Override
       File appData() {
         return appData;
+      }
+
+      @Override
+      List<String> readVpxVersions(File vpxFolder) {
+        return exeVersions.getOrDefault(vpxFolder, List.of());
+      }
+
+      @Override
+      Map<String, String> watcherBuilds() {
+        return watcherBuilds;
+      }
+
+      @Override
+      boolean isRunning() {
+        return false;
       }
     };
     ReflectionTestUtils.setField(installer, "emulatorService", emulatorService);
@@ -97,6 +117,74 @@ public class VpxPluginInstallerCompatibilityTest {
     write(ssDll, "own score-server build");
 
     assertThat(installer.removeIncompatible()).isFalse();
+    assertThat(ssDll).isFile();
+  }
+
+  /**
+   * Only an older VPX is configured, its version says nothing about the installation with the plugins.
+   */
+  @Test
+  public void keepsThePluginIfItsEmulatorIsNotConfigured() throws Exception {
+    when(emulator.getInstallationFolder()).thenReturn(new File(tmp, "VisualPinball"));
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.0.2051");
+    exeVersions.put(vpxFolder, List.of("10.8.1.5436"));
+
+    assertThat(installer.removeIncompatible()).isFalse();
+    assertThat(ssDll).isFile();
+
+    exeVersions.put(vpxFolder, List.of("10.9.0.7468"));
+    assertThat(installer.removeIncompatible()).isTrue();
+    assertThat(ssDll).doesNotExist();
+  }
+
+  /**
+   * All installations of a VPX version read the same ini, so the plugins must not stay in the old one.
+   */
+  @Test
+  public void removesThePluginsFromThePreviousInstallation() throws Exception {
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.1.5436");
+    File old = new File(tmp, "VPX old");
+    write(new File(old, "plugins/score-server/plugin-score-server64.dll"), "some older build");
+    File pinmame = new File(old, "plugins/pinmame/plugin-pinmame64.dll");
+    write(pinmame, "patched");
+    write(new File(old, "plugins/pinmame/plugin-pinmame64.dll.studio-original"), "official");
+    write(new File(pluginsCache, "state.json"), "{\"vpxFolder\":" + json(vpxFolder.getAbsolutePath())
+        + ",\"previousFolders\":[" + json(old.getAbsolutePath()) + "],\"patchedShas\":[\"" + VpxPluginInstaller.sha256(pinmame) + "\"]}");
+
+    assertThat(installer.removeIncompatible()).isFalse();
+
+    assertThat(new File(old, "plugins/score-server")).doesNotExist();
+    assertThat(pinmame).hasContent("official");
+    assertThat(ssDll).isFile();
+    assertThat(new File(pluginsCache, "state.json")).content().doesNotContain("previousFolders");
+    assertThat(VpxIni.isPluginEnabled(ini("10.8"), VpxPluginInstaller.SCORE_SERVER_ID)).isTrue();
+  }
+
+  /**
+   * VPX 10.9 next to VPX 10.8.0 in the same folder, with the plugin of the Achievement Watcher for VPX 10.8.1.
+   */
+  @Test
+  public void disablesAnIncompatibleWatcherPluginInAnotherInstallation() throws Exception {
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.1.5436");
+    File other = new File(tmp, "VisualPinball");
+    File watcherDll = new File(other, "plugins/score-server/plugin-score-server64.dll");
+    File cfg = new File(other, "plugins/score-server/plugin.cfg");
+    write(watcherDll, "watcher");
+    write(cfg, "[configuration]");
+    watcherBuilds.put(VpxPluginInstaller.sha256(watcherDll), "10.8.1.5436");
+    GameEmulator otherEmulator = mock(GameEmulator.class);
+    when(otherEmulator.getInstallationFolder()).thenReturn(other);
+    when(otherEmulator.getEmulatorVersion()).thenReturn("10.8.0.2051");
+    when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(otherEmulator, emulator));
+
+    exeVersions.put(other, List.of("10.8.0.2051", "10.8.1.5436"));
+    installer.removeIncompatible();
+    assertThat(cfg).isFile();
+
+    exeVersions.put(other, List.of("10.8.0.2051", "10.9.0.7468"));
+    installer.removeIncompatible();
+    assertThat(cfg).doesNotExist();
+    assertThat(watcherDll).isFile();
     assertThat(ssDll).isFile();
   }
 

@@ -199,6 +199,10 @@ public class AchievementsPreferencesController implements Initializable {
     if (status.detail != null && (VpxPluginStatus.FAILED.equals(state) || VpxPluginStatus.REBUILD_NEEDED.equals(state))) {
       text += System.lineSeparator() + status.detail;
     }
+    if (VpxPluginStatus.READY.equals(state) && status.untrackedTable != null) {
+      text += System.lineSeparator() + Messages.get("pref.achievements.live_untracked." + status.untrackedReason,
+          status.untrackedTable, status.vpxFolder != null ? status.vpxFolder : "");
+    }
     liveStatusLabel.setText(text);
     liveStatusLabel.setStyle("-fx-text-fill: " + (VpxPluginStatus.READY.equals(state) ? ThemeColors.OK
         : VpxPluginStatus.DISABLED.equals(state) ? ThemeColors.MUTED : ThemeColors.AMBER) + ";");

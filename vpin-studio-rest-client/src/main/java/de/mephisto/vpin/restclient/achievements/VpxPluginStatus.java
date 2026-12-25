@@ -34,4 +34,13 @@ public class VpxPluginStatus {
   public String installedTag;
   /** the VPX version the newest plugin build requires (state vpx_update_needed), e.g. 10.8.1.5436 */
   public String requiredVpxVersion;
+
+  /** the plugins are installed in another VPX installation than the one of the table */
+  public static final String UNTRACKED_OTHER_VPX = "other_vpx";
+  /** the table uses VPinMAME: PinMAME plugin disabled, or a backglass without the B2S plugin */
+  public static final String UNTRACKED_VPINMAME = "vpinmame";
+  /** the last launched table if it is not tracked live, otherwise null */
+  public String untrackedTable;
+  /** one of the UNTRACKED_ constants, null if the last table is tracked live */
+  public String untrackedReason;
 }

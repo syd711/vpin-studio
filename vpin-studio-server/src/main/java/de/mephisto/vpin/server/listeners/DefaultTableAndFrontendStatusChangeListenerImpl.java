@@ -135,6 +135,14 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
     }
   }
 
+  /**
+   * Waits until the highscores have been written.
+   */
+  @Override
+  public boolean isTableExitSlow() {
+    return true;
+  }
+
   @Override
   public void tableExited(TableStatusChangedEvent event) {
     Game game = event.getGame();

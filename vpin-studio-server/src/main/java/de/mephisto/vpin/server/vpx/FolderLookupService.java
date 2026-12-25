@@ -140,6 +140,14 @@ public class FolderLookupService {
         && (backglass == null || !backglass.isFile() || isTablePluginEnabled(game, emulator, "B2S"));
   }
 
+  /**
+   * @return true if the table is played with the PinMAME plugin of VPX, false if it uses VPinMAME
+   */
+  public boolean isPinMamePluginUsed(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    return emulator != null && vpxSettingsService != null && isPinMamePluginUsed(game, emulator);
+  }
+
   private boolean isTablePluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator, @NonNull String pluginId) {
     Boolean enabled = VpxIni.parseBool(vpxSettingsService.getTableIniValue(game, "Plugin." + pluginId, "Enable"));
     return enabled != null ? enabled : vpxSettingsService.isPluginEnabled(emulator, pluginId);

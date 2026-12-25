@@ -406,6 +406,13 @@ User docs: wiki page `Achievements` (clone at `C:\workspace\vpin-studio.wiki`).
 - **Attribution:** a game is credited to the **active player** (`ActivePlayerService`, see "Active player") if
   "Track achievements" is on for this player, otherwise nothing is recorded. A switch during a running game applies to
   that game: the player active at the game end gets it, live unlocks are moved (`AchievementsService#activePlayerChanged`).
+- **Terminated tables:** `FrontendStatusService#notifyFrontendExit` fires the exit event of a running table before the game
+  status is reset: synchronously for all listeners except the slow ones (`TableStatusChangeListener#isTableExitSlow`).
+- **VPX plugins** are maintained in one installation (newest emulator), but all installations of a version share one ini:
+  `VpxPluginInstaller` removes them from the others (`previousFolders` in `state.json`). Never check a folder against the
+  version of another emulator.
+- **Boot rounds:** a `round_start` within 15 s of the table start only counts once points are scored
+  (`ScoreServerGame#isPlayed`), its baseline is the `.nv` file of the table start.
 - **Tallies** are deltas since tracking started (no absolute audit sums); playtime comes from ALX.
 - **Multiplayer games** (player count > 1) skip per-ROM rules; global tallies still count. With live tracking
   (opt-in, `liveTrackingEnabled`) single-player games are checked live from ball 2.

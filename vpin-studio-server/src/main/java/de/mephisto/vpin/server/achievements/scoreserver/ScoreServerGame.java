@@ -27,6 +27,10 @@ public class ScoreServerGame {
   private final String rom;
   private final Instant started;
   private final boolean fromRoundStart;
+  /** reported while the ROM was starting, see {@link #isPlayed()} */
+  private final boolean bootStart;
+  /** the first points of a game with {@link #bootStart} */
+  private Instant firstPoints;
   private Instant ended;
   private String endReason = "";
   private int players = 1;
@@ -39,12 +43,24 @@ public class ScoreServerGame {
   private long curStartScore;
 
   public ScoreServerGame(@NonNull String rom, @NonNull Instant started, boolean fromRoundStart) {
+    this(rom, started, fromRoundStart, false);
+  }
+
+  /**
+   * @param bootStart the start was reported while the ROM was starting: its memory test or the values of the last game
+   *                  look like a new game, so the game only counts once points are scored
+   */
+  public ScoreServerGame(@NonNull String rom, @NonNull Instant started, boolean fromRoundStart, boolean bootStart) {
     this.rom = rom;
     this.started = started;
     this.fromRoundStart = fromRoundStart;
+    this.bootStart = bootStart;
   }
 
-  public synchronized void update(int players, int currentPlayer, int currentBall, @NonNull Map<Integer, Long> scores) {
+  public synchronized void update(@NonNull Instant ts, int players, int currentPlayer, int currentBall, @NonNull Map<Integer, Long> scores) {
+    if (bootStart) {
+      updateFirstPoints(ts, scores);
+    }
     if (players > this.players) {
       this.players = players;
     }
@@ -58,6 +74,30 @@ public class ScoreServerGame {
         curStartScore = this.scores.getOrDefault(currentPlayer, 0L);
       }
     }
+  }
+
+  private void updateFirstPoints(@NonNull Instant ts, @NonNull Map<Integer, Long> newScores) {
+    if (scores.isEmpty()) {
+      return; // the first scores may be the ones of the last game
+    }
+    long before = sum(scores);
+    long after = sum(newScores);
+    if (after < before) {
+      // the scores were reset: the real game starts now, nothing reported before belongs to it
+      firstPoints = null;
+      players = 1;
+      scores.clear();
+      ballPoints.clear();
+      curPlayer = 0;
+      curBall = 0;
+    }
+    else if (after > before && firstPoints == null) {
+      firstPoints = ts;
+    }
+  }
+
+  private static long sum(@NonNull Map<Integer, Long> scores) {
+    return scores.values().stream().mapToLong(Long::longValue).sum();
   }
 
   public synchronized void finish(@NonNull Instant ts, @Nullable Map<Integer, Long> finalScores, @Nullable String reason) {
@@ -95,9 +135,23 @@ public class ScoreServerGame {
     return rom;
   }
 
+  /**
+   * @return the start of the game, the first points for a game that was reported while the ROM was starting
+   */
   @NonNull
-  public Instant getStarted() {
-    return started;
+  public synchronized Instant getStarted() {
+    return firstPoints != null ? firstPoints : started;
+  }
+
+  public boolean isBootStart() {
+    return bootStart;
+  }
+
+  /**
+   * @return false for a game that was reported while the ROM was starting, as long as nobody scored
+   */
+  public synchronized boolean isPlayed() {
+    return !bootStart || firstPoints != null;
   }
 
   public boolean isFromRoundStart() {

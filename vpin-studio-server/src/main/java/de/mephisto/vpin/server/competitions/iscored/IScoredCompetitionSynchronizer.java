@@ -429,6 +429,14 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
    *
    *   In short: the Competition record must exist before highscoreChanged fires, and tableExited with priority=100 is what guarantees that ordering.
    */
+  /**
+   * The game rooms are loaded from iScored.
+   */
+  @Override
+  public boolean isTableExitSlow() {
+    return true;
+  }
+
   @Override
   public int getPriority() {
     //we need a higher priority here since we need to run the sync before the highscore change event firing.

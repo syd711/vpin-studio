@@ -159,6 +159,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   private volatile ScoreServerClient scoreServer = new ScoreServerClient(new ScoreServerListener());
   /** the table played with live tracking, null if none */
   private volatile LiveTable live;
+  /** the last launched table if it can not be tracked live, see {@link VpxPluginStatus#untrackedTable} */
+  private volatile String untrackedTable;
+  private volatile String untrackedReason;
 
   private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> new Thread(r, "Achievements Evaluation"));
   private final ScheduledExecutorService pluginCheckScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -182,11 +185,18 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     void achievementsChanged(@NonNull Set<Long> playerIds);
   }
 
+  /**
+   * An .nv file and its audits at the table start or exit.
+   */
+  record NvFile(@NonNull File file, long modified, @NonNull NvramSnapshot audits) {
+  }
+
+  /**
+   * @param otherNvFiles the other .nv files the game may write instead, e.g. the shared one of VPinMAME
+   */
   record ActiveSession(int gameId, String rom, File nvFile, long nvModified, NvramSnapshot start, Instant startedAt,
-                       SpikeGameReader.@Nullable Snapshot spikeStart, @Nullable Long spikePlayerId) {
-    ActiveSession(int gameId, String rom, File nvFile, long nvModified, NvramSnapshot start, Instant startedAt) {
-      this(gameId, rom, nvFile, nvModified, start, startedAt, null, null);
-    }
+                       SpikeGameReader.@Nullable Snapshot spikeStart, @Nullable Long spikePlayerId,
+                       @NonNull List<NvFile> otherNvFiles) {
   }
 
   /**
@@ -218,6 +228,8 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     int alignAttempts;
     /** the plugin reports every pinball game (round_start), games are evaluated one by one */
     boolean roundsMode;
+    /** a game of this table was evaluated, the .nv file read at the table start is no baseline anymore */
+    boolean evaluated;
     LiveRound round;
 
     LiveTable(Game game, ActiveSession session) {
@@ -256,6 +268,11 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   public void tableLaunched(TableStatusChangedEvent event) {
     try {
       Game game = event.getGame();
+      // only one table is played at a time, the exit of the others was missed. They would block the plugin check
+      if (activeSessions.keySet().removeIf(id -> id != game.getId())) {
+        LOG.info("Achievements: the exit of the previous table was not reported, its session is not evaluated.");
+      }
+      live = null;
       if (!settings.isEnabled()) {
         return;
       }
@@ -297,17 +314,38 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
         return;
       }
       ruleStore.ensureRomRules(rom);
-      ActiveSession session = new ActiveSession(game.getId(), rom, nvFile, nvFile.lastModified(), start, Instant.now(), spikeStart, spikePlayerId);
+      ActiveSession session = new ActiveSession(game.getId(), rom, nvFile, nvFile.lastModified(), start, Instant.now(), spikeStart, spikePlayerId,
+          spikeStart == null ? readOtherNvFiles(game, rom, nvFile) : List.of());
       activeSessions.put(game.getId(), session);
       if (spikeStart == null && scoreServer.isRunning()) {
         live = new LiveTable(game, session);
       }
       LOG.info("Achievements: tracking \"{}\" ({}), {} audit fields{}", game.getGameDisplayName(), rom, start.audits().size(),
           spikeStart != null ? ", SPIKE-1 exit tracking" : scoreServer.isRunning() ? ", live tracking on" : "");
+      checkLiveTracking(game);
     }
     catch (Exception e) {
       LOG.error("Achievements: failed to start session: {}", e.getMessage(), e);
     }
+  }
+
+  @NonNull
+  private List<NvFile> readOtherNvFiles(@NonNull Game game, @NonNull String rom, @NonNull File nvFile) {
+    List<NvFile> result = new ArrayList<>();
+    for (File file : folderLookupService.getNvRamFiles(game)) {
+      if (!file.equals(nvFile)) {
+        result.add(new NvFile(file, file.lastModified(), ruleStore.read(rom, file)));
+      }
+    }
+    return result;
+  }
+
+  /**
+   * After the player of the game is known (ActivePlayerStatusListener), before all listeners that take their time.
+   */
+  @Override
+  public int getPriority() {
+    return 4000;
   }
 
   @Override
@@ -316,7 +354,16 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     // VPX could have been updated, or a pending installation (VPX was running) can be done now
     pluginCheckScheduler.schedule(this::checkPlugins, PLUGIN_CHECK_AFTER_EXIT_SECONDS, TimeUnit.SECONDS);
     ActiveSession session = activeSessions.remove(game.getId());
+    LiveTable table = live;
+    boolean liveSession = table != null && table.session == session;
+    if (liveSession) {
+      live = null;
+    }
     if (session == null) {
+      return;
+    }
+    if (!event.isEmulatorStarted()) {
+      LOG.info("Achievements: the emulator of \"{}\" was not started, nothing is evaluated.", game.getGameDisplayName());
       return;
     }
     Instant endedAt = Instant.now();
@@ -333,13 +380,11 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
           }
           return;
         }
-        LiveTable table = live;
-        if (table != null && table.session == session) {
-          live = null;
+        if (liveSession) {
           finishLiveSession(game, session, table, endedAt);
         }
         else {
-          finishSession(game, session, endedAt, null, null);
+          finishSession(game, session, endedAt, null, null, null);
         }
       }
       catch (Exception e) {
@@ -420,12 +465,12 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     if (table.roundsMode) {
       LiveRound round = table.round;
       table.round = null;
-      if (round == null || round.start == null) {
+      if (round == null || round.start == null || !round.game.isPlayed()) {
         LOG.info("Achievements: the games of {} were evaluated one by one, no game was running at table exit.", session.rom());
         return;
       }
       LOG.info("Achievements: table {} closed during a game, evaluating it.", session.rom());
-      finishSession(game, session, endedAt, round, GameExtras.of(round.game, round));
+      finishSession(game, session, endedAt, table, round, GameExtras.of(round.game, round));
       return;
     }
     List<ScoreServerGame> games = scoreServer.getGamesSince(session.startedAt());
@@ -436,10 +481,14 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       extras = new GameExtras(players, games.size() == 1 ? last.getBestBall(1) : null,
           games.size() == 1 ? last.getScores() : Collections.emptyMap(), false, Collections.emptyMap());
     }
-    finishSession(game, session, endedAt, null, extras);
+    finishSession(game, session, endedAt, null, null, extras);
   }
 
-  private void finishSession(Game game, ActiveSession session, Instant endedAt, @Nullable LiveRound round, @Nullable GameExtras extras)
+  /**
+   * @param table the live data of the table, null if there is none or the whole session is evaluated
+   * @param round the game that was running when the table was closed, null to evaluate the whole session
+   */
+  private void finishSession(Game game, ActiveSession session, Instant endedAt, @Nullable LiveTable table, @Nullable LiveRound round, @Nullable GameExtras extras)
       throws InterruptedException {
     Instant startedAt = round != null ? round.game.getStarted() : session.startedAt();
     long duration = Math.max(0, (endedAt.toEpochMilli() - startedAt.toEpochMilli()) / 1000);
@@ -449,19 +498,76 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     }
 
     // VPinMAME writes the .nv file when the emulator exits, wait for it
-    File nvFile = session.nvFile() != null ? session.nvFile() : folderLookupService.getNvRamFile(game);
+    NvFile written = findWrittenNvFile(game, session);
     long waited = 0;
-    while (nvFile != null && nvFile.lastModified() == session.nvModified() && waited < NV_FLUSH_TIMEOUT_MS) {
+    while (written == null && waited < NV_FLUSH_TIMEOUT_MS) {
       Thread.sleep(500);
       waited += 500;
+      written = findWrittenNvFile(game, session);
     }
-    NvramSnapshot end = ruleStore.read(session.rom(), nvFile);
+    if (written == null) {
+      // VPX crashed or was terminated
+      if (table != null && round != null) {
+        finishWithLastSnapshot(table, round, startedAt, endedAt, duration, extras);
+        return;
+      }
+      LOG.info("Achievements: the .nv file of {} was not saved since the table start, the game is not evaluated.", session.rom());
+      return;
+    }
+    NvramSnapshot end = ruleStore.read(session.rom(), written.file());
     if (end.isEmpty()) {
       LOG.warn("Achievements: could not read end audits for {}", session.rom());
       return;
     }
-    NvramSnapshot start = round != null ? round.start : session.start();
+    NvramSnapshot start = round != null ? round.start : written.audits();
+    if (start.isEmpty()) {
+      LOG.info("Achievements: {} was created by this game, the first game of this ROM is not tracked.", written.file().getAbsolutePath());
+      return;
+    }
     evaluateGame(game, session.rom(), start, end, startedAt, endedAt, duration, extras);
+  }
+
+  /**
+   * The game does not always write the .nv file that was read at the table start: VPX 10.8.1 with the PinMAME plugin writes
+   * the one next to the table, and the NVOffset of a table swaps the files (core.vbs copies "rom vN.nv" to "rom.nv").
+   *
+   * @return the file written since the table start with its audits at the table start (empty if it did not exist), null
+   * if none was written yet
+   */
+  @Nullable
+  private NvFile findWrittenNvFile(@NonNull Game game, @NonNull ActiveSession session) {
+    File nvFile = session.nvFile();
+    if (nvFile.isFile() && nvFile.lastModified() != session.nvModified()) {
+      return new NvFile(nvFile, session.nvModified(), session.start());
+    }
+    File current = folderLookupService.getNvRamFile(game);
+    if (current != null && current.isFile() && !current.equals(nvFile)) {
+      boolean offsetSwap = game.getNvOffset() != 0 && Objects.equals(current.getParentFile(), nvFile.getParentFile());
+      if (offsetSwap) {
+        // the copy keeps the modification date
+        return current.lastModified() != session.nvModified() ? new NvFile(current, session.nvModified(), session.start()) : null;
+      }
+      if (session.otherNvFiles().stream().noneMatch(other -> other.file().equals(current))) {
+        return new NvFile(current, 0, NvramSnapshot.empty());
+      }
+    }
+    return session.otherNvFiles().stream()
+        .filter(other -> other.file().isFile() && other.file().lastModified() != other.modified())
+        .findFirst().orElse(null);
+  }
+
+  /**
+   * The .nv file was not saved, but the plugin has reported the NVRAM until the end.
+   */
+  private void finishWithLastSnapshot(LiveTable table, LiveRound round, Instant startedAt, Instant endedAt, long duration, @Nullable GameExtras extras) {
+    List<ScoreServerGame.Snapshot> snapshots = round.game.getSnapshots();
+    NvramSnapshot end = snapshots.isEmpty() ? NvramSnapshot.empty() : decodeLive(table, snapshots.get(snapshots.size() - 1).data());
+    if (end.isEmpty()) {
+      LOG.info("Achievements: the .nv file of {} was not saved and there is no live NVRAM, the game is not evaluated.", table.session.rom());
+      return;
+    }
+    LOG.info("Achievements: the .nv file of {} was not saved, the last live NVRAM is used.", table.session.rom());
+    evaluateGame(table.game, table.session.rom(), round.start, end, startedAt, endedAt, duration, extras);
   }
 
   //------------------------------------------- Live tracking (score-server plugin) -----------------------------------
@@ -469,8 +575,8 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   private class ScoreServerListener implements ScoreServerClient.Listener {
     @Override
     public void roundStarted(@NonNull ScoreServerGame game) {
+      LiveTable table = live; // the table may be exited or replaced until the event is processed
       executor.submit(() -> {
-        LiveTable table = live;
         if (table == null) {
           return;
         }
@@ -479,15 +585,20 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
         }
         table.roundsMode = true;
         table.round = new LiveRound(game);
-        LOG.info("Achievements: new game started on {}", table.session.rom());
+        if (game.isBootStart() && !table.evaluated) {
+          // the live NVRAM is not initialized yet
+          table.round.start = table.session.start();
+        }
+        LOG.info("Achievements: new game started on {}{}", table.session.rom(), game.isPlayed() ? "" : ", waiting for the first points");
       });
     }
 
     @Override
     public void snapshot(@NonNull ScoreServerGame game, ScoreServerGame.@NonNull Snapshot snapshot) {
+      LiveTable table = live;
       executor.submit(() -> {
         try {
-          onSnapshot(game, snapshot);
+          onSnapshot(table, game, snapshot);
         }
         catch (Exception e) {
           LOG.error("Achievements: live evaluation failed: {}", e.getMessage(), e);
@@ -497,9 +608,10 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
 
     @Override
     public void roundEnded(@NonNull ScoreServerGame game) {
+      LiveTable table = live;
       executor.submit(() -> {
         try {
-          onRoundEnded(game);
+          onRoundEnded(table, game);
         }
         catch (Exception e) {
           LOG.error("Achievements: evaluation of the game failed: {}", e.getMessage(), e);
@@ -508,10 +620,9 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     }
   }
 
-  private void onSnapshot(ScoreServerGame game, ScoreServerGame.Snapshot snapshot) {
-    LiveTable table = live;
+  private void onSnapshot(@Nullable LiveTable table, ScoreServerGame game, ScoreServerGame.Snapshot snapshot) {
     LiveRound round = table != null ? table.round : null;
-    if (round == null || round.game != game) {
+    if (round == null || round.game != game || !game.isPlayed()) {
       return;
     }
     NvramSnapshot audits = decodeLive(table, snapshot.data());
@@ -534,14 +645,17 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     evaluateLive(table, round, audits, Math.max(0, (now - game.getStarted().toEpochMilli()) / 1000));
   }
 
-  private void onRoundEnded(ScoreServerGame game) {
-    LiveTable table = live;
+  private void onRoundEnded(@Nullable LiveTable table, ScoreServerGame game) {
     LiveRound round = table != null ? table.round : null;
     if (round == null || round.game != game) {
       LOG.info("Achievements: end of a game without a tracked start, ignored.");
       return;
     }
     table.round = null;
+    if (!game.isPlayed()) {
+      LOG.info("Achievements: the game of {} was reported while the ROM was starting and nobody scored, ignored.", table.session.rom());
+      return;
+    }
     Instant ended = game.getEnded() != null ? game.getEnded() : Instant.now();
     long duration = Math.max(0, (ended.toEpochMilli() - game.getStarted().toEpochMilli()) / 1000);
     if (duration < settings.getMinSessionSeconds()) {
@@ -562,6 +676,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       return;
     }
     LOG.info("Achievements: game of {} finished ({}s, {} player(s))", table.session.rom(), duration, game.getPlayers());
+    table.evaluated = true;
     evaluateGame(table.game, table.session.rom(), round.start, end, game.getStarted(), ended, duration, GameExtras.of(game, round));
   }
 
@@ -685,7 +800,31 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     VpxPluginStatus status = pluginInstaller.getStatus();
     status.connected = scoreServer.isConnected();
     status.installed = pluginInstaller.isInstalled();
+    status.untrackedTable = untrackedTable;
+    status.untrackedReason = untrackedReason;
     return status;
+  }
+
+  /**
+   * Live tracking needs the plugins in the VPX installation of the table and the PinMAME plugin instead of VPinMAME. The
+   * other tables are evaluated at the table exit, like without live tracking.
+   */
+  private void checkLiveTracking(@NonNull Game game) {
+    if (!isLiveTrackingActive()) {
+      return;
+    }
+    String reason = null;
+    if (!pluginInstaller.isInstalledFor(game.getEmulator())) {
+      reason = VpxPluginStatus.UNTRACKED_OTHER_VPX;
+    }
+    else if (!folderLookupService.isPinMamePluginUsed(game)) {
+      reason = VpxPluginStatus.UNTRACKED_VPINMAME;
+    }
+    untrackedReason = reason;
+    untrackedTable = reason != null ? game.getGameDisplayName() : null;
+    if (reason != null) {
+      LOG.info("Achievements: no live tracking for \"{}\" ({}), the game is evaluated at the table exit.", game.getGameDisplayName(), reason);
+    }
   }
 
   /**

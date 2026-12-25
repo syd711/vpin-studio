@@ -46,4 +46,12 @@ public class SLOG {
 
     return l;
   }
+
+  /**
+   * Like {@link #finalizeEventLog()}, but leaves the log of another game alone, which has been launched in the meantime.
+   */
+  public static HighscoreEventLog finalizeEventLog(int gameId) {
+    HighscoreEventLog l = instance.eventLog;
+    return l != null && l.getGameId() == gameId ? finalizeEventLog() : null;
+  }
 }

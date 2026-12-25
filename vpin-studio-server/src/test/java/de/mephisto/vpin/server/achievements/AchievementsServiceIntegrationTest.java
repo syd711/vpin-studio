@@ -250,6 +250,69 @@ public class AchievementsServiceIntegrationTest extends AbstractVPinServerTest {
   }
 
   /**
+   * A table whose emulator did not start, or that did not save its .nv file, has not been played.
+   */
+  @Test
+  public void evaluatesOnlyPlayedTables() throws Exception {
+    Player tracked = createPlayer("Played", "PLD", true);
+    int minSeconds = achievementsService.getSettings().getMinSessionSeconds();
+    Game game = gameService.getGameByFilename(1, NVRAM_TABLE_NAME);
+    String rom = game.getRom().toLowerCase();
+    java.io.File nvFile = folderLookupService.getNvRamFile(game);
+    long modified = nvFile.lastModified();
+    try {
+      activePlayerService.setActivePlayer(tracked.getId());
+      achievementsService.getSettings().setMinSessionSeconds(0);
+
+      achievementsService.tableLaunched(event(game, true));
+      nvFile.setLastModified(modified + 10_000);
+      achievementsService.tableExited(event(game, false));
+      achievementsService.awaitEvaluations();
+      assertThat(queryService.getSessions(tracked.getId(), rom, 10)).isEmpty();
+
+      achievementsService.tableLaunched(event(game, true));
+      achievementsService.tableExited(event(game, true));
+      achievementsService.awaitEvaluations();
+      assertThat(queryService.getSessions(tracked.getId(), rom, 10)).isEmpty();
+
+      achievementsService.tableLaunched(event(game, true));
+      nvFile.setLastModified(modified + 20_000);
+      achievementsService.tableExited(event(game, true));
+      achievementsService.awaitEvaluations();
+      assertThat(queryService.getSessions(tracked.getId(), rom, 10)).hasSize(1);
+    }
+    finally {
+      nvFile.setLastModified(modified);
+      achievementsService.getSettings().setMinSessionSeconds(minSeconds);
+      deletePlayer(tracked);
+    }
+  }
+
+  private static TableStatusChangedEvent event(Game game, boolean emulatorStarted) {
+    return new TableStatusChangedEvent() {
+      @Override
+      public @NonNull Game getGame() {
+        return game;
+      }
+
+      @Override
+      public TableStatusChangedOrigin getOrigin() {
+        return TableStatusChangedOrigin.ORIGIN_POPPER;
+      }
+
+      @Override
+      public long getEventAgeMs() {
+        return 0;
+      }
+
+      @Override
+      public boolean isEmulatorStarted() {
+        return emulatorStarted;
+      }
+    };
+  }
+
+  /**
    * The whole live path: score-server messages over a WebSocket -> rounds -> live NVRAM decoding -> evaluation.
    */
   @Test

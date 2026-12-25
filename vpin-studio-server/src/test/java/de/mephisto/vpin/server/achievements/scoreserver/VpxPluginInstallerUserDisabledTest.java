@@ -89,6 +89,50 @@ public class VpxPluginInstallerUserDisabledTest {
     assertThat(VpxIni.isPluginEnabled(ini, VpxPluginInstaller.PINMAME_ID)).isFalse();
   }
 
+  /**
+   * VPX writes an empty value for a setting that is reset to its default, which is on for PinMAME in VPX 10.9.
+   */
+  @Test
+  public void emptyPinmameValueIsEnabled() throws Exception {
+    installer.ensure();
+    write(ini, "[Plugin.ScoreServer]\nEnable = 1\n[Plugin.PinMAME]\nEnable = \n");
+    assertThat(installer.ensure().state).isEqualTo(VpxPluginStatus.READY);
+
+    write(ini, "[Plugin.ScoreServer]\nEnable = \n[Plugin.PinMAME]\nEnable = \n");
+    assertThat(installer.ensure().state).isEqualTo(VpxPluginStatus.DISABLED_IN_VPX);
+  }
+
+  /**
+   * A newer VPX is installed next to the old one.
+   */
+  @Test
+  public void movesThePluginsToTheNewestInstallation() throws Exception {
+    assertThat(installer.ensure().state).isEqualTo(VpxPluginStatus.READY);
+    File oldFolder = emulator.getInstallationFolder();
+    File newFolder = new File(tmp, "vpx-new");
+    write(new File(newFolder, "VPinballX_BGFX64.exe"), "");
+    write(new File(newFolder, "plugins/pinmame/plugin-pinmame64.dll"), "official new");
+    GameEmulator newEmulator = mock(GameEmulator.class);
+    when(newEmulator.getInstallationFolder()).thenReturn(newFolder);
+    when(newEmulator.getEmulatorVersion()).thenReturn("10.9.0.7468");
+    when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(emulator, newEmulator));
+
+    VpxPluginStatus status = installer.ensure();
+
+    assertThat(status.state).isEqualTo(VpxPluginStatus.READY);
+    assertThat(status.vpxFolder).isEqualTo(newFolder.getAbsolutePath());
+    assertThat(isEnabled()).isTrue();
+    assertThat(new File(newFolder, "plugins/pinmame/plugin-pinmame64.dll")).hasContent("patched");
+    assertThat(new File(oldFolder, "plugins/pinmame/plugin-pinmame64.dll")).hasContent("official");
+    assertThat(new File(oldFolder, "plugins/score-server")).doesNotExist();
+    assertThat(installer.isInstalledFor(newEmulator)).isTrue();
+    assertThat(installer.isInstalledFor(emulator)).isFalse();
+    assertThat(installer.ensure().state).isEqualTo(VpxPluginStatus.READY);
+
+    installer.uninstall(true);
+    assertThat(new File(newFolder, "plugins/pinmame/plugin-pinmame64.dll")).hasContent("official new");
+  }
+
   @Test
   public void explicitInstallationEnablesThePluginAgain() throws Exception {
     installer.ensure();
