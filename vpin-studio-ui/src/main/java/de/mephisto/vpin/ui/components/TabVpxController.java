@@ -73,8 +73,8 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     LOG, SETTINGS, PLUGINS
   }
 
-  /** the selected view of the right panel, kept for the session */
-  private static View selectedView = View.LOG;
+  /** the selected view of the right panel, kept for the session: only the plugins are restored, a new view has no log */
+  private static View selectedView = View.SETTINGS;
 
   /** true while the plugins tab is shown or hidden, the selection change is not one of the user then */
   private boolean updatingViews;
@@ -303,9 +303,8 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     settingsCheckController.setSummaryListener(this::refreshCheckSummary);
     settingsCheckTab = componentUpdateController.addView(Messages.get("components.vpx.check.view"),
         settingsCheckController.getRoot(), settingsCheckController.getTools());
-    if (selectedView == View.SETTINGS) {
-      componentUpdateController.selectView(settingsCheckTab);
-    }
+    // the log is empty until the first action, it is selected then
+    componentUpdateController.setEmptyLogView(settingsCheckTab);
     settingsCheckTab.selectedProperty().addListener((obs, o, n) -> viewSelected(View.SETTINGS, n));
 
     // left column: compact summary

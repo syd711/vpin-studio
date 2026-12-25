@@ -155,6 +155,20 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
     return result;
   }
 
+  @Override
+  public boolean isMediaFolderShared() {
+    return true;
+  }
+
+  /**
+   * The "(DMD)" and "(FullDMD)" files are listed, but VPX does not show them.
+   */
+  @Override
+  public boolean isMediaMissing(@NonNull Game game, @NonNull VPinScreen screen, @Nullable String mediaSearchTerm) {
+    return getScreenMediaFiles(game, screen, mediaSearchTerm).stream()
+        .noneMatch(f -> isReadByVpx(screen, f) && VpxMediaFiles.isShownByVpx(screen, f.getName()));
+  }
+
   private static boolean isReadByVpx(@NonNull VPinScreen screen, @NonNull File file) {
     return VpxMediaFiles.getSuffixes(screen).contains(FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT));
   }

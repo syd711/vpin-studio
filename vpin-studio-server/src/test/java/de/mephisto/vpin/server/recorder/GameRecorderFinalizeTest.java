@@ -70,6 +70,66 @@ public class GameRecorderFinalizeTest {
   }
 
   @Test
+  public void testOverwriteInSharedFolderKeepsOtherMedia() throws IOException {
+    write("Attack.mp4", "old");
+    write("Attack01.mp4", "media of another table");
+    File target = new File(mediaFolder, "Attack.mp4");
+    MediaAccessStrategy strategy = mock(MediaAccessStrategy.class);
+    when(strategy.isMediaFolderShared()).thenReturn(true);
+    when(strategy.getDefaultMediaFile(any(), any(), any())).thenReturn(target);
+    when(strategy.createReplacement(any(), any(), anyString())).thenReturn(target);
+    when(strategy.getObsoleteMedia(any(), any(), any(), any())).thenReturn(Collections.emptyList());
+    FrontendConnector frontend = mock(FrontendConnector.class);
+    when(frontend.getMediaAccessStrategy()).thenReturn(strategy);
+    gameRecorder = new GameRecorder(frontend, game, new RecorderSettings(), new RecordingData(), Collections.emptyList());
+
+    gameRecorder.addRecordingResult(result("new", RecordingWriteMode.overwrite));
+    assertThat(gameRecorder.finalizeRecordings()).isEmpty();
+    assertThat(Files.readString(target.toPath())).isEqualTo("new");
+    assertThat(new File(mediaFolder, "Attack01.mp4")).hasContent("media of another table");
+  }
+
+  @Test
+  public void testClosedEmulatorKeepsExistingMedia() throws IOException {
+    write("Attack.mp4", "old");
+    RecordingResult result = result("desktop", RecordingWriteMode.overwrite);
+    result.setEmulatorExited(true);
+    gameRecorder.addRecordingResult(result);
+
+    assertThat(gameRecorder.finalizeRecordings()).containsExactly(VPinScreen.PlayField.name());
+    assertThat(gameRecorder.isEmulatorExited()).isTrue();
+    assertThat(new File(mediaFolder, "Attack.mp4")).hasContent("old");
+  }
+
+  @Test
+  public void testSkippedScreenIsNoFailure() throws IOException {
+    write("Attack.mp4", "old");
+    RecordingResult result = result("", RecordingWriteMode.overwrite);
+    result.setExitCode(-1);
+    result.setSkipped(true);
+    gameRecorder.addRecordingResult(result);
+
+    assertThat(gameRecorder.finalizeRecordings()).isEmpty();
+    assertThat(gameRecorder.getSkippedScreens()).containsExactly(VPinScreen.PlayField.name());
+    assertThat(gameRecorder.getSuccessfulRecordings()).isZero();
+    assertThat(new File(mediaFolder, "Attack.mp4")).hasContent("old");
+  }
+
+  private RecordingResult result(String content, RecordingWriteMode mode) throws IOException {
+    File file = Files.createTempFile(tempDir, "recording", ".mp4").toFile();
+    Files.writeString(file.toPath(), content);
+    RecordingScreenOptions options = new RecordingScreenOptions();
+    options.setRecordMode(mode);
+    RecordingResult result = new RecordingResult();
+    result.setGame(game);
+    result.setScreen(VPinScreen.PlayField);
+    result.setRecordingScreenOptions(options);
+    result.setRecordingTempFile(file);
+    result.setExitCode(0);
+    return result;
+  }
+
+  @Test
   public void testOverwriteReplacesAllMediaOfTheScreen() throws IOException {
     write("Attack.mp4", "old");
     write("Attack01.png", "old image");

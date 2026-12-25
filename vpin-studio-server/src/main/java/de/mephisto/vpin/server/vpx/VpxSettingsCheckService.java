@@ -10,7 +10,9 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.RendererPriority;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderKind;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.SetBy;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
+import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -23,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -35,14 +38,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
  * Check of the settings of a VPX emulator (#1135): which VPinballX.ini VPX reads, where VPX 10.9 looks for each kind
  * of file (see {@link VpxPluginFolders}), which renderer fills its display windows, and where this differs from what
  * the Studio or the frontend expects. The check writes nothing, only
- * {@link #applyRecommendedPriorities(GameEmulator)} and {@link #fix(GameEmulator, Code)} change the ini on request.
+ * {@link #applyRecommendedPriorities(GameEmulator)}, {@link #savePriorities(GameEmulator, Map)},
+ * {@link #setPluginFolder(GameEmulator, FolderKind, String)} and {@link #fix(GameEmulator, Code)} change the ini on request.
  * <p>
  * The lookup order of the plugins (vpinball sources, plugins/pinmame, altsound, serum, vni, pup, dof): the files next
  * to the table first, then the folder set in VPinballX.ini. Without such a folder, VPX 10.9 does not read the shared
@@ -60,6 +63,11 @@ public class VpxSettingsCheckService {
 
   @Autowired
   private SystemService systemService;
+
+  /** the emulator validation uses this service */
+  @Lazy
+  @Autowired
+  private EmulatorService emulatorService;
 
   /**
    * The settings file and folder sections, without the tables.
@@ -91,6 +99,7 @@ public class VpxSettingsCheckService {
         checkDisplays(context, check);
       }
       if (games != null) {
+        findVPinMameFallbacks(context, check);
         checkTables(context, games, check);
       }
     }
@@ -232,6 +241,76 @@ public class VpxSettingsCheckService {
     folders.add(checkTableFolders(c));
   }
 
+  /** a VPinMAME folder and the version of the VPX installation it belongs to, null if unknown */
+  private record MameSource(@NonNull File folder, @Nullable String version) {
+  }
+
+  /**
+   * Offers the VPinMAME folders of older VPX installations (10.8) as fallback for the plugins that can use them, with
+   * the files the plugins read: PinMAME, ALT sound and the colorizations.
+   */
+  private void findVPinMameFallbacks(@NonNull Context c, @NonNull VpxSettingsCheck check) {
+    List<MameSource> sources = new ArrayList<>();
+    for (GameEmulator other : emulatorService.getGameEmulators()) {
+      String version = VpxVersions.getMinorVersion(other.getEmulatorVersion());
+      if (other.isVpxEmulator() && other.getId() != c.emulator.getId() && version != null && !VpxVersions.isVpx109(version)
+          && !StringUtils.isEmpty(other.getMameDirectory())) {
+        sources.add(new MameSource(other.getMameFolder(), version));
+      }
+    }
+    for (File folder : new File[]{c.mameFolder(), vPinMameService.getMameFolder()}) {
+      if (folder != null) {
+        sources.add(new MameSource(folder, null));
+      }
+    }
+
+    for (FolderCheck row : check.getFolders()) {
+      if (!row.isPluginEnabled()) {
+        continue;
+      }
+      File current = row.getFolder() != null ? new File(row.getFolder()) : null;
+      for (MameSource source : sources) {
+        File folder = getVPinMameFallback(row.getKind(), source.folder());
+        if (folder == null) {
+          continue;
+        }
+        // the first usable one is offered, unless it is used already or the fix of the finding sets it
+        boolean fixed = row.getCode() == Code.PINMAME_PATH_MISSING && row.getArgs().size() > 1 && isSameFolder(new File(row.getArgs().getLast()), folder);
+        if (!fixed && (current == null || !isSameFolder(current, folder))) {
+          row.setVpinMameFolder(folder.getAbsolutePath());
+          row.setVpinMameVersion(source.version());
+        }
+        break;
+      }
+    }
+  }
+
+  /**
+   * @return the folder in the VPinMAME folder the plugin can use, null if it finds no files there: the Serum plugin
+   * only loads .cROMc files, the VNI plugin needs a .pal file
+   */
+  @Nullable
+  private static File getVPinMameFallback(@NonNull FolderKind kind, @NonNull File mameFolder) {
+    File altSound = new File(mameFolder, "altsound");
+    File altColor = new File(mameFolder, "altcolor");
+    return switch (kind) {
+      case PINMAME -> containsFiles(new File(mameFolder, "roms")) ? mameFolder : null;
+      case ALTSOUND -> hasSubfolders(altSound) ? altSound : null;
+      case SERUM -> hasRomFile(altColor, UploaderAnalysis.CROMC_SUFFIX) ? altColor : null;
+      case VNI -> hasRomFile(altColor, UploaderAnalysis.PAL_SUFFIX) ? altColor : null;
+      default -> null;
+    };
+  }
+
+  /** @return true if one of the ROM folders has a file with the given suffix */
+  private static boolean hasRomFile(@NonNull File folder, @NonNull String suffix) {
+    File[] romFolders = folder.listFiles(File::isDirectory);
+    return romFolders != null && Arrays.stream(romFolders).anyMatch(romFolder -> {
+      String[] names = romFolder.list();
+      return names != null && Arrays.stream(names).anyMatch(name -> suffix.equalsIgnoreCase(FilenameUtils.getExtension(name)));
+    });
+  }
+
   @NonNull
   private FolderCheck checkPinMame(@NonNull Context c) {
     FolderCheck row = row(FolderKind.PINMAME, c.enabled("PinMAME"));
@@ -356,7 +435,7 @@ public class VpxSettingsCheckService {
   //------------------------------------------- C. displays -----------------------------------------------------------
 
   /** the renderer of the frontend of VPX, only active in its mini frontend */
-  static final String RENDERER_FRONTEND = "VPX.Frontend";
+  static final String RENDERER_FRONTEND = RendererPriority.FRONTEND;
 
   /**
    * The renderers VPX 10.9 asks for each display window ({@code Priority.<id>} in the section of the window) with the
@@ -368,7 +447,7 @@ public class VpxSettingsCheckService {
   static final Map<DisplayWindow, Map<String, Integer>> RECOMMENDED_PRIORITIES = new EnumMap<>(DisplayWindow.class);
 
   /** the highest renderer priority VPX accepts */
-  private static final int MAX_PRIORITY = 100;
+  private static final int MAX_PRIORITY = RendererPriority.MAX;
 
   /** the plugin of a renderer, enabled by default in VPX 10.9 */
   private static final Map<String, String> RENDERER_PLUGINS = Map.of("B2S", "B2S", "PUP", "PUP", "Nixie", "Nixie");
@@ -424,14 +503,7 @@ public class VpxSettingsCheckService {
       return display;
     }
 
-    // renderers with a negative priority are removed by VPX, the frontend only competes in the mini frontend
-    Map<Integer, List<String>> byPriority = new TreeMap<>();
-    for (RendererPriority renderer : display.getRenderers()) {
-      if (renderer.isPluginEnabled() && !RENDERER_FRONTEND.equals(renderer.getId()) && renderer.getEffectivePriority() >= 0) {
-        byPriority.computeIfAbsent(renderer.getEffectivePriority(), p -> new ArrayList<>()).add(renderer.getId());
-      }
-    }
-    List<String> tied = byPriority.values().stream().filter(ids -> ids.size() > 1).flatMap(List::stream).toList();
+    List<String> tied = display.findTiedRenderers();
     if (!tied.isEmpty()) {
       display.getFindings().add(new VpxSettingsCheck.Finding(Code.RENDERER_PRIORITY_TIE, List.of(window.name(), String.join(", ", tied))));
     }
@@ -476,6 +548,38 @@ public class VpxSettingsCheckService {
     }
     LOG.info("Applied the recommended renderer priorities to {} of {}", changed, ini.getAbsolutePath());
     return changed;
+  }
+
+  /**
+   * Writes the given renderer priorities into the VPinballX.ini of the emulator, all others are left as they are.
+   * Nothing is written if one of them is invalid. VPX writes the ini when it exits, so it must not run.
+   *
+   * @param priorities the priorities by renderer id for each display window to change
+   */
+  public void savePriorities(@NonNull GameEmulator emulator, @NonNull Map<DisplayWindow, Map<String, Integer>> priorities) throws Exception {
+    if (!EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      throw new IllegalStateException("The renderer priorities need VPX 10.9 or newer.");
+    }
+    File ini = vpxSettingsService.findIniFile(emulator);
+    if (ini == null || !ini.isFile()) {
+      throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\".");
+    }
+    Map<DisplayWindow, Map<String, String>> values = new EnumMap<>(DisplayWindow.class);
+    priorities.forEach((window, renderers) -> renderers.forEach((id, priority) -> {
+      if (!RECOMMENDED_PRIORITIES.get(window).containsKey(id)) {
+        throw new IllegalArgumentException("Unknown renderer \"" + id + "\" for the " + window + " window.");
+      }
+      if (priority == null || priority < RendererPriority.MIN || priority > RendererPriority.MAX) {
+        throw new IllegalArgumentException("Invalid priority " + priority + " of " + id + ", it must be between "
+            + RendererPriority.MIN + " and " + RendererPriority.MAX + ".");
+      }
+      values.computeIfAbsent(window, w -> new LinkedHashMap<>()).put("Priority." + id, String.valueOf(priority));
+    }));
+    checkVpxNotRunning();
+    for (Map.Entry<DisplayWindow, Map<String, String>> entry : values.entrySet()) {
+      VpxIni.setValues(ini, entry.getKey().name(), entry.getValue());
+    }
+    LOG.info("Set the renderer priorities {} in {}", values, ini.getAbsolutePath());
   }
 
   @NonNull
@@ -560,6 +664,75 @@ public class VpxSettingsCheckService {
     VpxIni.setValues(ini, section, values);
     LOG.info("Fixed {}: set [{}] {} in {}", code, section, values, ini.getAbsolutePath());
     return true;
+  }
+
+  /**
+   * Sets the fallback folder of a plugin in the VPinballX.ini of the emulator. VPX writes the ini when it exits, so it
+   * must not run. The plugins expect different levels of the folder tree: if the subfolder or parent folder next to the
+   * expected one has been selected (e.g. "pupvideos" instead of the folder that holds it), it is corrected.
+   *
+   * @return the folder that has been set
+   */
+  @NonNull
+  public File setPluginFolder(@NonNull GameEmulator emulator, @NonNull FolderKind kind, @Nullable String path) throws Exception {
+    File selected = StringUtils.isBlank(path) ? null : new File(path.strip());
+    if (selected == null || !selected.isAbsolute() || !selected.isDirectory()) {
+      throw new IllegalArgumentException("The folder \"" + path + "\" does not exist.");
+    }
+    String section;
+    String key;
+    File folder = selected;
+    switch (kind) {
+      case PINMAME -> {
+        section = "Plugin.PinMAME";
+        key = "PinMAMEPath";
+        folder = parentOf(selected, "roms");
+      }
+      case ALTSOUND -> {
+        section = "Plugin.AltSound";
+        key = "Folder";
+        if (!VpxPluginFolders.isAltSoundFolderName(selected)) {
+          folder = new File(selected, "altsound");
+          if (!folder.isDirectory()) {
+            throw new IllegalArgumentException("The folder must be named \"altsound\", the plugin finds no ALT sound otherwise.");
+          }
+        }
+      }
+      case SERUM -> {
+        section = "Plugin.Serum";
+        key = "SerumPath";
+      }
+      case VNI -> {
+        section = "Plugin.VNI";
+        key = "VniPath";
+      }
+      case PUP -> {
+        section = "Plugin.PUP";
+        key = "PUPFolder";
+        folder = parentOf(selected, "pupvideos");
+      }
+      case DOF -> {
+        section = "Plugin.DOF";
+        key = "DOFPath";
+        folder = parentOf(selected, "directoutputconfig");
+      }
+      default -> throw new IllegalArgumentException("The folder of " + kind + " can not be set.");
+    }
+    File ini = vpxSettingsService.findIniFile(emulator);
+    if (ini == null || !ini.isFile()) {
+      throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\". Start VPX once to create it.");
+    }
+    checkVpxNotRunning();
+    VpxIni.setValues(ini, section, Map.of(key, folder.getAbsolutePath()));
+    LOG.info("Set [{}] {} = {} in {}", section, key, folder.getAbsolutePath(), ini.getAbsolutePath());
+    return folder;
+  }
+
+  /** the plugin adds the given subfolder itself */
+  @NonNull
+  private static File parentOf(@NonNull File folder, @NonNull String subfolder) {
+    boolean isSubfolder = subfolder.equalsIgnoreCase(folder.getName()) && !new File(folder, subfolder).isDirectory();
+    return isSubfolder && folder.getParentFile() != null ? folder.getParentFile() : folder;
   }
 
   private static int intValue(@Nullable String raw, int defaultValue) {

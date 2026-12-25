@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.recorder.RecorderSettings;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.recorder.RecordingScreenOptions;
 import de.mephisto.vpin.ui.monitor.MonitoringManager;
+import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.recorder.RecorderController;
 import de.mephisto.vpin.ui.recorder.RecorderDialogs;
 import javafx.application.Platform;
@@ -114,6 +115,10 @@ public class ScreenRecorderPanelController implements Initializable {
     // the preview takes the space next to the options and is hidden when the card gets too narrow
     root.widthProperty().addListener((obs, oldValue, newValue) -> Platform.runLater(this::refresh));
 
+    if (Studio.Features.IS_STANDALONE) {
+      // longer label of the append mode
+      recordModeComboBox.setPrefWidth(270);
+    }
     recordModeComboBox.setItems(FXCollections.observableList(RECORD_MODE_LIST));
     recordModeComboBox.setConverter(new StringConverter<RecordingWriteMode>() {
       @Override
@@ -123,7 +128,8 @@ public class ScreenRecorderPanelController implements Initializable {
         }
         switch (mode) {
           case overwrite: return Messages.get("recorder.screen_recorder_panel.record_mode.overwrite");
-          case append: return Messages.get("recorder.screen_recorder_panel.record_mode.append");
+          // VPX shows the media with the exact table name first, not the numbered files
+          case append: return Messages.get(Studio.Features.IS_STANDALONE ? "recorder.screen_recorder_panel.record_mode.append_standalone" : "recorder.screen_recorder_panel.record_mode.append");
           case ifMissing:
           default: return Messages.get("recorder.screen_recorder_panel.record_mode.if_missing");
         }

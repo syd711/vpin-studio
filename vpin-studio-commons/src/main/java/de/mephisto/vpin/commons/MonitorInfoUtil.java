@@ -18,9 +18,20 @@ import java.util.Optional;
 public class MonitorInfoUtil {
   private final static org.slf4j.Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  private final static List<MonitorInfo> monitors = new ArrayList<>();
+  private static volatile List<MonitorInfo> monitors = load();
 
-  static {
+  /**
+   * Reads the monitors again, e.g. because one has been turned on after the server has been started.
+   */
+  public static synchronized void refresh() {
+    List<MonitorInfo> current = load();
+    if (!current.isEmpty()) {
+      monitors = current;
+    }
+  }
+
+  private static List<MonitorInfo> load() {
+    List<MonitorInfo> monitors = new ArrayList<>();
     try {
       List<MonitorInfo> monitorsGde = getMonitors(true);
       logScreenSummary("GDE Monitor List", monitorsGde);
@@ -47,6 +58,7 @@ public class MonitorInfoUtil {
         LOG.error("No monitors available: {}", t.getMessage());
       }
     }
+    return monitors;
   }
 
   /**

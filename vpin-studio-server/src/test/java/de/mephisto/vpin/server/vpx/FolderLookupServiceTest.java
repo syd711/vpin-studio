@@ -950,4 +950,18 @@ public class FolderLookupServiceTest {
     assertThat(folderLookupService.getSerumFolder(game, "twst_405")).isEqualTo(new File(serumPath, "twst_405"));
     assertThat(folderLookupService.getSerumInstallFolder(game, "twst_405")).isEqualTo(new File(tableFolder, "serum/twst_405"));
   }
+
+  @Test
+  void copySharedRomToTableFolder_restoredRomWithoutItsParent_copiesTheParent() throws Exception {
+    File sharedRom = createSharedRom("twst_405.zip");
+    File parentRom = createSharedRom("twst_404.zip");
+    Game game = perTableGame("twst_405");
+    File existing = tempDir.resolve("Tables/Twister/pinmame/roms/twst_405.zip").toFile();
+    existing.getParentFile().mkdirs();
+    existing.createNewFile();
+    org.mockito.Mockito.when(vPinMameService.getParentRomFile(sharedRom)).thenReturn(parentRom);
+
+    assertThat(folderLookupService.copySharedRomToTableFolder(game)).isNull();
+    assertThat(new File(existing.getParentFile(), "twst_404.zip")).exists();
+  }
 }

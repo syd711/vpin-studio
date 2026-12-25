@@ -4,6 +4,7 @@ import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.system.FolderRepresentation;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayCheck;
@@ -11,6 +12,8 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.RendererPriority;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.util.Dialogs;
+import de.mephisto.vpin.ui.util.FolderChooserDialog;
 import de.mephisto.vpin.ui.util.SystemUtil;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -26,11 +29,13 @@ import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -55,8 +60,8 @@ import static de.mephisto.vpin.ui.Studio.client;
 /**
  * View of the VPX settings check (#1135): which VPinballX.ini VPX reads, where it looks for each kind of file, which
  * renderer fills the display windows of VPX 10.9 and the tables whose files VPX will not find. The only changes it
- * offers are writing the recommended renderer priorities and the recommended PUP and PinMAME folders. Shown in the right panel of the VPX tab, see
- * {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
+ * offers are writing the recommended or own renderer priorities and the recommended or own plugin folders. Shown
+ * in the right panel of the VPX tab, see {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
  */
 public class VpxSettingsCheckController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsCheckController.class);
@@ -209,7 +214,7 @@ public class VpxSettingsCheckController implements Initializable {
         if (ini.isExists()) {
           state.getChildren().add(link(Messages.get(KEY + "open"), () -> onOpenIni()));
         }
-        state.getChildren().add(link(Messages.get(KEY + "open_folder"), () -> SystemUtil.openFolder(f.getParentFile())));
+        state.getChildren().add(folderButton(f.getParentFile()));
       }
       file.getChildren().add(state);
     }
@@ -233,7 +238,7 @@ public class VpxSettingsCheckController implements Initializable {
         meta.setAlignment(Pos.CENTER_LEFT);
         if (SystemUtil.isFolderActionSupported()) {
           File f = new File(ignoredIni.getPath());
-          meta.getChildren().add(link(Messages.get(KEY + "open_folder"), () -> SystemUtil.openFolder(f.getParentFile())));
+          meta.getChildren().add(folderButton(f.getParentFile()));
         }
         ignored.getChildren().add(new VBox(2, path(ignoredIni.getPath()), meta));
       }
@@ -253,12 +258,12 @@ public class VpxSettingsCheckController implements Initializable {
     VBox rows = new VBox();
     rows.getStyleClass().add("sm-inset");
     for (FolderCheck folder : check.getFolders()) {
-      rows.getChildren().add(folderRow(folder));
+      rows.getChildren().add(folderRow(folder, check));
     }
     return section(Messages.get(KEY + "section_folders"), rows);
   }
 
-  private Node folderRow(FolderCheck folder) {
+  private Node folderRow(FolderCheck folder, VpxSettingsCheck check) {
     String kind = folder.getKind().name();
     VBox row = new VBox(4);
     row.getStyleClass().add("sm-row");
@@ -288,23 +293,38 @@ public class VpxSettingsCheckController implements Initializable {
     Label lookup = hint(Messages.get(KEY + "looks_in", Messages.get(KEY + "lookup." + kind)));
     row.getChildren().add(lookup);
 
-    if (folder.getFolder() != null) {
-      HBox fallback = new HBox(10);
-      fallback.setAlignment(Pos.CENTER_LEFT);
-      Label path = path(folder.getFolder());
+    // the fallback folder with its actions, only the plugin folders can be changed and a disabled plugin does not use it
+    boolean tableFolders = folder.getKind() == VpxSettingsCheck.FolderKind.TABLES;
+    if (folder.getFolder() != null || !tableFolders) {
+      Label path = folder.getFolder() != null ? path(folder.getFolder()) : small(Messages.get(KEY + "no_fallback"));
+      path.setMinWidth(0);
+      path.setMaxWidth(Double.MAX_VALUE);
       HBox.setHgrow(path, Priority.ALWAYS);
-      fallback.getChildren().add(path);
-      if (!folder.isExists()) {
+      HBox fallback = new HBox(8, path);
+      fallback.setAlignment(Pos.CENTER_LEFT);
+      if (folder.getFolder() != null && !folder.isExists()) {
         fallback.getChildren().add(pill(Messages.get(KEY + "folder_missing"), "sm-pill-warn"));
       }
-      else if (SystemUtil.isFolderActionSupported() && folder.getKind() != VpxSettingsCheck.FolderKind.TABLES) {
-        File f = new File(folder.getFolder());
-        fallback.getChildren().add(link(Messages.get(KEY + "open_folder"), () -> SystemUtil.openFolder(f)));
+      if (folder.isPluginEnabled() && !tableFolders) {
+        Button select = smallButton(Messages.get("pref.client.select.folder"));
+        select.setDisable(!check.getIni().isExists());
+        select.setOnAction(e -> onSelectFolder(select, folder));
+        fallback.getChildren().add(select);
+      }
+      if (folder.getFolder() != null && folder.isExists() && !tableFolders && SystemUtil.isFolderActionSupported()) {
+        fallback.getChildren().add(folderButton(new File(folder.getFolder())));
       }
       row.getChildren().add(fallback);
     }
-    else if (folder.getKind() != VpxSettingsCheck.FolderKind.TABLES) {
-      row.getChildren().add(small(Messages.get(KEY + "no_fallback")));
+
+    FlowPane actions = new FlowPane(8, 8);
+    if (folder.getVpinMameFolder() != null) {
+      String version = folder.getVpinMameVersion();
+      Button use = smallButton(version != null ? Messages.get(KEY + "use_vpx_folder", version) : Messages.get(KEY + "use_vpinmame_folder"));
+      use.setTooltip(new Tooltip(folder.getVpinMameFolder()));
+      use.setDisable(!check.getIni().isExists());
+      use.setOnAction(e -> onUseVpinMameFolder(use, folder));
+      actions.getChildren().add(use);
     }
 
     if (folder.getCode() != null) {
@@ -313,11 +333,70 @@ public class VpxSettingsCheckController implements Initializable {
       if (change != null) {
         Button fix = fixButton(Messages.get("validation.emulator.action.fix"));
         fix.setOnAction(e -> onFix(fix, folder.getCode(), change));
-        VBox.setMargin(fix, new Insets(4, 0, 0, 24));
-        row.getChildren().add(fix);
+        fix.getStyleClass().add("sm-button-small");
+        actions.getChildren().addFirst(fix);
       }
     }
+    if (!actions.getChildren().isEmpty()) {
+      VBox.setMargin(actions, new Insets(4, 0, 0, 0));
+      row.getChildren().add(actions);
+    }
     return row;
+  }
+
+  /**
+   * Selects a folder of the server (with the remote folder chooser if the Studio runs on another machine), writes it
+   * into the VPinballX.ini and shows the new check.
+   */
+  private void onSelectFolder(Button button, FolderCheck folder) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null) {
+      return;
+    }
+    String title = Messages.get("dialog.choose_folder") + " - " + Messages.get(KEY + "kind." + folder.getKind().name());
+    FolderRepresentation selection = FolderChooserDialog.open(Studio.stage, title, folder.getFolder(), false);
+    if (selection != null) {
+      setFolder(target, button, folder, selection.getPath());
+    }
+  }
+
+  /**
+   * Uses the VPinMAME folder of an older VPX installation as fallback.
+   */
+  private void onUseVpinMameFolder(Button button, FolderCheck folder) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null) {
+      return;
+    }
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage,
+        Messages.get(KEY + "use_folder_title", Messages.get(KEY + "kind." + folder.getKind().name())),
+        folder.getVpinMameFolder(), Messages.get(KEY + "apply_priorities_text"), Messages.get("common.apply"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      setFolder(target, button, folder, folder.getVpinMameFolder());
+    }
+  }
+
+  private void setFolder(GameEmulatorRepresentation target, Button button, FolderCheck folder, String path) {
+    int id = ++loadId;
+    button.setDisable(true);
+    refreshBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getVpxService().setPluginFolder(target.getId(), folder.getKind(), path))
+        .thenAcceptLater(updated -> {
+          if (id != loadId) {
+            return;
+          }
+          refreshBtn.setDisable(false);
+          show(updated);
+          notifySummary(updated);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to set the {} folder: {}", folder.getKind(), e.getMessage(), e);
+          if (id == loadId) {
+            button.setDisable(false);
+            refreshBtn.setDisable(false);
+          }
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("validation.emulator.action.fix_failed", e.getMessage()));
+        });
   }
 
   /**
@@ -374,11 +453,22 @@ public class VpxSettingsCheckController implements Initializable {
     box.getChildren().add(rows);
 
     List<DisplayCheck> tied = check.getDisplays().stream().filter(DisplayCheck::hasPriorityTie).toList();
+    FlowPane actions = new FlowPane(8, 8);
     if (!tied.isEmpty()) {
       Button apply = fixButton(Messages.get(KEY + "apply_priorities"));
       apply.setOnAction(e -> onApplyPriorities(check, tied));
-      box.getChildren().add(apply);
+      actions.getChildren().add(apply);
     }
+    FontIcon icon = new FontIcon("mdi2t-tune");
+    icon.setIconSize(16);
+    icon.getStyleClass().add("c-icon-white");
+    Button configure = new Button(Messages.get(KEY + "configure_priorities"), icon);
+    configure.getStyleClass().add("sm-button");
+    configure.setMnemonicParsing(false);
+    configure.setDisable(!check.getIni().isExists());
+    configure.setOnAction(e -> onConfigurePriorities(check));
+    actions.getChildren().add(configure);
+    box.getChildren().add(actions);
     return section(Messages.get(KEY + "section_displays"), box);
   }
 
@@ -433,6 +523,27 @@ public class VpxSettingsCheckController implements Initializable {
         .map(id -> Messages.get(KEY + "renderer." + id))
         .collect(java.util.stream.Collectors.joining(", "));
     return List.of(window, renderers);
+  }
+
+  private void onConfigurePriorities(VpxSettingsCheck check) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null || target.getId() != check.getEmulatorId()) {
+      return;
+    }
+    Stage stage = Dialogs.createStudioDialogStage(Studio.stage, VpxPrioritiesDialogController.class, "dialog-vpx-priorities.fxml",
+        Messages.get(KEY + "priorities.title", target.getName()), null);
+    VpxPrioritiesDialogController controller = (VpxPrioritiesDialogController) stage.getUserData();
+    controller.setData(stage, target.getId(), check.getDisplays());
+    stage.showAndWait();
+
+    VpxSettingsCheck updated = controller.getUpdatedCheck();
+    if (updated != null && emulator != null && emulator.getId() == target.getId()) {
+      // drops the result of a check that has been started before
+      loadId++;
+      refreshBtn.setDisable(false);
+      show(updated);
+      notifySummary(updated);
+    }
   }
 
   private void onApplyPriorities(VpxSettingsCheck check, List<DisplayCheck> tied) {
@@ -678,6 +789,25 @@ public class VpxSettingsCheckController implements Initializable {
     label.setMaxWidth(Double.MAX_VALUE);
     label.setTooltip(new Tooltip(path));
     return label;
+  }
+
+  private static Button smallButton(String text) {
+    Button button = new Button(text);
+    button.getStyleClass().addAll("sm-button", "sm-button-small");
+    button.setMinWidth(Region.USE_PREF_SIZE);
+    button.setMnemonicParsing(false);
+    return button;
+  }
+
+  /** the small variant of the yellow open-folder button, fits next to a path or small text */
+  private static Button folderButton(File folder) {
+    FontIcon icon = new FontIcon("mdi2f-folder-open");
+    icon.setIconSize(14);
+    Button button = smallButton(Messages.get(KEY + "open_folder"));
+    button.setGraphic(icon);
+    button.getStyleClass().add("folder-component");
+    button.setOnAction(e -> SystemUtil.openFolder(folder));
+    return button;
   }
 
   private static Hyperlink link(String text, Runnable action) {

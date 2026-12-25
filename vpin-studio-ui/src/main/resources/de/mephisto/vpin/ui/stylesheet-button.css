@@ -719,7 +719,7 @@
 }
 
 .button.sm-button.am-tile-action.folder-component .ikonli-font-icon {
-    -fx-icon-color: -c-folder;
+    -fx-icon-color: -c-folder-icon;
 }
 
 /* compact square size of the tile actions: fixed 24x24 like sm-button-small, also for the danger and folder

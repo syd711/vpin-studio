@@ -1732,6 +1732,30 @@ public class GameMoveCopyService {
   }
 
   /**
+   * @return true if the ini sets {@code [Plugin.PinMAME] Cheat}, whatever its value is
+   */
+  static boolean hasPinMameCheat(@NonNull File ini) throws IOException {
+    if (!ini.isFile()) {
+      return false;
+    }
+    boolean inSection = false;
+    // ISO-8859-1 reads any file, only ASCII keys are compared
+    for (String line : java.nio.file.Files.readAllLines(ini.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1)) {
+      String value = line.trim();
+      if (value.startsWith("[")) {
+        inSection = value.equalsIgnoreCase("[" + PLUGIN_SECTION_PREFIX + PLUGIN_PINMAME + "]");
+      }
+      else if (inSection && value.contains("=")) {
+        String[] entry = value.split("=", 2);
+        if (entry[0].trim().equalsIgnoreCase(PINMAME_CHEAT) && !entry[1].isBlank()) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
    * Writes {@code [Plugin.PinMAME] Cheat = 1} into the given table ini, the cheat option of the VPinMAME registry for
    * the PinMAME plugin of VPX 10.9, see {@link #migratePinMameSettings(Game, GameEmulator, File)}.
    *

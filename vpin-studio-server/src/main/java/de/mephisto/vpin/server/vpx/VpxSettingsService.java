@@ -144,6 +144,17 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   }
 
   /**
+   * @return the files VPX can write its log to: next to the settings (vpinball {@code Logger::SetupLogger}) or, for
+   * portable installations, next to the executable. They don't have to exist.
+   */
+  @NonNull
+  public List<File> getLogFiles(@NonNull GameEmulator emulator) {
+    File ini = findIniFile(emulator);
+    return java.util.stream.Stream.of(getPrefFolder(emulator), ini != null ? ini.getParentFile() : null, emulator.getInstallationFolder())
+        .filter(Objects::nonNull).distinct().map(folder -> new File(folder, "vpinball.log")).toList();
+  }
+
+  /**
    * The "AppOnly" file layout of VPX 10.8.1+ (vpinball {@code FileLocator::UpdateFileLayoutMode}): there is no
    * VPinballX.ini in the preference folder ({@code -PrefPath} or {@code %APPDATA%/VPinballX/<major.minor>}), but one
    * next to the executable. VPX then keeps the user files in the user folder of the installation like before 10.9;

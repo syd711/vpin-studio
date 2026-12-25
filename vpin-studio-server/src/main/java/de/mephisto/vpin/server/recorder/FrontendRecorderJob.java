@@ -17,7 +17,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +28,7 @@ import java.util.Locale;
 public class FrontendRecorderJob implements Job {
   private final static Logger LOG = LoggerFactory.getLogger(FrontendRecorderJob.class);
   public static final int EMULATOR_WAITING_TIMEOUT_SECONDS = 60;
+  private static final int MAX_REPORTED_SCREENS = 10;
 
   final RecorderService recorderService;
   final RecorderSettings recorderSettings;
@@ -42,6 +42,11 @@ public class FrontendRecorderJob implements Job {
   final List<String> failedRecordings = new ArrayList<>();
   // "<game>" entries of games that could not be launched
   final List<String> failedLaunches = new ArrayList<>();
+
+  // "<game>: <screen>" entries of screens VPX shows no window for
+  final List<String> skippedScreens = new ArrayList<>();
+  // true if an emulator was closed or crashed during its recording
+  boolean emulatorExited = false;
 
   // Resolved eagerly in the constructor, which always runs on the HTTP request thread.
   // execute() runs later on the async job-worker thread, where RequestContextHolder is empty.
@@ -142,6 +147,7 @@ public class FrontendRecorderJob implements Job {
     updateSingleProgress(jobDescriptor, recordingDataSummary, 25);
 
     try {
+      long launchedAt = System.currentTimeMillis();
       jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching", locale, game.getGameDisplayName()));
       if (!frontend.startGameRecording(game)) {
         jobDescriptor.setError(ServerMessages.get("recorder.error.game_launch", locale));
@@ -154,7 +160,7 @@ public class FrontendRecorderJob implements Job {
       }
       updateSingleProgress(jobDescriptor, recordingDataSummary, 35);
 
-      if (!waitForEmulator(jobDescriptor, game)) {
+      if (!waitForEmulator(jobDescriptor, game, launchedAt)) {
         return;
       }
 
@@ -173,11 +179,12 @@ public class FrontendRecorderJob implements Job {
   }
 
   /**
-   * Waits for the emulator process.
+   * Waits for the emulator process and until the table is loaded.
    *
+   * @param launchedAt when the game has been launched
    * @return false if the job has been cancelled or the emulator did not start, then the game is reported as failed
    */
-  protected boolean waitForEmulator(@NonNull JobDescriptor jobDescriptor, @NonNull Game game) throws InterruptedException {
+  protected boolean waitForEmulator(@NonNull JobDescriptor jobDescriptor, @NonNull Game game, long launchedAt) throws InterruptedException {
     int secondToWait = EMULATOR_WAITING_TIMEOUT_SECONDS;
     while (!SystemService.isPinballEmulatorRunning() && secondToWait > 0) {
       if (isStopped(jobDescriptor)) {
@@ -198,6 +205,13 @@ public class FrontendRecorderJob implements Job {
       failedLaunches.add(game.getGameDisplayName());
       return false;
     }
+    if (!recorderService.waitForTableLoaded(game, launchedAt, () -> isStopped(jobDescriptor))) {
+      if (!isStopped(jobDescriptor)) {
+        LOG.error("Skipped recording of \"{}\", the emulator was closed while the table was loading.", game.getGameDisplayName());
+        failedLaunches.add(game.getGameDisplayName());
+      }
+      return false;
+    }
     return true;
   }
 
@@ -206,7 +220,11 @@ public class FrontendRecorderJob implements Job {
    */
   protected void record(@NonNull JobDescriptor jobDescriptor, @NonNull FrontendConnector frontend, @NonNull Game game, @NonNull RecordingData data) {
     jobDescriptor.setStatus(ServerMessages.get("recorder.status.recording", locale, game.getGameDisplayName()));
-    gameRecorder = new GameRecorder(frontend, game, recorderSettings, data, getRecordingScreensForGame(game));
+    GameRecorder recorder = new GameRecorder(frontend, game, recorderSettings, data, getRecordingScreensForGame(game));
+    recorder.setCaptureDisplayResolver(display -> recorderService.getCaptureDisplay(game, display));
+    recorder.setEmulatorRunning(SystemService::isPinballEmulatorRunning);
+    recorder.setOpenGlBackend(recorderService.isOpenGlBackend(game));
+    gameRecorder = recorder;
     // the job may have been cancelled while the recorder was created
     if (jobDescriptor.isCancelled()) {
       gameRecorder.cancel(jobDescriptor);
@@ -246,6 +264,10 @@ public class FrontendRecorderJob implements Job {
     for (String screen : recorder.finalizeRecordings()) {
       failedRecordings.add(game.getGameDisplayName() + ": " + screen);
     }
+    for (String screen : recorder.getSkippedScreens()) {
+      skippedScreens.add(game.getGameDisplayName() + ": " + screen);
+    }
+    emulatorExited |= recorder.isEmulatorExited();
     synchronized (jobDescriptor) {
       int count = jobDescriptor.getUserData() instanceof Integer i ? i : 0;
       jobDescriptor.setUserData(count + recorder.getSuccessfulRecordings());
@@ -266,7 +288,13 @@ public class FrontendRecorderJob implements Job {
     }
     if (!failed.isEmpty()) {
       jobDescriptor.setError(ServerMessages.get("recorder.error.failed_for", locale, String.join(", ", failed)));
-      jobDescriptor.setErrorHint(ServerMessages.get(failedLaunches.isEmpty() ? "recorder.error.ffmpeg_hint" : "recorder.error.launch_hint", locale));
+      String hint = !failedLaunches.isEmpty() ? "recorder.error.launch_hint" : emulatorExited ? "recorder.error.exited_hint" : "recorder.error.ffmpeg_hint";
+      jobDescriptor.setErrorHint(ServerMessages.get(hint, locale));
+    }
+    else if (!skippedScreens.isEmpty()) {
+      // no error: many tables have no topper, for example
+      String screens = String.join(", ", skippedScreens.subList(0, Math.min(MAX_REPORTED_SCREENS, skippedScreens.size())));
+      jobDescriptor.setErrorHint(ServerMessages.get("recorder.hint.skipped_screens", locale, skippedScreens.size() > MAX_REPORTED_SCREENS ? screens + ", …" : screens));
     }
   }
 
@@ -313,22 +341,20 @@ public class FrontendRecorderJob implements Job {
       return false;
     }
     if (RecordingWriteMode.ifMissing.equals(recordingScreenOption.getRecordMode())) {
-      List<File> screenMediaFiles = recorderService.getGameMediaFiles(game, screen);
-      return screenMediaFiles.isEmpty();
+      return recorderService.isMediaMissing(game, screen);
     }
     // overwrite and append
     return true;
   }
 
   /**
-   * Updates the recording screens with custom positions relevant for the given game.
-   * E.g. DMDs may have a custom position.
+   * The recording screens of the given game: in Standalone mode, they depend on the emulator and the ini of the table.
    *
    * @param game the game to customize the recording screens for
    * @return the adapted screens
    */
   protected List<FrontendPlayerDisplay> getRecordingScreensForGame(Game game) {
-    return recordingScreens;
+    return recorderService.getRecordingScreens(game, recordingScreens);
   }
 
   private Locale resolveLocale() {

@@ -113,6 +113,22 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Writes the given renderer priorities into the VPinballX.ini (VPX 10.9), all others are left as they are.
+   *
+   * @param priorities the priorities by renderer id for each display window to change
+   * @return the new check
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public VpxSettingsCheck savePriorities(int emulatorId, Map<VpxSettingsCheck.DisplayWindow, Map<String, Integer>> priorities) {
+    try {
+      return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/priorities/custom", priorities, VpxSettingsCheck.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
    * The ScoreView settings and renderer priorities of a VPX 10.9 emulator.
    *
    * @param gameId the table whose ini overrides the ones of the VPinballX.ini, -1 for the settings of all tables
@@ -147,6 +163,22 @@ public class VpxServiceClient extends VPinStudioClientService {
   public boolean fixSetting(int emulatorId, VpxSettingsCheck.Code code) {
     try {
       return Boolean.TRUE.equals(getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/fix/" + code.name(), new HashMap<>(), Boolean.class));
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
+   * Sets the fallback folder of a plugin in the VPinballX.ini of the emulator.
+   *
+   * @param folder a folder of the server
+   * @return the new check
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public VpxSettingsCheck setPluginFolder(int emulatorId, VpxSettingsCheck.FolderKind kind, String folder) {
+    try {
+      return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/folder/" + kind.name(), Map.of("folder", folder), VpxSettingsCheck.class);
     }
     catch (RestClientResponseException e) {
       throw toException(e);

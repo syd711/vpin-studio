@@ -31,6 +31,12 @@ public class FrontendPlayerDisplay {
   private boolean embedded;
 
   /**
+   * The clockwise rotation (0, 90, 180, 270) VPX 10.9 applies to the content of its backglass, score view or topper
+   * window. It is applied to the media shown there too, so recordings have to be turned back.
+   */
+  private int contentRotation;
+
+  /**
    * The file this display is configured in, without its content. Only set for the screen summary.
    */
   private TextEditorFile configFile;
@@ -145,6 +151,14 @@ public class FrontendPlayerDisplay {
 
   public void setEmbedded(boolean embedded) {
     this.embedded = embedded;
+  }
+
+  public int getContentRotation() {
+    return contentRotation;
+  }
+
+  public void setContentRotation(int contentRotation) {
+    this.contentRotation = contentRotation;
   }
 
   public TextEditorFile getConfigFile() {

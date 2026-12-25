@@ -679,6 +679,13 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
     return fileName.contains("zaccaria");
   }
 
+  /**
+   * Reads the monitors again, they may have been turned on after the server has been started.
+   */
+  public void refreshMonitorInfos() {
+    MonitorInfoUtil.refresh();
+  }
+
   public List<MonitorInfo> getMonitorInfos() {
     List<MonitorInfo> monitors = MonitorInfoUtil.getMonitors();
 

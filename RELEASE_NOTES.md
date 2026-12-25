@@ -100,6 +100,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
   image of the backglass, for the selected table or all tables of the emulator.
 - **Recommended Priorities**: The VPX settings check recommends B2S before Nixie on the ScoreView now, so that DMD images
   are shown together with the DMD.
+- **Configure Priorities**: The renderer priorities of the ScoreView, backglass and topper windows can be edited in the
+  VPX settings check, next to the action for the recommended ones. The dialog shows the resulting order.
 
 ### VPX 10.9 Preferences
 
@@ -136,7 +138,12 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **ROM / PinMAME**: The "VPin MAME" section of the tables sidebar has this name for VPX 10.9 tables. If a table uses the
   PinMAME plugin, the VPinMAME options and the NVOffset button are hidden, because the plugin ignores them, and the alias
   button opens the `alias.txt` the plugin reads instead of `VPMAlias.txt`.
-- **Tabs**: The log and "Settings & folders" are shown as tabs too, instead of the previous switch.
+- **Tabs**: The log and "Settings & Folders" are shown as tabs too, instead of the previous switch. The log is selected
+  as soon as it has content.
+- **Fallback Folders**: The folders of the VPX plugins (PinMAME, ALT Sound, Serum, VNI, PUP, DOF) can be selected in the
+  VPX settings check, also from a remote client. If the VPinMAME folder of a VPX 10.8 installation has files a plugin can
+  use, it is offered as fallback.
+- **Open Folder Buttons**: They have a darker yellow now, so that the white text is easier to read.
 - **PUP Pack Folders**: The "PUP Pack" section of the tables sidebar lists the folders a PUP pack is installed in (next to
   the table, PinUP Player / Popper) and marks the one that is shown and the one that is used when the table runs.
   The "Enabled" checkbox is hidden if VPX plays the PUP pack with its own plugin, only PinUP Player can disable packs.
@@ -299,6 +306,21 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **PUP Packs in Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.
 - **Media Recorder**: The table row still showed the old media after a recording. It is refreshed now as soon as the
   recording of the table has finished, also if several tables are recorded.
+- **Media Recorder for VPX 10.9**: The loading screen was recorded, because VPX shows its window before the table is loaded.
+  The recorder waits until the `vpinball.log` reports the end of the loading now.
+- **Media Recorder for VPX 10.9**: Recordings were black if the renderer of VPX is set to OpenGL, and the content of rotated
+  backglass, ScoreView and topper windows was rotated twice.
+- **Media Recorder**: If the emulator was closed or crashed during a recording, the desktop was saved as media. The recording
+  is reported as failed now and the existing media is kept.
+- **Media Recorder**: The options of a screen were lost if the screen was not available when the recorder was opened. Changes
+  of the "Screens" view and monitors turned on later are shown without a restart.
+- **Media Recorder**: The "-Primary" option is hidden for VPX 10.9 tables, because VPX does not support it anymore.
+- **Media Recorder in Standalone Mode**: The windows of the first VPX installation were used for all tables, and the `.ini`
+  file of the table was ignored. The recorder uses the windows VPX really shows now. Screens without a window are skipped
+  and listed after the recording, instead of recording the desktop.
+- **Media Recorder in Standalone Mode**: "Overwrite" could delete the media of other tables in the same folder.
+- **Media Recorder in Standalone Mode**: "If Missing" and the auto-selection skipped the ScoreView if there was only
+  `(DMD)` or `(FullDMD)` media, which VPX 10.9 does not show.
 - **Playlists**: The "Playlists" section of the table sidebar stayed locked after it had been opened while the frontend was
   running.
 - **Playlists**: The reload button of the playlist manager could reload endlessly if no playlist was selected (PinballX).
@@ -308,6 +330,16 @@ Standalone mode has its own emulator management now and supports several VPX ins
   disabled now, the achievements preferences show it and "Install / Repair" enables them again.
 - **Live Tracking**: VPX 10.9 could crash when a table was closed with the score-server plugin enabled.
 - **Backups**: The crash files of VPX (`crash.txt`, `crash.dmp`) in a table folder were packed into the backup.
+- **Backups**: The parent ROM of split ROMs, `_glf.ini` highscores and the NVRAM of ROMs without readable highscores were
+  missing. A backup now fails if a file of the table folder can't be read, instead of replacing the previous one.
+- **Restore Backup**: Only some of the media was restored if a screen has several files.
+- **Restore Backup for VPX 10.9**: Highscores of EM tables were lost, split ROMs were restored without their parent ROM, the
+  DMD was not placed on the backglass, and the play counters of the `.info` file were lost.
+- **Restore Backup over an Existing Table**: The `.ini` file of the VPX profile and other files in the table folder were not
+  replaced. A table restored into its own folder was not found again and installed a second time.
+- **Restore Backup as New Table**: The table shared the folder, and so the highscores, of the installed one on VPX 10.9.
+- **Restore Backup of VPX 10.9 Tables for VPX 10.8**: Additional ROMs, samples, scripts and user files were left out.
+- **Replace Table**: The `.vbs` file of another table in the tables folder could be deleted.
 - **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
 - **Text Editor**: The embedded text editor only remembered its position. The size is restored now too, and the window can
   be maximized.

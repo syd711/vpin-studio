@@ -8,6 +8,20 @@ public class BackupMameData {
   private String alias;
   private Map<String,Object> registryData = new HashMap<>();
 
+  /**
+   * True if the table was backed up from VPX 10.9: its PinMAME plugin does not read the registry data, the settings are in
+   * the table ini.
+   */
+  private boolean pinMamePlugin;
+
+  public boolean isPinMamePlugin() {
+    return pinMamePlugin;
+  }
+
+  public void setPinMamePlugin(boolean pinMamePlugin) {
+    this.pinMamePlugin = pinMamePlugin;
+  }
+
   public String getAlias() {
     return alias;
   }

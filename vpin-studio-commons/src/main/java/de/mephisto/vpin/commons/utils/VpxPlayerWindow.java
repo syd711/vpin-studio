@@ -7,6 +7,7 @@ import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.awt.Rectangle;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -23,6 +24,14 @@ public class VpxPlayerWindow {
    * The class of all VPX windows created with SDL, the class of the editor window is "VPinball".
    */
   private final static String PLAYER_WINDOW_CLASS = "VPPlayer";
+
+  /**
+   * The titles of the windows VPX 10.9 opens next to the playfield (vpinball RenderOutput::SetMode). They are created
+   * hidden and only shown once the table draws something on them.
+   */
+  public final static String BACKGLASS_TITLE = "Visual Pinball Backglass";
+  public final static String SCORE_VIEW_TITLE = "Visual Pinball Score View";
+  public final static String TOPPER_TITLE = "Visual Pinball Topper";
 
   private VpxPlayerWindow() {
   }
@@ -56,6 +65,46 @@ public class VpxPlayerWindow {
       return true;
     }, null);
     return found.get();
+  }
+
+  /**
+   * @return the bounds of the player window in physical pixels, null if no table is running
+   */
+  @Nullable
+  public static Rectangle getBounds() {
+    return getBounds(find());
+  }
+
+  /**
+   * @param title the exact title, e.g. {@link #BACKGLASS_TITLE}
+   * @return the bounds of the visible window in physical pixels, null if there is none
+   */
+  @Nullable
+  public static Rectangle getBounds(@NonNull String title) {
+    if (!OSUtil.isWindows()) {
+      return null;
+    }
+    AtomicReference<WinDef.HWND> found = new AtomicReference<>();
+    char[] buffer = new char[512];
+    User32.INSTANCE.EnumWindows((hwnd, data) -> {
+      if (User32.INSTANCE.IsWindowVisible(hwnd) && title.equals(getTitle(hwnd, buffer))) {
+        found.set(hwnd);
+        return false; //stop enumeration
+      }
+      return true;
+    }, null);
+    return getBounds(found.get());
+  }
+
+  @Nullable
+  private static Rectangle getBounds(WinDef.@Nullable HWND hwnd) {
+    WinDef.RECT rect = new WinDef.RECT();
+    if (hwnd == null || !User32.INSTANCE.GetWindowRect(hwnd, rect)) {
+      return null;
+    }
+    Rectangle bounds = rect.toRectangle();
+    //minimized windows are parked at -32000/-32000
+    return bounds.width <= 0 || bounds.height <= 0 || bounds.x <= -32000 ? null : bounds;
   }
 
   /**

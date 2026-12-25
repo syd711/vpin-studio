@@ -24,6 +24,7 @@ import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.directb2s.ScreenResFrame;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.dmd.DMDService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.WheelAugmenter;
 import de.mephisto.vpin.server.games.Game;
@@ -166,6 +167,11 @@ public class VpaService implements InitializingBean {
     if (romFile != null && backupSettings.isRom() && romFile.exists()) {
       packageInfo.setRom(BackupFileInfoFactory.create(romFile));
       if (!zipFile(jobDescriptor, romFile, MAME_FOLDER + "/roms/" + romFile.getName(), zipOut)) {
+        return;
+      }
+      //a split clone ROM does not start without its parent, after the ROM: the first one in the archive is the ROM of the table
+      File parentRom = vPinMameService.getParentRomFile(romFile);
+      if (parentRom != null && !zipFile(jobDescriptor, parentRom, MAME_FOLDER + "/roms/" + parentRom.getName(), zipOut)) {
         return;
       }
     }
@@ -313,6 +319,15 @@ public class VpaService implements InitializingBean {
       }
     }
 
+    //the highscore backup only has the NVRAM if a score could be read from it, which is not possible for every ROM
+    File nvRamFile = backupSettings.isNvRam() && game.isVpxGame() && !StringUtils.isEmpty(game.getRom()) ? folderLookupService.getNvRamFile(game) : null;
+    if (nvRamFile != null && nvRamFile.isFile()) {
+      packageInfo.setNvRam(BackupFileInfoFactory.create(nvRamFile));
+      if (!zipFile(jobDescriptor, nvRamFile, MAME_FOLDER + "/nvram/" + nvRamFile.getName(), zipOut)) {
+        return;
+      }
+    }
+
     // DMDs
     if (backupSettings.isDmd()) {
       DMDPackage dmdPackage = dmdService.getDMDPackage(game);
@@ -404,6 +419,7 @@ public class VpaService implements InitializingBean {
       mameData.setRegistryData(options);
       mameData.setRom(game.getRom());
       mameData.setAlias(game.getRomAlias());
+      mameData.setPinMamePlugin(game.getEmulator() != null && EmulatorVersion.isVpx109CommandLine(game.getEmulator().getEmulatorVersion()));
       if (!zipMameRegistryData(jobDescriptor, mameData, zipOut)) {
         return;
       }
@@ -444,9 +460,10 @@ public class VpaService implements InitializingBean {
    * {@link #isTableFolderFileEnabled(String, BackupSettings)}.
    *
    * @return false if the backup has been cancelled
+   * @throws IOException if a file could not be packed: the backup must fail then, it would replace a complete one
    */
   private boolean zipTableFolderFiles(@NonNull JobDescriptor jobDescriptor, @NonNull Game game, @NonNull BackupSettings backupSettings,
-                                      @NonNull Set<Path> archived, @NonNull BiConsumer<File, String> zipOut) {
+                                      @NonNull Set<Path> archived, @NonNull BiConsumer<File, String> zipOut) throws IOException {
     File tableFolder = game.getGameFile().getParentFile();
     if (!folderLookupService.isPerTableFileStructure(game) || game.getEmulator() == null
         || !FolderLookupService.isOwnTableFolder(tableFolder, game.getEmulator().getGamesFolder())) {
@@ -471,7 +488,7 @@ public class VpaService implements InitializingBean {
     }
     catch (IOException e) {
       LOG.error("Failed to pack the table folder files of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
-      return true;
+      throw e;
     }
     finally {
       if (temp != null && !temp.delete()) {

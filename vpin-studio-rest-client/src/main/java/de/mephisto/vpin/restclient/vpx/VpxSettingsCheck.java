@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeMap;
 
 /**
  * Read-only check of the settings of one VPX emulator (#1135): which VPinballX.ini VPX reads, where it looks for each
@@ -200,6 +201,31 @@ public class VpxSettingsCheck {
     private Severity status = Severity.OK;
     private Code code;
     private List<String> args = new ArrayList<>();
+    private String vpinMameFolder;
+    private String vpinMameVersion;
+
+    /**
+     * The folder of the VPinMAME installation of an older VPX that can be used as fallback, null if there is none, it
+     * has no files the plugin can use or it is used already.
+     */
+    @Nullable
+    public String getVpinMameFolder() {
+      return vpinMameFolder;
+    }
+
+    public void setVpinMameFolder(String vpinMameFolder) {
+      this.vpinMameFolder = vpinMameFolder;
+    }
+
+    /** the version of the VPX installation of the {@link #getVpinMameFolder()}, e.g. "10.8", null if unknown */
+    @Nullable
+    public String getVpinMameVersion() {
+      return vpinMameVersion;
+    }
+
+    public void setVpinMameVersion(String vpinMameVersion) {
+      this.vpinMameVersion = vpinMameVersion;
+    }
 
     public FolderKind getKind() {
       return kind;
@@ -299,6 +325,12 @@ public class VpxSettingsCheck {
 
   /** the priority of one renderer in a display window, {@code Priority.<id>} in the section of the window */
   public static class RendererPriority {
+    /** the renderer of the frontend of VPX, only active in its mini frontend */
+    public static final String FRONTEND = "VPX.Frontend";
+    /** the range VPX accepts */
+    public static final int MIN = 0;
+    public static final int MAX = 100;
+
     private String id;
     private boolean pluginEnabled;
     /** null if not set (VPX uses 0) */
@@ -436,6 +468,20 @@ public class VpxSettingsCheck {
     @JsonIgnore
     public boolean hasPriorityTie() {
       return findings.stream().anyMatch(f -> f.getCode() == Code.RENDERER_PRIORITY_TIE);
+    }
+
+    /**
+     * The renderers that share their priority with another one, so the load order of the plugins decides between them.
+     * VPX removes renderers with a negative priority, the frontend only competes in the mini frontend.
+     */
+    public List<String> findTiedRenderers() {
+      TreeMap<Integer, List<String>> byPriority = new TreeMap<>();
+      for (RendererPriority renderer : renderers) {
+        if (renderer.isPluginEnabled() && !RendererPriority.FRONTEND.equals(renderer.getId()) && renderer.getEffectivePriority() >= 0) {
+          byPriority.computeIfAbsent(renderer.getEffectivePriority(), p -> new ArrayList<>()).add(renderer.getId());
+        }
+      }
+      return byPriority.values().stream().filter(ids -> ids.size() > 1).flatMap(List::stream).toList();
     }
 
     /**

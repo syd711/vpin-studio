@@ -20,6 +20,27 @@ public class RecordingResult {
   private VPinScreen screen;
   private RecordingScreenOptions recordingScreenOptions;
 
+  /** nothing was captured because VPX shows no window for the screen */
+  private boolean skipped;
+  /** the emulator was gone at the end of the recording, so the video shows the desktop */
+  private boolean emulatorExited;
+
+  public boolean isSkipped() {
+    return skipped;
+  }
+
+  public void setSkipped(boolean skipped) {
+    this.skipped = skipped;
+  }
+
+  public boolean isEmulatorExited() {
+    return emulatorExited;
+  }
+
+  public void setEmulatorExited(boolean emulatorExited) {
+    this.emulatorExited = emulatorExited;
+  }
+
   public Game getGame() {
     return game;
   }

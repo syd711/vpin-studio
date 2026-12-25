@@ -93,6 +93,18 @@ public class StandaloneMediaAccessStrategyTest {
   }
 
   @Test
+  void isMediaMissing_legacyDmdIsNotShown() throws IOException {
+    media("(FullDMD) " + TABLE + ".mp4");
+    assertThat(strategy.isMediaMissing(game, VPinScreen.DMD, null)).isTrue();
+    media("(ScoreView) " + TABLE + ".mp4");
+    assertThat(strategy.isMediaMissing(game, VPinScreen.DMD, null)).isFalse();
+
+    assertThat(strategy.isMediaMissing(game, VPinScreen.BackGlass, null)).isTrue();
+    media("(Backglass) " + TABLE + ".png");
+    assertThat(strategy.isMediaMissing(game, VPinScreen.BackGlass, null)).isFalse();
+  }
+
+  @Test
   void getDefaultMediaFile_tableFileThenFolderThenAnyName() throws IOException {
     Game version = game(new File(tableFolder, "v1.2.vpx"), "Medieval Madness");
     File other = media("(Playfield) A.mp4");

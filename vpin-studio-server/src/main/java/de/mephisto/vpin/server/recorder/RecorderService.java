@@ -3,6 +3,10 @@ package de.mephisto.vpin.server.recorder;
 import de.mephisto.vpin.commons.fx.notifications.Notification;
 import de.mephisto.vpin.commons.fx.notifications.NotificationFactory;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
+import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -46,7 +50,9 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -58,6 +64,15 @@ public class RecorderService {
 
   private final static List<VPinScreen> supportedRecodingScreens = Arrays.asList(VPinScreen.PlayField, VPinScreen.BackGlass,
       VPinScreen.DMD, VPinScreen.Menu, VPinScreen.Topper);
+
+  private final static int LOG_TIMEOUT_SECONDS = 10;
+  /**
+   * The first start of a table can take minutes, as VPX compresses its textures.
+   */
+  private final static int LOADING_TIMEOUT_SECONDS = 300;
+
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
 
   @Autowired
   private FrontendService frontendService;
@@ -111,6 +126,7 @@ public class RecorderService {
       throw new ResponseStatusException(HttpStatus.CONFLICT, ServerMessages.get("recorder.error.already_running", resolveLocale()));
     }
     systemService.setMaintenanceMode(false);
+    systemService.refreshMonitorInfos();
 
     RecorderSettings settings = preferencesService.getJsonPreference(PreferenceNames.RECORDER_SETTINGS, RecorderSettings.class);
 
@@ -156,7 +172,9 @@ public class RecorderService {
     recordingDataEntry.setGameId(gameStatus.getGameId());
     recordingData.add(recordingDataEntry);
 
-    List<FrontendPlayerDisplay> recordingScreens = getRecordingScreens();
+    systemService.refreshMonitorInfos();
+    Game game = gameService.getGame(gameStatus.getGameId());
+    List<FrontendPlayerDisplay> recordingScreens = getRecordingScreens(game, null);
     for (FrontendPlayerDisplay recordingScreen : recordingScreens) {
       RecordingScreenOptions option = settings.getRecordingScreenOption(recordingScreen.getScreen());
       if (option.isEnabled() && option.isInGameRecording()) {
@@ -201,9 +219,21 @@ public class RecorderService {
   }
 
   public List<FrontendPlayerDisplay> getRecordingScreens() {
+    return resolveRecordingScreens(null);
+  }
+
+  /**
+   * @param screens the screens for any game, they are returned if they don't depend on the game. Null to resolve them.
+   */
+  List<FrontendPlayerDisplay> getRecordingScreens(@Nullable Game game, @Nullable List<FrontendPlayerDisplay> screens) {
+    boolean standalone = FrontendType.Standalone.equals(systemService.getFrontendType());
+    return standalone || screens == null ? resolveRecordingScreens(game) : screens;
+  }
+
+  private List<FrontendPlayerDisplay> resolveRecordingScreens(@Nullable Game game) {
     List<FrontendPlayerDisplay> result = new ArrayList<>();
     for (VPinScreen screen : supportedRecodingScreens) {
-      FrontendPlayerDisplay display = screenService.getRecordingScreenDisplay(screen);
+      FrontendPlayerDisplay display = screenService.getRecordingScreenDisplay(screen, game);
       // recording screen may not be among the effective displays
       if (display != null) {
         result.add(display);
@@ -352,8 +382,63 @@ public class RecorderService {
     }
   }
 
-  public List<File> getGameMediaFiles(Game game, VPinScreen screen) {
-    return frontendService.getMediaFiles(game, screen);
+  boolean isMediaMissing(@NonNull Game game, @NonNull VPinScreen screen) {
+    MediaAccessStrategy strategy = getFrontendConnector().getMediaAccessStrategy();
+    return strategy == null || strategy.isMediaMissing(game, screen, game.getMediaSearch());
+  }
+
+  @Nullable
+  FrontendPlayerDisplay getCaptureDisplay(@NonNull Game game, @NonNull FrontendPlayerDisplay display) {
+    return screenService.getCaptureDisplay(game, display);
+  }
+
+  /**
+   * The BGFX build of VPX (default since 10.9) can render with OpenGL too.
+   */
+  boolean isOpenGlBackend(@NonNull Game game) {
+    if (!game.isVpxGame() || game.getEmulator() == null) {
+      return false;
+    }
+    String backend = VpxSettingsService.mergeTableIniValues(vpxSettingsService.getCachedIniValues(game.getEmulator()), game)
+        .getOrDefault("player", Map.of()).get("gfxbackend");
+    return StringUtils.startsWithIgnoreCase(StringUtils.strip(backend, "\" \t"), "OpenGL");
+  }
+
+  /**
+   * VPX 10.9 already shows the playfield window with a loading screen while it loads the table, which would be recorded.
+   * The end of the loading is only visible in the vpinball.log. Without a log, only the initial delay applies.
+   *
+   * @param launchedAt when the table has been launched
+   * @return false if the job was stopped or VPX was closed while waiting
+   */
+  boolean waitForTableLoaded(@NonNull Game game, long launchedAt, @NonNull BooleanSupplier stopped) throws InterruptedException {
+    GameEmulator emulator = game.getEmulator();
+    if (!game.isVpxGame() || emulator == null || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      return true;
+    }
+
+    VpxStartupLog log = new VpxStartupLog(vpxSettingsService.getLogFiles(emulator), launchedAt);
+    long start = System.currentTimeMillis();
+    while (true) {
+      if (stopped.getAsBoolean() || !SystemService.isPinballEmulatorRunning()) {
+        return false;
+      }
+      VpxStartupLog.State state = log.read();
+      long seconds = (System.currentTimeMillis() - start) / 1000;
+      if (VpxStartupLog.State.loaded.equals(state)) {
+        LOG.info("\"{}\" has been loaded.", game.getGameDisplayName());
+        return true;
+      }
+      if (VpxStartupLog.State.noLog.equals(state) && seconds >= LOG_TIMEOUT_SECONDS) {
+        LOG.warn("VPX writes no vpinball.log, can't check if \"{}\" has been loaded. Increase the initial delay if the loading screen is recorded.", game.getGameDisplayName());
+        return true;
+      }
+      if (seconds >= LOADING_TIMEOUT_SECONDS) {
+        LOG.warn("\"{}\" is still loading after {} seconds, starting the recording anyway.", game.getGameDisplayName(), LOADING_TIMEOUT_SECONDS);
+        return true;
+      }
+      Thread.sleep(500);
+    }
   }
 
   private Locale resolveLocale() {

@@ -371,6 +371,12 @@ public class ZipUtil {
           if (name.equalsIgnoreCase(filename)) {
             descriptorFound = true;
 
+            // e.g. the user folder of a VPX 10.9 table, VPX creates it with the first highscore
+            File targetFolder = target.getAbsoluteFile().getParentFile();
+            if (!targetFolder.isDirectory() && !targetFolder.mkdirs()) {
+              throw new IOException("Failed to create folder " + targetFolder.getAbsolutePath());
+            }
+
             FileOutputStream fileOutputStream = new FileOutputStream(target);
             int len;
             while ((len = zis.read(buffer)) > 0) {
@@ -386,17 +392,16 @@ public class ZipUtil {
       fileInputStream.close();
       zis.closeEntry();
       zis.close();
-
-      return true;
     }
     catch (Exception e) {
       LOG.error("Reading of " + zipFile.getAbsolutePath() + " failed: " + e.getMessage(), e);
+      return false;
     }
 
     if (!descriptorFound) {
       LOG.info("The selected archive does not contain file \"" + filename + "\"");
     }
-    return false;
+    return descriptorFound;
   }
 
   public static String contains(@NonNull File file, @NonNull String suffix) {

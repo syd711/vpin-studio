@@ -167,6 +167,23 @@ public class VPXResource {
   }
 
   /**
+   * Writes the given renderer priorities (by display window and renderer id) into the VPinballX.ini (VPX 10.9) and
+   * returns the new check.
+   */
+  @PostMapping("/settingscheck/{emulatorId}/priorities/custom")
+  public VpxSettingsCheck savePriorities(@PathVariable("emulatorId") int emulatorId,
+                                         @RequestBody Map<VpxSettingsCheck.DisplayWindow, Map<String, Integer>> priorities) {
+    GameEmulator emulator = getVpxEmulator(emulatorId);
+    try {
+      vpxSettingsCheckService.savePriorities(emulator, priorities);
+    }
+    catch (Exception e) {
+      throw settingsError(e);
+    }
+    return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
+  }
+
+  /**
    * The ScoreView part of the settings check only, without checking the folders and tables. With a gameId, the
    * settings in the ini of the table are used too.
    */
@@ -228,6 +245,23 @@ public class VPXResource {
       LOG.error("Failed to fix {} of \"{}\": {}", code, emulator.getName(), e.getMessage(), e);
       throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage(), e);
     }
+  }
+
+  /**
+   * Sets the fallback folder of a plugin in the VPinballX.ini and returns the new check, see
+   * {@link VpxSettingsCheckService#setPluginFolder}.
+   */
+  @PostMapping("/settingscheck/{emulatorId}/folder/{kind}")
+  public VpxSettingsCheck setPluginFolder(@PathVariable("emulatorId") int emulatorId, @PathVariable("kind") VpxSettingsCheck.FolderKind kind,
+                                          @RequestBody Map<String, String> values) {
+    GameEmulator emulator = getVpxEmulator(emulatorId);
+    try {
+      vpxSettingsCheckService.setPluginFolder(emulator, kind, values.get("folder"));
+    }
+    catch (Exception e) {
+      throw settingsError(e);
+    }
+    return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
   }
 
   /**

@@ -5,6 +5,7 @@ import java.io.File;
 import org.junit.jupiter.api.io.TempDir;
 import de.mephisto.vpin.restclient.frontend.FrontendScreenSummary;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
@@ -36,6 +37,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -355,6 +357,46 @@ public class VPinScreenServiceTest {
     assertThat(dmd.getWidth()).isEqualTo(1920);
     assertThat(VPinScreenService.getStandaloneRecordingDisplay(VPinScreen.BackGlass, displays)).isNotNull();
     assertThat(VPinScreenService.getStandaloneRecordingDisplay(VPinScreen.DMD, List.of())).isNull();
+  }
+
+  private Game recordedGame(int emulatorId, String backglassX, File tableIni) {
+    GameEmulator emulator = mock(GameEmulator.class);
+    lenient().when(emulator.getId()).thenReturn(emulatorId);
+    when(emulator.isVpxEmulator()).thenReturn(true);
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    when(vpxSettingsService.getCachedIniValues(emulator)).thenReturn(backglassX == null ? Map.of() : Map.of("backglass", Map.of(
+        "backglassoutput", "1", "backglasswndx", backglassX, "backglasswndy", "0", "backglasswidth", "800", "backglassheight", "600",
+        "backglassrotation", "1")));
+    Game game = mock(Game.class);
+    when(game.getEmulator()).thenReturn(emulator);
+    when(game.getEffectiveIniFile()).thenReturn(tableIni);
+    return game;
+  }
+
+  @Test
+  void recordingScreenDisplay_usesTheWindowsOfTheTable(@TempDir File folder) throws Exception {
+    when(systemService.getFrontendType()).thenReturn(FrontendType.Standalone);
+    when(systemService.getMonitorInfos()).thenReturn(List.of(vpxMonitor(1, 0, 0, 3840, 2160, true)));
+    File noIni = new File(folder, "none.ini");
+    File tableIni = new File(folder, "table.ini");
+    Files.writeString(tableIni.toPath(), "[Backglass]\nBackglassWndX = 300\n");
+
+    // the emulator of the table, not the first one
+    FrontendPlayerDisplay first = service.getRecordingScreenDisplay(VPinScreen.BackGlass, recordedGame(1, "100", noIni));
+    FrontendPlayerDisplay second = service.getRecordingScreenDisplay(VPinScreen.BackGlass, recordedGame(2, "200", noIni));
+    FrontendPlayerDisplay overridden = service.getRecordingScreenDisplay(VPinScreen.BackGlass, recordedGame(2, "200", tableIni));
+    assertThat(List.of(first, second, overridden)).extracting(FrontendPlayerDisplay::getX).containsExactly(100, 200, 300);
+    assertThat(first.getContentRotation()).isEqualTo(90);
+  }
+
+  @Test
+  void recordingScreenDisplay_noScreenResWithTheB2SPlugin(@TempDir File folder) {
+    when(systemService.getFrontendType()).thenReturn(FrontendType.Standalone);
+    when(systemService.getMonitorInfos()).thenReturn(List.of(vpxMonitor(1, 0, 0, 3840, 2160, true)));
+    Game game = recordedGame(1, null, new File(folder, "none.ini"));
+    when(backglassService.isB2SPluginUsed(1, game)).thenReturn(true);
+
+    assertThat(service.getRecordingScreenDisplay(VPinScreen.BackGlass, game)).isNull();
   }
 
   private static MonitorInfo vpxMonitor(int id, int x, int y, int width, int height, boolean primary) {

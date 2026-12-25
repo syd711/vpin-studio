@@ -694,10 +694,12 @@ public class GameMediaService extends MediaService {
       LOG.warn("VPX file to overwrite \"{}\" was not found.", existingVPXFile.getAbsolutePath());
     }
 
-    //delete existing .vbs file
+    //delete existing .vbs file, unless a backup is restored without its script
+    boolean deleteVbs = !uploadDescriptor.isBackupRestoreMode()
+        || preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class).isVbs();
     String baseName = FilenameUtils.getBaseName(tableDetails.getGameFileName());
-    File existingVbsFile = new File(gameEmulator.getGamesDirectory(), baseName + ".vbs");
-    if (existingVbsFile.exists() && !existingVbsFile.delete()) {
+    File existingVbsFile = new File(existingVPXFile.getParentFile(), baseName + ".vbs");
+    if (deleteVbs && existingVbsFile.exists() && !existingVbsFile.delete()) {
       LOG.error("Failed to delete existing .vbs file \"{}\"", existingVbsFile.getAbsolutePath());
     }
 
@@ -731,7 +733,7 @@ public class GameMediaService extends MediaService {
     //delete possibly existing .vbs file that matches with the new name
     baseName = FilenameUtils.getBaseName(target.getName());
     existingVbsFile = new File(target.getParentFile(), baseName + ".vbs");
-    if (existingVbsFile.exists() && !existingVbsFile.delete()) {
+    if (deleteVbs && existingVbsFile.exists() && !existingVbsFile.delete()) {
       LOG.error("Failed to delete .vbs file \"{}\"", existingVbsFile.getAbsolutePath());
     }
 
@@ -1287,6 +1289,22 @@ public class GameMediaService extends MediaService {
     return analysis.getPopperMediaFiles(screen);
   }
 
+  /**
+   * The media of a backup keeps its index and screen suffix ("Table01.mp4", "Table(SCREEN3).png"), they decide which file
+   * the frontend shows.
+   *
+   * @return the name without extension for the restored table, null if the file is not named after the backed up table
+   */
+  @Nullable
+  static String getRestoredMediaName(@NonNull String mediaFile, @Nullable String sourceGameName, @NonNull String gameName) {
+    String name = FilenameUtils.getBaseName(mediaFile);
+    if (StringUtils.isEmpty(sourceGameName) || !name.toLowerCase().startsWith(sourceGameName.toLowerCase())) {
+      return null;
+    }
+    String index = name.substring(sourceGameName.length());
+    return index.matches("\\d{0,2}(\\(.*\\))?") ? gameName + index : null;
+  }
+
   public void installMediaPack(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis) throws Exception {
     File tempFile = new File(uploadDescriptor.getTempFilename());
 
@@ -1295,10 +1313,16 @@ public class GameMediaService extends MediaService {
     // the medias folder of a table archive is installed next to the table, the copy for the frontend is optional
     List<String> mediasFiles = uploadDescriptor.isImportMedias() ? List.of() : analysis.getTableMediasFiles();
     boolean standalone = frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy;
+    boolean restore = uploadDescriptor.isBackupRestoreMode();
+    TableDetails manifest = restore ? VpaArchiveUtil.readTableDetails(tempFile) : null;
+    String sourceGameName = manifest != null ? manifest.getGameName() : null;
     for (VPinScreen screen : values) {
       List<String> filesForScreen = standalone ? getStandaloneMediaPackFiles(analysis, screen) : analysis.getPopperMediaFiles(screen);
 
-      int maxAssets = 3;
+      // a backup is restored completely
+      int maxAssets = restore ? Integer.MAX_VALUE : 3;
+      // the files of this archive must not replace each other, a screen may have several (Table.png, Table01.png, ...)
+      Set<File> written = new HashSet<>();
       for (String mediaFile : filesForScreen) {
         if (mediaFile.toLowerCase().contains("macosx") || mediasFiles.contains(mediaFile)) {
           continue;
@@ -1310,15 +1334,21 @@ public class GameMediaService extends MediaService {
           suffix = "png";
         }
         File out = uniqueMediaAsset(game, screen, suffix);
-        if (uploadDescriptor.getUploadType() != null && uploadDescriptor.getUploadType().equals(UploadType.uploadAndReplace)) {
-          out = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, suffix, false);
-          if (out.exists() && !out.delete()) {
-            out = uniqueMediaAsset(game, screen, suffix);
+        boolean replace = UploadType.uploadAndReplace.equals(uploadDescriptor.getUploadType());
+        String restoredName = restore && !standalone && game != null ? getRestoredMediaName(mediaFile, sourceGameName, game.getGameName()) : null;
+        if (replace || restoredName != null) {
+          File target = frontendService.getFrontendConnector().getMediaAccessStrategy().createMedia(game, screen, suffix, false);
+          if (restoredName != null) {
+            target = new File(target.getParentFile(), restoredName + "." + suffix);
+          }
+          if (!target.exists() || (replace && !written.contains(target) && target.delete())) {
+            out = target;
           }
         }
 
         if (PackageUtil.unpackTargetFile(tempFile, out, mediaFile)) {
           out = CommonImageUtil.convertWebPToPngIfNeeded(out);
+          written.add(out);
           LOG.info("Created \"{}\" for screen \"{}\" from archive file \"{}\"", out.getAbsolutePath(), screen.name(), mediaFile);
 
           if (game != null) {

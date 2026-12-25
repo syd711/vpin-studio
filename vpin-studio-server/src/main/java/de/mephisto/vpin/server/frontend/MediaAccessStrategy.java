@@ -62,6 +62,22 @@ public interface MediaAccessStrategy {
   }
 
   /**
+   * @return true if the media of several tables can be in the same folder without being told apart by its name. Then
+   * only the files returned by {@link #getObsoleteMedia} may be deleted when media is replaced, as
+   * {@link #getScreenMediaFiles} can include the media of another table.
+   */
+  default boolean isMediaFolderShared() {
+    return false;
+  }
+
+  /**
+   * @return true if the frontend has nothing to show for the screen
+   */
+  default boolean isMediaMissing(@NonNull Game game, @NonNull VPinScreen screen, @Nullable String mediaSearchTerm) {
+    return getScreenMediaFiles(game, screen, mediaSearchTerm).isEmpty();
+  }
+
+  /**
    * @return true if the media file of the game is used by the other game too
    */
   default boolean isSharingMediaFile(@NonNull Game game, @NonNull Game other, @NonNull VPinScreen screen, @NonNull File file) {

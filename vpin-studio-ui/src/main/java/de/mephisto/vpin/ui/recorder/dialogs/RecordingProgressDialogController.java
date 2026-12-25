@@ -94,6 +94,9 @@ public class RecordingProgressDialogController implements Initializable, DialogC
   private CheckBox primaryCheckbox;
 
   @FXML
+  private Label primaryLabel;
+
+  @FXML
   private ComboBox<String> launcherCombo;
 
   @FXML
@@ -298,7 +301,7 @@ public class RecordingProgressDialogController implements Initializable, DialogC
       WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.recording_cancelled"), Messages.get("dialog.the_recording_has_been_cancelled"), jobDescriptor.getErrorHint());
     }
     else {
-      WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.recording_finished"), Messages.get("recorder.recording_progress_dialog.recording_summary", recordingDataSummary.size(), jobDescriptor.getUserData()));
+      WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.recording_finished"), Messages.get("recorder.recording_progress_dialog.recording_summary", recordingDataSummary.size(), jobDescriptor.getUserData()), jobDescriptor.getErrorHint());
     }
   }
 
@@ -334,6 +337,12 @@ public class RecordingProgressDialogController implements Initializable, DialogC
 
 
     vpxSettings.setVisible(emulator.isVpxEmulator());
+    // VPX 10.9 has no "-Primary" parameter anymore
+    boolean primarySupported = !recorderController.isVpx109Selection(recordingDataSummary);
+    for (Control control : List.of(primaryCheckbox, primaryLabel)) {
+      control.setVisible(primarySupported);
+      control.setManaged(primarySupported);
+    }
 
     if (recordingDataSummary.size() == 1) {
       GameRepresentation game = client.getGameService().getGame(recordingDataSummary.getRecordingData().getFirst().getGameId());

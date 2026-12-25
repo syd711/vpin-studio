@@ -250,4 +250,72 @@ public class TableFolderBackupTest {
     assertThat(Game.isFolderIni(new File(root, "Foo/Foo v1VR.ini"), table, "VR")).isFalse();
     assertThat(Game.isFolderIni(new File(root, "Foo/FooVR.ini"), table, "VR")).isTrue();
   }
+
+  @Test
+  void extractTableFolderFiles_replacedTableGetsTheFilesOfTheBackup() throws IOException {
+    File archive = tableFolderArchive();
+    File table = new File(root, "Tables/Twister");
+    write(new File(table, "scripts/helper.vbs"), "current");
+    write(new File(table, "Twister.ini"), "restored table ini");
+    File info = write(new File(table, "Twister.info"), "current info");
+
+    UniversalUploadService.extractTableFolderFiles(archive, table, "Old", new BackupSettings(), "Twister", "Twister", true, info);
+
+    assertThat(new File(table, "scripts/helper.vbs")).hasContent("backup");
+    // restored before, the folder ini of the backup must not replace it
+    assertThat(new File(table, "Twister.ini")).hasContent("restored table ini");
+    assertThat(info).hasContent("current info");
+  }
+
+  @Test
+  void extractTableFolderFiles_newTableGetsTheInfoFileOfTheBackup() throws IOException {
+    File archive = tableFolderArchive();
+    File table = new File(root, "Tables/New");
+    File info = write(new File(table, "New.info"), "generated");
+
+    UniversalUploadService.extractTableFolderFiles(archive, table, "Old", new BackupSettings(), "Twister", "Twister", false, info);
+
+    assertThat(info).hasContent("backup info");
+    assertThat(new File(table, "Twister.info")).doesNotExist();
+    assertThat(new File(table, "New.ini")).hasContent("folder ini");
+  }
+
+  private File tableFolderArchive() throws IOException {
+    File archive = new File(root, "table-folder.tfz");
+    try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(archive))) {
+      entry(out, "scripts/helper.vbs", "backup");
+      entry(out, "Old.ini", "folder ini");
+      entry(out, "Twister.info", "backup info");
+    }
+    return archive;
+  }
+
+  @Test
+  void hasPinMameCheat() throws IOException {
+    assertThat(GameMoveCopyService.hasPinMameCheat(new File(root, "missing.ini"))).isFalse();
+    assertThat(GameMoveCopyService.hasPinMameCheat(write(new File(root, "a.ini"), "[Player]\nCheat = 1\n[Plugin.PinMAME]\nCheat =\n"))).isFalse();
+    assertThat(GameMoveCopyService.hasPinMameCheat(write(new File(root, "b.ini"), "[plugin.pinmame]\ncheat = 0\n"))).isTrue();
+  }
+
+  @Test
+  void restoredMediaKeepsIndexAndScreenSuffix() {
+    assertThat(GameMediaService.getRestoredMediaName("Screens/Wheel/Twister.png", "Twister", "Twister (1)")).isEqualTo("Twister (1)");
+    assertThat(GameMediaService.getRestoredMediaName("Screens/Menu/Twister02.mp4", "Twister", "New")).isEqualTo("New02");
+    assertThat(GameMediaService.getRestoredMediaName("Screens/Menu/Twister01(SCREEN3).png", "Twister", "New")).isEqualTo("New01(SCREEN3)");
+    assertThat(GameMediaService.getRestoredMediaName("Screens/Menu/Other.png", "Twister", "New")).isNull();
+    assertThat(GameMediaService.getRestoredMediaName("Screens/Menu/Twister.png", null, "New")).isNull();
+  }
+
+  @Test
+  void zippedHighscoreIsWrittenIntoAMissingFolder() throws IOException {
+    File backup = new File(root, "scores.hsbckp");
+    try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(backup))) {
+      entry(out, "EMTable.txt", "1000");
+    }
+    File target = new File(root, "Table/user/EMTable.txt");
+
+    assertThat(de.mephisto.vpin.restclient.util.ZipUtil.writeZippedFile(backup, "missing.txt", target)).isFalse();
+    assertThat(de.mephisto.vpin.restclient.util.ZipUtil.writeZippedFile(backup, "EMTable.txt", target)).isTrue();
+    assertThat(target).hasContent("1000");
+  }
 }

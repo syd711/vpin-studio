@@ -55,7 +55,7 @@
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-update" iconSize="18" />
                                        </graphic>
                                     </Button>
-                                    <Button fx:id="liveOpenFolderBtn" mnemonicParsing="false" onAction="#onLiveOpenFolder" text="%pref.achievements.live_open_folder" styleClass="sm-button">
+                                    <Button fx:id="liveOpenFolderBtn" mnemonicParsing="false" onAction="#onLiveOpenFolder" text="%pref.achievements.live_open_folder" styleClass="sm-button, folder-component">
                                        <graphic>
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-open" iconSize="18" />
                                        </graphic>

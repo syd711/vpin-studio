@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.recorder.RecordingDataSummary;
 import de.mephisto.vpin.server.VPinStudioServer;
 import de.mephisto.vpin.server.assets.TableAssetSourcesService;
 import de.mephisto.vpin.server.assets.TableAssetsService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameMediaResource;
@@ -271,6 +272,10 @@ public class McpMediaTools implements McpToolProvider {
     RecordingDataSummary summary = new RecordingDataSummary();
     for (Integer id : new LinkedHashSet<>(ids)) {
       Game game = requireGame(id);
+      if (VPinStudioServer.Features.IS_STANDALONE
+          && (!game.isVpxGame() || !EmulatorVersion.isVpx109CommandLine(game.getEmulator().getEmulatorVersion()))) {
+        throw new McpToolException("\"" + game.getGameDisplayName() + "\" can not be recorded: without a frontend, only the media of VPX 10.9 tables is supported.");
+      }
       RecordingData data = new RecordingData();
       data.setGameId(game.getId());
       data.setScreens(new ArrayList<>(screens));

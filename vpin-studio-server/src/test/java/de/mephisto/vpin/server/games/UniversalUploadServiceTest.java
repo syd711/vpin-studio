@@ -420,4 +420,38 @@ public class UniversalUploadServiceTest {
     universalUploadService.installTableFolderFiles(descriptor, analysis, game);
     return table;
   }
+
+  @Test
+  void extractToSharedFolders_vpx109TableForAnOlderVersion(@TempDir Path tempDir) throws Exception {
+    File archive = tempDir.resolve("table-folder.tfz").toFile();
+    try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(archive))) {
+      for (String name : new String[]{"pinmame/roms/parent.zip", "pinmame/roms/existing.zip", "pinmame/memmaps/x.map", "user/scores.txt",
+          "user/VPReg.ini", "scripts/helper.vbs", "Rules.pdf", "music/a.mp3"}) {
+        out.putNextEntry(new ZipEntry(name));
+        out.write("backup".getBytes(StandardCharsets.UTF_8));
+        out.closeEntry();
+      }
+    }
+    File tables = tempDir.resolve("Tables").toFile();
+    File table = new File(tables, "Twister");
+    File roms = tempDir.resolve("VPinMAME/roms").toFile();
+    File user = tempDir.resolve("User").toFile();
+    Files.createDirectories(roms.toPath());
+    Files.writeString(new File(roms, "existing.zip").toPath(), "shared");
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.getGamesFolder()).thenReturn(tables);
+    Game game = mock(Game.class);
+    when(game.getEmulator()).thenReturn(emulator);
+    when(game.getGameFile()).thenReturn(new File(table, "Twister.vpx"));
+    when(folderLookupService.getSharedPinMameFolder(emulator, "roms")).thenReturn(roms);
+    when(folderLookupService.getUserFolder(game)).thenReturn(user);
+
+    int count = universalUploadService.extractToSharedFolders(archive, game, new de.mephisto.vpin.restclient.preferences.BackupSettings());
+
+    assertThat(count).isEqualTo(4);
+    assertThat(new File(roms, "parent.zip")).hasContent("backup");
+    assertThat(new File(roms, "existing.zip")).hasContent("shared");
+    assertThat(user.list()).containsExactly("scores.txt");
+    assertThat(table.list()).containsExactlyInAnyOrder("helper.vbs", "Rules.pdf");
+  }
 }

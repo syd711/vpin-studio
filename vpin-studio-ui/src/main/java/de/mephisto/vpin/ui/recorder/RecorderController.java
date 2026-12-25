@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.games.FilterSettings;
 import de.mephisto.vpin.restclient.games.FrontendMediaItemRepresentation;
 import de.mephisto.vpin.restclient.games.FrontendMediaRepresentation;
@@ -124,7 +125,12 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
   @FXML
   private HBox actionBar;
 
-  private Map<VPinScreen, TableColumn<GameRepresentationModel, GameRepresentationModel>> screenColumns;
+  private final Map<VPinScreen, TableColumn<GameRepresentationModel, GameRepresentationModel>> screenColumns = new HashMap<>();
+
+  /**
+   * The screens the panels, columns and the menu have been created for
+   */
+  private List<FrontendPlayerDisplay> recordingScreens = Collections.emptyList();
 
   private final List<ScreenRecorderPanelController> screenRecorderPanelControllers = new ArrayList<>();
 
@@ -178,7 +184,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
         for (VPinScreen screen : videoScreens) {
           ValidationConfig config = defaultProfile.getOrCreateConfig(screen.getValidationCode());
           FrontendMediaItemRepresentation defaultMediaItem = gameMedia.getDefaultMediaItem(screen);
-          if (defaultMediaItem == null && config.getOption().equals(ValidatorOption.mandatory)) {
+          if (isMissing(screen, defaultMediaItem) && config.getOption().equals(ValidatorOption.mandatory)) {
             screens.add(screen);
           }
         }
@@ -202,6 +208,12 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     });
   }
 
+  /**
+   * The Studio also lists the "(DMD)" and "(FullDMD)" media in Standalone mode, but VPX does not show it.
+   */
+  private static boolean isMissing(@NonNull VPinScreen screen, @Nullable FrontendMediaItemRepresentation item) {
+    return item == null || (Studio.Features.IS_STANDALONE && item.getName() != null && !VpxMediaFiles.isShownByVpx(screen, item.getName()));
+  }
 
   @FXML
   private void onOpenTable(ActionEvent e) {
@@ -316,14 +328,10 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
             tableView.getSelectionModel().select(selectedItem);
           }
 
-          RecorderSettings recorderSettingsLookup = client.getPreferenceService().getJsonPreference(PreferenceNames.RECORDER_SETTINGS, RecorderSettings.class);
-          if (recorderSettingsLookup == null) {
-            recorderSettingsLookup = new RecorderSettings();
+          this.recordBtn.setDisable(!isRecordable());
+          if (clearCache) {
+            refreshRecordingScreens();
           }
-          final RecorderSettings recorderSettings = recorderSettingsLookup;
-
-          boolean hasEnabledRecording = recorderSettings.isEnabled() && !this.selection.isEmpty();
-          this.recordBtn.setDisable(selection.isEmpty() || !hasEnabledRecording);
           endReload();
           applyPendingSelection();
         });
@@ -466,6 +474,8 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     }
 
     Platform.runLater(this::refreshScreens);
+    // the windows may have been changed in the "Screens" view
+    refreshRecordingScreens();
 
     this.active = true;
     // the view can be activated several times in a row, keep a single refresh thread
@@ -546,42 +556,6 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     }
     final RecorderSettings recorderSettings = recorderSettingsLookup;
 
-    List<RecordingScreenOptions> options = new ArrayList<>();
-    List<FrontendPlayerDisplay> recordingScreens = client.getRecorderService().getRecordingScreens();
-    for (FrontendPlayerDisplay recordingScreen : recordingScreens) {
-      try {
-        FXMLLoader loader = new FXMLLoader(ScreenRecorderPanelController.class.getResource("screen-recorder-panel.fxml"));
-        loader.setResources(Messages.getBundle());
-        Parent panelRoot = loader.load();
-        ScreenRecorderPanelController screenPanelController = loader.getController();
-        screenRecorderPanelControllers.add(screenPanelController);
-        screenPanelController.setVisible(recorderSettings.isEnabled(recordingScreen.getScreen()));
-        screenPanelController.setData(this, recordingScreen);
-        recordingOptions.getChildren().add(panelRoot);
-      }
-      catch (IOException e) {
-        LOG.error("failed to load recorder options tab: " + e.getMessage(), e);
-      }
-      RecordingScreenOptions recordingScreenOption = recorderSettings.getRecordingScreenOption(recordingScreen);
-      if (recordingScreenOption != null) {
-        options.add(recordingScreenOption);
-      }
-      else {
-        RecordingScreenOptions opt = new RecordingScreenOptions();
-        opt.setDisplayName(recordingScreen.getName());
-        options.add(opt);
-      }
-    }
-    refreshNoScreensInfo();
-
-    // get only the options that have a valid RecordingScreen and ignore all other ones
-    recorderSettings.setRecordingScreenOptions(options);
-    client.getPreferenceService().setJsonPreference(recorderSettings);
-
-
-    /*
-     * Configure columns after creating the screen panels, the settings are only initialized then
-     */
     BaseLoadingColumn.configureColumn(columnDisplayName, (value, model) -> {
       Label label = new Label(value.getGameDisplayName());
       label.getStyleClass().add("sm-text");
@@ -628,34 +602,13 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       return columnCheckbox;
     }, this, true);
 
-    screenColumns = new HashMap<>();
-    Collections.reverse(recordingScreens);
-    for (FrontendPlayerDisplay screen : recordingScreens) {
-      TableColumn<GameRepresentationModel, GameRepresentationModel> column = new TableColumn<>(screen.getName());
-      column.setPrefWidth(130);
-      column.setId(screen.getScreen().name());
-      if (screen.getScreen().equals(VPinScreen.DMD) || screen.getScreen().equals(VPinScreen.Topper)) {
-        column.setPrefWidth(90);
-      }
-      column.setStyle("-fx-alignment: CENTER;");
-      BaseLoadingColumn.configureColumn(column, (value, model) -> createScreenCell(value, model, screen.getScreen()), this, recorderSettings.isEnabled(screen.getScreen()));
-
-      CheckBox cb = new CheckBox();
-      column.setGraphic(cb);
-      cb.selectedProperty().addListener(new ColumnCheckboxListener(screen.getScreen(), column));
-
-      tableView.getColumns().add(2, column);
-      screenColumns.put(screen.getScreen(), column);
-    }
-
     SpinnerValueFactory.IntegerSpinnerValueFactory factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 60, recorderSettings.getRefreshInterval());
     refreshInterval.setValueFactory(factory);
     refreshInterval.valueProperty().addListener((observable, oldValue, newValue) -> {
       debouncer.debounce("refresh", () -> {
         refreshScreens();
-        recorderSettings.setRefreshInterval(newValue.intValue());
         MonitoringManager.getInstance().setRecordingRefreshIntervalSec(refreshInterval.getValue());
-        client.getPreferenceService().setJsonPreference(recorderSettings);
+        RecorderSettingsUpdater.update(settings -> settings.setRefreshInterval(newValue));
       }, 300);
     });
 
@@ -692,7 +645,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       }
     });
 
-    refreshScreenMenu();
+    setRecordingScreens(client.getRecorderService().getRecordingScreens());
 
     this.recordBtn.setDisable(true);
     labelCount.setText(Messages.get("recorder.recorder.no_tables_selected"));
@@ -714,14 +667,104 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     EventManager.getInstance().addListener(this);
   }
 
+  /**
+   * Updates the panels, columns and the menu if the screens or their sizes have been changed since they were created.
+   */
+  private void refreshRecordingScreens() {
+    JFXFuture.supplyAsync(() -> client.getRecorderService().getRecordingScreens())
+        .thenAcceptLater(screens -> {
+          // empty if the request failed
+          if (!screens.isEmpty() && !toKey(screens).equals(toKey(this.recordingScreens))) {
+            LOG.info("The recording screens have been changed to {}", screens);
+            setRecordingScreens(screens);
+            refreshSelection();
+          }
+        })
+        .onErrorLater(e -> LOG.error("Failed to refresh the recording screens: {}", e.getMessage(), e));
+  }
+
+  /**
+   * The displays are only compared by their name
+   */
+  private static List<String> toKey(@NonNull List<FrontendPlayerDisplay> screens) {
+    return screens.stream().map(s -> s.getScreen() + ": " + s).toList();
+  }
+
+  private void setRecordingScreens(@NonNull List<FrontendPlayerDisplay> screens) {
+    this.recordingScreens = screens;
+
+    // only adds the missing options: the ones of a screen that is not available at the moment are kept
+    RecorderSettingsUpdater.update(settings -> screens.forEach(settings::getRecordingScreenOption));
+    RecorderSettings recorderSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.RECORDER_SETTINGS, RecorderSettings.class);
+
+    recordingOptions.getChildren().clear();
+    screenRecorderPanelControllers.clear();
+    for (FrontendPlayerDisplay screen : screens) {
+      try {
+        FXMLLoader loader = new FXMLLoader(ScreenRecorderPanelController.class.getResource("screen-recorder-panel.fxml"));
+        loader.setResources(Messages.getBundle());
+        Parent panelRoot = loader.load();
+        ScreenRecorderPanelController screenPanelController = loader.getController();
+        screenRecorderPanelControllers.add(screenPanelController);
+        screenPanelController.setVisible(recorderSettings.isEnabled(screen.getScreen()));
+        screenPanelController.setData(this, screen);
+        recordingOptions.getChildren().add(panelRoot);
+      }
+      catch (IOException e) {
+        LOG.error("failed to load recorder options tab: " + e.getMessage(), e);
+      }
+    }
+    refreshNoScreensInfo();
+
+    tableView.getColumns().removeAll(screenColumns.values());
+    screenColumns.clear();
+    for (FrontendPlayerDisplay screen : screens.reversed()) {
+      TableColumn<GameRepresentationModel, GameRepresentationModel> column = new TableColumn<>(screen.getName());
+      column.setPrefWidth(130);
+      column.setId(screen.getScreen().name());
+      if (screen.getScreen().equals(VPinScreen.DMD) || screen.getScreen().equals(VPinScreen.Topper)) {
+        column.setPrefWidth(90);
+      }
+      column.setStyle("-fx-alignment: CENTER;");
+      BaseLoadingColumn.configureColumn(column, (value, model) -> createScreenCell(value, model, screen.getScreen()), this, recorderSettings.isEnabled(screen.getScreen()));
+
+      CheckBox cb = new CheckBox();
+      column.setGraphic(cb);
+      cb.selectedProperty().addListener(new ColumnCheckboxListener(screen.getScreen(), column));
+
+      tableView.getColumns().add(2, column);
+      screenColumns.put(screen.getScreen(), column);
+    }
+
+    // screens without a column can't be unchecked anymore
+    selection.getRecordingData().forEach(data ->
+        data.setScreens(new ArrayList<>(data.getScreens().stream().filter(screenColumns::containsKey).toList())));
+    refreshScreenMenu();
+  }
+
+  /**
+   * @return true if tables are selected and at least one of the available screens is enabled
+   */
+  private boolean isRecordable() {
+    return !selection.isEmpty() && screenRecorderPanelControllers.stream().anyMatch(ScreenRecorderPanelController::isVisible);
+  }
+
+  /**
+   * @return true if all tables of the selection are launched with VPX 10.9
+   */
+  public boolean isVpx109Selection(@NonNull RecordingDataSummary summary) {
+    Set<Integer> gameIds = new HashSet<>(summary.getGameIds());
+    Set<Integer> emulatorIds = models.stream().filter(m -> gameIds.contains(m.getGameId())).map(m -> m.getGame().getEmulatorId()).collect(Collectors.toSet());
+    return !emulatorIds.isEmpty() && emulatorIds.stream().map(id -> client.getEmulatorService().getGameEmulator(id))
+        .allMatch(e -> e != null && e.isVpx109Emulator());
+  }
+
   private void refreshScreenMenu() {
     RecorderSettings recorderSettingsLookup = client.getPreferenceService().getJsonPreference(PreferenceNames.RECORDER_SETTINGS, RecorderSettings.class);
     if (recorderSettingsLookup == null) {
       recorderSettingsLookup = new RecorderSettings();
     }
     final RecorderSettings recorderSettings = recorderSettingsLookup;
-
-    List<FrontendPlayerDisplay> recordingScreens = client.getRecorderService().getRecordingScreens();
 
     screenMenuButton.getItems().clear();
     for (FrontendPlayerDisplay recordingScreen : recordingScreens) {
@@ -847,10 +890,8 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
     }
     refreshNoScreensInfo();
 
-    boolean hasEnabledRecording = recorderSettings.isEnabled() && !this.selection.isEmpty();
-
-    this.recordBtn.setDisable(selection.isEmpty() || !hasEnabledRecording);
-    playButtonController.setDisable(selection.isEmpty() || !hasEnabledRecording);
+    this.recordBtn.setDisable(!isRecordable());
+    playButtonController.setDisable(!isRecordable());
     labelCount.setText(Messages.get("recorder.recorder.no_tables_selected"));
     if (!this.selection.isEmpty()) {
       if (this.selection.size() == 1) {

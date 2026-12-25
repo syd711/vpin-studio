@@ -39,6 +39,7 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vps.VpsService;
@@ -195,7 +196,7 @@ public class UniversalUploadService {
               || UploadType.uploadAndClone.equals(uploadDescriptor.getUploadType());
           gameMediaService.completePerTableInstallation(game, linkVps);
         }
-        if (game != null && !uploadDescriptor.isBackupRestoreMode()) {
+        if (game != null && isImportEnabled(uploadDescriptor, AssetType.DIRECTB2S)) {
           placeScoreViewDmd(analysis, game);
         }
       }
@@ -335,6 +336,15 @@ public class UniversalUploadService {
     ScreenResFrame.relocateFrame(resFile, sourceB2sFile, b2sFile, false);
   }
 
+  /**
+   * A successful installation must not hide the error of an asset of the same archive installed before.
+   */
+  private static void setErrorIfFailed(@NonNull UploadDescriptor uploadDescriptor, @NonNull JobDescriptor result) {
+    if (!StringUtils.isEmpty(result.getError())) {
+      uploadDescriptor.setError(result.getError());
+    }
+  }
+
   private boolean isImportEnabled(UploadDescriptor uploadDescriptor, @NonNull AssetType assetType) {
     if (uploadDescriptor.isBackupRestoreMode()) {
       BackupSettings restoreSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
@@ -394,7 +404,7 @@ public class UniversalUploadService {
           if (!StringUtils.isEmpty(rom)) {
             String altSoundFolder = analysis.getAltSoundFolder();
             JobDescriptor jobExecutionResult = altSoundService.installAltSound(game, rom, tempFile, altSoundFolder);
-            uploadDescriptor.setError(jobExecutionResult.getError());
+            setErrorIfFailed(uploadDescriptor, jobExecutionResult);
             gameLifecycleService.notifyGameAssetsChanged(assetType, rom);
           }
           else {
@@ -419,7 +429,7 @@ public class UniversalUploadService {
             break;
           }
           JobDescriptor jobExecutionResult = altColorService.installAltColorFromFile(game, tempFile);
-          uploadDescriptor.setError(jobExecutionResult.getError());
+          setErrorIfFailed(uploadDescriptor, jobExecutionResult);
           gameLifecycleService.notifyGameAssetsChanged(game.getId(), assetType, updatedAssetName);
         }
         break;
@@ -720,9 +730,12 @@ public class UniversalUploadService {
       try (ZipFile zipFile = vpaService.createProtectedArchive(tempFile)) {
         Game restoredGame = gameService.getGame(uploadDescriptor.getGameId());
         if (restoredGame != null) {
+          if (restoreSettings.isRom()) {
+            restoreParentRoms(restoredGame, analysis);
+          }
           restoreTableFolderFiles(restoredGame, zipFile, analysis, restoreSettings, uploadDescriptor);
           if (restoreSettings.isIni()) {
-            restoreProfileInis(restoredGame, analysis);
+            restoreProfileInis(restoredGame, analysis, UploadType.uploadAndReplace.equals(uploadDescriptor.getUploadType()));
           }
         }
 
@@ -755,7 +768,9 @@ public class UniversalUploadService {
           File highscoreBackupTempFile = VpaArchiveUtil.extractFile(zipFile, highscoreBackupZipEntry);
           if (highscoreBackupTempFile != null) {
             uploadDescriptor.getTempFiles().add(highscoreBackupTempFile);
-            highscoreBackupService.restoreBackupFile(game, gameEmulator, highscoreBackupTempFile);
+            if (!highscoreBackupService.restoreBackupFile(game, gameEmulator, highscoreBackupTempFile) && StringUtils.isEmpty(uploadDescriptor.getError())) {
+              uploadDescriptor.setError(ServerMessages.msg("backup.error.highscore_failed"));
+            }
           }
         }
 
@@ -808,8 +823,10 @@ public class UniversalUploadService {
 
     if (restoreSettings.isRegistryData() && isVpx109(game.getEmulator())) {
       BackupMameData mameData = VpaArchiveUtil.readMameData(zipFile);
-      if (mameData != null && VPinMameService.isCheatEnabled(mameData.getRegistryData())) {
-        GameMoveCopyService.updateTableIni(game.getGameFile(), game.getIniProfile(), ini -> GameMoveCopyService.writePinMameCheat(ini, game.getGameDisplayName()));
+      // only for a table of VPX 10.8: on 10.9 the registry data may be outdated, the setting is in the restored ini
+      if (mameData != null && !mameData.isPinMamePlugin() && VPinMameService.isCheatEnabled(mameData.getRegistryData())) {
+        GameMoveCopyService.updateTableIni(game.getGameFile(), game.getIniProfile(),
+            ini -> !GameMoveCopyService.hasPinMameCheat(ini) && GameMoveCopyService.writePinMameCheat(ini, game.getGameDisplayName()));
       }
     }
   }
@@ -961,11 +978,12 @@ public class UniversalUploadService {
   /**
    * Restores the table ini of the VPX profile of a backup ({@code <table><profile>.ini} in
    * {@link VpaService#PROFILE_INI_FOLDER}), named after the restored table (or its folder, for a
-   * {@code <folder><profile>.ini}). An existing one is kept.
+   * {@code <folder><profile>.ini}).
    *
+   * @param replace true to replace an existing one: VPX prefers it over the restored table ini
    * @return the number of restored files
    */
-  int restoreProfileInis(@NonNull Game game, @NonNull UploaderAnalysis analysis) {
+  int restoreProfileInis(@NonNull Game game, @NonNull UploaderAnalysis analysis, boolean replace) {
     File tableFolder = game.getGameFile() != null ? game.getGameFile().getParentFile() : null;
     if (tableFolder == null) {
       return 0;
@@ -994,6 +1012,13 @@ public class UniversalUploadService {
       String name = FilenameUtils.getName(entry);
       String targetName = renameProfileIni(name, sourceTableName, FilenameUtils.getBaseName(game.getGameFile().getName()), sourceFolderName, tableFolder.getName());
       File target = new File(tableFolder, targetName);
+      if (target.exists() && replace) {
+        // the VR ini may be in place of the profile ini
+        vrService.restoreTableIni(game);
+        if (target.exists() && !target.delete()) {
+          LOG.error("Failed to replace profile ini {}", target.getAbsolutePath());
+        }
+      }
       if (!target.exists() && PackageUtil.unpackTargetFile(analysis.getFile(), target, entry)) {
         LOG.info("Restored profile ini {}", target.getAbsolutePath());
         count++;
@@ -1029,11 +1054,39 @@ public class UniversalUploadService {
   }
 
   /**
+   * Restores the parent ROM of a split clone ROM, the ROM of the table is installed like the one of an upload. Existing
+   * files are kept, other tables may use them.
+   */
+  void restoreParentRoms(@NonNull Game game, @NonNull UploaderAnalysis analysis) {
+    File romFolder = folderLookupService.getRomFolder(game);
+    if (romFolder == null) {
+      return;
+    }
+    for (String entry : analysis.getFileNamesWithPath()) {
+      if (!Strings.CI.startsWith(entry, "VPinMAME/roms/") || !Strings.CI.endsWith(entry, ".zip")) {
+        continue;
+      }
+      File target = new File(romFolder, FilenameUtils.getName(entry));
+      if (target.exists()) {
+        continue;
+      }
+      if (!romFolder.isDirectory() && !romFolder.mkdirs()) {
+        LOG.error("Failed to create ROM folder {}", romFolder.getAbsolutePath());
+        return;
+      }
+      if (PackageUtil.unpackTargetFile(analysis.getFile(), target, entry)) {
+        LOG.info("Restored ROM {}", target.getAbsolutePath());
+      }
+    }
+  }
+
+  /**
    * Restores the other files of the table folder of a backup of a table in the VPX 10.8.1 layout (the nested archive
    * {@link de.mephisto.vpin.restclient.backups.BackupPackageInfo#TABLE_FOLDER_ARCHIVE}): only into a table folder of its
-   * own on a VPX 10.8.1+ emulator, only the folders of the asset types selected for the restore
-   * ({@link VpaService#isTableFolderFileEnabled}). Existing files are kept, the assets restored before win (the highscores
-   * are restored after this). Files named after the folder of the backed up table are renamed after the new one, the
+   * own on a VPX 10.8.1+ emulator (otherwise into the shared folders, see {@link #extractToSharedFolders}), only the
+   * folders of the asset types selected for the restore ({@link VpaService#isTableFolderFileEnabled}). Existing files are
+   * only overwritten when the table is replaced, the table files restored before win (the highscores are restored after
+   * this). Files named after the folder of the backed up table are renamed after the new one, the
    * lines of pinmame/alias.txt are merged.
    *
    * @return the number of restored files
@@ -1042,8 +1095,7 @@ public class UniversalUploadService {
                               @NonNull BackupSettings restoreSettings, @NonNull UploadDescriptor uploadDescriptor) {
     GameEmulator emulator = game.getEmulator();
     File tableFolder = game.getGameFile() != null ? game.getGameFile().getParentFile() : null;
-    if (emulator == null || tableFolder == null || !emulator.isPerTableFileStructureSupported()
-        || !FolderLookupService.isOwnTableFolder(tableFolder, emulator.getGamesFolder())) {
+    if (emulator == null || tableFolder == null) {
       return 0;
     }
     File archive = VpaArchiveUtil.extractFile(zipFile, de.mephisto.vpin.restclient.backups.BackupPackageInfo.TABLE_FOLDER_ARCHIVE);
@@ -1051,7 +1103,11 @@ public class UniversalUploadService {
       return 0;
     }
     uploadDescriptor.getTempFiles().add(archive);
+    if (!emulator.isPerTableFileStructureSupported() || !FolderLookupService.isOwnTableFolder(tableFolder, emulator.getGamesFolder())) {
+      return extractToSharedFolders(archive, game, restoreSettings);
+    }
     String sourceFolderName = null;
+    String sourceTableName = null;
     try {
       de.mephisto.vpin.restclient.frontend.TableDetails manifest = VpaArchiveUtil.readTableDetails(analysis.getFile());
       String gameFileName = manifest != null ? manifest.getGameFileName() : null;
@@ -1059,11 +1115,97 @@ public class UniversalUploadService {
       if (separator > 0) {
         sourceFolderName = FilenameUtils.getName(gameFileName.substring(0, separator).replace('\\', '/'));
       }
+      sourceTableName = gameFileName != null ? FilenameUtils.getBaseName(gameFileName.replace('\\', '/')) : null;
     }
     catch (Exception e) {
       LOG.warn("Failed to read the manifest of \"{}\": {}", analysis.getFile().getName(), e.getMessage());
     }
-    return extractTableFolderFiles(archive, tableFolder, sourceFolderName, restoreSettings);
+    boolean replace = UploadType.uploadAndReplace.equals(uploadDescriptor.getUploadType());
+    // a new table already got an information file, without the play counters, favorite flag, ... of the backed up one
+    File infoFile = VpxTableInfoFile.find(game.getGameFile());
+    int count = extractTableFolderFiles(archive, tableFolder, sourceFolderName, restoreSettings, sourceTableName,
+        FilenameUtils.getBaseName(game.getGameFile().getName()), replace, infoFile);
+    if (infoFile != null && !replace) {
+      frontendService.writeTableInfoFile(game.getId(), null);
+    }
+    return count;
+  }
+
+  /**
+   * Restores the files of the table folder of a VPX 10.8.1/10.9 table that is restored for an older VPX version or into the
+   * tables folder: the PinMAME files into the shared VPinMAME folders, the user files into the User folder, scripts and
+   * all other files next to the table if it has a folder of its own. Existing files are always kept, other tables use
+   * these folders too. The ALT sound, ALT color, music and PUP pack are restored as assets.
+   *
+   * @return the number of restored files
+   */
+  int extractToSharedFolders(@NonNull File archive, @NonNull Game game, @NonNull BackupSettings restoreSettings) {
+    GameEmulator emulator = game.getEmulator();
+    File tableFolder = game.getGameFile().getParentFile();
+    boolean ownFolder = FolderLookupService.isOwnTableFolder(tableFolder, emulator.getGamesFolder());
+    int count = 0;
+    try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive)) {
+      for (java.util.zip.ZipEntry entry : java.util.Collections.list(zip.entries())) {
+        String name = entry.getName().replace('\\', '/');
+        if (entry.isDirectory() || !VpaService.isTableFolderFileEnabled(name, restoreSettings)) {
+          continue;
+        }
+        String[] parts = name.split("/");
+        String top = parts.length > 1 ? parts[0].toLowerCase() : "";
+        if (name.equalsIgnoreCase(de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService.TABLE_ALIAS_FILE)) {
+          restoreSharedAliases(zip, entry, emulator);
+          continue;
+        }
+        File folder = switch (top) {
+          case "pinmame" -> parts.length == 3 ? folderLookupService.getSharedPinMameFolder(emulator, parts[1].toLowerCase()) : null;
+          // the VPReg.ini is only read by VPX 10.9, the highscores in it are part of the highscore backup
+          case "user" -> parts.length == 2 && !parts[1].equalsIgnoreCase("VPReg.ini") ? folderLookupService.getUserFolder(game) : null;
+          // older versions only find the scripts next to the table
+          case "scripts" -> parts.length == 2 && ownFolder ? tableFolder : null;
+          case "altsound", "serum", "vni", "music", "pupvideos" -> null;
+          default -> ownFolder ? tableFolder : null;
+        };
+        if (folder == null) {
+          LOG.info("Skipped \"{}\" of the backed up table folder, it is not used on \"{}\"", name, emulator.getName());
+          continue;
+        }
+        boolean known = java.util.Set.of("pinmame", "user", "scripts").contains(top);
+        java.nio.file.Path root = folder.toPath().toAbsolutePath().normalize();
+        java.nio.file.Path target = root.resolve(known ? parts[parts.length - 1] : name).normalize();
+        if (!target.startsWith(root) || java.nio.file.Files.exists(target)) {
+          continue;
+        }
+        java.nio.file.Files.createDirectories(target.getParent());
+        try (InputStream in = zip.getInputStream(entry)) {
+          java.nio.file.Files.copy(in, target);
+        }
+        count++;
+      }
+      LOG.info("Restored {} file(s) of the backed up table folder for \"{}\"", count, game.getGameDisplayName());
+    }
+    catch (IOException e) {
+      LOG.error("Failed to restore the table folder files of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+    }
+    return count;
+  }
+
+  private void restoreSharedAliases(java.util.zip.@NonNull ZipFile zip, java.util.zip.@NonNull ZipEntry entry, @NonNull GameEmulator emulator) throws IOException {
+    File temp = File.createTempFile("alias", ".txt");
+    try {
+      try (InputStream in = zip.getInputStream(entry)) {
+        java.nio.file.Files.copy(in, temp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+      }
+      for (java.util.Map.Entry<String, String> mapping : de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService.getAliasMapping(temp).entrySet()) {
+        if (StringUtils.isEmpty(VPinMameRomAliasService.getRomForAlias(emulator, mapping.getKey()))) {
+          VPinMameRomAliasService.writeAlias(emulator, mapping.getValue(), mapping.getKey());
+        }
+      }
+    }
+    finally {
+      if (!temp.delete()) {
+        temp.deleteOnExit();
+      }
+    }
   }
 
   /**
@@ -1073,6 +1215,19 @@ public class UniversalUploadService {
    */
   static int extractTableFolderFiles(@NonNull File archive, @NonNull File tableFolder, @Nullable String sourceFolderName,
                                      @NonNull BackupSettings restoreSettings) {
+    return extractTableFolderFiles(archive, tableFolder, sourceFolderName, restoreSettings, null, null, false, null);
+  }
+
+  /**
+   * @param sourceTableName the name of the backed up table file without extension, null if unknown
+   * @param tableName       the name of the restored table file without extension, null if unknown
+   * @param replace         true to overwrite existing files, except the ones named after the table: these have been
+   *                        restored before. The information file of a replaced table is kept, like its play statistics.
+   * @param infoFile        the information file of the restored table, null if it has none
+   */
+  static int extractTableFolderFiles(@NonNull File archive, @NonNull File tableFolder, @Nullable String sourceFolderName,
+                                     @NonNull BackupSettings restoreSettings, @Nullable String sourceTableName,
+                                     @Nullable String tableName, boolean replace, @Nullable File infoFile) {
     int count = 0;
     java.nio.file.Path root = tableFolder.toPath().toAbsolutePath().normalize();
     try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archive)) {
@@ -1081,10 +1236,21 @@ public class UniversalUploadService {
         if (entry.isDirectory() || !VpaService.isTableFolderFileEnabled(name, restoreSettings)) {
           continue;
         }
-        if (!name.contains("/") && sourceFolderName != null && FilenameUtils.getBaseName(name).equalsIgnoreCase(sourceFolderName)
-            && !sourceFolderName.equals(tableFolder.getName())) {
+        boolean rootFile = !name.contains("/");
+        String sourceBaseName = FilenameUtils.getBaseName(name);
+        boolean overwrite = replace;
+        if (rootFile && infoFile != null && FilenameUtils.isExtension(name.toLowerCase(), VpxTableInfoFile.SUFFIX)
+            && (sourceBaseName.equalsIgnoreCase(sourceFolderName) || sourceBaseName.equalsIgnoreCase(sourceTableName))) {
+          name = infoFile.getName();
+          overwrite = !replace;
+        }
+        else if (rootFile && sourceBaseName.equalsIgnoreCase(sourceFolderName) && !sourceFolderName.equals(tableFolder.getName())) {
           String suffix = FilenameUtils.getExtension(name);
           name = tableFolder.getName() + (suffix.isEmpty() ? "" : "." + suffix);
+          overwrite = false;
+        }
+        else if (rootFile && sourceBaseName.equalsIgnoreCase(tableName)) {
+          overwrite = false;
         }
         java.nio.file.Path target = root.resolve(name).normalize();
         if (!target.startsWith(root)) {
@@ -1096,11 +1262,11 @@ public class UniversalUploadService {
             mergeAliasFile(in, target.toFile());
             continue;
           }
-          if (java.nio.file.Files.exists(target)) {
+          if (java.nio.file.Files.exists(target) && !overwrite) {
             continue;
           }
           java.nio.file.Files.createDirectories(target.getParent());
-          java.nio.file.Files.copy(in, target);
+          java.nio.file.Files.copy(in, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
           count++;
         }
       }

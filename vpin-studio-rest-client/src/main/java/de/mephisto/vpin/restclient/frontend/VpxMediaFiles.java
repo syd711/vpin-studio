@@ -96,6 +96,20 @@ public class VpxMediaFiles {
   }
 
   /**
+   * @param screen   the screen in Standalone mode
+   * @param fileName the name of a media file of this screen
+   * @return false for the "(DMD)" and "(FullDMD)" media of the DMD screen: the Studio still lists it, but VPX 10.9 only
+   * shows "(ScoreView)" media there
+   */
+  public static boolean isShownByVpx(@NonNull VPinScreen screen, @NonNull String fileName) {
+    if (!VPinScreen.DMD.equals(screen)) {
+      return true;
+    }
+    MediaFile file = parse(fileName);
+    return file != null && TYPE_SCORE_VIEW.equalsIgnoreCase(file.type());
+  }
+
+  /**
    * @param type the media type as written in the file name, e.g. "ScoreView"
    * @param name the name behind the type, e.g. of the table or its folder, may be empty
    */

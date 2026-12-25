@@ -433,13 +433,7 @@ public class FolderLookupService {
     if (isPerTableFileStructure(game)) {
       folders.add(new File(game.getGameFolder(), PINMAME_FOLDER + "/" + subfolder));
     }
-    File legacyFolder = switch (subfolder) {
-      case "roms" -> getLegacyRomFolder(emulator);
-      case "nvram" -> getLegacyNvRamFolder(emulator);
-      case "cfg" -> getLegacyCfgFolder(emulator);
-      case "samples" -> getLegacySamplesFolder(emulator);
-      default -> null;
-    };
+    File legacyFolder = getSharedPinMameFolder(emulator, subfolder);
     if (legacyFolder != null) {
       folders.add(legacyFolder);
     }
@@ -452,6 +446,21 @@ public class FolderLookupService {
       }
     }
     return null;
+  }
+
+  /**
+   * @param subfolder roms, nvram, cfg or samples
+   * @return the shared VPinMAME folder, null if there is none
+   */
+  @Nullable
+  public File getSharedPinMameFolder(@NonNull GameEmulator emulator, @NonNull String subfolder) {
+    return switch (subfolder) {
+      case "roms" -> getLegacyRomFolder(emulator);
+      case "nvram" -> getLegacyNvRamFolder(emulator);
+      case "cfg" -> getLegacyCfgFolder(emulator);
+      case "samples" -> getLegacySamplesFolder(emulator);
+      default -> null;
+    };
   }
 
   /**
@@ -877,16 +886,17 @@ public class FolderLookupService {
     }
 
     File romFolder = getRomFolder(game);
-    if (romFolder.exists() && findIgnoreCase(romFolder, rom + ".zip").exists()) {
-      return null;
-    }
-
     File legacyRomFolder = getLegacyRomFolder(emulator);
     if (legacyRomFolder == null || !legacyRomFolder.exists()) {
       return null;
     }
     File sharedRom = findIgnoreCase(legacyRomFolder, rom + ".zip");
     if (!sharedRom.isFile() || legacyRomFolder.getAbsoluteFile().equals(romFolder.getAbsoluteFile())) {
+      return null;
+    }
+    if (romFolder.exists() && findIgnoreCase(romFolder, rom + ".zip").exists()) {
+      // e.g. restored from a backup or uploaded without its parent
+      copySharedParentRom(game, sharedRom, romFolder);
       return null;
     }
 
@@ -899,20 +909,33 @@ public class FolderLookupService {
       org.apache.commons.io.FileUtils.copyFile(sharedRom, target);
       LOG.info("Copied ROM \"{}\" next to table \"{}\": {}", sharedRom.getAbsolutePath(), game.getGameDisplayName(), target.getAbsolutePath());
 
-      //a split clone ROM does not start without its parent
-      File parentRom = vPinMameService.getParentRomFile(sharedRom);
-      if (parentRom != null) {
-        File parentTarget = new File(romFolder, parentRom.getName());
-        if (!parentTarget.exists()) {
-          org.apache.commons.io.FileUtils.copyFile(parentRom, parentTarget);
-          LOG.info("Copied parent ROM \"{}\" next to table \"{}\": {}", parentRom.getAbsolutePath(), game.getGameDisplayName(), parentTarget.getAbsolutePath());
-        }
-      }
+      copySharedParentRom(game, sharedRom, romFolder);
       return target;
     }
     catch (Exception e) {
       LOG.error("Failed to copy ROM \"{}\" to \"{}\": {}", sharedRom.getAbsolutePath(), target.getAbsolutePath(), e.getMessage(), e);
       return null;
+    }
+  }
+
+  /**
+   * A split clone ROM does not start without its parent, which must be next to it.
+   */
+  private void copySharedParentRom(@NonNull Game game, @NonNull File sharedRom, @NonNull File romFolder) {
+    File parentRom = vPinMameService.getParentRomFile(sharedRom);
+    if (parentRom == null) {
+      return;
+    }
+    File parentTarget = new File(romFolder, parentRom.getName());
+    if (parentTarget.exists()) {
+      return;
+    }
+    try {
+      org.apache.commons.io.FileUtils.copyFile(parentRom, parentTarget);
+      LOG.info("Copied parent ROM \"{}\" next to table \"{}\": {}", parentRom.getAbsolutePath(), game.getGameDisplayName(), parentTarget.getAbsolutePath());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy parent ROM \"{}\" to \"{}\": {}", parentRom.getAbsolutePath(), parentTarget.getAbsolutePath(), e.getMessage(), e);
     }
   }
 

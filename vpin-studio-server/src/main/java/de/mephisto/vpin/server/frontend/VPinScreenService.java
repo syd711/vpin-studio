@@ -1,6 +1,8 @@
 package de.mephisto.vpin.server.frontend;
 
 import de.mephisto.vpin.commons.MonitorInfoUtil;
+import de.mephisto.vpin.commons.utils.VpxPlayerWindow;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
 import de.mephisto.vpin.restclient.frontend.DisplayArea;
 import de.mephisto.vpin.restclient.frontend.DisplayEditing;
@@ -40,6 +42,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -103,33 +106,120 @@ public class VPinScreenService implements InitializingBean {
       };
   }
 
+  /**
+   * @return the display of the screen for any table, see {@link #getRecordingScreenDisplay(VPinScreen, Game)}
+   */
+  @Nullable
   public FrontendPlayerDisplay getRecordingScreenDisplay(VPinScreen screen) {
-    if (FrontendType.Standalone.equals(systemService.getFrontendType())) {
-      // no frontend displays in Standalone mode: the windows of VPX 10.9, otherwise (VPX 10.8, other emulators)
-      // playfield, backglass and full DMD from the screenres.txt of B2S
-      FrontendPlayerDisplay vpxWindow = getVpxWindowDisplay(screen);
-      return vpxWindow != null ? vpxWindow : getStandaloneRecordingDisplay(screen, getScreenResDisplays());
-    }
-    return firstDefined(screen, Collections.emptyList(), getFrontendDisplays(false));
+    return getRecordingScreenDisplay(screen, null);
   }
 
   /**
-   * @return the playfield window or the floating backglass, score view (DMD) or topper window of VPX 10.9 from the
-   * VPinballX.ini of the VPX emulator, null for other screens, if the window is disabled or embedded in the playfield,
-   * or for older VPX versions
+   * @param game the table to record, null if it is not known yet (preview, selection of the screens): in Standalone mode,
+   *             the windows of all enabled VPX emulators are used then, the ones of VPX 10.9 first
+   * @return null if the screen can not be recorded
    */
   @Nullable
-  private FrontendPlayerDisplay getVpxWindowDisplay(@NonNull VPinScreen screen) {
-    GameEmulator emulator = frontendService.getFrontendConnector().getEmulators().stream()
-        .filter(GameEmulator::isVpxEmulator).findFirst().orElse(null);
-    if (emulator == null) {
+  public FrontendPlayerDisplay getRecordingScreenDisplay(VPinScreen screen, @Nullable Game game) {
+    if (!FrontendType.Standalone.equals(systemService.getFrontendType())) {
+      return firstDefined(screen, Collections.emptyList(), getFrontendDisplays(false));
+    }
+    if (game != null) {
+      return getStandaloneDisplay(screen, game.getEmulator(), game);
+    }
+    List<GameEmulator> emulators = getEnabledVpxEmulators().stream()
+        .sorted(Comparator.comparing((GameEmulator e) -> !EmulatorVersion.isVpx109CommandLine(e.getEmulatorVersion())).thenComparing(GameEmulator::getId))
+        .toList();
+    if (emulators.isEmpty()) {
+      return getStandaloneRecordingDisplay(screen, getScreenResDisplays());
+    }
+    return emulators.stream().map(e -> getStandaloneDisplay(screen, e, null)).filter(Objects::nonNull).findFirst().orElse(null);
+  }
+
+  /**
+   * There are no frontend displays in Standalone mode: the windows of VPX 10.9, otherwise (VPX 10.8, other emulators,
+   * the B2S server) playfield, backglass and full DMD from the screenres.txt of B2S.
+   *
+   * @return null if there is no display for the screen, e.g. because the window is disabled or embedded in the playfield
+   */
+  @Nullable
+  private FrontendPlayerDisplay getStandaloneDisplay(@NonNull VPinScreen screen, @Nullable GameEmulator emulator, @Nullable Game game) {
+    if (emulator != null && emulator.isVpxEmulator()) {
+      FrontendPlayerDisplay display = toVpxDisplay(screen, emulator.getEmulatorVersion(), getWindowValues(screen, emulator, game), systemService.getMonitorInfos());
+      if (display != null) {
+        LOG.debug("Using the window of VPinballX.ini for the recording of {}: {}", screen, display);
+        return display;
+      }
+    }
+    return getScreenResFallback(screen, emulator, game);
+  }
+
+  /**
+   * VPX 10.9 creates the playfield window from the VPinballX.ini only, the other windows from the table settings
+   * (vpinball {@code Player::SetupAncillaryOutputs}).
+   */
+  @NonNull
+  private Map<String, Map<String, String>> getWindowValues(@NonNull VPinScreen screen, @NonNull GameEmulator emulator, @Nullable Game game) {
+    Map<String, Map<String, String>> values = vpxSettingsService.getCachedIniValues(emulator);
+    return VPinScreen.PlayField.equals(screen) ? values : VpxSettingsService.mergeTableIniValues(values, game);
+  }
+
+  /**
+   * The B2S plugin of VPX 10.9 does not read the screenres.txt, the area in it shows something else then.
+   */
+  @Nullable
+  private FrontendPlayerDisplay getScreenResFallback(@NonNull VPinScreen screen, @Nullable GameEmulator emulator, @Nullable Game game) {
+    if (emulator != null && backglassService.isB2SPluginUsed(emulator.getId(), game)) {
       return null;
     }
-    FrontendPlayerDisplay display = toVpxDisplay(screen, emulator.getEmulatorVersion(), vpxSettingsService.getIniValues(emulator), systemService.getMonitorInfos());
-    if (display != null) {
-      LOG.info("Using the window of VPinballX.ini for the recording of {}: {}", screen, display);
+    return getStandaloneRecordingDisplay(screen, getScreenResDisplays());
+  }
+
+  /**
+   * The area to capture while the table is running. In Standalone mode, the windows VPX 10.9 has really opened are used:
+   * a window is only visible if the table draws something on it, and the OpenGL and DirectX 9 builds embed all of them
+   * in the playfield.
+   *
+   * @param display the display from the settings, see {@link #getRecordingScreenDisplay(VPinScreen, Game)}
+   * @return null if there is nothing to capture for the screen (yet)
+   */
+  @Nullable
+  public FrontendPlayerDisplay getCaptureDisplay(@NonNull Game game, @NonNull FrontendPlayerDisplay display) {
+    GameEmulator emulator = game.getEmulator();
+    if (!OSUtil.isWindows() || !FrontendType.Standalone.equals(systemService.getFrontendType())
+        || emulator == null || !emulator.isVpxEmulator() || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      return display;
     }
-    return display;
+    Rectangle window = getVpxWindowBounds(display.getScreen());
+    if (window != null) {
+      return toCaptureDisplay(display, window);
+    }
+    return VPinScreen.PlayField.equals(display.getScreen()) ? display : getScreenResFallback(display.getScreen(), emulator, game);
+  }
+
+  @Nullable
+  Rectangle getVpxWindowBounds(@NonNull VPinScreen screen) {
+    return switch (screen) {
+      case PlayField -> VpxPlayerWindow.getBounds();
+      case BackGlass -> VpxPlayerWindow.getBounds(VpxPlayerWindow.BACKGLASS_TITLE);
+      case DMD -> VpxPlayerWindow.getBounds(VpxPlayerWindow.SCORE_VIEW_TITLE);
+      case Topper -> VpxPlayerWindow.getBounds(VpxPlayerWindow.TOPPER_TITLE);
+      default -> null;
+    };
+  }
+
+  @NonNull
+  private static FrontendPlayerDisplay toCaptureDisplay(@NonNull FrontendPlayerDisplay display, @NonNull Rectangle window) {
+    FrontendPlayerDisplay result = new FrontendPlayerDisplay(display.getScreen());
+    result.setName(display.getName());
+    result.setMonitor(display.getMonitor());
+    result.setInverted(display.isInverted());
+    result.setContentRotation(display.getContentRotation());
+    result.setX(window.x);
+    result.setY(window.y);
+    result.setWidth(window.width);
+    result.setHeight(window.height);
+    return result;
   }
 
   /**
@@ -579,7 +669,12 @@ public class VPinScreenService implements InitializingBean {
     if (!isVpxWindowFormat(version, section, prefix) || vpxIniInt(section, window.getOutputKey().toLowerCase(Locale.ROOT), 0) != 1) {
       return null;
     }
-    return placeVpxWindow(screen, prefix, section, monitors);
+    FrontendPlayerDisplay display = placeVpxWindow(screen, prefix, section, monitors);
+    if (display != null) {
+      // the setting is the index of 0, 90, 180 and 270 degrees
+      display.setContentRotation(90 * Math.clamp(vpxIniInt(section, prefix + "rotation", 0), 0, 3));
+    }
+    return display;
   }
 
   /**
@@ -845,6 +940,7 @@ public class VPinScreenService implements InitializingBean {
   }
 
   public FrontendScreenSummary getScreenSummary() {
+    systemService.refreshMonitorInfos();
     List<MonitorInfo> monitors = systemService.getMonitorInfos();
     if (FrontendType.Standalone.equals(systemService.getFrontendType())) {
       return getStandaloneScreenSummary(monitors);

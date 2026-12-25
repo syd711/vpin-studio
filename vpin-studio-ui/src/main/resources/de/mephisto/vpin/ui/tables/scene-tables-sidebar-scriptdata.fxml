@@ -91,9 +91,9 @@
                            <children>
                               <Label styleClass="sm-hint" text="%tables.tables_sidebar_scriptdata.table_filename" />
                               <Label fx:id="labelFilename" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" />
-                              <Button fx:id="openTablesFolderBtn" mnemonicParsing="false" onAction="#onTablesFolderOpen" styleClass="sm-button, sm-button-icon, external-component" GridPane.columnIndex="2">
+                              <Button fx:id="openTablesFolderBtn" mnemonicParsing="false" onAction="#onTablesFolderOpen" styleClass="sm-button, sm-button-icon, folder-component" GridPane.columnIndex="2">
                                  <graphic>
-                                    <FontIcon iconLiteral="mdi2o-open-in-new" iconSize="16" styleClass="c-icon-white" />
+                                    <FontIcon iconLiteral="mdi2f-folder-open" iconSize="16" styleClass="c-icon-white" />
                                  </graphic>
                                  <tooltip>
                                     <Tooltip text="%tables.table_data_tab_scoredata.open_the_tables_folder_of_vpx" />

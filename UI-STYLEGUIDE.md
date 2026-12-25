@@ -175,7 +175,7 @@ and 30px height, so always set the class. `sm-button` on a MenuButton / SplitMen
 | `default-button` | same as `sm-button` | Secondary buttons of a dialog footer (Cancel, alternative save actions) |
 | `sm-simulate-button` / `sm-install-button` | the original System Manager component tab look: neutral button with padding `5 12` / yellow `-c-warn` fill, dark bold text, no border, padding `8 14`; no fixed height | Only the "Simulate" and "Install <version>" buttons of the System Manager component tabs; "Install <version> as new emulator" (Visual Pinball tab) is a full width `sm-simulate-button` below them |
 | `sm-danger-button` | `#3A1C1F` fill, `#6E2B30` border (`#FF6B70` on hover, fill `#4A2326`), `#FF6B70` bold 14px text and icons, padding `4 12` | Destructive actions (restart server, shutdown system, delete cabinet) and buttons flagging a problem (asset filter with excluded assets). Never a filled bright red. |
-| `sm-button, folder-component` | `#CC9933` fill (yellow), white text and icon | Opens a **folder** in the file explorer, icon `mdi2f-folder-open` |
+| `sm-button, folder-component` | `-c-folder` fill (dark yellow `#8A6114`, white on it has a contrast of 5.5), `-c-folder-border`, white text and icon | Opens a **folder** in the file explorer, icon `mdi2f-folder-open`; with `sm-button-small` (24px, 14px icon) next to a path or small text |
 | `sm-button, external-component` | `#338800` fill (green), white text and icon | Starts a **system program** (setup exe, config tool), icon `mdi2o-open-in-new` |
 | `sm-button, sm-button-icon, sm-stop-button` | `#AA2222` fill (red), `#DD3333` border, white `mdi2s-stop` icon, same size as the play button | Stops / kills a running process or job; the counterpart of the green play button. Not for deletes (`sm-danger-button`) |
 | `sm-button, link-component` | `#3399FF` fill (blue), white text and icon | Opens a **website or file** (ini editor), files use icon `mdi2c-card-text-outline` |
@@ -665,7 +665,7 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `-c-info` border (highscore card screen). Name + "Empty" / "N files" bottom left, one line below 64px tile height;
   content is clipped to the tile. Plain tiles show a round `am-screen-check` badge, media tiles (sidebar) the
   preview above a "Name · N files" line and the hover actions (`am-tile-action`, opaque `sm-button-icon`s, fixed 24×24) on top. The open-folder action keeps
-  the dark tile look with a yellow icon instead of the `folder-component` fill.
+  the dark tile look with a yellow icon (`-c-folder-icon`) instead of the `folder-component` fill.
 - Asset view (`dialog-table-asset-manager-embedded.fxml`, Ctrl+M): a 620px column under the common details header
   with the same blocks stacked: search tile (caption + sources, then field + search button, results + preview),
   screens tile (map + preview, then an `am-section-top` "INSTALLED" section with the actions, then the list).

@@ -92,7 +92,7 @@ public class BackupInstallerJob implements Job {
         int separatorIndex = FileUtils.lastSeparatorIndex(gameFileName);
         if (separatorIndex > 0) {
           uploadDescriptor.setFolderBasedImport(true);
-          uploadDescriptor.setSubfolderName(gameFileName.substring(0, separatorIndex).replace('\\', '/'));
+          uploadDescriptor.setSubfolderName(resolveSubfolder(gameEmulator, gameFileName));
         }
         else if (isPerTableEmulator(gameEmulator)) {
           // VPX 10.8.1+ keeps each table in its own folder; VPX 10.9 finds the ROM, ALT sound, PUP pack, ... of a table
@@ -124,10 +124,20 @@ public class BackupInstallerJob implements Job {
   }
 
   /**
-   * The installed table the backup belongs to: the one with its file name, or the table that has been moved to this
-   * emulator since the backup was made (it got its own folder there), see {@link BackupMatcher}. A moved table is only
-   * replaced when exactly one table matches.
+   * The folder the table was backed up from. If it still has this table there, a second one gets its own folder on
+   * VPX 10.8.1+: both would share the NVRAM, user files, ... next to them otherwise.
    */
+  static String resolveSubfolder(@NonNull GameEmulator emulator, @NonNull String gameFileName) {
+    String path = gameFileName.replace('\\', '/');
+    String subfolder = path.substring(0, path.lastIndexOf('/'));
+    if (!isPerTableEmulator(emulator) || !new File(emulator.getGamesFolder(), path).exists()) {
+      return subfolder;
+    }
+    String name = FileUtils.uniqueFolder(new File(emulator.getGamesFolder(), subfolder)).getName();
+    int parent = subfolder.lastIndexOf('/');
+    return parent > 0 ? subfolder.substring(0, parent + 1) + name : name;
+  }
+
   /**
    * A table with the same name on another emulator is only the moved table of the backup if the backed up table is gone:
    * one still installed on its own emulator is another table, which must not be replaced.
@@ -141,6 +151,11 @@ public class BackupInstallerJob implements Job {
         || (fileName.contains("/") && gameService.getGameByFilename(manifest.getEmulatorId(), fileName.replace('/', '\\')) != null);
   }
 
+  /**
+   * The installed table the backup belongs to: the one with its file name, or the table that has been moved to this
+   * emulator since the backup was made (it got its own folder there), see {@link BackupMatcher}. A moved table is only
+   * replaced when exactly one table matches.
+   */
   @Nullable
   private Game findExistingGame(@NonNull TableDetails tableDetails, @NonNull String gameFileName) {
     Game game = gameService.getGameByFilename(gameEmulator.getId(), gameFileName);

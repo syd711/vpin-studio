@@ -202,6 +202,17 @@ public class HighscoreBackupService implements InitializingBean {
         highscoreWritten = true;
       }
 
+      //zip the file the highscore was read from if it is another one: the _glf.ini next to the table or a text file with
+      //the name of the scoring database. The restore looks for this name.
+      if (HighscoreType.Ini.equals(game.getHighscoreType()) || HighscoreType.EM.equals(game.getHighscoreType())) {
+        File highscoreFile = new File(highscore.getFilename());
+        boolean zipped = highscoreTextFile != null && highscoreTextFile.exists() && highscoreTextFile.getName().equalsIgnoreCase(highscoreFile.getName());
+        if (!zipped && highscoreFile.isFile()) {
+          ZipUtil.zipFile(highscoreFile, highscoreFile.getName(), zipOut);
+          highscoreWritten = true;
+        }
+      }
+
       //zip nvram file
       File nvRamFile = highscoreResolver.getNvRamFile(game);
       if (nvRamFile != null && nvRamFile.exists()) {
@@ -286,6 +297,9 @@ public class HighscoreBackupService implements InitializingBean {
 
   public boolean restoreBackupFile(@NonNull Game game, @NonNull GameEmulator gameEmulator, @NonNull File backupFile) {
     HighscoreBackup highscoreBackup = readBackupFile(backupFile);
+    if (highscoreBackup == null) {
+      return false;
+    }
     HighscoreType highscoreType = highscoreBackup.getHighscoreType();
     if (highscoreType == null && game.isFpGame()) {
       highscoreType = HighscoreType.FPRam;
@@ -307,6 +321,11 @@ public class HighscoreBackupService implements InitializingBean {
       }
       case EM: {
         File target = new File(folderLookupService.getUserFolder(game), highscoreBackup.getHighscoreFilename());
+        return ZipUtil.writeZippedFile(backupFile, highscoreBackup.getHighscoreFilename(), target);
+      }
+      case Ini: {
+        // next to the table, see HighscoreResolver#getHighscoreIniFile
+        File target = new File(game.getGameFile().getParentFile(), highscoreBackup.getHighscoreFilename());
         return ZipUtil.writeZippedFile(backupFile, highscoreBackup.getHighscoreFilename(), target);
       }
       case VPReg: {

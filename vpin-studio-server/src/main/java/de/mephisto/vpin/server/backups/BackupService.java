@@ -261,7 +261,8 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
       de.mephisto.vpin.restclient.backups.BackupPackageInfo info = backup.getPackageInfo();
       String name = backup.getTableDetails() != null && StringUtils.isNotEmpty(backup.getTableDetails().getGameDisplayName())
           ? backup.getTableDetails().getGameDisplayName() : backup.getFilename();
-      if (info.getRom() != null || info.getMameData() != null) {
+      // the registry data is part of every backup, without a file name if the table has no ROM
+      if (info.getRom() != null || (info.getMameData() != null && StringUtils.isNotEmpty(info.getMameData().getFileName()))) {
         neededPlugins.computeIfAbsent("PinMAME", k -> new ArrayList<>()).add(name);
       }
       if (info.getDirectb2s() != null) {

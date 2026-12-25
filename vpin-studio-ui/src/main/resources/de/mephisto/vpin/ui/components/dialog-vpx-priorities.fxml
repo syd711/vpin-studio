@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane fx:id="root" prefWidth="700.0" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.VpxPrioritiesDialogController">
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+   </top>
+   <center>
+      <VBox spacing="12.0">
+         <children>
+            <Label minHeight="-Infinity" styleClass="sm-hint" text="%components.vpx.check.priorities.hint" wrapText="true" />
+            <GridPane fx:id="priorityGrid" hgap="12.0" styleClass="sm-tile, sm-tile-bordered" vgap="10.0">
+               <columnConstraints>
+                  <ColumnConstraints hgrow="ALWAYS" minWidth="180.0" />
+                  <ColumnConstraints minWidth="140.0" />
+                  <ColumnConstraints minWidth="140.0" />
+                  <ColumnConstraints minWidth="140.0" />
+               </columnConstraints>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </GridPane>
+            <VBox spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <Label styleClass="sm-caption" text="%components.vpx.check.priorities.order" />
+                  <GridPane fx:id="orderGrid" hgap="12.0" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="130.0" />
+                        <ColumnConstraints minWidth="16.0" />
+                        <ColumnConstraints hgrow="ALWAYS" />
+                     </columnConstraints>
+                  </GridPane>
+                  <HBox fx:id="tieBox" spacing="8.0">
+                     <children>
+                        <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="c-icon-warn" />
+                        <Label minHeight="-Infinity" styleClass="sm-hint" text="%components.vpx.check.priorities.tie" wrapText="true" HBox.hgrow="ALWAYS" />
+                     </children>
+                  </HBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+            <Label minHeight="-Infinity" styleClass="sm-hint" text="%components.vpx.check.apply_priorities_text" wrapText="true" />
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer">
+         <children>
+            <Button mnemonicParsing="false" onAction="#onRecommended" styleClass="default-button" text="%components.vpx.check.priorities.recommended" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Button cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%common.cancel" />
+            <Button fx:id="saveBtn" defaultButton="true" disable="true" mnemonicParsing="false" onAction="#onSave" styleClass="submit-button" text="%common.save" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
+</BorderPane>

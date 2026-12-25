@@ -21,6 +21,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * ffmpeg -video_size 800x600 -offset_x 1000 -offset_y 20 -y -rtbufsize 100M -f gdigrab -framerate 30 -t 5 -draw_mouse 1 -i desktop -c:v libx264 -r 30 -preset ultrafast -tune zerolatency -crf 25 -pix_fmt yuv420p video_comapre2.mp4
@@ -40,6 +41,11 @@ public class ScreenRecorder {
 
   private static final String FILTER_COMPLEX = "-filter_complex \"";
   private static final String FLIP_FILTER = "hflip,vflip";
+  /**
+   * How long to wait for the window of the screen after the initial delay.
+   */
+  private static final int WINDOW_TIMEOUT_MILLIS = 10_000;
+  private static final int WINDOW_POLL_MILLIS = 500;
 
   @NonNull
   private final FrontendPlayerDisplay recordingScreen;
@@ -54,9 +60,17 @@ public class ScreenRecorder {
    */
   private volatile boolean capturing = false;
 
-  public ScreenRecorder(@NonNull FrontendPlayerDisplay recordingScreen, @NonNull File temporaryTarget) {
+  /**
+   * Resolves the area to capture once the initial delay is over, null if there is nothing to capture (yet)
+   */
+  @NonNull
+  private final UnaryOperator<FrontendPlayerDisplay> captureDisplayResolver;
+
+  public ScreenRecorder(@NonNull FrontendPlayerDisplay recordingScreen, @NonNull File temporaryTarget,
+                        @NonNull UnaryOperator<FrontendPlayerDisplay> captureDisplayResolver) {
     this.recordingScreen = recordingScreen;
     this.temporaryTarget = temporaryTarget;
+    this.captureDisplayResolver = captureDisplayResolver;
   }
 
   @NonNull
@@ -70,34 +84,6 @@ public class ScreenRecorder {
     result.setFileName(temporaryTarget.getAbsolutePath());
 
     try {
-      int width = recordingScreen.getWidth();
-      if (width % 2 == 1) {
-        width--;
-      }
-
-      int height = recordingScreen.getHeight();
-      if (height % 2 == 1) {
-        height--;
-      }
-      int x = recordingScreen.getX();
-      int y = recordingScreen.getY();
-
-      Rectangle captureArea = new Rectangle(x, y, width, height);
-      Rectangle desktopBounds = getVirtualDesktopBounds();
-      if (desktopBounds != null && !desktopBounds.contains(captureArea)) {
-        String msg = String.format(
-            "%s capture area (%d,%d)-(%d,%d) extends outside the desktop bounds (%d,%d)-(%d,%d). " +
-                "This usually means the screen configuration in PinUpPlayer.ini (ScreenXPos/ScreenYPos/ScreenWidth/ScreenHeight for '%s') " +
-                "is out of sync with the actual monitor layout. Skipping recording to avoid producing an empty video file.",
-            this, captureArea.x, captureArea.y, captureArea.x + captureArea.width, captureArea.y + captureArea.height,
-            desktopBounds.x, desktopBounds.y, desktopBounds.x + desktopBounds.width, desktopBounds.y + desktopBounds.height,
-            recordingScreen.getTechnicalName());
-        LOG.error(msg);
-        result.setErrorLog(msg);
-        result.setDuration(System.currentTimeMillis() - start);
-        return result;
-      }
-
       if (options.getInitialDelay() > 0) {
         LOG.info("{} is waiting for the initial recording delay of {} seconds.", this, options.getInitialDelay());
         for (int i = 0; i < options.getInitialDelay(); i++) {
@@ -111,12 +97,51 @@ public class ScreenRecorder {
         LOG.info("Recording delay for {} has been skipped because it is set to {} seconds.", this, options.getInitialDelay());
       }
 
+      FrontendPlayerDisplay display = waitForCaptureDisplay();
+      if (cancelled) {
+        return result;
+      }
+      if (display == null) {
+        LOG.warn("{} has been skipped, VPX shows no window for this screen.", this);
+        result.setSkipped(true);
+        return result;
+      }
+
+      int width = display.getWidth();
+      if (width % 2 == 1) {
+        width--;
+      }
+
+      int height = display.getHeight();
+      if (height % 2 == 1) {
+        height--;
+      }
+      int x = display.getX();
+      int y = display.getY();
+
+      Rectangle captureArea = new Rectangle(x, y, width, height);
+      Rectangle desktopBounds = getVirtualDesktopBounds();
+      if (desktopBounds != null && !desktopBounds.contains(captureArea)) {
+        String msg = String.format(
+            "%s capture area (%d,%d)-(%d,%d) extends outside the desktop bounds (%d,%d)-(%d,%d). " +
+                "This usually means the screen configuration (PinUP Popper: ScreenXPos/ScreenYPos/ScreenWidth/ScreenHeight for '%s' in PinUpPlayer.ini, " +
+                "Standalone: the VPinballX.ini or screenres.txt) is out of sync with the actual monitor layout. Skipping recording to avoid producing an empty video file.",
+            this, captureArea.x, captureArea.y, captureArea.x + captureArea.width, captureArea.y + captureArea.height,
+            desktopBounds.x, desktopBounds.y, desktopBounds.x + desktopBounds.width, desktopBounds.y + desktopBounds.height,
+            recordingScreen.getTechnicalName() != null ? recordingScreen.getTechnicalName() : recordingScreen.getName());
+        LOG.error(msg);
+        result.setErrorLog(msg);
+        result.setDuration(System.currentTimeMillis() - start);
+        return result;
+      }
+
       long duration = options.getRecordingDuration();
       boolean openGl = options.isOpenGlCommand();
-      boolean inverted = recordingScreen.isInverted();
+      boolean inverted = display.isInverted();
+      int contentRotation = display.getContentRotation();
 
       String customCommand = getCustomCommand(options);
-      String command = customCommand != null ? customCommand : buildDefaultCommand(getScreen(), inverted, options, openGl, options.isNvencCommand());
+      String command = customCommand != null ? customCommand : addContentRotation(buildDefaultCommand(getScreen(), inverted, options, openGl, options.isNvencCommand()), contentRotation);
       String formattedCommand = openGl ? formatOpenGlCommand(command, width, height, x, y, duration) : formatCommand(command, width, height, x, y, duration);
       executeCommand(formattedCommand, result, start);
 
@@ -126,13 +151,13 @@ public class ScreenRecorder {
         // rendered by the GL emulator itself and gdigrab would only produce a black video that replaces existing media.
         if (openGl && !VPinScreen.PlayField.equals(getScreen())) {
           LOG.warn("{} failed with the desktop duplication command (exit code {}), retrying with gdigrab. ffmpeg error log: {}", this, result.getExitCode(), result.getErrorLog());
-          executeCommand(formatCommand(buildDefaultCommand(getScreen(), inverted, options, false, false), width, height, x, y, duration), result, start);
+          executeCommand(formatCommand(addContentRotation(buildDefaultCommand(getScreen(), inverted, options, false, false), contentRotation), width, height, x, y, duration), result, start);
         }
         // NVENC is not available with every driver, GPU or ffmpeg build and consumer cards limit the number of
         // parallel encoding sessions, so fall back to the software encoder.
         else if (!openGl && options.isNvencCommand()) {
           LOG.warn("{} failed with the NVENC encoder (exit code {}), retrying with libx264. ffmpeg error log: {}", this, result.getExitCode(), result.getErrorLog());
-          executeCommand(formatCommand(buildDefaultCommand(getScreen(), inverted, options, false, false), width, height, x, y, duration), result, start);
+          executeCommand(formatCommand(addContentRotation(buildDefaultCommand(getScreen(), inverted, options, false, false), contentRotation), width, height, x, y, duration), result, start);
         }
       }
     }
@@ -146,6 +171,20 @@ public class ScreenRecorder {
       result.setErrorLog(e.getMessage());
     }
     return result;
+  }
+
+  /**
+   * VPX only shows a window once the table draws something on it, which may take a moment longer than the initial delay.
+   */
+  @Nullable
+  private FrontendPlayerDisplay waitForCaptureDisplay() throws InterruptedException {
+    long deadline = System.currentTimeMillis() + WINDOW_TIMEOUT_MILLIS;
+    FrontendPlayerDisplay display = captureDisplayResolver.apply(recordingScreen);
+    while (display == null && !cancelled && System.currentTimeMillis() < deadline) {
+      Thread.sleep(WINDOW_POLL_MILLIS);
+      display = captureDisplayResolver.apply(recordingScreen);
+    }
+    return display;
   }
 
   private boolean isValidRecording(@NonNull RecordingResult result) {
@@ -223,18 +262,39 @@ public class ScreenRecorder {
   }
 
   /**
-   * Rotates the video by 180 degrees. ffmpeg refuses -vf next to -filter_complex for the same stream,
-   * so commands with a filter graph get the filter appended to that graph.
+   * Turns the content of a rotated window back: VPX rotates the media it shows in this window again.
+   *
+   * @param contentRotation the clockwise rotation of the window content
+   */
+  static String addContentRotation(@NonNull String command, int contentRotation) {
+    return switch (contentRotation) {
+      case 90 -> addFilter(command, "transpose=2");
+      case 180 -> addFilter(command, FLIP_FILTER);
+      case 270 -> addFilter(command, "transpose=1");
+      default -> command;
+    };
+  }
+
+  /**
+   * Rotates the video by 180 degrees.
    */
   static String addFlipFilter(@NonNull String command) {
+    return addFilter(command, FLIP_FILTER);
+  }
+
+  /**
+   * ffmpeg refuses -vf next to -filter_complex for the same stream,
+   * so commands with a filter graph get the filter appended to that graph.
+   */
+  private static String addFilter(@NonNull String command, @NonNull String filter) {
     int filterStart = command.indexOf(FILTER_COMPLEX);
     if (filterStart >= 0) {
       int filterEnd = command.indexOf('"', filterStart + FILTER_COMPLEX.length());
       if (filterEnd > 0) {
-        return command.substring(0, filterEnd) + "," + FLIP_FILTER + command.substring(filterEnd);
+        return command.substring(0, filterEnd) + "," + filter + command.substring(filterEnd);
       }
     }
-    return command + " -vf " + FLIP_FILTER;
+    return command + " -vf " + filter;
   }
 
   static String formatCommand(String cmd, int width, int height, int x, int y, long duration) {

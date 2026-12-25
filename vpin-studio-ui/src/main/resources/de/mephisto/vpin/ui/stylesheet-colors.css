@@ -139,9 +139,10 @@
     -c-amber: #FF9800;
     -c-orange-named: #FFA500;
     -c-yellow-light: #FFFF66;
-    -c-folder: #CC9933;                     /* buttons opening a folder */
-    -c-folder-hover: #D9A640;
-    -c-folder-border: #E0AD4D;
+    -c-folder: #8A6114;                     /* buttons opening a folder, 5.5 with -c-on-color on it */
+    -c-folder-hover: #9A6B12;               /* 4.7 with -c-on-color on it */
+    -c-folder-border: #B07F25;
+    -c-folder-icon: #CC9933;                /* folder icon on a dark tile, not a fill */
     -c-cyan: #00C4EC;
     -c-teal: #008080;
     -c-selection-handle: #00FF00;           /* drag handles of position selections */

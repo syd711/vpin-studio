@@ -167,6 +167,10 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   @Nullable
   private Tab logTab;
 
+  /** shown instead of the log as long as it is empty, null to stay on the log */
+  @Nullable
+  private Tab emptyLogTab;
+
   @FXML
   private Label logMetaLabel;
 
@@ -716,6 +720,16 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     }
   }
 
+  /**
+   * Selects the given view now and whenever the shown log is cleared, the log is selected again once it is filled.
+   */
+  public void setEmptyLogView(Tab tab) {
+    emptyLogTab = tab;
+    if (log == null) {
+      selectView(tab);
+    }
+  }
+
   public void selectView(Tab tab) {
     if (viewTabs != null && viewTabs.getTabs().contains(tab)) {
       viewTabs.getSelectionModel().select(tab);
@@ -755,6 +769,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
    * Shows the result of an action, null clears the log.
    */
   private void showLog(@Nullable ComponentActionLogRepresentation log, LogType type, @Nullable String artifact) {
+    boolean cleared = log == null && this.log != null;
     this.log = log;
     this.logType = type;
     this.logArtifact = artifact;
@@ -765,6 +780,9 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
     if (log != null && logTab != null) {
       selectView(logTab);
+    }
+    else if (cleared && emptyLogTab != null && viewTabs != null && viewTabs.getSelectionModel().getSelectedItem() == logTab) {
+      selectView(emptyLogTab);
     }
 
     if (log == null) {

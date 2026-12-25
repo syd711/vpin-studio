@@ -78,7 +78,7 @@
                                           <Label layoutX="10.0" layoutY="10.0" prefHeight="20.0" prefWidth="70.0" styleClass="default-headline" text="%recorder.recording_progress_dialog.vpx_exe" GridPane.rowIndex="1" />
                                           <ComboBox fx:id="launcherCombo" prefWidth="250.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                           <CheckBox fx:id="primaryCheckbox" layoutX="102.0" layoutY="10.0" mnemonicParsing="false" styleClass="sm-text" text="%recorder.recording_progress_dialog.run_with_primary_parameter" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                          <Label layoutX="10.0" layoutY="10.0" styleClass="default-headline" text="%components.emulators.emulator_batscript.parameters" GridPane.rowIndex="2" />
+                                          <Label fx:id="primaryLabel" layoutX="10.0" layoutY="10.0" styleClass="default-headline" text="%components.emulators.emulator_batscript.parameters" GridPane.rowIndex="2" />
                                        </children>
                                     </GridPane>
                                  </children>

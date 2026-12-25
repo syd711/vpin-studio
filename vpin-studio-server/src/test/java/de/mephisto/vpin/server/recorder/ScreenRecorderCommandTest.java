@@ -58,6 +58,34 @@ public class ScreenRecorderCommandTest {
   }
 
   @Test
+  public void testContentRotationIsTurnedBack() {
+    RecordingScreenOptions options = new RecordingScreenOptions();
+    String gdi = ScreenRecorder.buildDefaultCommand(VPinScreen.BackGlass, false, options, false, false);
+    assertThat(ScreenRecorder.addContentRotation(gdi, 0)).isEqualTo(gdi);
+    assertThat(ScreenRecorder.addContentRotation(gdi, 90)).endsWith(" -vf transpose=2");
+    assertThat(ScreenRecorder.addContentRotation(gdi, 180)).endsWith(" -vf hflip,vflip");
+    assertThat(ScreenRecorder.addContentRotation(gdi, 270)).endsWith(" -vf transpose=1");
+
+    String openGl = ScreenRecorder.buildDefaultCommand(VPinScreen.BackGlass, false, options, true, false);
+    assertThat(ScreenRecorder.addContentRotation(openGl, 90)).doesNotContain("-vf").contains("format=bgra,transpose=2\"");
+  }
+
+  @Test
+  public void testCancelWhileWaitingForTheWindow() throws Exception {
+    // no window, and cancelled right away instead of waiting for it
+    ScreenRecorder[] recorder = new ScreenRecorder[1];
+    RecordingScreenOptions options = new RecordingScreenOptions();
+    options.setInitialDelay(0);
+    recorder[0] = new ScreenRecorder(new de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay(VPinScreen.Topper), File.createTempFile("topper", ".mp4"), d -> {
+      recorder[0].cancel();
+      return null;
+    });
+    RecordingResult result = recorder[0].record(options);
+    assertThat(result.isSkipped()).isFalse();
+    assertThat(result.getCommand()).isNull();
+  }
+
+  @Test
   public void testPlaceholders() {
     String command = ScreenRecorder.applyPlaceholders(Ffmpeg.OPEN_GL_COMMAND, 1920, 1080, 10, 20, 15, 1, 2);
     assertThat(command).doesNotContain("[");

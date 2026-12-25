@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderKind;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.SetBy;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
@@ -35,6 +36,7 @@ public class VpxSettingsCheckServiceTest {
   private VpxSettingsCheckService service;
   private SystemService systemService;
   private VPinMameService vPinMameService;
+  private EmulatorService emulatorService;
   private File vpx;
   private File mame;
   private File tables;
@@ -67,6 +69,8 @@ public class VpxSettingsCheckServiceTest {
     ReflectionTestUtils.setField(service, "vpxSettingsService", settingsService);
     ReflectionTestUtils.setField(service, "vPinMameService", vPinMameService);
     ReflectionTestUtils.setField(service, "systemService", systemService);
+    emulatorService = mock(EmulatorService.class);
+    ReflectionTestUtils.setField(service, "emulatorService", emulatorService);
   }
 
   private GameEmulator emulator(String version, String script) {
@@ -372,6 +376,121 @@ public class VpxSettingsCheckServiceTest {
     assertThat(display(service.check(emulator), VpxSettingsCheck.DisplayWindow.Backglass).getFindings()).isEmpty();
     // nothing left to do
     assertThat(service.applyRecommendedPriorities(emulator)).isEmpty();
+  }
+
+  @Test
+  void vpinMameFallback_onlyFoldersThePluginsCanUse() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.VNI]\nEnable = 1\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+    File mame108 = tempDir.resolve("vpx108/VPinMAME").toFile();
+    GameEmulator emulator108 = mock(GameEmulator.class);
+    lenient().when(emulator108.getId()).thenReturn(2);
+    lenient().when(emulator108.isVpxEmulator()).thenReturn(true);
+    lenient().when(emulator108.getEmulatorVersion()).thenReturn("10.8.0.2051");
+    lenient().when(emulator108.getMameDirectory()).thenReturn(mame108.getAbsolutePath());
+    lenient().when(emulator108.getMameFolder()).thenReturn(mame108);
+    lenient().when(emulatorService.getGameEmulators()).thenReturn(List.of(emulator, emulator108));
+    touch(new File(mame108, "roms/afm_113b.zip"));
+    touch(new File(mame108, "altsound/afm_113b/altsound.csv"));
+    // the Serum plugin does not load .cRZ files
+    touch(new File(mame108, "altcolor/afm_113b/afm_113b.cRZ"));
+    touch(new File(mame108, "altcolor/mm_109c/pin2dmd.pal"));
+
+    VpxSettingsCheck check = service.check(emulator, List.of());
+    assertThat(folder(check, FolderKind.PINMAME).getVpinMameFolder()).isEqualTo(mame108.getAbsolutePath());
+    assertThat(folder(check, FolderKind.PINMAME).getVpinMameVersion()).isEqualTo("10.8");
+    assertThat(folder(check, FolderKind.ALTSOUND).getVpinMameFolder()).isEqualTo(new File(mame108, "altsound").getAbsolutePath());
+    assertThat(folder(check, FolderKind.SERUM).getVpinMameFolder()).isNull();
+    assertThat(folder(check, FolderKind.VNI).getVpinMameFolder()).isEqualTo(new File(mame108, "altcolor").getAbsolutePath());
+    assertThat(folder(check, FolderKind.PUP).getVpinMameFolder()).isNull();
+    assertThat(folder(check, FolderKind.DOF).getVpinMameFolder()).isNull();
+
+    // not offered anymore once it is set
+    service.setPluginFolder(emulator, FolderKind.ALTSOUND, folder(check, FolderKind.ALTSOUND).getVpinMameFolder());
+    assertThat(folder(service.check(emulator, List.of()), FolderKind.ALTSOUND).getVpinMameFolder()).isNull();
+  }
+
+  @Test
+  void vpinMameFallback_sharedVPinMameWithoutOlderInstallation() throws Exception {
+    writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.Serum]\nEnable = 0\n");
+    touch(new File(mame, "roms/afm_113b.zip"));
+    touch(new File(mame, "altsound/afm_113b/altsound.csv"));
+    touch(new File(mame, "altcolor/afm_113b/afm_113b.cROMc"));
+
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""), List.of());
+    // used already
+    assertThat(folder(check, FolderKind.PINMAME).getVpinMameFolder()).isNull();
+    assertThat(folder(check, FolderKind.ALTSOUND).getVpinMameFolder()).isEqualTo(new File(mame, "altsound").getAbsolutePath());
+    assertThat(folder(check, FolderKind.ALTSOUND).getVpinMameVersion()).isNull();
+    // the plugin is off
+    assertThat(folder(check, FolderKind.SERUM).getVpinMameFolder()).isNull();
+  }
+
+  @Test
+  void setPluginFolder_selectsTheExpectedLevel() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.PUP]\nEnable = 1\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+    File base = new File(ini.getParentFile(), "fallback");
+    for (String name : List.of("pupvideos", "altsound", "roms", "directoutputconfig", "serum")) {
+      assertThat(new File(base, name).mkdirs()).isTrue();
+    }
+
+    assertThat(service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.PUP, new File(base, "pupvideos").getPath())).isEqualTo(base);
+    assertThat(service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.PINMAME, new File(base, "roms").getPath())).isEqualTo(base);
+    assertThat(service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.DOF, base.getPath())).isEqualTo(base);
+    assertThat(service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.ALTSOUND, base.getPath())).isEqualTo(new File(base, "altsound"));
+    assertThat(service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.SERUM, new File(base, "serum").getPath())).isEqualTo(new File(base, "serum"));
+
+    assertThat(Files.readString(ini.toPath())).contains("[Plugin.PUP]\nEnable = 1\nPUPFolder = " + base.getAbsolutePath())
+        .contains("PinMAMEPath = " + base.getAbsolutePath()).contains("DOFPath = " + base.getAbsolutePath())
+        .contains("Folder = " + new File(base, "altsound").getAbsolutePath()).contains("SerumPath = " + new File(base, "serum").getAbsolutePath());
+  }
+
+  @Test
+  void setPluginFolder_invalidFoldersWriteNothing() throws Exception {
+    String text = "[Plugin.PUP]\nEnable = 1\n";
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", text);
+    GameEmulator emulator = emulator("10.9.0", "");
+    String folder = ini.getParentFile().getPath();
+
+    assertThatThrownBy(() -> service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.PUP, folder + "/missing")).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.PUP, null)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.ALTSOUND, folder)).hasMessageContaining("altsound");
+    assertThatThrownBy(() -> service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.TABLES, folder)).isInstanceOf(IllegalArgumentException.class);
+    vpxRunning = true;
+    assertThatThrownBy(() -> service.setPluginFolder(emulator, VpxSettingsCheck.FolderKind.PUP, folder)).hasMessageContaining("VPX is running");
+    assertThat(Files.readString(ini.toPath())).isEqualTo(text);
+  }
+
+  @Test
+  void savePriorities_onlyGivenValues() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Backglass]\nBackglassOutput = 1\nPriority.PUP = 5\nPriority.B2S = 5\n\n"
+        + "[ScoreView]\nScoreViewOutput = 1\nPriority.Nixie = 40\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+
+    service.savePriorities(emulator, java.util.Map.of(VpxSettingsCheck.DisplayWindow.Backglass, java.util.Map.of("B2S", 100),
+        VpxSettingsCheck.DisplayWindow.Topper, java.util.Map.of("PUP", 7)));
+
+    String text = Files.readString(ini.toPath());
+    assertThat(text).contains("Priority.PUP = 5\nPriority.B2S = 100\n").contains("Priority.Nixie = 40\n").contains("[Topper]\nPriority.PUP = 7");
+    assertThat(display(service.check(emulator), VpxSettingsCheck.DisplayWindow.Backglass).getFindings()).isEmpty();
+  }
+
+  @Test
+  void savePriorities_invalidValuesWriteNothing() throws Exception {
+    String text = "[Backglass]\nBackglassOutput = 1\n";
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", text);
+    GameEmulator emulator = emulator("10.9.0", "");
+
+    // B2S does not render on the topper
+    assertThatThrownBy(() -> service.savePriorities(emulator, java.util.Map.of(VpxSettingsCheck.DisplayWindow.Backglass, java.util.Map.of("B2S", 10),
+        VpxSettingsCheck.DisplayWindow.Topper, java.util.Map.of("B2S", 10)))).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> service.savePriorities(emulator, java.util.Map.of(VpxSettingsCheck.DisplayWindow.Backglass, java.util.Map.of("B2S", 101))))
+        .isInstanceOf(IllegalArgumentException.class);
+    vpxRunning = true;
+    assertThatThrownBy(() -> service.savePriorities(emulator, java.util.Map.of(VpxSettingsCheck.DisplayWindow.Backglass, java.util.Map.of("B2S", 10))))
+        .isInstanceOf(IllegalStateException.class).hasMessageContaining("VPX is running");
+    assertThat(Files.readString(ini.toPath())).isEqualTo(text);
   }
 
   @Test

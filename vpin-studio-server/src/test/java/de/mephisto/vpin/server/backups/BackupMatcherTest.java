@@ -101,4 +101,33 @@ public class BackupMatcherTest {
     when(game.getEmulatorId()).thenReturn(emulatorId);
     return game;
   }
+
+  @Test
+  void matchesTableRestoredIntoItsOwnFolderOfTheSameEmulator() {
+    TableDetails backup = manifest("mm.vpx", 1);
+
+    assertThat(BackupMatcher.isBackupOf(backup, game("Medieval Madness", "mm\\mm.vpx", 1), manifest -> false)).isTrue();
+    assertThat(BackupMatcher.isBackupOf(backup, game("Medieval Madness", "mm (1)/mm.vpx", 1), manifest -> false)).isTrue();
+    // the table of the tables folder is still installed
+    assertThat(BackupMatcher.isBackupOf(backup, game("Medieval Madness", "mm/mm.vpx", 1), manifest -> true)).isFalse();
+    assertThat(BackupMatcher.isBackupOf(backup, game("Medieval Madness", "mm v2/mm.vpx", 1), manifest -> false)).isFalse();
+    assertThat(BackupMatcher.isBackupOf(manifest("Other/mm.vpx", 1), game("Medieval Madness", "mm/mm.vpx", 1), manifest -> false)).isFalse();
+  }
+
+  @Test
+  void secondTableGetsItsOwnFolder(@org.junit.jupiter.api.io.TempDir java.io.File tables) throws Exception {
+    de.mephisto.vpin.server.games.GameEmulator emulator = mock(de.mephisto.vpin.server.games.GameEmulator.class);
+    when(emulator.isVpxEmulator()).thenReturn(true);
+    when(emulator.getGamesFolder()).thenReturn(tables);
+    when(emulator.isPerTableFileStructureSupported()).thenReturn(true);
+    assertThat(BackupInstallerJob.resolveSubfolder(emulator, "Williams\\MM\\mm.vpx")).isEqualTo("Williams/MM");
+
+    java.io.File folder = new java.io.File(tables, "Williams/MM");
+    assertThat(folder.mkdirs()).isTrue();
+    assertThat(new java.io.File(folder, "mm.vpx").createNewFile()).isTrue();
+    assertThat(BackupInstallerJob.resolveSubfolder(emulator, "Williams\\MM\\mm.vpx")).isEqualTo("Williams/MM (1)");
+
+    when(emulator.isPerTableFileStructureSupported()).thenReturn(false);
+    assertThat(BackupInstallerJob.resolveSubfolder(emulator, "Williams\\MM\\mm.vpx")).isEqualTo("Williams/MM");
+  }
 }
