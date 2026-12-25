@@ -234,10 +234,14 @@ public class PatchUploadController extends BaseUploadController {
 
   @Override
   public void setFile(Stage stage, File file, UploaderAnalysis analysis, Runnable finalizer) {
-    super.setFile(stage, file, analysis, finalizer);
+    // the analysis of the file refreshes the asset filter
     assetFilterPanelController.setData(stage, game, AssetType.DIF);
+    super.setFile(stage, file, analysis, finalizer);
   }
 
+  /**
+   * Must be called before {@link #setFile}, the asset filter needs the table.
+   */
   public void setData(GameRepresentation gameRepresentation) {
     this.game = gameRepresentation;
     this.tableNameLabel.setText(game.getGameDisplayName());

@@ -47,9 +47,7 @@ public class TableLayoutUploadProgressModel extends UploadProgressModel {
     catch (Exception e) {
       progressResultModel.addError();
       LOG.error("Table layout upload failed: " + e.getMessage(), e);
-      Platform.runLater(() -> {
-        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
-      });
+      showUploadError(e);
     }
   }
 }

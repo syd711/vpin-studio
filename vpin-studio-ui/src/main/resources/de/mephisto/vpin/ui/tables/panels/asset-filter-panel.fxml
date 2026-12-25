@@ -43,6 +43,12 @@
                   </Label>
                   <Label fx:id="assetRomLabel" layoutX="10.0" layoutY="196.0" mnemonicParsing="false" text="%tables.table_upload.rom" styleClass="c-text-white">
                   </Label>
+                  <Label fx:id="assetVbsLabel" mnemonicParsing="false" text="%tables.table_upload.vbs_file" styleClass="c-text-white">
+                  </Label>
+                  <Label fx:id="assetNixLabel" mnemonicParsing="false" text="%tables.table_upload.nix_file" styleClass="c-text-white">
+                  </Label>
+                  <Label fx:id="assetScvLabel" mnemonicParsing="false" text="%tables.table_upload.scv_file" styleClass="c-text-white">
+                  </Label>
                </children>
             </VBox>
          </content>

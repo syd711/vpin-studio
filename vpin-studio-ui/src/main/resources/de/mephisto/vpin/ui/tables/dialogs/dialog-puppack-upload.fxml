@@ -82,6 +82,8 @@
                         <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
                      </padding>
                   </GridPane>
+                  <!-- filled by EnablePluginsOption, only shown if the file needs plugins that are disabled in VPX 10.9 -->
+                  <VBox fx:id="pluginsBox" managed="false" spacing="2.0" visible="false" />
                </children>
                <padding>
                   <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

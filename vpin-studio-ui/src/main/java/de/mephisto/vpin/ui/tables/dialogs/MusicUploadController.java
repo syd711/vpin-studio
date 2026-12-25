@@ -1,10 +1,13 @@
 package de.mephisto.vpin.ui.tables.dialogs;
 
+import de.mephisto.vpin.restclient.games.descriptors.UploadTargets;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.lang.invoke.MethodHandles;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.assets.AssetType;
-import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
-import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.UploadProgressModel;
@@ -16,10 +19,12 @@ import java.io.File;
 import java.io.IOException;
 
 public class MusicUploadController extends BaseUploadController {
+  private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   @FXML
   private Label targetFolderLabel;
   private int gameId;
+  private UploadTargets targets;
 
   public MusicUploadController() {
     super(AssetType.MUSIC_BUNDLE, false, true, PackageUtil.ARCHIVE_SUFFIXES);
@@ -53,19 +58,26 @@ public class MusicUploadController extends BaseUploadController {
   }
 
   /**
-   * Music is installed next to the table if the server keeps the assets per table, else into the emulator's Music folder.
+   * The server decides where the music goes: next to the table or into the music folder of the emulator.
    */
-  private String getTargetFolder(String relativeMusicPath) {
-    GameEmulatorRepresentation emulator = getSelectedEmulator();
-    GameRepresentation game = gameId > 0 ? Studio.client.getGameService().getGameCached(gameId) : null;
-    if (emulator.isPerTableFileStructure() && game != null && game.getGameFilePath() != null) {
-      return StringUtils.substringBeforeLast(game.getGameFilePath().replace('\\', '/'), "/") + "/music/" + relativeMusicPath;
+  private String getTargetFolder(@Nullable String relativeMusicPath) {
+    String relativePath = StringUtils.defaultString(relativeMusicPath);
+    if (targets == null && gameId > 0) {
+      try {
+        targets = Studio.client.getGameService().getUploadTargets(gameId);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to read the upload folders: {}", e.getMessage(), e);
+      }
     }
-    File musicFolder = new File(emulator.getInstallationDirectory(), "Music");
-    return new File(musicFolder, relativeMusicPath).getAbsolutePath();
+    File musicFolder = targets != null && targets.getMusicFolder() != null ? new File(targets.getMusicFolder())
+        : new File(getSelectedEmulator().getInstallationDirectory(), "Music");
+    return new File(musicFolder, relativePath).getPath();
   }
 
   public void setGameId(int gameId) {
     this.gameId = gameId;
+    this.targets = null;
+    setFixedEmulator(gameId > 0 ? Studio.client.getGameService().getGameCached(gameId) : null);
   }
 }

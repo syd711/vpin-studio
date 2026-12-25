@@ -587,9 +587,9 @@ public class VPinMameService implements InitializingBean {
     String entry = analysis.getFileNameWithPathForAssetType(assetType, rom);
     if (entry != null) {
       out = new File(folder, FilenameUtils.getName(entry));
-      // the highscores and settings of a replaced or cloned table are kept
+      // the highscores and settings of a replaced, patched or cloned table are kept
       boolean state = AssetType.NV.equals(assetType) || AssetType.CFG.equals(assetType);
-      if (state && out.exists() && uploadDescriptor.isKeepTableState() && analysis.isVpxTable()) {
+      if (state && out.exists() && uploadDescriptor.isKeepTableState() && (analysis.isVpxTable() || analysis.isPatch())) {
         LOG.info("Skipped {} of the archive, the existing one is kept: {}", assetType.name(), out.getAbsolutePath());
         return;
       }

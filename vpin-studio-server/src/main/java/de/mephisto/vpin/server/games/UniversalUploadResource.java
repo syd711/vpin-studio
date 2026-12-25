@@ -2,12 +2,15 @@ package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.UploadTargets;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 
@@ -18,6 +21,21 @@ public class UniversalUploadResource {
 
   @Autowired
   private UniversalUploadService universalUploadService;
+
+  @Autowired
+  private GameService gameService;
+
+  /**
+   * The folders the uploaded assets of the table are installed into.
+   */
+  @GetMapping("/upload/targets/{gameId}")
+  public UploadTargets getUploadTargets(@PathVariable("gameId") int gameId) {
+    Game game = gameService.getGame(gameId);
+    if (game == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No game found for id " + gameId);
+    }
+    return universalUploadService.getUploadTargets(game);
+  }
 
   @PostMapping("/upload")
   public UploadDescriptor upload(@RequestParam(value = "file") MultipartFile file,

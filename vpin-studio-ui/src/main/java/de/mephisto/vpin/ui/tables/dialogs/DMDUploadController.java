@@ -18,12 +18,18 @@ public class DMDUploadController extends BaseUploadController {
   }
 
   @Override
+  protected GameRepresentation getPluginGame() {
+    return game;
+  }
+
+  @Override
   protected UploadProgressModel createUploadModel() {
     return new DMDUploadProgressModel(Messages.get("dialog.upload_dmd_bundle"), getSelection(), getSelectedEmulatorId(), game);
   }
 
   public void setData(Stage stage, File file, GameRepresentation game, UploaderAnalysis analysis, Runnable finalizer) {
     this.game = game;
+    setFixedEmulator(game);
     super.setFile(stage, file, analysis, finalizer);
   }
 }

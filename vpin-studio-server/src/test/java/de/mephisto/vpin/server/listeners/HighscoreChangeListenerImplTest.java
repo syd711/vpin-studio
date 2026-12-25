@@ -12,6 +12,7 @@ import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.highscores.Score;
 import de.mephisto.vpin.server.highscores.parsing.HighscoreParsingService;
 import de.mephisto.vpin.server.notifications.NotificationService;
+import de.mephisto.vpin.server.players.Player;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -85,9 +86,12 @@ public class HighscoreChangeListenerImplTest {
 
   @Test
   void highscoreChanged_postsNothing_whenEventReplay() {
+    when(discordService.isEnabled()).thenReturn(true);
+
     listener.highscoreChanged(buildEvent(false, true, "SCORES"));
 
-    verifyNoInteractions(discordService, competitionService);
+    verify(discordService, never()).sendDefaultHighscoreMessage(any());
+    verifyNoInteractions(notificationService);
   }
 
   @Test
@@ -157,15 +161,59 @@ public class HighscoreChangeListenerImplTest {
     verify(discordService, never()).sendDefaultHighscoreMessage(any());
   }
 
+  @Test
+  void highscoreChanged_postsNothing_whenScoreWasNotPlayed() {
+    listener.highscoreChanged(buildEvent(false, false, "SCORES", null, EventOrigin.USER_INITIATED));
+
+    verifyNoInteractions(discordService, competitionService);
+  }
+
+  @Test
+  void highscoreChanged_postsFirstScoreOfKnownPlayer_afterGame() {
+    when(discordService.isEnabled()).thenReturn(true);
+    when(discordService.sendDefaultHighscoreMessage(anyString())).thenReturn(1L);
+
+    listener.highscoreChanged(buildEvent(true, false, "SCORES", new Player(), EventOrigin.TABLE_EXIT_EVENT));
+    listener.highscoreChanged(buildEvent(true, false, "SCORES", new Player(), EventOrigin.TABLE_LAUNCH_EVENT));
+
+    verify(discordService, times(1)).sendDefaultHighscoreMessage(anyString());
+  }
+
+  @Test
+  void highscoreChanged_postsKnownScoreOnlyForCompetition_ifItCounts() {
+    when(discordService.isEnabled()).thenReturn(true);
+    Competition competition = mock(Competition.class);
+    when(competition.getId()).thenReturn(7L);
+    when(competition.getType()).thenReturn(CompetitionType.OFFLINE.name());
+    when(competition.isActive()).thenReturn(true);
+    when(competition.getDiscordServerId()).thenReturn(10L);
+    when(competition.getDiscordChannelId()).thenReturn(20L);
+    when(competitionService.getCompetitionForGame(anyInt())).thenReturn(List.of(competition));
+    HighscoreChangeEvent event = buildEvent(false, true, "SCORES");
+    when(competitionService.getCompetitionScore(7L)).thenReturn(
+        new ScoreSummary(List.of(), null, null), new ScoreSummary(List.of(event.getNewScore()), null, null));
+
+    listener.highscoreChanged(event);
+    verify(discordService, never()).sendMessage(anyLong(), anyLong(), anyString());
+
+    listener.highscoreChanged(event);
+    verify(discordService).sendMessage(eq(10L), eq(20L), anyString());
+    verify(discordService, never()).sendDefaultHighscoreMessage(any());
+  }
+
   // --- helpers ---
 
   private HighscoreChangeEvent buildEvent(boolean initialScore, boolean eventReplay, String raw) {
+    return buildEvent(initialScore, eventReplay, raw, null, EventOrigin.TABLE_EXIT_EVENT);
+  }
+
+  private HighscoreChangeEvent buildEvent(boolean initialScore, boolean eventReplay, String raw, Player player, EventOrigin origin) {
     Game game = mock(Game.class);
     lenient().when(game.getId()).thenReturn(1);
     lenient().when(game.getGameDisplayName()).thenReturn("Table");
-    Score newScore = new Score(Instant.now(), 1, "AAA", null, "raw", 1000000L, 1);
+    Score newScore = new Score(Instant.now(), 1, "AAA", player, "raw", 1000000L, 1);
     Score oldScore = new Score(Instant.now(), 1, "???", null, "raw", 0L, 2);
-    HighscoreChangeEvent event = new HighscoreChangeEvent(game, oldScore, newScore, raw, 1, initialScore, EventOrigin.USER_INITIATED);
+    HighscoreChangeEvent event = new HighscoreChangeEvent(game, oldScore, newScore, raw, 1, initialScore, origin);
     event.setEventReplay(eventReplay);
     return event;
   }

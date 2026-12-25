@@ -167,7 +167,7 @@ public class ScreenshotService {
       String dateSuffix = DateUtil.formatTimeString(new Date()) + ".zip";
       String name = game != null ? FileUtils.replaceWindowsChars(game.getGameDisplayName()) + dateSuffix : "menu-" + dateSuffix;
       File target = new File(targetFolder, name);
-      List<File> files = takeVPinScreenScreenshots(Collections.emptyList());
+      List<File> files = takeVPinScreenScreenshots(getDisabledScreens());
       zipScreenshots(target, files);
     }
     catch (IOException e) {
@@ -176,10 +176,16 @@ public class ScreenshotService {
   }
 
   public void takeScreenshots(@NonNull File targetArchive) throws IOException {
-    MonitoringSettings monitoringSettings = preferencesService.getJsonPreference(PreferenceNames.MONITORING_SETTINGS, MonitoringSettings.class);
-    List<VPinScreen> disabledScreens = monitoringSettings.getDisabledScreens();
-    List<File> files = takeVPinScreenScreenshots(disabledScreens);
+    List<File> files = takeVPinScreenScreenshots(getDisabledScreens());
     zipScreenshots(targetArchive, files);
+  }
+
+  /**
+   * The screens that are switched off in the cabinet monitor.
+   */
+  private List<VPinScreen> getDisabledScreens() {
+    MonitoringSettings monitoringSettings = preferencesService.getJsonPreference(PreferenceNames.MONITORING_SETTINGS, MonitoringSettings.class);
+    return monitoringSettings.getDisabledScreens();
   }
 
   public void zipScreenshots(@NonNull File targetArchive, @NonNull List<File> screenshotFiles) throws IOException {

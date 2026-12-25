@@ -31,6 +31,9 @@ import java.util.concurrent.Executors;
  * Posts new highscores to Discord: to the channel of an active offline competition of the table, otherwise to the
  * default highscore channel. The messages are sent on an own thread (in order), so Discord latency or rate limits
  * don't block the highscore processing.
+ * <p>
+ * Only scores that have been made by playing are posted, not the ones found after uploads, restored backups etc. Scores that
+ * are known already from another table with the same highscore file are only posted for the competitions of the table.
  */
 @Service
 public class HighscoreChangeListenerImpl implements InitializingBean, HighscoreChangeListener {
@@ -70,9 +73,14 @@ public class HighscoreChangeListenerImpl implements InitializingBean, HighscoreC
 
   @Override
   public void highscoreChanged(@NonNull HighscoreChangeEvent event) {
-    if (event.isInitialScore() || event.isEventReplay()) {
-      LOG.info("Skipped discord highscore emitting, initial scores and replays are ignored.");
-      SLOG.info("Skipped discord highscore emitting, initial scores and replays are ignored.");
+    if (!event.getEventOrigin().isPlayRelated()) {
+      LOG.info("Skipped discord highscore emitting, the score was not found by playing a table ({}).", event.getEventOrigin());
+      SLOG.info("Skipped discord highscore emitting, the score was not found by playing a table (" + event.getEventOrigin() + ").");
+      return;
+    }
+    if (event.isInitialScore() && !event.isFirstPlayedScore()) {
+      LOG.info("Skipped discord highscore emitting, initial scores are ignored.");
+      SLOG.info("Skipped discord highscore emitting, initial scores are ignored.");
       return;
     }
 
@@ -99,6 +107,11 @@ public class HighscoreChangeListenerImpl implements InitializingBean, HighscoreC
       if (competition.getDiscordChannelId() > 0 && competition.isActive()
           && CompetitionType.OFFLINE.name().equals(competition.getType())) {
         ScoreSummary standings = competitionService.getCompetitionScore(competition.getId());
+        //everything else is only news if it counts for the competition
+        if ((event.isInitialScore() || event.isEventReplay())
+            && standings.getScores().stream().noneMatch(score -> score.matches(event.getNewScore()))) {
+          continue;
+        }
         String message = DiscordOfflineChannelMessageFactory.createCompetitionHighscoreCreatedMessage(competition, event, standings.getScores());
         if (discordService.sendMessage(competition.getDiscordServerId(), competition.getDiscordChannelId(), message) > 0) {
           published = true;
@@ -108,6 +121,12 @@ public class HighscoreChangeListenerImpl implements InitializingBean, HighscoreC
 
     //send the default message only if no competition update was sent
     if (!published) {
+      if (event.isEventReplay()) {
+        LOG.info("Skipped discord highscore emitting for {}, the score is known already.", game.getGameDisplayName());
+        SLOG.info("Skipped discord highscore emitting for " + game.getGameDisplayName() + ", the score is known already.");
+        return;
+      }
+
       String raw = event.getNewRaw();
       if (StringUtils.isEmpty(raw)) {
         LOG.warn("Skipped discord highscore emitting, raw score is empty.");

@@ -57,6 +57,7 @@ public class VPinStudioServer extends SpringBootServletInitializer {
     // Start Spring Boot application first
     SpringApplicationBuilder builder = new SpringApplicationBuilder(VPinStudioServer.class);
     builder.headless(!isDisplayAvailable());
+    builder.listeners(new ServerPortInitializer());
     builder.run(args);
   }
 

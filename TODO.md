@@ -1,49 +1,42 @@
-# TODO
+- review the VR mode against the latest vpx 10.9 changes
+- review the cabinet monitor
 
-## Java runtime update
 
-Implemented 2026-11-30 (concept: https://claude.ai/artifact/3njrvECdPVi8FYeWys3F5K, how-to in CLAUDE.md "Java Runtime
-Updates"): `runtime.json` manifest, `RuntimeUpdater`, swap in all update scripts, REST, "Java Runtime" card in
-Preferences → Help & Support, `bump-jre.yml`, Linux `jre/` launchers, defects fixed. `runtime.json` still pins
-Zulu 25.34.17, so the update buttons stay disabled until a bump is released.
 
-- [ ] Test before the first bump: Windows full install (server + local client + VPin-Studio-App.exe), Windows client,
-  Linux client/server (incl. legacy `zulu*-linux_x64/` symlink path), macOS DMG x64 + arm64 (Azul `zulu-25.jre/Contents`
-  vs. jpackage `Contents/runtime/Contents`, re-sign)
-- [ ] Update dialog: server/client runtime rows when an app update also brings a runtime
-- [ ] Toolbar badge for a recommended runtime update
-- [ ] Open: Azul CDN only, or re-host runtimes as release assets (~400 MB per release)?
 
-## Exporter (`server/exporter`)
 
-Analysis + fixes done 2026-11-30 (31 tests in `server/exporter/*Test`): `filepath` file write removed, request state
-in the `ExportOptions` record, RFC 4180 CSV, rows always match the headers, self-contained HTML export
-(`ExportWriter.toHtml`), proper status codes and i18n error keys, all emulators for highscores.
-The endpoints (`GET /api/v1/export/{tables,highscores,backglasses,media}[/plain]`) have no caller in the UI, REST client,
-MCP server or documentation.
+The new iScored rules hold up in the code: only played scores are submitted, known scores are skipped, and the first game after a reset counts. The review found 9 other issues, most of them where VPX 10.8 and 10.9 copies of a table coexist or a table is upgraded.
 
-- [ ] Performance: the export still runs synchronously in the request thread (one `getTableDetails` per game, every
-  `.directb2s` parsed). Make it a job with progress if large installations time out
-- [ ] Keep the reflection-based "all columns" export (every new Game getter becomes a column), or switch to a fixed,
-  versioned column set?
-- [ ] Breaking changes for possible external users: `filepath` removed, CSV now RFC 4180 (no `\` escaping), column
-  names `…Exists` / `frontend.…`, downloads are `.csv` instead of `.xls` → mention in the release notes
+I only read the code: I ran no tests and made no calls to iScored. Nothing is fixed yet.
 
-## VPX 10.9 transition / move & copy to the 10.8.1 layout
+High
 
-Done 2026-12-06 (checked against the "Transitioning to 10.9 from a 10.8 Install" wiki and vpinball `docs/FileLayout.md`,
-release notes 6.0.1, wiki `VPX-10.8.1-Migration#vpx-109`): `.vbs`/`.nix`/`.scv` moved along, ROM alias →
-`pinmame/alias.txt` (+ lookup in `VPinMameRomAliasService#getRomForAlias(emulator, gameFolder, alias)`), remaining files
-of a per table source folder copied, `VPReg.ini` support (`VPRegIni` maps it onto an in-memory POIFS for the
-adapters), EM text file / `pinmame/altsound` fallbacks, `<tables>/user` watched. Dialog: options "Copy the media into
-the medias folder" and "Copy the coin door settings (VPMKeys.vbs)", setup hints from `POST games/moveOrCopy/check`
-(`GameMoveCopyService#check`). B2S table settings need no copy (`B2STableSettings.xml` is keyed by ROM).
+1. Scores from the wrong table version can be submitted (IScoredGame.java:158). A table without a VPS version matches a game room entry that is restricted to one version.
+    - 10.9 tables linked through their .info file start exactly like that (GameMediaService.java:369 links them with version null).
+    - If the correct 10.8 version is also installed, its subscription lets the 10.9 copy's scores through.
+2. A second game room with the same table never gets scores (IScoredCompetitionSynchronizer.java:325). The check for an existing subscription ignores the room URL, so the second room gets no subscription. The submission does check the URL and skips that room.
+    - The UI has the same gap in IScoredSubscriptionsController.getGameRoomGameModels. The second room looks subscribed, and "Delete" there removes the first room's subscription.
+3. The check against existing scores uses old data (IScoredService.submitScore). The room is reloaded, but the scores and tags come from the game object loaded before.
+    - If one game produces two scores for a player, the lower one is posted too, even with vps:singlescore. This is more likely now that first-game scores are submitted.
+    - For rooms without synchronization, the data can be much older.
 
-- [ ] App check: dialog with a 10.9 target (hints, coin door option only when the files differ, medias export),
-  move of a per table table with alias, `VPReg.ini` highscores of a real 10.9 table
-- [ ] Plugin ids of the `[Plugin.<id>]` sections (PinMAME, B2S, PUP, Serum, VNI, AltSound) verified against a real 10.9
-  `VPinballX.ini`? Only `PinMAME` is confirmed (score-server installer)
-- [ ] `mINI` value quoting in `VPReg.ini` is unverified (values are read/written raw, separator style is kept)
-- [ ] Per table `user` folders are not watched by `HighscoreMonitoringService` (only the installation and tables
-  `user` folders); highscores are still read when the game ends
-- [ ] Open: bulk migration of a whole installation — the dialog already takes a multi-selection, so probably not needed
+Medium
+
+4. Tables added later get no competition ID (synchronizeMatchingGames). A 10.9 copy uploaded after the subscription exists only gets the badge and tags. It is missing from the iScored filter and from playlists using TourneyID like '%iscored%'. Tables copied with Move/Copy are fine.
+5. Upgrading a table leaves iScored data behind. If the VPS version changes, the cleanup searches for the old version and no longer finds the table. Its competition ID, tags and badge stay.
+6. Cleanup only handles the first installed copy.
+    - With 10.8 and 10.9 side by side, the second copy keeps its badge (CompetitionChangeListenerImpl.competitionDeleted) and tags (removeTags).
+    - The badge cleanup also skips Future Pinball tables.
+    - Deleting a subscription or a game room by hand removes no tags at all.
+7. No timeouts on iScored requests (IScored.java, loadJson and both submit methods). The room sync runs before the highscore scan at table exit, so if iScored hangs, everything after it hangs too: scan, Discord and highscore cards.
+
+Low
+
+8. "Locked" is never detected. Nothing sets the value, so the lock checks and the lock icon never apply. I don't know whether the iScored API returns this field.
+9. The scheduled and table exit syncs only add subscriptions. Games removed or hidden in the room stay subscribed until a server restart, a settings change or a reload in the UI. Scores can still go to a hidden game in the meantime.
+
+I would fix 1 to 3 first, since they affect which scores get posted, then 4 to 7.
+
+For 1, I suggest never submitting tables without a VPS version to version-restricted entries, and writing the reason to the event log. The catch is that anyone relying on the loose match has to set the version first.
+
+Should I fix all nine, including that stricter rule for 1?                                                                                                                  

@@ -29,14 +29,7 @@ public class MusicInstallationUtil {
     // preserved in the target.  This handles both "Music/primus/file.mp3" and wrapper-folder layouts
     // like "Primus(Stern 2018) 1.1/Music/primus/file.mp3".
     // If no "Music/" segment is found, pass null so entries are extracted with their relative paths intact.
-    String archiveFolderName = null;
-    if (relativePath != null) {
-      String lower = relativePath.toLowerCase();
-      int musicIdx = lower.indexOf("music/");
-      if (musicIdx >= 0 && (musicIdx == 0 || lower.charAt(musicIdx - 1) == '/')) {
-        archiveFolderName = relativePath.substring(0, musicIdx + "music/".length());
-      }
-    }
+    String archiveFolderName = UploaderAnalysis.getMusicRootFolder(relativePath);
 
     LOG.info("Extracting music pack into \"{}\" using archive folder prefix: {}", musicFolder.getAbsolutePath(), archiveFolderName);
     PackageUtil.unpackTargetFolder(archiveFile, musicFolder, archiveFolderName, MUSIC_SUFFIXES, null);

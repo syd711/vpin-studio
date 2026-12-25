@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.UploadTargets;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.util.PackageUtil;
@@ -120,6 +121,8 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
   private GameEmulatorRepresentation emulator;
   private GameRepresentation game;
   private UploaderAnalysis uploaderAnalysis;
+  @Nullable
+  private UploadTargets targets;
 
   private List<String> allData;
   private List<MediaUploadArchiveItem> filteredData;
@@ -214,7 +217,27 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
     }
   }
 
+  /**
+   * The folders of the table. Not for table uploads, the table may be installed into another folder.
+   */
+  @Nullable
+  private UploadTargets loadTargets() {
+    if (game == null || AssetType.TABLE.equals(filterMode)) {
+      return null;
+    }
+    try {
+      return client.getGameService().getUploadTargets(game.getId());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to read the upload folders: {}", e.getMessage(), e);
+      return null;
+    }
+  }
+
   private void refreshSelection() {
+    if (selection == null) {
+      return;
+    }
     this.previewCache.clear();
     this.fileNameField.setText(this.selection.getAbsolutePath());
 
@@ -222,12 +245,23 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
       this.excludedFiles.clear();
       this.excludedFolders.clear();
       this.uploaderAnalysis = UploadAnalysisDispatcher.analyzeArchive(selection);
+      if (uploaderAnalysis == null) {
+        // unreadable or cancelled, the dispatcher has shown the error
+        this.selection = null;
+        this.fileNameField.setText("");
+        this.tableView.setItems(FXCollections.observableArrayList());
+        refreshAfterSelection();
+        return;
+      }
     }
 
     startReload(Messages.get("tables.media_upload.generating_previews"));
 
     // run later to let the splash render properly
     JFXFuture.runAsync(() -> {
+          if (targets == null) {
+            targets = loadTargets();
+          }
           allData = uploaderAnalysis.getFileNamesWithPath();
           LOG.info("Media Uploader is analyzing {} file entries.", uploaderAnalysis.getFileNamesWithPath().size());
           allData.addAll(uploaderAnalysis.getFoldersWithPath());
@@ -355,6 +389,7 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
     root.setOnDragOver(new FileSelectorDragEventHandler(root, PackageUtil.ARCHIVE_SUFFIXES));
     root.setOnDragDropped(new FileSelectorDropEventHandler(fileNameField, file -> {
       selection = file;
+      uploaderAnalysis = null;
       refreshSelection();
     }));
 
@@ -464,6 +499,6 @@ public class MediaUploadController extends BaseTableController<String, MediaUplo
 
   @Override
   protected MediaUploadArchiveItem toModel(String bean) {
-    return new MediaUploadArchiveItem(bean, emulator, uploaderAnalysis, filterMode);
+    return new MediaUploadArchiveItem(bean, emulator, uploaderAnalysis, filterMode, targets);
   }
 }

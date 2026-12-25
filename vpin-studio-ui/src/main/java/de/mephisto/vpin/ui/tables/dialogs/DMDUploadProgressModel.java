@@ -45,14 +45,12 @@ public class DMDUploadProgressModel extends UploadProgressModel {
         });
       }
       progressResultModel.addProcessed();
-
-      if (game != null) {
-        EventManager.getInstance().notifyTableChange(game.getId(), null);
-      }
+      EventManager.getInstance().notifyTableChange(game.getId(), null);
     }
     catch (Exception e) {
       progressResultModel.addError();
       LOG.error("DMD bundle upload failed: " + e.getMessage(), e);
+      showUploadError(e);
     }
   }
 }

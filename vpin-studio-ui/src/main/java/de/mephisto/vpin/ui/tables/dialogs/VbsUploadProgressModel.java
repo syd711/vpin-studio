@@ -29,7 +29,6 @@ public class VbsUploadProgressModel extends UploadProgressModel {
   public void processNext(ProgressResultModel progressResultModel, File next) {
     try {
       UploadDescriptor result = Studio.client.getVpxService().uploadVbsFile(next, gameId, percent -> progressResultModel.setProgress(percent));
-      progressResultModel.addProcessed();
       if (!StringUtils.isEmpty(result.getError())) {
         progressResultModel.addError();
         Platform.runLater(() -> {
@@ -41,6 +40,7 @@ public class VbsUploadProgressModel extends UploadProgressModel {
     } catch (Exception e) {
       progressResultModel.addError();
       LOG.error("Vbs upload failed: " + e.getMessage(), e);
+      showUploadError(e);
     }
   }
 }

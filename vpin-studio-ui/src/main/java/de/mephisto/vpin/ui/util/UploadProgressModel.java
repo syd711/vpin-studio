@@ -1,16 +1,22 @@
 package de.mephisto.vpin.ui.util;
 
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.InstallProgressListener;
+import de.mephisto.vpin.ui.Studio;
+import javafx.application.Platform;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 abstract public class UploadProgressModel extends ProgressModel<File> {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
@@ -72,6 +78,29 @@ abstract public class UploadProgressModel extends ProgressModel<File> {
         progressResultModel.setProgress(percent);
       }
     };
+  }
+
+  /**
+   * Shows that the upload failed, with the message of the server if there is one.
+   */
+  protected static void showUploadError(@NonNull Exception e) {
+    String message = getErrorMessage(e);
+    Platform.runLater(() -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.upload_failed", message)));
+  }
+
+  static String getErrorMessage(@NonNull Exception e) {
+    if (e instanceof RestClientResponseException responseException) {
+      try {
+        Map<?, ?> body = responseException.getResponseBodyAs(Map.class);
+        if (body != null && body.get("message") != null && !String.valueOf(body.get("message")).isBlank()) {
+          return String.valueOf(body.get("message"));
+        }
+      }
+      catch (Exception ex) {
+        LOG.warn("Unreadable error response: {}", ex.getMessage());
+      }
+    }
+    return String.valueOf(e.getMessage());
   }
 
   @Override

@@ -15,6 +15,7 @@ import net.sf.sevenzipjbinding.simple.ISimpleInArchiveItem;
 import net.sf.sevenzipjbinding.util.ByteArrayStream;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -581,6 +582,10 @@ public class UploaderAnalysis {
       }
       String fileName = getFileName(file);
       if (fileName.toLowerCase().endsWith("." + assetType.name().toLowerCase())) {
+        // the scripts and ini files of a PUP pack, DMD or ALT sound folder are not the ones of the table
+        if (parent == null && (AssetType.VBS.equals(assetType) || AssetType.INI.equals(assetType)) && isPackageFile(file)) {
+          continue;
+        }
         result.add(fileName);
       }
       else if (AssetType.DIRECTB2S.equals(assetType) && BackglassFileType.isBackglassFile(fileName)) {
@@ -588,6 +593,27 @@ public class UploaderAnalysis {
       }
     }
     return result;
+  }
+
+  /**
+   * @return true if the file is part of a PUP pack, a DMD bundle or an ALT sound package of the archive, which are installed
+   * as a whole
+   */
+  public boolean isPackageFile(@NonNull String fileNameWithPath) {
+    for (String folder : new String[]{getPupPackRootDirectory(), getDMDPath(), getAltSoundFolder()}) {
+      if (folder != null && isFileBelowFolder(folder, fileNameWithPath)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * @return true if the archive has a .cfg file of PinMAME, the ones of a PUP pack, DMD bundle, ... don't count
+   */
+  private boolean hasMameCfgFile() {
+    return getFilteredFilenamesWithPath().stream()
+        .anyMatch(name -> CFG_SUFFIX.equalsIgnoreCase(FilenameUtils.getExtension(name)) && !isPackageFile(name));
   }
 
   /**
@@ -792,7 +818,7 @@ public class UploaderAnalysis {
       }
       case INI -> {
         // next to a table file only its own ini counts, not e.g. user/VPReg.ini
-        if (getTableFileWithPath() != null ? !getFileNamesForAssetType(AssetType.INI).isEmpty() : hasFileWithSuffixAndNot("ini", "pinup")) {
+        if (!getFileNamesForAssetType(AssetType.INI).isEmpty() && (getTableFileWithPath() != null || hasFileWithSuffixAndNot("ini", "pinup"))) {
           yield null;
         }
         yield "This archive does not not contain a .ini file.";
@@ -805,7 +831,7 @@ public class UploaderAnalysis {
   }
 
   public List<AssetType> getAssetTypes() {
-    List<AssetType> result = new ArrayList<>();
+    Set<AssetType> result = new LinkedHashSet<>();
     if (hasFileWithSuffix("vpx")) {
       result.add(AssetType.VPX);
     }
@@ -886,14 +912,26 @@ public class UploaderAnalysis {
       result.add(AssetType.NV);
     }
 
-    if (hasFileWithSuffix(CFG_SUFFIX)) {
+    if (hasMameCfgFile()) {
       result.add(AssetType.CFG);
     }
 
-    if (hasFileWithSuffix("ini")) {
+    if (!getFileNamesForAssetType(AssetType.INI).isEmpty()) {
       result.add(AssetType.INI);
     }
-    return result;
+
+    if (!getFileNamesForAssetType(AssetType.VBS).isEmpty()) {
+      result.add(AssetType.VBS);
+    }
+
+    if (hasFileWithSuffix("nix")) {
+      result.add(AssetType.NIX);
+    }
+
+    if (hasFileWithSuffix("scv")) {
+      result.add(AssetType.SCV);
+    }
+    return new ArrayList<>(result);
   }
 
   private boolean isPUPPack() {
@@ -1253,10 +1291,23 @@ public class UploaderAnalysis {
   @Nullable
   public String getRelativeMusicPathWithoutMusicFolder() {
     String filenameWithPath = getRelativeMusicPath();
-    if (filenameWithPath != null && filenameWithPath.toLowerCase().contains("music/")) {
-      filenameWithPath = filenameWithPath.substring(filenameWithPath.indexOf("/") + 1);
+    String musicRoot = getMusicRootFolder(filenameWithPath);
+    return musicRoot != null ? filenameWithPath.substring(musicRoot.length()) : filenameWithPath;
+  }
+
+  /**
+   * @param relativePath the folder of the music files in the archive, e.g. "Primus 1.1/Music/primus/"
+   * @return the part of the path up to and including the "Music/" folder, e.g. "Primus 1.1/Music/", which is not part of the
+   * installed path; null if there is no such folder
+   */
+  @Nullable
+  public static String getMusicRootFolder(@Nullable String relativePath) {
+    if (relativePath == null) {
+      return null;
     }
-    return filenameWithPath;
+    String path = "/" + relativePath.toLowerCase();
+    int index = path.indexOf("/music/");
+    return index >= 0 ? relativePath.substring(0, index + "music/".length()) : null;
   }
 
   public String getDMDPath() {
@@ -1268,19 +1319,46 @@ public class UploaderAnalysis {
 
       String[] split = filenameWithPath.split("/");
       for (String segment : split) {
-        if (segment.contains("UltraDMD") || segment.contains("FlexDMD")) {
+        if (isUltraOrFlexDmdFolder(segment)) {
           return filenameWithPath.substring(0, filenameWithPath.indexOf(segment) + segment.length());
         }
 
-        if ((segment.endsWith("DMD") || segment.toLowerCase().endsWith(".flex"))
-            && !segment.equalsIgnoreCase("DMD")
-            && !segment.equalsIgnoreCase("FullDMD")
-            && !segment.contains(" ")) {
+        if (isDmdFolder(segment)) {
           return filenameWithPath;
         }
       }
     }
     return null;
+  }
+
+  /**
+   * @return {@link #getDMDPath()} without the folders the archive has been packed with, e.g. "TableDMD" for
+   * "Table v1.0/TableDMD": the path of the DMD folder next to the table
+   */
+  @Nullable
+  public String getDMDInstallPath() {
+    String path = getDMDPath();
+    if (path == null) {
+      return null;
+    }
+    String[] segments = path.split("/");
+    for (int i = 0; i < segments.length; i++) {
+      if (isUltraOrFlexDmdFolder(segments[i]) || isDmdFolder(segments[i])) {
+        return String.join("/", Arrays.copyOfRange(segments, i, segments.length));
+      }
+    }
+    return path;
+  }
+
+  private static boolean isUltraOrFlexDmdFolder(String name) {
+    return name.contains("UltraDMD") || name.contains("FlexDMD");
+  }
+
+  private static boolean isDmdFolder(String name) {
+    return (name.endsWith("DMD") || name.toLowerCase().endsWith(".flex"))
+        && !name.equalsIgnoreCase("DMD")
+        && !name.equalsIgnoreCase("FullDMD")
+        && !name.contains(" ");
   }
 
   public boolean isBackglass() {

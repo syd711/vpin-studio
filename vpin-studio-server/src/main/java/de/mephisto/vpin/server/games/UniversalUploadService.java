@@ -12,6 +12,7 @@ import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.UploadTargets;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.preferences.BackupRestoreSettings;
@@ -33,6 +34,7 @@ import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.fp.FuturePinballService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.highscores.HighscoreBackupService;
+import de.mephisto.vpin.server.listeners.EventOrigin;
 import de.mephisto.vpin.server.mame.MameService;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -214,12 +216,34 @@ public class UniversalUploadService {
   }
 
   /**
+   * Like {@link #placeScoreViewDmd(Game)}, if a backglass has been uploaded with the table.
+   */
+  private void placeScoreViewDmd(@NonNull UploaderAnalysis analysis, @NonNull Game game) {
+    if (!analysis.getFileNamesForAssetType(AssetType.DIRECTB2S).isEmpty()) {
+      placeScoreViewDmd(game);
+    }
+  }
+
+  /**
+   * A backglass uploaded without its table: the DMD is placed if it is the active backglass of the table. For table uploads
+   * it is done at the end, see {@link #process(UploadDescriptor)}.
+   */
+  private void placeUploadedBackglassDmd(@Nullable UploaderAnalysis analysis, @NonNull Game game, @Nullable File installedFile) {
+    if (analysis != null && analysis.isVpxTable()) {
+      return;
+    }
+    if (installedFile != null && installedFile.getAbsoluteFile().equals(game.getDirectB2SFile().getAbsoluteFile())) {
+      placeScoreViewDmd(game);
+    }
+  }
+
+  /**
    * The B2S plugin of VPX 10.9 only shows a DMD that is placed on the backglass, like for moved tables it is done for the
    * backglass of the upload.
    */
-  private void placeScoreViewDmd(@NonNull UploaderAnalysis analysis, @NonNull Game game) {
+  private void placeScoreViewDmd(@NonNull Game game) {
     try {
-      if (!analysis.getFileNamesForAssetType(AssetType.DIRECTB2S).isEmpty() && isVpx109(game.getEmulator())
+      if (isVpx109(game.getEmulator())
           && backglassService.isPluginDmd(game) && game.getDirectB2SFile().isFile()) {
         backglassService.placeScoreViewDmd(game.getEmulatorId(), BackglassNamingHelper.getRelativeBackglassFileName(game));
         gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.DIRECTB2S, null);
@@ -245,8 +269,27 @@ public class UniversalUploadService {
     return tempFile;
   }
 
+  /**
+   * Installs an uploaded table file, or the one of an uploaded archive. The descriptor has an error if there is none.
+   */
   public void importFileBasedAssets(UploadDescriptor uploadDescriptor, AssetType assetType) throws Exception {
-    importFileBasedAssets(uploadDescriptor, null, assetType);
+    File tempFile = new File(uploadDescriptor.getTempFilename());
+    UploaderAnalysis analysis = null;
+    boolean found;
+    if (PackageUtil.isSupportedArchive(FilenameUtils.getExtension(tempFile.getName()))) {
+      analysis = new UploaderAnalysis(Features.PUPPACKS_ENABLED, tempFile);
+      analysis.analyze();
+      found = !analysis.getFileNamesForAssetType(assetType).isEmpty();
+    }
+    else {
+      found = uploadDescriptor.isFileAsset(assetType);
+    }
+    if (!found) {
+      LOG.warn("Skipped upload of \"{}\", it contains no {} file.", uploadDescriptor.getOriginalUploadFileName(), assetType.name());
+      uploadDescriptor.setError(ServerMessages.msg("upload.error.no_matching_file", uploadDescriptor.getOriginalUploadFileName(), "." + assetType.getExtension()));
+      return;
+    }
+    importFileBasedAssets(uploadDescriptor, analysis, assetType);
   }
 
   public void importFileBasedAssets(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, AssetType assetType) throws Exception {
@@ -273,6 +316,7 @@ public class UniversalUploadService {
         if (AssetType.DIRECTB2S.equals(assetType) && fileNameForAssetTypes.size() > 1
             && !game.getEmulator().isZenEmulator() && !UploadType.uploadAndAppend.equals(uploadDescriptor.getUploadType())) {
           importBackglassVersions(uploadDescriptor, analysis, game, fileNameForAssetTypes);
+          placeUploadedBackglassDmd(analysis, game, game.getDirectB2SFile());
           return;
         }
         for (String fileNameForAssetType : fileNameForAssetTypes) {
@@ -281,6 +325,7 @@ public class UniversalUploadService {
           File installedFile = copyGameFileAsset(temporaryAssetArchiveFile, game, assetType, uploadDescriptor.getUploadType(), fileNameForAssetType, uploadDescriptor.isBackupRestoreMode());
           if (AssetType.DIRECTB2S.equals(assetType) && installedFile != null) {
             installBackglassDisplaysFile(uploadDescriptor, analysis, fileNameForAssetType, installedFile);
+            placeUploadedBackglassDmd(analysis, game, installedFile);
           }
           if (AssetType.RES.equals(assetType)) {
             installResFrame(uploadDescriptor, analysis, game, fileNameForAssetType);
@@ -288,9 +333,12 @@ public class UniversalUploadService {
         }
       }
       else if (uploadDescriptor.isFileAsset(assetType)) {
-        copyGameFileAsset(temporaryUploadDescriptorBundleFile, game, assetType, uploadDescriptor.getUploadType(), uploadDescriptor.getOriginalUploadFileName(), uploadDescriptor.isBackupRestoreMode());
+        File installedFile = copyGameFileAsset(temporaryUploadDescriptorBundleFile, game, assetType, uploadDescriptor.getUploadType(), uploadDescriptor.getOriginalUploadFileName(), uploadDescriptor.isBackupRestoreMode());
         if (AssetType.RES.equals(assetType)) {
           installResFrame(uploadDescriptor, null, game, uploadDescriptor.getOriginalUploadFileName());
+        }
+        if (AssetType.DIRECTB2S.equals(assetType)) {
+          placeUploadedBackglassDmd(null, game, installedFile);
         }
       }
     }
@@ -480,7 +528,10 @@ public class UniversalUploadService {
       }
       case MUSIC: {
         if (!validateAssetType || analysis.validateAssetTypeInArchive(AssetType.MUSIC) == null) {
-          musicService.installMusic(tempFile, game, gameEmulator, analysis);
+          String error = musicService.installMusic(tempFile, game, gameEmulator, analysis);
+          if (error != null) {
+            uploadDescriptor.setError(error);
+          }
           if (game != null) {
             gameLifecycleService.notifyGameAssetsChanged(game.getId(), assetType, updatedAssetName);
           }
@@ -489,6 +540,14 @@ public class UniversalUploadService {
       }
       case ROM: {
         if (!validateAssetType || analysis.validateAssetTypeInArchive(AssetType.ROM) == null) {
+          if (gameEmulator == null && game != null) {
+            gameEmulator = game.getEmulator();
+          }
+          if (gameEmulator == null) {
+            LOG.error("Failed to install ROM, no emulator found for id {}.", uploadDescriptor.getEmulatorId());
+            uploadDescriptor.setError(ServerMessages.msg("upload.error.rom_no_emulator"));
+            break;
+          }
           if (gameEmulator.isMameEmulator()) {
             File file = mameService.installRom(uploadDescriptor, game, gameEmulator, tempFile, analysis);
             int gameId = frontendService.importGame(file, gameEmulator.getId());
@@ -511,6 +570,7 @@ public class UniversalUploadService {
       case NV: {
         if (!validateAssetType || analysis.validateAssetTypeInArchive(AssetType.NV) == null) {
           vPinMameService.installNvRam(uploadDescriptor, game, gameEmulator, tempFile, analysis);
+          scanInstalledHighscores(uploadDescriptor, game, gameEmulator, analysis);
           gameLifecycleService.notifyGameAssetsChanged(assetType, updatedAssetName);
         }
         break;
@@ -720,7 +780,7 @@ public class UniversalUploadService {
     importArchiveBasedAssets(uploadDescriptor, analysis, AssetType.NV, true);
     importArchiveBasedAssets(uploadDescriptor, analysis, AssetType.FPL, true);
 
-    if (analysis.isVpxTable()) {
+    if (analysis.isVpxTable() || isMameCfgIncluded(uploadDescriptor, analysis)) {
       importArchiveBasedAssets(uploadDescriptor, analysis, AssetType.CFG, true);
     }
     if (analysis.isFpTable()) {
@@ -778,6 +838,7 @@ public class UniversalUploadService {
             if (!highscoreBackupService.restoreBackupFile(game, gameEmulator, highscoreBackupTempFile) && StringUtils.isEmpty(uploadDescriptor.getError())) {
               uploadDescriptor.setError(ServerMessages.msg("backup.error.highscore_failed"));
             }
+            gameService.scanScore(game.getId(), EventOrigin.USER_INITIATED);
           }
         }
 
@@ -790,6 +851,48 @@ public class UniversalUploadService {
     if (analysis.isVpxOrFpTable()) {
       notifyUpdates(uploadDescriptor);
     }
+  }
+
+  /**
+   * @return true if the .cfg file that would be installed for the table is one of PinMAME, not one of a PUP pack etc.
+   */
+  private boolean isMameCfgIncluded(@NonNull UploadDescriptor uploadDescriptor, @NonNull UploaderAnalysis analysis) {
+    Game game = uploadDescriptor.getGameId() > 0 ? gameService.getGame(uploadDescriptor.getGameId()) : null;
+    if (game == null || !game.isVpxGame() || !analysis.isArchive()) {
+      return false;
+    }
+    String entry = analysis.getFileNameWithPathForAssetType(AssetType.CFG, StringUtils.isNotEmpty(game.getRom()) ? game.getRom() : game.getScannedRom());
+    return entry != null && !analysis.isPackageFile(entry);
+  }
+
+  /**
+   * The folders the uploads of the table are installed into, shown in the upload dialogs.
+   */
+  @NonNull
+  public UploadTargets getUploadTargets(@NonNull Game game) {
+    UploadTargets targets = new UploadTargets();
+    GameEmulator emulator = game.getEmulator();
+    targets.setTableFolder(toPath(game.getGameFile() != null ? game.getGameFile().getParentFile() : null));
+    if (emulator == null) {
+      return targets;
+    }
+    File pupVideosFolder = pupPacksService.getPupVideosFolder(emulator);
+    targets.setPupPackFolder(toPath(pupVideosFolder != null ? pupVideosFolder : getTablePupVideosFolder(game)));
+    if (game.isVpxGame()) {
+      targets.setAltSoundFolder(toPath(altSoundService.getAltSoundInstallFolder(game)));
+      targets.setSerumFolder(toPath(altColorService.getInstallFolder(game, UploaderAnalysis.SERUM_SUFFIX)));
+      targets.setVniFolder(toPath(altColorService.getInstallFolder(game, UploaderAnalysis.VNI_SUFFIX)));
+      targets.setMusicFolder(toPath(folderLookupService.getMusicFolder(game)));
+      targets.setRomFolder(toPath(folderLookupService.getRomFolder(game)));
+      targets.setNvRamFolder(toPath(folderLookupService.getNvRamFolder(game)));
+      targets.setCfgFolder(toPath(folderLookupService.getCfgFolder(game)));
+    }
+    return targets;
+  }
+
+  @Nullable
+  private static String toPath(@Nullable File folder) {
+    return folder != null ? folder.getAbsolutePath() : null;
   }
 
   /**
@@ -1327,12 +1430,35 @@ public class UniversalUploadService {
   }
 
   /**
+   * The scores of an installed nvram file have not been made on this cabinet. They are scanned right away, otherwise the scan of
+   * the next launch (or the highscore monitor) would report them as new ones.
+   */
+  private void scanInstalledHighscores(@NonNull UploadDescriptor uploadDescriptor, @Nullable Game game, @Nullable GameEmulator emulator, @NonNull UploaderAnalysis analysis) {
+    if (game != null) {
+      gameService.scanScore(game.getId(), EventOrigin.USER_INITIATED);
+      return;
+    }
+    if (emulator == null) {
+      return;
+    }
+    String entry = analysis.getFileNameWithPathForAssetType(AssetType.NV, null);
+    String rom = FilenameUtils.getBaseName(entry != null ? entry : uploadDescriptor.getOriginalUploadFileName());
+    for (Game romGame : gameService.getGamesByRom(emulator.getId(), rom)) {
+      gameService.scanScore(romGame.getId(), EventOrigin.USER_INITIATED);
+    }
+  }
+
+  /**
    * Responsible for emitting updates about the newly installed table.
    * Right now this is kept simply, some event bus might be used in the future here.
    *
    * @param uploadDescriptor
    */
   public void notifyUpdates(UploadDescriptor uploadDescriptor) {
+    if (uploadDescriptor.isBackupRestoreMode()) {
+      //neither a new table nor an update
+      return;
+    }
     Long serverId = preferencesService.getPreferenceValueLong(PreferenceNames.DISCORD_GUILD_ID, -1);
     Long channelId = preferencesService.getPreferenceValueLong(PreferenceNames.DISCORD_UPDATES_CHANNEL_ID, -1);
     if (channelId > 0 && serverId > 0) {
@@ -1342,13 +1468,10 @@ public class UniversalUploadService {
         String url = null;
         String imgUrl = null;
         if (!StringUtils.isEmpty(game.getExtTableId())) {
-          url = VPS.getVpsTableUrl(game.getExtTableId());
+          url = VPS.getVpsTableUrl(game.getExtTableId(), StringUtils.trimToNull(game.getExtTableVersionId()));
           VpsTable table = vpsService.getTableById(game.getExtTableId());
           if (table != null) {
-            Optional<VpsTableVersion> first = table.getTableFiles().stream().filter(t -> t.getImgUrl() != null).findFirst();
-            if (first.isPresent()) {
-              imgUrl = first.get().getImgUrl();
-            }
+            imgUrl = getTableImageUrl(table, game.getExtTableVersionId());
           }
         }
 
@@ -1356,12 +1479,9 @@ public class UniversalUploadService {
         if (imgUrl != null) {
           embed.setImage(imgUrl);
         }
-        if (uploadDescriptor.getUploadType().equals(UploadType.uploadAndImport)) {
-          embed.addField("New Table Installed", "", false);
-        }
-        else {
-          embed.addField("Table Updated", "", false);
-        }
+        //the same table may be installed for several emulators, e.g. VPX 10.8 and 10.9
+        String emulatorName = game.getEmulator() != null ? StringUtils.defaultString(game.getEmulator().getName()) : "";
+        embed.addField(UploadType.uploadAndReplace.equals(uploadDescriptor.getUploadType()) ? "Table Updated" : "New Table Installed", emulatorName, false);
         embed.setColor(java.awt.Color.GREEN);
         MessageEmbed build = embed.build();
 
@@ -1370,6 +1490,17 @@ public class UniversalUploadService {
     }
   }
 
+
+  /**
+   * The image of the installed table version, the first available one if it has none.
+   */
+  @Nullable
+  static String getTableImageUrl(@NonNull VpsTable table, @Nullable String versionId) {
+    List<VpsTableVersion> versions = table.getTableFiles().stream().filter(t -> !StringUtils.isEmpty(t.getImgUrl())).toList();
+    return versions.stream().filter(t -> t.getId() != null && t.getId().equals(versionId)).findFirst()
+        .or(() -> versions.stream().findFirst())
+        .map(VpsTableVersion::getImgUrl).orElse(null);
+  }
 
   public void importGame(File temporaryGameFile, UploadDescriptor uploadDescriptor, UploaderAnalysis analysis) throws Exception {
     UploadType uploadType = uploadDescriptor.getUploadType();

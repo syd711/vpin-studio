@@ -5,21 +5,25 @@ import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.games.descriptors.UploadTargets;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.ui.tables.panels.BaseLoadingModel;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import javafx.scene.image.Image;
 import org.apache.commons.io.FilenameUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
@@ -33,16 +37,22 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
   private boolean folder;
   private final UploaderAnalysis uploaderAnalysis;
   private final AssetType filterMode;
+  @Nullable
+  private final UploadTargets targets;
   private boolean selected = true;
   private Image image;
 
-  public MediaUploadArchiveItem(String bean, @NonNull GameEmulatorRepresentation emulator, UploaderAnalysis uploaderAnalysis, AssetType filterMode) {
+  /**
+   * @param targets the folders the files are installed into, null if they are not known: the common ones are shown then
+   */
+  public MediaUploadArchiveItem(String bean, @NonNull GameEmulatorRepresentation emulator, UploaderAnalysis uploaderAnalysis, AssetType filterMode, @Nullable UploadTargets targets) {
     super(bean);
     this.name = bean;
     this.emulator = emulator;
     this.folder = uploaderAnalysis.getFoldersWithPath().contains(name);
     this.uploaderAnalysis = uploaderAnalysis;
     this.filterMode = filterMode;
+    this.targets = targets;
     load();
   }
 
@@ -85,7 +95,7 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
       //check if we have the PUP pack folder here
       if (pupPackDir.equals(this.getName()) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.PUP_PACK) == null) {
         assetType = AssetType.PUP_PACK;
-        targetDisplayName = client.getFrontendService().getFrontendCached().getInstallationDirectory() + "\\PUPVideos";
+        targetDisplayName = getTarget(UploadTargets::getPupPackFolder, client.getFrontendService().getFrontendCached().getInstallationDirectory() + "\\PUPVideos");
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
 
@@ -100,7 +110,7 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
       //check if we have the DMD bundle here
       if (dmdDir.equals(this.getName())) {
         assetType = AssetType.DMD_PACK;
-        targetDisplayName = emulator.getGamesDirectory();
+        targetDisplayName = getTarget(UploadTargets::getTableFolder, emulator.getGamesDirectory());
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
 
@@ -113,7 +123,7 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
     if (altSoundFolder != null) {
       if (altSoundFolder.equals(this.getName()) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.ALT_SOUND) == null) {
         assetType = AssetType.ALT_SOUND;
-        targetDisplayName = Messages.get("dialog.vpinmame_folder", "altsound");  //emulator.getMameDirectory();
+        targetDisplayName = getTarget(UploadTargets::getAltSoundFolder, Messages.get("dialog.vpinmame_folder", "altsound"));
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
 
@@ -128,10 +138,10 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
       if (musicFolder.equals(this.getName()) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.MUSIC) == null) {
         assetType = AssetType.MUSIC_BUNDLE;
 
-        targetDisplayName = emulator.getInstallationDirectory() + "\\Music\\";
+        targetDisplayName = getTarget(UploadTargets::getMusicFolder, emulator.getInstallationDirectory() + "\\Music") + File.separator;
         String relativeMusicPathWithoutMusicFolder = uploaderAnalysis.getRelativeMusicPathWithoutMusicFolder();
         if (relativeMusicPathWithoutMusicFolder != null) {
-          targetDisplayName = targetDisplayName + relativeMusicPathWithoutMusicFolder.replaceAll("/", "\\\\");
+          targetDisplayName = targetDisplayName + relativeMusicPathWithoutMusicFolder.replace("/", File.separator);
         }
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
@@ -157,7 +167,7 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
       }
     }
 
-    if (resolveTableFileAssets(Arrays.asList(AssetType.INI, AssetType.POV, AssetType.RES, AssetType.DIRECTB2S, AssetType.VPX, AssetType.VPT, AssetType.FPT))) {
+    if (resolveTableFileAssets(Arrays.asList(AssetType.INI, AssetType.POV, AssetType.RES, AssetType.VBS, AssetType.NIX, AssetType.SCV, AssetType.DIRECTB2S, AssetType.VPX, AssetType.VPT, AssetType.FPT))) {
       LOG.info(fileNameWithPath + ": " + assetType.name());
       return;
     }
@@ -176,7 +186,12 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
       }
       else if (asset.equals(AssetType.NV) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.NV) == null) {
         this.assetType = asset;
-        this.targetDisplayName = Messages.get("dialog.vpinmame_folder", "nvram");
+        this.targetDisplayName = getTarget(UploadTargets::getNvRamFolder, Messages.get("dialog.vpinmame_folder", "nvram"));
+        LOG.info(fileNameWithPath + ": " + assetType.name());
+      }
+      else if (asset.equals(AssetType.CFG)) {
+        this.assetType = asset;
+        this.targetDisplayName = getTarget(UploadTargets::getCfgFolder, Messages.get("dialog.vpinmame_folder", "cfg"));
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
       else if (asset.equals(AssetType.FPL) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.FPL) == null) {
@@ -186,17 +201,18 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
       }
       else if (asset.equals(AssetType.ROM) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.ROM) == null && !uploaderAnalysis.isFpTable()) {
         this.assetType = asset;
-        this.targetDisplayName = Messages.get("dialog.vpinmame_folder", "roms");
+        this.targetDisplayName = getTarget(UploadTargets::getRomFolder, Messages.get("dialog.vpinmame_folder", "roms"));
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
       else if (uploaderAnalysis.validateAssetTypeInArchive(AssetType.ALT_COLOR) == null && (asset.equals(AssetType.PAL) || asset.equals(AssetType.PAC) || asset.equals(AssetType.CRZ) || asset.equals(AssetType.CROMC) || asset.equals(AssetType.VNI))) {
         this.assetType = asset;
-        this.targetDisplayName = Messages.get("dialog.vpinmame_folder", "altcolor");
+        boolean serum = asset.equals(AssetType.CRZ) || asset.equals(AssetType.CROMC);
+        this.targetDisplayName = getTarget(serum ? UploadTargets::getSerumFolder : UploadTargets::getVniFolder, Messages.get("dialog.vpinmame_folder", "altcolor"));
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
       else if (asset.equals(AssetType.ZIP) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.ROM) == null && !uploaderAnalysis.isFpTable()) {
         this.assetType = AssetType.ROM;
-        this.targetDisplayName = Messages.get("dialog.vpinmame_folder", "roms");
+        this.targetDisplayName = getTarget(UploadTargets::getRomFolder, Messages.get("dialog.vpinmame_folder", "roms"));
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
       else if (asset.equals(AssetType.ZIP) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.FRONTEND_MEDIA) == null && uploaderAnalysis.isFpTable()) {
@@ -256,13 +272,22 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
     return null;
   }
 
+  private String getTarget(@NonNull Function<UploadTargets, String> folder, String defaultTarget) {
+    String target = targets != null ? folder.apply(targets) : null;
+    return target != null ? target : defaultTarget;
+  }
+
   private boolean resolveTableFileAssets(List<AssetType> tableAssetTypes) {
     String extension = FilenameUtils.getExtension(getName());
     for (AssetType tableAssetType : tableAssetTypes) {
       // .B2SPro files are backglasses too
       boolean backglass = AssetType.DIRECTB2S.equals(tableAssetType) && BackglassFileType.isBackglassExtension(extension);
       if (extension.equalsIgnoreCase(tableAssetType.name()) || backglass) {
-        targetDisplayName = emulator.getGamesDirectory();
+        // only the script of the table is installed, not the helper scripts next to it
+        if (AssetType.VBS.equals(tableAssetType) && !uploaderAnalysis.getFileNamesForAssetType(AssetType.VBS).contains(FilenameUtils.getName(getName()))) {
+          return false;
+        }
+        targetDisplayName = getTarget(UploadTargets::getTableFolder, emulator.getGamesDirectory());
         assetType = tableAssetType;
         return true;
       }

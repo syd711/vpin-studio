@@ -217,8 +217,10 @@ Standalone mode has its own emulator management now and supports several VPX ins
   linked either.
 - **Table Clones**: Cloned tables in their own folder use the file layout of VPX 10.8.1 and newer. They get copies of the
   ROMs, highscores, settings, ALT sound, ALT color, music and scripts of the original table.
-- **Plugins for Uploads**: The upload dialog offers to enable the plugins an archive needs if they are disabled in VPX 10.9.
-- **DMD of Uploads**: The DMD is placed on uploaded backglasses if VPX 10.9 shows it with its own plugin.
+- **Plugins for Uploads**: The upload dialogs of tables, backglasses, PUP packs, ALT sound, ALT color and DMD packs offer to
+  enable the plugins a file needs if they are disabled in VPX 10.9.
+- **DMD of Uploads**: The DMD is placed on uploaded backglasses if VPX 10.9 shows it with its own plugin, also if the
+  backglass is uploaded without a table.
 - **Replace Table**: An `.ini` file that is replaced by an upload is saved in the `Tables (Backups)` folder first.
 
 ### Media and Sound
@@ -249,6 +251,13 @@ Standalone mode has its own emulator management now and supports several VPX ins
   play. The option is shown for ROMs with a resetted NVRAM file whose scores can be replaced separately, which are most
   of the supported WPC and Stern SAM tables. Mode champions are not reset.
 
+### Discord
+
+- **Table Updates**: The posts show the emulator of the table, and the link and image of the installed table version.
+  Cloned tables are posted as new tables, restored backups are not posted anymore.
+- **Bot Commands**: `/find` and `/hs` show the emulator if a table is installed several times, e.g. for VPX 10.8 and 10.9.
+  `/hs` uses the installation that has a highscore and shows the credited player instead of `???`.
+
 ### Drop-In Menu
 
 - **Sorting**: The files of the drop-in menu can be sorted by name, date and size, ascending or descending. The newest files
@@ -259,6 +268,11 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### Fixes
 
+- **PinballX**: The launch and exit events of tables were rejected by the server, so the pause menu, the highscore detection
+  and the event log did not work.
+- **Custom Server Port**: The calls in the scripts of the frontends ignored the port set with `-Dserver.port`. They are
+  updated on the start of the server now, old calls are removed from the PinUP Popper scripts.
+- **Screenshot Key**: The screenshots included the screens that are disabled in the cabinet monitor.
 - **Pause Menu**: Tutorials were not shown on the selected screen in Standalone mode. If the table does not use the screen,
   they are menu items now.
 - **Pause Menu**: With "Show pause menu instead of overlay", the overlay did not open while VPX showed its own frontend in
@@ -361,6 +375,19 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Table Upload**: Folders deselected in the asset filter were installed anyway.
 - **Table Upload of VPX 10.9 Archives**: PinMAME samples were left out, archives of tables without a ROM were not recognized,
   and the `.info` file was not used if the table got another name.
+- **Patches**: "Patch and Replace" kept the old script override of the table, which VPX runs instead of the patched script,
+  ignored the backup and patch version settings and did not scan the table again. An empty result replaced the table file.
+  The highscores of the table are kept now.
+- **Replace Table with Script Overrides**: Scripts in the `user` and `scripts` folders next to the table and the script
+  named after the folder were still used after the table was replaced.
+- **Failed Uploads**: Errors of asset uploads were only written into the log, and archives without a matching file were
+  reported as installed.
+- **Media Packs**: `.vbs`, `.nix`, `.scv` and `.cfg` files were not listed, and the target folders were wrong for files that
+  are installed next to the table. Scripts of PUP packs were installed as table script.
+- **Music Upload**: The dialog showed the wrong target folder, and nothing was installed if VPX had no `Music` folder.
+- **DMD Pack Upload**: Packs inside another folder of the archive were installed into the wrong folder.
+- **ROM Upload**: Failed if "All VPX Tables" was selected.
+- **.pov and .res Upload**: The dialogs show if VPX does not use the file.
 - **Table Upload with .ini File**: Window positions of VPX 10.8 are removed for VPX 10.9, which would show these windows on
   the main screen. The upload dialog could show the name of an `.ini` file that is not the one of the table.
 - **Table Data Section**: The upload buttons stayed disabled after the selection was cleared, and some fields kept the
@@ -442,7 +469,15 @@ Standalone mode has its own emulator management now and supports several VPX ins
   moved. The script check of the challenges uses the `.vbs` file too.
 - **WOVP and VPin Mania Challenges**: Only one of several installed copies of a table was supported.
 - **iScored**: Future Pinball tables did not get the competition id and the highscore reset.
+- **iScored**: Old scores were submitted after uploads, restored backups and changed ROM names, and scores were submitted
+  again for the second table if VPX 10.8 and 10.9 share the NVRAM folder.
+- **iScored**: The scores of the first game of a new table, or after a highscore reset, were not submitted.
 - **iScored Playlist Templates**: The playlists were always empty.
+- **Discord Highscores**: A score was posted again for the second table if VPX 10.8 and 10.9 share the NVRAM folder.
+- **Discord Highscores**: Old scores were posted as new ones after uploads, restored backups and changed ROM names.
+- **Discord Highscores**: The scores of the first game of a new table, or after a highscore reset, were not posted.
+- **Discord Bot**: The `/hs` command could credit a new `???` score to the default player instead of the active player.
+- **Discord Status**: The status of a table was removed if it was launched while the exit of the last one was processed.
 - **Highscore Monitoring**: Highscore files next to the tables of VPX 10.8.1 and newer were not monitored.
 - **NVRAM Files with NVOffset**: The highscores could not be read if the ROM of the table has an alias.
 - **Active Player**: The `???` scores of newly added, copied or restored tables were credited to the active player. Only

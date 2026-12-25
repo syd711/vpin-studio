@@ -679,14 +679,7 @@ public class GameMediaService extends MediaService {
     long existingModificationDate = existingVPXFile.lastModified();
     if (existingVPXFile.exists()) {
       if (keepCopy) {
-        File tableBackupsFolder = gameEmulator.getTableBackupsFolder();
-        tableBackupsFolder.mkdirs();
-        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss");
-        String format = df.format(OffsetDateTime.now());
-        String suffix = FilenameUtils.getExtension(existingVPXFile.getName());
-        File backup = new File(tableBackupsFolder, FilenameUtils.getBaseName(existingVPXFile.getName()) + "[" + format + "]." + suffix);
-        org.apache.commons.io.FileUtils.copyFile(existingVPXFile, backup);
-        LOG.info("Created backup VPX file \"{}\"", backup.getAbsolutePath());
+        backupReplacedFile(gameEmulator, existingVPXFile);
       }
 
       if (!existingVPXFile.delete()) {
@@ -701,10 +694,11 @@ public class GameMediaService extends MediaService {
     //delete existing .vbs file, unless a backup is restored without its script
     boolean deleteVbs = !uploadDescriptor.isBackupRestoreMode()
         || preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class).isVbs();
-    String baseName = FilenameUtils.getBaseName(tableDetails.getGameFileName());
-    File existingVbsFile = new File(existingVPXFile.getParentFile(), baseName + ".vbs");
-    if (deleteVbs && existingVbsFile.exists() && !existingVbsFile.delete()) {
-      LOG.error("Failed to delete existing .vbs file \"{}\"", existingVbsFile.getAbsolutePath());
+    Game replacedGame = gameService.getGame(uploadDescriptor.getGameId());
+    // the other script folders of a backup are restored with the table folder
+    boolean searchOverrides = !uploadDescriptor.isBackupRestoreMode() && replacedGame != null && replacedGame.isVpxGame() && replacedGame.isIniFallbackSupported();
+    if (deleteVbs) {
+      deleteScriptOverrides(gameEmulator, existingVPXFile, searchOverrides, keepCopy);
     }
 
     //Determine target name
@@ -735,10 +729,8 @@ public class GameMediaService extends MediaService {
 
 
     //delete possibly existing .vbs file that matches with the new name
-    baseName = FilenameUtils.getBaseName(target.getName());
-    existingVbsFile = new File(target.getParentFile(), baseName + ".vbs");
-    if (deleteVbs && existingVbsFile.exists() && !existingVbsFile.delete()) {
-      LOG.error("Failed to delete .vbs file \"{}\"", existingVbsFile.getAbsolutePath());
+    if (deleteVbs) {
+      deleteScriptOverrides(gameEmulator, target, searchOverrides, keepCopy);
     }
 
     //update frontend table database entry
@@ -782,6 +774,99 @@ public class GameMediaService extends MediaService {
       }
       LOG.info("Import of \"{}\" successful.", game.getGameDisplayName());
     }
+  }
+
+  /**
+   * Replaces the table file with its patched version. The name, the table data and all files next to it are kept, except the
+   * script override: VPX would run it instead of the patched script.
+   */
+  public void replaceWithPatchedTable(@NonNull Game game, @NonNull File patchedFile, @NonNull UploadDescriptor uploadDescriptor) throws Exception {
+    ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
+    GameEmulator gameEmulator = game.getEmulator();
+    File gameFile = game.getGameFile();
+    long modificationDate = gameFile.lastModified();
+    boolean keepCopy = serverSettings.isBackupTableOnOverwrite();
+    if (keepCopy) {
+      backupReplacedFile(gameEmulator, gameFile);
+    }
+
+    if (!gameFile.delete()) {
+      throw new UnsupportedOperationException("Failed to delete existing game file \"" + gameFile.getAbsolutePath() + "\"");
+    }
+    org.apache.commons.io.FileUtils.copyFile(patchedFile, gameFile);
+    LOG.info("Replaced game file {} with {}", gameFile.getAbsolutePath(), patchedFile.getAbsolutePath());
+    if (serverSettings.isKeepModificationDate() && !gameFile.setLastModified(modificationDate)) {
+      LOG.warn("Reverting the modification date of \"{}\" failed.", gameFile.getAbsolutePath());
+    }
+    deleteScriptOverrides(gameEmulator, gameFile, game.isVpxGame() && game.isIniFallbackSupported(), keepCopy);
+
+    frontendService.updateTableFileUpdated(game.getId());
+    gameService.scanGame(game.getId(), true);
+
+    if (!StringUtils.isEmpty(uploadDescriptor.getPatchVersion())) {
+      TableDetails tableDetails = getTableDetails(game.getId());
+      if (tableDetails != null) {
+        TableDataUtil.setMappedFieldValue(tableDetails, serverSettings.getMappingPatchVersion(), uploadDescriptor.getPatchVersion());
+        frontendService.saveTableDetails(game.getId(), tableDetails);
+      }
+    }
+  }
+
+  private static void backupReplacedFile(@NonNull GameEmulator gameEmulator, @NonNull File file) throws IOException {
+    File tableBackupsFolder = gameEmulator.getTableBackupsFolder();
+    tableBackupsFolder.mkdirs();
+    String format = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss").format(OffsetDateTime.now());
+    File backup = new File(tableBackupsFolder, FilenameUtils.getBaseName(file.getName()) + "[" + format + "]." + FilenameUtils.getExtension(file.getName()));
+    // the script overrides of a table have the same name
+    backup = de.mephisto.vpin.restclient.util.FileUtils.uniqueFile(backup);
+    org.apache.commons.io.FileUtils.copyFile(file, backup);
+    LOG.info("Created backup of the replaced file \"{}\"", backup.getAbsolutePath());
+  }
+
+  /**
+   * Deletes the .vbs files VPX would run instead of the script of the new table file.
+   *
+   * @param searchOverrides true to search them like VPX 10.8.1 and newer, see {@link Game#findEffectiveVBSFile(File)}. The
+   *                        script named after the folder is kept if there are other tables in it.
+   */
+  static void deleteScriptOverrides(@NonNull GameEmulator gameEmulator, @NonNull File gameFile, boolean searchOverrides, boolean backup) {
+    String name = FilenameUtils.getBaseName(gameFile.getName()) + ".vbs";
+    File script = new File(gameFile.getParentFile(), name);
+    while (true) {
+      if (script.isFile()) {
+        if (!script.getName().equalsIgnoreCase(name) && hasOtherTables(gameFile)) {
+          LOG.warn("Kept the script \"{}\", other tables use it too.", script.getAbsolutePath());
+          return;
+        }
+        try {
+          if (backup) {
+            backupReplacedFile(gameEmulator, script);
+          }
+        }
+        catch (IOException e) {
+          LOG.error("Kept the script \"{}\", the backup failed: {}", script.getAbsolutePath(), e.getMessage(), e);
+          return;
+        }
+        if (!script.delete()) {
+          LOG.error("Failed to delete existing .vbs file \"{}\"", script.getAbsolutePath());
+          return;
+        }
+        LOG.info("Deleted the script \"{}\" of the replaced table", script.getAbsolutePath());
+      }
+      if (!searchOverrides) {
+        return;
+      }
+      script = Game.findEffectiveVBSFile(gameFile);
+      if (!script.isFile()) {
+        return;
+      }
+    }
+  }
+
+  private static boolean hasOtherTables(@NonNull File gameFile) {
+    File[] tables = gameFile.getAbsoluteFile().getParentFile().listFiles(file -> file.isFile()
+        && FilenameUtils.isExtension(file.getName().toLowerCase(), "vpx") && !file.getName().equalsIgnoreCase(gameFile.getName()));
+    return tables != null && tables.length > 0;
   }
 
   public void uploadAndImport(File temporaryVPXFile, UploadDescriptor uploadDescriptor, UploaderAnalysis analysis) throws Exception {
@@ -1058,7 +1143,7 @@ public class GameMediaService extends MediaService {
       tableDetailsClone.setGameFileName(fileName);
       tableDetailsClone.setGameDisplayName(original.getGameDisplayName() + " (cloned)");
       tableDetailsClone.setGameName(importedGame.getGameName()); //update the game name since this has changed
-      TableDataUtil.setMappedFieldValue(tableDetails, serverSettings.getMappingPatchVersion(), uploadDescriptor.getPatchVersion());
+      TableDataUtil.setMappedFieldValue(tableDetailsClone, serverSettings.getMappingPatchVersion(), uploadDescriptor.getPatchVersion());
 
       saveTableDetails(tableDetailsClone, returningGameId, false);
       frontendService.updateTableFileUpdated(returningGameId);

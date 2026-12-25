@@ -35,10 +35,12 @@ public class MusicUploadProgressModel extends UploadProgressModel {
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), result.getError());
         });
       }
+      progressResultModel.addProcessed();
     }
     catch (Exception e) {
       progressResultModel.addError();
       LOG.error("Music upload failed: " + e.getMessage(), e);
+      showUploadError(e);
     }
   }
 }

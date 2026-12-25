@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.MusicInstallationUtil;
 import org.apache.commons.io.FilenameUtils;
@@ -41,7 +42,11 @@ public class MusicService {
     return folderLookupService.getGameMusicFolder(game);
   }
 
-  public void installMusic(@NonNull File out, @Nullable Game game, @Nullable GameEmulator gameEmulator, @NonNull UploaderAnalysis analysis) throws IOException {
+  /**
+   * @return the error message if the music was not installed, null otherwise
+   */
+  @Nullable
+  public String installMusic(@NonNull File out, @Nullable Game game, @Nullable GameEmulator gameEmulator, @NonNull UploaderAnalysis analysis) throws IOException {
     // the table decides where the music goes: next to it in the per-table layout, the shared folder otherwise
     File musicFolder = null;
     if (game != null) {
@@ -55,9 +60,13 @@ public class MusicService {
       musicFolder = folderLookupService.getMusicFolder(gameEmulator);
     }
 
+    if (musicFolder != null && !musicFolder.exists() && musicFolder.getAbsoluteFile().getParentFile().isDirectory() && musicFolder.mkdir()) {
+      // not every VPX installation has a music folder, but VPX searches it
+      LOG.info("Created music folder \"{}\"", musicFolder.getAbsolutePath());
+    }
     if (musicFolder == null || !musicFolder.exists()) {
-      LOG.warn("Skipped installation of music bundle, no music folder {} found.", musicFolder);
-      return;
+      LOG.error("Skipped installation of music bundle, no music folder {} found.", musicFolder);
+      return ServerMessages.msg("upload.error.music_no_folder", musicFolder != null ? musicFolder.getAbsolutePath() : "-");
     }
 
     String suffix = FilenameUtils.getExtension(out.getName());
@@ -68,6 +77,7 @@ public class MusicService {
       String relativeMusicPath = analysis.getRelativeMusicPath();
       MusicInstallationUtil.unpack(out, musicFolder, analysis, game, relativeMusicPath);
     }
+    return null;
   }
 
   /**

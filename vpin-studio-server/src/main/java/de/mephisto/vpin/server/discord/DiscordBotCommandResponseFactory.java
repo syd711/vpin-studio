@@ -41,8 +41,16 @@ public class DiscordBotCommandResponseFactory {
 
 
 
-  public static String createHighscoreMessage(Game game, ScoreSummary scoreSummary) {
-    String title = "Highscore for '" + game.getGameDisplayName() + "'";
+  /**
+   * @param raw    the highscore as shown by the table, with the titles of the scores
+   * @param scores the parsed scores, used if the raw text has anonymous scores since these are credited to a player
+   */
+  public static String createHighscoreMessage(String tableName, String raw, List<Score> scores) {
+    String title = "Highscore for '" + tableName + "'";
+    if (raw.contains("???") && !scores.isEmpty()) {
+      return title + "\n" + DiscordChannelMessageFactory.createHighscoreList(scores, -1);
+    }
+
     StringBuilder builder = new StringBuilder();
     builder.append("```\n");
     builder.append(title);
@@ -54,7 +62,7 @@ public class DiscordBotCommandResponseFactory {
     }
     builder.append(line);
     builder.append("\n");
-    builder.append(ScoreFormatUtil.formatRaw(scoreSummary.getRaw()));
+    builder.append(ScoreFormatUtil.formatRaw(raw));
     builder.append("\n```");
     return builder.toString();
   }

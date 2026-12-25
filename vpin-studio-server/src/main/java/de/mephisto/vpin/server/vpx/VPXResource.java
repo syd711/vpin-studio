@@ -526,7 +526,9 @@ public class VPXResource {
     try {
       descriptor.upload();
       universalUploadService.importFileBasedAssets(descriptor, AssetType.POV);
-      gameService.resetUpdate(gameId, VpsDiffTypes.pov);
+      if (descriptor.getError() == null) {
+        gameService.resetUpdate(gameId, VpsDiffTypes.pov);
+      }
       return descriptor;
     }
     catch (Exception e) {

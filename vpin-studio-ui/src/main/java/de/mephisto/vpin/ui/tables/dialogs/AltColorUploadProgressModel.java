@@ -46,6 +46,7 @@ public class AltColorUploadProgressModel extends UploadProgressModel {
     } catch (Exception e) {
       progressResultModel.addError();
       LOG.error("Alt color upload failed: " + e.getMessage(), e);
+      showUploadError(e);
     }
   }
 }

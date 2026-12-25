@@ -239,6 +239,9 @@ public class UploadAnalysisDispatcher {
         else if (assetTypes.size() == 1) {
           dispatchBySuffix(file, game, assetTypes.getFirst(), analysis, finalizer);
         }
+        else if (game == null) {
+          WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.the_given_file_can_not_be_uploaded"), null);
+        }
         else {
           TableDialogs.openMediaUploadDialog(Studio.stage, game, file, analysis, null, -1, finalizer);
         }

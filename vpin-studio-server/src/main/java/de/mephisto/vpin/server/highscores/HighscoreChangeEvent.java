@@ -20,6 +20,9 @@ public class HighscoreChangeEvent {
 
   private String newRaw;
 
+  /**
+   * The score is no news, e.g. because it has been reported for another table with the same highscore file already
+   */
   private boolean eventReplay;
 
   public HighscoreChangeEvent(@NonNull Game game, @NonNull Score oldScore, @NonNull Score newScore, @NonNull String newRaw, int scoreCount, boolean initialScore, EventOrigin eventOrigin) {
@@ -50,6 +53,15 @@ public class HighscoreChangeEvent {
 
   public boolean isInitialScore() {
     return initialScore;
+  }
+
+  /**
+   * There is no highscore before the first game of a new table or after a reset without a resetted nvram file. The first scan
+   * then has the default scores of the table and the ones just made, which are the scores of known players. The competition
+   * standings use the same rule.
+   */
+  public boolean isFirstPlayedScore() {
+    return initialScore && eventOrigin.isAfterGame() && newScore.getPlayer() != null;
   }
 
   public int getScoreCount() {

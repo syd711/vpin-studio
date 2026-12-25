@@ -20,6 +20,7 @@ public class PupPackUploadController extends BaseUploadController {
   private String rom;
 
   private int gameId = -1;
+  private GameRepresentation game;
 
   public PupPackUploadController() {
     super(AssetType.PUP_PACK, false, false, "zip", "rar", "7z");
@@ -32,6 +33,12 @@ public class PupPackUploadController extends BaseUploadController {
 
   public void setGame(GameRepresentation game) {
     this.gameId = game.getId();
+    this.game = game;
+  }
+
+  @Override
+  protected GameRepresentation getPluginGame() {
+    return game;
   }
 
   @Override

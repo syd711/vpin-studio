@@ -16,6 +16,7 @@ import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameResult;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.UploadTargets;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.highscores.HighscoreFiles;
 import de.mephisto.vpin.restclient.highscores.HighscoreMetadataRepresentation;
@@ -121,6 +122,13 @@ public class GamesServiceClient extends VPinStudioClientService {
       LOG.error("Failed to start game " + id + ": " + e.getMessage(), e);
       return e.getMessage();
     }
+  }
+
+  /**
+   * The folders the uploaded assets of the table are installed into.
+   */
+  public UploadTargets getUploadTargets(int gameId) {
+    return getRestClient().get(API + "games/upload/targets/" + gameId, UploadTargets.class);
   }
 
   public UploadDescriptor uploadTable(File file, UploadType uploadType, int gameId, int emuId, FileUploadProgressListener listener) {

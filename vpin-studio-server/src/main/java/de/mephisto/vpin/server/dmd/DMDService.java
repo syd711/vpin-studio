@@ -160,7 +160,7 @@ public class DMDService implements InitializingBean {
   public String installDMDPackage(@NonNull File archive, UploaderAnalysis analysis, @NonNull Game game) {
     File tableFolder = game.getGameFile().getParentFile();
     File dmdFolder = StringUtils.isNotBlank(game.getDMDProjectFolder()) ? getDmdFolder(game) :
-        analysis.getDMDPath() != null ? new File(tableFolder, analysis.getDMDPath()) :
+        analysis.getDMDInstallPath() != null ? new File(tableFolder, analysis.getDMDInstallPath()) :
             null;
 
     if (dmdFolder == null || !FileUtils.isStrictlyBelow(tableFolder, dmdFolder)) {

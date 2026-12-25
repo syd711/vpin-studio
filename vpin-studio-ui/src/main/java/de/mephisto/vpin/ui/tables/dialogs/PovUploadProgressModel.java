@@ -47,6 +47,7 @@ public class PovUploadProgressModel extends UploadProgressModel {
     catch (Exception e) {
       progressResultModel.addError();
       LOG.error("POV upload failed: " + e.getMessage(), e);
+      showUploadError(e);
     }
   }
 }

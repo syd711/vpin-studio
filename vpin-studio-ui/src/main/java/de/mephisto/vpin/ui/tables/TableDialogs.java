@@ -158,8 +158,8 @@ public class TableDialogs {
   public static void openDirectb2sUploads(GameRepresentation game, File file, Runnable finalizer) {
     Stage stage = Dialogs.createStudioDialogStage(Directb2sUploadController.class, "dialog-directb2s-upload.fxml", Messages.get("dialog.backglass_upload"));
     Directb2sUploadController controller = (Directb2sUploadController) stage.getUserData();
-    controller.setFile(stage, file, null, finalizer);
     controller.setData(game);
+    controller.setFile(stage, file, null, finalizer);
     stage.showAndWait();
   }
 
@@ -262,6 +262,9 @@ public class TableDialogs {
       if (result.get().equals(ButtonType.OK)) {
         DirectB2SUploadProgressModel model = new DirectB2SUploadProgressModel(game.getId(), Messages.get("dialog.directb2s_upload"), file, false);
         ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
+        if (resultModel.isSuccess()) {
+          EnablePluginsOption.confirm(game, EnablePluginsOption.getRequiredPlugins(AssetType.DIRECTB2S, file, null));
+        }
         if (resultModel.isSuccess() && finalizer != null) {
           finalizer.run();
         }
@@ -273,23 +276,29 @@ public class TableDialogs {
 
   public static boolean directResUpload(Stage stage, GameRepresentation game, File file, Runnable finalizer) {
     if (file != null && file.exists()) {
-      String help2 = null;
-      if (game.getDirectB2SPath() != null) {
-        help2 = Messages.get("dialog.the_existing_res_file_will_be_overwritten");
-      }
-      Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.upload"), Messages.get("msg.upload_res_file_for", game.getGameDisplayName()), help2);
-      if (result.get().equals(ButtonType.OK)) {
-        Platform.runLater(() -> {
+      // dropped files are not filtered by the upload menu
+      ResFileSupport.checkIgnored(game, ignored -> Platform.runLater(() -> {
+        String overwriteHint = game.getResPath() != null ? Messages.get("dialog.the_existing_res_file_will_be_overwritten") : null;
+        String unusedHint = ignored ? Messages.get("backglass.res.plugin_warning_title") + "." : null;
+        Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.upload"),
+            Messages.get("msg.upload_res_file_for", game.getGameDisplayName()), joinHints(unusedHint, overwriteHint));
+        if (result.isPresent() && result.get().equals(ButtonType.OK)) {
           ResUploadProgressModel model = new ResUploadProgressModel(game.getId(), Messages.get("dialog.res_file_upload"), file);
           ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
           if (resultModel.isSuccess() && finalizer != null) {
             finalizer.run();
           }
-        });
-        return true;
-      }
+        }
+      }));
+      return true;
     }
     return false;
+  }
+
+  @Nullable
+  private static String joinHints(@Nullable String... hints) {
+    String result = Arrays.stream(hints).filter(StringUtils::isNotEmpty).collect(java.util.stream.Collectors.joining(" "));
+    return result.isEmpty() ? null : result;
   }
 
   public static boolean directIniUpload(Stage stage, GameRepresentation game, File file, Runnable finalizer) {
@@ -382,6 +391,10 @@ public class TableDialogs {
         String help2 = null;
         if (game.getPovPath() != null) {
           help2 = Messages.get("dialog.the_existing_pov_file_will_be_overwritten");
+        }
+        GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
+        if (game.getIniPath() != null && emulator != null && emulator.isPerTableFileStructureSupported()) {
+          help2 = joinHints(Messages.get("tables.tables_sidebar_tabledata.pov_unused_hint"), help2);
         }
         Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("dialog.upload"), Messages.get("msg.upload_pov_file_for", game.getGameDisplayName()), help2);
         if (result.get().equals(ButtonType.OK)) {
@@ -597,7 +610,12 @@ public class TableDialogs {
     stage.showAndWait();
   }
 
-  public static void openAltSoundUploadDialog(GameRepresentation game, File file, UploaderAnalysis analysis, Runnable finalizer) {
+  public static void openAltSoundUploadDialog(@Nullable GameRepresentation game, File file, UploaderAnalysis analysis, Runnable finalizer) {
+    if (game == null) {
+      WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.the_given_file_can_not_be_uploaded"), null);
+      return;
+    }
+
     Stage stage = Dialogs.createStudioDialogStage(AltSoundUploadController.class, "dialog-altsound-upload.fxml", Messages.get("dialog.alt_sound_upload"));
     AltSoundUploadController controller = (AltSoundUploadController) stage.getUserData();
     controller.setData(stage, file, game, analysis, finalizer);
@@ -671,7 +689,12 @@ public class TableDialogs {
     stage.showAndWait();
   }
 
-  public static void openDMDUploadDialog(GameRepresentation game, File file, UploaderAnalysis analysis, Runnable finalizer) {
+  public static void openDMDUploadDialog(@Nullable GameRepresentation game, File file, UploaderAnalysis analysis, Runnable finalizer) {
+    if (game == null) {
+      WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.the_given_file_can_not_be_uploaded"), null);
+      return;
+    }
+
     Stage stage = Dialogs.createStudioDialogStage(DMDUploadController.class, "dialog-dmd-upload.fxml", Messages.get("dialog.dmd_bundle_upload"));
     DMDUploadController controller = (DMDUploadController) stage.getUserData();
     controller.setData(stage, file, game, analysis, finalizer);
@@ -941,6 +964,10 @@ public class TableDialogs {
     Stage stage = Dialogs.createStudioDialogStage(ROMUploadController.class, "dialog-rom-upload.fxml", Messages.get("dialog.rom_upload"));
     ROMUploadController controller = (ROMUploadController) stage.getUserData();
     controller.setFile(stage, file, null, finalizer);
+    if (emulator != null && client.getEmulatorService().isAllVpx(emulator)) {
+      // "All VPX Tables" is no emulator the ROM can be installed for: the one of the table or the default of the dialog
+      emulator = game != null ? client.getEmulatorService().getGameEmulator(game.getEmulatorId()) : null;
+    }
     controller.setSelectedEmulator(emulator);
     controller.setSelectedGame(game);
     stage.showAndWait();
@@ -949,16 +976,16 @@ public class TableDialogs {
   public static void openPatchUpload(GameRepresentation gameRepresentation, File file, UploaderAnalysis analysis, Runnable finalizer) {
     Stage stage = Dialogs.createStudioDialogStage(PatchUploadController.class, "dialog-patch-upload.fxml", Messages.get("dialog.patch_upload"));
     PatchUploadController controller = (PatchUploadController) stage.getUserData();
-    controller.setFile(stage, file, analysis, finalizer);
     controller.setData(gameRepresentation);
+    controller.setFile(stage, file, analysis, finalizer);
     stage.showAndWait();
   }
 
   public static void openMusicUploadDialog(File file, UploaderAnalysis analysis, int gameId, Runnable finalizer) {
     Stage stage = Dialogs.createStudioDialogStage(MusicUploadController.class, "dialog-music-upload.fxml", Messages.get("dialog.music_upload"));
     MusicUploadController controller = (MusicUploadController) stage.getUserData();
-    controller.setFile(stage, file, analysis, finalizer);
     controller.setGameId(gameId);
+    controller.setFile(stage, file, analysis, finalizer);
     stage.showAndWait();
   }
 

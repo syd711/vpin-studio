@@ -154,7 +154,8 @@ public class AltColorService implements InitializingBean {
    * The folder to write a file of the given type to. The legacy layout has one folder for all types. It can differ from the
    * folder of the existing colorization, see {@link FolderLookupService#getSerumInstallFolder(Game, String)}.
    */
-  private File getInstallFolder(@NonNull Game game, @NonNull String suffix) {
+  @Nullable
+  public File getInstallFolder(@NonNull Game game, @NonNull String suffix) {
     File folder = getAltColorFolder(game);
     if (folder == null || game.isZenGame()) {
       return folder;

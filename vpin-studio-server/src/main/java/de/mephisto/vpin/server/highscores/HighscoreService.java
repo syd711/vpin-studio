@@ -721,7 +721,7 @@ public class HighscoreService implements InitializingBean {
       newHighscore.setRaw(emptyRaw.toString());
       Highscore updatedNewHighScore = highscoreRepository.saveAndFlush(newHighscore);
 
-      HighscoreVersion highscoreVersion = newHighscore.toVersion(isPlayed(eventOrigin)
+      HighscoreVersion highscoreVersion = newHighscore.toVersion(eventOrigin.isAfterGame()
           ? HighscoreVersion.INITIAL_VERSION : HighscoreVersion.INITIAL_VERSION_EXISTING_SCORES, emptyRaw.toString());
       //!!! this is the first highscore version, so the old RAW value must be corrected to NULL
       highscoreVersion.setOldRaw(null);
@@ -765,6 +765,9 @@ public class HighscoreService implements InitializingBean {
     List<Score> newScores = highscoreParser.parseScores(newHighscore.getLastModified(), newHighscore.getRaw(), game, serverId);
     List<Score> oldScores = getOrCloneOldHighscores(oldHighscore, game, oldRaw, serverId, newScores);
     List<HighscoreChangeEvent> highscoreChangeEvents = new ArrayList<>();
+    //e.g. after the switch to the VPX 10.9 folders next to the table
+    boolean fileChanged = !StringUtils.isEmpty(oldHighscore.getFilename()) && !StringUtils.isEmpty(newHighscore.getFilename())
+        && !oldHighscore.getFilename().equals(newHighscore.getFilename());
     if (!oldScores.isEmpty()) {
       List<Integer> changedPositions = calculateChangedPositions(game.getGameDisplayName(), oldScores, newScores);
       if (changedPositions.isEmpty()) {
@@ -775,6 +778,7 @@ public class HighscoreService implements InitializingBean {
         LOG.info("Calculated changed positions for '{}': {}", game.getRom(), changedPositions);
         SLOG.info("Calculated changed positions for '" + game.getRom() + "': " + changedPositions.stream().map(String::valueOf).collect(Collectors.joining(", ")));
         if (!changedPositions.isEmpty()) {
+          List<Score> sharedScores = getScoresOfSharedFile(game, newHighscore.getFilename(), serverId);
           for (Integer changedPosition : changedPositions) {
             //so we have a highscore update, let's decide the distribution
             Score oldScore = oldScores.get(changedPosition - 1);
@@ -791,6 +795,9 @@ public class HighscoreService implements InitializingBean {
             if (!scoreFilter.isScoreFiltered(newScore)) {
               //finally, fire the update event to notify all listeners
               HighscoreChangeEvent event = new HighscoreChangeEvent(game, oldScore, newScore, newRaw, oldScores.size(), initialScore, eventOrigin);
+              //the scores of another file are older, except the ones of known players after a game
+              boolean olderScore = fileChanged && (!eventOrigin.isAfterGame() || newScore.getPlayer() == null);
+              event.setEventReplay(olderScore || sharedScores.stream().anyMatch(score -> score.matches(newScore)));
               highscoreChangeEvents.add(event);
             }
           }
@@ -821,10 +828,25 @@ public class HighscoreService implements InitializingBean {
   }
 
   /**
-   * Whether the scan has been triggered by a table that was played, so that the scores may include new ones.
+   * The scores that are already known for the other tables with the same highscore file, e.g. if VPX 10.8 and 10.9 share
+   * the nvram folder.
    */
-  private static boolean isPlayed(@NonNull EventOrigin eventOrigin) {
-    return EventOrigin.TABLE_EXIT_EVENT.equals(eventOrigin) || EventOrigin.HIGHSCORE_FILE_CHANGE.equals(eventOrigin);
+  @NonNull
+  private List<Score> getScoresOfSharedFile(@NonNull Game game, @Nullable String filename, long serverId) {
+    List<Score> result = new ArrayList<>();
+    if (StringUtils.isEmpty(filename) || gameService == null) {
+      return result;
+    }
+    for (Highscore other : highscoreRepository.findByFilename(filename)) {
+      if (other.getGameId() == game.getId() || StringUtils.isEmpty(other.getRaw())) {
+        continue;
+      }
+      Game otherGame = gameService.getGame(other.getGameId());
+      if (otherGame != null) {
+        result.addAll(highscoreParser.parseScores(other.getLastModified(), other.getRaw(), otherGame, serverId));
+      }
+    }
+    return result;
   }
 
   /**

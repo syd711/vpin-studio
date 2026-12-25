@@ -11,16 +11,20 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.highscores.HighscoreMetadata;
 import de.mephisto.vpin.server.highscores.HighscoreService;
-import de.mephisto.vpin.server.listeners.EventOrigin;
+import de.mephisto.vpin.server.highscores.Score;
 import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.players.PlayerService;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -88,22 +92,38 @@ public class DiscordBotResponseService implements DiscordBotCommandListener, Ini
           return () -> "Missing search parameter for \"hs\" command.";
         }
 
-        List<Game> matches = findGames(term, 1);
+        List<Game> matches = findGames(term, Integer.MAX_VALUE);
         if (matches.isEmpty()) {
           return () -> "No matching table found for \"" + cmd.getParameter() + "\"";
         }
 
-        Game game = matches.getFirst();
-        HighscoreMetadata metadata = highscoreService.scanScore(game, EventOrigin.BOT_CMD);
+        //the same table may be installed for several emulators, e.g. VPX 10.8 and 10.9: use the first one with a highscore
+        List<Game> candidates = isId(matches.getFirst(), term) ? List.of(matches.getFirst()) : getSameTables(matches.getFirst(), matches);
+        Game game = candidates.getFirst();
+        HighscoreMetadata metadata = null;
+        for (Game candidate : candidates) {
+          HighscoreMetadata candidateMetadata = readHighscore(candidate);
+          boolean hasScore = candidateMetadata != null && !StringUtils.isEmpty(candidateMetadata.getRaw());
+          if (metadata == null || hasScore) {
+            game = candidate;
+            metadata = candidateMetadata;
+          }
+          if (hasScore) {
+            break;
+          }
+        }
+
+        String tableName = getTableName(game, matches);
         if (metadata == null) {
-          return () -> "Highscore for '" + game.getGameDisplayName() + "' retrieval failed.";
+          return () -> "Highscore for '" + tableName + "' retrieval failed.";
         }
-        if (StringUtils.isEmpty(metadata.getRaw()) && !StringUtils.isEmpty(metadata.getStatus())) {
+        if (StringUtils.isEmpty(metadata.getRaw())) {
           String status = metadata.getStatus();
-          return () -> "Highscore for '" + game.getGameDisplayName() + "' retrieval failed: " + status;
+          return () -> "Highscore for '" + tableName + "' retrieval failed" + (StringUtils.isEmpty(status) ? "." : ": " + status);
         }
-        ScoreSummary highscores = highscoreService.getScoreSummary(cmd.getServerId(), game);
-        return () -> DiscordBotCommandResponseFactory.createHighscoreMessage(game, highscores);
+        List<Score> scores = highscoreService.parseScores(Instant.now(), metadata.getRaw(), game, cmd.getServerId());
+        String message = DiscordBotCommandResponseFactory.createHighscoreMessage(tableName, metadata.getRaw(), scores);
+        return () -> message;
       }
       case BotCommand.CMD_FIND: {
         String term = normalize(cmd.getParameter());
@@ -117,7 +137,7 @@ public class DiscordBotResponseService implements DiscordBotCommandListener, Ini
         }
 
         StringBuilder builder = new StringBuilder();
-        matches.forEach(g -> builder.append(g.getGameDisplayName()).append(" [ID ").append(g.getId()).append("]\n"));
+        matches.forEach(g -> builder.append(getTableName(g, matches)).append(" [ID ").append(g.getId()).append("]\n"));
         return builder::toString;
       }
       case BotCommand.CMD_RANKS: {
@@ -143,6 +163,35 @@ public class DiscordBotResponseService implements DiscordBotCommandListener, Ini
     return () -> "Unknown bot command \"" + cmd.getContent() + "\"\n\n" + DiscordBotCommandResponseFactory.COMMAND_SUMMARY;
   }
 
+  /**
+   * Only reads the highscore file: a scan would save a score that has just been made before the scan after the game
+   * can credit it to the active player.
+   */
+  @Nullable
+  private HighscoreMetadata readHighscore(@NonNull Game game) {
+    return game.isVpxGame() || game.isFpGame() ? highscoreService.readHighscore(game) : null;
+  }
+
+  private static boolean isId(@NonNull Game game, @NonNull String term) {
+    return String.valueOf(game.getId()).equals(term);
+  }
+
+  @NonNull
+  private static List<Game> getSameTables(@NonNull Game game, @NonNull List<Game> games) {
+    return games.stream().filter(g -> Strings.CI.equals(g.getGameDisplayName(), game.getGameDisplayName())).toList();
+  }
+
+  /**
+   * The name of the table, with its emulator if there are several tables with this name.
+   */
+  @NonNull
+  private static String getTableName(@NonNull Game game, @NonNull List<Game> games) {
+    if (getSameTables(game, games).size() > 1 && game.getEmulator() != null) {
+      return game.getGameDisplayName() + " (" + game.getEmulator().getName() + ")";
+    }
+    return game.getGameDisplayName();
+  }
+
   private static String normalize(String parameter) {
     return StringUtils.trimToEmpty(parameter).toLowerCase();
   }
@@ -154,7 +203,7 @@ public class DiscordBotResponseService implements DiscordBotCommandListener, Ini
     List<Game> games = gameService.getKnownGames(-1);
     List<Game> matches = new ArrayList<>();
     for (Game game : games) {
-      if (String.valueOf(game.getId()).equals(term)) {
+      if (isId(game, term)) {
         matches.add(game);
         break;
       }

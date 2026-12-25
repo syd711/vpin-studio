@@ -88,6 +88,9 @@ public class McpBackglassInstallJob implements Job {
       descriptor.setTempFilename(download.file().getAbsolutePath());
       descriptor.setUploadType(uploadType);
       directB2SResource.importDirectB2s(descriptor);
+      if (descriptor.getError() != null) {
+        throw new McpToolException(descriptor.getError());
+      }
 
       result.setStatus(ServerMessages.get("backglass.download.installed", locale, fileName));
       result.setProgress(1);

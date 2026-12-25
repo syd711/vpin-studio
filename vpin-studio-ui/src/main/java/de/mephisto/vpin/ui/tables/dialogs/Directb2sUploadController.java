@@ -45,6 +45,11 @@ public class Directb2sUploadController extends BaseUploadController {
 
 
   @Override
+  protected GameRepresentation getPluginGame() {
+    return game;
+  }
+
+  @Override
   protected UploadProgressModel createUploadModel() {
     boolean append = uploadAndAppendRadio.isSelected();
     return new DirectB2SUploadProgressModel(game.getId(), Messages.get("dialog.upload_directb2s"), getSelection(), append);

@@ -1,12 +1,10 @@
 package de.mephisto.vpin.ui.tables.dialogs;
 
 import de.mephisto.vpin.commons.utils.i18n.Messages;
-import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
-import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.UploadProgressModel;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
@@ -39,11 +37,15 @@ public class AltSoundUploadController extends BaseUploadController {
       this.romLabel.setText(this.game.getRom());
       this.tableLabel.setText(this.game.getGameDisplayName());
 
-      GameEmulatorRepresentation gameEmulator = Studio.client.getEmulatorService().getGameEmulator(this.game.getEmulatorId());
-      this.emulatorCombo.setValue(gameEmulator);
+      setFixedEmulator(this.game);
     }
 
     super.setFile(stage, file, uploaderAnalysis, finalizer);
+  }
+
+  @Override
+  protected GameRepresentation getPluginGame() {
+    return game;
   }
 
   @Override

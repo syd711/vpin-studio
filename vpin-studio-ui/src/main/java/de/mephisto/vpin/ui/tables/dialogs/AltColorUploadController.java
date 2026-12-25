@@ -18,6 +18,11 @@ public class AltColorUploadController extends BaseUploadController {
   }
 
   @Override
+  protected GameRepresentation getPluginGame() {
+    return game;
+  }
+
+  @Override
   protected UploadProgressModel createUploadModel() {
     return new AltColorUploadProgressModel(this.game.getId(), Messages.get("dialog.upload_altcolor"), getSelection(), "altcolor");
   }

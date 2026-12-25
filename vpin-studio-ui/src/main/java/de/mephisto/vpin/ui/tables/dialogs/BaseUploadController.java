@@ -20,6 +20,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.apache.commons.lang3.StringUtils;
@@ -73,6 +74,16 @@ public abstract class BaseUploadController implements Initializable, DialogContr
   @FXML
   protected Label descriptionLabel;
 
+  /**
+   * Only in the dialogs of assets VPX 10.9 needs a plugin for, see {@link EnablePluginsOption}.
+   */
+  @FXML
+  @Nullable
+  private VBox pluginsBox;
+
+  @Nullable
+  private EnablePluginsOption pluginsOption;
+
   protected GameEmulatorRepresentation emulator;
 
   /**
@@ -124,6 +135,9 @@ public abstract class BaseUploadController implements Initializable, DialogContr
    * Upload done, the finalizer is only called if all files have been installed.
    */
   protected void onUploadDone(ProgressResultModel result) {
+    if (result.isSuccess() && pluginsOption != null) {
+      pluginsOption.apply();
+    }
     if (result.isSuccess() && finalizer != null) {
       finalizer.run();
     }
@@ -196,6 +210,9 @@ public abstract class BaseUploadController implements Initializable, DialogContr
     this.selection = null;
 
     this.uploadBtn.setDisable(true);
+    if (pluginsBox != null) {
+      pluginsOption = new EnablePluginsOption(pluginsBox);
+    }
 
     if (useEmulators) {
       this.fileNameField.textProperty().addListener((observableValue, s, t1) -> uploadBtn.setDisable(StringUtils.isEmpty(t1) || !isTableSelected()));
@@ -305,6 +322,24 @@ public abstract class BaseUploadController implements Initializable, DialogContr
    */
   private boolean isTableSelected() {
     return !tableRequired || tableCombo.getValue() != null;
+  }
+
+  /**
+   * The table the upload is for, decides if the option to enable the VPX plugins is shown.
+   */
+  @Nullable
+  protected GameRepresentation getPluginGame() {
+    return null;
+  }
+
+  /**
+   * Shows the emulator of the table the dialog has been opened for. The table decides where the files are installed.
+   */
+  protected void setFixedEmulator(@Nullable GameRepresentation game) {
+    if (game != null) {
+      setSelectedEmulator(Studio.client.getEmulatorService().getGameEmulator(game.getEmulatorId()));
+      emulatorCombo.setDisable(true);
+    }
   }
 
   protected boolean isFpOnly() {
@@ -441,5 +476,8 @@ public abstract class BaseUploadController implements Initializable, DialogContr
     this.fileBtn.setDisable(false);
     this.fileNameField.setDisable(false);
     this.cancelBtn.setDisable(false);
+    if (pluginsOption != null) {
+      pluginsOption.update(getPluginGame(), analysis == null ? EnablePluginsOption.getRequiredPlugins(assetType, getSelection(), uploaderAnalysis) : List.of());
+    }
   }
 }

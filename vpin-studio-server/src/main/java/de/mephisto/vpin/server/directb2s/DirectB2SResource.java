@@ -404,6 +404,9 @@ public class DirectB2SResource {
   public void importDirectB2s(UploadDescriptor descriptor) throws Exception {
     int gameId = descriptor.getGameId();
     universalUploadService.importFileBasedAssets(descriptor, AssetType.DIRECTB2S);
+    if (!StringUtils.isEmpty(descriptor.getError())) {
+      return;
+    }
     gameService.resetUpdate(gameId, VpsDiffTypes.b2s);
     // only the backglass of the game changed, no need for a full re-scan
     Game game = gameService.getGame(gameId);

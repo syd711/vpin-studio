@@ -350,17 +350,28 @@ public class MusicServiceTest {
   }
 
   @Test
-  void installMusic_legacyLayout_skipsMissingMusicFolder(@TempDir Path tempDir) throws IOException {
-    File bundle = musicBundle(tempDir);
+  void installMusic_legacyLayout_createsMissingMusicFolder(@TempDir Path tempDir) throws IOException {
     File musicFolder = tempDir.resolve("Music").toFile();
-    GameEmulator emulator = mock(GameEmulator.class);
+
+    assertNull(installLegacyMusic(tempDir, musicFolder));
+
+    assertTrue(new File(musicFolder, "theme.mp3").exists());
+  }
+
+  @Test
+  void installMusic_legacyLayout_reportsMissingInstallation(@TempDir Path tempDir) throws IOException {
+    File musicFolder = tempDir.resolve("missing/Music").toFile();
+
+    assertNotNull(installLegacyMusic(tempDir, musicFolder));
+
+    assertFalse(musicFolder.getParentFile().exists());
+  }
+
+  private String installLegacyMusic(Path tempDir, File musicFolder) throws IOException {
     Game tableGame = mock(Game.class);
     when(folderLookupService.isPerTableFileStructure(tableGame)).thenReturn(false);
     when(folderLookupService.getMusicFolder(tableGame)).thenReturn(musicFolder);
-
-    musicService.installMusic(bundle, tableGame, emulator, mock(UploaderAnalysis.class));
-
-    assertFalse(musicFolder.exists());
+    return musicService.installMusic(musicBundle(tempDir), tableGame, mock(GameEmulator.class), mock(UploaderAnalysis.class));
   }
 
   private static File musicBundle(Path tempDir) throws IOException {

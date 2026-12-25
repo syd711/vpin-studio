@@ -66,9 +66,13 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
   @Autowired
   private NotificationService notificationService;
 
+  /** the time of the last launch event */
+  private volatile long lastLaunch;
+
   @Override
   public void tableLaunched(TableStatusChangedEvent event) {
     Game game = event.getGame();
+    lastLaunch = TableStatusChangedEvent.getEventTime(event);
 
     boolean pupPackDisabled = pupPacksService.isPupPackDisabled(game);
     if (pupPackDisabled && event.getOrigin().equals(TableStatusChangedOrigin.ORIGIN_POPPER)) {
@@ -148,7 +152,10 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
     Game game = event.getGame();
     LOG.info("Executing table exit commands for '{}'", game);
     SLOG.info("Executing table exit commands for '" + game + "'");
-    discordService.setActivity(null);
+    //the next table may have been launched already, since other listeners are processed before
+    if (lastLaunch <= TableStatusChangedEvent.getEventTime(event)) {
+      discordService.setActivity(null);
+    }
 
     long delay = EXIT_DELAY - event.getEventAgeMs();
     if (delay > 0) {

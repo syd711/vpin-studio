@@ -48,6 +48,7 @@ public class AltSoundUploadProgressModel extends UploadProgressModel {
     catch (Exception e) {
       progressResultModel.addError();
       LOG.error("Alt sound upload failed: " + e.getMessage(), e);
+      showUploadError(e);
     }
   }
 }

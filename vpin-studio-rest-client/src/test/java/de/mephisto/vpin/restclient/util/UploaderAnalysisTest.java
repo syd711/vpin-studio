@@ -460,7 +460,38 @@ public class UploaderAnalysisTest {
   public void testGetRelativeMusicPath() {
     UploaderAnalysis analysis = newAnalysis("MyGame/music/theme.mp3");
     assertEquals("MyGame/music/", analysis.getRelativeMusicPath());
-    assertEquals("music/", analysis.getRelativeMusicPathWithoutMusicFolder());
+    assertEquals("", analysis.getRelativeMusicPathWithoutMusicFolder());
+  }
+
+  @Test
+  public void testMusicPathStartsBelowTheMusicFolder() {
+    assertEquals("primus/", newAnalysis("Primus 1.1/Music/primus/a.mp3").getRelativeMusicPathWithoutMusicFolder());
+    assertEquals("primus/", newAnalysis("Music/primus/a.mp3").getRelativeMusicPathWithoutMusicFolder());
+    assertEquals("My Music/primus/", newAnalysis("My Music/primus/a.mp3").getRelativeMusicPathWithoutMusicFolder());
+    assertEquals("Primus 1.1/Music/", UploaderAnalysis.getMusicRootFolder("Primus 1.1/Music/primus/"));
+    assertNull(UploaderAnalysis.getMusicRootFolder("My Music/primus/"));
+  }
+
+  @Test
+  public void testDmdInstallPathWithoutWrapperFolder() {
+    assertEquals("UltraDMD", newAnalysis("MyGame/UltraDMD/video.mp4").getDMDInstallPath());
+    assertEquals("TableDMD", newAnalysis("My Game 1.0/TableDMD/video.mp4").getDMDInstallPath());
+    assertNull(newAnalysis("MyGame/a.png").getDMDInstallPath());
+  }
+
+  @Test
+  public void testAssetTypesOfTableFiles() {
+    assertEquals(List.of(AssetType.VBS, AssetType.NIX, AssetType.SCV), newAnalysis("a/Table.vbs", "a/Table.nix", "a/Table.scv").getAssetTypes());
+    assertEquals(List.of(AssetType.CFG), newAnalysis("taf.cfg").getAssetTypes());
+    assertEquals(1, newAnalysis("taf.cRZ").getAssetTypes().size());
+  }
+
+  @Test
+  public void testScriptsOfPupPackAreNoTableScripts() {
+    UploaderAnalysis analysis = newAnalysis("MyPack/screens.pup", "MyPack/helper.vbs", "MyPack/settings.ini", "MyPack/video.cfg");
+    assertTrue(analysis.getFileNamesForAssetType(AssetType.VBS).isEmpty());
+    assertTrue(analysis.getFileNamesForAssetType(AssetType.INI).isEmpty());
+    assertEquals(List.of(AssetType.PUP_PACK), analysis.getAssetTypes());
   }
 
   @Test

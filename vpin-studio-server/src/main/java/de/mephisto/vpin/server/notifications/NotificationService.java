@@ -225,7 +225,8 @@ public class NotificationService implements InitializingBean, PreferenceChangedL
    * Called once the highscore of the given event has actually been posted to Discord.
    */
   public void discordHighscorePublished(@NonNull HighscoreChangeEvent event) {
-    if (!isEnabled(NotificationSettings::isDiscordNotification) || !isPlayEvent(event)) {
+    //only scores of played tables are posted, the ones of a scan during the game are not shown
+    if (!isEnabled(NotificationSettings::isDiscordNotification) || EventOrigin.COMPETITION_UPDATE.equals(event.getEventOrigin())) {
       return;
     }
 

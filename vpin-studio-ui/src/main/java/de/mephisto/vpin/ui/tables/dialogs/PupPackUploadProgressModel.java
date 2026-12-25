@@ -49,6 +49,7 @@ public class PupPackUploadProgressModel extends UploadProgressModel {
     catch (Exception e) {
       progressResultModel.addError();
       LOG.error("PUP pack upload failed: " + e.getMessage(), e);
+      showUploadError(e);
     }
   }
 }

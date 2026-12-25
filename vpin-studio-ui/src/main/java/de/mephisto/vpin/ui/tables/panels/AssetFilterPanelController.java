@@ -51,6 +51,12 @@ public class AssetFilterPanelController implements Initializable {
   private Label assetNvRamLabel;
   @FXML
   private Label assetDmdLabel;
+  @FXML
+  private Label assetVbsLabel;
+  @FXML
+  private Label assetNixLabel;
+  @FXML
+  private Label assetScvLabel;
 
 
   @FXML
@@ -107,6 +113,9 @@ public class AssetFilterPanelController implements Initializable {
     assetRomLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.ROM) == null);
     assetCfgLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.CFG) == null);
     assetNvRamLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.NV) == null);
+    assetVbsLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.VBS) == null);
+    assetNixLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.NIX) == null);
+    assetScvLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.SCV) == null);
 
 
     assetCfgLabel.setText(Messages.get("tables.table_upload.cfg_file"));
@@ -167,6 +176,10 @@ public class AssetFilterPanelController implements Initializable {
         || assetMediaLabel.isVisible()
         || assetBackglassLabel.isVisible()
         || assetPupPackLabel.isVisible()
+        || assetVbsLabel.isVisible()
+        || assetNixLabel.isVisible()
+        || assetScvLabel.isVisible()
+        || assetDmdLabel.isVisible()
         || assetRomLabel.isVisible());
   }
 
@@ -202,5 +215,8 @@ public class AssetFilterPanelController implements Initializable {
     assetRomLabel.managedProperty().bindBidirectional(assetRomLabel.visibleProperty());
     assetCfgLabel.managedProperty().bindBidirectional(assetCfgLabel.visibleProperty());
     assetNvRamLabel.managedProperty().bindBidirectional(assetNvRamLabel.visibleProperty());
+    assetVbsLabel.managedProperty().bindBidirectional(assetVbsLabel.visibleProperty());
+    assetNixLabel.managedProperty().bindBidirectional(assetNixLabel.visibleProperty());
+    assetScvLabel.managedProperty().bindBidirectional(assetScvLabel.visibleProperty());
   }
 }

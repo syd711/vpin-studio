@@ -200,6 +200,33 @@ public class UniversalUploadServiceTest {
   }
 
   @Test
+  void importFileBasedAssets_archiveWithoutMatchingFile_isAnError(@TempDir Path tempDir) throws Exception {
+    File archive = tempDir.resolve("upload.zip").toFile();
+    try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
+      zip.putNextEntry(new ZipEntry("readme.txt"));
+      zip.write(1);
+      zip.closeEntry();
+    }
+    UploadDescriptor descriptor = new UploadDescriptor();
+    descriptor.setGameId(1);
+    descriptor.setOriginalUploadFileName("upload.zip");
+    descriptor.setTempFilename(archive.getAbsolutePath());
+
+    universalUploadService.importFileBasedAssets(descriptor, AssetType.INI);
+
+    assertThat(descriptor.getError()).contains("upload.zip").contains(".ini");
+  }
+
+  @Test
+  void importFileBasedAssets_wrongFileType_isAnError(@TempDir Path tempDir) throws Exception {
+    UploadDescriptor descriptor = iniUpload(tempDir);
+
+    universalUploadService.importFileBasedAssets(descriptor, AssetType.POV);
+
+    assertThat(descriptor.getError()).contains(".pov");
+  }
+
+  @Test
   void tablePupVideosFolder_vpx109WithoutPupFolder(@TempDir Path tempDir) {
     File tables = tempDir.resolve("Tables").toFile();
     GameEmulator emulator = mock(GameEmulator.class);

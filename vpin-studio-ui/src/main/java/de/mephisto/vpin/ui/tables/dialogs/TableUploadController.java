@@ -145,7 +145,7 @@ public class TableUploadController implements Initializable, DialogController {
   /**
    * Whether the VPX plugins an archive needs are enabled, true if not set.
    */
-  private static final String ENABLE_PLUGINS = "tableUploadEnablePlugins";
+  private static final String ENABLE_PLUGINS = EnablePluginsOption.ENABLE_PLUGINS;
 
   /**
    * The plugins the archive needs that are disabled in the VPinballX.ini of the selected emulator.

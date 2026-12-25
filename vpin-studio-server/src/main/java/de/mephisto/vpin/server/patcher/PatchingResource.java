@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.games.*;
+import de.mephisto.vpin.server.util.ServerMessages;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,16 +56,21 @@ public class PatchingResource {
       File difFile = tempFile;
       if (analysis.isArchive()) {
         String patchFile = analysis.getPatchFile();
-        difFile = File.createTempFile(uploadDescriptor.getTempFilename(), ".dif");
+        difFile = File.createTempFile("patch", ".dif");
+        uploadDescriptor.getTempFiles().add(difFile);
         PackageUtil.unpackTargetFile(tempFile, difFile, patchFile);
       }
 
-      File temporaryVpxFile = File.createTempFile(uploadDescriptor.getTempFilename(), ".dif");
+      File temporaryVpxFile = File.createTempFile("patched", ".vpx");
+      uploadDescriptor.getTempFiles().add(temporaryVpxFile);
 
       //patch table
       String error = patchingService.patch(game, difFile, temporaryVpxFile);
       if (!StringUtils.isEmpty(error)) {
         throw new UnsupportedOperationException(error);
+      }
+      if (temporaryVpxFile.length() == 0) {
+        throw new UnsupportedOperationException(ServerMessages.msg("upload.error.patch_empty"));
       }
 
       //apply game media or replace file
@@ -72,15 +78,7 @@ public class PatchingResource {
         gameMediaService.uploadAndClone(temporaryVpxFile, uploadDescriptor, analysis);
       }
       else if (uploadDescriptor.getUploadType().equals(UploadType.uploadAndReplace)) {
-        File originalGameFile = game.getGameFile();
-        if (originalGameFile.delete()) {
-          LOG.info("Deleted existing game file {}", originalGameFile.getAbsolutePath());
-          org.apache.commons.io.FileUtils.copyFile(temporaryVpxFile, originalGameFile);
-          LOG.info("Replace game file {} with {}", originalGameFile.getAbsolutePath(), temporaryVpxFile.getAbsolutePath());
-        }
-        else {
-          throw new UnsupportedOperationException("Failed to delete existing game file \"" + originalGameFile.getAbsolutePath() + "\"");
-        }
+        gameMediaService.replaceWithPatchedTable(game, temporaryVpxFile, uploadDescriptor);
       }
       else {
         throw new UnsupportedOperationException("Invalid upload type: " + uploadDescriptor.getUploadType());
@@ -89,6 +87,13 @@ public class PatchingResource {
       //process additional assets of the archive
       if (analysis.isArchive()) {
         universalUploadService.processGameAssets(uploadDescriptor, analysis);
+      }
+
+      if (uploadDescriptor.getUploadType().equals(UploadType.uploadAndClone) && uploadDescriptor.getGameId() > 0) {
+        Game clone = gameService.getGame(uploadDescriptor.getGameId());
+        if (clone != null) {
+          gameMediaService.completePerTableInstallation(clone);
+        }
       }
     }
     catch (Exception e) {
@@ -99,6 +104,9 @@ public class PatchingResource {
       uploadDescriptor.finalizeUpload();
       LOG.info("Import finished, took {} ms.", (System.currentTimeMillis() - start));
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.DIF, null);
+      if (uploadDescriptor.getGameId() > 0 && uploadDescriptor.getGameId() != game.getId()) {
+        gameLifecycleService.notifyGameAssetsChanged(uploadDescriptor.getGameId(), AssetType.DIF, null);
+      }
     }
     LOG.info("****************************** /Patcher Finished *************************************");
     return uploadDescriptor;

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.frontend;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,8 +23,11 @@ public class FrontendStatusEventsResource {
   @Autowired
   private FrontendStatusService frontendStatusService;
 
+  /**
+   * @param emuDirOrName not sent by the scripts of PinballX, the emulator is resolved from the path of the table then
+   */
   @PostMapping("/gameLaunch")
-  public boolean gameLaunch(@RequestParam("table") String table, @RequestParam("emu") String emuDirOrName) {
+  public boolean gameLaunch(@RequestParam("table") String table, @RequestParam(value = "emu", required = false) @Nullable String emuDirOrName) {
     return frontendStatusService.gameLaunch(table, emuDirOrName);
   }
 
@@ -37,7 +41,7 @@ public class FrontendStatusEventsResource {
   }
 
   @PostMapping("/gameExit")
-  public boolean gameExit(@RequestParam("table") String table, @RequestParam("emu") String emuDirOrName) {
+  public boolean gameExit(@RequestParam("table") String table, @RequestParam(value = "emu", required = false) @Nullable String emuDirOrName) {
     return frontendStatusService.gameExit(table, emuDirOrName);
   }
 

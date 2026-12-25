@@ -48,6 +48,10 @@ public class DiscordClient {
   private final String botToken;
   private final long botId;
   private volatile long defaultGuildId;
+  /**
+   * The server that was not found by the last lookup. Logged once, since there is a lookup for every parsed score.
+   */
+  private volatile long missingGuildId;
 
   public DiscordClient(String botToken, DiscordCommandResolver commandResolver) throws Exception {
     this.listenerAdapter = new DiscordListenerAdapter(this, commandResolver);
@@ -337,7 +341,13 @@ public class DiscordClient {
     }
     Guild guild = jda.getGuildById(id);
     if (guild == null) {
-      LOG.error("No Discord server found for id \"{}\"", id);
+      if (missingGuildId != id) {
+        missingGuildId = id;
+        LOG.warn("No Discord server found for id \"{}\", check the server selection in the bot settings.", id);
+      }
+    }
+    else if (missingGuildId == id) {
+      missingGuildId = 0;
     }
     return guild;
   }

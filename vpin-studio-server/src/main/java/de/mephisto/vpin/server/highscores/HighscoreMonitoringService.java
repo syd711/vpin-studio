@@ -32,9 +32,11 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -233,6 +235,11 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
       LOG.info("Detected highscore file change of \"{}\", but no matching game was found.", file.getAbsolutePath());
       return;
     }
+
+    //the played table first: it reports the new scores, they are known already for the other tables with this file
+    Object activeGameId = preferencesService.getPreferenceValue(PreferenceNames.ACTIVE_GAME);
+    games = new ArrayList<>(games);
+    games.sort(Comparator.comparing(game -> !Objects.equals(game.getId(), activeGameId)));
 
     for (Game game : games) {
       LOG.info("Detected highscore file change of \"{}\", triggering highscore scan for \"{}\".", file.getAbsolutePath(), game.getGameDisplayName());

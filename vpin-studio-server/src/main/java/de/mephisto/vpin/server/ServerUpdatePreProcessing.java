@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static de.mephisto.vpin.commons.SystemInfo.RESOURCES;
@@ -62,8 +63,6 @@ public class ServerUpdatePreProcessing {
             try {
                 Thread.currentThread().setName("ServerUpdatePreProcessing");
                 long start = System.currentTimeMillis();
-
-                runScriptCheck();
 
                 runDownloadableInstallationsCheck();
 
@@ -267,31 +266,37 @@ public class ServerUpdatePreProcessing {
         }
     }
 
-    private void runScriptCheck() {
+    /**
+     * Creates the scripts PinballX calls and updates the port in existing ones, other changes of the user are kept.
+     */
+    static void updateFrontendScripts(File scriptFolder, int port) {
         if (!OSUtil.isWindows()) {
             // the scripts are Windows batch files, used by the frontend launch configurations
             return;
         }
         try {
-            File scriptFolder = new File(RESOURCES, "scripts/");
             scriptFolder.mkdirs();
-
-            File emulatorLaunchScript = new File(scriptFolder, "emulator-launch.bat");
-            if (!emulatorLaunchScript.exists()) {
-                Files.write(emulatorLaunchScript.toPath(), "curl -X POST --data-urlencode \"table=%~1\" http://localhost:8089/service/gameLaunch".getBytes());
-            }
-            File emulatorExitScript = new File(scriptFolder, "emulator-exit.bat");
-            if (!emulatorExitScript.exists()) {
-                Files.write(emulatorExitScript.toPath(), "curl -X POST --data-urlencode \"table=%~1\" http://localhost:8089/service/gameExit".getBytes());
-            }
-
-            File frontendLaunchScript = new File(scriptFolder, "frontend-launch.bat");
-            if (!frontendLaunchScript.exists()) {
-                Files.write(frontendLaunchScript.toPath(), "curl -X POST --data-urlencode \"system=\" http://localhost:8089/service/frontendLaunch".getBytes());
-            }
+            String url = " http://localhost:" + port + "/service/";
+            updateFrontendScript(new File(scriptFolder, "emulator-launch.bat"), "curl -X POST --data-urlencode \"table=%~1\"" + url + "gameLaunch", port);
+            updateFrontendScript(new File(scriptFolder, "emulator-exit.bat"), "curl -X POST --data-urlencode \"table=%~1\"" + url + "gameExit", port);
+            updateFrontendScript(new File(scriptFolder, "frontend-launch.bat"), "curl -X POST --data-urlencode \"system=\"" + url + "frontendLaunch", port);
         }
         catch (Exception e) {
-            LOG.error("Failed to scripting: {}", e.getMessage());
+            LOG.error("Failed to update the frontend scripts: {}", e.getMessage(), e);
+        }
+    }
+
+    private static void updateFrontendScript(File script, String defaultContent, int port) throws IOException {
+        if (!script.exists()) {
+            Files.writeString(script.toPath(), defaultContent, StandardCharsets.ISO_8859_1);
+            return;
+        }
+        // ISO-8859-1 keeps the bytes of any encoding
+        String content = Files.readString(script.toPath(), StandardCharsets.ISO_8859_1);
+        String updated = content.replaceAll("(?<prefix>http://localhost:)\\d+(?<path>/service/)", "${prefix}" + port + "${path}");
+        if (!updated.equals(content)) {
+            Files.writeString(script.toPath(), updated, StandardCharsets.ISO_8859_1);
+            LOG.info("Updated the server port of {} to {}", script.getAbsolutePath(), port);
         }
     }
 

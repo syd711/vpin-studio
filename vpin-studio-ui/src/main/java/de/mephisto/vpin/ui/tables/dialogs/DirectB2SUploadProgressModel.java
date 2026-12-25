@@ -48,6 +48,7 @@ public class DirectB2SUploadProgressModel extends UploadProgressModel {
     catch (Exception e) {
       progressResultModel.addError();
       LOG.error(".directb2s upload failed: " + e.getMessage(), e);
+      showUploadError(e);
     }
   }
 }

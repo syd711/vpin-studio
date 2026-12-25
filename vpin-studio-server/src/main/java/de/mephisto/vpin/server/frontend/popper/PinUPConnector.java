@@ -114,21 +114,45 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
     checkScript("PostScript", emulator, emulatorExitScript, CURL_COMMAND_TABLE_EXIT, CURL_COMMAND_TABLE_EXIT_LEGACY);
 
     String startupScript = this.getStartupScript();
-    if (!startupScript.contains(CURL_COMMAND_POPPER_START)) {
-      startupScript = startupScript + "\n" + CURL_COMMAND_POPPER_START + "\n";
-      this.updateStartupScript(startupScript);
+    String cleanedStartupScript = removeCallsToOtherPorts(startupScript, CURL_COMMAND_POPPER_START, SystemUtil.getPort());
+    if (!cleanedStartupScript.contains(CURL_COMMAND_POPPER_START)) {
+      cleanedStartupScript = cleanedStartupScript + "\n" + CURL_COMMAND_POPPER_START + "\n";
+    }
+    if (!cleanedStartupScript.equals(startupScript)) {
+      this.updateStartupScript(cleanedStartupScript);
     }
   }
 
   private void checkScript(String dbFieldName, GameEmulator emulator, String script, String call, String legacyCall) {
-    if (script.contains(legacyCall)) {
-      script = script.replace(legacyCall, "").trim();
+    String updated = removeCallsToOtherPorts(script, call, SystemUtil.getPort());
+    updated = removeCallsToOtherPorts(updated, legacyCall, SystemUtil.getPort());
+    if (updated.contains(legacyCall)) {
+      updated = updated.replace(legacyCall, "").trim();
     }
 
-    if (!script.contains(call)) {
-      script = script.trim() + "\n\n" + call;
-      this.updateScript(emulator.getName(), dbFieldName, script);
+    if (!updated.contains(call)) {
+      updated = updated.trim() + "\n\n" + call;
     }
+
+    if (!updated.equals(script)) {
+      this.updateScript(emulator.getName(), dbFieldName, updated);
+    }
+  }
+
+  /**
+   * Removes the lines that only have the given call with another port, written before the port of the server was changed.
+   */
+  @NonNull
+  static String removeCallsToOtherPorts(@NonNull String script, @NonNull String call, int port) {
+    String host = "http://localhost:";
+    int index = call.indexOf(host + port + "/");
+    if (index < 0) {
+      return script;
+    }
+    String before = call.substring(0, index + host.length());
+    String after = call.substring(before.length() + String.valueOf(port).length());
+    String regex = "(?m)^[ \\t]*" + Pattern.quote(before) + "(?!" + port + "/)\\d+" + Pattern.quote(after) + "[ \\t]*(\\r?\\n|\\z)";
+    return script.replaceAll(regex, "");
   }
 
   /**

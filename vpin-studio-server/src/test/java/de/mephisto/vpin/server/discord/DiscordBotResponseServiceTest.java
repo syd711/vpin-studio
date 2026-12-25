@@ -6,7 +6,10 @@ import de.mephisto.vpin.connectors.discord.DiscordCommandResolver;
 import de.mephisto.vpin.server.competitions.Competition;
 import de.mephisto.vpin.server.competitions.CompetitionService;
 import de.mephisto.vpin.server.games.GameService;
+import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.highscores.HighscoreMetadata;
 import de.mephisto.vpin.server.highscores.HighscoreService;
+import de.mephisto.vpin.server.highscores.Score;
 import de.mephisto.vpin.server.players.PlayerService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import de.mephisto.vpin.server.competitions.RankedPlayer;
 import de.mephisto.vpin.server.games.Game;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -135,7 +139,6 @@ public class DiscordBotResponseServiceTest {
   void onBotCommand_hsMatchesUppercaseSearchTerm() {
     Game game = game(5, "Medieval Madness");
     when(gameService.getKnownGames(-1)).thenReturn(List.of(game));
-    when(highscoreService.scanScore(eq(game), any())).thenReturn(null);
 
     BotCommandResponse response = service.onBotCommand(commandFor("hs Medieval MADNESS"));
 
@@ -149,11 +152,49 @@ public class DiscordBotResponseServiceTest {
     Game byName = game(1, "Table 12");
     Game byId = game(12, "Attack from Mars");
     when(gameService.getKnownGames(-1)).thenReturn(List.of(byName, byId));
-    when(highscoreService.scanScore(eq(byId), any())).thenReturn(null);
 
     BotCommandResponse response = service.onBotCommand(commandFor("hs 12"));
 
     assertTrue(response.toDiscordMarkup().contains("Attack from Mars"));
+  }
+
+  private Game game(int id, String name, String emulatorName) {
+    Game game = game(id, name);
+    GameEmulator emulator = mock(GameEmulator.class);
+    lenient().when(emulator.getName()).thenReturn(emulatorName);
+    lenient().when(game.getEmulator()).thenReturn(emulator);
+    lenient().when(game.isVpxGame()).thenReturn(true);
+    return game;
+  }
+
+  @Test
+  void onBotCommand_hsUsesInstallationWithScores_andDoesNotSaveThem() {
+    Game vpx108 = game(1, "Medieval Madness", "VPX 10.8");
+    Game vpx109 = game(2, "Medieval Madness", "VPX 10.9");
+    when(gameService.getKnownGames(-1)).thenReturn(List.of(vpx108, vpx109));
+    HighscoreMetadata metadata = new HighscoreMetadata();
+    metadata.setRaw("1) ??? 1.000.000");
+    when(highscoreService.readHighscore(vpx108)).thenReturn(new HighscoreMetadata());
+    when(highscoreService.readHighscore(vpx109)).thenReturn(metadata);
+    when(highscoreService.parseScores(any(), any(), eq(vpx109), anyLong())).thenReturn(List.of(new Score(Instant.now(), 2, "MFA", null, null, 1000000, 1)));
+
+    String markup = service.onBotCommand(commandFor("hs medieval")).toDiscordMarkup();
+
+    assertTrue(markup.contains("Medieval Madness (VPX 10.9)"), markup);
+    assertTrue(markup.contains("MFA"), markup);
+    assertFalse(markup.contains("???"), markup);
+    verify(highscoreService, never()).scanScore(any(Game.class), any());
+  }
+
+  @Test
+  void onBotCommand_findShowsEmulatorOfTablesWithSameName() {
+    List<Game> games = List.of(game(1, "Medieval Madness", "VPX 10.8"), game(2, "Medieval Madness", "VPX 10.9"));
+    when(gameService.getKnownGames(-1)).thenReturn(games);
+
+    String markup = service.onBotCommand(commandFor("find medieval")).toDiscordMarkup();
+
+    assertTrue(markup.contains("Medieval Madness (VPX 10.8) [ID 1]"), markup);
+    assertTrue(markup.contains("Medieval Madness (VPX 10.9) [ID 2]"), markup);
   }
 
   @Test

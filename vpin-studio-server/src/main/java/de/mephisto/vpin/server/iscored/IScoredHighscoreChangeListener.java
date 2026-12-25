@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.highscores.logging.SLOG;
 import de.mephisto.vpin.restclient.iscored.IScoredGameRoom;
 import de.mephisto.vpin.restclient.iscored.IScoredSettings;
+import de.mephisto.vpin.restclient.players.PlayerDomain;
 import de.mephisto.vpin.server.competitions.Competition;
 import de.mephisto.vpin.server.competitions.CompetitionService;
 import de.mephisto.vpin.server.games.Game;
@@ -24,6 +25,10 @@ import java.util.List;
 
 import static de.mephisto.vpin.server.VPinStudioServer.Features;
 
+/**
+ * Submits new highscores to the iScored game rooms. The same rules as for the Discord posts apply: only scores that have been
+ * made by playing the table are submitted, not the ones found after uploads, restored backups etc.
+ */
 @Service
 public class IScoredHighscoreChangeListener implements HighscoreChangeListener, InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(IScoredHighscoreChangeListener.class);
@@ -52,7 +57,20 @@ public class IScoredHighscoreChangeListener implements HighscoreChangeListener, 
     Game game = event.getGame();
     Score newScore = event.getNewScore();
 
-    if (event.isInitialScore()) {
+    if (!event.getEventOrigin().isPlayRelated()) {
+      LOG.info("Ignored iScored highscore change, the score was not found by playing a table ({}).", event.getEventOrigin());
+      SLOG.info("Ignored iScored highscore change, the score was not found by playing a table (" + event.getEventOrigin() + ").");
+      return;
+    }
+
+    if (event.isEventReplay()) {
+      LOG.info("Ignored iScored highscore change, the score {} is known already.", newScore.getFormattedScore());
+      SLOG.info("Ignored iScored highscore change, the score " + newScore.getFormattedScore() + " is known already.");
+      return;
+    }
+
+    //a default score of the table must not be submitted because a Discord member has the same initials
+    if (event.isInitialScore() && (!event.isFirstPlayedScore() || PlayerDomain.DISCORD.name().equals(newScore.getPlayer().getDomain()))) {
       LOG.info("Ignored iScored highscore change, because the highscore {} was detected as initial (default) score.", newScore.getFormattedScore());
       SLOG.info("Ignored iScored highscore change, because the highscore " + newScore.getFormattedScore() + " was detected as initial (default) score.");
       return;

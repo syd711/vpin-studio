@@ -34,6 +34,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -86,6 +87,11 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
   private final static int IPC_TIMEOUT_SECONDS = 5;
 
   private DiscordClientSettings settings;
+
+  /**
+   * The time of the last launch event.
+   */
+  private volatile long lastLaunch;
 
   /**
    * Only accessed by the executor thread.
@@ -171,31 +177,42 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
 
     String name = game != null ? game.getGameDisplayName() : null;
     String extTableId = game != null ? game.getExtTableId() : null;
-    executor.submit(() -> {
-      if (name == null) {
-        clearActivity();
-        return;
+    try {
+      executor.submit(() -> publishRichPresence(name, extTableId));
+    }
+    catch (RejectedExecutionException e) {
+      // the frontend exit event of the server shutdown, the presence has been cleared by shutdown()
+      LOG.debug("Skipped Discord rich presence update, the service has been shut down.");
+    }
+  }
+
+  /**
+   * Must be called on the executor thread.
+   */
+  private void publishRichPresence(@Nullable String name, @Nullable String extTableId) {
+    if (name == null) {
+      clearActivity();
+      return;
+    }
+
+    try {
+      Map<String, Object> activity = new LinkedHashMap<>();
+      activity.put("type", 0); // "Playing"
+      activity.put("details", name);
+      activity.put("status_display_type", 2); // show the details instead of the application name in the member list
+      activity.put("timestamps", Map.of("start", System.currentTimeMillis()));
+      String wheelUrl = getWheelUrl(extTableId);
+      if (wheelUrl != null) {
+        activity.put("assets", Map.of("large_image", wheelUrl, "large_text", name));
       }
 
-      try {
-        Map<String, Object> activity = new LinkedHashMap<>();
-        activity.put("type", 0); // "Playing"
-        activity.put("details", name);
-        activity.put("status_display_type", 2); // show the details instead of the application name in the member list
-        activity.put("timestamps", Map.of("start", System.currentTimeMillis()));
-        String wheelUrl = getWheelUrl(extTableId);
-        if (wheelUrl != null) {
-          activity.put("assets", Map.of("large_image", wheelUrl, "large_text", name));
-        }
-
-        sendActivity(activity);
-        LOG.info("Updated Discord rich presence to \"{}\"", name);
-      }
-      catch (IOException e) {
-        LOG.info("Discord rich presence update failed: {}", e.getMessage());
-        disconnect();
-      }
-    });
+      sendActivity(activity);
+      LOG.info("Updated Discord rich presence to \"{}\"", name);
+    }
+    catch (IOException e) {
+      LOG.info("Discord rich presence update failed: {}", e.getMessage());
+      disconnect();
+    }
   }
 
   /**
@@ -336,6 +353,7 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
 
   @Override
   public void tableLaunched(TableStatusChangedEvent event) {
+    lastLaunch = TableStatusChangedEvent.getEventTime(event);
     if (settings != null && settings.isStatusUpdateEnabled()) {
       updateRichPresence(event.getGame());
     }
@@ -343,7 +361,10 @@ public class DiscordClientService implements InitializingBean, PreferenceChanged
 
   @Override
   public void tableExited(TableStatusChangedEvent event) {
-    updateRichPresence(null);
+    // the next table may have been launched already, since other listeners are processed before
+    if (lastLaunch <= TableStatusChangedEvent.getEventTime(event)) {
+      updateRichPresence(null);
+    }
   }
 
   //-------------------- FrontendStatusChangeListener ------------------------------------------------------------------
