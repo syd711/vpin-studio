@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.events;
 
 import de.mephisto.vpin.restclient.players.PlayerRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
@@ -173,6 +174,14 @@ public class EventManager {
         listener.emulatorCreated(emulatorId);
       }
     }).start();
+  }
+
+  public void notifyEmulatorChanged(@NonNull GameEmulatorRepresentation emulator) {
+    Platform.runLater(() -> {
+      for (StudioEventListener listener : new ArrayList<>(listeners)) {
+        listener.emulatorChanged(emulator);
+      }
+    });
   }
 
   public void notifyEmulatorDeleted(int emulatorId) {

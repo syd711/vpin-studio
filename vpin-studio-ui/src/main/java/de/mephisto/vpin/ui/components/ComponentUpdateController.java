@@ -707,20 +707,6 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   }
 
   /**
-   * Shows or hides the tab of a view, a tab shown again is the last one.
-   */
-  public void setViewVisible(Tab tab, boolean visible) {
-    if (viewTabs != null && visible != viewTabs.getTabs().contains(tab)) {
-      if (visible) {
-        viewTabs.getTabs().add(tab);
-      }
-      else {
-        viewTabs.getTabs().remove(tab);
-      }
-    }
-  }
-
-  /**
    * Selects the given view now and whenever the shown log is cleared, the log is selected again once it is filled.
    */
   public void setEmptyLogView(Tab tab) {

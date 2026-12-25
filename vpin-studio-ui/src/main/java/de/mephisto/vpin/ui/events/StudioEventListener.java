@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.events;
 
 import de.mephisto.vpin.restclient.players.PlayerRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
@@ -55,6 +56,14 @@ public interface StudioEventListener {
    * An emulator has been created, in the "Emulators" view or by a side by side installation of VPX.
    */
   default void emulatorCreated(int emulatorId) {
+
+  }
+
+  /**
+   * The configuration of an emulator or its VPinballX.ini has been changed in the "Emulators" view, called on the
+   * JavaFX thread.
+   */
+  default void emulatorChanged(@NonNull GameEmulatorRepresentation emulator) {
 
   }
 

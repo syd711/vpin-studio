@@ -136,12 +136,13 @@ Standalone mode has its own emulator management now and supports several VPX ins
   instead.
 - **Live Tracking of Achievements**: The achievements preferences show if the last launched table could not be tracked live,
   because it belongs to another VPX installation or uses VPinMAME.
-- **VPX Plugins**: The "Plugins" tab also lists installed plugins that are not in the `VPinballX.ini` yet.
+- **VPX Plugins**: The plugins in the "Settings & Folders" tab also list installed plugins that are not in the `VPinballX.ini` yet.
 
 ### VPX 10.9 Plugins
 
-- **Plugins View**: For VPX 10.9 emulators, the "Visual Pinball" tab of the "Updates" view has a new "Plugins" tab. It lists
-  all plugins of the `VPinballX.ini` with their settings and shows if they are enabled, disabled or not installed.
+- **Plugins View**: For VPX 10.9 emulators, the "Settings & Folders" tab of "Visual Pinball" in the "Updates" view
+  lists all plugins of the `VPinballX.ini` with their folder and settings and shows if they are enabled, disabled or not
+  installed.
   Installed plugins can be enabled and disabled there, as long as VPX is not running.
 - **ROM / PinMAME**: The "VPin MAME" section of the tables sidebar has this name for VPX 10.9 tables. If a table uses the
   PinMAME plugin, the VPinMAME options and the NVOffset button are hidden, because the plugin ignores them, and the alias
@@ -177,6 +178,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
   and the settings check of the "Visual Pinball" tab, or by editing the file there, also remotely. An invalid ROMs folder and a missing game extension can be fixed too, if the
   correct value is known.
 - **Edit VPinballX.ini**: The "Emulators" view has a button to edit the `VPinballX.ini` of the selected VPX emulator.
+- **Updates View**: The "Visual Pinball" tab and its overview card are reloaded if a VPX emulator or its `VPinballX.ini` has
+  been changed in the "Emulators" view.
 - **PUP Packs**: The warning about PUP packs VPX does not find explains that VPX uses its own plugin instead of PinUP Player.
 
 ### VPS and Table Data

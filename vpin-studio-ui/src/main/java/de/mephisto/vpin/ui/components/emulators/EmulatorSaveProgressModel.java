@@ -62,7 +62,12 @@ public class EmulatorSaveProgressModel extends ProgressModel<GameEmulatorReprese
   public void finalizeModel(ProgressResultModel progressResultModel) {
     super.finalizeModel(progressResultModel);
     Platform.runLater(() -> {
-      emulatorsController.onReload();
+      if (saved != null) {
+        emulatorsController.reloadAfterChange(saved);
+      }
+      else {
+        emulatorsController.onReload();
+      }
       if (gamesFolderChanged && saved != null) {
         emulatorsController.openTableImportIfTablesFound(saved);
       }

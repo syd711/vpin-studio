@@ -297,6 +297,13 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
   }
 
   @Override
+  public void emulatorChanged(@NonNull GameEmulatorRepresentation emulator) {
+    if (emulator.isVpxEmulator()) {
+      thirdPartyVersionUpdated(ComponentType.vpinball);
+    }
+  }
+
+  @Override
   public void emulatorDeleted(int emulatorId) {
     thirdPartyVersionUpdated(ComponentType.vpinball);
   }

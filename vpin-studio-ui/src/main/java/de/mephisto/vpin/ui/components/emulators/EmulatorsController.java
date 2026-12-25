@@ -533,6 +533,14 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   }
 
   /**
+   * Notifies the other views about the saved emulator, after the reload for the same reason as
+   * {@link #reloadAfterDeletion(int)}.
+   */
+  public void reloadAfterChange(GameEmulatorRepresentation changed) {
+    reload(() -> EventManager.getInstance().notifyEmulatorChanged(changed));
+  }
+
+  /**
    * The other views are notified after the reload: it also reloads the emulators on the server, so they would
    * read an incomplete emulator list meanwhile.
    */
@@ -885,7 +893,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       case CODE_INVALID_ROMS_FOLDER -> {
         String romsFolder = emu.getDefaultRomDirectory();
         if (!StringUtils.equalsIgnoreCase(romsFolder, emu.getRomDirectory()) && folderExists(romsFolder)) {
-          actions.add(createFixButton(Messages.get("validation.emulator.action.fix_roms_folder", romsFolder), null,
+          actions.add(createFixButton(emu, Messages.get("validation.emulator.action.fix_roms_folder", romsFolder), null,
               () -> saveFix(emu, emu.getRomDirectory(), romsFolder, emu::setRomDirectory), () -> romsFolderField.setText(romsFolder)));
         }
       }
@@ -893,7 +901,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
         String extension = emu.getType() != null ? emu.getType().getExtension() : null;
         if (extension != null) {
           // only reported for PinUP Popper, where this field is the extension
-          actions.add(createFixButton(Messages.get("validation.emulator.action.fix_game_extension", extension), null,
+          actions.add(createFixButton(emu, Messages.get("validation.emulator.action.fix_game_extension", extension), null,
               () -> saveFix(emu, emu.getGameExt(), extension, emu::setGameExt), () -> customField2.setText(extension)));
         }
       }
@@ -915,7 +923,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     TextEditorFile file = new TextEditorFile(TextEditorFileTypes.VPinballXIni);
     file.setEmulatorId(emu.getId());
     if (Dialogs.openTextEditor(file, "VPinballX.ini - " + emu.getName())) {
-      reloadValidation();
+      reloadValidation(emu);
     }
   }
 
@@ -924,17 +932,18 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     String change = VpxSettingsCheck.getFixDescription(code, options);
     if (change != null) {
       // the hint on closing VPX and the backup of the ini
-      actions.add(createFixButton(change, Messages.get("components.vpx.check.apply_priorities_text"),
+      actions.add(createFixButton(emu, change, Messages.get("components.vpx.check.apply_priorities_text"),
           () -> client.getVpxService().fixSetting(emu.getId(), code), null));
     }
   }
 
   /**
+   * @param emu       the emulator to fix
    * @param change    the new value, shown in the confirmation
    * @param fix       runs in the background
    * @param onSuccess updates the form, runs in the FX thread
    */
-  private Button createFixButton(String change, @Nullable String hint, Runnable fix, @Nullable Runnable onSuccess) {
+  private Button createFixButton(GameEmulatorRepresentation emu, String change, @Nullable String hint, Runnable fix, @Nullable Runnable onSuccess) {
     return createAlertButton(Messages.get("validation.emulator.action.fix"), "mdi2a-auto-fix", () -> {
       Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("validation.emulator.action.fix_title"),
           change, hint, Messages.get("validation.emulator.action.fix"));
@@ -952,7 +961,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
             if (onSuccess != null) {
               onSuccess.run();
             }
-            reloadValidation();
+            reloadValidation(emu);
           })
           .onErrorLater(e -> {
             validationActions.setDisable(false);
@@ -979,8 +988,10 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   /**
    * Validates the emulators again without touching the unsaved values of the form.
+   *
+   * @param changed the emulator whose configuration or VPinballX.ini has been changed
    */
-  private void reloadValidation() {
+  private void reloadValidation(GameEmulatorRepresentation changed) {
     JFXFuture
         .supplyAsync(() -> {
           client.getEmulatorService().clearCache();
@@ -993,6 +1004,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
           }
           refreshList();
           emulator.ifPresent(this::refreshValidation);
+          EventManager.getInstance().notifyEmulatorChanged(changed);
         })
         .onErrorLater(e -> LOG.error("Emulator validation failed: {}", e.getMessage(), e));
   }
