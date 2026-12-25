@@ -544,7 +544,7 @@ public abstract class BaseTableController<T, M extends BaseLoadingModel<T, M>> {
   }
 
   public void setSelectionOrFirst(M model) {
-    if (model == null) {
+    if (model == null || !tableView.getItems().contains(model)) {
       tableView.getSelectionModel().select(0);
     }
     else {

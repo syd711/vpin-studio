@@ -42,6 +42,7 @@ public class PlayersServiceClient extends VPinStudioClientService {
       client.getWovpService().invalidateApiKeyPlayers();
     } catch (Exception e) {
       LOG.error("Failed to delete player: " + e.getMessage(), e);
+      throw e;
     }
   }
 

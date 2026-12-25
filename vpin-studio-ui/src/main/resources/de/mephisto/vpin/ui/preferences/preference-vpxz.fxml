@@ -125,6 +125,8 @@
                         <CheckBox fx:id="resCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_res" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                         <CheckBox fx:id="directB2SCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_directb2s" GridPane.rowIndex="3" />
                         <CheckBox fx:id="altColorCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_altcolor" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <CheckBox fx:id="altSoundCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_altsound" GridPane.rowIndex="4" />
+                        <CheckBox fx:id="musicCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.vpxz.include_music" GridPane.columnIndex="1" GridPane.rowIndex="4" />
                      </children>
                      <VBox.margin>
                         <Insets top="12.0" />

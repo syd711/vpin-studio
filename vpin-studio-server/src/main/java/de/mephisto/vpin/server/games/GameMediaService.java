@@ -1094,6 +1094,7 @@ public class GameMediaService extends MediaService {
         // the table has been scanned before its NVRAM was there
         highscoreService.scanScore(importedGame, EventOrigin.USER_INITIATED);
       }
+      highscoreService.copyAnonymousPlayers(original, importedGame);
 
       if (uploadDescriptor.isAutoFill()) {
         autoMatch(importedGame, true, false);
@@ -1778,7 +1779,7 @@ public class GameMediaService extends MediaService {
 
     if (descriptor.isDeleteAlias() && game.isVpxGame()) {
       success &= step(game, "ROM alias", () -> isShared(game, otherGames, "ROM alias", GameMediaService::getRomAliasKey)
-          || VPinMameRomAliasService.deleteAlias(emulatorService.getGameEmulator(game.getEmulatorId()), game.getRomAlias()));
+          || VPinMameRomAliasService.deleteAlias(emulatorService.getGameEmulator(game.getEmulatorId()), game.getGameFolder(), game.getRomAlias()));
     }
 
     if (descriptor.isDeleteAltSound()) {
@@ -1995,15 +1996,16 @@ public class GameMediaService extends MediaService {
    */
   @NonNull
   private Set<String> getMusicFilesUsedByOthers(@NonNull Game game, @NonNull List<Game> otherGames) {
-    Object musicRoot = resourceKey(resolve(g -> folderLookupService.getMusicFolder(g), game));
+    File musicFolder = (File) resolve(g -> folderLookupService.getUsedMusicFolder(g), game);
+    Object musicRoot = resourceKey(musicFolder);
     Set<String> result = new HashSet<>();
     if (musicRoot == null) {
       return result;
     }
     for (Game other : otherGames) {
-      if (other.isVpxGame() && musicRoot.equals(resourceKey(resolve(g -> folderLookupService.getMusicFolder(g), other)))) {
+      if (other.isVpxGame() && isMusicFolderRead(other, musicRoot)) {
         try {
-          for (File file : musicService.getMp3Files(other)) {
+          for (File file : musicService.getMp3Files(other, musicFolder)) {
             result.add((String) resourceKey(file));
           }
         }
@@ -2013,6 +2015,11 @@ public class GameMediaService extends MediaService {
       }
     }
     return result;
+  }
+
+  private boolean isMusicFolderRead(@NonNull Game game, @NonNull Object musicRoot) {
+    return resolve(g -> folderLookupService.getMusicFolders(g), game) instanceof List<?> folders
+        && folders.stream().anyMatch(folder -> musicRoot.equals(resourceKey(folder)));
   }
 
   private boolean deleteFromFrontend(@NonNull DeleteDescriptor descriptor, @NonNull Game game) {

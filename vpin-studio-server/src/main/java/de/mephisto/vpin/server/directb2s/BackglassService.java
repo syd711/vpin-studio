@@ -13,6 +13,7 @@ import de.mephisto.vpin.restclient.util.MimeTypeUtil;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
+import de.mephisto.vpin.server.emulators.EmulatorChangeListener;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -62,7 +63,7 @@ import java.util.stream.Stream;
 import static de.mephisto.vpin.server.VPinStudioServer.Features;
 
 @Service
-public class BackglassService implements InitializingBean {
+public class BackglassService implements InitializingBean, EmulatorChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(BackglassService.class);
 
   private final static String SCREENRES_V2 = "# V2.0.0";
@@ -1385,6 +1386,17 @@ public class BackglassService implements InitializingBean {
   public void setDirectB2SAndVersions(int emulatorId, String fileName, DirectB2S b2s) {
     String baseName = FileUtils.baseUniqueFile(fileName);
     cacheDirectB2SVersion.put(emulatorId + "@" + baseName.replaceAll("\\\\", "/"), b2s);
+  }
+
+  /**
+   * Drops the cached backglasses of a deleted emulator, otherwise they are still listed.
+   */
+  @Override
+  public void emulatorChanged(int emulatorId) {
+    if (emulatorService.getGameEmulator(emulatorId) == null) {
+      String prefix = versionCacheKey(emulatorId, "");
+      cacheDirectB2SVersion.keySet().removeIf(key -> key.startsWith(prefix));
+    }
   }
 
   @Nullable
@@ -2712,6 +2724,7 @@ public class BackglassService implements InitializingBean {
     long start = System.currentTimeMillis();
     // force initialisation of table cache
     clearCache();
+    emulatorService.addEmulatorChangeListener(this);
     LOG.info("{} initialization finished, took {}ms", this.getClass().getSimpleName(), (System.currentTimeMillis() - start));
   }
 }

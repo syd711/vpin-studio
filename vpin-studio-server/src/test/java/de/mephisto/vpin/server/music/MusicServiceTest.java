@@ -275,6 +275,18 @@ public class MusicServiceTest {
     assertTrue(result.isEmpty());
   }
 
+  @Test
+  void getMissingMp3Files_searchesAllMusicFolders(@TempDir Path tempDir) throws IOException {
+    Path tableMusic = Files.createDirectories(tempDir.resolve("table/music"));
+    Path sharedMusic = Files.createDirectories(tempDir.resolve("vpx/Music/AFM"));
+    Files.createFile(sharedMusic.resolve("theme1.mp3"));
+    when(folderLookupService.getGameMusicFolder(game)).thenReturn(tableMusic.toFile());
+    when(folderLookupService.getMusicFolders(game)).thenReturn(List.of(tableMusic.toFile(), sharedMusic.getParent().toFile()));
+    game.setAssets("AFM/theme*.mp3|AFM/missing.mp3|theme1.mp3");
+
+    assertEquals(List.of("AFM/missing.mp3", "theme1.mp3"), musicService.getMissingMp3Files(game));
+  }
+
   // ---- getGameMusicFolder ----
 
   @Test

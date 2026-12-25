@@ -20,6 +20,10 @@ public class VpxTableLog {
 
   private static final String START_MARKER = "] Starting VPX - ";
   private static final String LOAD_MARKER = "] LoadGameFromFilename ";
+  /** the markers of the player, see player.cpp */
+  private static final String PLAYER_START_MARKER = "] Creating main window";
+  private static final String PLAYER_SWITCH_MARKER = "] Table switch converted to in-place transition";
+  private static final String PLAYER_CLOSED_MARKER = "] Player closed.";
   /** VPX starts a new file after 5 MB */
   private static final long MAX_BYTES = 6 * 1024 * 1024;
 
@@ -29,7 +33,14 @@ public class VpxTableLog {
   private long knownLastModified;
   private boolean changed;
   private boolean started;
+  /** the table that is played */
   private String table;
+  private String loadedTable;
+  /** a table has been loaded, but no player has been started for it yet */
+  private boolean loadPending;
+  private boolean playerOpen;
+  /** VPX has been started with its frontend, that is without a table */
+  private boolean frontend;
 
   public VpxTableLog(@NonNull File file) {
     this.file = file;
@@ -45,12 +56,12 @@ public class VpxTableLog {
     position = 0;
     changed = false;
     started = false;
-    table = null;
+    clearSession();
   }
 
   /**
-   * @return the table file that has been loaded last by the current VPX session, null if there is none or VPX has not
-   * written the log since the last reset
+   * @return the table file that has been loaded last by the current VPX session, null if there is none, if it has been closed
+   * or if VPX has not written the log since the last reset
    */
   @Nullable
   public String readTable() {
@@ -94,13 +105,53 @@ public class VpxTableLog {
     int startIndex = text.lastIndexOf(START_MARKER);
     if (startIndex >= 0) {
       started = true;
-      table = null;
+      clearSession();
     }
-    int index = text.lastIndexOf(LOAD_MARKER);
-    if (started && index > startIndex) {
-      int from = index + LOAD_MARKER.length();
-      int to = text.indexOf('\n', from);
-      table = decode(text.substring(from, to < 0 ? text.length() : to).strip().getBytes(StandardCharsets.ISO_8859_1));
+    if (started) {
+      text.substring(Math.max(startIndex, 0)).lines().forEach(this::readLine);
+    }
+  }
+
+  private void clearSession() {
+    table = null;
+    loadedTable = null;
+    loadPending = false;
+    playerOpen = false;
+    frontend = false;
+  }
+
+  private void readLine(@NonNull String line) {
+    int index = line.indexOf(LOAD_MARKER);
+    if (index >= 0) {
+      loadedTable = decode(line.substring(index + LOAD_MARKER.length()).strip().getBytes(StandardCharsets.ISO_8859_1));
+      loadPending = true;
+      if (!playerOpen) {
+        table = loadedTable;
+      }
+      // else the frontend of VPX loads the table while its own player is still open
+    }
+    else if (line.endsWith(PLAYER_START_MARKER)) {
+      if (loadedTable == null) {
+        frontend = true;
+      }
+      // the player of the frontend has no table, the editor plays the loaded table again
+      table = loadPending || !frontend ? loadedTable : null;
+      loadPending = false;
+      playerOpen = true;
+    }
+    else if (line.endsWith(PLAYER_SWITCH_MARKER)) {
+      // the player stays open: it either starts the loaded table or returns to the frontend
+      if (loadPending) {
+        table = loadedTable;
+        loadPending = false;
+      }
+      else if (frontend) {
+        table = null;
+      }
+    }
+    else if (line.endsWith(PLAYER_CLOSED_MARKER)) {
+      table = null;
+      playerOpen = false;
     }
   }
 

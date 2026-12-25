@@ -12,6 +12,8 @@ public class VPXZSettings extends JsonSettings {
   private boolean ini = true;
   private boolean directB2S = true;
   private boolean altColor = true;
+  private boolean altSound = true;
+  private boolean music = true;
 
   private boolean isOverwriteFile = true;
   private String webserverHost;
@@ -113,6 +115,22 @@ public class VPXZSettings extends JsonSettings {
 
   public void setAltColor(boolean altColor) {
     this.altColor = altColor;
+  }
+
+  public boolean isAltSound() {
+    return altSound;
+  }
+
+  public void setAltSound(boolean altSound) {
+    this.altSound = altSound;
+  }
+
+  public boolean isMusic() {
+    return music;
+  }
+
+  public void setMusic(boolean music) {
+    this.music = music;
   }
 
   @Override

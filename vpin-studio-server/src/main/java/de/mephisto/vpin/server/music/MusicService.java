@@ -70,13 +70,25 @@ public class MusicService {
     }
   }
 
+  /**
+   * The music files of the table in the music folder used for it, see {@link FolderLookupService#getUsedMusicFolder(Game)}.
+   */
   public List<File> getMp3Files(Game game) {
-    File musicFolder = folderLookupService.getGameMusicFolder(game);
+    return getMp3Files(game, folderLookupService.getUsedMusicFolder(game), folderLookupService.getGameMusicFolder(game));
+  }
+
+  /**
+   * The music files of the table in the given music folder.
+   */
+  public List<File> getMp3Files(Game game, @NonNull File musicRoot) {
+    return getMp3Files(game, musicRoot, folderLookupService.getGameMusicFolder(game, musicRoot));
+  }
+
+  private List<File> getMp3Files(Game game, @Nullable File musicRoot, @Nullable File musicFolder) {
     if (musicFolder == null || !musicFolder.exists()) {
       return Collections.emptyList();
     }
     // the game music folder is derived from the table script, it must be the music folder or below
-    File musicRoot = folderLookupService.getMusicFolder(game);
     if (musicRoot != null && !musicFolder.getAbsoluteFile().equals(musicRoot.getAbsoluteFile()) && !FileUtils.isStrictlyBelow(musicRoot, musicFolder)) {
       LOG.warn("Ignoring music folder \"{}\" of {}, it is not located in \"{}\"", musicFolder.getAbsolutePath(), game, musicRoot);
       return Collections.emptyList();
@@ -146,6 +158,8 @@ public class MusicService {
     if (StringUtils.isEmpty(assetsStr)) {
       return Collections.emptyList();
     }
+    // VPX looks for every file in all of these folders
+    List<File> musicFolders = folderLookupService.getMusicFolders(game);
     List<String> missing = new ArrayList<>();
     for (String asset : assetsStr.split("\\|")) {
         if (isIgnoredAsset(asset)) {
@@ -156,27 +170,27 @@ public class MusicService {
         String fileNameOnly = org.apache.commons.io.FilenameUtils.getName(asset);
 
         // Check BOTH variants to cover any erratic table paths safely
-        boolean existsAsRawPath = assetExists(musicFolder, asset);
-        boolean existsAsFileName = assetExists(musicFolder, fileNameOnly);
+        boolean existsAsRawPath = assetExists(game, musicFolder, asset);
+        boolean existsAsFileName = assetExists(game, musicFolder, fileNameOnly);
 
-        if (!existsAsRawPath && !existsAsFileName) {
+        if (!existsAsRawPath && !existsAsFileName && musicFolders.stream().noneMatch(folder -> MusicFiles.exists(folder, asset))) {
             missing.add(asset); // Log original asset string as missing
         }
     }
     return missing;
   }
 
-  /**
-   * Skips patterns that can not be music files. Names with a colon are script texts (e.g. "Setting BG Music:*.mp3"),
-   * the FilenameUtils throw an exception for them on Windows.
-   */
   private static boolean isIgnoredAsset(String asset) {
-    return StringUtils.isBlank(asset) || asset.contains(":") || asset.contains("/.mp3") || asset.contains("/*.mp3");
+    return MusicFiles.isIgnoredAsset(asset);
   }
 
-  private boolean assetExists(File musicFolder, String asset) {
+  private boolean assetExists(Game game, File musicFolder, String asset) {
     if (!asset.contains("*")) {
       return new File(musicFolder, asset).exists();
+    }
+    // VPX 10.9 also searches the folder of the table, which can be the tables folder with thousands of files
+    if (game.getGameFile() != null && musicFolder.getAbsoluteFile().equals(game.getGameFile().getAbsoluteFile().getParentFile())) {
+      return MusicFiles.exists(musicFolder, asset);
     }
     // Wildcard pattern: walk the music folder and match relative paths
     Path root = musicFolder.toPath();

@@ -81,6 +81,9 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
   private TemplateEditorController templateEditorController;
   private GameEmulatorChangeListener gameEmulatorChangeListener;
 
+  /** An emulator has been deleted while this view was not active */
+  private boolean reloadRequired = false;
+
   public HighscoreCardsController() {
   }
 
@@ -216,7 +219,13 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
       }
     }
 
-    refreshEmulators();
+    if (reloadRequired) {
+      reloadRequired = false;
+      doReload(false);
+    }
+    else {
+      refreshEmulators();
+    }
   }
 
 
@@ -321,12 +330,13 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
     this.emulatorCombo.setItems(FXCollections.observableList(MediaSupport.filterEmulators(emulators)));
     this.emulatorCombo.setDisable(false);
 
-    if (selectedEmu != null) {
+    // a combo box also accepts values that are not in the list, e.g. a deleted emulator
+    List<GameEmulatorRepresentation> items = this.emulatorCombo.getItems();
+    if (selectedEmu != null && items.contains(selectedEmu)) {
       this.emulatorCombo.getSelectionModel().select(selectedEmu);
     }
-    GameEmulatorRepresentation newSelection = this.emulatorCombo.getSelectionModel().getSelectedItem();
-    if (newSelection == null) {
-      this.emulatorCombo.getSelectionModel().selectFirst();
+    else {
+      this.emulatorCombo.getSelectionModel().select(items.isEmpty() ? null : items.getFirst());
     }
     this.emulatorCombo.valueProperty().addListener(gameEmulatorChangeListener);
   }
@@ -348,6 +358,20 @@ public class HighscoreCardsController extends BaseTableController<GameRepresenta
             }
           }
         });
+  }
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    if (filterController instanceof HighscoreCardsFilterController cardsFilterController) {
+      cardsFilterController.removeEmulator(emulatorId);
+    }
+    if (NavigationController.getActiveNavigation() == NavigationItem.HighscoreCards) {
+      doReload(false);
+    }
+    else {
+      // reloaded with the next activation
+      reloadRequired = true;
+    }
   }
 
   @Override

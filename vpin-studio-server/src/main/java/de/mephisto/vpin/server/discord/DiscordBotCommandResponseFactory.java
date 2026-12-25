@@ -212,7 +212,7 @@ public class DiscordBotCommandResponseFactory {
         continue;
       }
 
-      builder.append(formatter.format(score.getCreatedAt().atZone(ZoneId.systemDefault())));
+      builder.append(score.getCreatedAt() != null ? formatter.format(score.getCreatedAt().atZone(ZoneId.systemDefault())) : "-");
       builder.append("\t");
       builder.append(game.getGameDisplayName());
       builder.append("   ");

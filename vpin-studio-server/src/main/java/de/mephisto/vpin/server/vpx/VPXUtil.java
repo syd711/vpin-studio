@@ -4,6 +4,7 @@ import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.util.MD5ChecksumUtil;
 import de.mephisto.vpin.server.textedit.TextFileContent;
 import org.jspecify.annotations.NonNull;
@@ -54,6 +55,38 @@ public class VPXUtil {
     }
     finally {
       LOG.info("Script extraction for {} took {}ms.", file.getAbsolutePath(), (System.currentTimeMillis() - extractionStart));
+    }
+  }
+
+  /**
+   * @return the script VPX runs: the .vbs file that overrides the script of the table, see
+   * {@link Game#getEffectiveVBSFile()}, otherwise the script of the table file
+   */
+  @NonNull
+  public static String readEffectiveScript(@NonNull Game game) {
+    return readEffectiveScript(game.getGameFile(), game.getEffectiveVBSFile());
+  }
+
+  @NonNull
+  public static String readEffectiveScript(@NonNull File gameFile, @Nullable File scriptOverride) {
+    String script = readScriptOverride(scriptOverride);
+    return script != null ? script : readScript(gameFile);
+  }
+
+  /**
+   * @return the text of the .vbs file, null if it does not exist or can't be read
+   */
+  @Nullable
+  public static String readScriptOverride(@Nullable File scriptOverride) {
+    if (scriptOverride == null || !scriptOverride.isFile()) {
+      return null;
+    }
+    try {
+      return TextFileContent.read(scriptOverride).normalizedText();
+    }
+    catch (IOException e) {
+      LOG.error("Failed to read the script {}: {}", scriptOverride.getAbsolutePath(), e.getMessage(), e);
+      return null;
     }
   }
 

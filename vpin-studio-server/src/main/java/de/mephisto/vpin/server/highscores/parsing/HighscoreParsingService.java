@@ -1,5 +1,10 @@
 package de.mephisto.vpin.server.highscores.parsing;
 
+import java.util.HashMap;
+import org.apache.commons.lang3.StringUtils;
+import de.mephisto.vpin.server.listeners.EventOrigin;
+import de.mephisto.vpin.server.players.PlayerLifecycleListener;
+import org.springframework.beans.factory.InitializingBean;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.highscores.AnonymousScores;
 import de.mephisto.vpin.server.highscores.Highscore;
@@ -42,7 +47,7 @@ import java.util.Set;
  * PAB      20.000.000
  */
 @Service
-public class HighscoreParsingService {
+public class HighscoreParsingService implements InitializingBean, PlayerLifecycleListener {
   private final static Logger LOG = LoggerFactory.getLogger(HighscoreParsingService.class);
 
   private static final String ANONYMOUS = "???";
@@ -87,13 +92,19 @@ public class HighscoreParsingService {
   }
 
   /**
-   * Credits the anonymous scores that are new in the new highscore to the active player.
-   * Must be called before the new highscore is parsed.
+   * Credits the anonymous scores that are new in the new highscore to the player of the game. Must be called before the new
+   * highscore is parsed.
+   * <p>
+   * Only scans after a game credit new scores. All others (first scan, copied tables, restored backups, ...) find scores that
+   * have been made some time ago, they belong to the default player. The exception are scores that another table with the same
+   * highscore file knows already, e.g. if VPX 10.8 and 10.9 share the nvram folder: they keep their player.
    *
+   * @param filename the file the new highscore has been read from
    * @return the updated mapping for {@link Highscore#setAnonymousPlayers(String)}, null if nothing has changed
    */
   @Nullable
-  public String recordAnonymousScores(@NonNull Highscore highscore, @Nullable String oldRaw, @NonNull String newRaw, @Nullable Game game) {
+  public String recordAnonymousScores(@NonNull Highscore highscore, @Nullable String filename, @Nullable String oldRaw, @NonNull String newRaw,
+                                      @Nullable Game game, @NonNull EventOrigin eventOrigin) {
     Set<Long> newValues = anonymousScoreValues(newRaw, game);
     if (newValues.isEmpty()) {
       return null;
@@ -104,15 +115,52 @@ public class HighscoreParsingService {
     if (newValues.isEmpty()) {
       return null;
     }
-    Player active = activePlayerService.getActivePlayer();
-    if (active == null || active.getId() == null) {
-      return null;
-    }
+    Map<Long, Long> shared = loadSharedAnonymousPlayers(highscore.getGameId(), filename);
+    Player player = getPlayerOfNewScores(highscore.getGameId(), eventOrigin);
+    boolean changed = false;
     for (Long value : newValues) {
-      mapping.put(value, active.getId());
-      LOG.info("Anonymous score {} of game {} is credited to the active player \"{}\".", value, highscore.getGameId(), active.getName());
+      Long playerId = shared.get(value);
+      if (playerId == null && player != null) {
+        playerId = player.getId();
+      }
+      if (playerId != null) {
+        mapping.put(value, playerId);
+        changed = true;
+        LOG.info("Anonymous score {} of game {} is credited to the player with id {} ({}).", value, highscore.getGameId(), playerId, eventOrigin);
+      }
     }
-    return AnonymousScores.write(mapping);
+    return changed ? AnonymousScores.write(mapping) : null;
+  }
+
+  /**
+   * @return the player new scores belong to, null if the scan has not been triggered by a game
+   */
+  @Nullable
+  private Player getPlayerOfNewScores(int gameId, @NonNull EventOrigin eventOrigin) {
+    return switch (eventOrigin) {
+      // COMPETITION_UPDATE: the scan for a screenshot during the game
+      case TABLE_EXIT_EVENT, FRONTEND_LAUNCH_EVENT, COMPETITION_UPDATE -> activePlayerService.getPlayerOfGame(gameId);
+      // all tables that use the file are scanned, not only the one that was played
+      case HIGHSCORE_FILE_CHANGE -> activePlayerService.getPlayerOfLastGame();
+      default -> null;
+    };
+  }
+
+  /**
+   * The players of the anonymous scores of the other tables that read the same highscore file.
+   */
+  @NonNull
+  private Map<Long, Long> loadSharedAnonymousPlayers(int gameId, @Nullable String filename) {
+    Map<Long, Long> result = new HashMap<>();
+    if (StringUtils.isEmpty(filename)) {
+      return result;
+    }
+    for (Highscore other : highscoreRepository.findByFilename(filename)) {
+      if (other.getGameId() != gameId) {
+        AnonymousScores.parse(other.getAnonymousPlayers()).forEach(result::putIfAbsent);
+      }
+    }
+    return result;
   }
 
   @NonNull
@@ -156,5 +204,45 @@ public class HighscoreParsingService {
     }
     // unknown (scores from before the active player) or the player was deleted
     return playerService.getAdminPlayer();
+  }
+
+  //------------------------------------------- PlayerLifecycleListener -----------------------------------------------
+
+  /**
+   * Ids of deleted players are used again, the new player must not get the scores of the deleted one.
+   */
+  private void removeAnonymousPlayer(@NonNull Player player) {
+    if (player.getId() == null) {
+      return;
+    }
+    for (Highscore highscore : highscoreRepository.findByAnonymousPlayersIsNotNull()) {
+      Map<Long, Long> mapping = AnonymousScores.parse(highscore.getAnonymousPlayers());
+      if (mapping.values().removeIf(id -> id.equals(player.getId()))) {
+        highscore.setAnonymousPlayers(AnonymousScores.write(mapping));
+        highscoreRepository.saveAndFlush(highscore);
+      }
+    }
+  }
+
+  /**
+   * Removes the scores of a player that was deleted by an older version.
+   */
+  @Override
+  public void playerCreated(@NonNull Player player) {
+    removeAnonymousPlayer(player);
+  }
+
+  @Override
+  public void playerUpdated(@NonNull Player player) {
+  }
+
+  @Override
+  public void playerDeleted(@NonNull Player player) {
+    removeAnonymousPlayer(player);
+  }
+
+  @Override
+  public void afterPropertiesSet() {
+    playerService.addPlayerLifecycleListener(this);
   }
 }

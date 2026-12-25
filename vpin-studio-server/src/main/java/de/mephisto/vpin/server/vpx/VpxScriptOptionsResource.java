@@ -62,8 +62,7 @@ public class VpxScriptOptionsResource {
   @PostMapping("/{gameId}/reset")
   public boolean resetOptions(@PathVariable int gameId) {
     LOG.info("POST reset script options for game {}", gameId);
-    // Load options with defaults and save them — this effectively writes
-    // the default values into the INI, making the file state explicit.
+    // options that are set to their default are removed from the INI
     List<TableScriptOption> options = scriptOptionsService.getOptions(gameId);
     options.forEach(o -> o.setCurrentValue(o.getDefaultValue()));
     return scriptOptionsService.saveOptions(gameId, options);

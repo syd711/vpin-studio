@@ -12,7 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -35,6 +37,17 @@ public class ActivePlayerService implements InitializingBean, PlayerLifecycleLis
   private PreferencesService preferencesService;
 
   private final List<ActivePlayerChangeListener> listeners = new CopyOnWriteArrayList<>();
+
+  /**
+   * How long a highscore file written after the end of a game belongs to the player of this game.
+   */
+  static final long LAST_GAME_MS = 10 * 60 * 1000;
+
+  /** the players of the finished games by game id: their scores are read a while after the game has ended */
+  private final Map<Integer, Long> gamePlayers = new ConcurrentHashMap<>();
+  private int currentGameId = -1;
+  private long lastGamePlayer = -1;
+  private long lastGameEnd = 0;
 
   /**
    * @return the active player, the default player if none is selected, null if there are no players at all
@@ -135,6 +148,66 @@ public class ActivePlayerService implements InitializingBean, PlayerLifecycleLis
     if (previous != null && active != null && !Objects.equals(previous.getId(), active.getId())) {
       notifyListeners(previous, active, true);
     }
+  }
+
+  //------------------------------------------- Players of the games --------------------------------------------------
+
+  /**
+   * The given game is played by the active player until {@link #gameEnded(int)}, also if the player is switched.
+   */
+  public synchronized void gameStarted(int gameId) {
+    gameEnded();
+    currentGameId = gameId;
+  }
+
+  /**
+   * Keeps the active player as the player of the game: a later switch or reset does not affect the game anymore, although its
+   * scores and achievements have not been read yet. Ignored if another game is running.
+   */
+  public synchronized void gameEnded(int gameId) {
+    if (gameId == currentGameId) {
+      gameEnded();
+    }
+  }
+
+  /**
+   * Ends the running game, if there is one.
+   */
+  public synchronized void gameEnded() {
+    if (currentGameId < 0) {
+      return;
+    }
+    Player player = getActivePlayer();
+    if (player != null && player.getId() != null) {
+      gamePlayers.put(currentGameId, player.getId());
+      lastGamePlayer = player.getId();
+      lastGameEnd = System.currentTimeMillis();
+    }
+    currentGameId = -1;
+  }
+
+  public synchronized boolean isGameRunning(int gameId) {
+    return gameId >= 0 && gameId == currentGameId;
+  }
+
+  /**
+   * @return the player of the last round of the given game, the active player if it is running or not known
+   */
+  @Nullable
+  public synchronized Player getPlayerOfGame(int gameId) {
+    Long playerId = gameId == currentGameId ? null : gamePlayers.get(gameId);
+    Player player = playerId != null ? playerService.getBuildInPlayer(playerId) : null;
+    return player != null ? player : getActivePlayer();
+  }
+
+  /**
+   * @return the player of the game that has just ended, the active player if a game is running or the last one ended a while ago
+   */
+  @Nullable
+  public synchronized Player getPlayerOfLastGame() {
+    boolean recent = currentGameId < 0 && lastGamePlayer > 0 && System.currentTimeMillis() - lastGameEnd < LAST_GAME_MS;
+    Player player = recent ? playerService.getBuildInPlayer(lastGamePlayer) : null;
+    return player != null ? player : getActivePlayer();
   }
 
   public void addActivePlayerChangeListener(@NonNull ActivePlayerChangeListener listener) {

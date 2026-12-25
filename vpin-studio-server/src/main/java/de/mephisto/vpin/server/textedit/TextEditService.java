@@ -195,7 +195,10 @@ public class TextEditService {
             if (override == null || !override.getAbsoluteFile().equals(new File(textEditorFile.getPath()).getAbsoluteFile())) {
               throw new ResponseStatusException(NOT_FOUND, "\"" + textEditorFile.getPath() + "\" is no longer the script VPX uses for this table.");
             }
-            return write(textEditorFile, override);
+            TextEditorFile written = write(textEditorFile, override);
+            LOG.info("Saved script {}, rescanning the table.", override.getAbsolutePath());
+            gameService.scanGame(game.getId(), true);
+            return written;
           }
           checkVersion(textEditorFile, gameFile);
 

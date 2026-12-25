@@ -10,6 +10,7 @@ import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegFile;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegIni;
+import de.mephisto.vpin.server.music.MusicFiles;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import org.apache.commons.io.FilenameUtils;
@@ -508,13 +509,17 @@ public class FolderLookupService {
     return null;
   }
 
+  /**
+   * The folder with the music of the table inside the music folder that is used for it, see {@link #getUsedMusicFolder(Game)}.
+   */
   @Nullable
   public File getGameMusicFolder(@NonNull Game game) {
-    File musicRoot = getMusicFolder(game);
-    if (musicRoot == null) {
-      return null;
-    }
+    File musicRoot = getUsedMusicFolder(game);
+    return musicRoot != null ? getGameMusicFolder(game, musicRoot) : null;
+  }
 
+  @NonNull
+  public File getGameMusicFolder(@NonNull Game game, @NonNull File musicRoot) {
     String effectiveRom = game.getRom();
     String assetsStr = game.getAssets();
 
@@ -561,16 +566,70 @@ public class FolderLookupService {
   }
 
 
+  /**
+   * The music folder new files of the table are installed to.
+   */
   @Nullable
   public File getMusicFolder(@NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
     if (!isPerTableFileStructure(game)) {
+      if (isVpx109(emulator) && game.getGameFolder() != null) {
+        // VPX 10.9 prefers the music folder next to the table, it does not depend on the pinmame folder
+        File tableMusicFolder = new File(game.getGameFolder(), "music/");
+        if (tableMusicFolder.isDirectory()) {
+          return tableMusicFolder;
+        }
+      }
       return getMusicFolder(emulator);
     }
     // VPX resolves PlayMusic() against the music folder next to the table
     return new File(game.getGameFolder(), "music/");
   }
 
+
+  /**
+   * The folders VPX searches the music of the table in, in this order. VPX 10.9 ({@code ScriptGlobalTable::PlayMusic}):
+   * the music folder next to the table, then the ones of older versions, e.g. the music folder of the installation.
+   */
+  @NonNull
+  public List<File> getMusicFolders(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (!isVpx109(emulator) || game.getGameFolder() == null) {
+      File musicFolder = getMusicFolder(game);
+      return musicFolder != null ? List.of(musicFolder) : List.of();
+    }
+    Set<File> folders = new LinkedHashSet<>();
+    folders.add(new File(game.getGameFolder(), "music"));
+    if (emulator.getInstallationFolder() != null) {
+      folders.add(new File(emulator.getInstallationFolder(), "Music"));
+    }
+    folders.add(game.getGameFolder());
+    if (OSUtil.isWindows()) {
+      folders.add(new File("C:\\Visual Pinball\\music"));
+      String appData = System.getenv("APPDATA");
+      if (!StringUtils.isEmpty(appData)) {
+        folders.add(new File(appData, "VPinballX/music"));
+      }
+    }
+    return new ArrayList<>(folders);
+  }
+
+  /**
+   * The first music folder that has music of the table, {@link #getMusicFolder(Game)} if there is none.
+   */
+  @Nullable
+  public File getUsedMusicFolder(@NonNull Game game) {
+    for (File folder : getMusicFolders(game)) {
+      if (MusicFiles.containsAny(folder, game.getAssets())) {
+        return folder;
+      }
+    }
+    return getMusicFolder(game);
+  }
+
+  private static boolean isVpx109(@Nullable GameEmulator emulator) {
+    return emulator != null && emulator.isVpxEmulator() && EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion());
+  }
 
   @Nullable
   public File getMusicFolder(@NonNull GameEmulator emulator) {
@@ -622,6 +681,13 @@ public class FolderLookupService {
     }
     File installationUserFolder = getUserFolder(emulator);
     return installationUserFolder.getAbsoluteFile().equals(tableUserFolder.getAbsoluteFile()) ? null : installationUserFolder;
+  }
+
+  /**
+   * VPX 10.9 ignores the user folder of the installation as soon as the table has its own one.
+   */
+  private boolean isSharedUserFolderRead(@NonNull Game game) {
+    return !isVpx109TableUserFolder(game) || !new File(game.getGameFile().getParentFile(), "user").isDirectory();
   }
 
   /**
@@ -732,8 +798,9 @@ public class FolderLookupService {
     }
 
     // with the per table layout, VPX writes it next to the table, so the shared one is only a fallback
+    boolean sharedStgRead = isSharedUserFolderRead(game);
     File stgFile = new File(getUserFolder(emulator), "VPReg.stg");
-    if (!isPerTableFileStructure(game) && stgFile.exists()) {
+    if (sharedStgRead && !isPerTableFileStructure(game) && stgFile.exists()) {
       VPRegFile reg = new VPRegFile(stgFile, game.getRom(), tableName);
       if (reg.isValid()) {
         return reg;
@@ -768,7 +835,7 @@ public class FolderLookupService {
 
     // tables in the per table layout may still be played by a VPX that writes into the shared VPReg.stg
     File sharedStgFile = new File(getUserFolder(emulator), "VPReg.stg");
-    if (isPerTableFileStructure(game) && sharedStgFile.exists()) {
+    if (sharedStgRead && isPerTableFileStructure(game) && sharedStgFile.exists()) {
       VPRegFile sharedReg = new VPRegFile(sharedStgFile, game.getRom(), tableName);
       if (sharedReg.isValid()) {
         return sharedReg;
@@ -1247,15 +1314,25 @@ public class FolderLookupService {
   private File resolveNvRamFile(@NonNull Game game, @NonNull File nvRamFolder) {
     String rom = game.getRom();
     File defaultNvRam = findIgnoreCase(nvRamFolder, rom + ".nv");
-    if (defaultNvRam.exists() && game.getNvOffset() == 0) {
+    // the PinMAME plugin of VPX 10.9 ignores the NVOffset and always writes <rom>.nv
+    GameEmulator emulator = game.getEmulator();
+    int nvOffset = game.getNvOffset();
+    boolean offsetIgnored = nvOffset != 0 && isPluginUsed(emulator, "PinMAME") && isPinMamePluginUsed(game, emulator);
+    if (offsetIgnored) {
+      nvOffset = 0;
+    }
+    if (defaultNvRam.exists() && nvOffset == 0) {
       return defaultNvRam;
     }
 
     if (!StringUtils.isEmpty(game.getScannedRom())) {
       File defaultNvRam2 = findIgnoreCase(nvRamFolder, game.getScannedRom() + ".nv");
-      if (defaultNvRam2.exists() && game.getNvOffset() == 0) {
+      if (defaultNvRam2.exists() && nvOffset == 0) {
         return defaultNvRam2;
       }
+    }
+    if (offsetIgnored) {
+      return defaultNvRam;
     }
 
     //if the text file exists, the version matches with the current table, so this one was played last and the default nvram has the latest score

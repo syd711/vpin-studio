@@ -169,6 +169,9 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
    */
   private boolean loaded = false;
 
+  /** An emulator has been deleted while this view was not active */
+  private boolean reloadRequired = false;
+
   //-------------
   @FXML
   private void onEmulatorManager() {
@@ -392,10 +395,10 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     return emulator.getId() == emulatorId;
   }
 
-  public void refreshEmulators() {
+  public JFXFuture<Void> refreshEmulators() {
     GameEmulatorRepresentation selected = this.emulatorCombo.getValue();
     this.emulatorCombo.setDisable(true);
-    JFXFuture.supplyAsync(() -> {
+    return JFXFuture.supplyAsync(() -> {
       return getEmulatorList();
     }).thenAcceptLater(emulators -> {
       emulatorCombo.setItems(FXCollections.observableList(emulators));
@@ -600,12 +603,25 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
       }
       refreshView(null);
     }
-    reloadSelection();
+    if (reloadRequired) {
+      reloadAfterEmulatorDeletion();
+    }
+    else {
+      reloadSelection();
+    }
 
     String backglassesDivider = LocalUISettings.getString("backglassesDivider");
     if (!StringUtils.isEmpty(backglassesDivider)) {
       splitPane.getDividers().getFirst().setPosition(Double.parseDouble(backglassesDivider));
     }
+  }
+
+  /**
+   * The backglasses are filtered by the selected emulator, so the deleted one must be deselected first.
+   */
+  private void reloadAfterEmulatorDeletion() {
+    reloadRequired = false;
+    refreshEmulators().thenLater(this::doReload);
   }
 
   private void bindTable() {
@@ -886,6 +902,20 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
 
   //------------------------------------------------
   // Implementation of StudioEventListener
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    if (filterController instanceof BackglassManagerFilterController backglassFilterController) {
+      backglassFilterController.removeEmulator(emulatorId);
+    }
+    if (NavigationController.getActiveNavigation() == NavigationItem.Backglasses) {
+      reloadAfterEmulatorDeletion();
+    }
+    else {
+      // reloaded with the next activation, the first activation loads everything anyway
+      reloadRequired = loaded;
+    }
+  }
 
   @Override
   public void tableChanged(int id, String rom, String gameName) {

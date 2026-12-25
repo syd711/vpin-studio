@@ -109,11 +109,16 @@ public class HighscoreService implements InitializingBean {
       }
     }
 
-    File nvramFolder = highscoreResolver.getNvRamFile(game);
+    File nvRamFile = highscoreResolver.getNvRamFile(game);
+    File nvramFolder = nvRamFile != null ? nvRamFile.getParentFile() : null;
     if (nvramFolder != null && nvramFolder.exists()) {
       File[] files = nvramFolder.listFiles((dir, name) -> name.endsWith(".nv"));
       if (files != null) {
-        highscoreFiles.setNvRams(Arrays.stream(files).map(f -> FilenameUtils.getBaseName(f.getName())).collect(Collectors.toList()));
+        highscoreFiles.setNvRams(Arrays.stream(files)
+            // "<rom> v<NVOffset>.nv" is another file of the same ROM
+            .map(f -> FilenameUtils.getBaseName(f.getName()).replaceFirst(" v\\d+$", ""))
+            .distinct()
+            .collect(Collectors.toList()));
       }
     }
     return highscoreFiles;
@@ -294,7 +299,7 @@ public class HighscoreService implements InitializingBean {
 
   public List<ScoreSummary> getHighscoresWithScore() {
     List<ScoreSummary> result = new ArrayList<>();
-    List<Highscore> byRawIsNotNull = highscoreRepository.findByRawIsNotNull();
+    List<Highscore> byRawIsNotNull = distinctHighscoreFiles(highscoreRepository.findByRawIsNotNull());
     long serverId = preferencesService.getPreferenceValueLong(PreferenceNames.DISCORD_GUILD_ID, -1);
     for (Highscore highscore : byRawIsNotNull) {
       Game game = gameService.getGame(highscore.getGameId());
@@ -303,6 +308,29 @@ public class HighscoreService implements InitializingBean {
       }
       List<Score> scores = highscoreParser.parseScores(highscore.getLastModified(), highscore.getRaw(), game, serverId);
       result.add(new ScoreSummary(scores, highscore.getCreatedAt(), highscore.getRaw()));
+    }
+    return result;
+  }
+
+  /**
+   * Tables may share their highscore file, e.g. the same table installed for VPX 10.8 and 10.9 with one nvram folder: its
+   * scores have only been made once. Keeps the highscore that has been modified last.
+   */
+  static List<Highscore> distinctHighscoreFiles(@NonNull List<Highscore> highscores) {
+    List<Highscore> sorted = new ArrayList<>(highscores);
+    sorted.sort(Comparator.comparing(Highscore::getLastModified, Comparator.nullsFirst(Comparator.naturalOrder())).reversed());
+    Set<String> keys = new HashSet<>();
+    List<Highscore> result = new ArrayList<>();
+    for (Highscore highscore : sorted) {
+      String filename = highscore.getFilename();
+      if (!StringUtils.isEmpty(filename)) {
+        // the other files (VPReg.stg, ...) may contain the scores of several tables
+        boolean singleTable = FilenameUtils.isExtension(filename.toLowerCase(), "nv", "fpram");
+        if (!keys.add(singleTable ? filename : filename + "|" + highscore.getRaw())) {
+          continue;
+        }
+      }
+      result.add(highscore);
     }
     return result;
   }
@@ -353,7 +381,7 @@ public class HighscoreService implements InitializingBean {
    */
   public ScoreSummary getAllHighscoresForPlayer(long serverId, String initials) {
     ScoreSummary summary = new ScoreSummary();
-    List<Highscore> all = highscoreRepository.findAllByOrderByLastModifiedDesc();
+    List<Highscore> all = distinctHighscoreFiles(highscoreRepository.findByRawIsNotNull());
     for (Highscore highscore : all) {
       if (StringUtils.isEmpty(highscore.getRaw())) {
         continue;
@@ -363,6 +391,7 @@ public class HighscoreService implements InitializingBean {
         continue;
       }
       List<Score> scores = parseScores(highscore.getCreatedAt(), highscore.getRaw(), game, serverId);
+      boolean dated = false;
       for (Score score : scores) {
         String playerInitials = score.getPlayerInitials();
         String altPlayerInitials = playerInitials.replaceAll(" ", "@");
@@ -372,6 +401,11 @@ public class HighscoreService implements InitializingBean {
           if (_game == null && score.getGameId() > 0) {
             deleteScores(score.getGameId(), true);
             continue;
+          }
+          if (!dated) {
+            //the highscore only knows when the table has been scanned for the first time
+            applyDates(scores, game, serverId, false);
+            dated = true;
           }
           summary.getScores().add(score);
         }
@@ -425,7 +459,14 @@ public class HighscoreService implements InitializingBean {
    */
   public ScoreSummary getScoreSummaryWithDates(long serverId, @NonNull Game game, boolean skipInitialScores) {
     ScoreSummary summary = getScoreSummary(serverId, game);
-    List<Score> scores = summary.getScores();
+    applyDates(summary.getScores(), game, serverId, skipInitialScores);
+    return summary;
+  }
+
+  /**
+   * Sets the date each score was made, null if it is not known.
+   */
+  private void applyDates(@NonNull List<Score> scores, @NonNull Game game, long serverId, boolean skipInitialScores) {
     if (!scores.isEmpty()) {
       List<HighscoreVersion> versions = getHighscoreVersionsByGame(game.getId());
       HighscoreVersion initialVersion = skipInitialScores ? versions.stream()
@@ -476,7 +517,32 @@ public class HighscoreService implements InitializingBean {
         }
       }
     }
-    return summary;
+  }
+
+  /**
+   * A copied table has the same scores as the original, so the anonymous ones belong to the same players.
+   */
+  public void copyAnonymousPlayers(@NonNull Game original, @NonNull Game copy) {
+    try {
+      Map<Long, Long> players = highscoreRepository.findByGameId(original.getId())
+          .map(h -> AnonymousScores.parse(h.getAnonymousPlayers())).orElse(Collections.emptyMap());
+      if (players.isEmpty()) {
+        return;
+      }
+      if (highscoreRepository.findByGameId(copy.getId()).isEmpty()) {
+        scanScore(copy, EventOrigin.USER_INITIATED);
+      }
+      Optional<Highscore> highscore = highscoreRepository.findByGameId(copy.getId());
+      if (highscore.isPresent()) {
+        Map<Long, Long> mapping = AnonymousScores.parse(highscore.get().getAnonymousPlayers());
+        mapping.putAll(players);
+        highscore.get().setAnonymousPlayers(AnonymousScores.write(mapping));
+        highscoreRepository.saveAndFlush(highscore.get());
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy the players of the anonymous scores of {}: {}", original.getGameDisplayName(), e.getMessage(), e);
+    }
   }
 
 
@@ -504,7 +570,13 @@ public class HighscoreService implements InitializingBean {
     List<Score> scores = new ArrayList<>();
     List<HighscoreVersion> all;
     if (!StringUtils.isEmpty(initials)) {
-      all = highscoreVersionRepository.findAllByInitials(initials);
+      //the raw data of scores credited to the player may contain "???" instead of the initials
+      Map<Long, HighscoreVersion> versions = new LinkedHashMap<>();
+      highscoreVersionRepository.findAllByInitials(initials).forEach(v -> versions.put(v.getId(), v));
+      highscoreVersionRepository.findAllLimited().stream()
+          .filter(v -> v.getNewRaw() != null && v.getNewRaw().contains("???")).forEach(v -> versions.putIfAbsent(v.getId(), v));
+      all = new ArrayList<>(versions.values());
+      all.sort(Comparator.comparing(HighscoreVersion::getCreatedAt).reversed());
     }
     else {
       all = highscoreVersionRepository.findAllLimited();
@@ -524,7 +596,10 @@ public class HighscoreService implements InitializingBean {
       }
       else {
         int changedPos = version.getChangedPosition() - 1;
-        scores.add(versionScores.get(changedPos));
+        Score score = versionScores.get(changedPos);
+        if (StringUtils.isEmpty(initials) || initials.trim().equalsIgnoreCase(score.getPlayerInitials().trim())) {
+          scores.add(score);
+        }
       }
 
     }
@@ -645,8 +720,8 @@ public class HighscoreService implements InitializingBean {
      * Diff calculation:
      * Note that this only determines if the highscore has changed locally and a change event should be fired.
      */
-    //new anonymous scores belong to the active player, stored before the parsing that resolves them
-    String anonymousPlayers = highscoreParser.recordAnonymousScores(oldHighscore, oldRaw, newRaw, game);
+    //new anonymous scores belong to the player of the game, stored before the parsing that resolves them
+    String anonymousPlayers = highscoreParser.recordAnonymousScores(oldHighscore, newHighscore.getFilename(), oldRaw, newRaw, game, eventOrigin);
     if (anonymousPlayers != null) {
       oldHighscore.setAnonymousPlayers(anonymousPlayers);
       oldHighscore = highscoreRepository.saveAndFlush(oldHighscore);

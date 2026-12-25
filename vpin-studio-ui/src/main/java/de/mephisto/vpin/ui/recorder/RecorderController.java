@@ -138,6 +138,9 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
 
   private GameEmulatorChangeListener gameEmulatorChangeListener;
 
+  /** An emulator has been deleted while this view was not active */
+  private boolean reloadRequired = false;
+
   private PlayButtonController playButtonController;
 
   private volatile boolean active = false;
@@ -321,7 +324,7 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
           this.reloadBtn.setDisable(false);
           tableView.requestFocus();
 
-          if (selectedItem == null) {
+          if (selectedItem == null || !tableView.getItems().contains(selectedItem)) {
             tableView.getSelectionModel().select(0);
           }
           else {
@@ -465,7 +468,8 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
       }
     }
 
-    if (models.isEmpty()) {
+    if (models.isEmpty() || reloadRequired) {
+      reloadRequired = false;
       doReload(false);
     }
     else {
@@ -948,6 +952,21 @@ public class RecorderController extends BaseTableController<GameRepresentation, 
         refreshSelection();
         refreshScreenMenu();
       });
+    }
+  }
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    // the tables of the emulator must not be recorded anymore
+    models.stream().map(GameRepresentationModel::getGame).filter(game -> game.getEmulatorId() == emulatorId)
+        .forEach(game -> selection.remove(game.getId()));
+
+    if (NavigationController.getActiveNavigation() == NavigationItem.MediaRecorder) {
+      doReload(false);
+    }
+    else {
+      // reloaded with the next activation
+      reloadRequired = true;
     }
   }
 

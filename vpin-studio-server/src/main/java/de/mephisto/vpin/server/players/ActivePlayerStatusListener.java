@@ -7,6 +7,8 @@ import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.server.assets.Asset;
 import de.mephisto.vpin.server.frontend.FrontendStatusChangeListener;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
+import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
+import de.mephisto.vpin.server.games.TableStatusChangedEvent;
 import de.mephisto.vpin.server.notifications.NotificationService;
 import javafx.scene.image.Image;
 import org.apache.commons.lang3.StringUtils;
@@ -27,7 +29,7 @@ import java.util.Locale;
  * Kept out of the {@link ActivePlayerService}, which must not depend on the notification and frontend services.
  */
 @Component
-public class ActivePlayerStatusListener implements InitializingBean, ActivePlayerChangeListener, FrontendStatusChangeListener {
+public class ActivePlayerStatusListener implements InitializingBean, ActivePlayerChangeListener, FrontendStatusChangeListener, TableStatusChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(ActivePlayerStatusListener.class);
 
   @Autowired
@@ -72,16 +74,37 @@ public class ActivePlayerStatusListener implements InitializingBean, ActivePlaye
   }
 
   @Override
+  public void tableLaunched(TableStatusChangedEvent event) {
+    activePlayerService.gameStarted(event.getGame().getId());
+  }
+
+  @Override
+  public void tableExited(TableStatusChangedEvent event) {
+    activePlayerService.gameEnded(event.getGame().getId());
+  }
+
+  /**
+   * Before all listeners that read scores or achievements.
+   */
+  @Override
+  public int getPriority() {
+    return 5000;
+  }
+
+  @Override
   public void frontendLaunched() {
+    activePlayerService.gameEnded();
     activePlayerService.resetIfNotRemembered("frontend start");
   }
 
   @Override
   public void frontendExited() {
+    activePlayerService.gameEnded();
   }
 
   @Override
   public void frontendRestarted() {
+    activePlayerService.gameEnded();
     activePlayerService.resetIfNotRemembered("frontend restart");
   }
 
@@ -89,5 +112,6 @@ public class ActivePlayerStatusListener implements InitializingBean, ActivePlaye
   public void afterPropertiesSet() {
     activePlayerService.addActivePlayerChangeListener(this);
     frontendStatusService.addFrontendStatusChangeListener(this);
+    frontendStatusService.addTableStatusChangeListener(this);
   }
 }

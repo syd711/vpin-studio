@@ -336,7 +336,7 @@ public class TableDataTabScriptOptionsController implements Initializable {
 
   private String formatEndpoint(double value, int unit) {
     if (unit == 1) return DECIMAL_FORMAT.format(value * 100) + "%";
-    return DECIMAL_FORMAT.format(value);
+    return DECIMAL_FORMAT.format(value) + (unit == 2 ? "°" : "");
   }
 
   /**

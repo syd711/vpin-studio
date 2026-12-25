@@ -224,6 +224,9 @@ public class GameMoveCopyService {
   private CompetitionGameMoveService competitionGameMoveService;
 
   @Autowired
+  private de.mephisto.vpin.server.highscores.HighscoreService highscoreService;
+
+  @Autowired
   private VPinMameRomAliasService romAliasService;
 
   @Autowired
@@ -558,6 +561,10 @@ public class GameMoveCopyService {
           deleteSourceTableFolder(sourceFile.getParentFile(), original.getEmulator());
         }
       }
+    }
+
+    if (!move) {
+      highscoreService.copyAnonymousPlayers(original, importedGame);
     }
 
     //the original keeps its backglass unchanged, unless it is moved: then the unchanged file is kept as ".backup"
@@ -896,7 +903,7 @@ public class GameMoveCopyService {
    */
   private void copyVPRegEntries(Game original, File targetUserFolder) throws Exception {
     boolean vpRegHighscores = HighscoreType.VPReg.equals(original.getHighscoreType());
-    String script = original.getGameFile().isFile() ? VPXUtil.readScript(original.getGameFile()) : null;
+    String script = readScript(original);
     if (!vpRegHighscores && !VPRegSplitter.usesVPReg(script)) {
       return;
     }
@@ -1072,7 +1079,9 @@ public class GameMoveCopyService {
       }
 
       File sourceMusicFolder = folderLookupService.getGameMusicFolder(original);
-      File targetMusicFolder = folderLookupService.getGameMusicFolder(importedGame);
+      // where new files go, even if VPX would also find the ones of a shared folder
+      File targetMusicRoot = folderLookupService.getMusicFolder(importedGame);
+      File targetMusicFolder = targetMusicRoot != null ? folderLookupService.getGameMusicFolder(importedGame, targetMusicRoot) : null;
       if (sourceMusicFolder == null || targetMusicFolder == null || sourceMusicFolder.getAbsoluteFile().equals(targetMusicFolder.getAbsoluteFile())) {
         return;
       }
@@ -1429,7 +1438,7 @@ public class GameMoveCopyService {
   @Nullable
   private static String readScript(Game game) {
     try {
-      return game.getGameFile() != null && game.getGameFile().isFile() ? VPXUtil.readScript(game.getGameFile()) : null;
+      return game.getGameFile() != null && game.getGameFile().isFile() ? VPXUtil.readEffectiveScript(game) : null;
     }
     catch (Exception e) {
       LOG.error("Failed to read the script of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);

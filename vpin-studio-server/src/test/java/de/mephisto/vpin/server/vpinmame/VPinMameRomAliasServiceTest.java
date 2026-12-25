@@ -31,6 +31,9 @@ public class VPinMameRomAliasServiceTest {
   @Mock
   private EmulatorService emulatorService;
 
+  @Mock
+  private FolderLookupService folderLookupService;
+
   @InjectMocks
   private VPinMameRomAliasService service;
 
@@ -177,6 +180,26 @@ public class VPinMameRomAliasServiceTest {
   }
 
   // ---- deleteAlias ----
+
+  @Test
+  void deleteAlias_onlyRemovesTheExactAlias(@TempDir Path tempDir) throws IOException {
+    File mameFolder = Files.createDirectory(tempDir.resolve("VPinMAME")).toFile();
+    File tableFolder = Files.createDirectories(tempDir.resolve("table/pinmame")).getParent().toFile();
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.getMameFolder()).thenReturn(mameFolder);
+    when(folderLookupService.getPinMamePluginFolder(emulator)).thenReturn(mameFolder);
+    String text = "# afm\r\nafm,afm_113b\r\nafmx,afm\r\nfoo,AFM,bar,rom\r\n";
+    Files.writeString(mameFolder.toPath().resolve("VPMAlias.txt"), text);
+    Files.writeString(mameFolder.toPath().resolve("alias.txt"), text);
+    Files.writeString(tableFolder.toPath().resolve("pinmame/alias.txt"), "afm,afm_113b\r\nx,y\r\n");
+
+    assertTrue(service.deleteAlias(emulator, tableFolder, "afm"));
+
+    String expected = "# afm\r\nafmx,afm\r\nfoo,bar,rom\r\n";
+    assertEquals(expected, Files.readString(mameFolder.toPath().resolve("VPMAlias.txt")));
+    assertEquals(expected, Files.readString(mameFolder.toPath().resolve("alias.txt")));
+    assertEquals("x,y\r\n", Files.readString(tableFolder.toPath().resolve("pinmame/alias.txt")));
+  }
 
   @Test
   void deleteAlias_returnsTrueWhenAliasIsBlank(@TempDir Path tempDir) {

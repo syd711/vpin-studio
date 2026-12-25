@@ -60,4 +60,45 @@ class VpxTableLogTest {
     append("les\\A.vpx\n");
     assertEquals("C:\\Tables\\A.vpx", log.readTable());
   }
+
+  private static String player(String message) {
+    return "2026-12-25 18:16:02.083 INFO  [Main] [Player::Player@311] " + message + "\n";
+  }
+
+  @Test
+  void closedPlayer_editorPlaysTheTableAgain() throws IOException {
+    VpxTableLog log = new VpxTableLog(new File(folder, "vpinball.log"));
+    append(START + load("A.vpx") + player("Creating main window"));
+    assertEquals("A.vpx", log.readTable());
+    append(player("Closing player...") + player("Player closed."));
+    assertNull(log.readTable());
+    append(player("Creating main window"));
+    assertEquals("A.vpx", log.readTable());
+  }
+
+  @Test
+  void frontendWithNewPlayers() throws IOException {
+    VpxTableLog log = new VpxTableLog(new File(folder, "vpinball.log"));
+    append(START + player("Creating main window"));
+    assertNull(log.readTable());
+    append(load("A.vpx"));
+    assertNull(log.readTable(), "the player of the frontend is still open");
+    append(player("Player closed.") + player("Creating main window"));
+    assertEquals("A.vpx", log.readTable());
+    append(player("Player closed.") + player("Creating main window"));
+    assertNull(log.readTable(), "returned to the frontend");
+    append(load("A.vpx") + player("Player closed.") + player("Creating main window"));
+    assertEquals("A.vpx", log.readTable());
+  }
+
+  @Test
+  void frontendWithInPlaceTransitions() throws IOException {
+    VpxTableLog log = new VpxTableLog(new File(folder, "vpinball.log"));
+    append(START + player("Creating main window") + load("A.vpx") + player("Table switch converted to in-place transition"));
+    assertEquals("A.vpx", log.readTable());
+    append(player("Table switch converted to in-place transition"));
+    assertNull(log.readTable());
+    append(load("B.vpx") + player("Table switch converted to in-place transition"));
+    assertEquals("B.vpx", log.readTable());
+  }
 }

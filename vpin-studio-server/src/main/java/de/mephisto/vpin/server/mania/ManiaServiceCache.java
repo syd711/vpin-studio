@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.mania;
 
+import de.mephisto.vpin.server.players.PlayerLifecycleListener;
+import org.springframework.beans.factory.InitializingBean;
 import de.mephisto.vpin.connectors.mania.model.Account;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
@@ -20,7 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 
 @Service
-public class ManiaServiceCache {
+public class ManiaServiceCache implements InitializingBean, PlayerLifecycleListener {
   private final static Logger LOG = LoggerFactory.getLogger(ManiaServiceCache.class);
 
   @Autowired
@@ -124,5 +126,27 @@ public class ManiaServiceCache {
 
   public void setManiaService(ManiaService maniaService) {
     this.maniaService = maniaService;
+  }
+
+  //-------------------- PlayerLifecycleListener: the accounts are cached by the initials of the players ----------------
+
+  @Override
+  public void playerCreated(@NonNull Player player) {
+    playerCache.clear();
+  }
+
+  @Override
+  public void playerUpdated(@NonNull Player player) {
+    playerCache.clear();
+  }
+
+  @Override
+  public void playerDeleted(@NonNull Player player) {
+    playerCache.clear();
+  }
+
+  @Override
+  public void afterPropertiesSet() {
+    playerService.addPlayerLifecycleListener(this);
   }
 }

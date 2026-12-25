@@ -7,11 +7,14 @@ import de.mephisto.vpin.restclient.util.ZipUtil;
 import de.mephisto.vpin.restclient.vpxz.VPXZFileInfoFactory;
 import de.mephisto.vpin.restclient.vpxz.VPXZPackageInfo;
 import de.mephisto.vpin.server.altcolor.AltColorService;
+import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.WheelAugmenter;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.resources.ResourceLoader;
 import de.mephisto.vpin.server.util.PngFrameCapture;
+import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import net.lingala.zip4j.ZipFile;
 import org.apache.commons.io.FileUtils;
@@ -44,7 +47,8 @@ import java.util.List;
  * Layout of a .vpxz file (the folder layout of a table on VPX standalone):
  * <pre>
  *   &lt;table&gt;.vpx, .directb2s, .vbs, .ini, .pov, .res, &lt;table&gt;.png (wheel)
- *   pinmame/roms, pinmame/nvram, pinmame/cfg, pinmame/altcolor/&lt;rom&gt;/
+ *   pinmame/roms, pinmame/nvram, pinmame/cfg, pinmame/altcolor/&lt;rom&gt;/, pinmame/altsound/&lt;rom&gt;/, pinmame/alias.txt
+ *   music/
  *   table-details.json, package-info.json
  * </pre>
  */
@@ -79,6 +83,12 @@ public class VPXZFileService {
 
   @Autowired
   private AltColorService altColorService;
+
+  @Autowired
+  private AltSoundService altSoundService;
+
+  @Autowired
+  private MusicService musicService;
 
   /**
    * Collects the table files that go into the .vpxz file and records them in the package info.
@@ -123,17 +133,19 @@ public class VPXZFileService {
       entries.add(new VpxzEntry(vpxStandalone, baseName + ".vbs"));
     }
     else {
-      File vbsFile = game.getVBSFile();
+      // may be in the user or scripts folder or named after the folder
+      File vbsFile = game.getEffectiveVBSFile();
       if (vpxzSettings.isVbs() && isFile(vbsFile)) {
         packageInfo.setVbs(VPXZFileInfoFactory.create(vbsFile));
-        entries.add(new VpxzEntry(vbsFile, vbsFile.getName()));
+        entries.add(new VpxzEntry(vbsFile, baseName + ".vbs"));
       }
     }
 
-    File iniFile = game.getIniFile();
+    // may be the ini of a VPX profile or of the folder, the profile does not exist on the other device
+    File iniFile = game.getEffectiveIniFile();
     if (vpxzSettings.isIni() && isFile(iniFile)) {
       packageInfo.setIni(VPXZFileInfoFactory.create(iniFile));
-      entries.add(new VpxzEntry(iniFile, iniFile.getName()));
+      entries.add(new VpxzEntry(iniFile, baseName + ".ini"));
     }
 
     // the table itself is always included
@@ -161,11 +173,8 @@ public class VPXZFileService {
         if (altColorFolder == null || !altColorFolder.isDirectory()) {
           continue;
         }
-        List<File> files = new ArrayList<>(FileUtils.listFiles(altColorFolder, null, true));
-        files.sort(Comparator.comparing(File::getAbsolutePath));
-        for (File file : files) {
-          String relativePath = altColorFolder.toPath().relativize(file.toPath()).toString().replace('\\', '/');
-          entries.add(new VpxzEntry(file, MAME_FOLDER + "/altcolor/" + altColorFolder.getName() + "/" + relativePath));
+        for (File file : listFiles(altColorFolder)) {
+          entries.add(new VpxzEntry(file, MAME_FOLDER + "/altcolor/" + altColorFolder.getName() + "/" + relativize(altColorFolder, file)));
           altColorFiles.add(file);
         }
       }
@@ -174,7 +183,41 @@ public class VPXZFileService {
       }
     }
 
+    File altSoundFolder = vpxzSettings.isAltSound() ? altSoundService.getAltSoundFolder(game) : null;
+    if (altSoundFolder != null && altSoundFolder.isDirectory()) {
+      List<File> files = listFiles(altSoundFolder);
+      for (File file : files) {
+        entries.add(new VpxzEntry(file, MAME_FOLDER + "/altsound/" + altSoundFolder.getName() + "/" + relativize(altSoundFolder, file)));
+      }
+      if (!files.isEmpty()) {
+        packageInfo.setAltSound(VPXZFileInfoFactory.create(altSoundFolder, files));
+      }
+    }
+
+    File musicFolder = vpxzSettings.isMusic() ? folderLookupService.getUsedMusicFolder(game) : null;
+    if (musicFolder != null) {
+      List<File> files = musicService.getMp3Files(game);
+      for (File file : files) {
+        entries.add(new VpxzEntry(file, "music/" + relativize(musicFolder, file)));
+      }
+      if (!files.isEmpty()) {
+        packageInfo.setMusic(VPXZFileInfoFactory.create(musicFolder, files));
+      }
+    }
+
     return entries;
+  }
+
+  @NonNull
+  private static List<File> listFiles(@NonNull File folder) {
+    List<File> files = new ArrayList<>(FileUtils.listFiles(folder, null, true));
+    files.sort(Comparator.comparing(File::getAbsolutePath));
+    return files;
+  }
+
+  @NonNull
+  private static String relativize(@NonNull File folder, @NonNull File file) {
+    return folder.toPath().relativize(file.toPath()).toString().replace('\\', '/');
   }
 
   /**
@@ -224,7 +267,25 @@ public class VPXZFileService {
     }
     zipJson(zipOut, objectMapper.writeValueAsString(tableDetails), TableDetails.ARCHIVE_FILENAME);
     zipWheel(zipOut, game);
+    zipAlias(zipOut, game);
     zipJson(zipOut, objectMapper.writeValueAsString(packageInfo), VPXZPackageInfo.PACKAGE_INFO_JSON_FILENAME);
+  }
+
+  /**
+   * The table starts PinMAME with the alias, so the ROM is only found with the alias file of the PinMAME plugin next to it.
+   */
+  private void zipAlias(ZipFile zipOut, Game game) throws IOException {
+    if (StringUtils.isBlank(game.getRomAlias()) || StringUtils.isBlank(game.getRom())) {
+      return;
+    }
+    File tmp = File.createTempFile("alias", ".txt");
+    try {
+      Files.writeString(tmp.toPath(), game.getRomAlias().trim() + "," + game.getRom().trim() + "\r\n");
+      ZipUtil.zipFileUnencrypted(tmp, VPinMameRomAliasService.TABLE_ALIAS_FILE, zipOut);
+    }
+    finally {
+      deleteTempFile(tmp);
+    }
   }
 
   private void zipJson(ZipFile zipOut, String json, String archiveName) throws IOException {

@@ -198,6 +198,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### Media and Sound
 
+- **.vpxz Files**: ALT sound and music are packaged too, see "Package Content" in the preferences.
 - **VPinPlay Media Source**: Uses the library list of the server instead of a request for every search, so searches are
   faster and no longer limited.
 - **rom2altsound 0.9.0**: The ALT sound generation supports the latest rom2altsound version. Generated packs are marked for
@@ -224,6 +225,10 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### Fixes
 
+- **Deleted Emulators**: The table overview, backglass manager, designer, media recorder and DOF tester still showed the
+  tables of a deleted emulator.
+- **Visual Pinball Emulators**: The "Visual Pinball" tab of the "Updates" view did not list emulators that were created
+  in the "Emulators" view until the next start, and still listed deleted ones.
 - **Backglass Validation**: The check for backglasses that are disabled in VPX was wrong, because the option was read from the wrong
   section and file. Tables that use the B2S plugin of VPX 10.9 are skipped.
 - **ROM Validation**: Tables with an own ROM file were reported if the shared VPinMAME folder has an invalid ROM with the
@@ -371,3 +376,36 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **iScored Playlist Templates**: The playlists were always empty.
 - **Highscore Monitoring**: Highscore files next to the tables of VPX 10.8.1 and newer were not monitored.
 - **NVRAM Files with NVOffset**: The highscores could not be read if the ROM of the table has an alias.
+- **Active Player**: The `???` scores of newly added, copied or restored tables were credited to the active player. Only
+  scores of a game that has just been played are now.
+- **Active Player**: Scores and achievements were credited to the wrong player if the player was switched or reset right
+  after a game, e.g. with the reset key.
+- **Active Player in Standalone Mode**: The end of a game was only detected when VPX was closed or the next table was
+  loaded. It is detected when the player window of VPX is closed now.
+- **Active Player**: The `???` scores of a deleted player could be credited to a player that was created later.
+- **Reset Key in Standalone Mode**: VPX was started again after it was terminated.
+- **Player Ranking**: Scores were counted twice for tables that share a highscore file, e.g. if VPX 10.8 and 10.9 use the
+  same NVRAM folder.
+- **Player Scores**: The list showed the date of the first table scan instead of the date of the score.
+- **Recent Highscores**: `???` scores credited to a player were missing if the list is filtered by the players.
+- **Restore Players**: Restoring a backup could create a second default player or select the wrong active player.
+- **VPin Mania in Standalone Mode**: Tables launched from the Studio were not counted as played.
+- **VPin Mania**: Changed or deleted players were still used for the highscore synchronization until the server restart.
+- **Players View**: Searching for initials with capital letters found nothing, new players were not selected, and there was
+  no message if a player could not be deleted.
+- **Script Options**: Options were not applied by VPX 10.8.1 and newer, because it uses other names and values in the ini file.
+  The ini VPX uses for the table is read now, only changed options are written and nothing is saved while VPX is running.
+- **Table Scan**: The ROM, music and other script details are read from the `.vbs` file if VPX runs it instead of the script of the
+  table. The table is scanned again if the file is uploaded or edited.
+- **Music**: Music in the `music` folder next to a VPX 10.9 table was not found and reported as missing.
+- **NVOffset**: The highscores were read from the wrong NVRAM file if the table uses the PinMAME plugin of VPX 10.9, which
+  ignores the NVOffset.
+- **.vpxz Files**: The `.ini` and `.vbs` files VPX uses for the table were not always packaged, and tables with a ROM alias did not
+  find their ROM.
+- **POV Files**: The `.pov` file was deleted and all running VPX instances were terminated if the export failed. VPX 10.8 and newer
+  don't export `.pov` files anymore.
+- **ROM Aliases**: Deleting an alias also deleted other aliases that contain its name. The alias is also removed from the
+  `alias.txt` of the PinMAME plugin.
+- **ROM Validation**: ROMs in the folder set for the PinMAME plugin of VPX 10.9 were not checked.
+- **Highscores of VPX 10.9**: The shared `VPReg.stg` was read although the table has its own user folder, and a user folder
+  created while the server is running was not monitored.

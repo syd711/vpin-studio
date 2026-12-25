@@ -1012,6 +1012,14 @@ public class StandaloneConnector extends BaseConnector {
   }
 
   /**
+   * There is no frontend that could be started again, only the emulators are terminated.
+   */
+  @Override
+  public boolean restartFrontend() {
+    return killFrontend();
+  }
+
+  /**
    * There is no frontend, any of the emulators may be running.
    */
   @Override

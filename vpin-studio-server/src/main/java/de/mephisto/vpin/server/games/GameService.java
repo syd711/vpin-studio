@@ -324,8 +324,11 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     else {
 
       for (Player buildInPlayer : buildInPlayers) {
-        allHighscoreVersions.addAll(highscoreService.getAllHighscoreVersions(buildInPlayer.getInitials()));
+        if (!StringUtils.isEmpty(buildInPlayer.getInitials())) {
+          allHighscoreVersions.addAll(highscoreService.getAllHighscoreVersions(buildInPlayer.getInitials()));
+        }
       }
+      allHighscoreVersions.sort(Comparator.comparing(Score::getCreatedAt, Comparator.nullsFirst(Comparator.naturalOrder())).reversed());
     }
 
     //check if the actual game still exists

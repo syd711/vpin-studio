@@ -227,8 +227,33 @@ public class FrontendStatusService implements InitializingBean {
       return;
     }
 
+    //the emulator has been terminated together with the frontend, nobody else reports the end of the game
+    Game activeGame = gameStatusService.getStatus().isActive() ? gameService.getGame(gameStatusService.getStatus().getGameId()) : null;
+    stopStudioLaunchMonitor();
+    externalGame = null;
+
     for (FrontendStatusChangeListener listener : frontendStatusChangeListeners) {
-      listener.frontendRestarted();
+      try {
+        listener.frontendRestarted();
+      }
+      catch (Exception e) {
+        LOG.error("Listener {} failed to handle frontendRestarted event: {}", listener.getClass().getSimpleName(), e.getMessage(), e);
+      }
+    }
+
+    if (activeGame != null) {
+      //the highscores are read with a delay. The game status has been reset already, so the event is fired directly
+      tableExitsInProgress.incrementAndGet();
+      new Thread(() -> {
+        Thread.currentThread().setName("Game Exit Thread [" + activeGame.getGameDisplayName() + "]");
+        try {
+          SLOG.initLog(activeGame.getId());
+          fireGameExit(activeGame, TableStatusChangedOrigin.ORIGIN_STUDIO, true);
+        }
+        finally {
+          tableExitsInProgress.decrementAndGet();
+        }
+      }).start();
     }
   }
 
@@ -485,6 +510,10 @@ public class FrontendStatusService implements InitializingBean {
       return;
     }
 
+    fireGameExit(game, origin, emulatorStarted);
+  }
+
+  private void fireGameExit(@NonNull Game game, @NonNull TableStatusChangedOrigin origin, boolean emulatorStarted) {
     notifyTableStatusChange(game, false, origin, emulatorStarted);
     HighscoreEventLog highscoreEventLog = SLOG.finalizeEventLog();
     if (highscoreEventLog != null) {

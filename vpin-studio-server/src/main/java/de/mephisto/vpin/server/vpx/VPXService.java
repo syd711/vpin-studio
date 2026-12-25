@@ -30,8 +30,11 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 
 @Service
@@ -190,27 +193,75 @@ public class VPXService implements InitializingBean {
     return false;
   }
 
+  /**
+   * Exports the view settings of the table into a new .pov file. The existing file is only replaced if the export
+   * succeeds.
+   */
   @Nullable
   public POV create(Game game) {
-    if (game != null) {
-      if (game.getPOVFile().exists()) {
-        if (!game.getPOVFile().delete()) {
-          throw new UnsupportedOperationException("Failed to delete " + game.getPOVFile().getAbsolutePath());
-        }
-      }
+    if (game == null) {
+      return null;
+    }
+    checkPOVExportSupported(game);
 
-      if (!game.getPOVFile().exists()) {
-        createPOV(game);
-        return getPOV(game);
+    File povFile = game.getPOVFile();
+    File backup = new File(povFile.getParentFile(), povFile.getName() + ".studio.tmp");
+    boolean existing = povFile.exists();
+    try {
+      if (existing) {
+        Files.move(povFile.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
     }
-    return null;
+    catch (IOException e) {
+      throw new UnsupportedOperationException("Failed to replace " + povFile.getAbsolutePath() + ": " + e.getMessage());
+    }
+
+    try {
+      createPOV(game);
+    }
+    finally {
+      if (existing) {
+        restorePOV(povFile, backup);
+      }
+    }
+    return getPOV(game);
+  }
+
+  private static void restorePOV(@NonNull File povFile, @NonNull File backup) {
+    try {
+      if (povFile.exists()) {
+        Files.deleteIfExists(backup.toPath());
+      }
+      else {
+        Files.move(backup.toPath(), povFile.toPath());
+        LOG.info("No POV has been exported, kept the existing file {}", povFile.getAbsolutePath());
+      }
+    }
+    catch (IOException e) {
+      LOG.error("Failed to restore {} from {}: {}", povFile.getAbsolutePath(), backup.getAbsolutePath(), e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Since VPX 10.8, "-Pov" writes the view settings into the ini of the table (10.8 even asks for the file with a
+   * dialog), a .pov file is never created.
+   */
+  static boolean isPOVExportSupported(@NonNull Game game) {
+    String version = game.getEmulator() != null ? game.getEmulator().getEmulatorVersion() : null;
+    return StringUtils.isEmpty(version) || VpxIni.compareVersion(version, "10.8") < 0;
+  }
+
+  private static void checkPOVExportSupported(@NonNull Game game) {
+    if (!isPOVExportSupported(game)) {
+      throw new ResponseStatusException(BAD_REQUEST, "VPX " + game.getEmulator().getEmulatorVersion() + " stores the view settings in the ini of the table, it does not export .pov files.");
+    }
   }
 
   public POV save(Game game, POV pov) {
     try {
       if (game != null) {
         if (!game.getPOVFile().exists()) {
+          checkPOVExportSupported(game);
           createPOV(game);
           return getPOV(game);
         }
@@ -261,9 +312,12 @@ public class VPXService implements InitializingBean {
 
   //---------------------------------------------------- GAME Management ---
 
+  /**
+   * @return the script VPX runs, i.e. the one of a .vbs override if there is one
+   */
   public String getScript(Game game) {
     if (game != null && game.getGameFile().exists()) {
-      return VPXUtil.readScript(game.getGameFile());
+      return VPXUtil.readEffectiveScript(game);
     }
     else {
       LOG.error("No game or game file found for script extraction");

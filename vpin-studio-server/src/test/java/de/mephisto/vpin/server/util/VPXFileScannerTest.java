@@ -47,6 +47,26 @@ public class VPXFileScannerTest {
   }
 
   @Test
+  public void testScriptOverride(@org.junit.jupiter.api.io.TempDir File tempDir) throws IOException {
+    File table = new File(folder, "Baby Pacman (Bally 1982).vpx");
+    if (!table.isFile()) {
+      try (Stream<Path> walk = Files.walk(folder.toPath())) {
+        table = walk.map(Path::toFile).filter(f -> f.getName().endsWith(".vpx")).findFirst().orElseThrow();
+      }
+    }
+    File override = new File(tempDir, "table.vbs");
+    Files.writeString(override.toPath(), "Const cGameName = \"override_rom\"\r\nPlayMusic \"override.mp3\"\r\n");
+
+    ScanResult result = VPXFileScanner.scan(table, scripts, override);
+    assertEquals("override_rom", result.getRom());
+    assertEquals(List.of("override.mp3"), List.copyOf(result.getAssets()));
+
+    // without the file, the script of the table is scanned
+    String rom = VPXFileScanner.scan(table, scripts).getRom();
+    assertEquals(rom, VPXFileScanner.scan(table, scripts, new File(tempDir, "missing.vbs")).getRom());
+  }
+
+  @Test
   public void testExternal() {
     File file = new File("C:/temp/Dark Crystal Pup.vpx");
     File scriptsFolder = new File("C:\\vPinball\\VisualPinball\\Scripts");

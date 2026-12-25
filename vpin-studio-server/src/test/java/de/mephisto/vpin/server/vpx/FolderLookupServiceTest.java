@@ -832,6 +832,57 @@ public class FolderLookupServiceTest {
     assertThat(folderLookupService.findScriptFile(game, "core.vbs")).isEqualTo(script);
   }
 
+  private static File createFile(File file) throws Exception {
+    file.getParentFile().mkdirs();
+    java.nio.file.Files.writeString(file.toPath(), "x");
+    return file;
+  }
+
+  @Test
+  void vpx109_musicIsFoundNextToTheTableAndInTheInstallation() throws Exception {
+    File installFolder = tempDir.resolve("vpx").toFile();
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    Game game = tableGame(vpxEmulator("10.9.0.7267", installFolder), tableFolder);
+    when(game.getAssets()).thenReturn("Twister/theme*.mp3|*.mp3");
+    createFile(new File(installFolder, "Music/other.mp3"));
+    createFile(new File(tableFolder, "music/other.mp3"));
+    assertThat(folderLookupService.getUsedMusicFolder(game)).isEqualTo(new File(tableFolder, "music"));
+
+    createFile(new File(installFolder, "Music/Twister/theme1.mp3"));
+    assertThat(folderLookupService.getUsedMusicFolder(game)).isEqualTo(new File(installFolder, "Music"));
+    assertThat(folderLookupService.getGameMusicFolder(game)).isEqualTo(new File(installFolder, "Music/Twister"));
+
+    createFile(new File(tableFolder, "music/Twister/theme1.mp3"));
+    assertThat(folderLookupService.getUsedMusicFolder(game)).isEqualTo(new File(tableFolder, "music"));
+  }
+
+  @Test
+  void vpx1081_musicNextToTheTableIsIgnoredInTheSharedLayout() throws Exception {
+    File installFolder = tempDir.resolve("vpx").toFile();
+    File tableFolder = tempDir.resolve("Tables/Twister").toFile();
+    Game game = tableGame(vpxEmulator("10.8.1.3788", installFolder), tableFolder);
+    lenient().when(game.getAssets()).thenReturn("theme.mp3");
+    createFile(new File(tableFolder, "music/theme.mp3"));
+    assertThat(folderLookupService.getUsedMusicFolder(game)).isEqualTo(new File(installFolder, "Music"));
+  }
+
+  @Test
+  void vpx109_pinMamePluginIgnoresTheNvOffset() throws Exception {
+    File mameFolder = tempDir.resolve("VPinMAME").toFile();
+    GameEmulator emulator = vpxEmulator("10.9.0.7267", tempDir.resolve("vpx").toFile());
+    when(vpxSettingsService.isPluginEnabled(emulator, "PinMAME")).thenReturn(true);
+    Game game = tableGame(emulator, tempDir.resolve("Tables/Twister").toFile());
+    when(game.getRom()).thenReturn("twst_405");
+    when(game.getNvOffset()).thenReturn(2);
+    File offsetNvRam = createFile(new File(mameFolder, "nvram/twst_405 v2.nv"));
+    File nvRam = createFile(new File(mameFolder, "nvram/twst_405.nv"));
+    assertThat(folderLookupService.getNvRamFile(game)).isEqualTo(nvRam);
+
+    // VPinMAME is used
+    when(vpxSettingsService.isPluginEnabled(emulator, "PinMAME")).thenReturn(false);
+    assertThat(folderLookupService.getNvRamFile(game)).isEqualTo(offsetNvRam);
+  }
+
   private GameEmulator vpxEmulator(String version, File installFolder) {
     GameEmulator emulator = legacyEmulator();
     lenient().when(emulator.isVpxEmulator()).thenReturn(true);

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.system;
 
+import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.server.util.VersionUtil;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.jspecify.annotations.NonNull;
@@ -52,7 +53,9 @@ public class SystemBackupService implements InitializingBean {
   @Autowired
   private PinVolService pinVolService;
 
-  private final static List<String> IGNORED_PREFERENCES = Arrays.asList("id", "class", "filterSettings", "ignoredValidations");
+  private final static List<String> IGNORED_PREFERENCES = Arrays.asList("id", "class", "filterSettings", "ignoredValidations",
+      //the restored players have other ids
+      PreferenceNames.ACTIVE_PLAYER_ID);
 
   private final static JsonMapper objectMapper;
 
@@ -147,11 +150,15 @@ public class SystemBackupService implements InitializingBean {
 
       if (backupDescriptor.isPlayers()) {
         List<Map<String, Object>> playerEntries = (List<Map<String, Object>>) map.get("players");
-        List<Player> players = Arrays.asList(objectMapper.convertValue(playerEntries, Player[].class));
+        List<Player> players = new ArrayList<>(Arrays.asList(objectMapper.convertValue(playerEntries, Player[].class)));
+        //the first player that is saved becomes the default player
+        players.sort(Comparator.comparing(player -> !player.isAdministrative()));
         for (Player entry : players) {
           Player playerForInitials = playerService.getPlayerForInitials(-1, entry.getInitials());
-          if (playerForInitials == null || !playerForInitials.getName().equalsIgnoreCase(entry.getName())) {
+          if (playerForInitials == null || !StringUtils.equalsIgnoreCase(playerForInitials.getName(), entry.getName())) {
             entry.setId(0l);
+            //there is only one default player
+            entry.setAdministrative(entry.isAdministrative() && playerService.getAdminPlayer() == null);
             entry.setManiaAccountUuid(null);
             entry.setAvatar(null);
             Player save = playerService.save(entry);

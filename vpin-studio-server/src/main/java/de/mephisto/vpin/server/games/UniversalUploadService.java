@@ -301,6 +301,13 @@ public class UniversalUploadService {
     finally {
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), assetType, null);
     }
+
+    // VPX runs the .vbs file instead of the script of the table, so the ROM, music etc. are taken from it. A restored
+    // backup brings its own table details.
+    if (AssetType.VBS.equals(assetType) && !uploadDescriptor.isBackupRestoreMode() && game.isVpxGame()
+        && (analysis == null || !analysis.getFileNamesForAssetType(assetType).isEmpty())) {
+      gameService.scanGame(game.getId(), true);
+    }
   }
 
   /**

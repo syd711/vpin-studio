@@ -270,7 +270,7 @@ The server runs on Linux in Standalone mode, see `LINUX-SERVER.md`. Windows-only
 
 ## MP3 Asset Handling
 
-VPX tables reference mp3 files in their embedded VBScript. VPin Studio scans, stores, and resolves these references across several classes.
+VPX tables reference mp3 files in their VBScript (a `.vbs` override wins over the embedded script, `VPXUtil#readEffectiveScript`). VPin Studio scans, stores, and resolves these references across several classes.
 
 ### Scanning — `VPXFileScanner#lineSearchMp3FileName`
 
@@ -304,6 +304,10 @@ Derives the game-specific music subfolder from the stored asset paths:
 4. Multiple folders → prefer the one whose last component matches the ROM name (case-insensitive)
 5. Multiple folders, no ROM match → use the deepest one (most path components)
 6. No assets at all → fallback: `musicRoot/<rom>`
+
+VPX 10.9 searches several music folders for every table (`getMusicFolders(Game)`: `<table>/music`, `<installationFolder>/Music`,
+the table folder, …). `getUsedMusicFolder(Game)` is the first one that has a referenced file and is used for reading, backups
+and deletion; `getMusicFolder(Game)` is only the install target. A file is missing if it is in none of the folders.
 
 `getMusicFolder(Game)` returns the root: legacy layout uses `<installationFolder>/Music/`, modern uses `<gameFolder>/music/`.
 
@@ -354,9 +358,14 @@ chain, no cycles); notification + frontend start reset live in `ActivePlayerStat
   (key, pause menu), by MCP and for the reset on frontend start.
   UI event `StudioEventListener#activePlayerChanged`.
 - `PlayerSettings.rememberActivePlayer` (default false, "Preferences → Players"): otherwise reset to the default player on
-  server start and frontend start/restart.
+  server start and frontend start/restart. Standalone has no frontend start, so there only the server start resets.
+- Player of a game: `ActivePlayerStatusListener` (highest table listener priority) reports launch/exit to
+  `ActivePlayerService#gameStarted/gameEnded`; the player at the game end is kept (in memory) for the delayed score and
+  achievement evaluation. Use `getPlayerOfGame(gameId)` there, never `getActivePlayer()`.
 - `???` scores: `HighscoreParsingService#recordAnonymousScores` stores "score value → player id" per game
-  (`Highscore.anonymousPlayers`, `AnonymousScores`) when a new anonymous score appears; parsing resolves through it,
+  (`Highscore.anonymousPlayers`, `AnonymousScores`) when a new anonymous score appears in a scan after a game
+  (`EventOrigin`; other scans leave it to the default player). Tables sharing the highscore file take the mapping over,
+  copies/clones get it copied, player create/delete removes the id (ids are reused). Parsing resolves through it,
   unknown values (older scores) go to the default player. Never resolve `???` to the *current* active player while
   parsing: history/versions are parsed again and would be re-credited.
 

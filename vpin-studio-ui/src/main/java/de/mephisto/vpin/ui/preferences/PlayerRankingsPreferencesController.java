@@ -2,12 +2,14 @@ package de.mephisto.vpin.ui.preferences;
 
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.UIDefaults;
+import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.players.PlayerSettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 
@@ -15,6 +17,7 @@ import javafx.scene.control.SpinnerValueFactory;
 import java.net.URL;
 import java.util.ResourceBundle;
 
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 import static de.mephisto.vpin.ui.util.PreferenceBindingUtil.debouncer;
 import static de.mephisto.vpin.ui.util.FrontendUtil.addIntegerValidation;
@@ -37,9 +40,15 @@ public class PlayerRankingsPreferencesController implements Initializable {
   @FXML
   private CheckBox rememberActivePlayerCheckbox;
 
+  @FXML
+  private Label rememberActivePlayerDescription;
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     PlayerSettings playerSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.PLAYER_SETTINGS, PlayerSettings.class);
+    if (Features.IS_STANDALONE) {
+      rememberActivePlayerDescription.setText(Messages.get("pref.players.remember_active_player_description_standalone"));
+    }
     rememberActivePlayerCheckbox.setSelected(playerSettings.isRememberActivePlayer());
     rememberActivePlayerCheckbox.selectedProperty().addListener((obs, o, n) -> {
       playerSettings.setRememberActivePlayer(n);

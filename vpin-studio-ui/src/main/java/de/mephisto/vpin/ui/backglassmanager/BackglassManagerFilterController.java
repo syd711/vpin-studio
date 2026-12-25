@@ -86,6 +86,16 @@ public class BackglassManagerFilterController extends BaseFilterController<Direc
     dmdVisibilityComboBox.getSelectionModel().clearSelection();
   }
 
+  /**
+   * Removes the check box and the filter of a deleted emulator.
+   */
+  void removeEmulator(int emulatorId) {
+    emulatorCheckboxes.removeIf(cb -> Integer.valueOf(emulatorId).equals(cb.getUserData()));
+    emulatorFilters.getChildren().removeIf(node -> Integer.valueOf(emulatorId).equals(node.getUserData()));
+    predicateFactory.selectEmulator(emulatorId);
+    applyFilters();
+  }
+
   @Override
   protected boolean hasFilter() {
     boolean hasFilter = missingDMDImageCheckBox.isSelected()
@@ -133,6 +143,7 @@ public class BackglassManagerFilterController extends BaseFilterController<Direc
           applyFilters();
         }
       });
+      checkBox.setUserData(gameEmulator.getId());
       emulatorCheckboxes.add(checkBox);
       emulatorFilters.getChildren().add(checkBox);
     }

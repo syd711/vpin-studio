@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -267,12 +268,19 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
     File tableFolder = nvRam ? file.getParentFile().getParentFile().getParentFile() : file.getParentFile().getParentFile();
     List<Game> games = new ArrayList<>();
     for (GameEmulator emulator : emulators) {
-      if (tableFolder == null || tableFolder.equals(emulator.getGamesFolder())) {
-        // not the folder of a table, the user folder in it is watched separately
+      if (tableFolder == null) {
         continue;
       }
+      if (isSameFolder(tableFolder, emulator.getGamesFolder())) {
+        // the tables directly in the tables folder share these files. The user folder is also watched separately, but not if
+        // VPX creates it after the start of the monitoring
+        List<Game> sharedGames = nvRam ? resolveGamesByRomOrTableName(List.of(emulator), extractNvRamRomName(file)) : resolveVpxUserGames(List.of(emulator), file);
+        sharedGames.stream().filter(game -> !games.contains(game)).forEach(games::add);
+        continue;
+      }
+      File folder = toGamesFolderPath(tableFolder, emulator.getGamesFolder());
       for (Game game : gameService.getKnownGames(emulator.getId())) {
-        if (game.getGameFile() != null && tableFolder.equals(game.getGameFile().getParentFile())) {
+        if (game.getGameFile() != null && (tableFolder.equals(game.getGameFile().getParentFile()) || folder.equals(game.getGameFile().getParentFile()))) {
           games.add(game);
         }
       }
@@ -283,6 +291,36 @@ public class HighscoreMonitoringService implements InitializingBean, PreferenceC
       return romGames.isEmpty() ? games : romGames;
     }
     return games;
+  }
+
+  /**
+   * The watched folders are canonical, the tables folder of the emulator may be a link or a junction.
+   */
+  private static boolean isSameFolder(@NonNull File folder, @Nullable File other) {
+    return other != null && (folder.equals(other) || folder.equals(toCanonical(other)));
+  }
+
+  /**
+   * @return the canonical folder below the tables folder as path of the given tables folder, unchanged if it is not below it
+   */
+  @NonNull
+  static File toGamesFolderPath(@NonNull File folder, @Nullable File gamesFolder) {
+    if (gamesFolder == null) {
+      return folder;
+    }
+    Path root = toCanonical(gamesFolder).toPath();
+    Path path = folder.toPath();
+    return path.startsWith(root) ? new File(gamesFolder, root.relativize(path).toString()) : folder;
+  }
+
+  @NonNull
+  private static File toCanonical(@NonNull File folder) {
+    try {
+      return folder.getCanonicalFile();
+    }
+    catch (IOException e) {
+      return folder.getAbsoluteFile();
+    }
   }
 
   static boolean isTableFolderFile(@NonNull File file) {

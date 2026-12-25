@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -328,6 +329,44 @@ public class VpxIni {
       return text;
     }
     return String.join(nl, lines) + (endsWithNl || start < 0 ? nl : "");
+  }
+
+  /**
+   * Removes the given keys (matched case-insensitively) from the given section, everything else is kept.
+   *
+   * @return true if the file was changed
+   */
+  public static boolean removeValues(@NonNull File ini, @NonNull String section, @NonNull Collection<String> keys) throws IOException {
+    Content content = read(ini);
+    String updated = removeValues(content.text, section, keys);
+    if (updated.equals(content.text)) {
+      return false;
+    }
+    write(ini, content, updated);
+    return true;
+  }
+
+  @NonNull
+  static String removeValues(@NonNull String text, @NonNull String section, @NonNull Collection<String> keys) {
+    String nl = text.contains("\r\n") ? "\r\n" : "\n";
+    String header = ("[" + section + "]").toLowerCase(Locale.ROOT);
+    List<String> lines = new ArrayList<>();
+    boolean inSection = false;
+    for (String line : text.split("\\r?\\n", -1)) {
+      String s = line.strip();
+      if (s.startsWith("[")) {
+        inSection = s.toLowerCase(Locale.ROOT).equals(header);
+      }
+      int eq = s.indexOf('=');
+      if (inSection && eq > 0 && !s.startsWith(";") && !s.startsWith("#")) {
+        String key = s.substring(0, eq).strip();
+        if (keys.stream().anyMatch(key::equalsIgnoreCase)) {
+          continue;
+        }
+      }
+      lines.add(line);
+    }
+    return String.join(nl, lines);
   }
 
   private static void write(@NonNull File ini, @NonNull Content content, @NonNull String updated) throws IOException {

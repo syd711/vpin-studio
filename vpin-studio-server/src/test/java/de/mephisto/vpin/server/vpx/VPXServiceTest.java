@@ -83,6 +83,19 @@ public class VPXServiceTest {
   // ---- getVPXFile ----
 
   @Test
+  void createPov_vpx108AndNewer_keepsTheExistingFile() throws IOException {
+    Path povFile = Files.writeString(tempDir.resolve("Table.pov"), "pov");
+    for (String version : new String[]{"10.8.0.2051", "10.8.1.3788", "10.9.0.7468"}) {
+      de.mephisto.vpin.server.games.GameEmulator emulator = mock(de.mephisto.vpin.server.games.GameEmulator.class);
+      when(emulator.getEmulatorVersion()).thenReturn(version);
+      Game game = mock(Game.class);
+      when(game.getEmulator()).thenReturn(emulator);
+      org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.create(game));
+    }
+    assertThat(povFile).hasContent("pov");
+  }
+
+  @Test
   void getVPXFile_returnsAppDataPath() {
     File file = service.getVPXFile();
     assertThat(file.getName()).isEqualTo("VPinballX.ini");

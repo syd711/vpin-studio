@@ -66,8 +66,13 @@ public class EmulatorCreateProgressModel extends ProgressModel<GameEmulatorRepre
   public void finalizeModel(ProgressResultModel progressResultModel) {
     super.finalizeModel(progressResultModel);
     Platform.runLater(() -> {
-      emulatorsController.onReload();
-      emulatorsController.select(saved != null ? saved : emulators.getFirst());
+      if (saved != null) {
+        emulatorsController.reloadAfterCreation(saved);
+      }
+      else {
+        emulatorsController.onReload();
+        emulatorsController.select(emulators.getFirst());
+      }
       if (error != null) {
         WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.emulator_creation_failed"), error);
       }

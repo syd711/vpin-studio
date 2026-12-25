@@ -508,7 +508,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   private synchronized void evaluateLive(@NonNull LiveTable table, @NonNull LiveRound round, @NonNull NvramSnapshot audits, long durationSec) {
     String rom = table.session.rom();
     List<PlayerNotice> notices = new ArrayList<>();
-    for (Player player : getCreditedPlayers()) {
+    for (Player player : getCreditedPlayers(table.game)) {
       long playerId = player.getId();
       List<AchievementUnlock> unlocks = unlockRepository.findByPlayerId(playerId);
       AchievementPlayerState state = stateStore.getState(playerId);
@@ -706,7 +706,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
    */
   public synchronized List<Long> evaluateGame(@Nullable Game game, @NonNull String rom, @NonNull NvramSnapshot start, @NonNull NvramSnapshot end,
                                               @NonNull Instant startedAt, @NonNull Instant endedAt, long durationSec, @Nullable GameExtras extras) {
-    List<Player> players = getCreditedPlayers();
+    List<Player> players = getCreditedPlayers(game);
     if (players.isEmpty()) {
       return Collections.emptyList();
     }
@@ -1073,16 +1073,17 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   //------------------------------------------- Helpers ---------------------------------------------------------------
 
   /**
-   * The players a game is credited to: the active player, if achievements are tracked for this player.
+   * The players a game is credited to: the player who was active when it ended (the active one while it is running), if
+   * achievements are tracked for this player.
    */
   @NonNull
-  List<Player> getCreditedPlayers() {
-    Player active = activePlayerService.getActivePlayer();
+  List<Player> getCreditedPlayers(@Nullable Game game) {
+    Player active = game != null ? activePlayerService.getPlayerOfGame(game.getId()) : activePlayerService.getActivePlayer();
     if (active == null || active.getId() == null) {
       return Collections.emptyList();
     }
     if (!active.isAchievementsEnabled()) {
-      LOG.info("Achievements: the active player {} does not track achievements, nothing is recorded.", active.getName());
+      LOG.info("Achievements: the player {} does not track achievements, nothing is recorded.", active.getName());
       return Collections.emptyList();
     }
     return List.of(active);
@@ -1094,6 +1095,11 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
    */
   @Override
   public void activePlayerChanged(@Nullable Player previous, @NonNull Player active, boolean showNotification) {
+    LiveTable table = live;
+    if (table == null || !activePlayerService.isGameRunning(table.game.getId())) {
+      // a game that has ended keeps its player, although it may not be evaluated yet
+      return;
+    }
     executor.submit(() -> {
       try {
         moveLiveUnlocks(active);

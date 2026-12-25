@@ -33,7 +33,7 @@ public class RomService {
       if (game.getGameFile().exists()) {
         File gameScriptFolder  = folderLookupService.getScriptsFolder(game);
         File scripts = gameScriptFolder != null ? gameScriptFolder : game.getGameFile().getParentFile();
-        ScanResult scan = VPXFileScanner.scan(game.getGameFile(), scripts);
+        ScanResult scan = VPXFileScanner.scan(game.getGameFile(), scripts, game.getEffectiveVBSFile());
         if (!StringUtils.isEmpty(scan.getRom())) {
           ScoringDB scoringDatabase = systemService.getScoringDatabase();
           Optional<ScoringDBMapping> first = scoringDatabase.getHighscoreMappings().stream().filter(mapping -> mapping.getScannedRom() != null && mapping.getScannedRom().equals(scan.getRom()) && matchesGameFileName(mapping, game)).findFirst();

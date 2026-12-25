@@ -345,7 +345,7 @@ public class VpaService implements InitializingBean {
 
     if (backupSettings.isMusic()) {
       List<File> mp3Files = musicService.getMp3Files(game);
-      File musicFolder = folderLookupService.getMusicFolder(game);
+      File musicFolder = folderLookupService.getUsedMusicFolder(game);
       if (!mp3Files.isEmpty() && musicFolder != null) {
         packageInfo.setMusic(BackupFileInfoFactory.create(game.getRom(), null, mp3Files));
         for (File mp3File : mp3Files) {
@@ -590,9 +590,9 @@ public class VpaService implements InitializingBean {
   public long calculateTotalSize(Game game) {
     long totalSizeExpected = 0;
 
-    File musicFolder = musicService.getGameMusicFolder(game);
-    if (musicFolder != null && musicFolder.exists()) {
-      totalSizeExpected += org.apache.commons.io.FileUtils.sizeOfDirectory(musicFolder);
+    // only the packaged files, the music folder may be shared or the folder of the table itself
+    for (File mp3File : musicService.getMp3Files(game)) {
+      totalSizeExpected += mp3File.length();
     }
 
     VPinScreen[] values = VPinScreen.values();

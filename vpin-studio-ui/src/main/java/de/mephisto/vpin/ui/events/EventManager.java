@@ -175,6 +175,14 @@ public class EventManager {
     }).start();
   }
 
+  public void notifyEmulatorDeleted(int emulatorId) {
+    Platform.runLater(() -> {
+      for (StudioEventListener listener : new ArrayList<>(listeners)) {
+        listener.emulatorDeleted(emulatorId);
+      }
+    });
+  }
+
   public void notifyVpsTableChange(String id) {
     new Thread(() -> {
       for (StudioEventListener listener : new ArrayList<>(listeners)) {

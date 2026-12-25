@@ -57,7 +57,7 @@ public class EmulatorDeletionProgressModel extends ProgressModel<GameEmulatorRep
   public void finalizeModel(ProgressResultModel progressResultModel) {
     super.finalizeModel(progressResultModel);
     Platform.runLater(() -> {
-      emulatorsController.onReload();
+      emulatorsController.reloadAfterDeletion(emulators.getFirst().getId());
     });
   }
 

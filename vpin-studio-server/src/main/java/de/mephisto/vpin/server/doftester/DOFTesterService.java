@@ -241,7 +241,7 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
     if (!game.isVpxGame() || gameFile == null || !gameFile.exists()) {
       return Collections.emptyList();
     }
-    return scanEvents(VPXUtil.readScript(gameFile));
+    return scanEvents(VPXUtil.readEffectiveScript(game));
   }
 
   @NonNull

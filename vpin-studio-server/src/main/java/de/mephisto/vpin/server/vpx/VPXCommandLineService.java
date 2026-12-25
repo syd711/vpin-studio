@@ -29,9 +29,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class VPXCommandLineService implements ApplicationContextAware {
   private final static Logger LOG = LoggerFactory.getLogger(VPXCommandLineService.class);
 
-  @Autowired
-  private SystemService systemService;
-
   private ApplicationContext applicationContext;
 
   private final AtomicInteger activeLaunches = new AtomicInteger();
@@ -160,6 +157,7 @@ public class VPXCommandLineService implements ApplicationContextAware {
     File gameFile = game.getGameFile();
     GameEmulator emulator = game.getEmulator();
     File vpxExe = emulator.getExe();
+    SystemCommandExecutor executor = null;
     File target = new File(gameFile.getParentFile(), FilenameUtils.getBaseName(gameFile.getName()) + "." + fileSuffix);
 
     try {
@@ -170,7 +168,7 @@ public class VPXCommandLineService implements ApplicationContextAware {
       strings.add(gameFile.getAbsolutePath());
       LOG.info("Executing VPX {}command: {}", commandParam, String.join(" ", strings));
       // prependCmd=false: see execute() for the code page rationale
-      SystemCommandExecutor executor = new SystemCommandExecutor(strings, false);
+      executor = new SystemCommandExecutor(strings, false);
       executor.setDir(vpxExe.getParentFile());
       lastLaunchAt = System.currentTimeMillis();
       executor.executeCommandAsync();
@@ -195,7 +193,10 @@ public class VPXCommandLineService implements ApplicationContextAware {
       }
       if (count > 20) {
         LOG.error("Timeout waiting for the generation of {}", target.getAbsolutePath());
-        systemService.killProcesses("VPinballX");
+        // only the VPX started here, another one may be running a table
+        if (executor != null) {
+          executor.killProcess();
+        }
         break;
       }
     }

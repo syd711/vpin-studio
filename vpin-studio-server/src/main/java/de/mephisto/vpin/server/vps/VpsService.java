@@ -135,7 +135,7 @@ public class VpsService implements InitializingBean {
       GameDetails gameDetails = gameDetailsRepositoryService.findByPupId(game.getId());
       ScriptHints hints = gameDetails != null ? ScriptHints.parse(gameDetails.getScriptHints()) : null;
       if (hints == null) {
-        hints = ScriptHintsParser.parse(VPXUtil.readScript(gameFile));
+        hints = ScriptHintsParser.parse(VPXUtil.readEffectiveScript(game));
         if (hints != null && gameDetails != null) {
           gameDetails.setScriptHints(hints.serialize());
           gameDetailsRepositoryService.saveAndFlush(gameDetails);

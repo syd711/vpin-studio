@@ -107,11 +107,22 @@ public class VPXFileScanner {
   }
 
   public static ScanResult scan(@NonNull File gameFile, @NonNull File scriptFolder) {
+    return scan(gameFile, scriptFolder, null);
+  }
+
+  /**
+   * @param scriptOverride the .vbs file VPX runs instead of the script of the table, it may not exist
+   */
+  public static ScanResult scan(@NonNull File gameFile, @NonNull File scriptFolder, @Nullable File scriptOverride) {
     ScanResult result = new ScanResult();
     Future<ScanResult> future = scheduler.submit(() -> {
       long start = System.currentTimeMillis();
 
-      String script = VPXUtil.readScript(gameFile);
+      String override = VPXUtil.readScriptOverride(scriptOverride);
+      if (override != null) {
+        LOG.info("Scanning {}, VPX runs it instead of the script of {}", scriptOverride.getAbsolutePath(), gameFile.getName());
+      }
+      String script = override != null ? override : VPXUtil.readScript(gameFile);
       result.setScriptHints(ScriptHintsParser.parse(script));
       List<String> allLines = scanLines(gameFile, scriptFolder, result, script);
 
@@ -127,7 +138,8 @@ public class VPXFileScanner {
         result.setRom(result.getTableName());
       }
 
-      if (StringUtils.isEmpty(result.getRom()) && allLines.size() > 1) {
+      // the deep scan reads the script of the table file, which is not used if there is an override
+      if (override == null && StringUtils.isEmpty(result.getRom()) && allLines.size() > 1) {
         LOG.info("Regular scan failed, running deep scan for {}", gameFile.getAbsolutePath());
         runDeepScan(gameFile, result);
       }

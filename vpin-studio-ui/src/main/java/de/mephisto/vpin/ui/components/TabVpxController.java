@@ -22,6 +22,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.geometry.VPos;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
+import javafx.application.Platform;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
@@ -441,6 +442,23 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     checkSourceLabel.setText(ini.getSource() != null ? Messages.get("components.vpx.check.source." + ini.getSource().name()) : "");
     checkStatusPill.setText(VpxSettingsCheckController.summaryText(check));
     checkStatusPill.getStyleClass().add(VpxSettingsCheckController.summaryPillClass(check));
+  }
+
+  @Override
+  public void emulatorCreated(int emulatorId) {
+    Platform.runLater(() -> {
+      // the refresh after a side by side installation adds its emulator already
+      if (component != null && installedEmulatorId != emulatorId && findTarget(emulatorCombo.getItems(), emulatorId).isEmpty()) {
+        refreshTab(component);
+      }
+    });
+  }
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    if (component != null && findTarget(emulatorCombo.getItems(), emulatorId).isPresent()) {
+      refreshTab(component);
+    }
   }
 
   @Override

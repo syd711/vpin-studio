@@ -191,6 +191,13 @@ public class VpxIniTest {
   }
 
   @Test
+  void removeValues_onlyRemovesTheKeysOfTheSection() {
+    String text = "[Player]\r\nRails = 1\r\n\r\n[TableOption]\r\n; Rails = 3\r\nrails=2\r\nGlass = 1\r\n";
+    assertThat(VpxIni.removeValues(text, "tableoption", java.util.List.of("Rails"))).isEqualTo(text.replace("rails=2\r\n", ""));
+    assertThat(VpxIni.removeValues(text, "TableOption", java.util.List.of("Other"))).isEqualTo(text);
+  }
+
+  @Test
   void setValues_addsMissingSection() {
     String result = VpxIni.setValues("[Player]\nX = 1\n", "Topper", java.util.Map.of("Priority.PUP", "20"));
 

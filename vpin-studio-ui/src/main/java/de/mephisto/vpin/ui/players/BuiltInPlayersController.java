@@ -101,9 +101,15 @@ public class BuiltInPlayersController extends BasePlayersController implements I
 
   @FXML
   private void onReload() {
+    reload(tableView.getSelectionModel().getSelectedItem());
+  }
+
+  /**
+   * @param selection the player to select after the reload
+   */
+  private void reload(@Nullable PlayerRepresentation selection) {
     this.searchTextField.setDisable(true);
 
-    PlayerRepresentation selection = tableView.getSelectionModel().getSelectedItem();
     tableView.getSelectionModel().clearSelection();
     boolean disable = selection == null;
     editBtn.setDisable(disable);
@@ -141,8 +147,7 @@ public class BuiltInPlayersController extends BasePlayersController implements I
   private void onAdd() {
     PlayerRepresentation player = Dialogs.openPlayerDialog(null, client.getPlayerService().getPlayers());
     if (player != null) {
-      onReload();
-      tableView.getSelectionModel().select(player);
+      reload(player);
     }
   }
 
@@ -152,8 +157,7 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     if (selection != null) {
       PlayerRepresentation player = Dialogs.openPlayerDialog(selection, client.getPlayerService().getPlayers());
       if (player != null) {
-        onReload();
-        tableView.getSelectionModel().select(player);
+        reload(player);
       }
     }
   }
@@ -196,7 +200,14 @@ public class BuiltInPlayersController extends BasePlayersController implements I
       return;
     }
 
-    client.getPlayerService().deletePlayer(selection);
+    try {
+      client.getPlayerService().deletePlayer(selection);
+    }
+    catch (Exception e) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("players.delete.failed"), e.getMessage());
+      onReload();
+      return;
+    }
     EventManager.getInstance().notifyPlayersChanged();
     tableView.getSelectionModel().clearSelection();
     onReload();
@@ -309,7 +320,7 @@ public class BuiltInPlayersController extends BasePlayersController implements I
         continue;
       }
 
-      if (player.getName().toLowerCase().contains(filterValue.toLowerCase()) || player.getInitials().toLowerCase().contains(filterValue)) {
+      if (player.getName().toLowerCase().contains(filterValue.toLowerCase()) || player.getInitials().toLowerCase().contains(filterValue.toLowerCase())) {
         filtered.add(player);
       }
     }

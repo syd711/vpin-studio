@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.highscores.parsing;
 
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.listeners.EventOrigin;
 import de.mephisto.vpin.server.highscores.AnonymousScores;
 import de.mephisto.vpin.server.highscores.Highscore;
 import de.mephisto.vpin.server.highscores.HighscoreRepository;
@@ -38,6 +39,8 @@ public class HighscoreParsingServiceAnonymousTest {
 
   private static final String OLD_RAW = "HIGHEST SCORES\n#1 ABC   9.000.000\n#2 ???   5.000.000\n#3 DEF   1.000.000\n";
   private static final String NEW_RAW = "HIGHEST SCORES\n#1 ABC   9.000.000\n#2 ???   7.000.000\n#3 ???   5.000.000\n";
+
+  private static final String FILE = "C:/nvram/rom.nv";
 
   @Mock
   private PlayerService playerService;
@@ -84,16 +87,16 @@ public class HighscoreParsingServiceAnonymousTest {
 
   @Test
   void newAnonymousScoreIsCreditedToTheActivePlayer() {
-    when(activePlayerService.getActivePlayer()).thenReturn(bert);
+    when(activePlayerService.getPlayerOfGame(5)).thenReturn(bert);
 
-    String mapping = parsingService.recordAnonymousScores(highscore, OLD_RAW, NEW_RAW, game);
+    String mapping = parsingService.recordAnonymousScores(highscore, FILE, OLD_RAW, NEW_RAW, game, EventOrigin.TABLE_EXIT_EVENT);
 
     // only the new 7.000.000, the 5.000.000 existed before
     assertEquals(Map.of(7_000_000L, 2L), AnonymousScores.parse(mapping));
     highscore.setAnonymousPlayers(mapping);
 
     // the active player changes later: the parsed scores keep their owners
-    when(activePlayerService.getActivePlayer()).thenReturn(admin);
+    when(activePlayerService.getPlayerOfGame(5)).thenReturn(admin);
     List<Score> scores = parsingService.parseScores(Instant.now(), NEW_RAW, game, -1);
     assertEquals("BRT", scores.get(1).getPlayerInitials());
     assertSame(bert, scores.get(1).getPlayer());
@@ -103,10 +106,10 @@ public class HighscoreParsingServiceAnonymousTest {
 
   @Test
   void knownAnonymousScoresAreNotRecordedAgain() {
-    when(activePlayerService.getActivePlayer()).thenReturn(bert);
+    when(activePlayerService.getPlayerOfGame(5)).thenReturn(bert);
     highscore.setAnonymousPlayers("7000000:1");
 
-    assertNull(parsingService.recordAnonymousScores(highscore, OLD_RAW, NEW_RAW, game));
+    assertNull(parsingService.recordAnonymousScores(highscore, FILE, OLD_RAW, NEW_RAW, game, EventOrigin.TABLE_EXIT_EVENT));
   }
 
   @Test
@@ -115,5 +118,38 @@ public class HighscoreParsingServiceAnonymousTest {
 
     List<Score> scores = parsingService.parseScores(Instant.now(), NEW_RAW, game, -1);
     assertEquals("ADM", scores.get(1).getPlayerInitials());
+  }
+
+  @Test
+  void scansWithoutAGameCreditNobody() {
+    when(activePlayerService.getPlayerOfGame(5)).thenReturn(bert);
+    when(activePlayerService.getPlayerOfLastGame()).thenReturn(bert);
+
+    for (EventOrigin origin : new EventOrigin[]{EventOrigin.INITIAL_SCAN, EventOrigin.USER_INITIATED, EventOrigin.TABLE_LAUNCH_EVENT}) {
+      assertNull(parsingService.recordAnonymousScores(highscore, FILE, null, NEW_RAW, game, origin));
+    }
+    assertNotNull(parsingService.recordAnonymousScores(highscore, FILE, OLD_RAW, NEW_RAW, game, EventOrigin.HIGHSCORE_FILE_CHANGE));
+  }
+
+  @Test
+  void scoresOfASharedFileKeepTheirPlayer() {
+    // the same table of another emulator, played by bert before
+    Highscore other = new Highscore();
+    other.setGameId(6);
+    other.setAnonymousPlayers("7000000:2");
+    when(highscoreRepository.findByFilename(FILE)).thenReturn(java.util.List.of(highscore, other));
+    when(activePlayerService.getPlayerOfGame(5)).thenReturn(admin);
+
+    String mapping = parsingService.recordAnonymousScores(highscore, FILE, OLD_RAW, NEW_RAW, game, EventOrigin.TABLE_LAUNCH_EVENT);
+    assertEquals(Map.of(7_000_000L, 2L), AnonymousScores.parse(mapping));
+  }
+
+  @Test
+  void deletedPlayerIsRemovedFromTheScores() {
+    highscore.setAnonymousPlayers("7000000:2|5000000:1");
+    when(highscoreRepository.findByAnonymousPlayersIsNotNull()).thenReturn(java.util.List.of(highscore));
+
+    parsingService.playerDeleted(bert);
+    assertEquals("5000000:1", highscore.getAnonymousPlayers());
   }
 }

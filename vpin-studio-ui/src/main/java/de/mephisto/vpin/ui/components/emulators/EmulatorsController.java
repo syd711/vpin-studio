@@ -489,7 +489,12 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
       GameEmulatorRepresentation saved = client.getEmulatorService().saveGameEmulator(emu);
       select(saved);
-      onReload();
+      if (saved != null) {
+        reloadAfterCreation(saved);
+      }
+      else {
+        onReload();
+      }
     }
   }
 
@@ -515,6 +520,27 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   @FXML
   public void onReload() {
+    reload(null);
+  }
+
+  /**
+   * Selects the created emulator and notifies the other views, after the reload for the same reason as
+   * {@link #reloadAfterDeletion(int)}.
+   */
+  public void reloadAfterCreation(GameEmulatorRepresentation created) {
+    reload(() -> EventManager.getInstance().notifyEmulatorCreated(created.getId()));
+    select(created);
+  }
+
+  /**
+   * The other views are notified after the reload: it also reloads the emulators on the server, so they would
+   * read an incomplete emulator list meanwhile.
+   */
+  public void reloadAfterDeletion(int emulatorId) {
+    reload(() -> EventManager.getInstance().notifyEmulatorDeleted(emulatorId));
+  }
+
+  private void reload(@Nullable Runnable onFinished) {
     if (pendingSelection == null) {
       pendingSelection = emulator.orElse(null);
     }
@@ -543,6 +569,9 @@ public class EmulatorsController implements Initializable, StudioFXController, P
             match = Optional.of(emulators.getFirst());
           }
           showEmulator(match);
+          if (onFinished != null) {
+            onFinished.run();
+          }
         })
         .onErrorLater(e -> {
           loading = false;
@@ -1071,7 +1100,12 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   @Override
   public void emulatorCreated(int emulatorId) {
-    Platform.runLater(this::onReload);
+    Platform.runLater(() -> {
+      // already loaded if it has been created in this view
+      if (emulators.stream().noneMatch(e -> e.getId() == emulatorId)) {
+        onReload();
+      }
+    });
   }
 
   @Override

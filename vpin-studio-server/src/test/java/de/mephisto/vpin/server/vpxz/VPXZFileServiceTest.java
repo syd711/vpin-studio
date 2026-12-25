@@ -38,6 +38,12 @@ public class VPXZFileServiceTest {
   @Mock
   private AltColorService altColorService;
 
+  @Mock
+  private de.mephisto.vpin.server.altsound.AltSoundService altSoundService;
+
+  @Mock
+  private de.mephisto.vpin.server.music.MusicService musicService;
+
   @InjectMocks
   private VPXZFileService vpxzFileService;
 
@@ -62,8 +68,8 @@ public class VPXZFileServiceTest {
     when(game.getGameFile()).thenReturn(tableFile);
     when(game.getPOVFile()).thenReturn(new File(tempDir, "Table.pov"));
     when(game.getResFile()).thenReturn(new File(tempDir, "Table.res"));
-    when(game.getVBSFile()).thenReturn(new File(tempDir, "Table.vbs"));
-    when(game.getIniFile()).thenReturn(new File(tempDir, "Table.ini"));
+    when(game.getEffectiveVBSFile()).thenReturn(new File(tempDir, "Table.vbs"));
+    when(game.getEffectiveIniFile()).thenReturn(new File(tempDir, "Table.ini"));
     when(game.getDirectB2SFile()).thenReturn(new File(tempDir, "Table.directb2s"));
   }
 
@@ -109,6 +115,25 @@ public class VPXZFileServiceTest {
     assertNotNull(packageInfo.getDirectB2S());
     assertEquals(2, packageInfo.getAltColor().getFiles());
     assertEquals(VPXZFileService.getTotalSize(entries), entries.stream().mapToLong(e -> e.file().length()).sum());
+  }
+
+  @Test
+  void collectEntries_effectiveFilesAltSoundAndMusic() throws IOException {
+    when(game.getEffectiveVBSFile()).thenReturn(file("scripts/Table.vbs"));
+    when(game.getEffectiveIniFile()).thenReturn(file("Folder.ini"));
+    file("altsound/afm/altsound.csv");
+    when(altSoundService.getAltSoundFolder(game)).thenReturn(new File(tempDir, "altsound/afm"));
+    when(folderLookupService.getUsedMusicFolder(game)).thenReturn(new File(tempDir, "music"));
+    when(musicService.getMp3Files(game)).thenReturn(List.of(file("music/AFM/theme.mp3")));
+
+    VPXZSettings settings = new VPXZSettings();
+    assertEquals(List.of("Table.vbs", "Table.ini", "Table.vpx", "pinmame/altsound/afm/altsound.csv", "music/AFM/theme.mp3"),
+        names(vpxzFileService.collectEntries(new VPXZPackageInfo(), settings, null, game)));
+
+    settings.setAltSound(false);
+    settings.setMusic(false);
+    assertEquals(List.of("Table.vbs", "Table.ini", "Table.vpx"),
+        names(vpxzFileService.collectEntries(new VPXZPackageInfo(), settings, null, game)));
   }
 
   @Test

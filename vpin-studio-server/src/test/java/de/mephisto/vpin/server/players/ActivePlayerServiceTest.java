@@ -164,4 +164,27 @@ public class ActivePlayerServiceTest {
 
     assertSame(bert, activePlayerService.getActivePlayer());
   }
+
+  @Test
+  void finishedGameKeepsItsPlayer() {
+    activePlayerService.setActivePlayer(2);
+    activePlayerService.gameStarted(10);
+    // a switch during the game applies to the game
+    activePlayerService.setActivePlayer(3);
+    assertSame(carl, activePlayerService.getPlayerOfGame(10));
+
+    activePlayerService.gameEnded(10);
+    assertFalse(activePlayerService.isGameRunning(10));
+    activePlayerService.resetIfNotRemembered("test");
+    assertSame(admin, activePlayerService.getActivePlayer());
+    assertSame(carl, activePlayerService.getPlayerOfGame(10));
+    assertSame(carl, activePlayerService.getPlayerOfLastGame());
+    assertSame(admin, activePlayerService.getPlayerOfGame(11));
+
+    // the late exit event of the last game does not end the new one
+    activePlayerService.gameStarted(11);
+    activePlayerService.gameEnded(10);
+    assertTrue(activePlayerService.isGameRunning(11));
+    assertSame(admin, activePlayerService.getPlayerOfLastGame());
+  }
 }

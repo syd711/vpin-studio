@@ -9,7 +9,7 @@ import java.util.List;
  * Scripts declare options using the pattern:
  * Table1.Option("Name", minValue, maxValue, step, defaultValue, unit [, Array("opt1", "opt2")])
  * <p>
- * unit: 0 = None, 1 = Percent
+ * unit: 0 = None, 1 = Percent, 2 = Degrees
  * <p>
  * Values are persisted in a per-table INI file located alongside the .vpx file,
  * under the [TableOption] section.
@@ -17,7 +17,7 @@ import java.util.List;
 public class TableScriptOption {
 
   /**
-   * Display name of the option (used as the INI key).
+   * Display name of the option. The INI key is derived from it, depending on the VPX version.
    */
   private String name;
 
@@ -45,6 +45,7 @@ public class TableScriptOption {
    * Unit type:
    * 0 = None (raw number)
    * 1 = Percent (display as %, multiply by 100 for display)
+   * 2 = Degrees (VPX 10.9)
    */
   private int unit;
 
@@ -112,7 +113,7 @@ public class TableScriptOption {
    * Returns the display suffix string based on the unit field.
    */
   public String getUnitSuffix() {
-    return unit == 1 ? "%" : "";
+    return unit == 1 ? "%" : unit == 2 ? "°" : "";
   }
 
   // ── Getters / Setters ────────────────────────────────────────────────────

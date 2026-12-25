@@ -157,4 +157,22 @@ public class FrontendStatusServiceTest {
 
     verify(healthy).frontendExited();
   }
+
+  @Test
+  void notifyFrontendRestart_firesTheExitOfTheActiveGameAfterTheRestart() {
+    Game game = mock(Game.class);
+    GameStatus status = new GameStatus();
+    status.setGameId(7);
+    when(gameStatusService.getStatus()).thenReturn(status);
+    when(gameService.getGame(7)).thenReturn(game);
+    TableStatusChangeListener tableListener = mock(TableStatusChangeListener.class);
+    FrontendStatusChangeListener frontendListener = mock(FrontendStatusChangeListener.class);
+    frontendStatusService.addTableStatusChangeListener(tableListener);
+    frontendStatusService.addFrontendStatusChangeListener(frontendListener);
+
+    frontendStatusService.notifyFrontendRestart();
+
+    verify(tableListener, timeout(5000)).tableExited(any());
+    verify(frontendListener).frontendRestarted();
+  }
 }

@@ -122,4 +122,17 @@ class StandaloneTableMonitorTest {
     monitor.check();
     verify(frontendStatusService, never()).notifyExternalLaunch(any());
   }
+
+  @Test
+  void closedPlayer_firesTheExitWhileVpxIsRunning() throws IOException {
+    log("Starting VPX - v10.9.0");
+    load("First.vpx");
+    running.set(true);
+    monitor.check();
+    log("Player closed.");
+    monitor.check();
+    monitor.check();
+    verify(frontendStatusService, times(1)).notifyExternalExit();
+    verify(frontendStatusService, times(1)).notifyExternalLaunch(first);
+  }
 }

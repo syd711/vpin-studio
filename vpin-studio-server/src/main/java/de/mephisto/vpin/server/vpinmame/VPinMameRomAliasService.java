@@ -270,14 +270,82 @@ public class VPinMameRomAliasService implements InitializingBean {
   }
 
 
-  public boolean deleteAlias(GameEmulator gameEmulator, String romAlias) {
-    if (!StringUtils.isEmpty(romAlias)) {
-      Map<String, String> mapping = loadAliasMapping(gameEmulator, romAlias);
-      saveAliasFile(gameEmulator, mapping);
-      clearCache(gameEmulator);
-      LOG.info("Removed alias entry {}", romAlias);
+  /**
+   * Removes the alias from VPMAlias.txt and from the alias files of the PinMAME plugin of VPX 10.9: the one of its PinMAME
+   * folder and the one next to the table. All other lines of the files are kept.
+   *
+   * @param tableFolder the folder of the table, null to keep the alias file next to it
+   */
+  public boolean deleteAlias(@NonNull GameEmulator gameEmulator, @Nullable File tableFolder, @Nullable String romAlias) {
+    if (StringUtils.isBlank(romAlias)) {
+      return true;
     }
-    return true;
+    boolean result = true;
+    try {
+      File vpmAliasFile = getVPMAliasFile(gameEmulator);
+      if (vpmAliasFile.isFile()) {
+        String text = TextFileContent.read(vpmAliasFile).normalizedText();
+        String updated = removeAlias(text, romAlias);
+        if (!updated.equals(text)) {
+          writeAliasFile(gameEmulator, updated);
+          LOG.info("Removed alias entry {} from {}", romAlias, vpmAliasFile.getAbsolutePath());
+        }
+      }
+    }
+    catch (IOException e) {
+      LOG.error("Failed to remove the alias {}: {}", romAlias, e.getMessage(), e);
+      result = false;
+    }
+
+    List<File> pluginFiles = new ArrayList<>();
+    pluginFiles.add(getPluginAliasFile(gameEmulator));
+    pluginFiles.add(tableFolder != null ? new File(tableFolder, TABLE_ALIAS_FILE) : null);
+    for (File aliasFile : pluginFiles) {
+      try {
+        if (aliasFile != null && aliasFile.isFile()) {
+          String text = TextFileContent.read(aliasFile).normalizedText();
+          String updated = removeAlias(text, romAlias);
+          if (!updated.equals(text)) {
+            writePluginAliasFile(aliasFile, updated);
+          }
+        }
+      }
+      catch (IOException e) {
+        LOG.error("Failed to remove the alias {} from {}: {}", romAlias, aliasFile.getAbsolutePath(), e.getMessage(), e);
+        result = false;
+      }
+    }
+    return result;
+  }
+
+  public boolean deleteAlias(@NonNull GameEmulator gameEmulator, @Nullable String romAlias) {
+    return deleteAlias(gameEmulator, null, romAlias);
+  }
+
+  /**
+   * Removes the alias from the lines {@code <Alias_Name>[,<Alias_Name>...],<Real_ROM_Name>}. A line without any alias left is
+   * removed, comments and the other lines are kept.
+   */
+  @NonNull
+  static String removeAlias(@NonNull String text, @NonNull String romAlias) {
+    List<String> result = new ArrayList<>();
+    for (String line : text.split("\n", -1)) {
+      String mapping = line.trim();
+      if (mapping.startsWith("#") || mapping.startsWith(";") || !mapping.contains(",")) {
+        result.add(line);
+        continue;
+      }
+      String[] split = mapping.split(",");
+      List<String> aliases = new ArrayList<>(Arrays.asList(split).subList(0, Math.max(0, split.length - 1)));
+      if (!aliases.removeIf(alias -> alias.trim().equalsIgnoreCase(romAlias.trim()))) {
+        result.add(line);
+      }
+      else if (!aliases.isEmpty()) {
+        aliases.add(split[split.length - 1]);
+        result.add(String.join(",", aliases));
+      }
+    }
+    return String.join("\n", result);
   }
 
   public TextEditorFile loadAliasFile(@NonNull GameEmulator emulator) {
@@ -383,8 +451,8 @@ public class VPinMameRomAliasService implements InitializingBean {
     }
   }
 
-  private Map<String, String> loadAliasMapping(@NonNull GameEmulator emulator, @Nullable String skipEntry) {
-    Map<String, String> aliasToRomMapping = new HashMap<>();
+  private Map<String, String> loadAliasMapping(@NonNull GameEmulator emulator) {
+    Map<String, String> aliasToRomMapping = new LinkedHashMap<>();
     File vpmAliasFile = getVPMAliasFile(emulator);
     try {
       if (vpmAliasFile.exists()) {
@@ -394,10 +462,6 @@ public class VPinMameRomAliasService implements InitializingBean {
 
         for (String mapping : mappings) {
           if (mapping.contains(",")) {
-            if (skipEntry != null && mapping.contains(skipEntry)) {
-              continue;
-            }
-
             //the format is <Alias_Name>,<Real_ROM_Name>
             String[] split = mapping.split(",");
             String[] aliases = Arrays.copyOfRange(split, 0, split.length - 1);
@@ -428,7 +492,7 @@ public class VPinMameRomAliasService implements InitializingBean {
   private void clearCache(GameEmulator gameEmulator) {
     aliasNamToRom.remove(gameEmulator.getId());
     if (gameEmulator.isVpxEmulator()) {
-      aliasNamToRom.put(gameEmulator.getId(), loadAliasMapping(gameEmulator, null));
+      aliasNamToRom.put(gameEmulator.getId(), loadAliasMapping(gameEmulator));
     }
 //    LOG.info("Loaded Alias Mappings:");
     Set<Map.Entry<Integer, Map<String, String>>> entries = aliasNamToRom.entrySet();
@@ -439,7 +503,7 @@ public class VPinMameRomAliasService implements InitializingBean {
 
   public void writeAlias(@NonNull GameEmulator gameEmulator, String rom, String alias) {
     if (!StringUtils.isEmpty(rom) && !StringUtils.isEmpty(alias)) {
-      Map<String, String> mapping = loadAliasMapping(gameEmulator, null);
+      Map<String, String> mapping = loadAliasMapping(gameEmulator);
       mapping.put(alias, rom);
       saveAliasFile(gameEmulator, mapping);
       LOG.info("Written alias mapping {},{}", alias, rom);

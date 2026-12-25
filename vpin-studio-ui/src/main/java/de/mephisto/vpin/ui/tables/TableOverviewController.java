@@ -429,6 +429,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private UploadsButtonController uploadsButtonController;
 
   private GameEmulatorChangeListener gameEmulatorChangeListener;
+
+  /** An emulator has been deleted while this view was not active */
+  private boolean reloadRequired = false;
   private GameStatus status;
   private VPinScreen assetScreenSelection;
   private Parent playBtn;
@@ -1044,14 +1047,14 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       this.emulatorCombo.setItems(FXCollections.observableList(filtered));
       this.emulatorCombo.setDisable(false);
 
-      if (selectedEmu != null) {
+      // a combo box also accepts values that are not in the list, e.g. a deleted emulator
+      if (selectedEmu != null && filtered.contains(selectedEmu)) {
         this.emulatorCombo.getSelectionModel().select(selectedEmu);
       }
-      GameEmulatorRepresentation newSelection = this.emulatorCombo.getSelectionModel().getSelectedItem();
-      if (newSelection == null) {
+      else {
         this.emulatorCombo.getSelectionModel().select(getInitialEmulatorSelection(filtered, EMULATOR_SELECTION));
-        newSelection = this.emulatorCombo.getSelectionModel().getSelectedItem();
       }
+      GameEmulatorRepresentation newSelection = this.emulatorCombo.getSelectionModel().getSelectedItem();
 
       emulatorBtn.setDisable(newSelection == null || newSelection.getId() <= -1);
       if (newSelection != null && uploadsButtonController != null) {
@@ -2126,9 +2129,15 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   public void onViewActivated(NavigationOptions options) {
     NavigationController.setBreadCrumb(List.of(Messages.get("navigation.tables")));
 
-    refreshEmulators();
-    if (this.models == null) {
-      this.doReload();
+    if (reloadRequired) {
+      reloadRequired = false;
+      reloadForEmulator();
+    }
+    else {
+      refreshEmulators();
+      if (this.models == null) {
+        this.doReload();
+      }
     }
 
     GameRepresentation game = getSelection();
@@ -2735,19 +2744,35 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     public void changed(ObservableValue<? extends GameEmulatorRepresentation> observable, GameEmulatorRepresentation oldValue, GameEmulatorRepresentation newValue) {
       saveEmulatorSelection(EMULATOR_SELECTION, newValue);
       // callback to filter tables, once the data has been reloaded
-      Platform.runLater(() -> {
-        // the previous selection is gone after the emulator switch, so reset the sidebar (incl. media preview)
-        if (!assetManagerMode) {
-          tablesController.getTablesSideBarController().setGames(Optional.empty(), Collections.emptyList());
-          tablesController.setSidebarTitle(tablesController.getTablesSideBarController(), null);
-        }
-        reloadConsumers.add(selection -> {
-          refreshViewForEmulator();
-          getTableFilterController().applyFilters();
-        });
-        // just reload from cache
-        onSwitchFromCache();
-      });
+      Platform.runLater(TableOverviewController.this::reloadForEmulator);
+    }
+  }
+
+  /**
+   * Reloads the tables after another emulator has been selected or an emulator has been deleted.
+   */
+  private void reloadForEmulator() {
+    // the previous selection is gone after the emulator switch, so reset the sidebar (incl. media preview)
+    if (!assetManagerMode) {
+      tablesController.getTablesSideBarController().setGames(Optional.empty(), Collections.emptyList());
+      tablesController.setSidebarTitle(tablesController.getTablesSideBarController(), null);
+    }
+    reloadConsumers.add(selection -> {
+      refreshViewForEmulator();
+      getTableFilterController().applyFilters();
+    });
+    // just reload from cache
+    onSwitchFromCache();
+  }
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    if (NavigationController.getActiveNavigation() == NavigationItem.Tables) {
+      reloadForEmulator();
+    }
+    else {
+      // reloaded with the next activation
+      reloadRequired = true;
     }
   }
 

@@ -81,6 +81,10 @@ public class VPXZRepositoriesPreferencesController implements Initializable {
 
   @FXML
   private CheckBox altColorCheckbox;
+  @FXML
+  private CheckBox altSoundCheckbox;
+  @FXML
+  private CheckBox musicCheckbox;
 
   private VPXZSettings vpxzSettings;
 
@@ -179,6 +183,8 @@ public class VPXZRepositoriesPreferencesController implements Initializable {
     bindInclude(resCheckbox, vpxzSettings.isRes(), vpxzSettings::setRes);
     bindInclude(directB2SCheckbox, vpxzSettings.isDirectB2S(), vpxzSettings::setDirectB2S);
     bindInclude(altColorCheckbox, vpxzSettings.isAltColor(), vpxzSettings::setAltColor);
+    bindInclude(altSoundCheckbox, vpxzSettings.isAltSound(), vpxzSettings::setAltSound);
+    bindInclude(musicCheckbox, vpxzSettings.isMusic(), vpxzSettings::setMusic);
 
     enabledCheckbox.selectedProperty().setValue(vpxzSettings.isEnabled());
     enabledCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {

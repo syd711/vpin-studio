@@ -142,7 +142,7 @@ public class GameMediaServiceDeleteTest {
     when(musicService.delete(any())).thenReturn(true);
     when(musicService.delete(any(), any())).thenReturn(true);
     when(backglassService.deleteB2STableSettings(any())).thenReturn(true);
-    when(vPinMameRomAliasService.deleteAlias(any(), any())).thenReturn(true);
+    when(vPinMameRomAliasService.deleteAlias(any(), any(), any())).thenReturn(true);
     when(frontendService.deleteGame(anyInt())).thenReturn(true);
     // media is shared by the game name, as for the frontends
     MediaAccessStrategy mediaAccessStrategy = mock(MediaAccessStrategy.class);
@@ -423,7 +423,7 @@ public class GameMediaServiceDeleteTest {
     File romZip = touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
     doThrow(new IllegalStateException("highscores")).when(highscoreService).deleteHighscore(any());
     when(pupPacksService.delete(any())).thenThrow(new IllegalStateException("pup pack"));
-    when(vPinMameRomAliasService.deleteAlias(any(), any())).thenThrow(new IllegalStateException("alias"));
+    when(vPinMameRomAliasService.deleteAlias(any(), any(), any())).thenThrow(new IllegalStateException("alias"));
     doThrow(new IllegalStateException("dmd device ini")).when(dmdDeviceIniService).deleteEntry(any());
 
     assertThat(service.deleteGame(everything())).isFalse();

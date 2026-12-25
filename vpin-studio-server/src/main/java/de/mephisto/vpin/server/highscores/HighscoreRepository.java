@@ -18,4 +18,8 @@ public interface HighscoreRepository extends JpaRepository<Highscore, Long> {
     List<Highscore> findAllByOrderByLastModifiedDesc();
 
     List<Highscore> findByRawIsNotNull();
+
+    List<Highscore> findByFilename(String filename);
+
+    List<Highscore> findByAnonymousPlayersIsNotNull();
 }

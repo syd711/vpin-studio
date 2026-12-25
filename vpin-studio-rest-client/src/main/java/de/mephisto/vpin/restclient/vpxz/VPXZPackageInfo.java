@@ -16,6 +16,24 @@ public class VPXZPackageInfo {
   private VPXZFileInfo vpx;
   private VPXZFileInfo directB2S;
   private VPXZFileInfo altColor;
+  private VPXZFileInfo altSound;
+  private VPXZFileInfo music;
+
+  public VPXZFileInfo getAltSound() {
+    return altSound;
+  }
+
+  public void setAltSound(VPXZFileInfo altSound) {
+    this.altSound = altSound;
+  }
+
+  public VPXZFileInfo getMusic() {
+    return music;
+  }
+
+  public void setMusic(VPXZFileInfo music) {
+    this.music = music;
+  }
 
   public VPXZFileInfo getDirectB2S() {
     return directB2S;

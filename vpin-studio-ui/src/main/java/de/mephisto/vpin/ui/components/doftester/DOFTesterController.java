@@ -97,6 +97,9 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
 
   private final GameEmulatorChangeListener gameEmulatorChangeListener = new GameEmulatorChangeListener();
 
+  /** An emulator has been deleted while this view was not active */
+  private boolean reloadRequired = false;
+
   private ToggleButton allPill;
   private ToggleButton mappedPill;
   private ToggleButton unmappedPill;
@@ -297,7 +300,13 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
       }
     }
 
-    refreshEmulators();
+    if (reloadRequired) {
+      reloadRequired = false;
+      doReload(false);
+    }
+    else {
+      refreshEmulators();
+    }
 
     String divider = LocalUISettings.getString(DIVIDER_KEY);
     if (!StringUtils.isEmpty(divider)) {
@@ -407,12 +416,13 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
     this.emulatorCombo.setItems(FXCollections.observableList(emulators));
     this.emulatorCombo.setDisable(false);
 
-    if (selectedEmu != null) {
+    // a combo box also accepts values that are not in the list, e.g. a deleted emulator
+    List<GameEmulatorRepresentation> items = this.emulatorCombo.getItems();
+    if (selectedEmu != null && items.contains(selectedEmu)) {
       this.emulatorCombo.getSelectionModel().select(selectedEmu);
     }
-    GameEmulatorRepresentation newSelection = this.emulatorCombo.getSelectionModel().getSelectedItem();
-    if (newSelection == null) {
-      this.emulatorCombo.getSelectionModel().selectFirst();
+    else {
+      this.emulatorCombo.getSelectionModel().select(items.isEmpty() ? null : items.getFirst());
     }
     this.emulatorCombo.valueProperty().addListener(gameEmulatorChangeListener);
   }
@@ -438,6 +448,17 @@ public class DOFTesterController extends BaseTableController<GameRepresentation,
           applyFilter();
           tableView.refresh();
         });
+  }
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    if (NavigationController.getActiveNavigation() == NavigationItem.DofTester) {
+      doReload(false);
+    }
+    else {
+      // reloaded with the next activation
+      reloadRequired = true;
+    }
   }
 
   @Override

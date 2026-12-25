@@ -141,4 +141,24 @@ public class SystemBackupServiceTest {
 
     assertTrue(result);
   }
+
+  @Test
+  void restore_createsOnlyOneDefaultPlayer() {
+    // like PlayerService#save: the first player is always the default player
+    java.util.List<Player> saved = new java.util.ArrayList<>();
+    when(playerService.getAdminPlayer()).thenAnswer(inv -> saved.stream().filter(Player::isAdministrative).findFirst().orElse(null));
+    when(playerService.save(any())).thenAnswer(inv -> {
+      Player p = inv.getArgument(0);
+      p.setAdministrative(p.isAdministrative() || saved.isEmpty());
+      saved.add(p);
+      return p;
+    });
+
+    String json = "{\"players\":[{\"name\":\"Anna\",\"initials\":\"ANN\",\"administrative\":false},"
+        + "{\"name\":\"Zoe\",\"initials\":\"ZOE\",\"administrative\":true}]}";
+    assertTrue(systemBackupService.restore(json, "{\"players\":true}"));
+
+    assertEquals(2, saved.size());
+    assertEquals(List.of("Zoe"), saved.stream().filter(Player::isAdministrative).map(Player::getName).toList());
+  }
 }

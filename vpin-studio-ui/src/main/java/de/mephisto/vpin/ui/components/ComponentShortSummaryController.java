@@ -291,6 +291,17 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
   }
 
   @Override
+  public void emulatorCreated(int emulatorId) {
+    // the VPX card lists the emulators
+    thirdPartyVersionUpdated(ComponentType.vpinball);
+  }
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    thirdPartyVersionUpdated(ComponentType.vpinball);
+  }
+
+  @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     client.getPreferenceService().addListener(this);
     root.managedProperty().bindBidirectional(root.visibleProperty());

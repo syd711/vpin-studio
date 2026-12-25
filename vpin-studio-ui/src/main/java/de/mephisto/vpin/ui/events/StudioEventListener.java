@@ -52,9 +52,16 @@ public interface StudioEventListener {
   }
 
   /**
-   * An emulator has been created outside of the "Emulators" view.
+   * An emulator has been created, in the "Emulators" view or by a side by side installation of VPX.
    */
   default void emulatorCreated(int emulatorId) {
+
+  }
+
+  /**
+   * An emulator and its tables have been deleted, called on the JavaFX thread.
+   */
+  default void emulatorDeleted(int emulatorId) {
 
   }
 

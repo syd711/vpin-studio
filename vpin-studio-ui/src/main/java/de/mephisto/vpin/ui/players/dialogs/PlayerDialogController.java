@@ -394,7 +394,8 @@ public class PlayerDialogController implements Initializable, DialogController {
     }
 
     boolean otherAdmin = players.stream().anyMatch(other -> other.getId() != this.player.getId() && other.isAdministrative());
-    this.adminRoleCheckbox.setDisable(otherAdmin);
+    // with several default players (restored by older versions), the others can be deselected
+    this.adminRoleCheckbox.setDisable(otherAdmin && !this.player.isAdministrative());
     validateInput();
   }
 

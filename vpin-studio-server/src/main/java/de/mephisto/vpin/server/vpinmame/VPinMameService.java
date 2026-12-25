@@ -102,6 +102,16 @@ public class VPinMameService implements InitializingBean {
       LOG.info("validate Roms folder '{}'...", folder.getAbsolutePath());
       validateRoms(folder);
     }
+
+    // the PinMAME plugin of VPX 10.9 reads the ROMs of its own folder if one is set
+    for (GameEmulator gameEmulator : gameEmulators) {
+      File pluginFolder = gameEmulator.isVpxEmulator() ? folderLookupService.getPinMamePluginFolder(gameEmulator) : null;
+      if (pluginFolder != null && folders.stream().noneMatch(folder -> isSameFolder(pluginFolder, folder))) {
+        LOG.info("validate Roms folder '{}'...", pluginFolder.getAbsolutePath());
+        validateRoms(getMameExe(pluginFolder) != null ? pluginFolder : gameEmulator.getMameFolder(), pluginFolder);
+        folders.add(pluginFolder);
+      }
+    }
     LOG.info("ROM validation took {}ms.", (System.currentTimeMillis() - l));
   }
 
@@ -507,10 +517,24 @@ public class VPinMameService implements InitializingBean {
   }
 
   public void validateRoms(@NonNull File mameFolder) {
+    validateRoms(mameFolder, null);
+  }
+
+  /**
+   * @param mameFolder   the folder of the PinMAME.exe
+   * @param pluginFolder the PinMAME folder whose "roms" folder is checked, null to check the ROM folder PinMAME is configured for
+   */
+  private void validateRoms(@NonNull File mameFolder, @Nullable File pluginFolder) {
     try {
       File mameExe = getMameExe(mameFolder);
+      File validatedFolder = pluginFolder != null ? pluginFolder : mameFolder;
       if (mameExe != null) {
-        List<String> cmds = Arrays.asList(mameExe.getName(), "-verifyroms");
+        List<String> cmds = new ArrayList<>();
+        cmds.add(mameExe.getName());
+        if (pluginFolder != null) {
+          cmds.addAll(List.of("-rompath", new File(pluginFolder, "roms").getAbsolutePath()));
+        }
+        cmds.add("-verifyroms");
         LOG.info("Executing ROM validation: {}", String.join(" ", cmds));
         SystemCommandExecutor executor = new SystemCommandExecutor(cmds);
         executor.setDir(mameExe.getParentFile());
@@ -522,7 +546,7 @@ public class VPinMameService implements InitializingBean {
           for (String s : split) {
             if (s.contains("romset") && s.contains("is bad") && s.contains("[")) {
               String rom = s.substring("romset".length() + 1, s.lastIndexOf("[") - 2);
-              romValidationCache.computeIfAbsent(rom, k -> ConcurrentHashMap.newKeySet()).add(mameFolder);
+              romValidationCache.computeIfAbsent(rom, k -> ConcurrentHashMap.newKeySet()).add(validatedFolder);
             }
           }
           List<String> sorted = new ArrayList<>(romValidationCache.keySet());

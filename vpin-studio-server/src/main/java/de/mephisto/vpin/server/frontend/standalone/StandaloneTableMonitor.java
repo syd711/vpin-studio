@@ -33,8 +33,8 @@ import static de.mephisto.vpin.server.VPinStudioServer.Features;
  * have not been launched by the Studio but by the frontend or the editor of VPX, so that their scores are scanned and
  * submitted (competitions, VPin Mania, iScored) like the ones of all other tables.
  * <p>
- * The table is read from the log of VPX, nothing is detected if the log is disabled ({@code [Editor] EnableLog=0}). VPX does
- * not log when a table is closed, but its frontend stays open: the table is exited when VPX is closed or the next table is
+ * The table is read from the log of VPX, nothing is detected if the log is disabled ({@code [Editor] EnableLog=0}). The table
+ * is exited when VPX logs that its player is closed or has returned to the frontend, when VPX is closed or the next table is
  * loaded.
  */
 @Service
@@ -117,10 +117,13 @@ public class StandaloneTableMonitor {
       }
 
       String table = readTable();
-      if (table == null || table.equals(currentTable)) {
+      if (table != null && table.equals(currentTable)) {
         return;
       }
       exitCurrentTable();
+      if (table == null) {
+        return;
+      }
       currentTable = table;
       Game game = findGame(new File(table));
       if (game == null) {
