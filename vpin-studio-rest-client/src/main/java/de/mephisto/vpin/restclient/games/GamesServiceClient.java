@@ -774,6 +774,17 @@ public class GamesServiceClient extends VPinStudioClientService {
     return getRestClient().post(API + "games/reset", values, Boolean.class);
   }
 
+  /**
+   * Whether the scores of the game can be reset without changing the settings of the ROM.
+   */
+  public boolean isScoresOnlyResetSupported(int gameId) {
+    return Boolean.TRUE.equals(getRestClient().get(API + "games/resetscoresonly/" + gameId, Boolean.class));
+  }
+
+  public boolean resetScoresOnly(int gameId) {
+    return Boolean.TRUE.equals(getRestClient().post(API + "games/resetscoresonly/" + gameId, new HashMap<>(), Boolean.class));
+  }
+
   public GameScoreValidation getGameScoreValidation(int gameId) {
     return getRestClient().get(API + "games/scorevalidation/" + gameId, GameScoreValidation.class);
   }

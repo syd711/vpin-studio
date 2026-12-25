@@ -180,8 +180,7 @@
                               <Label fx:id="formattedTitleLabel" styleClass="sm-caption" text="%tables.tables_sidebar_highscores.formatted_list" />
                               <VBox styleClass="sm-inset">
                                  <children>
-                                    <!-- font set by the controller (score font) -->
-                                    <Label fx:id="formattedScoreLabel" styleClass="c-text-white" text="-" />
+                                    <Label fx:id="formattedScoreLabel" styleClass="sm-mono, c-text-white" text="-" />
                                  </children>
                                  <padding>
                                     <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
@@ -203,8 +202,7 @@
                               <Label fx:id="rawTitleLabel" styleClass="sm-caption" text="%tables.tables_sidebar_highscores.raw_highscore" />
                               <ScrollPane maxHeight="350.0" styleClass="sm-black-scroll">
                                  <content>
-                                    <!-- font set by the controller (score font) -->
-                                    <Label fx:id="rawScoreLabel" styleClass="c-text-white" text="-" />
+                                    <Label fx:id="rawScoreLabel" styleClass="sm-mono, c-text-white" text="-" />
                                  </content>
                                  <padding>
                                     <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />

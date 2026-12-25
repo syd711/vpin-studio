@@ -48,7 +48,6 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static de.mephisto.vpin.commons.utils.WidgetFactory.getScoreFontText;
 import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -429,7 +428,6 @@ public class TablesSidebarHighscoresController implements Initializable {
         if (!StringUtils.isEmpty(metadata.getRaw())) {
           rawTitleLabel.setVisible(true);
           rawScoreWrapper.setVisible(true);
-          rawScoreLabel.setFont(getScoreFontText());
           String raw = ScoreFormatUtil.formatRaw(metadata.getRaw());
           rawScoreLabel.setText(raw);
         }
@@ -457,7 +455,6 @@ public class TablesSidebarHighscoresController implements Initializable {
           formattedTitleLabel.setVisible(true);
           formattedScoreWrapper.setVisible(true);
 
-          formattedScoreLabel.setFont(getScoreFontText());
           formattedScoreLabel.setText(builder.toString());
         }
       }

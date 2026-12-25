@@ -24,6 +24,7 @@ import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vps.VpsService;
@@ -261,6 +262,26 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     }
 
     return false;
+  }
+
+  public boolean isScoresOnlyResetSupported(int gameId) {
+    Game game = this.getGame(gameId);
+    return game != null && highscoreService.isScoresOnlyResetSupported(game);
+  }
+
+  /**
+   * Resets the scores of an nvram based game, but keeps the settings of the ROM.
+   */
+  public boolean resetScoresOnly(int gameId) {
+    Game game = this.getGame(gameId);
+    if (game == null || !highscoreService.isScoresOnlyResetSupported(game)) {
+      return false;
+    }
+    if (SystemService.isPinballEmulatorRunning()) {
+      LOG.warn("Skipped score reset of {}, the emulator would overwrite the nvram file on exit.", game.getGameDisplayName());
+      return false;
+    }
+    return highscoreBackupService.backup(game) != null && highscoreService.resetScoresOnly(game);
   }
 
   public List<Integer> getGameIds() {

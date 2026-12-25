@@ -1,9 +1,13 @@
 package de.mephisto.vpin.server.nvrams;
 
+import com.google.common.annotations.VisibleForTesting;
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.restclient.highscores.NVRamList;
 import de.mephisto.vpin.server.system.SystemService;
+import net.nvrams.mapping.map.NVRamMapParser;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +15,11 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * @see de.mephisto.vpin.server.ServerUpdatePreProcessing
@@ -22,6 +30,8 @@ public class NVRamService {
 
   @Autowired
   private SystemService systemService;
+
+  private NVRamMapParser mapParser;
 
   public NVRamList getResettedNVRams() {
     NVRamList result = new NVRamList();
@@ -48,5 +58,61 @@ public class NVRamService {
       return false;
     }
     return true;
+  }
+
+  /**
+   * Whether the scores of the nvram file can be reset without changing the settings of the ROM. This requires a resetted
+   * nvram file and a map with checksum protected scores for the ROM.
+   */
+  public boolean isScoresOnlyResetSupported(@NonNull File nvRamFile) {
+    try {
+      createNvRamWithResettedScores(nvRamFile);
+      return true;
+    }
+    catch (IOException e) {
+      LOG.info("The scores of {} can't be reset separately: {}", nvRamFile.getAbsolutePath(), e.getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * Replaces the scores of the nvram file with the ones of the resetted nvram file, everything else is kept.
+   */
+  public boolean resetScoresOnly(@NonNull File nvRamFile) {
+    Path target = nvRamFile.toPath();
+    Path temp = target.resolveSibling(nvRamFile.getName() + ".tmp");
+    try {
+      Files.write(temp, createNvRamWithResettedScores(nvRamFile));
+      Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      LOG.info("Resetted the scores of nvram file {}", nvRamFile.getAbsolutePath());
+      return true;
+    }
+    catch (IOException e) {
+      LOG.error("Failed to reset the scores of nvram file {}: {}", nvRamFile.getAbsolutePath(), e.getMessage(), e);
+      FileUtils.deleteQuietly(temp.toFile());
+      return false;
+    }
+  }
+
+  private byte[] createNvRamWithResettedScores(@NonNull File nvRamFile) throws IOException {
+    // "<rom> v<NVOffset>.nv" is another file of the same ROM
+    String rom = FilenameUtils.getBaseName(nvRamFile.getName()).replaceFirst(" v\\d+$", "").toLowerCase(Locale.ROOT);
+    File resettedNvRam = new File(systemService.getResettedNVRamsFolder(), rom + ".nv");
+    if (!resettedNvRam.exists()) {
+      throw new IOException("No resetted nvram file found for ROM " + rom);
+    }
+    byte[] current = Files.readAllBytes(nvRamFile.toPath());
+    byte[] resetted = Files.readAllBytes(resettedNvRam.toPath());
+    synchronized (this) {
+      if (mapParser == null) {
+        mapParser = new NVRamMapParser(SystemInfo.RESOURCES + "maps/");
+      }
+      return mapParser.resetScores(rom, current, resetted);
+    }
+  }
+
+  @VisibleForTesting
+  void setMapParser(@NonNull NVRamMapParser mapParser) {
+    this.mapParser = mapParser;
   }
 }

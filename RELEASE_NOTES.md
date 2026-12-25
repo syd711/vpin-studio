@@ -220,6 +220,12 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **ALT Sound Options**: Both ALT sound editors have the options "New Sound Commands" and "Use Loop Points" of VPX 10.9.
 - **ALT Sound Packages**: FLAC files are installed too, and packages in the legacy format show their files.
 
+### Highscores
+
+- **Reset Scores Only**: The highscore reset of a table can keep the settings of the ROM, e.g. language, volume and free
+  play. The option is shown for ROMs with a resetted NVRAM file whose scores can be replaced separately, which are most
+  of the supported WPC and Stern SAM tables. Mode champions are not reset.
+
 ### Drop-In Menu
 
 - **Sorting**: The files of the drop-in menu can be sorted by name, date and size, ascending or descending. The newest files
@@ -376,6 +382,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - The "Other media" layer could show another image than the frontend, or the generated card itself.
 - **Highscore Reset**: Old scores came back if a table has an NVRAM file next to it and in the VPinMAME folder. The
   highscores of Future Pinball tables were not reset at all.
+- **Highscore Reset Dialog**: The information about the resetted NVRAM file was never shown, and the reset value was offered
+  for ROM based tables although they ignore it.
 - **Highscore Reset of Competitions**: It could run while a table was played or before its last score was read. It waits
   for the end of the game now.
 - **Offline Competitions**: Default scores of the ROM and scores from before the start could win if the table had not been

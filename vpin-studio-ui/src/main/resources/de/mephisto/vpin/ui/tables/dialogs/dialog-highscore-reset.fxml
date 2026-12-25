@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.RadioButton?>
 <?import javafx.scene.control.Spinner?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
@@ -11,7 +12,7 @@
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" prefWidth="580.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.HighscoreResetController">
+<BorderPane fx:id="root" prefWidth="700.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.HighscoreResetController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
    </top>
@@ -28,6 +29,34 @@
                         <Label fx:id="singleNVRamNoResetLabel" maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.highscore_reset.no_resetted_nvram_file_found_for_this_table" wrapText="true" />
                      </children>
                   </VBox>
+                  <HBox fx:id="resetModeBox" spacing="14.0">
+                     <children>
+                        <VBox fx:id="replaceNVRamCard" maxWidth="1.7976931348623157E308" prefWidth="300.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
+                           <children>
+                              <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                 <children>
+                                    <RadioButton fx:id="replaceNVRamRadio" minWidth="-Infinity" mnemonicParsing="false" styleClass="sm-accent-radio" />
+                                    <FontIcon iconLiteral="mdi2s-swap-horizontal" iconSize="18" styleClass="c-icon-muted, sm-option-card-icon" />
+                                    <Label minHeight="-Infinity" styleClass="sm-title" text="%tables.highscore_reset.replace_nvram" wrapText="true" />
+                                 </children>
+                              </HBox>
+                              <Label minHeight="-Infinity" styleClass="sm-hint, sm-option-card-body" text="%tables.highscore_reset.the_nvram_file_will_be_replaced_with_a" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <VBox fx:id="scoresOnlyCard" maxWidth="1.7976931348623157E308" prefWidth="300.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
+                           <children>
+                              <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                 <children>
+                                    <RadioButton fx:id="scoresOnlyRadio" minWidth="-Infinity" mnemonicParsing="false" styleClass="sm-accent-radio" />
+                                    <FontIcon iconLiteral="mdi2t-trophy-outline" iconSize="18" styleClass="c-icon-muted, sm-option-card-icon" />
+                                    <Label minHeight="-Infinity" styleClass="sm-title" text="%tables.highscore_reset.scores_only" wrapText="true" />
+                                 </children>
+                              </HBox>
+                              <Label minHeight="-Infinity" styleClass="sm-hint, sm-option-card-body" text="%tables.highscore_reset.scores_only_hint" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                  </HBox>
                   <VBox fx:id="scoreValueBox" spacing="6.0">
                      <children>
                         <Label maxWidth="1.7976931348623157E308" styleClass="sm-text" text="%tables.highscore_reset.enter_the_value_the_scores_should_be_resetted" wrapText="true" />

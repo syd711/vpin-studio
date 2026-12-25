@@ -188,6 +188,40 @@ public class HighscoreService implements InitializingBean {
     return false;
   }
 
+  public boolean isScoresOnlyResetSupported(@NonNull Game game) {
+    if (!HighscoreType.NVRam.equals(game.getHighscoreType())) {
+      return false;
+    }
+    File nvRamFile = highscoreResolver.getNvRamFile(game);
+    return nvRamFile != null && nvRamFile.exists() && nvRamService.isScoresOnlyResetSupported(nvRamFile);
+  }
+
+  /**
+   * Resets the scores inside the nvram file, but keeps the settings and audits of the ROM.
+   * The score history is deleted, like for {@link #resetHighscore(Game)}.
+   */
+  public boolean resetScoresOnly(@NonNull Game game) {
+    if (!isScoresOnlyResetSupported(game)) {
+      return false;
+    }
+    try {
+      setPauseHighscoreEvents(true);
+      if (!nvRamService.resetScoresOnly(highscoreResolver.getNvRamFile(game))) {
+        return false;
+      }
+      deleteScores(game.getId(), true);
+      scanScore(game, EventOrigin.USER_INITIATED);
+      return true;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to reset scores: {}", e.getMessage(), e);
+      return false;
+    }
+    finally {
+      setPauseHighscoreEvents(false);
+    }
+  }
+
   /**
    * Tables in the per table layout may have a second, older nvram file in the shared folder of VPinMAME (or vice versa).
    * It would be used again once the current one is deleted, so that the old scores are back.

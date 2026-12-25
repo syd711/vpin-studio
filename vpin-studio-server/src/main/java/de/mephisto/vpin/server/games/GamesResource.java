@@ -358,6 +358,16 @@ public class GamesResource {
     return gameService.resetGame((int) gameId, score);
   }
 
+  @GetMapping("/resetscoresonly/{id}")
+  public boolean isScoresOnlyResetSupported(@PathVariable("id") int id) {
+    return gameService.isScoresOnlyResetSupported(id);
+  }
+
+  @PostMapping("/resetscoresonly/{id}")
+  public boolean resetScoresOnly(@PathVariable("id") int id) {
+    return gameService.resetScoresOnly(id);
+  }
+
   @PostMapping("/save")
   public Game save(@RequestBody Game game) throws Exception {
     Game saved = gameService.save(game);

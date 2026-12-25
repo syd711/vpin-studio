@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.nvrams;
 
 import de.mephisto.vpin.restclient.highscores.NVRamList;
 import de.mephisto.vpin.server.system.SystemService;
+import net.nvrams.mapping.map.NVRamMapParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,6 +20,9 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class NVRamServiceTest {
+
+  private static final Path PLAYED_NVRAM = Path.of("../testsystem/vPinball/VisualPinball/VPinMAME/nvram/afm_113b.nv");
+  private static final Path RESETTED_NVRAM = Path.of("src/test/resources/nvrams/afm_113b.nv");
 
   @Mock
   private SystemService systemService;
@@ -86,5 +90,51 @@ public class NVRamServiceTest {
     assertTrue(result);
     assertTrue(targetFile.exists());
     assertEquals("reset-data", new String(Files.readAllBytes(targetFile.toPath())));
+  }
+
+  @Test
+  void resetScoresOnly_keepsSettings(@TempDir Path tempDir) throws IOException {
+    byte[] resetted = Files.readAllBytes(RESETTED_NVRAM);
+    byte[] current = Files.readAllBytes(PLAYED_NVRAM);
+    File nvRamFile = prepareNvRam(tempDir, "afm_113b.nv");
+
+    assertTrue(nvRamService.isScoresOnlyResetSupported(nvRamFile));
+    assertArrayEquals(current, Files.readAllBytes(nvRamFile.toPath()));
+    assertTrue(nvRamService.resetScoresOnly(nvRamFile));
+
+    // the grand champion, the highscores and their checksums, the buy-in scores are the same in both files
+    byte[] expected = current.clone();
+    System.arraycopy(resetted, 7435, expected, 7435, 49);
+    assertArrayEquals(expected, Files.readAllBytes(nvRamFile.toPath()));
+    assertArrayEquals(new String[]{"afm_113b.nv"}, nvRamFile.getParentFile().list());
+  }
+
+  @Test
+  void resetScoresOnly_supportsNvOffset(@TempDir Path tempDir) throws IOException {
+    File nvRamFile = prepareNvRam(tempDir, "AFM_113b v2.nv");
+
+    assertTrue(nvRamService.resetScoresOnly(nvRamFile));
+
+    assertFalse(java.util.Arrays.equals(Files.readAllBytes(PLAYED_NVRAM), Files.readAllBytes(nvRamFile.toPath())));
+  }
+
+  @Test
+  void resetScoresOnly_keepsFile_whenNotSupported(@TempDir Path tempDir) throws IOException {
+    File nvRamFile = prepareNvRam(tempDir, "mm_109c.nv");
+
+    assertFalse(nvRamService.isScoresOnlyResetSupported(nvRamFile));
+    assertFalse(nvRamService.resetScoresOnly(nvRamFile));
+
+    assertArrayEquals(Files.readAllBytes(PLAYED_NVRAM), Files.readAllBytes(nvRamFile.toPath()));
+    assertArrayEquals(new String[]{"mm_109c.nv"}, nvRamFile.getParentFile().list());
+  }
+
+  private File prepareNvRam(Path tempDir, String name) throws IOException {
+    Path resettedFolder = Files.createDirectories(tempDir.resolve("nvrams"));
+    Files.copy(RESETTED_NVRAM, resettedFolder.resolve("afm_113b.nv"));
+    when(systemService.getResettedNVRamsFolder()).thenReturn(resettedFolder.toFile());
+    nvRamService.setMapParser(new NVRamMapParser("../resources/maps/"));
+    Path activeFolder = Files.createDirectories(tempDir.resolve("active"));
+    return Files.copy(PLAYED_NVRAM, activeFolder.resolve(name)).toFile();
   }
 }

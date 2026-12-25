@@ -117,6 +117,42 @@ class HighscoreServiceResetTest {
     assertFalse(fpRam.exists());
   }
 
+  @Test
+  void resetScoresOnly_keepsNvRamFilesAndDeletesHistory() throws IOException {
+    Game game = game(1, HighscoreType.NVRam);
+    File nvRam = file("table/rom.nv");
+    when(highscoreResolver.getNvRamFile(game)).thenReturn(nvRam);
+    when(nvRamService.isScoresOnlyResetSupported(nvRam)).thenReturn(true);
+    when(nvRamService.resetScoresOnly(nvRam)).thenReturn(true);
+    Highscore highscore = mock(Highscore.class);
+    when(highscore.getId()).thenReturn(5L);
+    when(highscoreRepository.findByGameId(1)).thenReturn(Optional.of(highscore));
+
+    assertTrue(highscoreService.resetScoresOnly(game));
+
+    assertTrue(nvRam.exists());
+    verify(highscoreRepository).deleteById(5L);
+    verify(nvRamService, never()).copyResettedNvRam(any());
+  }
+
+  @Test
+  void resetScoresOnly_keepsHistory_whenResetFails() throws IOException {
+    Game game = game(1, HighscoreType.NVRam);
+    File nvRam = file("table/rom.nv");
+    when(highscoreResolver.getNvRamFile(game)).thenReturn(nvRam);
+    when(nvRamService.isScoresOnlyResetSupported(nvRam)).thenReturn(true);
+
+    assertFalse(highscoreService.resetScoresOnly(game));
+
+    verify(highscoreRepository, never()).deleteById(any());
+  }
+
+  @Test
+  void resetScoresOnly_isOnlySupportedForNvRams() {
+    assertFalse(highscoreService.isScoresOnlyResetSupported(game(1, HighscoreType.EM)));
+    assertFalse(highscoreService.resetScoresOnly(game(1, HighscoreType.VPReg)));
+  }
+
   private static HighscoreVersion version(int position, String oldRaw, String newRaw) {
     HighscoreVersion version = new HighscoreVersion();
     version.setChangedPosition(position);

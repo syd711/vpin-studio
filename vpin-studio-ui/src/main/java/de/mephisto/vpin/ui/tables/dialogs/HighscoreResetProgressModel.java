@@ -24,12 +24,14 @@ public class HighscoreResetProgressModel extends ProgressModel<GameRepresentatio
 
   private final Iterator<GameRepresentation> gameIterator;
   private final long value;
+  private final boolean scoresOnly;
 
-  public HighscoreResetProgressModel(List<GameRepresentation> games, long value) {
+  public HighscoreResetProgressModel(List<GameRepresentation> games, long value, boolean scoresOnly) {
     super(Messages.get("dialog.resetting_highscores"));
     this.games = games;
     this.gameIterator = games.iterator();
     this.value = value;
+    this.scoresOnly = scoresOnly;
   }
 
   @Override
@@ -65,7 +67,17 @@ public class HighscoreResetProgressModel extends ProgressModel<GameRepresentatio
   @Override
   public void processNext(ProgressResultModel progressResultModel, GameRepresentation game) {
     try {
-      client.getGameService().resetHighscore(game.getId(), value);
+      if (scoresOnly) {
+        if (!client.getGameService().resetScoresOnly(game.getId())) {
+          Platform.runLater(() -> {
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_reset_scores_only", game.getGameDisplayName()));
+          });
+          return;
+        }
+      }
+      else {
+        client.getGameService().resetHighscore(game.getId(), value);
+      }
       if (games.size() <= MAX_REFRESH_COUNT) {
         EventManager.getInstance().notifyTableChange(game.getId(), null);
       }

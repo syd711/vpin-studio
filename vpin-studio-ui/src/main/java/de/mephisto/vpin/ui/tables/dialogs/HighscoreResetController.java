@@ -13,8 +13,11 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.RadioButton;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
@@ -41,6 +44,21 @@ public class HighscoreResetController implements Initializable, DialogController
   private Label singleNVRamNoResetLabel;
 
   @FXML
+  private HBox resetModeBox;
+
+  @FXML
+  private VBox replaceNVRamCard;
+
+  @FXML
+  private RadioButton replaceNVRamRadio;
+
+  @FXML
+  private VBox scoresOnlyCard;
+
+  @FXML
+  private RadioButton scoresOnlyRadio;
+
+  @FXML
   private VBox scoreValueBox;
 
   @FXML
@@ -65,7 +83,7 @@ public class HighscoreResetController implements Initializable, DialogController
 
   @FXML
   private void onSaveClick(ActionEvent e) {
-    HighscoreResetProgressModel highscoreResetProgressModel = new HighscoreResetProgressModel(this.games, scoreSpinner.getValue());
+    HighscoreResetProgressModel highscoreResetProgressModel = new HighscoreResetProgressModel(this.games, scoreSpinner.getValue(), scoresOnlyRadio.isSelected());
     Platform.runLater(() -> {
       Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
       stage.close();
@@ -79,21 +97,24 @@ public class HighscoreResetController implements Initializable, DialogController
     if (games.size() == 1) {
       GameRepresentation game = games.getFirst();
 
-      boolean nvRamScore = HighscoreType.NVRam.name().equals(game.getHighscoreType());
+      boolean nvRamScore = HighscoreType.NVRam.equals(game.getHighscoreType());
       this.multiNVRamLabel.setVisible(false);
       scoreValueBox.setVisible(!nvRamScore);
       singleNVRamLabel.setVisible(nvRamScore);
 
       if (nvRamScore) {
         boolean resettedRomAvailable = this.nvRamList.getEntries().stream().anyMatch(rom -> rom.equalsIgnoreCase(game.getRom()));
-        this.singleNVRamLabel.setVisible(resettedRomAvailable);
+        // the options are only supported if there is a resetted nvram, their cards replace the info label then
+        boolean scoresOnlySupported = resettedRomAvailable && client.getGameService().isScoresOnlyResetSupported(game.getId());
+        this.resetModeBox.setVisible(scoresOnlySupported);
+        this.singleNVRamLabel.setVisible(resettedRomAvailable && !scoresOnlySupported);
         this.singleNVRamNoResetLabel.setVisible(!resettedRomAvailable);
       }
       title.setText(Messages.get("tables.highscore_reset.reset_the_highscores_of", game.getGameDisplayName()));
     }
     else {
       multiNVRamLabel.setVisible(true);
-      scoreValueBox.setVisible(this.games.stream().anyMatch(g -> !HighscoreType.NVRam.name().equals(g.getHighscoreType())));
+      scoreValueBox.setVisible(this.games.stream().anyMatch(g -> !HighscoreType.NVRam.equals(g.getHighscoreType())));
       title.setText(Messages.get("tables.highscore_reset.reset_the_highscores_of_tables", games.size()));
     }
   }
@@ -110,8 +131,27 @@ public class HighscoreResetController implements Initializable, DialogController
     singleNVRamLabel.managedProperty().bindBidirectional(singleNVRamLabel.visibleProperty());
     singleNVRamNoResetLabel.managedProperty().bindBidirectional(singleNVRamNoResetLabel.visibleProperty());
 
+    resetModeBox.managedProperty().bindBidirectional(resetModeBox.visibleProperty());
+
+    ToggleGroup resetModeGroup = new ToggleGroup();
+    initOptionCard(resetModeGroup, replaceNVRamCard, replaceNVRamRadio);
+    initOptionCard(resetModeGroup, scoresOnlyCard, scoresOnlyRadio);
+    replaceNVRamRadio.setSelected(true);
+
+    resetModeBox.setVisible(false);
     multiNVRamLabel.setVisible(false);
     singleNVRamLabel.setVisible(false);
     singleNVRamNoResetLabel.setVisible(false);
+  }
+
+  private static void initOptionCard(ToggleGroup group, VBox card, RadioButton radio) {
+    radio.setToggleGroup(group);
+    card.setOnMouseClicked(e -> radio.setSelected(true));
+    radio.selectedProperty().addListener((observable, oldValue, newValue) -> {
+      card.getStyleClass().remove("sm-option-card-selected");
+      if (newValue) {
+        card.getStyleClass().add("sm-option-card-selected");
+      }
+    });
   }
 }
