@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui;
 
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.UIDefaults;
 import de.mephisto.vpin.commons.utils.TransitionUtil;
@@ -312,13 +313,16 @@ public class PreferencesController extends SettingsSceneController implements In
     discord.item("preference-discord_faq.fxml", Messages.get("preferences.nav.discord_faq"), "mdi2h-help-circle-outline");
     discord.item("preference-discord_client.fxml", Messages.get("preferences.nav.discord_client"), "mdi2m-message-outline");
 
+    // these pages also have the plugin settings of VPX 10.9
+    boolean vpx109 = Studio.client.getEmulatorService().getVpxGameEmulators().stream().anyMatch(GameEmulatorRepresentation::isB2SPluginEmulator);
+
     // DOF, DOFLinx and PinVol rely on Windows-only tools/APIs on the server (DirectOutput, DOFLinx.exe, PinVol.exe/NirCmd)
     PreferencesNavigation.Section tools = navigation.section(Messages.get("preferences.nav.section.tools"));
     tools.item("preference-backglass.fxml", Messages.get("preferences.nav.backglass_server"), "mdi2m-monitor-dashboard");
     tools.item("preference-dof.fxml", Messages.get("preferences.nav.dof"), "mdi2l-led-strip-variant").setEnabled(Studio.isServerWindows());
     tools.item("preference-doflinx.fxml", Messages.get("preferences.nav.doflinx"), "mdi2l-lightbulb-on-outline").setEnabled(Studio.isServerWindows());
-    tools.item("preference-dmd.fxml", Messages.get("preferences.nav.dmd"), "mdi2d-dots-grid").setEnabled(Features.DMD_DEVICE_INI);
-    tools.item("preference-mame.fxml", Messages.get("preferences.nav.mame"), "mdi2c-chip");
+    tools.item("preference-dmd.fxml", Messages.get("preferences.nav.dmd"), "mdi2d-dots-grid").setEnabled(Features.DMD_DEVICE_INI || vpx109);
+    tools.item("preference-mame.fxml", Messages.get("preferences.nav.mame"), "mdi2c-chip").setEnabled(Features.VPINMAME_OPTIONS || vpx109);
     tools.item("preference-pinemhi.fxml", Messages.get("preferences.nav.pinemhi"), "mdi2f-format-list-numbered").setEnabled(Features.NVRAM_PARSING_USE_PINEMHI);
     tools.item("preference-pinvol.fxml", Messages.get("preferences.nav.pinvol"), "mdi2v-volume-high").setEnabled(Studio.isServerWindows());
 

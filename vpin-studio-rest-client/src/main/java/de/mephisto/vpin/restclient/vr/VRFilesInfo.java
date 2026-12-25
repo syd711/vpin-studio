@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 public class VRFilesInfo {
   private File dmdDeviceIniFile;
@@ -29,6 +31,62 @@ public class VRFilesInfo {
 
   @JsonProperty("vPinballXIniVrActive")
   private boolean vPinballXIniVrActive;
+
+  private List<String> dmdDeviceIniSharedWith = new ArrayList<>();
+
+  private String dmdDeviceIniVrUsedOf;
+
+  @JsonProperty("vPinballXIniSharedWith")
+  private List<String> vPinballXIniSharedWith = new ArrayList<>();
+
+  @JsonProperty("vPinballXIniVrUsedOf")
+  private String vPinballXIniVrUsedOf;
+
+  /**
+   * @return the names of the other emulators that use the same file
+   */
+  public List<String> getDmdDeviceIniSharedWith() {
+    return dmdDeviceIniSharedWith;
+  }
+
+  public void setDmdDeviceIniSharedWith(List<String> dmdDeviceIniSharedWith) {
+    this.dmdDeviceIniSharedWith = dmdDeviceIniSharedWith;
+  }
+
+  /**
+   * @return the emulator whose VR version is used in VR mode, relevant for shared files, null if there is none
+   */
+  public String getDmdDeviceIniVrUsedOf() {
+    return dmdDeviceIniVrUsedOf;
+  }
+
+  public void setDmdDeviceIniVrUsedOf(String dmdDeviceIniVrUsedOf) {
+    this.dmdDeviceIniVrUsedOf = dmdDeviceIniVrUsedOf;
+  }
+
+  /**
+   * @return the names of the other emulators that use the same file
+   */
+  @JsonProperty("vPinballXIniSharedWith")
+  public List<String> getvPinballXIniSharedWith() {
+    return vPinballXIniSharedWith;
+  }
+
+  public void setvPinballXIniSharedWith(List<String> vPinballXIniSharedWith) {
+    this.vPinballXIniSharedWith = vPinballXIniSharedWith;
+  }
+
+  /**
+   * @return the emulator whose VR version is used in VR mode, relevant for shared files, null if there is none
+   */
+  @JsonProperty("vPinballXIniVrUsedOf")
+  public String getvPinballXIniVrUsedOf() {
+    return vPinballXIniVrUsedOf;
+  }
+
+  public void setvPinballXIniVrUsedOf(String vPinballXIniVrUsedOf) {
+    this.vPinballXIniVrUsedOf = vPinballXIniVrUsedOf;
+  }
 
   /**
    * @return true if a VR version of the DMDDevice.ini has been uploaded

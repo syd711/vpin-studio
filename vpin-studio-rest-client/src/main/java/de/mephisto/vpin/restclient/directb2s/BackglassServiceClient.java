@@ -236,6 +236,10 @@ public class BackglassServiceClient extends VPinStudioClientService {
     try {
       return getRestClient().post(API + "directb2s/serversettings", settings, DirectB2ServerSettings.class);
     }
+    catch (RestClientResponseException e) {
+      LOG.error("Failed to save b2s server settings: {}", e.getMessage(), e);
+      throw toException(e);
+    }
     catch (Exception e) {
       LOG.error("Failed to save b2s server settings: {}", e.getMessage(), e);
       throw e;

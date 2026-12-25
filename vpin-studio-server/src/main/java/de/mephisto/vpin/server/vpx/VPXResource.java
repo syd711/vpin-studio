@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.vpx.DmdWindows;
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
+import de.mephisto.vpin.restclient.vpx.VpxPluginSettings;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -71,6 +72,9 @@ public class VPXResource {
 
   @Autowired
   private VpxPluginsService vpxPluginsService;
+
+  @Autowired
+  private VpxPluginSettingsService vpxPluginSettingsService;
 
   @Autowired
   private VpxSettingsService vpxSettingsService;
@@ -295,6 +299,30 @@ public class VPXResource {
       throw settingsError(e);
     }
     return getDmdWindows(emulatorId, gameId);
+  }
+
+  /**
+   * The plugin settings for all tables of a VPX 10.9 emulator.
+   */
+  @GetMapping("/pluginsettings/{emulatorId}")
+  public VpxPluginSettings getPluginSettings(@PathVariable("emulatorId") int emulatorId) {
+    try {
+      return vpxPluginSettingsService.getSettings(getVpxEmulator(emulatorId));
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
+  }
+
+  @PostMapping("/pluginsettings/{emulatorId}/{setting}/{value}")
+  public VpxPluginSettings updatePluginSetting(@PathVariable("emulatorId") int emulatorId, @PathVariable("setting") VpxPluginSettings.Setting setting,
+                                               @PathVariable("value") int value) {
+    try {
+      return vpxPluginSettingsService.update(getVpxEmulator(emulatorId), setting, value);
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
   }
 
   private GameEmulator getVpxEmulator(int emulatorId) {

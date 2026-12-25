@@ -33,9 +33,9 @@ public class B2SPluginSettings {
 
   public static final String SECTION = "Plugin.B2S";
 
-  static final String SHOW_GRILL = "ShowGrill";
-  static final String DUAL_MODE = "DualMode";
-  static final String USED_LED_TYPE = "UsedLEDType";
+  public static final String SHOW_GRILL = "ShowGrill";
+  public static final String DUAL_MODE = "DualMode";
+  public static final String USED_LED_TYPE = "UsedLEDType";
   static final String ALL_ANIMATION_SLOW_DOWN = "AllAnimationSlowDown";
   static final String ANIMATION_SLOW_DOWNS = "AnimationSlowDowns";
 
@@ -61,7 +61,7 @@ public class B2SPluginSettings {
   /**
    * @param values the values of the section, keys in lowercase, see {@link VpxIni#readValues(File)}
    */
-  static void apply(@NonNull Map<String, String> values, @NonNull DirectB2STableSettings settings, boolean global) {
+  public static void apply(@NonNull Map<String, String> values, @NonNull DirectB2STableSettings settings, boolean global) {
     Boolean showGrill = parseBool(values.get(SHOW_GRILL.toLowerCase(Locale.ROOT)));
     if (showGrill != null) {
       settings.setHideGrill(showGrill ? 0 : 1);

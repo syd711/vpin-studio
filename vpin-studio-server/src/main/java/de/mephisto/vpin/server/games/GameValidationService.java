@@ -166,7 +166,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         }
 
         if (isVPX && isValidationEnabled(game, CODE_ROM_INVALID)) {
-            if (!StringUtils.isEmpty(game.getRom()) && !vPinMameService.isValidRom(game.getRom())) {
+            if (!StringUtils.isEmpty(game.getRom()) && !vPinMameService.isValidRom(game)) {
                 result.add(ValidationStateFactory.create(GameValidationCode.CODE_ROM_INVALID));
                 if (findFirst) {
                     return result;
@@ -203,7 +203,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         }
 
         if (isVPX && isValidationEnabled(game, GameValidationCode.CODE_BACKGLASS_AND_BACKGLASSES_DISABLED)) {
-            if (game.getDirectB2SPath() != null && vpxService.isForceDisableB2S()) {
+            if (game.getDirectB2SPath() != null && !isB2SPluginUsed(game) && vpxService.isForceDisableB2S(game.getEmulator())) {
                 result.add(ValidationStateFactory.create(GameValidationCode.CODE_BACKGLASS_AND_BACKGLASSES_DISABLED));
                 if (findFirst) {
                     return result;
@@ -976,6 +976,11 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             }
         }
         return result;
+    }
+
+    /** the B2S plugin of VPX 10.9 does not need controller.vbs to show the backglass */
+    private boolean isB2SPluginUsed(@NonNull Game game) {
+        return isVpx109(game) && isPluginEnabled(game, game.getEmulator(), "B2S");
     }
 
     private static boolean isVpx109(@NonNull Game game) {

@@ -210,6 +210,31 @@ public class VpxServiceClient extends VPinStudioClientService {
     }
   }
 
+  /**
+   * The plugin settings for all tables of a VPX 10.9 emulator.
+   */
+  public VpxPluginSettings getPluginSettings(int emulatorId) {
+    try {
+      return getRestClient().get(API + "vpx/pluginsettings/" + emulatorId, VpxPluginSettings.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
+   * @param value see {@link VpxPluginSettings.Setting}
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public VpxPluginSettings updatePluginSetting(int emulatorId, VpxPluginSettings.Setting setting, int value) {
+    try {
+      return getRestClient().post(API + "vpx/pluginsettings/" + emulatorId + "/" + setting.name() + "/" + value, new HashMap<>(), VpxPluginSettings.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
   public POVRepresentation getPOV(int gameId) {
     Map<String, Object> povData = getRestClient().get(API + "vpx/pov/" + gameId, Map.class);
     return new POVRepresentation(povData);

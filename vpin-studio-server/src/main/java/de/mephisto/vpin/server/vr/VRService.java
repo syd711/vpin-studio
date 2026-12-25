@@ -18,6 +18,7 @@ import de.mephisto.vpin.server.games.TableStatusChangedEvent;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -42,6 +43,8 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   private final static String TABLE_INI_SWAP_JOURNAL = "active-table-ini-swaps.txt";
   private final static String FILE_SWAP_JOURNAL = "active-file-swaps.txt";
 
+  private final static long VPX_EXIT_POLL_MS = 3000;
+
   /**
    * Holds the VR files of the emulators (one subfolder per emulator id) and the swap journals.
    */
@@ -58,6 +61,9 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
 
   @Autowired
   private VPXService vpxService;
+
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
 
   @Autowired
   private DMDDeviceIniService dmdDeviceIniService;
@@ -97,7 +103,15 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   }
 
   /**
+   * VPX writes its VPinballX.ini when it exits, so the files must not be switched before.
+   */
+  public boolean isVpxRunning() {
+    return vpxSettingsService.isVpxRunning();
+  }
+
+  /**
    * @return true if the VR mode is active afterwards
+   * @throws IllegalStateException if VPX is running, nothing is changed then
    */
   public boolean toggleVRMode() {
     synchronized (toggleLock) {
@@ -105,6 +119,9 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       if (settings == null || !settings.isEnabled()) {
         LOG.info("Skipped VR mode toggle, the VR support is not enabled.");
         return false;
+      }
+      if (isVpxRunning()) {
+        throw new IllegalStateException("VPX is running and overwrites its settings when it exits. Close it first.");
       }
       boolean enable = !settings.isVrEnabled();
       applyVRMode(enable);
@@ -147,10 +164,22 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     }
   }
 
+  /**
+   * Waits for a running VPX, see {@link #isVpxRunning()}. If the server is stopped meanwhile, {@link #reconcile()} does it.
+   */
   private void leaveVRMode() {
+    try {
+      while (isVpxRunning()) {
+        Thread.sleep(VPX_EXIT_POLL_MS);
+      }
+    }
+    catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return;
+    }
     synchronized (toggleLock) {
       VRSettings settings = vrSettings;
-      if (settings != null && settings.isVrEnabled()) {
+      if (settings != null && settings.isVrEnabled() && !settings.isEnabled()) {
         LOG.info("The VR support has been disabled while the VR mode is active, leaving VR mode.");
         applyVRMode(false);
       }
@@ -294,6 +323,8 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
         info.setDmdDeviceIniVr(vrFile.getAbsolutePath());
         info.setDmdDeviceIniVrAvailable(vrFile.exists());
         info.setDmdDeviceIniVrActive(isActiveSource(dmdDeviceIniFile, vrFile));
+        info.setDmdDeviceIniSharedWith(getEmulatorsSharing(gameEmulator, dmdDeviceIniFile));
+        info.setDmdDeviceIniVrUsedOf(getAppliedVREmulator(dmdDeviceIniFile));
         if (vrFile.exists()) {
           info.setDmdDeviceIniVrFile(vrFile);
         }
@@ -309,6 +340,8 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
         info.setvPinballXIniVr(vrFile.getAbsolutePath());
         info.setvPinballXIniVrAvailable(vrFile.exists());
         info.setvPinballXIniVrActive(isActiveSource(vpxIniFile, vrFile));
+        info.setvPinballXIniSharedWith(getEmulatorsSharing(gameEmulator, vpxIniFile));
+        info.setvPinballXIniVrUsedOf(getAppliedVREmulator(vpxIniFile));
         if (vrFile.exists()) {
           info.setvPinballXIniVrFile(vrFile);
         }
@@ -319,6 +352,49 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       return info;
     }
     return null;
+  }
+
+  /**
+   * Emulators can share a config file, e.g. the DmdDevice.ini of the VPinMAME installation.
+   *
+   * @return the names of the other emulators that use the given file
+   */
+  @NonNull
+  private List<String> getEmulatorsSharing(@NonNull GameEmulator gameEmulator, @NonNull File configFile) {
+    return emulatorService.getGameEmulators().stream()
+        .filter(e -> e.getId() != gameEmulator.getId() && e.isVpxEmulator() && findVRSourceFile(e, configFile) != null)
+        .map(GameEmulator::getName)
+        .toList();
+  }
+
+  /**
+   * Only one VR version of a shared file can be active: the one that is in place, otherwise the first one in the order of
+   * {@link #applyVRMode(boolean)}.
+   *
+   * @return the name of the emulator the VR version belongs to, null if there is none
+   */
+  @Nullable
+  private String getAppliedVREmulator(@NonNull File configFile) {
+    boolean swapped = fileSwapper.isSwapped(configFile);
+    for (GameEmulator emulator : emulatorService.getGameEmulators()) {
+      File vrFile = emulator.isVpxEmulator() ? findVRSourceFile(emulator, configFile) : null;
+      if (vrFile != null && (swapped ? isActiveSource(configFile, vrFile) : vrFile.exists())) {
+        return emulator.getName();
+      }
+    }
+    return null;
+  }
+
+  /**
+   * @return the VR version (it may not exist) of the config file, null if the emulator does not use the file
+   */
+  @Nullable
+  private File findVRSourceFile(@NonNull GameEmulator emulator, @NonNull File configFile) {
+    return getConfigFiles(emulator).stream()
+        .filter(files -> files[0].getAbsoluteFile().equals(configFile.getAbsoluteFile()))
+        .map(files -> files[1])
+        .findFirst()
+        .orElse(null);
   }
 
   private boolean isActiveSource(@NonNull File activeFile, @NonNull File vrFile) {
@@ -403,7 +479,9 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       vrSettings = incoming;
 
       if (!incoming.isEnabled() && vrEnabled) {
-        new Thread(this::leaveVRMode, "VR Mode Reset").start();
+        Thread thread = new Thread(this::leaveVRMode, "VR Mode Reset");
+        thread.setDaemon(true);
+        thread.start();
       }
     }
   }

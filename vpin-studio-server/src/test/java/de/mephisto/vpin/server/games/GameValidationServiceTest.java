@@ -287,6 +287,28 @@ public class GameValidationServiceTest {
     assertTrue(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_FILES_MISSING));
   }
 
+  // ---- disabled B2S server ----
+
+  @Test
+  void disabledB2SServer_isNotReportedForTheB2SPlugin() throws Exception {
+    Frontend frontend = new Frontend();
+    frontend.setIgnoredValidations(java.util.stream.IntStream.range(0, 2000).boxed().filter(code -> code != CODE_BACKGLASS_AND_BACKGLASSES_DISABLED).toList());
+    setField("frontend", frontend);
+    lenient().when(vpxService.isForceDisableB2S(any())).thenReturn(true);
+
+    Game legacy = serumGameOn("10.8.0");
+    lenient().when(legacy.getDirectB2SPath()).thenReturn("table.directb2s");
+    assertEquals(List.of(CODE_BACKGLASS_AND_BACKGLASSES_DISABLED), service.validate(legacy, true).stream().map(ValidationState::getCode).toList());
+
+    Game plugin = serumGameOn("10.9.0");
+    lenient().when(plugin.getDirectB2SPath()).thenReturn("table.directb2s");
+    assertTrue(service.validate(plugin, true).isEmpty());
+
+    // controller.vbs starts the B2S server then
+    lenient().when(vpxSettingsService.isPluginEnabled(plugin.getEmulator(), "B2S")).thenReturn(false);
+    assertFalse(service.validate(plugin, true).isEmpty());
+  }
+
   // ---- Serum .cROMc for VPX 10.9 ----
 
   private Game serumGameOn(String vpxVersion) {

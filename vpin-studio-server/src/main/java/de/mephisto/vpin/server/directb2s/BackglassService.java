@@ -1075,13 +1075,14 @@ public class BackglassService implements InitializingBean {
     if (emulator == null) {
       return null;
     }
-    // the emulator may be changed, e.g. by an update of VPX
-    String key = emulator.getId() + "|" + emulator.getInstallationDirectory() + "|" + emulator.getEmulatorVersion();
+    StandaloneB2SServerSettings.Target target = getStandaloneTarget(emulator);
+    if (target == null) {
+      return null;
+    }
+    // the emulator may be changed, e.g. by an update of VPX, the ini by VPX, an editor or the plugin settings
+    String key = emulator.getId() + "|" + emulator.getInstallationDirectory() + "|" + emulator.getEmulatorVersion()
+        + "|" + target.ini().getAbsolutePath() + "|" + target.ini().lastModified();
     return standaloneServerSettings.computeIfAbsent(key, k -> {
-      StandaloneB2SServerSettings.Target target = getStandaloneTarget(emulator);
-      if (target == null) {
-        return null;
-      }
       DirectB2ServerSettings settings = StandaloneB2SServerSettings.read(target);
       readExtendedSearch(settings);
       return settings;
@@ -1141,6 +1142,9 @@ public class BackglassService implements InitializingBean {
 
   public DirectB2ServerSettings saveServerSettings(DirectB2ServerSettings settings) throws VPinStudioException {
     try {
+      if (Features.IS_STANDALONE && vpxSettingsService.isVpxRunning()) {
+        throw new VPinStudioException("VPX is running and overwrites its settings when it exits. Close it first.");
+      }
       if (settings.isExtendedSearch()) {
         systemService.setUserValue("Software\\B2S\\", "B2STableSettingsExtendedPath", "1");
       }

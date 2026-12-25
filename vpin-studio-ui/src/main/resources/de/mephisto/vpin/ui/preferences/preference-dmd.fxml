@@ -26,8 +26,8 @@
                   <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
                         <Label styleClass="preference-subtitle" text="%pref.dmd.dmd_device_settings" wrapText="true" />
-                        <Label styleClass="preference-description" text="%pref.dmd.settings_for_the_dmddevice_ini_file_are_configured" wrapText="true" />
-                        <Label styleClass="preference-description" text="%pref.dmd.select_the_vpx_emulator_the_dmddevice_ini_file" wrapText="true" />
+                        <Label fx:id="dmdDeviceDescription1" styleClass="preference-description" text="%pref.dmd.settings_for_the_dmddevice_ini_file_are_configured" wrapText="true" />
+                        <Label fx:id="dmdDeviceDescription2" styleClass="preference-description" text="%pref.dmd.select_the_vpx_emulator_the_dmddevice_ini_file" wrapText="true" />
                         <HBox alignment="CENTER_LEFT" spacing="6.0">
                            <children>
                               <Label styleClass="sm-text" text="%pref.dmd.vpx_emulator" wrapText="true">
@@ -42,12 +42,56 @@
                               <Insets top="6.0" />
                            </VBox.margin>
                         </HBox>
+                        <Label fx:id="noDmdDeviceIni" managed="false" styleClass="sm-text, sm-version-warn" text="%pref.dmd.no_dmddevice_ini" visible="false" wrapText="true">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="c-icon-warn" />
+                           </graphic>
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </Label>
                      </children>
                      <padding>
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                      </padding>
                   </VBox>
-                  <VBox spacing="6.0" styleClass="sm-tile">
+                  <VBox fx:id="vpxCard" managed="false" spacing="6.0" styleClass="sm-tile" visible="false">
+                     <children>
+                        <Label styleClass="preference-subtitle" text="%pref.dmd.vpx_card" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.dmd.vpx_card_description" wrapText="true" />
+                        <Label fx:id="vpxHint" managed="false" styleClass="sm-text, sm-version-warn" visible="false" wrapText="true">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="c-icon-warn" />
+                           </graphic>
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </Label>
+                        <CheckBox fx:id="vpxStream" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.dmd.enable_dmd_stream">
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </CheckBox>
+                        <Label styleClass="checkbox-description" text="%pref.dmd.vpx_stream_description" wrapText="true" />
+                        <HBox fx:id="vpxUrlBox" alignment="CENTER_LEFT" managed="false" spacing="6.0" visible="false">
+                           <children>
+                              <Label fx:id="vpxUrlError" styleClass="sm-field-error" wrapText="true" HBox.hgrow="ALWAYS">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-error" iconLiteral="mdi2a-alert-circle-outline" iconSize="16" />
+                                 </graphic>
+                                 <padding>
+                                    <Insets left="3.0" right="3.0" />
+                                 </padding>
+                              </Label>
+                              <Button fx:id="vpxUrlUpdateBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onVpxUrlUpdate" styleClass="sm-button" text="%update_info.update" />
+                           </children>
+                        </HBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox fx:id="networkCard" spacing="6.0" styleClass="sm-tile">
                      <children>
                         <Label styleClass="preference-subtitle" text="%pref.dmd.network_settings" wrapText="true" />
                         <Label styleClass="preference-description" text="%pref.dmd.dmd_extensions_allow_receiving_frames_through_the_network" wrapText="true" />
@@ -95,7 +139,7 @@
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                      </padding>
                   </VBox>
-                  <VBox spacing="6.0" styleClass="sm-tile">
+                  <VBox fx:id="virtualDmdCard" spacing="6.0" styleClass="sm-tile">
                      <children>
                         <Label styleClass="preference-subtitle" text="%pref.dmd.virtual_dmd_settings" wrapText="true" />
                         <GridPane hgap="6.0" vgap="3.0">

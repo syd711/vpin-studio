@@ -409,12 +409,19 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
         LOG.info("Ignored VR toggle button, the VR support is not enabled.");
         return;
       }
-      boolean vrMode = vrService.toggleVRMode();
+      String message;
+      try {
+        message = vrService.toggleVRMode() ? "vr.notification.on" : "vr.notification.off";
+      }
+      catch (IllegalStateException e) {
+        LOG.warn("VR mode not switched: {}", e.getMessage());
+        message = "vr.notification.vpx_running";
+      }
       //there is no other feedback on the cabinet
       Locale locale = ServerMessages.resolveLocalLocale();
       notificationService.showNotificationNow(NotificationFactory.createNotification(null,
           ServerMessages.get("vr.notification.title", locale),
-          ServerMessages.get(vrMode ? "vr.notification.on" : "vr.notification.off", locale)));
+          ServerMessages.get(message, locale)));
     }, "VR Toggle").start();
   }
 

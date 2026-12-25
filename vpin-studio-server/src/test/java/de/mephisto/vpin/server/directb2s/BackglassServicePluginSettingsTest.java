@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.directb2s;
 
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
+import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
 import de.mephisto.vpin.server.VPinStudioException;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.Game;
@@ -23,6 +24,7 @@ import java.nio.file.Path;
 import java.util.Base64;
 import java.util.Map;
 
+import static de.mephisto.vpin.server.VPinStudioServer.Features;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -104,6 +106,19 @@ class BackglassServicePluginSettingsTest {
     // the B2S server reads its own file
     pluginEnabled(false);
     service.checkTableSettingsWritable(game);
+  }
+
+  @Test
+  void theStandaloneServerSettingsAreNotSavedWhileVpxIsRunning() {
+    boolean standalone = Features.IS_STANDALONE;
+    Features.IS_STANDALONE = true;
+    try {
+      when(vpxSettingsService.isVpxRunning()).thenReturn(true);
+      assertThatThrownBy(() -> service.saveServerSettings(new DirectB2ServerSettings())).isInstanceOf(VPinStudioException.class).hasMessageContaining("VPX is running");
+    }
+    finally {
+      Features.IS_STANDALONE = standalone;
+    }
   }
 
   @Test

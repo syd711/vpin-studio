@@ -60,6 +60,9 @@ public class VRPreferencesController implements Initializable {
   @FXML
   private Button editBtn1;
 
+  @FXML
+  private Label sharedFilesHint;
+
   private VRFilesInfo vrFiles;
 
   @FXML
@@ -192,8 +195,28 @@ public class VRPreferencesController implements Initializable {
     setVRFileLabel(vPinballXIniTextVr, vrFiles != null ? vrFiles.getvPinballXIniVr() : null,
         vrFiles != null && vrFiles.isvPinballXIniVrAvailable(), vrFiles != null && vrFiles.isvPinballXIniVrActive());
 
+    List<String> hints = new ArrayList<>();
+    if (vrFiles != null) {
+      addSharedHint(hints, vrFiles.getDmdDeviceIni(), vrFiles.getDmdDeviceIniSharedWith(), vrFiles.getDmdDeviceIniVrUsedOf());
+      addSharedHint(hints, vrFiles.getvPinballXIni(), vrFiles.getvPinballXIniSharedWith(), vrFiles.getvPinballXIniVrUsedOf());
+    }
+    sharedFilesHint.setText(String.join("\n", hints));
+    sharedFilesHint.setManaged(!hints.isEmpty());
+    sharedFilesHint.setVisible(!hints.isEmpty());
+
     editBtn.setDisable(vrFiles == null || vrFiles.getDmdDeviceIniVrEditPath() == null);
     editBtn1.setDisable(vrFiles == null || vrFiles.getvPinballXIniVrEditPath() == null);
+  }
+
+  private static void addSharedHint(List<String> hints, String path, List<String> sharedWith, String vrUsedOf) {
+    if (path == null || sharedWith.isEmpty()) {
+      return;
+    }
+    String hint = Messages.get("pref.vr.file_shared", new File(path).getName(), String.join(", ", sharedWith));
+    if (vrUsedOf != null) {
+      hint += " " + Messages.get("pref.vr.file_shared_used", vrUsedOf);
+    }
+    hints.add(hint);
   }
 
   private static void setFileLabel(Label label, String path) {

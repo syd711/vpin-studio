@@ -16,6 +16,7 @@ import java.io.File;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
@@ -32,9 +33,15 @@ public class VRResource {
 
   @GetMapping("toggle")
   public boolean toggleVR() {
-    boolean b = vrService.toggleVRMode();
-    LOG.info("VR Mode enabled: {}", b);
-    return b;
+    try {
+      boolean b = vrService.toggleVRMode();
+      LOG.info("VR Mode enabled: {}", b);
+      return b;
+    }
+    catch (IllegalStateException e) {
+      LOG.warn("VR mode not switched: {}", e.getMessage());
+      throw new ResponseStatusException(CONFLICT, e.getMessage());
+    }
   }
 
   @GetMapping("launchscript/{emulatorId}")
@@ -99,6 +106,10 @@ public class VRResource {
     File out = vrService.getVRUploadTarget(emulatorId, file.getOriginalFilename());
     if (out == null) {
       throw new ResponseStatusException(BAD_REQUEST, "\"" + file.getOriginalFilename() + "\" is not a supported VR file of emulator " + emulatorId + ".");
+    }
+    if (vrService.isVRModeActive() && vrService.isVpxRunning()) {
+      //the upload replaces the active file, which VPX overwrites
+      throw new ResponseStatusException(CONFLICT, "VPX is running and overwrites its settings when it exits. Close it first.");
     }
     try {
       UploadUtil.upload(file, out);

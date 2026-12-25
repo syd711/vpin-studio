@@ -8,6 +8,7 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -20,7 +21,7 @@
       <VBox spacing="14.0" fx:id="preferenceList" maxHeight="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="850.0" styleClass="pref-page" BorderPane.alignment="TOP_LEFT">
          <children>
             <Label fx:id="preferenceTitle" styleClass="preference-title" wrapText="true" />
-            <VBox spacing="6.0" styleClass="sm-tile">
+            <VBox fx:id="serverCard" spacing="6.0" styleClass="sm-tile">
                <children>
                   <Label styleClass="preference-subtitle" text="%pref.backglass.backglass_server" wrapText="true" />
                   <Label styleClass="preference-description" text="%pref.backglass.this_section_configures_the_backglass_server" wrapText="true" />
@@ -120,6 +121,57 @@
 
                      </children>
                   </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+            <VBox fx:id="vpxCard" managed="false" spacing="6.0" styleClass="sm-tile" visible="false">
+               <children>
+                  <Label styleClass="preference-subtitle" text="%pref.backglass.vpx_card" wrapText="true" />
+                  <Label styleClass="preference-description" text="%pref.backglass.vpx_card_description" wrapText="true" />
+                  <HBox alignment="CENTER_LEFT" spacing="6.0">
+                     <children>
+                        <Label styleClass="sm-text" text="%pref.dmd.vpx_emulator" />
+                        <ComboBox fx:id="vpxEmulatorCombo" prefWidth="250.0">
+                           <HBox.margin>
+                              <Insets left="6.0" />
+                           </HBox.margin>
+                        </ComboBox>
+                     </children>
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </HBox>
+                  <Label fx:id="vpxHint" managed="false" styleClass="sm-text, sm-version-warn" visible="false" wrapText="true">
+                     <graphic>
+                        <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="c-icon-warn" />
+                     </graphic>
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </Label>
+                  <CheckBox fx:id="vpxHideGrill" mnemonicParsing="false" styleClass="preference-checkbox" text="%pref.backglass.hide_grill">
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </CheckBox>
+                  <Label styleClass="checkbox-description" text="%pref.backglass.vpx_hide_grill_description" wrapText="true" />
+                  <GridPane hgap="6.0" vgap="3.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="180.0" />
+                        <ColumnConstraints hgrow="ALWAYS" />
+                     </columnConstraints>
+                     <children>
+                        <Label styleClass="sm-text" text="%backglass.sidebar.dual_mode" />
+                        <ComboBox fx:id="vpxDualMode" prefWidth="150.0" GridPane.columnIndex="1" />
+                        <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.used_led_type" GridPane.rowIndex="1" />
+                        <ComboBox fx:id="vpxLedType" prefWidth="150.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                     </children>
+                     <VBox.margin>
+                        <Insets top="6.0" />
+                     </VBox.margin>
+                  </GridPane>
                </children>
                <padding>
                   <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

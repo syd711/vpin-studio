@@ -10,6 +10,7 @@ import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,6 +51,9 @@ public class VRServiceTest {
 
   @Mock
   private VPXService vpxService;
+
+  @Mock
+  private VpxSettingsService vpxSettingsService;
 
   @Mock
   private DMDDeviceIniService dmdDeviceIniService;
@@ -105,6 +109,41 @@ public class VRServiceTest {
   void toggleVRMode_returnsFalse_whenVRNotEnabled() throws Exception {
     assertFalse(vrService.toggleVRMode());
     verify(preferencesService, never()).savePreference(any(VRSettings.class), anyBoolean());
+  }
+
+  @Test
+  void toggleVRMode_changesNothingWhileVpxIsRunning() throws Exception {
+    enableFeature();
+    write(dmdDeviceIni, "desktop dmd");
+    write(new File(vrService.getVRResourcesFolder(1), "DmdDevice.ini"), "vr dmd");
+    when(vpxSettingsService.isVpxRunning()).thenReturn(true);
+
+    assertThrows(IllegalStateException.class, () -> vrService.toggleVRMode());
+
+    assertFalse(vrService.isVRModeActive());
+    assertEquals("desktop dmd", read(dmdDeviceIni));
+  }
+
+  @Test
+  void getVRFiles_namesTheEmulatorWhoseVersionOfASharedFileIsUsed() throws Exception {
+    GameEmulator second = mock(GameEmulator.class);
+    when(second.getId()).thenReturn(2);
+    when(second.getName()).thenReturn("VPX 10.9");
+    when(second.isVpxEmulator()).thenReturn(true);
+    when(emulatorService.getGameEmulator(2)).thenReturn(second);
+    when(emulatorService.getGameEmulators()).thenReturn(List.of(emulator, second));
+    when(dmdDeviceIniService.getDmdDeviceIniFile(second)).thenReturn(dmdDeviceIni);
+    when(vpxService.getVPXFile(second)).thenReturn(tempDir.resolve("10.9/VPinballX.ini").toFile());
+
+    VRFilesInfo files = vrService.getVRFiles(2);
+    assertEquals(List.of("VPX"), files.getDmdDeviceIniSharedWith());
+    assertNull(files.getDmdDeviceIniVrUsedOf());
+    assertEquals(List.of(), files.getvPinballXIniSharedWith());
+
+    write(new File(vrService.getVRResourcesFolder(2), "DmdDevice.ini"), "vr dmd 2");
+    assertEquals("VPX 10.9", vrService.getVRFiles(1).getDmdDeviceIniVrUsedOf());
+    write(new File(vrService.getVRResourcesFolder(1), "DmdDevice.ini"), "vr dmd 1");
+    assertEquals("VPX", vrService.getVRFiles(2).getDmdDeviceIniVrUsedOf());
   }
 
   @Test

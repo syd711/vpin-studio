@@ -370,7 +370,7 @@ public class DirectB2SResource {
     }
     catch (Exception e) {
       LOG.error("Saving b2s server settings failed: {}", e.getMessage(), e);
-      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Saving b2s server settings failed: " + e.getMessage());
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage());
     }
   }
 

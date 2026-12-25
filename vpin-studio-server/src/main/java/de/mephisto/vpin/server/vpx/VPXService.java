@@ -6,6 +6,7 @@ import de.mephisto.vpin.commons.utils.FileVersion;
 import de.mephisto.vpin.commons.utils.VPXKeyManager;
 import de.mephisto.vpin.commons.utils.WinRegistry;
 import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
@@ -57,12 +58,24 @@ public class VPXService implements InitializingBean {
 
   private Map<String, Object> vpxControllerValues = new HashMap<>();
 
-  public boolean isForceDisableB2S() {
-    Configuration section = getControllerConfiguration(false);
-    if (section != null) {
-      String forceDisableB2S = section.getString("ForceDisableB2S");
-      if (forceDisableB2S != null) {
-        return forceDisableB2S.trim().equalsIgnoreCase("1");
+  /** controller.vbs reads its settings from the registry before this version, then only from the VPinballX.ini */
+  private static final String CONTROLLER_INI_VERSION = "10.7.4";
+
+  /**
+   * Whether controller.vbs is set to not start the B2S server for the tables of the given emulator. It does not apply to
+   * backglasses that are shown by the B2S plugin of VPX 10.9.
+   */
+  public boolean isForceDisableB2S(@Nullable GameEmulator emulator) {
+    String version = emulator != null ? emulator.getEmulatorVersion() : null;
+    boolean versionKnown = version != null && !version.isBlank();
+    boolean usesRegistry = versionKnown && VpxIni.compareVersion(version, CONTROLLER_INI_VERSION) < 0;
+    if (!usesRegistry) {
+      String value = getControllerIniValue(emulator, "ForceDisableB2S");
+      if (value != null && !value.isBlank()) {
+        return Boolean.TRUE.equals(VpxIni.parseBool(value));
+      }
+      if (versionKnown) {
+        return false;
       }
     }
 
@@ -73,6 +86,15 @@ public class VPXService implements InitializingBean {
       }
     }
     return false;
+  }
+
+  @Nullable
+  private String getControllerIniValue(@Nullable GameEmulator emulator, @NonNull String key) {
+    if (emulator != null && OSUtil.isWindows()) {
+      return vpxSettingsService.getCachedIniValues(emulator).getOrDefault("controller", Map.of()).get(key.toLowerCase(Locale.ROOT));
+    }
+    Configuration section = getControllerConfiguration(false);
+    return section != null ? section.getString(key) : null;
   }
 
   /**
@@ -131,7 +153,7 @@ public class VPXService implements InitializingBean {
     if (forceReload) {
       loadIni();
     }
-    return iniConfiguration != null ? iniConfiguration.getSection("Player") : null;
+    return iniConfiguration != null ? iniConfiguration.getSection("Controller") : null;
   }
 
   public VPXKeyManager getKeyManager() {

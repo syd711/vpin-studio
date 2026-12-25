@@ -60,7 +60,8 @@ public class VPinMameService implements InitializingBean {
 
   public final static String MAME_REG_FOLDER_KEY = "SOFTWARE\\Freeware\\Visual PinMame\\";
 
-  private final Map<String, Boolean> romValidationCache = new ConcurrentHashMap<>();
+  /** the names of bad ROMs → the VPinMAME folders they have been found in */
+  private final Map<String, Set<File>> romValidationCache = new ConcurrentHashMap<>();
 
   /** see {@link #getCloneParents()} */
   private volatile Map<String, String> cloneParents;
@@ -391,8 +392,27 @@ public class VPinMameService implements InitializingBean {
     return romFile != null && romFile.exists();
   }
 
-  public boolean isValidRom(String name) {
-    return !romValidationCache.containsKey(name);
+  /**
+   * PinMAME only verifies the ROMs of the shared VPinMAME folder (see {@link #validateRoms(File)}), so its result does not
+   * apply to a table with an own file, e.g. in the pinmame/roms folder next to it.
+   */
+  public boolean isValidRom(@NonNull Game game) {
+    Set<File> badIn = game.getRom() != null ? romValidationCache.get(game.getRom()) : null;
+    if (badIn == null) {
+      return true;
+    }
+    File romFile = folderLookupService.getRomFile(game);
+    if (romFile == null || !romFile.isFile()) {
+      return false;
+    }
+    File folder = romFile.getParentFile();
+    // the shared folder of the registry may be another one than the "roms" folder of PinMAME
+    return !isSameFolder(folder, getRomsFolder())
+        && badIn.stream().noneMatch(mameFolder -> isSameFolder(folder, new File(mameFolder, "roms")));
+  }
+
+  private static boolean isSameFolder(@NonNull File folder, @Nullable File other) {
+    return other != null && folder.getAbsoluteFile().equals(other.getAbsoluteFile());
   }
 
   public Map<String, String> getRomnames(@NonNull File mameFolder) {
@@ -502,7 +522,7 @@ public class VPinMameService implements InitializingBean {
           for (String s : split) {
             if (s.contains("romset") && s.contains("is bad") && s.contains("[")) {
               String rom = s.substring("romset".length() + 1, s.lastIndexOf("[") - 2);
-              romValidationCache.put(rom, false);
+              romValidationCache.computeIfAbsent(rom, k -> ConcurrentHashMap.newKeySet()).add(mameFolder);
             }
           }
           List<String> sorted = new ArrayList<>(romValidationCache.keySet());

@@ -144,7 +144,16 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
 
   @FXML
   private void onVrToggle() {
-    boolean b = client.getVRService().toggleVR();
+    boolean b;
+    try {
+      b = client.getVRService().toggleVR();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to switch the VR mode: {}", e.getMessage(), e);
+      vrModeButton.setSelected(!vrModeButton.isSelected());
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+      return;
+    }
     //the server decides, e.g. the VR mode may have been toggled on the cabinet in the meantime
     vrModeButton.setSelected(b);
     refreshVrState();

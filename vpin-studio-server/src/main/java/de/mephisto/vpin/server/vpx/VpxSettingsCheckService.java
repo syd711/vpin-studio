@@ -108,7 +108,13 @@ public class VpxSettingsCheckService {
         check.getFindings().add(new VpxSettingsCheck.Finding(finding.getCode(), List.of(String.valueOf(finding.getGameIds().size()))));
       }
     }
-    LOG.info("VPX settings check of \"{}\" finished in {}ms, {} finding(s)", emulator.getName(), System.currentTimeMillis() - start, check.getFindings().size());
+    // without the tables, the check runs for every request of the emulator list
+    if (games != null) {
+      LOG.info("VPX settings check of \"{}\" finished in {}ms, {} finding(s)", emulator.getName(), System.currentTimeMillis() - start, check.getFindings().size());
+    }
+    else {
+      LOG.debug("VPX settings check of \"{}\" finished in {}ms, {} finding(s)", emulator.getName(), System.currentTimeMillis() - start, check.getFindings().size());
+    }
     return check;
   }
 

@@ -3,17 +3,20 @@ package de.mephisto.vpin.server.vpx;
 import de.mephisto.vpin.commons.utils.VPXKeyManager;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.configuration2.Configuration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -21,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -38,6 +42,8 @@ public class VPXServiceTest {
   private SystemService systemService;
   @Mock
   private VPXCommandLineService vpxCommandLineService;
+  @Mock
+  private VpxSettingsService vpxSettingsService;
 
   @InjectMocks
   private VPXService service;
@@ -129,15 +135,45 @@ public class VPXServiceTest {
 
   @Test
   void isForceDisableB2S_noIniLoaded_returnsFalse() {
-    assertThat(service.isForceDisableB2S()).isFalse();
+    assertThat(service.isForceDisableB2S(null)).isFalse();
   }
 
   @Test
-  void isForceDisableB2S_realIniFile_returnsFalse() throws IOException {
-    installIni(REFERENCE_INI);
+  void isForceDisableB2S_readsTheControllerSection() throws IOException {
+    File ini = installIni(REFERENCE_INI);
+    Files.writeString(ini.toPath(), "[Player]\nForceDisableB2S = 0\n\n[Controller]\nForceDisableB2S = 1\n");
     service.clearCache();
 
-    assertThat(service.isForceDisableB2S()).isFalse();
+    assertThat(service.isForceDisableB2S(null)).isTrue();
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void isForceDisableB2S_readsTheIniOfTheEmulator() {
+    GameEmulator disabled = emulator("10.8.0");
+    GameEmulator enabled = emulator("10.9.0");
+    when(vpxSettingsService.getCachedIniValues(disabled)).thenReturn(Map.of("controller", Map.of("forcedisableb2s", "1")));
+    when(vpxSettingsService.getCachedIniValues(enabled)).thenReturn(Map.of("controller", Map.of("forcedisableb2s", "0")));
+
+    assertThat(service.isForceDisableB2S(disabled)).isTrue();
+    assertThat(service.isForceDisableB2S(enabled)).isFalse();
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void isForceDisableB2S_usesTheRegistryForOldVersionsOnly() {
+    ReflectionTestUtils.setField(service, "vpxControllerValues", Map.of("ForceDisableB2S", 1));
+    GameEmulator current = emulator("10.8.0");
+    when(vpxSettingsService.getCachedIniValues(current)).thenReturn(Map.of("controller", Map.of("forcedisableb2s", "")));
+
+    assertThat(service.isForceDisableB2S(emulator("10.7.3"))).isTrue();
+    assertThat(service.isForceDisableB2S(current)).isFalse();
+  }
+
+  private static GameEmulator emulator(String version) {
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.getEmulatorVersion()).thenReturn(version);
+    return emulator;
   }
 
   // ---- getPlayerConfiguration / getControllerConfiguration ----
@@ -162,17 +198,15 @@ public class VPXServiceTest {
   }
 
   @Test
-  void getControllerConfiguration_realIniFile_actuallyReturnsPlayerSection() throws IOException {
+  void getControllerConfiguration_realIniFile_returnsControllerSection() throws IOException {
     installIni(REFERENCE_INI);
     service.clearCache();
 
-    // getControllerConfiguration reads the "Player" section, not "Controller", so
-    // Controller-only keys such as ForceDisableB2S are never visible through it.
     Configuration controllerSection = service.getControllerConfiguration(false);
 
     assertThat(controllerSection).isNotNull();
-    assertThat(controllerSection.containsKey("Sound3D")).isTrue();
-    assertThat(controllerSection.getString("ForceDisableB2S")).isNull();
+    assertThat(controllerSection.containsKey("Sound3D")).isFalse();
+    assertThat(controllerSection.containsKey("ForceDisableB2S")).isTrue();
   }
 
   @Test

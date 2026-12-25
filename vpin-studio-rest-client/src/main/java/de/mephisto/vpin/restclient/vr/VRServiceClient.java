@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
@@ -25,8 +26,16 @@ public class VRServiceClient extends VPinStudioClientService {
     super(client);
   }
 
+  /**
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
   public boolean toggleVR() {
-    return getRestClient().get(API + "vr/toggle", Boolean.class);
+    try {
+      return getRestClient().get(API + "vr/toggle", Boolean.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
   }
 
   public GameEmulatorScript getVrLaunchScript(int emulatorId) {

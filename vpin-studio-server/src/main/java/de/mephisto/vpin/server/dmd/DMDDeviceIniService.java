@@ -418,8 +418,11 @@ public class DMDDeviceIniService {
     }
   }
 
+  /**
+   * @return the URL of the receiver of this server, see {@link de.mephisto.vpin.server.dmdscore.DMDScoreWebSocketHandler}
+   */
   @NonNull
-  private String getWebSocketUrl() {
+  public String getWebSocketUrl() {
     return "ws://127.0.0.1:" + systemService.getServerPort() + DMDDeviceIniConfiguration.WEBSOCKET_DMD_PATH;
   }
 }

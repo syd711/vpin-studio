@@ -18,6 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -81,8 +82,20 @@ public class VPinMameServiceTest {
   // ---- isValidRom ----
 
   @Test
-  void isValidRom_returnsTrueForUnknownRom() {
-    assertTrue(service.isValidRom("unknown"));
+  void isValidRom_onlyAppliesToTheVerifiedFolder(@TempDir Path folder) throws IOException {
+    Path shared = Files.createDirectories(folder.resolve("VPinMAME/roms")).resolve("afm.zip");
+    Path own = Files.createDirectories(folder.resolve("table/pinmame/roms")).resolve("afm.zip");
+    Files.createFile(shared);
+    Files.createFile(own);
+    Game game = new Game();
+    game.setRom("afm");
+    assertTrue(service.isValidRom(game));
+
+    ReflectionTestUtils.setField(service, "romValidationCache", new HashMap<>(Map.of("afm", Set.of(folder.resolve("VPinMAME").toFile()))));
+    when(folderLookupService.getRomFile(game)).thenReturn(shared.toFile(), own.toFile(), null);
+    assertFalse(service.isValidRom(game));
+    assertTrue(service.isValidRom(game));
+    assertFalse(service.isValidRom(game));
   }
 
   // ---- getOptionsRaw ----

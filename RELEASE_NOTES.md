@@ -101,6 +101,16 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Recommended Priorities**: The VPX settings check recommends B2S before Nixie on the ScoreView now, so that DMD images
   are shown together with the DMD.
 
+### VPX 10.9 Preferences
+
+- **Backglass Server**: New card with the default settings of the B2S plugin (grill, dual mode, LED type) per VPX 10.9
+  emulator. In Standalone mode, the settings of the B2S server are hidden if all emulators use the plugin.
+- **VPin MAME**: New card with the startup test option of the PinMAME plugin. The page explains which tables use the
+  VPinMAME options.
+- **DMD Device Settings**: New card to stream the DMD of VPX 10.9 tables to VPin Studio with the DMDUtil plugin, which is
+  needed for the DMD frame of the pause menu.
+- **VR Support**: Shows if config files are shared with other emulators and whose VR version is used then.
+
 ### Side-by-Side VPX Installations
 
 - **Install as New Emulator**: If the selected VPX release has another minor version than the installed one, e.g. 10.9 for
@@ -201,6 +211,13 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### Fixes
 
+- **Backglass Validation**: The check for backglasses that are disabled in VPX was wrong, because the option was read from the wrong
+  section and file. Tables that use the B2S plugin of VPX 10.9 are skipped.
+- **ROM Validation**: Tables with an own ROM file were reported if the shared VPinMAME folder has an invalid ROM with the
+  same name.
+- **VR Mode**: It could be switched while VPX is running, which then overwrote the restored `VPinballX.ini`.
+- **Backglass Server Settings in Standalone Mode**: Settings changed while VPX is running were lost. They are rejected now.
+- **DMD Device Settings**: The page showed the values of the previous emulator if the selected one has no `DmdDevice.ini`.
 - **Visual Pinball Updates**: The WebAssembly package was preselected for VPX 10.9 instead of the Windows one.
 - **Visual Pinball Detection**: Installations that only have VPX 10.9 were not detected.
 - **Visual Pinball Installation**: Files were only partly replaced if VPX was running, the installation is not started then.
