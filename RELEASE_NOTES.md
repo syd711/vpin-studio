@@ -90,6 +90,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **ScoreView Asset as DMD Image**: The full DMD preview of the backglass manager has a button to use the default ScoreView
   (FullDMD) asset of the table as DMD image of the backglass, if there is one. A still image is taken from videos. If the
   backglass already has a DMD image, the action is in the menu of the media button and in the context menu.
+- **Random Backglass**: The backglass manager has an option to activate another random version of the backglass after each
+  game, for tables with several versions. It works for all VPX versions and is off by default. The option is kept when a table
+  is moved or copied to another emulator.
 - **Hide ScoreView**: The settings of the backglass manager have an option to hide the ScoreView for the table of a VPX 10.9
   backglass, e.g. if the DMD is placed on the backglass. It is saved in the ini file of the table, the backglass DMD
   validation and the validations for a missing full DMD image and its aspect ratio skip these tables. If the ScoreView is
@@ -472,7 +475,25 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **iScored**: Old scores were submitted after uploads, restored backups and changed ROM names, and scores were submitted
   again for the second table if VPX 10.8 and 10.9 share the NVRAM folder.
 - **iScored**: The scores of the first game of a new table, or after a highscore reset, were not submitted.
+- **iScored**: Tables without a VPS version, e.g. linked by their VPX 10.9 `.info` file, could submit scores to games that are
+  restricted to a table version. Set the VPS version of the table if a score is not submitted, the event log shows the reason.
+- **iScored**: Only one of several game rooms with the same table was subscribed and got the scores. The highscore reset is
+  skipped for a table that is already part of another game room.
+- **iScored**: A lower score, or a second one with `vps:singlescore`, could be submitted if a game had several new scores.
+- **iScored**: Tables that were installed after the subscription, e.g. a VPX 10.9 copy, were missing in playlists and the filter.
+- **iScored**: Badge, tags and competition id stayed on additional copies of a table and after its VPS version was changed.
+- **iScored**: The scheduled synchronization did not remove subscriptions of removed or hidden games.
+- **iScored**: The processing of the table exit could hang if iScored did not respond.
+- **iScored**: The list could not be sorted by table or creation date if it has games without a subscription.
 - **iScored Playlist Templates**: The playlists were always empty.
+- **VR Mode**: Tables played in VR with VPX 10.9 were not detected as running. The VR mode could be switched while playing,
+  which overwrote the `VPinballX.ini`, and tables launched from the Studio got their desktop `.ini` back after 90 seconds.
+- **VR Mode**: VR is enabled in the `VPinballX.ini` of VPX 10.9, tables were started on the desktop without an uploaded VR
+  file. The VR file is optional now and only its values are set, so plugins, windows and inputs are the same in both modes.
+- **VR Mode**: The wrong `VPinballX.ini` was changed if the VR launch script starts another VPX version.
+- **VR Mode**: The default VR launch script of VPX 10.9 waited for the desktop window, which does not exist in VR.
+- **VR Mode**: A warning is shown if a VPX 10.9 build without VR support is started, only the BGFX build has it.
+- **VR Mode**: The media recorder does not start VPX tables in VR mode anymore.
 - **Discord Highscores**: A score was posted again for the second table if VPX 10.8 and 10.9 share the NVRAM folder.
 - **Discord Highscores**: Old scores were posted as new ones after uploads, restored backups and changed ROM names.
 - **Discord Highscores**: The scores of the first game of a new table, or after a highscore reset, were not posted.

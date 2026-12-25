@@ -110,9 +110,17 @@ public class IScoredService implements PreferenceChangedListener, InitializingBe
     return false;
   }
 
-  public void submitScore(@NonNull IScoredGame iScoredGame, Score newScore) {
-    GameRoom gameRoom = IScored.getGameRoom(iScoredGame.getGameRoomUrl(), true);
+  public void submitScore(@NonNull IScoredGame cachedGame, Score newScore) {
+    GameRoom gameRoom = IScored.getGameRoom(cachedGame.getGameRoomUrl(), true);
     if (gameRoom != null) {
+      //the scores and tags of the reloaded game room count, e.g. another score of the same game has been submitted already
+      Optional<IScoredGame> reloadedGame = gameRoom.getGames().stream().filter(g -> g.getId() == cachedGame.getId()).findFirst();
+      if (reloadedGame.isEmpty() || reloadedGame.get().isDisabled()) {
+        LOG.info("Skipped iScored submission, game \"{}\" has been removed from the game room or disabled.", cachedGame.getName());
+        SLOG.info("Skipped iScored submission, game \"" + cachedGame.getName() + "\" has been removed from the game room or disabled.");
+        return;
+      }
+      IScoredGame iScoredGame = reloadedGame.get();
       String playerName = newScore.getPlayerInitials();
       if (newScore.getPlayer() != null) {
         playerName = newScore.getPlayer().getName();
@@ -139,8 +147,8 @@ public class IScoredService implements PreferenceChangedListener, InitializingBe
       }
     }
     else {
-      LOG.warn("No iScored game room found for {}", iScoredGame.getGameRoomUrl());
-      SLOG.warn("No iScored game room found for " + iScoredGame.getGameRoomUrl());
+      LOG.warn("No iScored game room found for {}", cachedGame.getGameRoomUrl());
+      SLOG.warn("No iScored game room found for " + cachedGame.getGameRoomUrl());
     }
   }
 

@@ -32,6 +32,9 @@ public class VRFilesInfo {
   @JsonProperty("vPinballXIniVrActive")
   private boolean vPinballXIniVrActive;
 
+  @JsonProperty("vPinballXIniOverridden")
+  private boolean vPinballXIniOverridden;
+
   private List<String> dmdDeviceIniSharedWith = new ArrayList<>();
 
   private String dmdDeviceIniVrUsedOf;
@@ -129,6 +132,19 @@ public class VRFilesInfo {
   }
 
   /**
+   * @return true if the VPinballX.ini is not replaced in VR mode (VPX 10.9+): VR is enabled in it and the values of the VR
+   * version, which is optional, are set
+   */
+  @JsonProperty("vPinballXIniOverridden")
+  public boolean isvPinballXIniOverridden() {
+    return vPinballXIniOverridden;
+  }
+
+  public void setvPinballXIniOverridden(boolean vPinballXIniOverridden) {
+    this.vPinballXIniOverridden = vPinballXIniOverridden;
+  }
+
+  /**
    * @return the file holding the current VR version of the DMDDevice.ini, null if there is none
    */
   @JsonIgnore
@@ -144,7 +160,7 @@ public class VRFilesInfo {
    */
   @JsonIgnore
   public String getvPinballXIniVrEditPath() {
-    if (vPinballXIniVrActive) {
+    if (vPinballXIniVrActive && !vPinballXIniOverridden) {
       return vPinballXIni;
     }
     return vPinballXIniVrAvailable ? vPinballXIniVr : null;

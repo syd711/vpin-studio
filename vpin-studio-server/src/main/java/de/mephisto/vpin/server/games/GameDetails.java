@@ -83,6 +83,11 @@ public class GameDetails {
 
   private Boolean cardsDisabled = false;
 
+  /**
+   * True if another backglass version is activated after each game, see BackglassRandomizerService
+   */
+  private Boolean backglassRandomized;
+
   private Boolean ignoreUpdates = false;
 
   private Boolean foundControllerStop = true;
@@ -148,6 +153,14 @@ public class GameDetails {
 
   public void setFoundTableExit(Boolean foundTableExit) {
     this.foundTableExit = foundTableExit;
+  }
+
+  public Boolean getBackglassRandomized() {
+    return backglassRandomized;
+  }
+
+  public void setBackglassRandomized(Boolean backglassRandomized) {
+    this.backglassRandomized = backglassRandomized;
   }
 
   public Boolean getCardsDisabled() {

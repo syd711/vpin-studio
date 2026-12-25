@@ -134,6 +134,14 @@ public class EmulatorVersion {
     return null;
   }
 
+  /**
+   * @return the file version of the executable, null if it does not exist or on other platforms than Windows
+   */
+  @Nullable
+  public static String resolveExe(@NonNull File exe) {
+    return OSUtil.isWindows() ? readVersion(exe) : null;
+  }
+
   @Nullable
   private static String readVersion(@NonNull File exe) {
     try {

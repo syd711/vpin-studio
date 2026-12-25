@@ -34,6 +34,11 @@
                   <Label fx:id="titleLabel" styleClass="vps-sidebar-title" text="-" wrapText="true" />
                   <Label fx:id="directB2SLabel" styleClass="sm-hint" text="-" />
                   <ComboBox fx:id="directB2SCombo" maxWidth="1.7976931348623157E308" />
+                  <CheckBox fx:id="randomizeCheckbox" mnemonicParsing="false" onAction="#onRandomize" styleClass="sm-text, sm-accent-checkbox" text="%backglass.sidebar.randomize">
+                     <tooltip>
+                        <Tooltip prefWidth="400.0" text="%backglass.sidebar.randomize.tooltip" wrapText="true" />
+                     </tooltip>
+                  </CheckBox>
                </children>
             </VBox>
             <HBox alignment="TOP_RIGHT" spacing="8.0">

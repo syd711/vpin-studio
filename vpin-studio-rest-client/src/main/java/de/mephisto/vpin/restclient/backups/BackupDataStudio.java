@@ -5,6 +5,15 @@ public class BackupDataStudio {
   private String comment;
   private String ignoredValidations;
   private boolean cardsDisabled;
+  private boolean backglassRandomized;
+
+  public boolean isBackglassRandomized() {
+    return backglassRandomized;
+  }
+
+  public void setBackglassRandomized(boolean backglassRandomized) {
+    this.backglassRandomized = backglassRandomized;
+  }
 
   public boolean isCardsDisabled() {
     return cardsDisabled;

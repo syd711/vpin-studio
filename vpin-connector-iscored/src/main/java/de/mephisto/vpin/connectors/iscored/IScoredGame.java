@@ -68,7 +68,7 @@ public class IScoredGame {
   public boolean isVpsVersionTagged() {
     List<String> tags = getTags();
     for (String tag : tags) {
-      if (tag.contains("#") && tag.startsWith("https://virtualpinballspreadsheet")) {
+      if (tag.contains("#") && !tag.endsWith("#") && tag.startsWith("https://virtualpinballspreadsheet")) {
         return true;
       }
     }
@@ -121,7 +121,7 @@ public class IScoredGame {
   }
 
   public void setTags(List<String> tags) {
-    this.tags = tags;
+    this.tags = tags != null ? tags : new ArrayList<>();
   }
 
   public int getId() {
@@ -148,22 +148,38 @@ public class IScoredGame {
     this.scores = scores;
   }
 
+  /**
+   * If the game is restricted to a table version, the version must match. Tables without a version do not match then, e.g.
+   * the ones that have been linked by the VPS id of their VPX 10.9 information file.
+   */
   public boolean matches(@Nullable String vpsTableId, @Nullable String vpsVersionId) {
-    if (vpsTableId == null) {
+    if (!matchesTable(vpsTableId)) {
+      return false;
+    }
+    if (isAllVersionsEnabled()) {
+      return true;
+    }
+    if (vpsVersionId == null || vpsVersionId.isEmpty()) {
       return false;
     }
 
     List<String> tags = getTags();
     for (String tag : tags) {
-      if (tag.contains(vpsTableId) && (vpsVersionId == null || isAllVersionsEnabled())) {
-        return true;
-      }
-
-      if (tag.contains(vpsTableId) && vpsVersionId != null && tag.contains(vpsVersionId)) {
+      if (tag.contains(vpsTableId) && tag.contains(vpsVersionId)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * @return true if the game has been tagged with the VPS table, regardless of the version
+   */
+  public boolean matchesTable(@Nullable String vpsTableId) {
+    if (vpsTableId == null || vpsTableId.isEmpty() || !isVpsTagged()) {
+      return false;
+    }
+    return getTags().stream().anyMatch(tag -> tag.contains(vpsTableId));
   }
 
   public String getVpsTableId() {

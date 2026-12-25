@@ -254,6 +254,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private CheckBox activateCheckbox;
 
   @FXML
+  private CheckBox randomizeCheckbox;
+
+  @FXML
   private ComboBox<String> directB2SCombo;
   @FXML
   private Label directB2SLabel;
@@ -783,6 +786,29 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     }
   }
 
+  @FXML
+  private void onRandomize() {
+    GameRepresentation targetGame = game;
+    if (targetGame == null) {
+      return;
+    }
+    boolean randomize = randomizeCheckbox.isSelected();
+    JFXFuture
+        .supplyAsync(() -> {
+          // saving writes other fields too, so never save the outdated game of the sidebar
+          GameRepresentation current = client.getGameService().getGame(targetGame.getId());
+          current.setBackglassRandomized(randomize);
+          return client.getGameService().saveGame(current);
+        })
+        .thenAcceptLater(saved -> EventManager.getInstance().notifyTableChange(targetGame.getId(), null))
+        .onErrorLater(e -> {
+          if (game == targetGame) {
+            randomizeCheckbox.setSelected(!randomize);
+          }
+          WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("backglass.sidebar.randomize.failed"), e.getMessage());
+        });
+  }
+
   private void setDirectB2SDefault() {
     DirectB2S selectedItem = backglassManagerController.getSelection();
     String selectedVersion = getSelectedVersion();
@@ -919,6 +945,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     editIniBtn.managedProperty().bindBidirectional(editIniBtn.visibleProperty());
     openBtn.managedProperty().bindBidirectional(openBtn.visibleProperty());
     activateCheckbox.managedProperty().bindBidirectional(activateCheckbox.visibleProperty());
+    randomizeCheckbox.managedProperty().bindBidirectional(randomizeCheckbox.visibleProperty());
     openBtn.setVisible(client.getSystemService().isLocal());
     validationError.setVisible(false);
 
@@ -1250,6 +1277,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       useAsMediaDMDBtn.setDisable(true);
   
       this.game = null;
+      randomizeCheckbox.setSelected(false);
+      randomizeCheckbox.setDisable(true);
       setScoreViewAsset(null);
       this.editIniBtn.setVisible(false);
       this.dmdPositionItem.setDisable(true);
@@ -1258,6 +1287,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
   protected void setGame(@Nullable GameRepresentation game, boolean gameAvailable) {
     this.game = game;
+    randomizeCheckbox.setSelected(game != null && game.isBackglassRandomized());
+    randomizeCheckbox.setDisable(game == null);
     dmdPositionItem.setDisable(game == null);
     editTableIniItem.setDisable(game == null || game.getIniPath() == null);
 
@@ -1313,6 +1344,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       noneActiveInfo.setVisible(!model.isEnabled());
       // choosing the active version only makes sense when there is more than one
       activateCheckbox.setVisible(versions.size() > 1);
+      randomizeCheckbox.setVisible(versions.size() > 1);
 
       if (versions.size() > 1) {
         directB2SCombo.setVisible(true);
@@ -1337,6 +1369,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     else {
       versionPane.setVisible(false);
       activateCheckbox.setVisible(false);
+      randomizeCheckbox.setVisible(false);
     }
 
     // the one of the former backglass

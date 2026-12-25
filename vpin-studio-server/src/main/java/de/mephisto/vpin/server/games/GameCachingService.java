@@ -817,6 +817,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
 
     game.setNvOffset(gameDetails.getNvOffset());
     game.setCardDisabled(gameDetails.isCardsDisabled() != null && gameDetails.isCardsDisabled());
+    game.setBackglassRandomized(Boolean.TRUE.equals(gameDetails.getBackglassRandomized()));
 
     game.setEventLogAvailable(gameDetails.getEventLog() != null);
 

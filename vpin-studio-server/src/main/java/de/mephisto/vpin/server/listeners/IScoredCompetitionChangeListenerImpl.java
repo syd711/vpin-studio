@@ -7,6 +7,7 @@ import de.mephisto.vpin.server.competitions.Competition;
 import de.mephisto.vpin.server.competitions.CompetitionHighscoreResetter;
 import de.mephisto.vpin.server.competitions.CompetitionLifecycleService;
 import de.mephisto.vpin.server.competitions.CompetitionService;
+import de.mephisto.vpin.server.competitions.iscored.IScoredTagService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.highscores.HighscoreBackupService;
@@ -24,6 +25,7 @@ import java.lang.invoke.MethodHandles;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ScheduledFuture;
 
 @Service
@@ -54,6 +56,9 @@ public class IScoredCompetitionChangeListenerImpl extends DefaultCompetitionChan
   private CompetitionHighscoreResetter highscoreResetter;
 
   @Autowired
+  private IScoredTagService iScoredTagService;
+
+  @Autowired
   private ThreadPoolTaskScheduler scheduler;
 
   private ScheduledFuture<?> pendingResetCheck;
@@ -78,6 +83,15 @@ public class IScoredCompetitionChangeListenerImpl extends DefaultCompetitionChan
       return;
     }
 
+    //the reset would delete the scores that are played for the other game room, or have been reset for all versions already
+    boolean allVersionsReset = resetState.getResetKeys().contains(IScoredResetState.toKey(competition.getUrl(), competition.getVpsTableId(), null));
+    if (allVersionsReset || isSubscribedInOtherGameRoom(competition)) {
+      LOG.info("Skipped highscore reset for {}, the table is part of a running iScored subscription.", competition);
+      resetState.getResetKeys().add(key);
+      save(resetState);
+      return;
+    }
+
     if (highscoreResetter.isResetBlocked()) {
       LOG.info("Postponed highscore reset for {}, a table is played.", competition);
       if (!resetState.getPendingKeys().contains(key)) {
@@ -88,6 +102,25 @@ public class IScoredCompetitionChangeListenerImpl extends DefaultCompetitionChan
       return;
     }
     applyReset(competition, resetState, key);
+  }
+
+  private boolean isSubscribedInOtherGameRoom(@NonNull Competition competition) {
+    return competitionService.getIScoredSubscriptions().stream()
+        .filter(c -> !Objects.equals(c.getUrl(), competition.getUrl()) && Objects.equals(c.getVpsTableId(), competition.getVpsTableId()))
+        .anyMatch(c -> c.getVpsTableVersionId() == null || competition.getVpsTableVersionId() == null
+            || c.getVpsTableVersionId().equals(competition.getVpsTableVersionId()));
+  }
+
+  /**
+   * Removes the tags of the game room from all tables of the subscription, also if it has been deleted by the user.
+   */
+  @Override
+  public void competitionDeleted(@NonNull Competition competition) {
+    if (CompetitionType.ISCORED.name().equals(competition.getType()) && competition.getVpsTableId() != null) {
+      for (Game game : gameService.getVpxAndFpGamesByVpsTableId(competition.getVpsTableId(), competition.getVpsTableVersionId())) {
+        iScoredTagService.removeTags(competition, game);
+      }
+    }
   }
 
   private void applyReset(@NonNull Competition competition, @NonNull IScoredResetState resetState, @NonNull String key) {

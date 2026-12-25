@@ -6,13 +6,11 @@ import de.mephisto.vpin.connectors.iscored.IScoredGame;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.competitions.IScoredSyncModel;
-import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.iscored.IScoredGameRoom;
 import de.mephisto.vpin.restclient.iscored.IScoredSettings;
-import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.server.competitions.Competition;
+import de.mephisto.vpin.server.competitions.CompetitionIdUpdater;
 import de.mephisto.vpin.server.competitions.CompetitionService;
-import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
 import de.mephisto.vpin.server.games.Game;
@@ -22,6 +20,7 @@ import de.mephisto.vpin.server.listeners.IScoredCompetitionChangeListenerImpl;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -51,7 +50,10 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
   private FrontendStatusService frontendStatusService;
 
   @Autowired
-  private FrontendService frontendService;
+  private IScoredTagService iScoredTagService;
+
+  @Autowired
+  private CompetitionIdUpdater competitionIdUpdater;
 
   @Autowired
   private PreferencesService preferencesService;
@@ -61,10 +63,16 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
 
   public boolean synchronizeGameRooms() {
     LOG.info("---------- Starting iScored Sync -----------------");
-    List<Competition> iScoredSubscriptions = competitionService.getIScoredSubscriptions();
     IScoredSettings iScoredSettings = preferencesService.getJsonPreference(PreferenceNames.ISCORED_SETTINGS, IScoredSettings.class);
+    if (iScoredSettings.isEnabled()) {
+      //the existing subscriptions are validated with the current state of the game rooms
+      iScoredSettings.getGameRooms().stream().filter(IScoredGameRoom::isSynchronize).forEach(g -> IScored.getGameRoom(g.getUrl(), true));
+    }
+
+    List<Competition> iScoredSubscriptions = new ArrayList<>(competitionService.getIScoredSubscriptions());
     List<Game> knownGames = getAllKnownGames();
 
+    releaseTables(knownGames, iScoredSubscriptions);
     synchronizeExistingCompetitions(iScoredSubscriptions, knownGames, iScoredSettings);
 
     if (iScoredSettings.isEnabled()) {
@@ -73,7 +81,6 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
         if (gameRoom.isSynchronize()) {
           IScoredSyncModel model = new IScoredSyncModel();
           model.setGameRoom(gameRoom);
-          model.setInvalidate(true);
           synchronize(model, knownGames);
         }
       }
@@ -83,7 +90,44 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
 
   public IScoredSyncModel synchronize(IScoredSyncModel syncModel) {
     List<Game> knownGames = getAllKnownGames();
+    IScoredGameRoom gameRoom = syncModel.getGameRoom();
+    if (syncModel.getGame() == null && gameRoom.isSynchronize()) {
+      IScored.getGameRoom(gameRoom.getUrl(), syncModel.isInvalidate());
+      syncModel.setInvalidate(false);
+      releaseTables(knownGames, competitionService.getIScoredSubscriptions());
+      synchronizeExistingCompetitions(gameRoom, knownGames, null);
+    }
     return synchronize(syncModel, knownGames);
+  }
+
+  /**
+   * Validates the existing subscriptions of a single game room, which must have been loaded already.
+   *
+   * @param vpsTableId only validates the subscriptions of this table, null for all
+   */
+  private void synchronizeExistingCompetitions(IScoredGameRoom gameRoom, List<Game> knownGames, @Nullable String vpsTableId) {
+    IScoredSettings iScoredSettings = preferencesService.getJsonPreference(PreferenceNames.ISCORED_SETTINGS, IScoredSettings.class);
+    List<Competition> subscriptions = new ArrayList<>(competitionService.getIScoredSubscriptions());
+    subscriptions.removeIf(c -> !gameRoom.getUrl().equals(c.getUrl()) || (vpsTableId != null && !vpsTableId.equals(c.getVpsTableId())));
+    synchronizeExistingCompetitions(subscriptions, knownGames, iScoredSettings);
+  }
+
+  /**
+   * Tables whose VPS version has been changed, e.g. by an upgrade to VPX 10.9, do not belong to their old subscriptions
+   * anymore: removes the competition ids, tags and badges. Must be called before outdated subscriptions are deleted.
+   */
+  private void releaseTables(List<Game> games, List<Competition> iScoredSubscriptions) {
+    for (Game game : games) {
+      if (!game.getCompetitionTypes().contains(CompetitionType.ISCORED)) {
+        continue;
+      }
+      List<Competition> released = competitionIdUpdater.removeOutdatedIScoredIds(game, iScoredSubscriptions);
+      released.forEach(subscription -> iScoredTagService.removeTags(subscription, game));
+      if (released.stream().anyMatch(c -> !StringUtils.isEmpty(c.getBadge()))
+          && frontendStatusService.isWheelAugmented(game) && !competitionService.isWheelBadgeClaimed(game, (Long) null)) {
+        frontendStatusService.deAugmentWheel(game);
+      }
+    }
   }
 
   /**
@@ -147,7 +191,6 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
       Optional<IScoredGameRoom> anyGameRoomMatch = iScoredSettings.getGameRooms().stream().filter(g -> g.getUrl().equals(iScoredSubscription.getUrl())).findAny();
 
       if (!iScoredSettings.isEnabled()) {
-        anyGameRoomMatch.ifPresent(iScoredGameRoom -> removeTags(iScoredGameRoom, iScoredSubscription, knownGames));
         deleteSubscription(iScoredSubscriptions, iScoredSubscription);
         LOG.info("Deleted competition {} because iScored is not enabled.", iScoredSubscription);
         continue;
@@ -172,43 +215,37 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
 
       //no matching game found in the game room, so it has been removed
       if (iScoredGame == null) {
-        removeTags(iScoredGameRoom, iScoredSubscription, knownGames);
         deleteSubscription(iScoredSubscriptions, iScoredSubscription);
         LOG.info("Deleted competition {} because no matching Game Room game found for VPS table/version: {}/{}", iScoredSubscription, iScoredSubscription.getVpsTableId(), iScoredSubscription.getVpsTableVersionId());
         continue;
       }
 
       if (iScoredGame.isGameHidden() && iScoredGameRoom.isIgnoreHidden()) {
-        removeTags(iScoredGameRoom, iScoredSubscription, knownGames);
         deleteSubscription(iScoredSubscriptions, iScoredSubscription);
         LOG.info("Deleted competition {} because the matching game is hidden", iScoredSubscription);
         continue;
       }
 
       if (iScoredGame.isAllVersionsEnabled() && !StringUtils.isEmpty(iScoredSubscription.getVpsTableVersionId())) {
-        removeTags(iScoredGameRoom, iScoredSubscription, knownGames);
         deleteSubscription(iScoredSubscriptions, iScoredSubscription);
         LOG.info("Deleted competition {} because the it has a VPS version id, but all versions are enabled.", iScoredSubscription);
         continue;
       }
 
-      //get game depending on if versions are enabled.
-      Game gameByVpsTable = null;
-      if (iScoredGame.isAllVersionsEnabled()) {
-        gameByVpsTable = gameService.getGameByVpsTable(knownGames, iScoredSubscription.getVpsTableId(), null);
-      }
-      else {
-        gameByVpsTable = gameService.getGameByVpsTable(knownGames, iScoredSubscription.getVpsTableId(), iScoredSubscription.getVpsTableVersionId());
-      }
+      List<Game> matches = gameService.getGamesByVpsTableId(knownGames, iScoredSubscription.getVpsTableId(),
+          iScoredGame.isAllVersionsEnabled() ? null : iScoredSubscription.getVpsTableVersionId());
 
       //no matching game exists anymore
-      if (gameByVpsTable == null) {
+      if (matches.isEmpty()) {
         deleteSubscription(iScoredSubscriptions, iScoredSubscription);
         LOG.info("Deleted competition {} because no matching table found for VPS table/version: {}/{}", iScoredSubscription, iScoredSubscription.getVpsTableId(), iScoredSubscription.getVpsTableVersionId());
       }
       else {
-        synchronizeBadge(iScoredGameRoom, gameByVpsTable);
-        synchronizeTags(iScoredGameRoom, gameByVpsTable, true);
+        for (Game match : matches) {
+          synchronizeBadge(iScoredGameRoom, match);
+          iScoredTagService.addTags(iScoredGameRoom, match);
+          competitionIdUpdater.addIScoredId(iScoredSubscription, match);
+        }
       }
     }
     LOG.info("Existing competitions sync took {}ms", (System.currentTimeMillis() - start));
@@ -227,50 +264,6 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
       if (!claimed) {
         frontendStatusService.deAugmentWheel(game);
       }
-    }
-  }
-
-  /**
-   * Applies or removes the tags configured on the iScored game room to/from the matching local game.
-   */
-  private void synchronizeTags(IScoredGameRoom iScoredGameRoom, Game game, boolean add) {
-    List<String> roomTags = TaggingUtil.getTags(iScoredGameRoom.getTags());
-    if (roomTags.isEmpty()) {
-      return;
-    }
-
-    TableDetails tableDetails = frontendService.getTableDetails(game.getId());
-    if (tableDetails == null) {
-      return;
-    }
-    List<String> tagList = TaggingUtil.getTags(tableDetails.getTags());
-    boolean dirty = false;
-    for (String tag : roomTags) {
-      if (add) {
-        if (!tagList.contains(tag)) {
-          tagList.add(tag);
-          dirty = true;
-        }
-      }
-      else if (tagList.remove(tag)) {
-        dirty = true;
-      }
-    }
-
-    if (dirty) {
-      tableDetails.setTags(TaggingUtil.join(tagList));
-      frontendService.saveTableDetails(game.getId(), tableDetails);
-    }
-  }
-
-  /**
-   * Resolves the local game a subscription about to be deleted was pointing to and removes the
-   * game room's tags from it.
-   */
-  private void removeTags(IScoredGameRoom iScoredGameRoom, Competition iScoredSubscription, List<Game> knownGames) {
-    Game game = gameService.getGameByVpsTable(knownGames, iScoredSubscription.getVpsTableId(), iScoredSubscription.getVpsTableVersionId());
-    if (game != null) {
-      synchronizeTags(iScoredGameRoom, game, false);
     }
   }
 
@@ -294,7 +287,7 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
 
     for (Game match : matches) {
       synchronizeBadge(iScoredGameRoom, match);
-      synchronizeTags(iScoredGameRoom, match, true);
+      iScoredTagService.addTags(iScoredGameRoom, match);
     }
     return matches;
   }
@@ -322,8 +315,12 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
 
     //check if there is an existing competition
     for (Competition c : iScoredSubscriptions) {
-      if (game.matches(c.getVpsTableId(), c.getVpsTableVersionId())) {
-        synchronizeMatchingGames(iScoredGameRoom, game, knownGames);
+      //another game room may have the same table
+      if (iScoredGameRoom.getUrl().equals(c.getUrl()) && game.matches(c.getVpsTableId(), c.getVpsTableVersionId())) {
+        for (Game match : synchronizeMatchingGames(iScoredGameRoom, game, knownGames)) {
+          //tables that have been installed after the subscription was created
+          competitionIdUpdater.addIScoredId(c, match);
+        }
         return;
       }
     }
@@ -389,6 +386,7 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
     LOG.info("Running iScored game room sync after table exit for '{}'.", game.getGameDisplayName());
 
     List<Game> knownGames = getAllKnownGames();
+    releaseTables(knownGames.stream().filter(g -> g.getId() == game.getId()).toList(), competitionService.getIScoredSubscriptions());
     for (IScoredGameRoom gameRoom : iScoredSettings.getGameRooms()) {
       if (!gameRoom.isSynchronize()) {
         continue;
@@ -397,6 +395,11 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
       if (gr == null) {
         continue;
       }
+      //only the played table, the highscore scan waits for this
+      if (!StringUtils.isEmpty(game.getExtTableId())) {
+        synchronizeExistingCompetitions(gameRoom, knownGames, game.getExtTableId());
+      }
+
       IScoredGame iScoredGame = gr.getGameByVps(game.getExtTableId(), game.getExtTableVersionId());
       if (iScoredGame == null) {
         continue;
@@ -404,7 +407,6 @@ public class IScoredCompetitionSynchronizer implements InitializingBean, Applica
       IScoredSyncModel model = new IScoredSyncModel();
       model.setGameRoom(gameRoom);
       model.setGame(iScoredGame);
-      model.setInvalidate(true);
       synchronize(model, knownGames);
     }
   }

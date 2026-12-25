@@ -37,6 +37,7 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.steam.SteamService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.VPXService;
+import de.mephisto.vpin.server.vr.VRService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.apache.commons.lang3.StringUtils;
@@ -119,11 +120,18 @@ public class RecorderService {
   @Autowired
   private EmulatorService emulatorService;
 
+  @Autowired
+  private VRService vrService;
+
   private volatile JobDescriptor jobDescriptor;
 
   public synchronized JobDescriptor startRecording(RecordingDataSummary recordingData) {
     if (isRecording() != null) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, ServerMessages.get("recorder.error.already_running", resolveLocale()));
+    }
+    //the tables would be started in the headset
+    if (vrService.isVRModeActive() && recordingData.getRecordingData().stream().map(this::getGame).anyMatch(g -> g != null && g.isVpxGame())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, ServerMessages.get("recorder.error.vr_mode", resolveLocale()));
     }
     systemService.setMaintenanceMode(false);
     systemService.refreshMonitorInfos();

@@ -19,11 +19,22 @@ import java.util.concurrent.atomic.AtomicReference;
  * Up to VPX 10.9 build 7447 the title was always "Visual Pinball Player". Newer builds only keep it for the built-in
  * frontend and use "[table file name] - Visual Pinball" otherwise. The VPX editor uses the same title for the
  * table that is edited, so the window class has to be checked for the new title.
+ * <p>
+ * In VR, there is no playfield window: VPX 10.9 shows its "desktop display" window instead, also if nothing is mirrored
+ * into it. It is configured as the playfield window and always has the same title.
  */
 public class VpxPlayerWindow {
   private final static long ACTIVATION_TIMEOUT_MS = 500;
 
   private final static String PLAYER_TITLE = "Visual Pinball Player";
+  /**
+   * The window of tables played in VR.
+   */
+  public final static String VR_TITLE = "Visual Pinball Desktop Display";
+  /**
+   * The window of tables played in VR up to the VPX 10.9 builds of October 2026.
+   */
+  private final static String VR_PREVIEW_TITLE = "Visual Pinball VR Preview";
   private final static String TABLE_TITLE_SUFFIX = " - Visual Pinball";
   /**
    * The class of all VPX windows created with SDL, the class of the editor window is "VPinball".
@@ -193,7 +204,7 @@ public class VpxPlayerWindow {
   }
 
   private static boolean isPlayerTitle(@NonNull String title) {
-    return Strings.CI.contains(title, PLAYER_TITLE);
+    return Strings.CI.contains(title, PLAYER_TITLE) || VR_TITLE.equals(title) || VR_PREVIEW_TITLE.equals(title);
   }
 
   private static boolean isTableTitle(@NonNull String title) {

@@ -7,6 +7,7 @@ import java.util.List;
 
 public class GameModel {
   private int gameID;
+  private String locked;
   private String gameName;
   private String hidden;
   private List<String> tags;
@@ -34,6 +35,14 @@ public class GameModel {
 
   public void setTags(List<String> tags) {
     this.tags = tags;
+  }
+
+  public String getLocked() {
+    return locked;
+  }
+
+  public void setLocked(String locked) {
+    this.locked = locked;
   }
 
   public int getGameID() {

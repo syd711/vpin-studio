@@ -429,6 +429,7 @@ public class VpaService implements InitializingBean {
       BackupDataStudio studioData = new BackupDataStudio();
       studioData.setComment(game.getComment());
       studioData.setCardsDisabled(game.isCardDisabled());
+      studioData.setBackglassRandomized(game.isBackglassRandomized());
       studioData.setIgnoredValidations(ValidationState.toIdString(game.getIgnoredValidations()));
       if (!zipStudioDetails(jobDescriptor, studioData, zipOut)) {
         return;

@@ -20,6 +20,12 @@ public class VpxPlayerWindowTest {
   }
 
   @Test
+  public void testVRWindow() {
+    assertTrue(VpxPlayerWindow.isPlayerWindow("Visual Pinball Desktop Display", "VPPlayer"));
+    assertTrue(VpxPlayerWindow.isPlayerWindow("Visual Pinball VR Preview", "VPPlayer"));
+  }
+
+  @Test
   public void testOtherWindows() {
     //the editor has the same title as the player
     assertFalse(VpxPlayerWindow.isPlayerWindow("The Mandalorian (Stern 2021).vpx - Visual Pinball", "VPinball"));

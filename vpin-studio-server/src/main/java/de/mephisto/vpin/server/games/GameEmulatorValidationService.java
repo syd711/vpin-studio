@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.server.vpx.VpxSettingsCheckService;
+import de.mephisto.vpin.server.vr.VRService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -41,6 +42,10 @@ public class GameEmulatorValidationService implements InitializingBean {
   @Lazy
   @Autowired
   private VpxSettingsCheckService vpxSettingsCheckService;
+
+  @Lazy
+  @Autowired
+  private VRService vrService;
 
   public List<ValidationState> validate(@NonNull FrontendType frontendType, @NonNull GameEmulator emulator, boolean findFirst) {
     List<ValidationState> result = new ArrayList<>();
@@ -112,6 +117,11 @@ public class GameEmulatorValidationService implements InitializingBean {
           }
         }
       }
+    }
+
+    String exeWithoutVR = vrService != null ? vrService.findExeWithoutVR(emulator) : null;
+    if (exeWithoutVR != null) {
+      result.add(ValidationStateFactory.create(GameEmulatorValidationCode.CODE_VR_NOT_SUPPORTED, List.of(exeWithoutVR)));
     }
 
     return result;

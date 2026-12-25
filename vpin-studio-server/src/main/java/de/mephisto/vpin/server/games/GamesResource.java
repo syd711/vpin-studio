@@ -186,8 +186,8 @@ public class GamesResource {
         //the frontend is not involved in this launch, so let the listeners prepare the table directly
         frontendStatusService.notifyTableLaunching(game);
         if (vrService.isVRModeActive()) {
-          //the VR launch script is a frontend script, the Studio starts the VPX executable directly
-          LOG.warn("VR mode is active: \"{}\" is launched with the VR config files and the VR ini of the table, but without the VR launch script of the emulator.", game.getGameDisplayName());
+          //the executable and the settings options of the VR launch script are used, but not its other commands
+          LOG.info("VR mode is active: \"{}\" is started directly with the VPX executable of the VR launch script.", game.getGameDisplayName());
         }
         if (vpxService.play(game, altExe, option)) {
           gameStatusService.setActiveStatus(id);

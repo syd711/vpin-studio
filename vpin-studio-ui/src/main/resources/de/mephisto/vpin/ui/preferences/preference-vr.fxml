@@ -123,6 +123,11 @@
                               <Label fx:id="vPinballXIniText" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="2" GridPane.rowIndex="4" />
                            </children>
                         </GridPane>
+                        <Label fx:id="overriddenIniHint" managed="false" styleClass="preference-description" text="%pref.vr.ini_overridden" visible="false" wrapText="true">
+                           <VBox.margin>
+                              <Insets top="8.0" />
+                           </VBox.margin>
+                        </Label>
                         <Label fx:id="sharedFilesHint" managed="false" styleClass="sm-text, sm-version-warn" visible="false" wrapText="true">
                            <graphic>
                               <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="c-icon-warn" />

@@ -368,7 +368,7 @@ public class CompetitionService implements InitializingBean {
     return Optional.empty();
   }
 
-  private static boolean isCompetitionForGame(@NonNull Competition competition, @NonNull Game game) {
+  public static boolean isCompetitionForGame(@NonNull Competition competition, @NonNull Game game) {
     if (CompetitionType.ISCORED.name().equals(competition.getType())) {
       if (!StringUtils.hasText(competition.getVpsTableId()) || !competition.getVpsTableId().equals(game.getExtTableId())) {
         return false;

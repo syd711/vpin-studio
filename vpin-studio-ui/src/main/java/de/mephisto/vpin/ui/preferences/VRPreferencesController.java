@@ -63,6 +63,9 @@ public class VRPreferencesController implements Initializable {
   @FXML
   private Label sharedFilesHint;
 
+  @FXML
+  private Label overriddenIniHint;
+
   private VRFilesInfo vrFiles;
 
   @FXML
@@ -190,9 +193,12 @@ public class VRPreferencesController implements Initializable {
     setFileLabel(dmdDeviceIniText, vrFiles != null ? vrFiles.getDmdDeviceIni() : null);
     setFileLabel(vPinballXIniText, vrFiles != null ? vrFiles.getvPinballXIni() : null);
 
-    setVRFileLabel(dmdDeviceIniTextVr, vrFiles != null ? vrFiles.getDmdDeviceIniVr() : null,
+    setVRFileLabel(dmdDeviceIniTextVr, "pref.vr.file_not_uploaded", vrFiles != null ? vrFiles.getDmdDeviceIniVr() : null,
         vrFiles != null && vrFiles.isDmdDeviceIniVrAvailable(), vrFiles != null && vrFiles.isDmdDeviceIniVrActive());
-    setVRFileLabel(vPinballXIniTextVr, vrFiles != null ? vrFiles.getvPinballXIniVr() : null,
+    boolean overridden = vrFiles != null && vrFiles.isvPinballXIniOverridden();
+    overriddenIniHint.setManaged(overridden);
+    overriddenIniHint.setVisible(overridden);
+    setVRFileLabel(vPinballXIniTextVr, overridden ? "pref.vr.file_optional" : "pref.vr.file_not_uploaded", vrFiles != null ? vrFiles.getvPinballXIniVr() : null,
         vrFiles != null && vrFiles.isvPinballXIniVrAvailable(), vrFiles != null && vrFiles.isvPinballXIniVrActive());
 
     List<String> hints = new ArrayList<>();
@@ -224,7 +230,7 @@ public class VRPreferencesController implements Initializable {
     label.setTooltip(path != null ? new Tooltip(path) : null);
   }
 
-  private static void setVRFileLabel(Label label, String path, boolean available, boolean active) {
+  private static void setVRFileLabel(Label label, String missingKey, String path, boolean available, boolean active) {
     if (path == null) {
       setFileLabel(label, null);
       return;
@@ -234,7 +240,7 @@ public class VRPreferencesController implements Initializable {
       text = Messages.get("pref.vr.file_active", path);
     }
     else if (!available) {
-      text = Messages.get("pref.vr.file_not_uploaded", path);
+      text = Messages.get(missingKey, path);
     }
     label.setText(text);
     label.setTooltip(new Tooltip(text));

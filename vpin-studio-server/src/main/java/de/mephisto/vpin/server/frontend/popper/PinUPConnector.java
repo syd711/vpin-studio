@@ -1754,31 +1754,36 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
     return e;
   }
 
-  private void setEmulatorExe(GameEmulator e, ResultSet rs) throws SQLException {
-    if (e.getType().equals(EmulatorType.VisualPinball)) {
-      String exeName = "VPinballX64.exe";
-
-      //parsing of the specific popper script
-      String launchScript = rs.getString("LaunchScript");
-      if (StringUtils.isNotEmpty(launchScript)) {
-        Pattern pattern = Pattern.compile("\\b(\\w+)=(\\w+)\\b");
-        for (String line : launchScript.split("\\R")) {
-          String trimmed = line.trim();
-          // skip commented out lines, e.g. "rem SET VPXEXE=VPinballX_GL64.exe"
-          if (StringUtils.startsWithIgnoreCase(trimmed, "rem ") || trimmed.startsWith("::")) {
-            continue;
-          }
-          Matcher m = pattern.matcher(trimmed);
-          while (m.find()) {
-            String key = m.group(1);
-            String value = m.group(2);
-            if (key != null && key.equals("VPXEXE") && value != null) {
-              exeName = value.trim() + ".exe";
-            }
+  /**
+   * @return the VPX executable set in the launch script (VPXEXE), null if there is none
+   */
+  @Nullable
+  public static String getLaunchScriptExe(@Nullable String launchScript) {
+    String exeName = null;
+    if (StringUtils.isNotEmpty(launchScript)) {
+      Pattern pattern = Pattern.compile("\\b(\\w+)=(\\w+)\\b");
+      for (String line : launchScript.split("\\R")) {
+        String trimmed = line.trim();
+        // skip commented out lines, e.g. "rem SET VPXEXE=VPinballX_GL64.exe"
+        if (StringUtils.startsWithIgnoreCase(trimmed, "rem ") || trimmed.startsWith("::")) {
+          continue;
+        }
+        Matcher m = pattern.matcher(trimmed);
+        while (m.find()) {
+          if ("VPXEXE".equals(m.group(1))) {
+            exeName = m.group(2).trim() + ".exe";
           }
         }
       }
-      e.setExeName(exeName);
+    }
+    return exeName;
+  }
+
+  private void setEmulatorExe(GameEmulator e, ResultSet rs) throws SQLException {
+    if (e.getType().equals(EmulatorType.VisualPinball)) {
+      //parsing of the specific popper script
+      String exeName = getLaunchScriptExe(rs.getString("LaunchScript"));
+      e.setExeName(exeName != null ? exeName : "VPinballX64.exe");
     }
     else if (e.getType().equals(EmulatorType.FuturePinball)) {
       e.setExeName("BAM/FPLoader.exe");

@@ -1010,6 +1010,7 @@ public class GameMediaService extends MediaService {
       if (backupDataStudio != null) {
         game.setComment(backupDataStudio.getComment());
         game.setCardDisabled(backupDataStudio.isCardsDisabled());
+        game.setBackglassRandomized(backupDataStudio.isBackglassRandomized());
         game.setIgnoredValidations(ValidationState.toIds(backupDataStudio.getIgnoredValidations()));
         gameService.save(game);
         LOG.info("Restored VPin-Studio data for {}", game.getGameDisplayName());

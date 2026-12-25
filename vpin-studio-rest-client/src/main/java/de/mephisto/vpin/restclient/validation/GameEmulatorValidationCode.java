@@ -15,4 +15,6 @@ public interface GameEmulatorValidationCode {
   int CODE_VPX_PUP_FOLDER_MISMATCH = 9;
   /** option: the PinUP installation folder */
   int CODE_VPX_PUP_FOLDER_UNSET = 10;
+  /** the VR mode starts a VPX 10.9 build without VR support, option: the executable */
+  int CODE_VR_NOT_SUPPORTED = 11;
 }

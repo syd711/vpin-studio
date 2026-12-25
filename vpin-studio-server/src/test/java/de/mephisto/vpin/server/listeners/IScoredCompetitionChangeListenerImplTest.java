@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.listeners;
 
+import de.mephisto.vpin.server.competitions.iscored.IScoredTagService;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.iscored.IScoredResetState;
@@ -50,6 +51,8 @@ class IScoredCompetitionChangeListenerImplTest {
   private CompetitionService competitionService;
   @Mock
   private CompetitionHighscoreResetter highscoreResetter;
+  @Mock
+  private IScoredTagService iScoredTagService;
   @Mock
   private ThreadPoolTaskScheduler scheduler;
 
@@ -115,5 +118,38 @@ class IScoredCompetitionChangeListenerImplTest {
 
     verify(highscoreService, never()).resetHighscore(any());
     assertTrue(state.getPendingKeys().isEmpty());
+  }
+
+  @Test
+  void skipsReset_whileOtherGameRoomHasTheTable() {
+    Competition other = new Competition();
+    other.setUrl("room2");
+    other.setVpsTableId("vps");
+    when(competitionService.getIScoredSubscriptions()).thenReturn(List.of(competition, other));
+
+    listener.competitionCreated(competition);
+
+    verify(highscoreService, never()).resetHighscore(any());
+    assertEquals(List.of(KEY), state.getResetKeys());
+  }
+
+  @Test
+  void skipsReset_whenAllVersionsHaveBeenReset() {
+    state.getResetKeys().add(IScoredResetState.toKey("room", "vps", null));
+
+    listener.competitionCreated(competition);
+
+    verify(highscoreService, never()).resetHighscore(any());
+  }
+
+  @Test
+  void removesTagsOfAllCopies_onDelete() {
+    Game copy = mock(Game.class);
+    when(gameService.getVpxAndFpGamesByVpsTableId("vps", "v1")).thenReturn(List.of(game, copy));
+
+    listener.competitionDeleted(competition);
+
+    verify(iScoredTagService).removeTags(competition, game);
+    verify(iScoredTagService).removeTags(competition, copy);
   }
 }

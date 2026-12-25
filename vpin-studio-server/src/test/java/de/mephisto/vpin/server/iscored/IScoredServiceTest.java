@@ -1,5 +1,13 @@
 package de.mephisto.vpin.server.iscored;
 
+import java.util.List;
+import java.time.Instant;
+import org.mockito.MockedStatic;
+import de.mephisto.vpin.server.highscores.Score;
+import de.mephisto.vpin.connectors.iscored.IScoredResult;
+import de.mephisto.vpin.connectors.iscored.IScoredGame;
+import de.mephisto.vpin.connectors.iscored.IScored;
+import de.mephisto.vpin.connectors.iscored.GameRoom;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.iscored.IScoredGameRoom;
 import de.mephisto.vpin.restclient.iscored.IScoredSettings;
@@ -110,5 +118,44 @@ public class IScoredServiceTest {
 
     verify(preferencesService).addChangeListener(service);
     verify(preferencesService, never()).getJsonPreference(eq(PreferenceNames.NOTIFICATION_SETTINGS), any());
+  }
+
+  // --- submitScore ---
+
+  private static IScoredGame iScoredGame(int id, String... tags) {
+    IScoredGame game = new IScoredGame();
+    game.setId(id);
+    game.setGameRoomUrl("room");
+    game.setTags(List.of(tags));
+    return game;
+  }
+
+  private void submit(GameRoom reloaded, IScoredGame expected) {
+    Score score = new Score(Instant.now(), 1, "AAA", null, "raw", 1000000L, 1);
+    try (MockedStatic<IScored> iScored = mockStatic(IScored.class)) {
+      iScored.when(() -> IScored.getGameRoom("room", true)).thenReturn(reloaded);
+      iScored.when(() -> IScored.submitScore(any(), any(), any(), any(), anyLong())).thenReturn(new IScoredResult());
+      service.submitScore(iScoredGame(7), score);
+      iScored.verify(() -> IScored.submitScore(any(), any(), any(), any(), anyLong()), times(expected != null ? 1 : 0));
+      if (expected != null) {
+        iScored.verify(() -> IScored.submitScore(same(reloaded), same(expected), eq("AAA"), eq("AAA"), eq(1000000L)));
+      }
+    }
+  }
+
+  @Test
+  void submitScore_usesReloadedGame() {
+    IScoredGame fresh = iScoredGame(7);
+    GameRoom room = new GameRoom();
+    room.setGames(List.of(iScoredGame(6), fresh));
+    submit(room, fresh);
+  }
+
+  @Test
+  void submitScore_skipsRemovedOrDisabledGame() {
+    submit(new GameRoom(), null);
+    GameRoom room = new GameRoom();
+    room.setGames(List.of(iScoredGame(7, "vps:disabled")));
+    submit(room, null);
   }
 }

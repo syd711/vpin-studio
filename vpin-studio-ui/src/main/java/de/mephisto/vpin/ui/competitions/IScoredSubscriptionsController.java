@@ -598,14 +598,14 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
         if (!gameRepresentationTableView.getSortOrder().isEmpty()) {
           TableColumn<IScoredGameRoomGameModel, ?> column = gameRepresentationTableView.getSortOrder().getFirst();
           if (column.equals(tableColumn)) {
-            Collections.sort(tableView.getItems(), Comparator.comparing(o -> o.competition != null ? o.competition.getName() : null));
+            Collections.sort(tableView.getItems(), Comparator.comparing(o -> o.competition != null ? o.competition.getName() : null, Comparator.nullsLast(Comparator.naturalOrder())));
             if (column.getSortType().equals(TableColumn.SortType.DESCENDING)) {
               Collections.reverse(tableView.getItems());
             }
             return true;
           }
           else if (column.equals(gameRoomColumn)) {
-            Collections.sort(tableView.getItems(), Comparator.comparing(o -> o.gameRoom.getName()));
+            Collections.sort(tableView.getItems(), Comparator.comparing(o -> o.gameRoom.getName(), Comparator.nullsLast(Comparator.naturalOrder())));
             if (column.getSortType().equals(TableColumn.SortType.DESCENDING)) {
               Collections.reverse(tableView.getItems());
             }
@@ -625,7 +625,7 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
             return true;
           }
           else if (column.equals(creationDateColumn)) {
-            Collections.sort(tableView.getItems(), Comparator.comparing(o -> o.competition != null ? o.competition.getCreatedAt() : null));
+            Collections.sort(tableView.getItems(), Comparator.comparing(o -> o.competition != null ? o.competition.getCreatedAt() : null, Comparator.nullsLast(Comparator.naturalOrder())));
             if (column.getSortType().equals(TableColumn.SortType.DESCENDING)) {
               Collections.reverse(tableView.getItems());
             }
@@ -708,7 +708,7 @@ public class IScoredSubscriptionsController extends BaseCompetitionController im
       if (gr != null) {
         List<IScoredGame> gameRoomGames = gr.getTaggedGames();
         for (IScoredGame gameRoomGame : gameRoomGames) {
-          Optional<CompetitionRepresentation> comp = iScoredSubscriptions.stream().filter(c -> gameRoomGame.matches(c.getVpsTableId(), c.getVpsTableVersionId())).findFirst();
+          Optional<CompetitionRepresentation> comp = iScoredSubscriptions.stream().filter(c -> gameRoom.getUrl().equals(c.getUrl()) && gameRoomGame.matches(c.getVpsTableId(), c.getVpsTableVersionId())).findFirst();
           IScoredGameRoomGameModel model = new IScoredGameRoomGameModel(gameRoom, gr, gameRoomGame, comp.orElse(null));
           gameModels.add(model);
         }

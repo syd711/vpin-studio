@@ -30,6 +30,8 @@ import static de.mephisto.vpin.server.VPinStudioServer.Features;
 public class CompetitionIdUpdater implements CompetitionChangeListener, InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(CompetitionIdUpdater.class);
 
+  private final static String ISCORED_ID_PREFIX = "vps://competition/" + CompetitionType.ISCORED.name().toLowerCase() + "/";
+
   @Autowired
   private CompetitionLifecycleService competitionLifecycleService;
 
@@ -182,7 +184,7 @@ public class CompetitionIdUpdater implements CompetitionChangeListener, Initiali
       else {
         String[] split = tournamentId.split(",");
         for (String s : split) {
-          if (s.equalsIgnoreCase(competitionId)) {
+          if (StringUtils.isEmpty(s) || s.equalsIgnoreCase(competitionId)) {
             continue;
           }
           updated.add(s);
@@ -194,6 +196,55 @@ public class CompetitionIdUpdater implements CompetitionChangeListener, Initiali
       gameMediaService.saveTableDetails(tableDetails, gameId, false);
       LOG.info("Written competition id of game {}, updated TourneyId to \"{}\"", tableDetails.getGameFileName(), tableDetails.getTourneyId());
     }
+  }
+
+  /**
+   * Writes the id of an existing iScored subscription, e.g. for a table that has been installed after the subscription
+   * was created.
+   */
+  public void addIScoredId(@NonNull Competition subscription, @NonNull Game game) {
+    setTourneyId(subscription, gameMediaService.getTableDetails(game.getId()), game.getId());
+  }
+
+  /**
+   * Removes the ids of iScored subscriptions the table does not belong to (anymore), e.g. after its VPS version was changed.
+   *
+   * @return the existing subscriptions whose id has been removed
+   */
+  @NonNull
+  public List<Competition> removeOutdatedIScoredIds(@NonNull Game game, @NonNull List<Competition> subscriptions) {
+    List<Competition> removed = new ArrayList<>();
+    TableDetails tableDetails = gameMediaService.getTableDetails(game.getId());
+    if (tableDetails == null || StringUtils.isEmpty(tableDetails.getTourneyId())) {
+      return removed;
+    }
+
+    List<String> updated = new ArrayList<>();
+    boolean dirty = false;
+    for (String id : tableDetails.getTourneyId().split(",")) {
+      if (!id.trim().toLowerCase().startsWith(ISCORED_ID_PREFIX)) {
+        updated.add(id);
+        continue;
+      }
+      Competition subscription = subscriptions.stream()
+          .filter(c -> id.trim().equalsIgnoreCase(CompetitionIdFactory.createId(c, true)) || id.trim().equalsIgnoreCase(CompetitionIdFactory.createId(c, false)))
+          .findFirst().orElse(null);
+      if (subscription != null && CompetitionService.isCompetitionForGame(subscription, game)) {
+        updated.add(id);
+        continue;
+      }
+      dirty = true;
+      if (subscription != null) {
+        removed.add(subscription);
+      }
+    }
+
+    if (dirty) {
+      tableDetails.setTourneyId(String.join(",", updated));
+      gameMediaService.saveTableDetails(tableDetails, game.getId(), false);
+      LOG.info("Removed outdated iScored ids from game {}, updated TourneyId to \"{}\"", tableDetails.getGameFileName(), tableDetails.getTourneyId());
+    }
+    return removed;
   }
 
   public boolean isCompeted(@Nullable TableDetails tableDetails, List<Competition> weeklyCompetitions, boolean isOwner) {

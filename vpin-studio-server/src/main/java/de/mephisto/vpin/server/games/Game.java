@@ -45,6 +45,7 @@ public class Game {
   private String hsFileName;
   private String scannedHsFileName;
   private boolean cardDisabled;
+  private boolean backglassRandomized;
   private String patchVersion;
 
   private int gameStatus;
@@ -260,6 +261,14 @@ public class Game {
 
   public void setEventLogAvailable(boolean eventLogAvailable) {
     this.eventLogAvailable = eventLogAvailable;
+  }
+
+  public boolean isBackglassRandomized() {
+    return backglassRandomized;
+  }
+
+  public void setBackglassRandomized(boolean backglassRandomized) {
+    this.backglassRandomized = backglassRandomized;
   }
 
   public boolean isCardDisabled() {

@@ -88,6 +88,7 @@ public class VRServiceTest {
     ReflectionTestUtils.setField(vrService, "vrFolder", vrFolder);
     ReflectionTestUtils.setField(vrService, "tableIniSwapper", new VRTableIniSwapper(new File(vrFolder, "table-journal.txt")));
     ReflectionTestUtils.setField(vrService, "fileSwapper", new VRFileSwapper(new File(vrFolder, "file-journal.txt")));
+    ReflectionTestUtils.setField(vrService, "iniOverrides", new VRIniOverrides(new File(vrFolder, "ini-journal.json")));
     ReflectionTestUtils.setField(vrService, "vrSettings", copy(stored));
 
     dmdDeviceIni = tempDir.resolve("DmdDevice.ini").toFile();
@@ -218,6 +219,105 @@ public class VRServiceTest {
     verify(emulator).setLaunchScript(vrScript);
   }
 
+  // ---- VPX 10.9 ----
+
+  @Test
+  void toggleVRMode_onlyEnablesVRInTheIniOfVpx109() throws Exception {
+    enableFeature();
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7482");
+    write(vpxIni, "[PlayerVR]\nAskToTurnOn = 2\n");
+
+    assertTrue(vrService.toggleVRMode());
+    assertEquals("[PlayerVR]\nAskToTurnOn = 0\n", read(vpxIni));
+    assertTrue(vrService.getVRFiles(1).isvPinballXIniOverridden());
+
+    write(vpxIni, read(vpxIni) + "[Plugin.PUP]\nEnable = 1\n");
+    assertFalse(vrService.toggleVRMode());
+    assertEquals("[PlayerVR]\nAskToTurnOn = 2\n[Plugin.PUP]\nEnable = 1\n", read(vpxIni));
+  }
+
+  @Test
+  void toggleVRMode_usesTheIniOfTheVersionTheVRScriptStarts() throws Exception {
+    enableFeature();
+    File ini109 = tempDir.resolve("10.9/VPinballX.ini").toFile();
+    write(vpxIni, "[PlayerVR]\nAskToTurnOn = 2\n");
+    write(ini109, "[PlayerVR]\nAskToTurnOn = 2\n");
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.0.2051");
+    when(emulator.getLaunchScript()).thenReturn(desktopScript);
+    when(emulatorDetailsService.getGameEmulatorVRLaunchScript(1)).thenReturn(vrScript);
+    GameEmulator reloaded = mock(GameEmulator.class);
+    when(reloaded.getId()).thenReturn(1);
+    when(reloaded.isVpxEmulator()).thenReturn(true);
+    when(reloaded.getEmulatorVersion()).thenReturn("10.9.0.7482");
+    when(vpxService.getVPXFile(reloaded)).thenReturn(ini109);
+    doAnswer(i -> {
+      when(emulatorService.getGameEmulators()).thenReturn(List.of(reloaded));
+      return true;
+    }).when(emulatorService).clearCache();
+
+    assertTrue(vrService.toggleVRMode());
+
+    assertEquals("[PlayerVR]\nAskToTurnOn = 0\n", read(ini109));
+    assertEquals("[PlayerVR]\nAskToTurnOn = 2\n", read(vpxIni));
+  }
+
+  @Test
+  void defaultVRScriptOfVpx109_waitsForTheVRWindow() throws Exception {
+    enableFeature();
+    String desktop = "for %%F in (\"[GAMEFULLNAME]\") do SET \"VPXTITLE=%%~nxF - Visual Pinball\"\nSTART \"\" VPXSTARTER.exe 30 \"Visual Pinball Player\" 2\n";
+    String vr = "for %%F in (\"[GAMEFULLNAME]\") do SET \"VPXTITLE=Visual Pinball Desktop Display\"\nSTART \"\" VPXSTARTER.exe 30 \"Visual Pinball Desktop Display\" 2\n";
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7482");
+    when(emulator.getLaunchScript()).thenReturn(script(desktop));
+
+    assertEquals(vr, vrService.getEmulatorVRLaunchScript(1).getScript());
+
+    assertTrue(vrService.toggleVRMode());
+    verify(emulatorDetailsService).saveEmulatorLaunchScript(eq(1), argThat(s -> desktop.equals(s.getScript())));
+    verify(emulator).setLaunchScript(argThat(s -> vr.equals(s.getScript())));
+
+    when(emulator.getLaunchScript()).thenReturn(script(vr));
+    when(emulatorDetailsService.getGameEmulatorLaunchScript(1)).thenReturn(script(desktop));
+    assertFalse(vrService.toggleVRMode());
+    verify(emulator).setLaunchScript(argThat(s -> desktop.equals(s.getScript())));
+  }
+
+  @Test
+  void savedCopyOfTheDesktopScript_waitsForTheVRWindowToo() throws Exception {
+    enableFeature();
+    String desktop = "SET \"VPXTITLE=%%~nxF - Visual Pinball\"\n";
+    String vr = "SET \"VPXTITLE=Visual Pinball Desktop Display\"\n";
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7482");
+    when(emulator.getLaunchScript()).thenReturn(script(desktop));
+    when(emulatorDetailsService.getGameEmulatorVRLaunchScript(1)).thenReturn(script(desktop));
+
+    assertEquals(vr, vrService.getEmulatorVRLaunchScript(1).getScript());
+    assertTrue(vrService.toggleVRMode());
+    verify(emulator).setLaunchScript(argThat(s -> vr.equals(s.getScript())));
+
+    when(emulator.getLaunchScript()).thenReturn(script(vr));
+    when(emulatorDetailsService.getGameEmulatorLaunchScript(1)).thenReturn(script(desktop));
+    assertEquals(vr, vrService.getEmulatorVRLaunchScript(1).getScript());
+    assertFalse(vrService.toggleVRMode());
+    verify(emulator).setLaunchScript(argThat(s -> desktop.equals(s.getScript())));
+  }
+
+  @Test
+  void findsBuildsWithoutVR() {
+    assertTrue(VRService.isBuildWithoutVR("VPinballX_GL64.exe", "10.9.0.7482"));
+    assertTrue(VRService.isBuildWithoutVR("VPinballX64.exe", "10.9.0.7482"));
+    assertFalse(VRService.isBuildWithoutVR("VPinballX_BGFX64.exe", "10.9.0.7482"));
+    assertFalse(VRService.isBuildWithoutVR("VPinballX64_10.9.exe", "10.9.0.7482"));
+    assertFalse(VRService.isBuildWithoutVR("VPinballX_GL64.exe", "10.8.0.2051"));
+
+    enableFeature();
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7482");
+    when(emulator.getExeName()).thenReturn("VPinballX_BGFX64.exe");
+    when(emulator.getInstallationFolder()).thenReturn(tempDir.toFile());
+    assertNull(vrService.findExeWithoutVR(emulator));
+    when(emulatorDetailsService.getGameEmulatorVRLaunchScript(1)).thenReturn(script("rem VR\nSET VPXEXE=VPinballX_GL64\n"));
+    assertEquals("VPinballX_GL64.exe", vrService.findExeWithoutVR(emulator));
+  }
+
   // ---- preferences ----
 
   @Test
@@ -251,7 +351,7 @@ public class VRServiceTest {
     vrService.preferenceChanged(PreferenceNames.VR_SETTINGS, null, null);
 
     verify(emulator, timeout(5000)).setLaunchScript(desktopScript);
-    verify(emulatorService, timeout(5000)).clearCache();
+    verify(emulatorService, timeout(5000).atLeastOnce()).clearCache();
     assertFalse(stored.isVrEnabled());
   }
 

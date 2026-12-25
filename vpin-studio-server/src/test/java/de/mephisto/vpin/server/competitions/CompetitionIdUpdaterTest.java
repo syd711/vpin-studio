@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.competitions;
 
+import java.util.List;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.server.discord.DiscordService;
@@ -172,5 +174,49 @@ public class CompetitionIdUpdaterTest {
     competitionIdUpdater.afterPropertiesSet();
 
     verify(competitionLifecycleService).addCompetitionChangeListener(competitionIdUpdater);
+  }
+
+  // --- iScored ids ---
+
+  private static Competition subscription(long id, String version) {
+    Competition c = new Competition();
+    c.setId(id);
+    c.setType("ISCORED");
+    c.setVpsTableId("T1");
+    c.setVpsTableVersionId(version);
+    return c;
+  }
+
+  @Test
+  void removeOutdatedIScoredIds_afterVersionChange() {
+    Competition outdated = subscription(1, "V1");
+    Competition current = subscription(2, "V2");
+    Game game = new Game();
+    game.setId(5);
+    game.setExtTableId("T1");
+    game.setExtTableVersionId("V2");
+    TableDetails td = new TableDetails();
+    td.setTourneyId("vps://competition/iscored/local/1,vps://competition/offline/local/1,vps://competition/iscored/local/2,vps://competition/iscored/local/99");
+    when(gameMediaService.getTableDetails(5)).thenReturn(td);
+
+    assertEquals(List.of(outdated), competitionIdUpdater.removeOutdatedIScoredIds(game, List.of(outdated, current)));
+
+    assertEquals("vps://competition/offline/local/1,vps://competition/iscored/local/2", td.getTourneyId());
+    verify(gameMediaService).saveTableDetails(td, 5, false);
+  }
+
+  @Test
+  void addIScoredId_forLaterInstalledTable() {
+    Game game = new Game();
+    game.setId(5);
+    TableDetails td = new TableDetails();
+    td.setTourneyId("");
+    when(gameMediaService.getTableDetails(5)).thenReturn(td);
+
+    competitionIdUpdater.addIScoredId(subscription(2, "V2"), game);
+    competitionIdUpdater.addIScoredId(subscription(2, "V2"), game);
+
+    assertEquals("vps://competition/iscored/local/2", td.getTourneyId());
+    verify(gameMediaService, times(1)).saveTableDetails(td, 5, false);
   }
 }

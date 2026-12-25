@@ -510,6 +510,7 @@ public class GameMoveCopyService {
       gameService.vpsLink(importedGame.getId(), original.getExtTableId(), original.getExtTableVersionId());
     }
     cardTemplatesService.copyAssignments(original, gameService.getGame(importedGame.getId()));
+    copyBackglassRandomized(original, importedGame.getId());
 
     if (move) {
       //before the scores of the original are deleted
@@ -1935,6 +1936,23 @@ public class GameMoveCopyService {
         LOG.info("Copied parked backglass \"{}\" to \"{}\"", parked.file().getAbsolutePath(), target.getAbsolutePath());
       }
       copied.add(parked.file());
+    }
+  }
+
+  /**
+   * Carries over the option to activate another backglass version after each game, all versions have been copied.
+   */
+  void copyBackglassRandomized(@NonNull Game original, int targetGameId) {
+    try {
+      Game target = gameService.getGame(targetGameId);
+      if (target != null && target.isBackglassRandomized() != original.isBackglassRandomized()) {
+        target.setBackglassRandomized(original.isBackglassRandomized());
+        gameService.save(target);
+      }
+    }
+    catch (Exception e) {
+      //not worth to abort the move or copy
+      LOG.error("Failed to copy the backglass option of \"{}\": {}", original.getGameDisplayName(), e.getMessage(), e);
     }
   }
 

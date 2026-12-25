@@ -91,6 +91,11 @@ public class GameEmulatorValidationTexts {
         text = Messages.get("validation.emulator.vpx_pup_folder_unset.text", options(state, 1));
         break;
       }
+      case CODE_VR_NOT_SUPPORTED: {
+        label = Messages.get("validation.emulator.vr_not_supported.label");
+        text = Messages.get("validation.emulator.vr_not_supported.text", options(state, 1));
+        break;
+      }
       default: {
         throw new UnsupportedOperationException("unmapped validation state");
       }

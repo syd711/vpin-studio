@@ -13,6 +13,7 @@ import de.mephisto.vpin.server.competitions.CompetitionService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.highscores.*;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -105,6 +106,11 @@ public class IScoredHighscoreChangeListener implements HighscoreChangeListener, 
             continue;
           }
           gameRoomGamesForTable.add(iScoredGame);
+        }
+        else if (iScoredGame.matchesTable(game.getExtTableId())) {
+          String version = StringUtils.isEmpty(game.getExtTableVersionId()) ? "the table has no VPS version" : "the table has another VPS version";
+          LOG.info("Skipped game room game \"{}\", it is restricted to a VPS version and {}.", iScoredGame.getName(), version);
+          SLOG.info("Skipped game room game \"" + iScoredGame.getName() + "\", it is restricted to a VPS version and " + version + ".");
         }
       }
     }

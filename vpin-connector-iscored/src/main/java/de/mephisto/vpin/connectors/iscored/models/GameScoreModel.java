@@ -7,7 +7,16 @@ import java.util.List;
 
 public class GameScoreModel {
   private int gameID;
+  private String locked;
   private List<Score> scores = new ArrayList<>();
+
+  public String getLocked() {
+    return locked;
+  }
+
+  public void setLocked(String locked) {
+    this.locked = locked;
+  }
 
   public int getGameID() {
     return gameID;

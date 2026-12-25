@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.vr;
 
+import de.mephisto.vpin.commons.fx.notifications.NotificationFactory;
+import de.mephisto.vpin.commons.utils.VpxPlayerWindow;
 import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
@@ -9,14 +11,20 @@ import de.mephisto.vpin.restclient.vr.VRFilesInfo;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.emulators.EmulatorDetailsService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendStatusChangeListener;
 import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
+import de.mephisto.vpin.server.frontend.popper.PinUPConnector;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.TableStatusChangedEvent;
+import de.mephisto.vpin.server.notifications.NotificationService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.util.ServerMessages;
+import de.mephisto.vpin.server.vpx.VPXCommandLineService;
 import de.mephisto.vpin.server.vpx.VPXService;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.apache.commons.io.FileUtils;
@@ -26,13 +34,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static de.mephisto.vpin.commons.SystemInfo.RESOURCES;
 
@@ -42,6 +55,18 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
 
   private final static String TABLE_INI_SWAP_JOURNAL = "active-table-ini-swaps.txt";
   private final static String FILE_SWAP_JOURNAL = "active-file-swaps.txt";
+
+  private final static String INI_OVERRIDES_JOURNAL = "active-ini-overrides.json";
+
+  /**
+   * The titles of the playfield window the launch scripts wait for, there is no such window in VR.
+   */
+  private final static Pattern TABLE_WINDOW_TITLE = Pattern.compile("([=\"])(?:[^=\"\\r\\n]* - Visual Pinball|Visual Pinball Player)(?=\")");
+
+  /**
+   * The default names of the DX9 builds, renamed executables may be any build.
+   */
+  private final static Pattern DX9_EXE = Pattern.compile("vpinballx(64|32)?\\.exe");
 
   private final static long VPX_EXIT_POLL_MS = 3000;
 
@@ -71,6 +96,13 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   @Autowired
   private FrontendStatusService frontendStatusService;
 
+  @Autowired
+  private VPXCommandLineService vpxCommandLineService;
+
+  @Lazy
+  @Autowired
+  private NotificationService notificationService;
+
   /**
    * The "vrEnabled" flag is owned by this service: it is only changed by {@link #toggleVRMode()} and when the VR
    * support is disabled, settings written by clients can not change it.
@@ -85,6 +117,8 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   private VRTableIniSwapper tableIniSwapper;
 
   private VRFileSwapper fileSwapper;
+
+  private VRIniOverrides iniOverrides;
 
   /**
    * VR mode is active when the VR feature is enabled and the user has toggled into VR.
@@ -145,20 +179,19 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       LOG.error("Failed to save VR settings: {}", e.getMessage(), e);
     }
 
-    for (GameEmulator gameEmulator : new ArrayList<>(emulatorService.getGameEmulators())) {
-      //a failing emulator must not leave the other emulators in the old mode
-      try {
-        toggleEmulator(gameEmulator, enable);
-      }
-      catch (Exception e) {
-        LOG.error("Failed to switch VR mode for emulator \"{}\": {}", gameEmulator.getName(), e.getMessage(), e);
-      }
-    }
+    forEachVpxEmulator(gameEmulator -> {
+      LOG.info("Toggling VR mode {} for emulator \"{}\"", enable ? "on" : "off", gameEmulator.getName());
+      toggleEmulatorScripts(gameEmulator, enable);
+    });
+    //the launch script decides about the VPX version and the location of its settings
+    emulatorService.clearCache();
+    forEachVpxEmulator(gameEmulator -> toggleVRFiles(gameEmulator, enable));
     emulatorService.clearCache();
 
     if (!enable) {
       //swaps of config files the emulators do not resolve anymore
       fileSwapper.restoreAll();
+      iniOverrides.revertAll();
       //table ini files are swapped on table launch, leaving VR must not leave any of them behind
       tableIniSwapper.restoreAll();
     }
@@ -195,10 +228,86 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
 
     GameEmulatorScript launchScript = gameEmulator.getLaunchScript();
 
+    GameEmulatorScript desktopScript = isVRModeActive() ? emulatorDetailsService.getGameEmulatorLaunchScript(emulatorId) : launchScript;
+    vrLaunchScript = resolveVRScript(gameEmulator, vrLaunchScript, desktopScript);
     if (vrLaunchScript == null && launchScript != null) {
       vrLaunchScript = emulatorDetailsService.cloneScript(launchScript);
     }
     return vrLaunchScript;
+  }
+
+  /**
+   * @param stored the saved VR script. The emulator view also saves it if it is only a copy of the desktop script.
+   * @return the VR script to use, null if there is none
+   */
+  @Nullable
+  private GameEmulatorScript resolveVRScript(@NonNull GameEmulator gameEmulator, @Nullable GameEmulatorScript stored, @Nullable GameEmulatorScript desktopScript) {
+    if (stored == null || isSameScript(stored, desktopScript)) {
+      GameEmulatorScript defaultScript = createDefaultVRScript(gameEmulator, desktopScript);
+      return defaultScript != null ? defaultScript : stored;
+    }
+    return stored;
+  }
+
+  /**
+   * The launch scripts of VPX 10.9 wait for the window of the table, which has another title in VR.
+   *
+   * @return the launch script for VR, null if the desktop script can be used
+   */
+  @Nullable
+  private GameEmulatorScript createDefaultVRScript(@NonNull GameEmulator gameEmulator, @Nullable GameEmulatorScript launchScript) {
+    if (launchScript == null || launchScript.getScript() == null || !EmulatorVersion.isVpx109CommandLine(gameEmulator.getEmulatorVersion())) {
+      return null;
+    }
+    String script = replaceWindowTitle(launchScript.getScript());
+    if (script.equals(launchScript.getScript())) {
+      return null;
+    }
+    GameEmulatorScript vrLaunchScript = emulatorDetailsService.cloneScript(launchScript);
+    if (vrLaunchScript != null) {
+      vrLaunchScript.setScript(script);
+    }
+    return vrLaunchScript;
+  }
+
+  @NonNull
+  static String replaceWindowTitle(@NonNull String script) {
+    return TABLE_WINDOW_TITLE.matcher(script).replaceAll("$1" + Matcher.quoteReplacement(VpxPlayerWindow.VR_TITLE));
+  }
+
+  /**
+   * Since VPX 10.9, only the BGFX build supports VR.
+   *
+   * @return true if tables started with this executable can not be played in VR
+   */
+  static boolean isBuildWithoutVR(@Nullable String exeName, @Nullable String version) {
+    if (exeName == null || !EmulatorVersion.isVpx109CommandLine(version)) {
+      return false;
+    }
+    String name = new File(exeName).getName().toLowerCase(Locale.ROOT);
+    return name.startsWith("vpinballx") && (SystemService.isGlExecutableName(name) || DX9_EXE.matcher(name).matches());
+  }
+
+  /**
+   * @return the executable the emulator starts in VR mode if it does not support VR, null otherwise
+   */
+  @Nullable
+  public String findExeWithoutVR(@NonNull GameEmulator gameEmulator) {
+    if (!isVRModeEnabled() || !gameEmulator.isVpxEmulator()) {
+      return null;
+    }
+    GameEmulatorScript vrLaunchScript = emulatorDetailsService.getGameEmulatorVRLaunchScript(gameEmulator.getId());
+    String exeName = vrLaunchScript != null ? PinUPConnector.getLaunchScriptExe(vrLaunchScript.getScript()) : null;
+    if (exeName == null) {
+      exeName = gameEmulator.getExeName();
+    }
+    if (exeName == null) {
+      return null;
+    }
+    //the VR script may start another VPX version than the desktop one
+    File exe = new File(exeName).isAbsolute() ? new File(exeName) : new File(gameEmulator.getInstallationFolder(), exeName);
+    String version = EmulatorVersion.resolveExe(exe);
+    return isBuildWithoutVR(exeName, version != null ? version : gameEmulator.getEmulatorVersion()) ? exe.getName() : null;
   }
 
   public File getVRResourcesFolder(int emulatorId) {
@@ -211,14 +320,18 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     return emulatorDetailsService.saveEmulatorVRLaunchScript(emulatorId, script);
   }
 
-  private void toggleEmulator(GameEmulator gameEmulator, boolean enable) {
-    if (gameEmulator.isVpxEmulator()) {
-      LOG.info("Toggling VR mode {} for emulator \"{}\"", enable ? "on" : "off", gameEmulator.getName());
-      toggleEmulatorScripts(gameEmulator, enable);
-      toggleVRFiles(gameEmulator, enable);
-    }
-    else {
-      LOG.info("Skipped VR mode toggle for emulator \"{}\", it is not a VPX emulator.", gameEmulator.getName());
+  private void forEachVpxEmulator(@NonNull Consumer<GameEmulator> consumer) {
+    for (GameEmulator gameEmulator : new ArrayList<>(emulatorService.getGameEmulators())) {
+      if (!gameEmulator.isVpxEmulator()) {
+        continue;
+      }
+      //a failing emulator must not leave the other emulators in the old mode
+      try {
+        consumer.accept(gameEmulator);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to switch VR mode for emulator \"{}\": {}", gameEmulator.getName(), e.getMessage(), e);
+      }
     }
   }
 
@@ -256,13 +369,47 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
 
   private void toggleVRFiles(GameEmulator gameEmulator, boolean enable) {
     for (File[] files : getConfigFiles(gameEmulator)) {
-      if (enable) {
+      if (!enable) {
+        //the file may also have been swapped by an older version
+        fileSwapper.swapOut(files[0]);
+        iniOverrides.revert(files[0]);
+      }
+      else if (isIniOverridden(gameEmulator, files[0])) {
+        applyIniOverrides(files[0]);
+      }
+      else if (!iniOverrides.isApplied(files[0])) {
         fileSwapper.swapIn(files[0], files[1]);
       }
-      else {
-        fileSwapper.swapOut(files[0]);
-      }
     }
+  }
+
+  /**
+   * The VPinballX.ini of VPX 10.9 is not replaced by the VR version, see {@link VRIniOverrides}.
+   */
+  private boolean isIniOverridden(@NonNull GameEmulator gameEmulator, @NonNull File configFile) {
+    if (!configFile.equals(vpxService.getVPXFile(gameEmulator))) {
+      return false;
+    }
+    String version = gameEmulator.getEmulatorVersion();
+    if (version == null && configFile.getParentFile() != null && configFile.getParentFile().getName().matches("\\d+\\.\\d+")) {
+      //only known on Windows, but the settings are in a folder of the version
+      version = configFile.getParentFile().getName();
+    }
+    return EmulatorVersion.isVpx109CommandLine(version);
+  }
+
+  private void applyIniOverrides(@NonNull File ini) {
+    if (fileSwapper.isSwapped(ini)) {
+      //by an older version or for an older VPX using the same file
+      return;
+    }
+    //emulators can share the file, the first VR version is used
+    File source = emulatorService.getGameEmulators().stream()
+        .filter(GameEmulator::isVpxEmulator)
+        .map(e -> findVRSourceFile(e, ini))
+        .filter(f -> f != null && f.isFile())
+        .findFirst().orElse(null);
+    iniOverrides.apply(ini, source);
   }
 
   /**
@@ -303,7 +450,10 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       }
       for (File[] files : getConfigFiles(gameEmulator)) {
         if (files[1].getAbsolutePath().equals(vrSourceFile.getAbsolutePath())) {
-          if (!fileSwapper.refresh(files[0], files[1]) && !fileSwapper.isSwapped(files[0])) {
+          if (isIniOverridden(gameEmulator, files[0]) && !fileSwapper.isSwapped(files[0])) {
+            applyIniOverrides(files[0]);
+          }
+          else if (!fileSwapper.refresh(files[0], files[1]) && !fileSwapper.isSwapped(files[0])) {
             fileSwapper.swapIn(files[0], files[1]);
           }
         }
@@ -340,6 +490,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
         info.setvPinballXIniVr(vrFile.getAbsolutePath());
         info.setvPinballXIniVrAvailable(vrFile.exists());
         info.setvPinballXIniVrActive(isActiveSource(vpxIniFile, vrFile));
+        info.setvPinballXIniOverridden(isIniOverridden(gameEmulator, vpxIniFile) && !fileSwapper.isSwapped(vpxIniFile));
         info.setvPinballXIniSharedWith(getEmulatorsSharing(gameEmulator, vpxIniFile));
         info.setvPinballXIniVrUsedOf(getAppliedVREmulator(vpxIniFile));
         if (vrFile.exists()) {
@@ -375,7 +526,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
    */
   @Nullable
   private String getAppliedVREmulator(@NonNull File configFile) {
-    boolean swapped = fileSwapper.isSwapped(configFile);
+    boolean swapped = fileSwapper.isSwapped(configFile) || iniOverrides.getActiveSource(configFile) != null;
     for (GameEmulator emulator : emulatorService.getGameEmulators()) {
       File vrFile = emulator.isVpxEmulator() ? findVRSourceFile(emulator, configFile) : null;
       if (vrFile != null && (swapped ? isActiveSource(configFile, vrFile) : vrFile.exists())) {
@@ -399,6 +550,9 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
 
   private boolean isActiveSource(@NonNull File activeFile, @NonNull File vrFile) {
     File source = fileSwapper.getActiveSource(activeFile);
+    if (source == null) {
+      source = iniOverrides.getActiveSource(activeFile);
+    }
     return source != null && source.getAbsolutePath().equalsIgnoreCase(vrFile.getAbsolutePath());
   }
 
@@ -407,6 +561,15 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   private void toggleEmulatorScripts(GameEmulator gameEmulator, boolean enable) {
     GameEmulatorScript launchScript = gameEmulator.getLaunchScript();
     GameEmulatorScript vrLaunchScript = emulatorDetailsService.getGameEmulatorVRLaunchScript(gameEmulator.getId());
+    //when leaving the VR mode, the launch script is the VR one already
+    GameEmulatorScript backup = emulatorDetailsService.getGameEmulatorLaunchScript(gameEmulator.getId());
+    if (!enable) {
+      vrLaunchScript = resolveVRScript(gameEmulator, vrLaunchScript, backup);
+    }
+    else if (vrLaunchScript == null || backup == null || isSameScript(backup, launchScript)) {
+      //with another backup, the launch script may still be the VR one
+      vrLaunchScript = resolveVRScript(gameEmulator, vrLaunchScript, launchScript);
+    }
     if (vrLaunchScript == null) {
       LOG.info("No VR launch script found for emulator \"{}\", keeping the launch script.", gameEmulator.getName());
       return;
@@ -615,6 +778,8 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       return;
     }
 
+    prepareLaunch(game);
+
     //swaps of tables that never received an exit event, e.g. after a launch from the Studio
     File iniFile = getSwappableIniFile(game);
     for (File activeSwap : tableIniSwapper.getActiveSwaps()) {
@@ -625,6 +790,38 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
 
     LOG.info("VR mode is active, preparing VR ini for \"{}\"", game.getGameDisplayName());
     tableIniSwapper.swapIn(iniFile, game.getVRIniFile());
+  }
+
+  /**
+   * VPX may have created its ini in the meantime, or the VR version has been edited. A table can also have its own
+   * executable, which may not support VR.
+   */
+  private void prepareLaunch(@NonNull Game game) {
+    try {
+      GameEmulator gameEmulator = emulatorService.getGameEmulator(game.getEmulatorId());
+      if (gameEmulator == null) {
+        return;
+      }
+      File ini = vpxService.getVPXFile(gameEmulator);
+      if (ini != null && isIniOverridden(gameEmulator, ini) && !isVpxRunning()) {
+        synchronized (toggleLock) {
+          if (isVRModeActive()) {
+            applyIniOverrides(ini);
+          }
+        }
+      }
+
+      File exe = vpxCommandLineService.getLaunchExe(game, null);
+      if (exe != null && isBuildWithoutVR(exe.getName(), gameEmulator.getEmulatorVersion())) {
+        LOG.warn("\"{}\" is started with {}, which does not support VR. Only the BGFX build of VPX 10.9 does.", game.getGameDisplayName(), exe.getName());
+        Locale locale = ServerMessages.resolveLocalLocale();
+        notificationService.showNotificationNow(NotificationFactory.createNotification(null, game.getGameDisplayName(),
+            ServerMessages.get("vr.notification.title", locale), ServerMessages.get("vr.notification.build_without_vr", locale, exe.getName())));
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to prepare the VR launch of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+    }
   }
 
   @Override
@@ -702,6 +899,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       }
       else if (!settings.isVrEnabled()) {
         fileSwapper.restoreAll();
+        iniOverrides.revertAll();
       }
     }
   }
@@ -716,6 +914,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
 
     tableIniSwapper = new VRTableIniSwapper(new File(vrFolder, TABLE_INI_SWAP_JOURNAL));
     fileSwapper = new VRFileSwapper(new File(vrFolder, FILE_SWAP_JOURNAL));
+    iniOverrides = new VRIniOverrides(new File(vrFolder, INI_OVERRIDES_JOURNAL));
 
     //no table can be running yet, so leftovers of a crash or server restart are restored
     tableIniSwapper.restoreAll();

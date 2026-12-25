@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.listeners;
 
+import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.server.competitions.Competition;
 import de.mephisto.vpin.server.competitions.CompetitionLifecycleService;
 import de.mephisto.vpin.server.competitions.CompetitionService;
@@ -43,6 +44,18 @@ public class CompetitionChangeListenerImpl extends DefaultCompetitionChangeListe
 
   @Override
   public void competitionDeleted(@NonNull Competition competition) {
+    //iScored subscriptions belong to all installed copies of the table
+    if (CompetitionType.ISCORED.name().equals(competition.getType())) {
+      if (competition.getVpsTableId() != null) {
+        for (Game match : gameService.getVpxAndFpGamesByVpsTableId(competition.getVpsTableId(), competition.getVpsTableVersionId())) {
+          if (!competitionService.isWheelBadgeClaimed(match, competition.getId())) {
+            frontendStatusService.deAugmentWheel(match);
+          }
+        }
+      }
+      return;
+    }
+
     Game game = gameService.getGame(competition.getGameId());
     if (game == null) {
       game = gameService.getGameByVpsTable(competition.getVpsTableId(), competition.getVpsTableVersionId());

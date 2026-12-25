@@ -59,6 +59,9 @@ public class IScored {
         .build();
   }
 
+  private final static int CONNECT_TIMEOUT_MS = 5000;
+  private final static int READ_TIMEOUT_MS = 15000;
+
   private final static Map<String, GameRoom> cache = new ConcurrentHashMap<>();
 
   public static boolean isIScoredGameRoomUrl(String dashboardUrl) {
@@ -124,6 +127,7 @@ public class IScored {
             game.setName(gameModel.getGameName());
             game.setTags(gameModel.getTags());
             game.setHidden(gameModel.getHidden());
+            game.setLocked(gameModel.getLocked() != null ? gameModel.getLocked() : getLockedFor(game.getId(), allScores));
             game.setScores(getScoresFor(game.getId(), allScores));
             gameRoom.getGames().add(game);
           }
@@ -160,6 +164,27 @@ public class IScored {
       }
     }
     return Collections.emptyList();
+  }
+
+  private static String getLockedFor(int id, GameScoreModel[] allScores) {
+    if (allScores != null) {
+      for (GameScoreModel allScore : allScores) {
+        if (allScore.getGameID() == id) {
+          return allScore.getLocked();
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The game rooms are loaded and the scores submitted while the exit of a table is processed, which must not hang.
+   */
+  private static HttpURLConnection openConnection(URL url) throws IOException {
+    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+    conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+    conn.setReadTimeout(READ_TIMEOUT_MS);
+    return conn;
   }
 
   private static String getBaseURL(URL roomUrl) {
@@ -199,7 +224,7 @@ public class IScored {
   private static String loadJson(URL url) {
     try {
       ByteArrayOutputStream out = new ByteArrayOutputStream();
-      HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+      HttpURLConnection conn = openConnection(url);
 
       try (BufferedInputStream in = new BufferedInputStream(conn.getInputStream())) {
         IOUtils.copy(in, out);
@@ -331,7 +356,7 @@ public class IScored {
       URL url = composeURL(baseUrl, params);
       LOG.info("URL Post: {}", url);
 
-      conn = (HttpURLConnection) url.openConnection();
+      conn = openConnection(url);
       conn.setRequestMethod("POST"); // PUT is another valid option
       conn.setDoOutput(true);
       // Set headers (optional)
@@ -381,7 +406,7 @@ public class IScored {
 
       URL url = composeURL(baseUrl + "/roomCommands.php?c=addScore&name=" + name + "&game=" + game.getId() + "&score=" + highscore + "&wins=undefined&losses=undefined&roomID=" + gameRoom.getRoomID(), params);
 
-      conn = (HttpURLConnection) url.openConnection();
+      conn = openConnection(url);
       conn.setRequestMethod("POST"); // PUT is another valid option
       conn.setDoOutput(true);
 

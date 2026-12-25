@@ -79,6 +79,7 @@ public class GameRepresentation {
   private Long wheelTemplateId;
 
   private boolean cardDisabled;
+  private boolean backglassRandomized;
   private boolean eventLogAvailable;
   private boolean ignoreUpdates;
 
@@ -214,6 +215,14 @@ public class GameRepresentation {
 
   public void setEventLogAvailable(boolean eventLogAvailable) {
     this.eventLogAvailable = eventLogAvailable;
+  }
+
+  public boolean isBackglassRandomized() {
+    return backglassRandomized;
+  }
+
+  public void setBackglassRandomized(boolean backglassRandomized) {
+    this.backglassRandomized = backglassRandomized;
   }
 
   public boolean isCardDisabled() {
