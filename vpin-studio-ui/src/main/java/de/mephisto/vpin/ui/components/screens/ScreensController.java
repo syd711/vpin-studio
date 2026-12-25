@@ -90,6 +90,7 @@ public class ScreensController implements Initializable, StudioFXController {
   private static final double SNAP = 8;
   private static final int MIN_DRAG_SIZE = 16;
   private static final int MAX_VALUE = 32767;
+  private static final long FRONTEND_EXIT_TIMEOUT_MS = 15000;
 
   private static final String COLOR_MONITOR_BORDER = ThemeColors.MONITOR_BORDER;
   private static final String COLOR_MONITOR_WARN = ThemeColors.ERROR_DIM;
@@ -330,6 +331,7 @@ public class ScreensController implements Initializable, StudioFXController {
     update.setTarget(display.getEditing().getTarget());
     update.setEmulatorId(display.getEditing().getEmulatorId());
     update.setScreen(display.getScreen());
+    update.setTechnicalName(display.getTechnicalName());
     update.setAreaId(area.getId());
     update.setX(x);
     update.setY(y);
@@ -417,11 +419,20 @@ public class ScreensController implements Initializable, StudioFXController {
     if (updates.isEmpty() || saving) {
       return;
     }
+    // the frontend only reads its screens on startup
+    boolean stopFrontend = updates.values().stream().anyMatch(u -> u.getTarget() == DisplayUpdate.Target.Frontend)
+        && client.getFrontendService().isFrontendRunning();
+    if (stopFrontend && !Dialogs.openFrontendRunningWarning(Studio.stage)) {
+      return;
+    }
     saving = true;
     renderInspector();
 
     List<String> saved = new CopyOnWriteArrayList<>();
     JFXFuture.supplyAsync(() -> {
+      if (stopFrontend) {
+        waitForFrontendExit();
+      }
       for (Map.Entry<String, DisplayUpdate> update : updates.entrySet()) {
         client.getFrontendService().updateDisplay(update.getValue());
         saved.add(update.getKey());
@@ -433,6 +444,22 @@ public class ScreensController implements Initializable, StudioFXController {
       Throwable cause = e.getCause() != null && !(e instanceof IllegalStateException) ? e.getCause() : e;
       WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), cause.getMessage());
     });
+  }
+
+  /**
+   * The dialog may return before the frontend has been stopped, the server rejects the changes until then.
+   */
+  private static void waitForFrontendExit() {
+    long end = System.currentTimeMillis() + FRONTEND_EXIT_TIMEOUT_MS;
+    while (client.getFrontendService().isFrontendRunning() && System.currentTimeMillis() < end) {
+      try {
+        Thread.sleep(500);
+      }
+      catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return;
+      }
+    }
   }
 
   private void onSaved(Map<String, DisplayUpdate> updates, List<String> saved) {
@@ -1214,6 +1241,9 @@ public class ScreensController implements Initializable, StudioFXController {
       form.getChildren().add(monitorCombo);
       if (editing.getTarget() == DisplayUpdate.Target.VpxIni && editing.getAreas().size() < monitors.size()) {
         form.getChildren().add(createHint(Messages.get("components.screens.edit_monitors_hint")));
+      }
+      if (editing.getTarget() == DisplayUpdate.Target.Frontend) {
+        form.getChildren().add(createHint(Messages.get("components.screens.edit_frontend_hint", StringUtils.defaultString(frontendName))));
       }
     }
 

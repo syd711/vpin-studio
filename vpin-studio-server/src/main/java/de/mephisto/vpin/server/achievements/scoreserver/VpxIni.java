@@ -32,7 +32,12 @@ import java.util.regex.Pattern;
 public class VpxIni {
   public static final String INI = "VPinballX.ini";
   private static final Pattern ENABLE = Pattern.compile("^\\s*enable\\s*=\\s*(.*)$", Pattern.CASE_INSENSITIVE);
-  private static final byte[] BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+  private static final Map<Charset, byte[]> BOMS = Map.of(
+      StandardCharsets.UTF_8, new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF},
+      StandardCharsets.UTF_16BE, new byte[]{(byte) 0xFE, (byte) 0xFF},
+      StandardCharsets.UTF_16LE, new byte[]{(byte) 0xFF, (byte) 0xFE});
+  private static final Pattern SPACED_KEY = Pattern.compile("^\\s*[\\w.]+\\s+=", Pattern.MULTILINE);
+  private static final Pattern COMPACT_KEY = Pattern.compile("^\\s*[\\w.]+=", Pattern.MULTILINE);
 
   private VpxIni() {
   }
@@ -240,8 +245,9 @@ public class VpxIni {
   /**
    * Sets the given values in the given section, the keys are matched case-insensitively and keep their spelling,
    * missing keys are added at the end of the section, a missing section at the end of the file. A backup
-   * {@code VPinballX.ini.studio.bak} is written before the first change.
+   * {@code VPinballX.ini.studio.bak} is written before the first change. Also used for the settings files of frontends.
    *
+   * @param section empty for files without sections
    * @return true if the file was changed
    */
   public static boolean setValues(@NonNull File ini, @NonNull String section, @NonNull Map<String, String> values) throws IOException {
@@ -263,28 +269,31 @@ public class VpxIni {
       lines.remove(lines.size() - 1);
     }
     String header = ("[" + section + "]").toLowerCase(Locale.ROOT);
+    // new keys are written like the existing ones
+    String newSeparator = COMPACT_KEY.matcher(text).find() && !SPACED_KEY.matcher(text).find() ? "=" : " = ";
 
+    boolean noSections = section.isEmpty();
     int start = -1;
-    for (int i = 0; i < lines.size(); i++) {
+    for (int i = 0; i < lines.size() && !noSections; i++) {
       if (lines.get(i).strip().toLowerCase(Locale.ROOT).equals(header)) {
         start = i;
         break;
       }
     }
     boolean changed = false;
-    if (start < 0) {
+    if (start < 0 && !noSections) {
       if (!lines.isEmpty() && !lines.get(lines.size() - 1).isBlank()) {
         lines.add("");
       }
       lines.add("[" + section + "]");
       for (Map.Entry<String, String> value : values.entrySet()) {
-        lines.add(value.getKey() + " = " + value.getValue());
+        lines.add(value.getKey() + newSeparator + value.getValue());
       }
       changed = true;
     }
     else {
       int end = lines.size();
-      for (int j = start + 1; j < lines.size(); j++) {
+      for (int j = start + 1; j < lines.size() && !noSections; j++) {
         if (lines.get(j).strip().startsWith("[")) {
           end = j;
           break;
@@ -318,7 +327,7 @@ public class VpxIni {
           }
         }
         if (!found) {
-          lines.add(insertAt, value.getKey() + " = " + value.getValue());
+          lines.add(insertAt, value.getKey() + newSeparator + value.getValue());
           insertAt++;
           end++;
           changed = true;
@@ -328,7 +337,7 @@ public class VpxIni {
     if (!changed) {
       return text;
     }
-    return String.join(nl, lines) + (endsWithNl || start < 0 ? nl : "");
+    return String.join(nl, lines) + (endsWithNl || (start < 0 && !noSections) ? nl : "");
   }
 
   /**
@@ -377,9 +386,10 @@ public class VpxIni {
     byte[] body = updated.getBytes(content.charset);
     byte[] data = body;
     if (content.bom) {
-      data = new byte[BOM.length + body.length];
-      System.arraycopy(BOM, 0, data, 0, BOM.length);
-      System.arraycopy(body, 0, data, BOM.length, body.length);
+      byte[] bom = BOMS.get(content.charset);
+      data = new byte[bom.length + body.length];
+      System.arraycopy(bom, 0, data, 0, bom.length);
+      System.arraycopy(body, 0, data, bom.length, body.length);
     }
     File tmp = new File(ini.getParentFile(), ini.getName() + ".studio.tmp");
     Files.write(tmp.toPath(), data);
@@ -525,9 +535,21 @@ public class VpxIni {
 
   private static Content read(File ini) throws IOException {
     byte[] raw = Files.readAllBytes(ini.toPath());
-    boolean bom = raw.length >= 3 && raw[0] == BOM[0] && raw[1] == BOM[1] && raw[2] == BOM[2];
+    for (Map.Entry<Charset, byte[]> entry : BOMS.entrySet()) {
+      byte[] mark = entry.getValue();
+      if (raw.length >= mark.length && Arrays.equals(raw, 0, mark.length, mark, 0, mark.length) && !StandardCharsets.UTF_8.equals(entry.getKey())) {
+        // the PinballX.ini
+        return new Content(new String(raw, mark.length, raw.length - mark.length, entry.getKey()), entry.getKey(), true);
+      }
+    }
+    if (raw.length >= 2 && (raw[0] == 0 || raw[1] == 0)) {
+      Charset utf16 = raw[0] == 0 ? StandardCharsets.UTF_16BE : StandardCharsets.UTF_16LE;
+      return new Content(new String(raw, utf16), utf16, false);
+    }
+    byte[] utf8 = BOMS.get(StandardCharsets.UTF_8);
+    boolean bom = raw.length >= 3 && Arrays.equals(raw, 0, 3, utf8, 0, 3);
     byte[] body = bom ? Arrays.copyOfRange(raw, 3, raw.length) : raw;
-    for (Charset cs : List.of(StandardCharsets.UTF_8, Charset.forName("windows-1252"))) {
+    for (Charset cs : bom ? List.of(StandardCharsets.UTF_8) : List.of(StandardCharsets.UTF_8, Charset.forName("windows-1252"))) {
       try {
         CharsetDecoder decoder = cs.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT);
         return new Content(decoder.decode(java.nio.ByteBuffer.wrap(body)).toString(), cs, bom);
@@ -536,7 +558,8 @@ public class VpxIni {
         // next charset
       }
     }
-    return new Content(new String(body, StandardCharsets.ISO_8859_1), StandardCharsets.ISO_8859_1, bom);
+    // keeps all bytes, including the BOM
+    return new Content(new String(raw, StandardCharsets.ISO_8859_1), StandardCharsets.ISO_8859_1, false);
   }
 
   /**

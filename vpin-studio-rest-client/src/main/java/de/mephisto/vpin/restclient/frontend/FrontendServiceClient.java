@@ -130,9 +130,9 @@ public class FrontendServiceClient extends VPinStudioClientService {
   }
 
   /**
-   * Changes the size and position of a display of the screenres.txt or the VPinballX.ini.
+   * Changes the size and position of a display of the screenres.txt, the VPinballX.ini or the frontend.
    *
-   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   * @throws IllegalStateException with the message of the server, e.g. because VPX or the frontend is running
    */
   public void updateDisplay(DisplayUpdate update) {
     try {

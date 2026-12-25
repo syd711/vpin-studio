@@ -10,6 +10,7 @@ import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
 import de.mephisto.vpin.restclient.frontend.DisplayArea;
+import de.mephisto.vpin.restclient.frontend.DisplayEditing;
 import de.mephisto.vpin.restclient.frontend.DisplayUpdate;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
@@ -37,8 +38,11 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -598,6 +602,102 @@ public class VPinScreenServiceTest {
     assertThat(List.of(res.getBackglassX(), res.getBackglassWidth(), res.getBackglassHeight())).containsExactly(220, 720, 540);
     // the DMD was at 240
     assertThat(res.getBackglassX() + res.getDmdX()).isEqualTo(240);
+  }
+
+  private static FrontendPlayerDisplay popperDisplay(String section, VPinScreen screen, int x, int y) {
+    FrontendPlayerDisplay display = new FrontendPlayerDisplay();
+    display.setTechnicalName(section);
+    display.setName(section);
+    display.setScreen(screen);
+    display.setX(x);
+    display.setY(y);
+    display.setWidth(800);
+    display.setHeight(600);
+    return display;
+  }
+
+  @Test
+  void frontendUpdate_isWrittenInDesktopCoordinates() throws Exception {
+    // the wheel bar has no VPinScreen, only the section identifies it
+    FrontendPlayerDisplay wheelBar = popperDisplay("INFO6", null, 0, 0);
+    FrontendConnector connector = mock(FrontendConnector.class);
+    when(connector.isDisplayEditingSupported()).thenReturn(true);
+    when(connector.getFrontendPlayerDisplays()).thenReturn(List.of(popperDisplay("INFO2", VPinScreen.BackGlass, 0, 0), wheelBar));
+    when(frontendService.getFrontendConnector()).thenReturn(connector);
+    when(systemService.getMonitorInfos()).thenReturn(enumeratedMonitors());
+
+    DisplayUpdate update = update(null, 2, -10, 20, 640, 480, false);
+    update.setTarget(DisplayUpdate.Target.Frontend);
+    update.setTechnicalName("INFO6");
+    service.updateDisplay(update);
+
+    verify(connector).updateFrontendPlayerDisplay(wheelBar, enumeratedMonitors().get(1), false);
+    assertThat(List.of(wheelBar.getX(), wheelBar.getY(), wheelBar.getWidth(), wheelBar.getHeight())).containsExactly(3830, 20, 640, 480);
+    verify(frontendService).getFrontendPlayerDisplays(true);
+  }
+
+  @Test
+  void frontendUpdate_fullscreenCoversTheMonitor_onlyIfSupported() throws Exception {
+    FrontendPlayerDisplay backglass = popperDisplay("BackglassWindow", VPinScreen.BackGlass, 0, 0);
+    FrontendConnector connector = mock(FrontendConnector.class);
+    when(connector.isDisplayEditingSupported()).thenReturn(true);
+    when(connector.getFrontendPlayerDisplays()).thenReturn(List.of(backglass));
+    when(frontendService.getFrontendConnector()).thenReturn(connector);
+    List<MonitorInfo> monitors = enumeratedMonitors();
+    when(systemService.getMonitorInfos()).thenReturn(monitors);
+
+    DisplayUpdate update = update(VPinScreen.BackGlass, 2, 10, 20, 640, 480, true);
+    update.setTarget(DisplayUpdate.Target.Frontend);
+    update.setTechnicalName("BackglassWindow");
+    assertThatThrownBy(() -> service.updateDisplay(update)).isInstanceOf(IllegalArgumentException.class);
+
+    backglass.setEditing(DisplayEditing.withFullscreen(false));
+    service.updateDisplay(update);
+    verify(connector).updateFrontendPlayerDisplay(backglass, monitors.get(1), true);
+    assertThat(List.of(backglass.getX(), backglass.getY(), backglass.getWidth(), backglass.getHeight())).containsExactly(3840, 0, 1920, 1080);
+  }
+
+  @Test
+  void frontendUpdate_isRejectedWhileTheFrontendIsRunning() throws Exception {
+    FrontendConnector connector = mock(FrontendConnector.class);
+    when(connector.isDisplayEditingSupported()).thenReturn(true);
+    when(connector.isFrontendRunning()).thenReturn(true);
+    when(frontendService.getFrontendConnector()).thenReturn(connector);
+    DisplayUpdate update = update(VPinScreen.BackGlass, 2, 0, 0, 640, 480, false);
+    update.setTarget(DisplayUpdate.Target.Frontend);
+    update.setTechnicalName("INFO2");
+    assertThatThrownBy(() -> service.updateDisplay(update)).isInstanceOf(IllegalStateException.class);
+    verify(connector, never()).updateFrontendPlayerDisplay(any(), any(), anyBoolean());
+  }
+
+  @Test
+  void frontendUpdate_unsupportedFrontend_isRejected() {
+    when(frontendService.getFrontendConnector()).thenReturn(mock(FrontendConnector.class));
+    when(systemService.getMonitorInfos()).thenReturn(enumeratedMonitors());
+    DisplayUpdate update = update(VPinScreen.BackGlass, 2, 0, 0, 640, 480, false);
+    update.setTarget(DisplayUpdate.Target.Frontend);
+    update.setTechnicalName("BackGlass");
+    assertThatThrownBy(() -> service.updateDisplay(update)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void screenSummary_frontendDisplaysAreEditableOnTheirMonitor() {
+    FrontendConnector connector = mock(FrontendConnector.class);
+    when(connector.isDisplayEditingSupported()).thenReturn(true);
+    when(frontendService.getFrontendConnector()).thenReturn(connector);
+    when(frontendService.getFrontendPlayerDisplays(true)).thenReturn(List.of(
+        popperDisplay("INFO2", VPinScreen.BackGlass, 3900, 10),
+        // on none of the monitors
+        popperDisplay("INFO1", VPinScreen.DMD, 0, 5000)));
+    when(systemService.getFrontendType()).thenReturn(FrontendType.PinballX);
+    when(systemService.getMonitorInfos()).thenReturn(enumeratedMonitors());
+
+    List<FrontendPlayerDisplay> displays = service.getScreenSummary().getFrontendDisplays();
+    assertThat(displays).extracting(d -> d.getEditing().getAreaId()).containsExactly(2, 3);
+    assertThat(displays).allSatisfy(d -> {
+      assertThat(d.getEditing().getTarget()).isEqualTo(DisplayUpdate.Target.Frontend);
+      assertThat(d.getEditing().getAreas()).hasSize(3);
+    });
   }
 
   private static final Map<String, Map<String, String>> VPX_VALUES = Map.of(

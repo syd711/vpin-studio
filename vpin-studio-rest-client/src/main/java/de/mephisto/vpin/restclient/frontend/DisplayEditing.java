@@ -34,6 +34,13 @@ public class DisplayEditing {
   private boolean fullscreenSupported;
   private boolean fullscreen;
 
+  public static DisplayEditing withFullscreen(boolean fullscreen) {
+    DisplayEditing editing = new DisplayEditing();
+    editing.setFullscreenSupported(true);
+    editing.setFullscreen(fullscreen);
+    return editing;
+  }
+
   @JsonIgnore
   public DisplayArea getArea(int id) {
     return areas.stream().filter(a -> a.getId() == id).findFirst().orElse(null);

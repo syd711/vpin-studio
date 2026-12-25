@@ -236,6 +236,7 @@ controls are dimmed to 60 % opacity.
 | Status pill | `sm-pill` + `sm-pill-ok` / `-warn` / `-error` / `-unknown` / `-info` (link blue on `-c-info-border`, e.g. "Custom" in the designer list) | 12px bold, round, colored text on the tinted background of section 1 |
 | Accent pill | `sm-pill, sm-pill-accent` | Filled `-c-warn` with `-c-on-warn` text: a "New" marker that must stay readable on a selected (`-c-warn-bg`) row, e.g. the release notes version list |
 | Large status pill | add `sm-pill-large` | 14px, page-level status (Overview status row) with a 16px icon |
+| Status text | `sm-status` + `sm-status-ok` / `-info` / `-warn` | 12px colored text with a 16px severity icon, no background: states in headers that repeat in a list (plugin tiles) |
 | Version text | `sm-version-ok` / `sm-version-warn` | Colors a version label green / orange, nothing else |
 | Banner | `sm-banner` + `sm-banner-ok` / `-warn` / `-error` / `-info` | Full-width result line on top of a log / list (icon + text) |
 | Outline chip | `AchievementsUI.chip(text, color)`, `rarityChip()` | 12px bold, colored border + text, for rarity and categories |
@@ -369,6 +370,10 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   spacer + filters / search (`sm-text-field`) / icon buttons.
 - **Panel tabs** (`ComponentUpdateController#addView`, Visual Pinball tab): a panel with several views has a `primary-tabs`
   TabPane instead of the panel header; each tab starts with its own `sm-divider` toolbar row, without `sm-title`.
+- **Plugin tile** (`VpxPluginsSection`, `sm-plugin-tile`): header = chevron, `sm-title` name + `sm-small` version / id, `sm-hint`
+  description below, right `sm-status` text and the "Enabled" check box; below a hairline label / value rows with one label
+  column (130px): folder (read-only `sm-mono` field + buttons, `sm-small` source), numbered search order, settings in two
+  columns of `sm-setting-row`.
 - **Panel footer** (`sm-footer`): pinned below a `sm-transparent-scroll` ScrollPane, holds the buttons
   (`sm-button` + one `sm-accent-button`, equal width via `HBox.hgrow`) and an info-icon hint row.
 - **Selectable list** (Screens / Emulators lists): rows built in code with `sm-list-row`, selection via

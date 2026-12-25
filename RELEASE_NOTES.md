@@ -58,10 +58,11 @@ Standalone mode has its own emulator management now and supports several VPX ins
   playfield are shown too.
 - **Screens Configuration Files**: The files the screens are configured in (`VPinballX.ini`, `screenres.txt` and the
   settings file of the frontend) can be edited in the "Screens" view.
-- **Screen Sizes and Positions**: The displays of the `screenres.txt` and the windows of VPX 10.9 can be moved and resized
-  in the "Screens" view, with the mouse on the map or by entering the values. Windows of VPX can also be switched to
-  fullscreen. A backup of the file (`.studio.bak`) is created before the first change. VPX must not be running when its
-  windows are changed.
+- **Screen Sizes and Positions**: The displays of the `screenres.txt`, the windows of VPX 10.9 and the screens of PinUP
+  Popper, PinballX and PinballY can be moved and resized in the "Screens" view, with the mouse on the map or by entering
+  the values. Windows of VPX and PinballY and the playfield of PinballX can also be switched to fullscreen. A backup of the
+  file (`.studio.bak`) is created before the first change. VPX or the frontend must not be running when their screens are
+  changed.
 - **Backglass Validators**: The preferences have the "Backglasses" validators page now. The check for the EXE start mode
   of the B2S server is not executed in standalone mode.
 - **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like

@@ -94,3 +94,21 @@
 .sm-checkbox-hint {
     -fx-padding: 0 0 0 28;
 }
+
+/* quiet status text with a severity icon, for headers that repeat in a list (pills would be too loud there) */
+.sm-status {
+    -fx-font-size: 0.857em;
+    -fx-graphic-text-gap: 5;
+}
+
+.sm-status-ok {
+    -fx-text-fill: -c-ok;
+}
+
+.sm-status-info {
+    -fx-text-fill: -c-info;
+}
+
+.sm-status-warn {
+    -fx-text-fill: -c-warn;
+}

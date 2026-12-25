@@ -11,9 +11,11 @@ import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.frontend.popper.PopperSettings;
 import de.mephisto.vpin.restclient.playlists.PlaylistRepresentation;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.restclient.util.SystemUtil;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.competitions.CompetitionIdFactory;
 import de.mephisto.vpin.server.frontend.CacheTableAssetsAdapter;
 import de.mephisto.vpin.server.frontend.FrontendConnector;
@@ -806,6 +808,27 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
   @Override
   public File getDisplayConfigFile() {
     return new File(getInstallationFolder(), "PinUpPlayer.ini");
+  }
+
+  @Override
+  public boolean isDisplayEditingSupported() {
+    return true;
+  }
+
+  @Override
+  public void updateFrontendPlayerDisplay(@NonNull FrontendPlayerDisplay display, @NonNull MonitorInfo monitor, boolean fullscreen) throws IOException {
+    File ini = getDisplayConfigFile();
+    if (!ini.isFile()) {
+      throw new IllegalStateException("The file " + ini.getAbsolutePath() + " does not exist.");
+    }
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put("ScreenXPos", String.valueOf(display.getX()));
+    values.put("ScreenYPos", String.valueOf(display.getY()));
+    values.put("ScreenWidth", String.valueOf(display.getWidth()));
+    values.put("ScreenHeight", String.valueOf(display.getHeight()));
+    if (VpxIni.setValues(ini, display.getTechnicalName(), values)) {
+      LOG.info("Set [{}] {} in {}", display.getTechnicalName(), values, ini.getAbsolutePath());
+    }
   }
 
   @Override

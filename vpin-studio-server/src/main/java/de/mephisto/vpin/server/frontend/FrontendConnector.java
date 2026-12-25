@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.frontend;
 
 import java.io.File;
+import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,7 @@ import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.alx.TableAlxEntry;
 import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.frontend.*;
+import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.playlists.Playlist;
@@ -135,6 +137,27 @@ public interface FrontendConnector {
   @Nullable
   default File getDisplayConfigFile() {
     return null;
+  }
+
+  /**
+   * @return true if {@link #updateFrontendPlayerDisplay(FrontendPlayerDisplay, MonitorInfo, boolean)} is implemented.
+   * The {@link FrontendPlayerDisplay#getTechnicalName()} of the displays must be set, their {@link DisplayEditing} only
+   * if they can be switched to fullscreen.
+   */
+  default boolean isDisplayEditingSupported() {
+    return false;
+  }
+
+  /**
+   * Writes the size and position (desktop coordinates) of the display with the given technical name. The frontend is not
+   * running.
+   *
+   * @param monitor    the monitor the display is placed on
+   * @param fullscreen true if the display covers the monitor, only for displays that support it
+   * @throws IllegalStateException if the file can't be changed
+   */
+  default void updateFrontendPlayerDisplay(@NonNull FrontendPlayerDisplay display, @NonNull MonitorInfo monitor, boolean fullscreen) throws IOException {
+    throw new UnsupportedOperationException("The screens of the frontend can not be changed.");
   }
 
   //----------------------------------

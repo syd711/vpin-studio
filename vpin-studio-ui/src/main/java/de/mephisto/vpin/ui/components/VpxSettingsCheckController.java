@@ -55,9 +55,11 @@ import java.time.format.FormatStyle;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static de.mephisto.vpin.ui.Studio.client;
 
@@ -85,8 +87,14 @@ public class VpxSettingsCheckController implements Initializable {
     }
 
     @Override
-    public void addFolderDetails(VBox parent, FolderCheck folder, VpxSettingsCheck check) {
-      VpxSettingsCheckController.this.addFolderDetails(parent, folder, check);
+    public List<Button> createFolderButtons(FolderCheck folder, VpxSettingsCheck check) {
+      return VpxSettingsCheckController.this.createFolderButtons(folder, check);
+    }
+
+    @Override
+    @Nullable
+    public Button createFixButton(FolderCheck folder) {
+      return VpxSettingsCheckController.this.createFixButton(folder);
     }
   });
 
@@ -430,42 +438,107 @@ public class VpxSettingsCheckController implements Initializable {
       if (folder.getFolder() != null && !folder.isExists()) {
         fallback.getChildren().add(pill(Messages.get(KEY + "folder_missing"), "sm-pill-warn"));
       }
-      if (folder.isPluginEnabled() && !tableFolders) {
-        Button select = smallButton(Messages.get("pref.client.select.folder"));
-        select.setDisable(!check.getIni().isExists());
-        select.setOnAction(e -> onSelectFolder(select, folder));
-        fallback.getChildren().add(select);
+      Button select = createSelectButton(folder, check);
+      if (select != null) {
+        fallback.getChildren().add(small(select));
       }
-      if (folder.getFolder() != null && folder.isExists() && !tableFolders && SystemUtil.isFolderActionSupported()) {
-        fallback.getChildren().add(folderButton(new File(folder.getFolder())));
+      Button open = createOpenButton(folder);
+      if (open != null) {
+        fallback.getChildren().add(open);
       }
       row.getChildren().add(fallback);
     }
 
     FlowPane actions = new FlowPane(8, 8);
-    if (folder.getVpinMameFolder() != null) {
-      String version = folder.getVpinMameVersion();
-      Button use = smallButton(version != null ? Messages.get(KEY + "use_vpx_folder", version) : Messages.get(KEY + "use_vpinmame_folder"));
-      use.setTooltip(new Tooltip(folder.getVpinMameFolder()));
-      use.setDisable(!check.getIni().isExists());
-      use.setOnAction(e -> onUseVpinMameFolder(use, folder));
-      actions.getChildren().add(use);
+    Button use = createUseVpinMameButton(folder, check);
+    if (use != null) {
+      actions.getChildren().add(small(use));
     }
-
     if (folder.getCode() != null) {
       row.getChildren().add(findingRow(folder.getCode().getSeverity(), findingText(folder.getCode(), folder.getArgs())));
-      String change = VpxSettingsCheck.getFixDescription(folder.getCode(), folder.getArgs());
-      if (change != null) {
-        Button fix = fixButton(Messages.get("validation.emulator.action.fix"));
-        fix.setOnAction(e -> onFix(fix, folder.getCode(), change));
-        fix.getStyleClass().add("sm-button-small");
-        actions.getChildren().addFirst(fix);
-      }
+    }
+    Button fix = createFixButton(folder);
+    if (fix != null) {
+      actions.getChildren().addFirst(small(fix));
     }
     if (!actions.getChildren().isEmpty()) {
       VBox.setMargin(actions, new Insets(4, 0, 0, 0));
       row.getChildren().add(actions);
     }
+  }
+
+  /**
+   * The buttons next to the folder of a plugin tile, only the ones that apply.
+   */
+  private List<Button> createFolderButtons(FolderCheck folder, VpxSettingsCheck check) {
+    Button open = createOpenButton(folder);
+    if (open != null) {
+      // icon only, the row has up to three buttons
+      open.setTooltip(new Tooltip(open.getText()));
+      open.setText(null);
+      open.getStyleClass().remove("sm-button-small");
+      open.getStyleClass().add("sm-button-icon");
+      ((FontIcon) open.getGraphic()).setIconSize(16);
+    }
+    return Stream.of(createUseVpinMameButton(folder, check), createSelectButton(folder, check), open)
+        .filter(Objects::nonNull)
+        .toList();
+  }
+
+  /**
+   * @return null if the folder can not be changed: the one of the table browser or of a disabled plugin
+   */
+  @Nullable
+  private Button createSelectButton(FolderCheck folder, VpxSettingsCheck check) {
+    if (!folder.isPluginEnabled() || folder.getKind() == VpxSettingsCheck.FolderKind.TABLES) {
+      return null;
+    }
+    Button select = button(Messages.get("pref.client.select.folder"));
+    select.setDisable(!check.getIni().isExists());
+    select.setOnAction(e -> onSelectFolder(select, folder));
+    return select;
+  }
+
+  /**
+   * @return null if there is no VPinMAME folder the plugin could use
+   */
+  @Nullable
+  private Button createUseVpinMameButton(FolderCheck folder, VpxSettingsCheck check) {
+    if (folder.getVpinMameFolder() == null) {
+      return null;
+    }
+    String version = folder.getVpinMameVersion();
+    Button use = button(version != null ? Messages.get(KEY + "use_vpx_folder", version) : Messages.get(KEY + "use_vpinmame_folder"));
+    use.setTooltip(new Tooltip(folder.getVpinMameFolder()));
+    use.setDisable(!check.getIni().isExists());
+    use.setOnAction(e -> onUseVpinMameFolder(use, folder));
+    return use;
+  }
+
+  /**
+   * @return null if the folder does not exist or can not be opened from this machine
+   */
+  @Nullable
+  private static Button createOpenButton(FolderCheck folder) {
+    if (folder.getFolder() == null || !folder.isExists() || folder.getKind() == VpxSettingsCheck.FolderKind.TABLES
+        || !SystemUtil.isFolderActionSupported()) {
+      return null;
+    }
+    return folderButton(new File(folder.getFolder()));
+  }
+
+  /**
+   * @return null if the folder has no finding the server can fix
+   */
+  @Nullable
+  private Button createFixButton(FolderCheck folder) {
+    String change = folder.getCode() != null ? VpxSettingsCheck.getFixDescription(folder.getCode(), folder.getArgs()) : null;
+    if (change == null) {
+      return null;
+    }
+    Button fix = fixButton(Messages.get("validation.emulator.action.fix"));
+    fix.setOnAction(e -> onFix(fix, folder.getCode(), change));
+    return fix;
   }
 
   /**
@@ -832,7 +905,7 @@ public class VpxSettingsCheckController implements Initializable {
     grid.add(value, 1, row);
   }
 
-  static Node findingRow(Severity severity, String text) {
+  static FontIcon severityIcon(Severity severity) {
     FontIcon icon = new FontIcon(switch (severity) {
       case WARN -> "mdi2a-alert-outline";
       case INFO -> "mdi2i-information-outline";
@@ -844,9 +917,13 @@ public class VpxSettingsCheckController implements Initializable {
       case INFO -> "c-icon-info";
       case OK -> "c-icon-ok";
     });
+    return icon;
+  }
+
+  static Node findingRow(Severity severity, String text) {
     Label label = hint(text);
     HBox.setHgrow(label, Priority.ALWAYS);
-    HBox row = new HBox(8, icon, label);
+    HBox row = new HBox(8, severityIcon(severity), label);
     row.setAlignment(Pos.TOP_LEFT);
     return row;
   }
@@ -907,11 +984,16 @@ public class VpxSettingsCheckController implements Initializable {
     return label;
   }
 
-  private static Button smallButton(String text) {
+  private static Button button(String text) {
     Button button = new Button(text);
-    button.getStyleClass().addAll("sm-button", "sm-button-small");
+    button.getStyleClass().add("sm-button");
     button.setMinWidth(Region.USE_PREF_SIZE);
     button.setMnemonicParsing(false);
+    return button;
+  }
+
+  private static Button small(Button button) {
+    button.getStyleClass().add("sm-button-small");
     return button;
   }
 
@@ -919,7 +1001,7 @@ public class VpxSettingsCheckController implements Initializable {
   private static Button folderButton(File folder) {
     FontIcon icon = new FontIcon("mdi2f-folder-open");
     icon.setIconSize(14);
-    Button button = smallButton(Messages.get(KEY + "open_folder"));
+    Button button = small(button(Messages.get(KEY + "open_folder")));
     button.setGraphic(icon);
     button.getStyleClass().add("folder-component");
     button.setOnAction(e -> SystemUtil.openFolder(folder));

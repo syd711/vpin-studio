@@ -362,13 +362,15 @@ public class VPinScreenService implements InitializingBean {
   }
 
   /**
-   * Changes the size and position of a display of the global screenres.txt or of a window of VPX 10.9.
+   * Changes the size and position of a display of the global screenres.txt, a window of VPX 10.9 or a screen of the
+   * frontend.
    *
-   * @throws IllegalStateException    if the file can't be changed, e.g. because VPX is running
+   * @throws IllegalStateException    if the file can't be changed, e.g. because VPX or the frontend is running
    * @throws IllegalArgumentException if the display does not exist or the values are invalid
    */
   public synchronized void updateDisplay(@NonNull DisplayUpdate update) throws IOException {
-    if (update.getTarget() == null || update.getScreen() == null) {
+    boolean frontend = DisplayUpdate.Target.Frontend.equals(update.getTarget());
+    if (update.getTarget() == null || (frontend ? update.getTechnicalName() == null : update.getScreen() == null)) {
       throw new IllegalArgumentException("No display given.");
     }
     if (!update.isFullscreen() && (update.getWidth() <= 0 || update.getHeight() <= 0)) {
@@ -383,6 +385,9 @@ public class VPinScreenService implements InitializingBean {
       applyScreenResUpdate(screenres, update, monitors);
       backglassService.saveGlobalScreenRes(screenres);
     }
+    else if (frontend) {
+      updateFrontendDisplay(update, monitors);
+    }
     else {
       GameEmulator emulator = getEnabledVpxEmulators().stream().filter(e -> e.getId() == update.getEmulatorId()).findFirst()
           .orElseThrow(() -> new IllegalArgumentException("No VPX emulator with id " + update.getEmulatorId() + "."));
@@ -390,6 +395,37 @@ public class VPinScreenService implements InitializingBean {
       vpxSettingsService.setIniValues(emulator, getVpxSection(update.getScreen()), values);
     }
     LOG.info("Updated display: {}", update);
+  }
+
+  private void updateFrontendDisplay(@NonNull DisplayUpdate update, @NonNull List<MonitorInfo> monitors) throws IOException {
+    FrontendConnector connector = frontendService.getFrontendConnector();
+    if (!connector.isDisplayEditingSupported()) {
+      throw new IllegalStateException("The screens of the frontend can not be changed.");
+    }
+    if (connector.isFrontendRunning()) {
+      throw new IllegalStateException("The frontend is running, it only reads its screens on startup. Close it first.");
+    }
+    FrontendPlayerDisplay current = connector.getFrontendPlayerDisplays().stream()
+        .filter(d -> update.getTechnicalName().equals(d.getTechnicalName())).findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("The frontend has no screen \"" + update.getTechnicalName() + "\"."));
+    MonitorInfo monitor = getMonitor(update.getAreaId(), monitors);
+    boolean fullscreen = update.isFullscreen();
+    if (fullscreen && (current.getEditing() == null || !current.getEditing().isFullscreenSupported())) {
+      throw new IllegalArgumentException("The screen \"" + update.getTechnicalName() + "\" can not be switched to fullscreen.");
+    }
+    current.setX((int) monitor.getX() + (fullscreen ? 0 : update.getX()));
+    current.setY((int) monitor.getY() + (fullscreen ? 0 : update.getY()));
+    current.setWidth(fullscreen ? monitor.getWidth() : update.getWidth());
+    current.setHeight(fullscreen ? monitor.getHeight() : update.getHeight());
+    connector.updateFrontendPlayerDisplay(current, monitor, fullscreen);
+    // the recorder and the validators use the cached displays
+    frontendService.getFrontendPlayerDisplays(true);
+  }
+
+  @NonNull
+  private static MonitorInfo getMonitor(int id, @NonNull List<MonitorInfo> monitors) {
+    return monitors.stream().filter(m -> m.getId() == id).findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("No monitor with id " + id + "."));
   }
 
   /**
@@ -443,8 +479,7 @@ public class VPinScreenService implements InitializingBean {
       return;
     }
 
-    MonitorInfo target = monitors.stream().filter(m -> m.getId() == update.getAreaId()).findFirst()
-        .orElseThrow(() -> new IllegalArgumentException("No monitor with id " + update.getAreaId() + "."));
+    MonitorInfo target = getMonitor(update.getAreaId(), monitors);
     MonitorInfo current = getBackglassMonitor(res, monitors);
     int offsetX = current != null ? (int) current.getX() : 0;
     int offsetY = current != null ? (int) current.getY() : 0;
@@ -535,15 +570,43 @@ public class VPinScreenService implements InitializingBean {
         editing.getAreas().add(toArea(monitors.getFirst()));
       }
       else {
-        MonitorInfo monitor = monitors.stream()
-            .filter(m -> display.getX() >= m.getX() && display.getX() < m.getX() + m.getWidth()
-                && display.getY() >= m.getY() && display.getY() < m.getY() + m.getHeight())
-            .findFirst().orElse(backglassMonitor != null ? backglassMonitor : monitors.getFirst());
-        editing.setAreaId(monitor.getId());
-        monitors.forEach(m -> editing.getAreas().add(toArea(m)));
+        addMonitorAreas(editing, display, monitors, backglassMonitor != null ? backglassMonitor : monitors.getFirst());
       }
       display.setEditing(editing);
     }
+  }
+
+  private static void addFrontendEditing(@NonNull List<FrontendPlayerDisplay> displays, @NonNull List<MonitorInfo> monitors) {
+    if (monitors.isEmpty()) {
+      displays.forEach(display -> display.setEditing(null));
+      return;
+    }
+    MonitorInfo primary = monitors.stream().filter(MonitorInfo::isPrimary).findFirst().orElse(monitors.getFirst());
+    for (FrontendPlayerDisplay display : displays) {
+      if (display.getTechnicalName() != null) {
+        // the connector has set if the display supports fullscreen
+        DisplayEditing editing = display.getEditing() != null ? display.getEditing() : new DisplayEditing();
+        editing.setTarget(DisplayUpdate.Target.Frontend);
+        editing.getAreas().clear();
+        addMonitorAreas(editing, display, monitors, primary);
+        display.setEditing(editing);
+      }
+    }
+  }
+
+  /**
+   * The display can be placed on all monitors, it is on the one with its top left corner.
+   *
+   * @param fallback used if the display is on none of the monitors
+   */
+  private static void addMonitorAreas(@NonNull DisplayEditing editing, @NonNull FrontendPlayerDisplay display,
+                                      @NonNull List<MonitorInfo> monitors, @NonNull MonitorInfo fallback) {
+    MonitorInfo monitor = monitors.stream()
+        .filter(m -> display.getX() >= m.getX() && display.getX() < m.getX() + m.getWidth()
+            && display.getY() >= m.getY() && display.getY() < m.getY() + m.getHeight())
+        .findFirst().orElse(fallback);
+    editing.setAreaId(monitor.getId());
+    monitors.forEach(m -> editing.getAreas().add(toArea(m)));
   }
 
   /**
@@ -952,6 +1015,9 @@ public class VPinScreenService implements InitializingBean {
     //do not add monitorInfo as it is already done  by the connector
     summary.setFrontendDisplays(getFrontendDisplays(true));
     setConfigFile(summary.getFrontendDisplays(), TextEditorFileTypes.LOCAL_GAME_FILE, 0, frontendService.getFrontendConnector().getDisplayConfigFile());
+    if (frontendService.getFrontendConnector().isDisplayEditingSupported()) {
+      addFrontendEditing(summary.getFrontendDisplays(), monitors);
+    }
     summary.setVpxDisplaysDisplays(getVpxDisplays(true));
 
     List<String> errors = new ArrayList<>();

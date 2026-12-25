@@ -1,7 +1,7 @@
 package de.mephisto.vpin.restclient.frontend;
 
 /**
- * The new size and position of a display of the screenres.txt or a window of VPX 10.9.
+ * The new size and position of a display of the screenres.txt, a window of VPX 10.9 or a screen of the frontend.
  */
 public class DisplayUpdate {
 
@@ -13,7 +13,11 @@ public class DisplayUpdate {
     /**
      * the VPinballX.ini of a VPX 10.9 emulator
      */
-    VpxIni
+    VpxIni,
+    /**
+     * the settings file of the frontend, e.g. the PinUpPlayer.ini
+     */
+    Frontend
   }
 
   private Target target;
@@ -22,6 +26,10 @@ public class DisplayUpdate {
    */
   private int emulatorId;
   private VPinScreen screen;
+  /**
+   * only for {@link Target#Frontend}: {@link FrontendPlayerDisplay#getTechnicalName()}, not all of them have a screen
+   */
+  private String technicalName;
 
   /**
    * The id of the {@link DisplayArea}, x and y are relative to it
@@ -59,6 +67,14 @@ public class DisplayUpdate {
 
   public void setScreen(VPinScreen screen) {
     this.screen = screen;
+  }
+
+  public String getTechnicalName() {
+    return technicalName;
+  }
+
+  public void setTechnicalName(String technicalName) {
+    this.technicalName = technicalName;
   }
 
   public int getAreaId() {
@@ -111,6 +127,6 @@ public class DisplayUpdate {
 
   @Override
   public String toString() {
-    return target + " " + screen + " [area " + areaId + ", " + (fullscreen ? "fullscreen" : x + "/" + y + " - " + width + "x" + height) + "]";
+    return target + " " + (technicalName != null ? technicalName : screen) + " [area " + areaId + ", " + (fullscreen ? "fullscreen" : x + "/" + y + " - " + width + "x" + height) + "]";
   }
 }

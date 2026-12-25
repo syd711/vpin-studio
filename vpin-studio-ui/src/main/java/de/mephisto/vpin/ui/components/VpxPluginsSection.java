@@ -7,13 +7,19 @@ import de.mephisto.vpin.restclient.vpx.VpxPlugins.Setting;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderKind;
+import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.VPos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -27,14 +33,19 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * The plugin list of the VPX settings check, see {@link VpxSettingsCheckController}: one row per plugin with its
- * enabled state, the folder it reads (checked by the server) and its other settings in the VPinballX.ini.
+ * The plugin list of the VPX settings check, see {@link VpxSettingsCheckController}: one tile per plugin with its
+ * enabled state, the folder it reads (checked by the server), the search order and its other settings in the
+ * VPinballX.ini.
  */
 class VpxPluginsSection {
   private static final String KEY = "components.vpx.plugins.";
+
+  /** same label column in every tile */
+  private static final int LABEL_WIDTH = 130;
 
   /** the plugin a checked folder belongs to and the key of the folder in its section */
   private record PluginFolder(FolderKind kind, String pluginId, String key) {
@@ -53,16 +64,20 @@ class VpxPluginsSection {
     /** writes the state of the check box into the VPinballX.ini */
     void setPluginEnabled(Plugin plugin, CheckBox checkBox);
 
-    /** adds the lookup, the path, the finding and the actions of a folder */
-    void addFolderDetails(VBox parent, FolderCheck folder, VpxSettingsCheck check);
+    /** the buttons next to the path of a folder, only the ones that apply */
+    List<Button> createFolderButtons(FolderCheck folder, VpxSettingsCheck check);
+
+    /** null if the folder has no finding that can be fixed */
+    @Nullable
+    Button createFixButton(FolderCheck folder);
   }
 
   private final Actions actions;
 
-  /** the rows the user opened or closed, by plugin id, kept over a refresh */
+  /** the tiles the user opened or closed, by plugin id, kept over a refresh */
   private final Map<String, Boolean> expanded = new HashMap<>();
 
-  /** the plugin ids as shown: the server lists enabled plugins first, but a changed row must not jump away */
+  /** the plugin ids as shown: the server lists enabled plugins first, but a changed tile must not jump away */
   private List<String> order = List.of();
 
   VpxPluginsSection(Actions actions) {
@@ -92,10 +107,10 @@ class VpxPluginsSection {
         .thenComparingInt(p -> previous.contains(p.getId()) ? previous.indexOf(p.getId()) : Integer.MAX_VALUE));
     order = sorted.stream().map(Plugin::getId).toList();
 
-    VBox rows = new VBox(10);
+    VBox rows = new VBox(12);
     rows.getChildren().add(VpxSettingsCheckController.hint(Messages.get(KEY + (sorted.isEmpty() ? "none" : "hint"))));
     for (Plugin plugin : sorted) {
-      rows.getChildren().add(pluginRow(plugin, check));
+      rows.getChildren().add(pluginTile(plugin, check));
     }
     return VpxSettingsCheckController.section(Messages.get(KEY + "view"), rows);
   }
@@ -117,10 +132,10 @@ class VpxPluginsSection {
   }
 
   /**
-   * A collapsible plugin: header with name, id and states, the description, the folder and the other keys of the section
-   * below. Plugins that use a folder or have changed settings are open.
+   * A collapsible tile: name, id, description, folder state and the enabled check box in the header, the folder, its
+   * search order and the other keys of the section below. Plugins that use a folder or have changed settings are open.
    */
-  private Node pluginRow(Plugin plugin, VpxSettingsCheck check) {
+  private Node pluginTile(Plugin plugin, VpxSettingsCheck check) {
     FolderCheck folder = findFolder(check, plugin);
     PluginFolder pluginFolder = folder != null ? findPluginFolder(plugin) : null;
     boolean folderUsed = folder != null && VpxSettingsCheckController.isFolderUsed(folder);
@@ -131,70 +146,239 @@ class VpxPluginsSection {
         .toList();
     long changed = settings.stream().filter(s -> !StringUtils.isEmpty(s.getValue())).count();
 
+    GridPane details = new GridPane();
+    details.getStyleClass().add("sm-plugin-details");
+    ColumnConstraints labels = new ColumnConstraints();
+    labels.setMinWidth(LABEL_WIDTH);
+    labels.setPrefWidth(LABEL_WIDTH);
+    ColumnConstraints values = new ColumnConstraints();
+    values.setHgrow(Priority.ALWAYS);
+    values.setMinWidth(0);
+    details.getColumnConstraints().addAll(labels, values);
+    if (folderUsed) {
+      boolean fallback = isFallbackFolder(folder);
+      addDetails(details, fallback ? "fallback_folder" : "folder", folderDetails(folder, check), 5);
+      addDetails(details, "search_order", searchOrder(folder, pluginFolder), 0);
+    }
+    if (!settings.isEmpty()) {
+      addDetails(details, "settings", settingsGrid(settings), 4);
+    }
+
+    VBox tile = new VBox();
+    tile.setId(plugin.getId());
+    tile.getStyleClass().add("sm-plugin-tile");
+    tile.getChildren().add(header(plugin, folderUsed ? folder : null, changed, details));
+    if (!details.getChildren().isEmpty()) {
+      tile.getChildren().add(details);
+    }
+    return tile;
+  }
+
+  private Node header(Plugin plugin, @Nullable FolderCheck folder, long changed, GridPane details) {
     FontIcon chevron = new FontIcon("mdi2c-chevron-right");
     chevron.setIconSize(18);
     chevron.getStyleClass().add("c-icon-muted");
+    Button toggle = new Button(null, chevron);
+    toggle.getStyleClass().add("sm-section-header");
+    toggle.setMinWidth(Region.USE_PREF_SIZE);
+
     Label name = new Label(plugin.getName());
-    name.getStyleClass().add("sm-text-bold");
-    Region spacer = new Region();
-    HBox.setHgrow(spacer, Priority.ALWAYS);
-    HBox header = new HBox(8, chevron, name, VpxSettingsCheckController.small("[Plugin." + plugin.getId() + "]"), spacer);
+    name.getStyleClass().add("sm-title");
+    String section = "[Plugin." + plugin.getId() + "]";
+    Label id = VpxSettingsCheckController.small(StringUtils.isBlank(plugin.getVersion()) ? section : plugin.getVersion() + " · " + section);
+    HBox nameRow = new HBox(8, name, id);
+    nameRow.setAlignment(Pos.BASELINE_LEFT);
+    VBox title = new VBox(2, nameRow);
+    title.setMinWidth(0);
+    if (!StringUtils.isBlank(plugin.getDescription())) {
+      title.getChildren().add(VpxSettingsCheckController.hint(plugin.getDescription()));
+    }
+    HBox.setHgrow(title, Priority.ALWAYS);
+
+    HBox header = new HBox(12, toggle, title);
+    header.getStyleClass().add("sm-plugin-header");
+    header.setAlignment(Pos.CENTER_LEFT);
     if (changed > 0) {
       header.getChildren().add(VpxSettingsCheckController.small(Messages.get(KEY + "changed", changed)));
     }
-    if (folderUsed) {
-      header.getChildren().add(VpxSettingsCheckController.small(Messages.get("components.vpx.check.setby." + folder.getSetBy().name())));
-      header.getChildren().add(VpxSettingsCheckController.statusPill(folder.getStatus()));
+    if (folder != null) {
+      header.getChildren().add(folderStatus(folder));
     }
-    header.setAlignment(Pos.CENTER_LEFT);
-    Button toggle = new Button();
-    toggle.getStyleClass().add("sm-section-header");
-    toggle.setGraphic(header);
-    toggle.setMaxWidth(Double.MAX_VALUE);
-    toggle.setMnemonicParsing(false);
+    header.getChildren().add(plugin.isInstalled() ? enabledCheckBox(plugin) : notInstalledPill());
 
-    VBox details = new VBox(8);
-    details.setPadding(new Insets(0, 0, 0, 26));
-    if (!StringUtils.isBlank(plugin.getDescription())) {
-      String version = StringUtils.isBlank(plugin.getVersion()) ? "" : " (" + plugin.getVersion() + ")";
-      details.getChildren().add(VpxSettingsCheckController.hint(plugin.getDescription() + version));
-    }
-    if (folderUsed) {
-      VBox folderDetails = new VBox(4);
-      actions.addFolderDetails(folderDetails, folder, check);
-      details.getChildren().add(folderDetails);
-    }
-    if (!settings.isEmpty()) {
-      GridPane grid = VpxSettingsCheckController.factGrid(240);
-      int row = 0;
-      for (Setting setting : settings) {
-        Label value = StringUtils.isEmpty(setting.getValue())
-            ? VpxSettingsCheckController.small(Messages.get(KEY + "default"))
-            : VpxSettingsCheckController.mono(setting.getValue());
-        VpxSettingsCheckController.addFact(grid, row++, setting.getKey(), value);
-      }
-      details.getChildren().add(grid);
+    if (details.getChildren().isEmpty()) {
+      // keeps its space, so that the names of all tiles are aligned
+      toggle.setVisible(false);
+      return header;
     }
     details.managedProperty().bind(details.visibleProperty());
     details.visibleProperty().addListener((obs, o, visible) ->
         chevron.setIconLiteral(visible ? "mdi2c-chevron-down" : "mdi2c-chevron-right"));
     details.setVisible(false);
-    details.setVisible(expanded.getOrDefault(plugin.getId(), folderUsed || changed > 0));
-    toggle.setOnAction(e -> {
+    details.setVisible(expanded.getOrDefault(plugin.getId(), folder != null || changed > 0));
+    Runnable toggleDetails = () -> {
       details.setVisible(!details.isVisible());
       expanded.put(plugin.getId(), details.isVisible());
+    };
+    toggle.setOnAction(e -> toggleDetails.run());
+    // only the title, a click on the check box must not open the tile
+    title.setCursor(Cursor.HAND);
+    title.setOnMouseClicked(e -> {
+      if (e.getButton() == MouseButton.PRIMARY) {
+        toggleDetails.run();
+      }
     });
+    return header;
+  }
 
-    // next to the toggle button, not inside of it: a click must not open the row
-    HBox.setHgrow(toggle, Priority.ALWAYS);
-    HBox titleRow = new HBox(12, toggle, plugin.isInstalled() ? enabledCheckBox(plugin) : notInstalledPill());
-    titleRow.setAlignment(Pos.CENTER_LEFT);
+  /**
+   * @param labelOffset moves the label down to the text of the first line of the value
+   */
+  private static void addDetails(GridPane details, String key, Node value, int labelOffset) {
+    Label label = VpxSettingsCheckController.hint(Messages.get(KEY + key));
+    GridPane.setValignment(label, VPos.TOP);
+    GridPane.setMargin(label, new Insets(labelOffset, 0, 0, 0));
+    details.addRow(details.getRowCount(), label, value);
+  }
 
-    VBox box = new VBox(8, titleRow, details);
-    box.setId(plugin.getId());
-    box.getStyleClass().add("sm-inset");
-    box.setPadding(new Insets(10, 12, 10, 12));
+  /**
+   * @return false for the plugins that read a single folder instead of the one next to the table first
+   */
+  private static boolean isFallbackFolder(FolderCheck folder) {
+    return folder.getKind() != FolderKind.PINMAME && folder.getKind() != FolderKind.DOF;
+  }
+
+  private static Label folderStatus(FolderCheck folder) {
+    boolean missing = folder.getFolder() != null && !folder.isExists();
+    Severity severity = missing ? Severity.WARN : folder.getStatus();
+    String text = switch (severity) {
+      case OK -> Messages.get(KEY + "folder_set");
+      case WARN -> missing ? Messages.get(KEY + "folder_missing") : Messages.get("components.vpx.check.status_warn");
+      case INFO -> folder.getFolder() == null && isFallbackFolder(folder)
+          ? Messages.get(KEY + "table_folders_only") : Messages.get("components.vpx.check.status_info");
+    };
+    String name = severity.name().toLowerCase(Locale.ROOT);
+    Label status = new Label(text, VpxSettingsCheckController.severityIcon(severity));
+    status.getStyleClass().addAll("sm-status", "sm-status-" + name);
+    status.setMinWidth(Region.USE_PREF_SIZE);
+    return status;
+  }
+
+  /**
+   * The path with its buttons, where it is set and the finding of the check.
+   */
+  private Node folderDetails(FolderCheck folder, VpxSettingsCheck check) {
+    // a read-only field: the path can be selected and copied
+    TextField path = new TextField(folder.getFolder());
+    path.getStyleClass().addAll("sm-text-field", "sm-mono");
+    path.setPromptText(Messages.get("components.vpx.check.setby.NONE"));
+    path.setEditable(false);
+    path.setFocusTraversable(false);
+    // takes the space the buttons leave, in a narrow panel the texts of the buttons are shortened
+    path.setMinWidth(80);
+    path.setPrefWidth(80);
+    if (folder.getFolder() != null) {
+      path.setTooltip(new Tooltip(folder.getFolder()));
+    }
+    HBox.setHgrow(path, Priority.ALWAYS);
+    HBox pathRow = new HBox(6, path);
+    pathRow.setAlignment(Pos.CENTER_LEFT);
+    for (Button button : actions.createFolderButtons(folder, check)) {
+      if (button.getText() != null) {
+        button.setMinWidth(60);
+      }
+      pathRow.getChildren().add(button);
+    }
+
+    VBox box = new VBox(6, pathRow);
+    String source = switch (folder.getSetBy()) {
+      case VPINMAME -> Messages.get(KEY + "from_vpinmame");
+      case INI, PREF_PATH -> Messages.get("components.vpx.check.setby." + folder.getSetBy().name());
+      case NONE -> isFallbackFolder(folder) ? Messages.get(KEY + "table_files_only") : null;
+    };
+    if (source != null) {
+      box.getChildren().add(VpxSettingsCheckController.small(source));
+    }
+    if (folder.getCode() != null) {
+      box.getChildren().add(VpxSettingsCheckController.findingRow(folder.getCode().getSeverity(),
+          VpxSettingsCheckController.findingText(folder.getCode(), folder.getArgs())));
+    }
+    Button fix = actions.createFixButton(folder);
+    if (fix != null) {
+      box.getChildren().add(fix);
+    }
     return box;
+  }
+
+  /**
+   * The places VPX looks in as numbered list, built from the "a → b (condition) → c" text of the folder kind.
+   */
+  private static Node searchOrder(FolderCheck folder, PluginFolder pluginFolder) {
+    VBox steps = new VBox(4);
+    int number = 1;
+    for (String step : Messages.get("components.vpx.check.lookup." + folder.getKind().name()).split("\\s*→\\s*")) {
+      int bracket = step.endsWith(")") ? step.indexOf(" (") : -1;
+      String place = bracket > 0 ? step.substring(0, bracket) : step;
+      String note = bracket > 0 ? step.substring(bracket + 2, step.length() - 1) : null;
+      boolean iniKey = place.equals(pluginFolder.key()) || place.startsWith(pluginFolder.key() + "/");
+      if (iniKey) {
+        note = Messages.get(KEY + (!isFallbackFolder(folder) ? "step_ini" : folder.getFolder() != null ? "step_fallback" : "step_fallback_unset"));
+      }
+
+      Label index = VpxSettingsCheckController.hint(String.valueOf(number++));
+      index.setMinWidth(12);
+      // paths and ini keys are monospaced, descriptions like "VPinMAME folders" are not
+      Label text = iniKey || place.contains("/") ? VpxSettingsCheckController.mono(place) : VpxSettingsCheckController.text(place);
+      HBox row = new HBox(8, index, text);
+      if (note != null) {
+        row.getChildren().add(VpxSettingsCheckController.hint(note));
+      }
+      row.setAlignment(Pos.BASELINE_LEFT);
+      steps.getChildren().add(row);
+    }
+    return steps;
+  }
+
+  /**
+   * Two columns of "key … value" rows with a line below each one, long values (e.g. paths) use both columns.
+   */
+  private static Node settingsGrid(List<Setting> settings) {
+    GridPane grid = new GridPane();
+    grid.setHgap(28);
+    for (int i = 0; i < 2; i++) {
+      ColumnConstraints column = new ColumnConstraints();
+      column.setPercentWidth(50);
+      grid.getColumnConstraints().add(column);
+    }
+    int cell = 0;
+    for (Setting setting : settings) {
+      Label key = VpxSettingsCheckController.text(setting.getKey());
+      key.setWrapText(false);
+      key.setTooltip(new Tooltip(setting.getKey()));
+      boolean unset = StringUtils.isEmpty(setting.getValue());
+      Label value = unset ? VpxSettingsCheckController.hint(Messages.get(KEY + "default")) : VpxSettingsCheckController.path(setting.getValue());
+      value.setWrapText(false);
+      value.setMaxWidth(Region.USE_PREF_SIZE);
+      if (unset) {
+        value.setMinWidth(Region.USE_PREF_SIZE);
+      }
+      Region spacer = new Region();
+      HBox.setHgrow(spacer, Priority.ALWAYS);
+      HBox row = new HBox(8, key, spacer, value);
+      row.setAlignment(Pos.CENTER_LEFT);
+      row.getStyleClass().add("sm-setting-row");
+      if (!unset && setting.getValue().length() > 20) {
+        key.setMinWidth(Region.USE_PREF_SIZE);
+        cell += cell % 2;
+        grid.add(row, 0, cell / 2, 2, 1);
+        cell += 2;
+      }
+      else {
+        grid.add(row, cell % 2, cell / 2);
+        cell++;
+      }
+    }
+    return grid;
   }
 
   private CheckBox enabledCheckBox(Plugin plugin) {

@@ -438,3 +438,30 @@
     -fx-padding: 12 14 12 14;
     -fx-spacing: 12;
 }
+
+/* collapsible plugin tile (components/VpxPluginsSection): header row, a hairline and the label / value rows */
+.sm-plugin-tile {
+    -fx-background-color: -c-tile;
+    -fx-background-radius: 6;
+    -fx-border-color: -c-selected;
+    -fx-border-radius: 6;
+}
+
+.sm-plugin-header {
+    -fx-padding: 12 14 12 12;
+}
+
+/* the left padding aligns the labels with the name in the header */
+.sm-plugin-details {
+    -fx-padding: 14 14 14 42;
+    -fx-vgap: 16;
+    -fx-hgap: 8;
+    -fx-border-color: -c-selected transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.sm-setting-row {
+    -fx-padding: 4 0 4 0;
+    -fx-border-color: transparent transparent -c-selected transparent;
+    -fx-border-width: 0 0 1 0;
+}

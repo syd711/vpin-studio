@@ -4,8 +4,10 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.alx.TableAlxEntry;
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.frontend.pinbally.PinballYSettings;
+import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.frontend.BaseConnector;
 import de.mephisto.vpin.server.frontend.pinballx.PinballXMediaAccessStrategy;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -350,6 +352,62 @@ System1.RunAfter = cmd /c echo Example Run After command! Path=[TABLEPATH], file
     return displayList;
   }
 
+  @Override
+  public boolean isDisplayEditingSupported() {
+    return true;
+  }
+
+  @Override
+  public void updateFrontendPlayerDisplay(@NonNull FrontendPlayerDisplay display, @NonNull MonitorInfo monitor, boolean fullscreen) throws IOException {
+    File file = getPinballYSettings();
+    if (!file.isFile()) {
+      throw new IllegalStateException("The file " + file.getAbsolutePath() + " does not exist.");
+    }
+    String window = display.getTechnicalName();
+    Map<String, String> values = new LinkedHashMap<>();
+    // left, top, right, bottom on the desktop. For fullscreen windows it is the area of the monitor, that works with both
+    // values of Startup.FullScreenRestoreMethod.
+    values.put(window + ".Position", display.getX() + "," + display.getY() + ","
+        + (display.getX() + display.getWidth()) + "," + (display.getY() + display.getHeight()));
+    values.put(window + ".FullScreen", fullscreen ? "1" : "0");
+    if (!fullscreen) {
+      // the size would be ignored
+      values.put(window + ".Maximized", "0");
+    }
+    if (VpxIni.setValues(file, "", values)) {
+      LOG.info("Set {} in {}", values, file.getAbsolutePath());
+    }
+  }
+
+  List<Rectangle> getMonitorBounds() {
+    if (GraphicsEnvironment.isHeadless()) {
+      return Collections.emptyList();
+    }
+    return Arrays.stream(GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+        .map(gd -> gd.getDefaultConfiguration().getBounds()).toList();
+  }
+
+  /**
+   * @return the index of the monitor with the top left corner of the window, otherwise of the one that shows the biggest
+   * part of it, -1 if it is not visible
+   */
+  private static int getMonitorIndex(@NonNull List<Rectangle> monitors, @NonNull Rectangle window) {
+    int result = -1;
+    long biggest = 0;
+    for (int i = 0; i < monitors.size(); i++) {
+      if (monitors.get(i).contains(window.x, window.y)) {
+        return i;
+      }
+      Rectangle visible = monitors.get(i).intersection(window);
+      long area = visible.isEmpty() ? 0 : (long) visible.width * visible.height;
+      if (area > biggest) {
+        biggest = area;
+        result = i;
+      }
+    }
+    return result;
+  }
+
   /**
    * PlayfieldWindow.Position = 583,13,1664,758
    * PlayfieldWindow.Rotation = 90
@@ -363,12 +421,18 @@ System1.RunAfter = cmd /c echo Example Run After command! Path=[TABLEPATH], file
     String visible = display.getProperty(sectionName + ".Visible");
     boolean isVisible = StringUtils.isEmpty(visible) ? defaultVisibility : Strings.CI.equals(visible, "1");
     if (isVisible) {
+      String position = display.getProperty(sectionName + ".Position");
+      String[] positions = StringUtils.split(StringUtils.deleteWhitespace(position), ",");
+      if (positions == null || positions.length != 4) {
+        LOG.warn("Skipped PinballY display {}, invalid position \"{}\".", sectionName, position);
+        return;
+      }
+
       FrontendPlayerDisplay player = new FrontendPlayerDisplay();
       player.setName(name);
+      player.setTechnicalName(sectionName);
       player.setScreen(screen);
 
-      String position = display.getProperty(sectionName + ".Position");
-      String[] positions = StringUtils.split(position, ",");
       String rotation = Objects.toString(display.getProperty(sectionName + ".Rotation"), "0");
       if (VPinScreen.PlayField.equals(screen)) {
         player.setInverted(true);
@@ -376,29 +440,23 @@ System1.RunAfter = cmd /c echo Example Run After command! Path=[TABLEPATH], file
 
       boolean fullScreen = "1".equals(display.getProperty(sectionName + ".FullScreen"));
 
-      // identify the screen that contains our top let corner
-      GraphicsDevice[] gds = GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
-      for (int i = 0; i < gds.length; i++) {
-        GraphicsDevice gd = gds[i];
-        Rectangle bounds = gd.getDefaultConfiguration().getBounds();
-        if (bounds.contains(Integer.parseInt(positions[0]), Integer.parseInt(positions[1]))) {
-          player.setMonitor(i);
+      player.setEditing(DisplayEditing.withFullscreen(fullScreen));
 
-          if (fullScreen) {
-            player.setX((int) bounds.getX());
-            player.setY((int) bounds.getY());
-            player.setWidth((int) bounds.getWidth());
-            player.setHeight((int) bounds.getHeight());
-          }
-          else {
-            player.setX(Integer.parseInt(positions[0]));
-            player.setY(Integer.parseInt(positions[1]));
-            player.setWidth(Integer.parseInt(positions[2]) - player.getX());
-            player.setHeight(Integer.parseInt(positions[3]) - player.getY());
-          }
-          break;
+      int left = Integer.parseInt(positions[0]);
+      int top = Integer.parseInt(positions[1]);
+      Rectangle bounds = new Rectangle(left, top, Integer.parseInt(positions[2]) - left, Integer.parseInt(positions[3]) - top);
+      List<Rectangle> monitors = getMonitorBounds();
+      int monitor = getMonitorIndex(monitors, bounds);
+      if (monitor >= 0) {
+        player.setMonitor(monitor);
+        if (fullScreen) {
+          bounds = monitors.get(monitor);
         }
       }
+      player.setX(bounds.x);
+      player.setY(bounds.y);
+      player.setWidth(bounds.width);
+      player.setHeight(bounds.height);
       player.setRotation(Integer.parseInt(rotation));
 
       LOG.info("Created PinballY player display {}", player);

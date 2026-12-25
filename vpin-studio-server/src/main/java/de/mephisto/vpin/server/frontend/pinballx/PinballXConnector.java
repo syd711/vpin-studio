@@ -6,9 +6,11 @@ import de.mephisto.vpin.restclient.alx.TableAlxEntry;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.frontend.pinballx.PinballXSettings;
+import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.frontend.BaseConnector;
 import de.mephisto.vpin.server.frontend.GameEntry;
 import de.mephisto.vpin.server.frontend.pinbally.PinballYTableParser;
@@ -40,6 +42,8 @@ import static de.mephisto.vpin.commons.SystemInfo.RESOURCES;
 @Service("PinballX")
 public class PinballXConnector extends BaseConnector {
   private final static Logger LOG = LoggerFactory.getLogger(PinballXConnector.class);
+
+  private static final String PLAYFIELD_SECTION = "Display";
 
   public final static String PINBALL_X = FrontendType.PinballX.name();
 
@@ -551,30 +555,90 @@ public class PinballXConnector extends BaseConnector {
     return displayList;
   }
 
-  private void createPlayfieldDisplay(INIConfiguration iniConfiguration, List<FrontendPlayerDisplay> players) {
-    if (GraphicsEnvironment.isHeadless()) {
-      return;
-    }
+  @Override
+  public boolean isDisplayEditingSupported() {
+    return true;
+  }
 
+  @Override
+  public void updateFrontendPlayerDisplay(@NonNull FrontendPlayerDisplay display, @NonNull MonitorInfo monitor, boolean fullscreen) throws IOException {
+    File ini = getPinballXIni();
+    if (!ini.isFile()) {
+      throw new IllegalStateException("The file " + ini.getAbsolutePath() + " does not exist.");
+    }
+    String section = display.getTechnicalName();
+    boolean playfield = PLAYFIELD_SECTION.equals(section);
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put("Monitor", String.valueOf(getMonitorIndex(getMonitorBounds(section), monitor)));
+    if (playfield) {
+      values.put("Windowed", fullscreen ? "False" : "True");
+    }
+    if (!fullscreen) {
+      // the position is relative to the monitor
+      String prefix = playfield ? "window" : "";
+      values.put(prefix + "x", String.valueOf(display.getX() - (int) monitor.getX()));
+      values.put(prefix + "y", String.valueOf(display.getY() - (int) monitor.getY()));
+      values.put(prefix + "width", String.valueOf(display.getWidth()));
+      values.put(prefix + "height", String.valueOf(display.getHeight()));
+    }
+    if (VpxIni.setValues(ini, section, values)) {
+      LOG.info("Set [{}] {} in {}", section, values, ini.getAbsolutePath());
+    }
+  }
+
+  /**
+   * @return the bounds of the monitors in the order of the monitor numbers of the section
+   */
+  List<Rectangle> getMonitorBounds(@NonNull String section) {
+    if (GraphicsEnvironment.isHeadless()) {
+      return Collections.emptyList();
+    }
+    List<Rectangle> bounds = new ArrayList<>();
+    for (GraphicsDevice gd : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+      bounds.add(gd.getDefaultConfiguration().getBounds());
+    }
+    if (PLAYFIELD_SECTION.equals(section)) {
+      // sort by xPosition
+      bounds.sort(Comparator.comparingInt(b -> b.x));
+    }
+    return bounds;
+  }
+
+  /**
+   * Compares the positions with and without the scaling of the monitor, it depends on the source of the monitor infos.
+   */
+  private static int getMonitorIndex(@NonNull List<Rectangle> bounds, @NonNull MonitorInfo monitor) {
+    double scaling = monitor.getScaling() > 0 ? monitor.getScaling() : 1;
+    for (double factor : new double[]{1, scaling, 1 / scaling}) {
+      for (int i = 0; i < bounds.size(); i++) {
+        if (Math.abs(bounds.get(i).x * factor - monitor.getX()) <= 1 && Math.abs(bounds.get(i).y * factor - monitor.getY()) <= 1) {
+          return i;
+        }
+      }
+    }
+    throw new IllegalStateException("The monitor " + monitor.getFormattedName() + " has not been found.");
+  }
+
+  private void createPlayfieldDisplay(INIConfiguration iniConfiguration, List<FrontendPlayerDisplay> players) {
     SubnodeConfiguration display = iniConfiguration.getSection("Display");
     int monitor = Integer.parseInt(display.getString("Monitor", display.getString("monitor", "0")));
-    GraphicsDevice[] gds = GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
-    // sort by xPosition
-    Arrays.sort(gds, (g1, g2) -> g1.getDefaultConfiguration().getBounds().x - g2.getDefaultConfiguration().getBounds().x);
+    List<Rectangle> monitors = getMonitorBounds(PLAYFIELD_SECTION);
 
-    if (monitor < gds.length) {
-      java.awt.Rectangle bounds = gds[monitor].getDefaultConfiguration().getBounds();
+    if (monitor < monitors.size()) {
+      Rectangle bounds = monitors.get(monitor);
       int mX = (int) bounds.getX();
       int mY = (int) bounds.getY();
 
       FrontendPlayerDisplay player = new FrontendPlayerDisplay();
       player.setName(VPinScreen.PlayField.name());
+      player.setTechnicalName(PLAYFIELD_SECTION);
       player.setScreen(VPinScreen.PlayField);
       player.setMonitor(monitor);
       player.setRotation(Integer.parseInt(display.getString("Rotate", "0")));
       player.setInverted(true);
 
       boolean windowed = display.getBoolean("Windowed", false);
+      player.setEditing(DisplayEditing.withFullscreen(!windowed));
       if (windowed) {
         player.setX(mX + Integer.parseInt(display.getString("windowx", "0")));
         player.setY(mY + Integer.parseInt(display.getString("windowy", "0")));
@@ -600,15 +664,16 @@ public class PinballXConnector extends BaseConnector {
       boolean enabled = display.getBoolean("Enabled", defaultEnabled);
 
       int monitor = Integer.parseInt(display.getString("Monitor", display.getString("monitor", "0")));
-      GraphicsDevice[] gds = GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
+      List<Rectangle> monitors = getMonitorBounds(sectionName);
 
-      if (enabled && monitor < gds.length) {
-        Rectangle bounds = gds[monitor].getDefaultConfiguration().getBounds();
+      if (enabled && monitor < monitors.size()) {
+        Rectangle bounds = monitors.get(monitor);
         int mX = (int) bounds.getX();
         int mY = (int) bounds.getY();
 
         FrontendPlayerDisplay player = new FrontendPlayerDisplay();
         player.setName(sectionName);
+        player.setTechnicalName(sectionName);
         player.setScreen(screen);
         player.setMonitor(monitor);
         player.setX(mX + Integer.parseInt(display.getString("x", "0")));
