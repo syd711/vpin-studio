@@ -110,7 +110,8 @@ public class MonitorInfoUtil {
   }
 
   /**
-   * GDE does not expose the Windows device names (\\.\DISPLAYx) that B2S uses to identify the backglass monitor.
+   * GDE does not expose the Windows device names (\\.\DISPLAYx) that B2S uses to identify the backglass monitor
+   * and the display ids of VPX.
    * Both lists are built from EnumDisplayMonitors, so the ids match and the names can be copied over from JNA.
    */
   static void assignDeviceNames(List<MonitorInfo> gdeMonitors, List<MonitorInfo> jnaMonitors) {
@@ -119,6 +120,7 @@ public class MonitorInfoUtil {
         if (gdeMonitor.getId() == jnaMonitor.getId()
             && gdeMonitor.getWidth() == jnaMonitor.getWidth() && gdeMonitor.getHeight() == jnaMonitor.getHeight()) {
           gdeMonitor.setDeviceName(jnaMonitor.getDeviceName());
+          gdeMonitor.setVpxDisplayId(jnaMonitor.getVpxDisplayId());
           LOG.info("Assigned device name {} to {}", jnaMonitor.getDeviceName(), gdeMonitor);
         }
       }

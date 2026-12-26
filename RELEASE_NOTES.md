@@ -1,3 +1,13 @@
+## Release Notes 6.2.1
+
+- **VPX 10.9 Display Windows**: The screen and the display mode (windowed or borderless fullscreen) of the ScoreView, backglass
+  and topper windows can be changed with "Window options…" in the "Display windows" tab of "Visual Pinball" in the "Updates"
+  view.
+- **Screens**: The VPX 10.9 windows can be moved to every monitor, not only to the ones already used in the `VPinballX.ini`
+  (Windows only).
+
+---
+
 ## Release Notes 6.2.0
 
 ### Standalone Mode

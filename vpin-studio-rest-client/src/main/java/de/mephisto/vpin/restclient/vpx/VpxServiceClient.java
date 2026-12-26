@@ -181,6 +181,24 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Changes the screen and the display mode of a floating display window for all tables of a VPX 10.9 emulator.
+   *
+   * @param monitorId      one of {@link VpxSettingsCheck#getMonitors()}
+   * @param fullScreenMode 0 = windowed, 1 = borderless fullscreen
+   * @return the new check
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public VpxSettingsCheck setWindowPlacement(int emulatorId, VpxSettingsCheck.DisplayWindow window, int monitorId, int fullScreenMode) {
+    try {
+      return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/window/" + window.name() + "/placement/" + monitorId + "/" + fullScreenMode,
+          new HashMap<>(), VpxSettingsCheck.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
    * The ScoreView settings and renderer priorities of a VPX 10.9 emulator.
    *
    * @param gameId the table whose ini overrides the ones of the VPinballX.ini, -1 for the settings of all tables

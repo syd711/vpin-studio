@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.system.MonitorInfo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class JNAMonitorUtil {
   private static int index = 1;
@@ -65,7 +66,23 @@ public class JNAMonitorUtil {
       // Don't forget to release!
       User32.INSTANCE.ReleaseDC(null, desktopDC);
     }
+    assignVpxDisplayIds(monitors, SdlDisplayNames.read());
     return monitors;
+  }
+
+  /**
+   * VPX 10.9 only finds a display by its exact id: the SDL name and the position in pixels (vpinball
+   * {@code Window::GetDisplays}).
+   *
+   * @param names the SDL names by the device names of the monitors
+   */
+  static void assignVpxDisplayIds(List<MonitorInfo> monitors, Map<String, String> names) {
+    for (MonitorInfo monitor : monitors) {
+      String name = names.get(monitor.getDeviceName());
+      if (name != null) {
+        monitor.setVpxDisplayId(name + " [" + (int) monitor.getX() + ", " + (int) monitor.getY() + "]");
+      }
+    }
   }
 
   /**

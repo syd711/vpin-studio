@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
+import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class VpxSettingsCheckServiceTest {
 
@@ -93,6 +95,16 @@ public class VpxSettingsCheckServiceTest {
     ini.getParentFile().mkdirs();
     Files.writeString(ini.toPath(), content);
     return ini;
+  }
+
+  private static MonitorInfo monitor(int id, int x, int width, int height, String vpxDisplayId) {
+    MonitorInfo monitor = new MonitorInfo();
+    monitor.setId(id);
+    monitor.setX(x);
+    monitor.setWidth(width);
+    monitor.setHeight(height);
+    monitor.setVpxDisplayId(vpxDisplayId);
+    return monitor;
   }
 
   private static void mkdirs(File... folders) {
@@ -475,6 +487,30 @@ public class VpxSettingsCheckServiceTest {
     vpxRunning = true;
     assertThatThrownBy(() -> service.setWindowOutput(emulator, VpxSettingsCheck.DisplayWindow.Topper, 0)).isInstanceOf(IllegalStateException.class);
     assertThat(Files.readString(ini.toPath())).contains("TopperOutput = 1");
+  }
+
+  @Test
+  void setWindowPlacement_changesTheScreenAndResolvesTheFinding() throws Exception {
+    MonitorInfo primary = monitor(1, 0, 3840, 2160, "Primary [0, 0]");
+    primary.setPrimary(true);
+    when(systemService.getMonitorInfos()).thenReturn(List.of(primary, monitor(2, 3840, 1920, 1080, "DELL [3840, 0]")));
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini",
+        "[ScoreView]\nScoreViewOutput = 1\nScoreViewFullScreen = 1\nScoreViewWidth = 800\nScoreViewHeight = 200\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+    assertThat(codes(service.check(emulator))).contains(Code.SCOREVIEW_FULLSCREEN);
+
+    service.setWindowPlacement(emulator, VpxSettingsCheck.DisplayWindow.ScoreView, 2, 0);
+    assertThat(Files.readString(ini.toPath())).contains("ScoreViewOutput = 1\nScoreViewFullScreen = 0\nScoreViewWidth = 800\n");
+    assertThat(Files.readString(ini.toPath())).contains("ScoreViewDisplay = DELL [3840, 0]");
+    VpxSettingsCheck check = service.check(emulator);
+    assertThat(codes(check)).doesNotContain(Code.SCOREVIEW_FULLSCREEN);
+    assertThat(check.getMonitors()).hasSize(2);
+    assertThat(check.getPlayfieldMonitorId()).isEqualTo(1);
+    assertThat(check.getDisplays().getFirst().getMonitorId()).isEqualTo(2);
+
+    assertThatThrownBy(() -> service.setWindowPlacement(emulator, VpxSettingsCheck.DisplayWindow.ScoreView, 2, 2)).isInstanceOf(IllegalArgumentException.class);
+    vpxRunning = true;
+    assertThatThrownBy(() -> service.setWindowPlacement(emulator, VpxSettingsCheck.DisplayWindow.ScoreView, 2, 1)).isInstanceOf(IllegalStateException.class);
   }
 
   @Test

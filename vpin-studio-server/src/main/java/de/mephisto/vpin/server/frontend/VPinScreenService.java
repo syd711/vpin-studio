@@ -375,8 +375,71 @@ public class VPinScreenService implements InitializingBean {
   }
 
   /**
-   * VPX only finds a display by its exact "name [x, y]", otherwise it uses the primary one. The SDL name is unknown here,
-   * so only the displays that are already used by a window of the VPinballX.ini can be selected and the primary one.
+   * Changes the screen and the display mode of a floating window. The size and position of the ini are kept for the
+   * windowed mode, they are relative to the screen and VPX fits them into it. If the size is not usable (missing, the
+   * 16384 x 16384 pixels of the setup wizard, which VPX scales down to a square, or the window covered its old screen),
+   * the window covers the screen, unless that is the one of the playfield: VPX uses its default size then.
+   *
+   * @param iniValues      the values of the VPinballX.ini before the change
+   * @param monitorId      one of {@link #getVpxWindowMonitors}
+   * @param fullScreenMode 0 = windowed, 1 = borderless fullscreen
+   * @return the keys and values to write into the section of the window
+   */
+  @NonNull
+  public static Map<String, String> toVpxPlacementValues(@Nullable String version, @NonNull Map<String, Map<String, String>> iniValues,
+                                                         @NonNull DisplayWindow window, int monitorId, int fullScreenMode, @NonNull List<MonitorInfo> monitors) {
+    MonitorInfo monitor = getMonitor(monitorId, monitors);
+    String displayId = getVpxDisplayIds(version, iniValues, monitors).get(monitorId);
+    if (displayId == null) {
+      throw new IllegalArgumentException("The name VPX uses for " + monitor + " is unknown. Select it in the display settings of VPX (F12) once.");
+    }
+
+    String prefix = window.name().toLowerCase(Locale.ROOT);
+    Map<String, String> section = iniValues.getOrDefault(prefix, Map.of());
+    String currentId = StringUtils.strip(StringUtils.defaultString(section.get(prefix + "display")), "\" \t");
+    MonitorInfo current = findVpxDisplay(currentId, monitors);
+    boolean moved = !monitor.equals(current);
+
+    Map<String, String> result = new LinkedHashMap<>();
+    // also if the monitor has been replaced by another one at the same position, VPX does not find the old name
+    if (moved || (!currentId.isEmpty() && !currentId.equals(displayId))) {
+      result.put(window.name() + "Display", displayId);
+    }
+    result.put(window.getFullScreenKey(), String.valueOf(fullScreenMode));
+    if (fullScreenMode != 0) {
+      return result;
+    }
+    int width = vpxIniInt(section, prefix + "width", 0);
+    int height = vpxIniInt(section, prefix + "height", 0);
+    boolean usable = width > 0 && height > 0 && (width < monitor.getWidth() || height < monitor.getHeight())
+        && (!moved || current == null || width < current.getWidth() || height < current.getHeight());
+    if (usable) {
+      return result;
+    }
+
+    FrontendPlayerDisplay playfield = toVpxPlayfieldDisplay(version, iniValues.getOrDefault("player", Map.of()), monitors);
+    boolean clear = playfield != null && playfield.getMonitor() == monitor.getId();
+    result.put(window.name() + "WndX", clear ? "" : "0");
+    result.put(window.name() + "WndY", clear ? "" : "0");
+    result.put(window.name() + "Width", clear ? "" : String.valueOf(monitor.getWidth()));
+    result.put(window.name() + "Height", clear ? "" : String.valueOf(monitor.getHeight()));
+    return result;
+  }
+
+  /**
+   * @return the monitors a window of VPX 10.9 can be placed on, see {@link #getVpxDisplayIds}
+   */
+  @NonNull
+  public static List<MonitorInfo> getVpxWindowMonitors(@Nullable String version, @NonNull Map<String, Map<String, String>> iniValues,
+                                                       @NonNull List<MonitorInfo> monitors) {
+    Map<Integer, String> displayIds = getVpxDisplayIds(version, iniValues, monitors);
+    return monitors.stream().filter(m -> displayIds.containsKey(m.getId())).toList();
+  }
+
+  /**
+   * VPX only finds a display by its exact "name [x, y]", otherwise it uses the primary one. The SDL name is only known on
+   * Windows ({@link MonitorInfo#getVpxDisplayId()}). Without it, only the displays that are already used by a window of the
+   * VPinballX.ini can be selected and the primary one.
    *
    * @return the value of {@code <Window>Display} by the id of the monitor
    */
@@ -395,6 +458,10 @@ public class VPinScreenService implements InitializingBean {
       if (monitor != null) {
         result.put(monitor.getId(), displayId);
       }
+    }
+    if (EmulatorVersion.isVpx109CommandLine(version)) {
+      // the id in the ini may be the one of an old monitor at the same position
+      monitors.stream().filter(m -> StringUtils.isNotEmpty(m.getVpxDisplayId())).forEach(m -> result.put(m.getId(), m.getVpxDisplayId()));
     }
     return result;
   }
@@ -801,7 +868,7 @@ public class VPinScreenService implements InitializingBean {
    * @return the playfield window, or null for older settings formats, see {@link #isVpxWindowFormat(String, Map, String)}
    */
   @Nullable
-  static FrontendPlayerDisplay toVpxPlayfieldDisplay(@Nullable String version, @NonNull Map<String, String> section,
+  public static FrontendPlayerDisplay toVpxPlayfieldDisplay(@Nullable String version, @NonNull Map<String, String> section,
                                                      @NonNull List<MonitorInfo> monitors) {
     return isVpxWindowFormat(version, section, "playfield") ? placeVpxWindow(VPinScreen.PlayField, "playfield", section, monitors) : null;
   }
@@ -909,7 +976,7 @@ public class VPinScreenService implements InitializingBean {
    * and without their scaling. Like VPX, the primary display is used if it is not available or not configured.
    */
   @Nullable
-  static MonitorInfo findVpxDisplay(@Nullable String displayId, @NonNull List<MonitorInfo> monitors) {
+  public static MonitorInfo findVpxDisplay(@Nullable String displayId, @NonNull List<MonitorInfo> monitors) {
     MonitorInfo match = matchVpxDisplay(displayId, monitors);
     if (match != null) {
       return match;

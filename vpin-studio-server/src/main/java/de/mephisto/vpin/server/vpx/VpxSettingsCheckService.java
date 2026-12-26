@@ -1,6 +1,8 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
+import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
+import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Code;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayCheck;
@@ -97,6 +99,9 @@ public class VpxSettingsCheckService {
       Context context = new Context(emulator, values, ini);
       checkFolders(context, check);
       if (context.enabledByDefault()) {
+        if (games != null) {
+          systemService.refreshMonitorInfos();
+        }
         checkDisplays(context, check);
       }
       if (games != null) {
@@ -480,8 +485,16 @@ public class VpxSettingsCheckService {
   }
 
   private void checkDisplays(@NonNull Context c, @NonNull VpxSettingsCheck check) {
+    List<MonitorInfo> monitors = systemService.getMonitorInfos();
+    check.setMonitors(VPinScreenService.getVpxWindowMonitors(c.version, c.values, monitors));
+    FrontendPlayerDisplay playfield = VPinScreenService.toVpxPlayfieldDisplay(c.version, c.values.getOrDefault("player", Map.of()), monitors);
+    check.setPlayfieldMonitorId(playfield != null ? playfield.getMonitor() : -1);
     for (DisplayWindow window : DisplayWindow.values()) {
-      check.getDisplays().add(checkDisplay(c.values, c.version, window));
+      DisplayCheck display = checkDisplay(c.values, c.version, window);
+      String prefix = window.name().toLowerCase(Locale.ROOT);
+      MonitorInfo monitor = VPinScreenService.findVpxDisplay(c.values.getOrDefault(prefix, Map.of()).get(prefix + "display"), monitors);
+      display.setMonitorId(monitor != null ? monitor.getId() : -1);
+      check.getDisplays().add(display);
     }
   }
 
@@ -538,6 +551,29 @@ public class VpxSettingsCheckService {
     vpxSettingsService.checkIniCreated(emulator);
     vpxSettingsService.setIniValues(emulator, window.name(), VPinScreenService.toVpxOutputValues(emulator.getEmulatorVersion(),
         vpxSettingsService.getIniValues(emulator), window, outputMode, systemService.getMonitorInfos()));
+  }
+
+  /**
+   * Changes the screen and the display mode of a floating display window for all tables, see
+   * {@link VPinScreenService#toVpxPlacementValues}. VPX writes the ini when it exits, so it must not run.
+   *
+   * @param monitorId      one of {@link VpxSettingsCheck#getMonitors()}
+   * @param fullScreenMode 0 = windowed, 1 = borderless fullscreen. The exclusive fullscreen mode (2) is not supported by all
+   *                       builds of VPX and needs a video mode, so it can only be kept if it has been selected in VPX.
+   * @throws IllegalStateException if VPX is running or has not created its own ini yet
+   */
+  public void setWindowPlacement(@NonNull GameEmulator emulator, @NonNull DisplayWindow window, int monitorId, int fullScreenMode) throws Exception {
+    if (!EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      throw new IllegalStateException("The display windows need VPX 10.9 or newer.");
+    }
+    vpxSettingsService.checkIniCreated(emulator);
+    Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
+    int current = checkDisplay(values, emulator.getEmulatorVersion(), window).getFullScreenMode();
+    if (fullScreenMode < 0 || (fullScreenMode > 1 && fullScreenMode != current)) {
+      throw new IllegalArgumentException("Invalid display mode " + fullScreenMode + " for the " + window + " window.");
+    }
+    vpxSettingsService.setIniValues(emulator, window.name(), VPinScreenService.toVpxPlacementValues(emulator.getEmulatorVersion(),
+        values, window, monitorId, fullScreenMode, systemService.getMonitorInfos()));
   }
 
   /**

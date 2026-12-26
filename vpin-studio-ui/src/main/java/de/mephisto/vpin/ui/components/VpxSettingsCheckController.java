@@ -75,7 +75,7 @@ import static de.mephisto.vpin.ui.Studio.client;
  * View of the VPX settings check (#1135): which VPinballX.ini VPX reads, where it looks for each kind of file, which
  * renderer fills the display windows of VPX 10.9, the tables whose files VPX will not find and the plugins of VPX 10.9
  * with their folders ({@link VpxPluginsSection}). The only changes it offers are writing the recommended or own renderer priorities, the
- * recommended or own plugin folders and enabling or disabling plugins and changing the output mode of the display windows. Every {@link View} is a tab in the right panel of the VPX tab, see {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
+ * recommended or own plugin folders and enabling or disabling plugins and changing the output mode, screen and display mode of the display windows. Every {@link View} is a tab in the right panel of the VPX tab, see {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
  */
 public class VpxSettingsCheckController {
   private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsCheckController.class);
@@ -822,10 +822,22 @@ public class VpxSettingsCheckController {
       return row;
     }
     if (display.getOutputMode() == 1) {
-      header.getChildren().add(small(Messages.get(KEY + "fullscreen." + Math.min(display.getFullScreenMode(), 2))));
+      FontIcon icon = new FontIcon("mdi2m-monitor");
+      icon.setIconSize(16);
+      icon.getStyleClass().add("c-icon-white");
+      Button options = new Button(Messages.get(KEY + "window_options"), icon);
+      options.getStyleClass().add("sm-button");
+      options.setMnemonicParsing(false);
+      options.setMinWidth(Region.USE_PREF_SIZE);
+      options.setDisable(!check.getIni().isCreated());
+      options.setOnAction(e -> onWindowOptions(check, display));
+      header.getChildren().addAll(statusPill(display.getStatus()), options, output);
+      row.getChildren().addAll(header, small(windowPlacement(check, display)));
     }
-    header.getChildren().addAll(statusPill(display.getStatus()), output);
-    row.getChildren().add(header);
+    else {
+      header.getChildren().addAll(statusPill(display.getStatus()), output);
+      row.getChildren().add(header);
+    }
 
     // the renderers in the order VPX asks them, renderers of disabled plugins and negative priorities are left out
     List<String> order = display.getRenderers().stream()
@@ -905,6 +917,32 @@ public class VpxSettingsCheckController {
           WidgetFactory.showAlert(Studio.stage, Messages.get(KEY + "window_update_failed",
               Messages.get(KEY + "window." + display.getWindow().name())), e.getMessage());
         });
+  }
+
+  /**
+   * Opens the dialog with the screen and the display mode of a floating window.
+   */
+  private void onWindowOptions(VpxSettingsCheck check, DisplayCheck display) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null || target.getId() != check.getEmulatorId()) {
+      return;
+    }
+    Stage stage = Dialogs.createStudioDialogStage(Studio.stage, VpxWindowDialogController.class, "dialog-vpx-window.fxml",
+        Messages.get(KEY + "window_options.title", Messages.get(KEY + "window." + display.getWindow().name())), null);
+    VpxWindowDialogController controller = (VpxWindowDialogController) stage.getUserData();
+    controller.setData(stage, check, display);
+    stage.showAndWait();
+
+    if (controller.isSaved() && emulator != null && emulator.getId() == target.getId()) {
+      refresh();
+    }
+  }
+
+  /** the screen and the display mode of a floating window */
+  private static String windowPlacement(VpxSettingsCheck check, DisplayCheck display) {
+    String mode = Messages.get(KEY + "fullscreen." + Math.clamp(display.getFullScreenMode(), 0, 2));
+    return check.getMonitors().stream().filter(m -> m.getId() == display.getMonitorId()).findFirst()
+        .map(m -> VpxWindowDialogController.getMonitorLabel(m) + "  ·  " + mode).orElse(mode);
   }
 
   /**

@@ -251,6 +251,23 @@ public class VPXResource {
   }
 
   /**
+   * Changes the screen and the display mode (windowed, borderless fullscreen) of a floating display window (VPX 10.9) for
+   * all tables and returns the new check, see {@link VpxSettingsCheckService#setWindowPlacement}.
+   */
+  @PostMapping("/settingscheck/{emulatorId}/window/{window}/placement/{monitorId}/{fullScreenMode}")
+  public VpxSettingsCheck setWindowPlacement(@PathVariable("emulatorId") int emulatorId, @PathVariable("window") VpxSettingsCheck.DisplayWindow window,
+                                             @PathVariable("monitorId") int monitorId, @PathVariable("fullScreenMode") int fullScreenMode) {
+    GameEmulator emulator = getVpxEmulator(emulatorId);
+    try {
+      vpxSettingsCheckService.setWindowPlacement(emulator, window, monitorId, fullScreenMode);
+    }
+    catch (Exception e) {
+      throw settingsError(e);
+    }
+    return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
+  }
+
+  /**
    * The ScoreView part of the settings check only, without checking the folders and tables. With a gameId, the
    * settings in the ini of the table are used too.
    */

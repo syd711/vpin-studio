@@ -580,6 +580,61 @@ public class VPinScreenServiceTest {
         .isEqualTo(Map.of("ScoreViewOutput", "1"));
   }
 
+  private static Map<String, String> placementValues(int monitorId, int fullScreenMode, Map<String, String> scoreView) {
+    Map<String, Map<String, String>> values = Map.of(
+        "player", Map.of("playfielddisplay", "Primary [0, 0]", "playfieldfullscreen", "1"), "scoreview", scoreView);
+    return VPinScreenService.toVpxPlacementValues("10.9.0", values, DisplayWindow.ScoreView, monitorId, fullScreenMode, namedMonitors());
+  }
+
+  /** like on Windows, where the names of the displays are known */
+  private static List<MonitorInfo> namedMonitors() {
+    MonitorInfo primary = vpxMonitor(0, 0, 0, 3840, 2160, true);
+    primary.setVpxDisplayId("Primary [0, 0]");
+    MonitorInfo right = vpxMonitor(1, 3840, 0, 1920, 1080, false);
+    right.setVpxDisplayId("PnP [3840, 0]");
+    MonitorInfo left = vpxMonitor(2, -1920, 0, 1920, 1080, false);
+    left.setVpxDisplayId("DELL [-1920, 0]");
+    return List.of(primary, right, left);
+  }
+
+  @Test
+  void vpxPlacement_windowedKeepsAUsableSize() {
+    Map<String, String> placed = Map.of("scoreviewdisplay", "DELL [-1920, 0]", "scoreviewfullscreen", "1", "scoreviewwidth", "649", "scoreviewheight", "344");
+    assertThat(placementValues(2, 0, placed)).isEqualTo(Map.of("ScoreViewFullScreen", "0"));
+    assertThat(placementValues(2, 1, placed)).isEqualTo(Map.of("ScoreViewFullScreen", "1"));
+    assertThat(placementValues(1, 0, placed)).isEqualTo(Map.of("ScoreViewDisplay", "PnP [3840, 0]", "ScoreViewFullScreen", "0"));
+    assertThat(placementValues(1, 1, placed)).isEqualTo(Map.of("ScoreViewDisplay", "PnP [3840, 0]", "ScoreViewFullScreen", "1"));
+  }
+
+  @Test
+  void vpxPlacement_windowedWithoutASizeCoversItsDisplay() {
+    Map<String, String> covering = Map.of("ScoreViewFullScreen", "0", "ScoreViewWndX", "0", "ScoreViewWndY", "0", "ScoreViewWidth", "1920", "ScoreViewHeight", "1080");
+    assertThat(placementValues(2, 0, Map.of("scoreviewdisplay", "DELL [-1920, 0]"))).isEqualTo(covering);
+    assertThat(placementValues(2, 0, Map.of("scoreviewdisplay", "DELL [-1920, 0]", "scoreviewwidth", "16384", "scoreviewheight", "16384"))).isEqualTo(covering);
+
+    // never on the playfield, also if the window covered its old, smaller display
+    Map<String, String> cleared = Map.of("ScoreViewWndX", "", "ScoreViewWndY", "", "ScoreViewWidth", "", "ScoreViewHeight", "");
+    assertThat(placementValues(0, 0, Map.of("scoreviewwidth", "16384", "scoreviewheight", "16384")))
+        .hasSize(5).containsEntry("ScoreViewFullScreen", "0").containsAllEntriesOf(cleared);
+    assertThat(placementValues(0, 0, Map.of("scoreviewdisplay", "DELL [-1920, 0]", "scoreviewwidth", "1920", "scoreviewheight", "1080")))
+        .hasSize(6).containsEntry("ScoreViewDisplay", "Primary [0, 0]").containsAllEntriesOf(cleared);
+  }
+
+  @Test
+  void vpxPlacement_replacesTheNameOfAnOldMonitor() {
+    assertThat(placementValues(2, 1, Map.of("scoreviewdisplay", "Old [-1920, 0]")))
+        .isEqualTo(Map.of("ScoreViewDisplay", "DELL [-1920, 0]", "ScoreViewFullScreen", "1"));
+  }
+
+  @Test
+  void vpxPlacement_unknownDisplayNames() {
+    Map<String, Map<String, String>> values = Map.of("backglass", Map.of("backglassdisplay", "PnP [3840, 0]"));
+    assertThat(VPinScreenService.getVpxWindowMonitors("10.9.0", values, VPX_MONITORS)).extracting(MonitorInfo::getId).containsExactly(0, 1);
+    assertThat(VPinScreenService.getVpxWindowMonitors("10.9.0", values, namedMonitors())).hasSize(3);
+    assertThatThrownBy(() -> VPinScreenService.toVpxPlacementValues("10.9.0", values, DisplayWindow.ScoreView, 2, 0, VPX_MONITORS))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   @Test
   void screenSummary_withFrontend_listsTheVpxWindowsOncePerIni(@TempDir File folder) throws Exception {
     File ini = new File(folder, "VPinballX.ini");

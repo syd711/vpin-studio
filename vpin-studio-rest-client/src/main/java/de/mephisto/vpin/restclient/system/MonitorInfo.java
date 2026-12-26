@@ -19,6 +19,8 @@ public class MonitorInfo {
   private String name;
   /** Windows device name, e.g. \\.\DISPLAY3, as used by B2S to identify the backglass monitor */
   private String deviceName;
+  /** "name [x, y]" as used by VPX 10.9 in the VPinballX.ini, null if unknown (only available on Windows) */
+  private String vpxDisplayId;
   private double scaling;
   private double minY;
 
@@ -65,6 +67,14 @@ public class MonitorInfo {
 
   public void setDeviceName(String deviceName) {
     this.deviceName = deviceName;
+  }
+
+  public String getVpxDisplayId() {
+    return vpxDisplayId;
+  }
+
+  public void setVpxDisplayId(String vpxDisplayId) {
+    this.vpxDisplayId = vpxDisplayId;
   }
 
   public double getX() {

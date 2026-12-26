@@ -1,5 +1,6 @@
 package de.mephisto.vpin.restclient.vpx;
 
+import de.mephisto.vpin.restclient.system.MonitorInfo;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.jspecify.annotations.Nullable;
 
@@ -415,6 +416,7 @@ public class VpxSettingsCheck {
     private DisplayWindow window;
     private int outputMode;
     private int fullScreenMode;
+    private int monitorId = -1;
     private List<RendererPriority> renderers = new ArrayList<>();
     private Severity status = Severity.OK;
     private List<Finding> findings = new ArrayList<>();
@@ -458,6 +460,15 @@ public class VpxSettingsCheck {
 
     public void setFullScreenMode(int fullScreenMode) {
       this.fullScreenMode = fullScreenMode;
+    }
+
+    /** the monitor of the floating window, -1 if unknown or if the check was made for the ScoreView only */
+    public int getMonitorId() {
+      return monitorId;
+    }
+
+    public void setMonitorId(int monitorId) {
+      this.monitorId = monitorId;
     }
 
     /** sorted by the recommended priority, the first one is shown when it has content */
@@ -636,6 +647,8 @@ public class VpxSettingsCheck {
   private IniInfo ini = new IniInfo();
   private List<FolderCheck> folders = new ArrayList<>();
   private List<DisplayCheck> displays = new ArrayList<>();
+  private List<MonitorInfo> monitors = new ArrayList<>();
+  private int playfieldMonitorId = -1;
   private Tables tables;
   private List<Finding> findings = new ArrayList<>();
 
@@ -688,6 +701,24 @@ public class VpxSettingsCheck {
 
   public void setFolders(List<FolderCheck> folders) {
     this.folders = folders;
+  }
+
+  /** the monitors the display windows of VPX 10.9 can be placed on */
+  public List<MonitorInfo> getMonitors() {
+    return monitors;
+  }
+
+  public void setMonitors(List<MonitorInfo> monitors) {
+    this.monitors = monitors;
+  }
+
+  /** -1 if unknown */
+  public int getPlayfieldMonitorId() {
+    return playfieldMonitorId;
+  }
+
+  public void setPlayfieldMonitorId(int playfieldMonitorId) {
+    this.playfieldMonitorId = playfieldMonitorId;
   }
 
   /** the display windows of VPX 10.9, empty for older versions */
