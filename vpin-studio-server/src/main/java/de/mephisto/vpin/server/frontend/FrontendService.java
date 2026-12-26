@@ -806,6 +806,22 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
     return defaultFile != null ? defaultFile : mediaFiles.getFirst();
   }
 
+  /**
+   * @return the wheel for notifications, which only show PNG images: the default wheel or else the first PNG wheel
+   */
+  @Nullable
+  public File getNotificationIcon(@NonNull Game game) {
+    File wheel = getWheelImage(game);
+    if (wheel == null || isPng(wheel)) {
+      return wheel;
+    }
+    return getMediaFiles(game, VPinScreen.Wheel).stream().filter(FrontendService::isPng).findFirst().orElse(null);
+  }
+
+  private static boolean isPng(@NonNull File file) {
+    return "png".equalsIgnoreCase(FilenameUtils.getExtension(file.getName()));
+  }
+
   private void markDefaultItem(@NonNull Game game, @NonNull VPinScreen screen, @NonNull List<FrontendMediaItem> items) {
     if (items.isEmpty()) {
       return;

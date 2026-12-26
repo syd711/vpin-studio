@@ -1228,7 +1228,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       }
       // shown on the cabinet, so always in the local UI language
       Locale locale = ServerMessages.resolveLocalLocale();
-      File wheel = game != null ? frontendService.getWheelImage(game) : null;
+      File wheel = game != null ? frontendService.getNotificationIcon(game) : null;
       String gameName = game != null ? game.getGameDisplayName() : "";
 
       // unlocks: the players are usually credited with the same achievements

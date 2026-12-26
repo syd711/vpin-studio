@@ -215,7 +215,7 @@ public class NotificationService implements InitializingBean, PreferenceChangedL
     }
 
     Game game = event.getGame();
-    Notification notification = NotificationFactory.createNotification(frontendService.getWheelImage(game),
+    Notification notification = NotificationFactory.createNotification(frontendService.getNotificationIcon(game),
         game.getGameDisplayName(), ServerMessages.get("notification.highscore.new_title", ServerMessages.resolveLocalLocale()),
         event.getNewScore().getPosition() + ". " + event.getNewScore().getPlayerInitials() + "\t" + event.getNewScore().getFormattedScore());
     showNotification(notification);
@@ -231,7 +231,7 @@ public class NotificationService implements InitializingBean, PreferenceChangedL
     }
 
     Game game = event.getGame();
-    Notification notification = NotificationFactory.createNotification(frontendService.getWheelImage(game), game.getGameDisplayName(), ServerMessages.get("notification.discord.published", ServerMessages.resolveLocalLocale()));
+    Notification notification = NotificationFactory.createNotification(frontendService.getNotificationIcon(game), game.getGameDisplayName(), ServerMessages.get("notification.discord.published", ServerMessages.resolveLocalLocale()));
     showNotification(notification);
   }
 

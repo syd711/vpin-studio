@@ -51,7 +51,7 @@ public class CompetitionNotificationsListenerTest {
     Game game = mock(Game.class);
     when(game.getGameDisplayName()).thenReturn("Funhouse");
     when(gameService.getGame(1)).thenReturn(game);
-    when(gameService.getWheelImage(game)).thenReturn(mock(File.class));
+    when(gameService.getNotificationIcon(game)).thenReturn(mock(File.class));
 
     listener.competitionStarted(competition);
 
@@ -89,7 +89,7 @@ public class CompetitionNotificationsListenerTest {
     Game game = mock(Game.class);
     when(game.getGameDisplayName()).thenReturn("Medieval Madness");
     when(gameService.getGame(2)).thenReturn(game);
-    when(gameService.getWheelImage(game)).thenReturn(mock(File.class));
+    when(gameService.getNotificationIcon(game)).thenReturn(mock(File.class));
 
     listener.competitionFinished(competition, mock(Player.class), new ScoreSummary());
 

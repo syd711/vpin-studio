@@ -37,7 +37,7 @@ public class CompetitionNotificationsListener implements CompetitionChangeListen
     if (isEnabled()) {
       Game game = gameService.getGame(competition.getGameId());
       if (game != null) {
-        File wheelfile = gameService.getWheelImage(game);
+        File wheelfile = gameService.getNotificationIcon(game);
         Notification notification = NotificationFactory.createNotification(wheelfile, game.getGameDisplayName(), ServerMessages.get("notification.competition.started", ServerMessages.resolveLocalLocale(), competition.getName()));
         notificationService.showNotification(notification);
       }
@@ -49,7 +49,7 @@ public class CompetitionNotificationsListener implements CompetitionChangeListen
     if (isEnabled()) {
       Game game = gameService.getGame(competition.getGameId());
       if (game != null) {
-        File wheelfile = gameService.getWheelImage(game);
+        File wheelfile = gameService.getNotificationIcon(game);
         Notification notification = NotificationFactory.createNotification(wheelfile, game.getGameDisplayName(), ServerMessages.get("notification.competition.finished", ServerMessages.resolveLocalLocale(), competition.getName()));
         notificationService.showNotification(notification);
       }
