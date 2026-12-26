@@ -305,7 +305,7 @@ public class RuntimeUpdater {
     RuntimeUpdateStatus current = status;
     if (current.getState() == State.DOWNLOADING && stagingArchive != null) {
       int download = Updater.getDownloadProgress(stagingArchive, Math.max(1, stagingArchiveSize));
-      current.setProgress(Math.min(90, download * 90 / 100));
+      current.setProgress(Math.min(90, Math.max(0, download) * 90 / 100));
     }
     return current;
   }
@@ -346,6 +346,15 @@ public class RuntimeUpdater {
     }
     if (info.isPendingSwap()) {
       LOG.info("Runtime {} is already staged.", version);
+      if (info.isUpdateRequired()) {
+        // it may have been staged as optional update of an older release
+        try {
+          writeRequiredMarker(getStagedFolder(), version);
+        }
+        catch (IOException e) {
+          return fail(version, "Failed to mark the staged runtime as required: " + e.getMessage());
+        }
+      }
       status = new RuntimeUpdateStatus(State.STAGED, 100, version, null);
       return true;
     }
@@ -400,8 +409,7 @@ public class RuntimeUpdater {
       }
 
       if (info.isUpdateRequired()) {
-        // tells update-server.bat not to install the new jars if the swap fails
-        Files.writeString(new File(staging, REQUIRED_MARKER).toPath(), version);
+        writeRequiredMarker(staging, version);
       }
 
       deleteQuietly(staged);
@@ -425,6 +433,13 @@ public class RuntimeUpdater {
         deleteQuietly(staging);
       }
     }
+  }
+
+  /**
+   * Tells update-server.bat not to install the new jars if the swap fails.
+   */
+  static void writeRequiredMarker(File folder, String version) throws IOException {
+    Files.writeString(new File(folder, REQUIRED_MARKER).toPath(), version);
   }
 
   private static boolean fail(@Nullable String version, String error) {

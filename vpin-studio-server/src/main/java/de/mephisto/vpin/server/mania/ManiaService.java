@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.mania;
 
 import de.mephisto.vpin.server.util.ServerMessages;
+import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.connectors.mania.VPinManiaClient;
 import de.mephisto.vpin.connectors.mania.model.*;
@@ -15,6 +16,7 @@ import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
 import de.mephisto.vpin.server.games.*;
 import de.mephisto.vpin.server.highscores.*;
+import de.mephisto.vpin.server.listeners.EventOrigin;
 import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
@@ -32,15 +34,23 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import static de.mephisto.vpin.server.VPinStudioServer.Features;
 
@@ -80,9 +90,32 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
   @Autowired
   private HighscoreService highscoreService;
 
-  private List<CabinetContact> contacts;
-  private ManiaSettings maniaSettings;
+  /** wait time between two attempts to load the cabinet, a request blocks up to 15 seconds if VPin Mania is offline */
+  private static final long CABINET_RETRY_MS = 60 * 1000;
+  private static final int RETRY_INTERVAL_MINUTES = 5;
+  private static final int TABLES_SYNC_DELAY_SECONDS = 10;
 
+  private List<CabinetContact> contacts;
+  private volatile ManiaSettings maniaSettings;
+
+  /** all updates run on one thread: they stay in order and never block the table launch or the highscore scan */
+  private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
+    Thread thread = new Thread(r, "VPin Mania Updater");
+    thread.setDaemon(true);
+    return thread;
+  });
+  private final PendingScoreSubmissions pendingScores = new PendingScoreSubmissions(new File(SystemInfo.RESOURCES, "mania-pending-scores.txt"));
+  private volatile boolean tablesSyncPending = false;
+  private ScheduledFuture<?> scheduledTablesSync;
+
+  private volatile long lastCabinetRequest = 0;
+  private volatile boolean online = false;
+  private volatile Game activeGame;
+
+  /**
+   * Submits the highscores of all games with the given VPS table id.
+   * If VPin Mania is not available, the submission is repeated later.
+   */
   public ManiaTableSyncResult synchronizeHighscore(String vpsTableId) {
     ManiaTableSyncResult result = new ManiaTableSyncResult();
     result.setVpsTableId(vpsTableId);
@@ -97,8 +130,17 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
       return result;
     }
 
-    maniaServiceCache.preCache();
+    try {
+      maniaServiceCache.preCache();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to load the VPin Mania accounts for the synchronization of \"{}\": {}", vpsTable.getDisplayName(), e.getMessage());
+      result.setError(ServerMessages.msg("mania.error.unavailable"));
+      addPendingScores(vpsTableId, e);
+      return result;
+    }
 
+    boolean complete = true;
     List<Game> games = maniaServiceCache.getGamesByVpsId(vpsTableId);
     for (Game game : games) {
       //the mania cache may hold an outdated status, so the status is re-checked
@@ -117,49 +159,83 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
         continue;
       }
 
-      List<ManiaTableSync> maniaTableSync = synchronizeHighscores(game, vpsTable);
-      result.getResults().addAll(maniaTableSync);
+      complete &= synchronizeHighscores(game, vpsTable, result);
     }
 
+    if (complete) {
+      pendingScores.remove(vpsTableId);
+    }
     return result;
   }
 
-  @NonNull
-  private List<ManiaTableSync> synchronizeHighscores(@NonNull Game game, @NonNull VpsTable vpsTable) {
-    List<ManiaTableSync> result = new ArrayList<>();
+  private void addPendingScores(@NonNull String vpsTableId, @NonNull Exception e) {
+    if (isRetryable(e) && maniaSettings.isSubmitAllScores()) {
+      LOG.info("The highscore submission for VPS table {} will be repeated, VPin Mania is not available.", vpsTableId);
+      pendingScores.add(vpsTableId);
+    }
+  }
+
+  /**
+   * Requests that have been rejected by VPin Mania (HTTP 4xx) would be rejected again.
+   */
+  static boolean isRetryable(@NonNull Exception e) {
+    return !(e instanceof ResponseStatusException statusException) || !statusException.getStatusCode().is4xxClientError();
+  }
+
+  /**
+   * Submits the best score of each player. Lower scores are only submitted if they are newer than the best one:
+   * VPin Mania keeps the best score as highscore, but the newer one may be the first one of a running challenge.
+   *
+   * @return false if a score could not be submitted and the submission must be repeated
+   */
+  private boolean synchronizeHighscores(@NonNull Game game, @NonNull VpsTable vpsTable, @NonNull ManiaTableSyncResult syncResult) {
+    boolean complete = true;
+    List<ManiaTableSync> result = syncResult.getResults();
     if (!maniaSettings.isSubmitAllScores()) {
       SLOG.info("Skipped VPin Mania highscore submission for \"" + game.getGameDisplayName() + "\", score submission is disabled.");
-      return result;
+      return true;
     }
 
     LOG.info("Synchronizing mania table scores for \"{}\"", game);
     List<Account> cachedPlayerAccounts = maniaServiceCache.getCachedPlayerAccounts();
     LOG.info("Found {} eligable local players to synchronize.", cachedPlayerAccounts.size());
 
-    ScoreSummary scores = gameService.getScores(game.getId());
+    long serverId = preferencesService.getPreferenceValueLong(PreferenceNames.DISCORD_GUILD_ID, -1);
+    //scores that already existed with the first scan have no date, these must not count for challenges
+    ScoreSummary scores = highscoreService.getScoreSummaryWithDates(serverId, game, true);
     List<Score> scoreList = scores.getScores();
     if (scoreList.isEmpty()) {
       String msg = "No highscores found for \"" + game.getGameDisplayName() + "\", VPS ids: " + game.getExtTableId() + "/" + game.getExtTableVersionId();
       LOG.info(msg);
-      return result;
+      return true;
     }
 
-    List<String> submittedInitials = new ArrayList<>();
-    List<DeniedScore> deniedScoresByTableId = maniaClient.getHighscoreClient().getDeniedScoresByTableId(vpsTable.getId());
+    List<DeniedScore> deniedScoresByTableId;
+    try {
+      deniedScoresByTableId = maniaClient.getHighscoreClient().getDeniedScoresByTableId(vpsTable.getId());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to load the ignored VPin Mania scores for \"{}\": {}", game.getGameDisplayName(), e.getMessage());
+      syncResult.setError(ServerMessages.msg("mania.error.unavailable"));
+      addPendingScores(vpsTable.getId(), e);
+      return !isRetryable(e);
+    }
+
+    //the last submitted score of each player
+    Map<String, Score> submittedScores = new HashMap<>();
     for (Score score : scoreList) {
       try {
         String playerInitials = score.getPlayerInitials();
-        //we only synchronize the highest score of each table
-        if (submittedInitials.contains(playerInitials)) {
+        Account account = maniaServiceCache.getAccountForInitials(playerInitials);
+        Score betterScore = submittedScores.get(playerInitials);
+        if (betterScore != null && !isNewerLowerScore(betterScore, score)) {
           continue;
         }
-        if (maniaServiceCache.containsAccountForInitials(playerInitials)) {
+        if (account != null) {
           ManiaTableSync tableSyncItem = new ManiaTableSync();
           tableSyncItem.setTableName(vpsTable.getDisplayName());
           tableSyncItem.setTableType(game.getEmulator().getType().shortName());
           tableSyncItem.setGameId(game.getId());
-
-          Account account = maniaServiceCache.getAccountForInitials(playerInitials);
 
           TableScore tableScore = new TableScore();
           tableScore.setScoreText(score.getFormattedScore());
@@ -168,7 +244,8 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
           tableScore.setVpsVersionId(game.getExtTableVersionId());
           tableScore.setTableName(game.getGameDisplayName());
           tableScore.setAccountId(account.getId());
-          tableScore.setCreationDate(Date.from(score.getCreatedAt()));
+          tableScore.setCreationDate(score.getCreatedAt() != null ? Date.from(score.getCreatedAt()) : getFirstScanDate(game));
+          tableScore.setCreationDateUnknown(score.getCreatedAt() == null);
           tableScore.setScoreSource(game.getRom());
 
           if (isOnDenyList(deniedScoresByTableId, score, game)) {
@@ -176,7 +253,9 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
             tableSyncItem.setDenied(true);
             tableSyncItem.setResult(ServerMessages.msg("mania.sync.ignored", playerInitials));
 
-            result.add(tableSyncItem);
+            if (betterScore == null) {
+              result.add(tableSyncItem);
+            }
             continue;
           }
 
@@ -185,19 +264,40 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
           SLOG.info("Submitted VPin Mania score " + score + " for \"" + game.getGameDisplayName() + "\" (player \"" + playerInitials + "\").");
           tableSyncItem.setTableScore(submitted != null ? submitted : tableScore);
           tableSyncItem.setResult(ServerMessages.msg("mania.sync.synchronized", playerInitials));
-          submittedInitials.add(playerInitials);
+          submittedScores.put(playerInitials, score);
 
-          result.add(tableSyncItem);
+          //the lower scores are not the highscore of the player, so they are not part of the result
+          if (betterScore == null) {
+            result.add(tableSyncItem);
+          }
         }
       }
       catch (Exception e) {
         LOG.error("Failed to submit mania highscore during sync: {}", e.getMessage(), e);
         SLOG.error("Failed to submit VPin Mania score " + score + " for \"" + game.getGameDisplayName() + "\": " + e.getMessage());
+        if (isRetryable(e)) {
+          syncResult.setError(ServerMessages.msg("mania.error.unavailable"));
+          addPendingScores(vpsTable.getId(), e);
+          //don't wait for the timeout of every other score
+          complete = false;
+          break;
+        }
       }
     }
 
     LOG.info("Highscore sync finished for \"{}\"/{}/{}.", vpsTable.getDisplayName(), game.getExtTableId(), game.getExtTableVersionId());
-    return result;
+    return complete;
+  }
+
+  static boolean isNewerLowerScore(@NonNull Score submitted, @NonNull Score score) {
+    return score.getScore() < submitted.getScore() && score.getCreatedAt() != null
+        && (submitted.getCreatedAt() == null || score.getCreatedAt().isAfter(submitted.getCreatedAt()));
+  }
+
+  @NonNull
+  private Date getFirstScanDate(@NonNull Game game) {
+    return highscoreService.getHighscore(game, false, EventOrigin.USER_INITIATED)
+        .map(Highscore::getCreatedAt).map(Date::from).orElseGet(Date::new);
   }
 
   public VPinManiaClient getClient() {
@@ -222,8 +322,30 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
     return true;
   }
 
+  private boolean isRegistered() {
+    return !StringUtils.isEmpty(maniaSettings.getApiKey()) && !StringUtils.isEmpty(maniaSettings.getCabinetUuid());
+  }
+
+  /**
+   * Returns the cached cabinet. If it could not be loaded before (e.g. the server was started offline), it is requested again.
+   */
+  @Nullable
+  private Cabinet getCabinet() {
+    Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
+    if (cabinet == null && isRegistered() && System.currentTimeMillis() - lastCabinetRequest > CABINET_RETRY_MS) {
+      cabinet = refreshDefaultCabinet();
+      if (cabinet != null) {
+        LOG.info("VPin Mania is available again, updating the cabinet.");
+        publishStatus();
+        synchronizeTablesDelayed();
+      }
+    }
+    return cabinet;
+  }
+
   private Cabinet refreshDefaultCabinet() {
     try {
+      lastCabinetRequest = System.currentTimeMillis();
       if (!StringUtils.isEmpty(maniaSettings.getApiKey()) && !StringUtils.isEmpty(maniaSettings.getCabinetUuid())) {
         this.maniaClient.getRestClient().setApiKey(maniaSettings.getApiKey());
         return maniaClient.getCabinetClient().getDefaultCabinetCached(maniaSettings.getCabinetUuid());
@@ -314,42 +436,37 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
     return score;
   }
 
-  public void setOffline() {
-    if (Features.MANIA_ENABLED) {
-      try {
-        Cabinet cabinet = getClient().getCabinetClient().getDefaultCabinetCached();
-        if (cabinet != null) {
-          if (cabinet.getStatus() == null) {
-            cabinet.setStatus(new CabinetStatus());
-          }
-          cabinet.getStatus().setStatus(CabinetOnlineStatus.offline);
-          applyActiveGame(cabinet.getStatus(), null, null);
-          getClient().getCabinetClient().update(cabinet);
-        }
-        LOG.info("Switched cabinet to modus: {}", CabinetOnlineStatus.offline);
-      }
-      catch (Exception e) {
-        LOG.error("Error during tournament service shutdown: {}", e.getMessage(), e);
-      }
-    }
+  private void setStatus(boolean online, @Nullable Game activeGame) {
+    this.online = online;
+    this.activeGame = activeGame;
+    publishStatus();
   }
 
-  public void setOnline(@Nullable Cabinet cabinet) {
-    if (Features.MANIA_ENABLED) {
-      try {
-        if (cabinet != null) {
-          if (cabinet.getStatus() == null) {
-            cabinet.setStatus(new CabinetStatus());
-          }
-          cabinet.getStatus().setStatus(CabinetOnlineStatus.online);
-          applyActiveGame(cabinet.getStatus(), null, null);
-          getClient().getCabinetClient().update(cabinet);
+  private void publishStatus() {
+    executor.execute(this::doPublishStatus);
+  }
+
+  /**
+   * Sends the current state of the cabinet, as far as the user shares it.
+   */
+  private void doPublishStatus() {
+    try {
+      ManiaSettings settings = maniaSettings;
+      boolean online = this.online;
+      Game game = this.activeGame;
+      Cabinet updated = maniaClient.getCabinetClient().modifyDefaultCabinet(cabinet -> {
+        if (cabinet.getStatus() == null) {
+          cabinet.setStatus(new CabinetStatus());
         }
-        LOG.info("Switched cabinet to modus: {}", CabinetOnlineStatus.online);
+        applyStatus(cabinet.getStatus(), online, game, settings);
+        return true;
+      });
+      if (updated != null) {
+        LOG.info("Updated VPin Mania cabinet status to \"{}\", active game: \"{}\"", updated.getStatus() != null ? updated.getStatus().getStatus() : null, game != null ? game.getGameDisplayName() : null);
       }
-      catch (Exception e) {
-        LOG.error("Error during tournament service shutdown: {}", e.getMessage(), e);
-      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to update the VPin Mania cabinet status: {}", e.getMessage());
     }
   }
 
@@ -442,9 +559,7 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
       return false;
     }
     try {
-      refreshDefaultCabinet();
-      Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
-      if (cabinet == null) {
+      if (getCabinet() == null) {
         return false;
       }
 
@@ -478,35 +593,12 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
           }
         }
 
-        cabinet.getSettings().setInstalledTables(installedTables);
-        new Thread(() -> {
-          try {
-            maniaClient.getCabinetClient().update(cabinet);
-            long duration = System.currentTimeMillis() - start;
-            LOG.info("VPin Mania table synchronization finished, {} tables synchronized in {}ms.", installedTables.size(), duration);
-          }
-          catch (Exception e) {
-            LOG.error("Cabinet update for sync failed: {}", e.getMessage(), e);
-          }
-        }).start();
+        executor.execute(() -> updateInstalledTables(installedTables, start));
         return true;
       }
       else {
-        if (!cabinet.getSettings().getInstalledTables().isEmpty()) {
-          cabinet.getSettings().setInstalledTables(new ArrayList<>());
-          new Thread(() -> {
-            try {
-              maniaClient.getCabinetClient().update(cabinet);
-            }
-            catch (Exception e) {
-              LOG.error("Cabinet update for sync failed: {}", e.getMessage(), e);
-            }
-          }).start();
-
-          LOG.info("VPin Mania table synchronization has been resetted.");
-        }
-
         LOG.info("VPin Mania table synchronization not enabled.");
+        executor.execute(() -> updateInstalledTables(new ArrayList<>(), System.currentTimeMillis()));
       }
     }
     catch (Exception e) {
@@ -515,25 +607,86 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
     return false;
   }
 
+  private void updateInstalledTables(@NonNull List<InstalledTable> installedTables, long start) {
+    try {
+      maniaClient.getCabinetClient().modifyDefaultCabinet(cabinet -> {
+        List<InstalledTable> existing = cabinet.getSettings().getInstalledTables();
+        if (installedTables.isEmpty() && (existing == null || existing.isEmpty())) {
+          return false;
+        }
+        cabinet.getSettings().setInstalledTables(installedTables);
+        return true;
+      });
+      tablesSyncPending = false;
+      LOG.info("VPin Mania table synchronization finished, {} tables synchronized in {}ms.", installedTables.size(), System.currentTimeMillis() - start);
+    }
+    catch (Exception e) {
+      tablesSyncPending = isRetryable(e);
+      LOG.error("Cabinet update for sync failed: {}", e.getMessage(), e);
+    }
+  }
+
+  /**
+   * The complete list is sent with every synchronization, so the changes of an import or a bulk deletion are collected.
+   */
+  private synchronized void synchronizeTablesDelayed() {
+    if (scheduledTablesSync != null) {
+      scheduledTablesSync.cancel(false);
+    }
+    scheduledTablesSync = executor.schedule(this::synchronizeTables, TABLES_SYNC_DELAY_SECONDS, TimeUnit.SECONDS);
+  }
+
+  /**
+   * Repeats everything that failed because VPin Mania was not available.
+   */
+  private void retryFailedUpdates() {
+    try {
+      if (!isRegistered() || getCabinet() == null) {
+        return;
+      }
+      if (tablesSyncPending) {
+        synchronizeTables();
+      }
+      for (String vpsTableId : pendingScores.getAll()) {
+        if (!maniaSettings.isSubmitAllScores()) {
+          pendingScores.clear();
+          return;
+        }
+        LOG.info("Repeating the highscore submission for VPS table {}", vpsTableId);
+        ManiaTableSyncResult result = synchronizeHighscore(vpsTableId);
+        if (ServerMessages.msg("mania.error.unavailable").equals(result.getError())) {
+          //still not available
+          return;
+        }
+        pendingScores.remove(vpsTableId);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to repeat the VPin Mania updates: {}", e.getMessage(), e);
+    }
+  }
+
   //-------------------- FrontendStatusChangeListener ------------------------------------------------------------------
 
   @Override
   public void frontendLaunched() {
     if (Features.MANIA_ENABLED) {
-      this.setOnline(maniaClient.getCabinetClient().getDefaultCabinetCached());
+      setStatus(true, null);
     }
   }
 
   @Override
   public void frontendRestarted() {
     if (Features.MANIA_ENABLED) {
-      this.setOnline(maniaClient.getCabinetClient().getDefaultCabinetCached());
+      setStatus(true, null);
     }
   }
 
   @Override
   public void frontendExited() {
-    this.setOffline();
+    if (Features.MANIA_ENABLED) {
+      setStatus(false, null);
+    }
   }
 
   //-------------------- PreferenceChangedListener ---------------------------------------------------------------------
@@ -541,9 +694,30 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) throws Exception {
     if (Features.MANIA_ENABLED && propertyName.equals(PreferenceNames.MANIA_SETTINGS)) {
-      maniaSettings = preferencesService.getJsonPreference(PreferenceNames.MANIA_SETTINGS, ManiaSettings.class);
+      ManiaSettings oldSettings = maniaSettings;
+      ManiaSettings settings = preferencesService.getJsonPreference(PreferenceNames.MANIA_SETTINGS, ManiaSettings.class);
+      maniaSettings = settings;
 
-      refreshDefaultCabinet();
+      boolean cabinetChanged = !StringUtils.equals(oldSettings.getApiKey(), settings.getApiKey())
+          || !StringUtils.equals(oldSettings.getCabinetUuid(), settings.getCabinetUuid());
+      boolean statusChanged = oldSettings.isShowOnlineStatus() != settings.isShowOnlineStatus()
+          || oldSettings.isShowActiveGameStatus() != settings.isShowActiveGameStatus()
+          || oldSettings.isShareDiscordActivity() != settings.isShareDiscordActivity();
+      boolean tablesChanged = oldSettings.isSubmitTables() != settings.isSubmitTables()
+          || oldSettings.isSubmitRatings() != settings.isSubmitRatings();
+
+      if (cabinetChanged) {
+        refreshDefaultCabinet();
+      }
+      if (isRegistered()) {
+        //what is not shared anymore is removed from VPin Mania right away
+        if (cabinetChanged || statusChanged) {
+          publishStatus();
+        }
+        if (tablesChanged) {
+          executor.execute(this::synchronizeTables);
+        }
+      }
     }
   }
 
@@ -557,59 +731,48 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
       //launches from the Studio are mostly test runs, so they are not counted as plays, unless there is no other frontend
       boolean studioLaunch = !Features.IS_STANDALONE && TableStatusChangedOrigin.ORIGIN_STUDIO.equals(event.getOrigin());
       if (!studioLaunch && maniaSettings.isSubmitPlayed() && !game.isDisabled() && !StringUtils.isEmpty(game.getExtTableId()) && !StringUtils.isEmpty(game.getExtTableVersionId())) {
-        refreshDefaultCabinet();
-        Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
-
-        if (cabinet != null) {
-          LOG.info("Updating mania played counter for \"{}\"", game.getGameDisplayName());
-          new Thread(() -> maniaClient.getVpsTableClient().updatePlayedCount(game.getExtTableId(), game.getExtTableVersionId())).start();
-        }
+        executor.execute(() -> updatePlayedCount(game));
       }
 
-      if (maniaSettings.isShowActiveGameStatus() || maniaSettings.isShareDiscordActivity()) {
-        updateActiveGame(game, maniaSettings);
+      //a running table means the cabinet is online, it may have been switched offline when the frontend exited
+      setStatus(true, game);
+    }
+  }
+
+  private void updatePlayedCount(@NonNull Game game) {
+    try {
+      if (getCabinet() != null) {
+        LOG.info("Updating mania played counter for \"{}\"", game.getGameDisplayName());
+        maniaClient.getVpsTableClient().updatePlayedCount(game.getExtTableId(), game.getExtTableVersionId());
       }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to update the VPin Mania played counter for \"{}\": {}", game.getGameDisplayName(), e.getMessage());
     }
   }
 
   @Override
   public void tableExited(TableStatusChangedEvent event) {
     if (Features.MANIA_ENABLED) {
-      updateActiveGame(null, null);
+      setStatus(online, null);
     }
-  }
-
-  private void updateActiveGame(@Nullable Game game, @Nullable ManiaSettings settings) {
-    new Thread(() -> {
-      Thread.currentThread().setName("Mania Active Game Updater");
-      try {
-        Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
-        if (cabinet != null) {
-          if (cabinet.getStatus() == null) {
-            cabinet.setStatus(new CabinetStatus());
-          }
-          //a running table means the cabinet is online, it may have been switched offline when the frontend exited
-          if (game != null) {
-            cabinet.getStatus().setStatus(CabinetOnlineStatus.online);
-          }
-          applyActiveGame(cabinet.getStatus(), game, settings);
-          getClient().getCabinetClient().update(cabinet);
-          LOG.info("Updated mania cabinet active game to \"{}\"", game != null ? game.getGameDisplayName() : null);
-        }
-      }
-      catch (Exception e) {
-        LOG.error("Failed to update mania cabinet active game: {}", e.getMessage(), e);
-      }
-    }).start();
   }
 
   /**
    * The table name is only shared with friends when the activity status is enabled,
    * the Discord bot only posts the activity when the explicit Discord flag is set.
+   * If the online status is not shared, the cabinet always looks offline. Only for a game that is shared with Discord
+   * the status is "invisible", because VPin Mania ignores the games of offline cabinets.
    */
-  private static void applyActiveGame(@NonNull CabinetStatus status, @Nullable Game game, @Nullable ManiaSettings settings) {
-    boolean shareActiveGame = game != null && settings != null && settings.isShowActiveGameStatus();
-    boolean shareDiscordActivity = game != null && settings != null && settings.isShareDiscordActivity();
+  static void applyStatus(@NonNull CabinetStatus status, boolean online, @Nullable Game game, @NonNull ManiaSettings settings) {
+    boolean shareActiveGame = game != null && settings.isShowOnlineStatus() && settings.isShowActiveGameStatus();
+    boolean shareDiscordActivity = game != null && settings.isShareDiscordActivity();
+    if (online && settings.isShowOnlineStatus()) {
+      status.setStatus(CabinetOnlineStatus.online);
+    }
+    else {
+      status.setStatus(online && shareDiscordActivity ? CabinetOnlineStatus.invisible : CabinetOnlineStatus.offline);
+    }
     boolean shareVpsIds = shareActiveGame || shareDiscordActivity;
     status.setActiveGame(shareActiveGame ? game.getGameDisplayName() : null);
     status.setActiveGameVpsTableId(shareVpsIds ? game.getExtTableId() : null);
@@ -639,7 +802,7 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
   public void gameCreated(int gameId) {
     if (Features.MANIA_ENABLED) {
       maniaServiceCache.clearGames();
-      synchronizeTables();
+      synchronizeTablesDelayed();
     }
   }
 
@@ -655,7 +818,7 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
   public void gameDeleted(int gameId) {
     if (Features.MANIA_ENABLED) {
       maniaServiceCache.clearGames();
-      synchronizeTables();
+      synchronizeTablesDelayed();
     }
   }
 
@@ -666,17 +829,29 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
     }
   }
 
+  /**
+   * The id and the API key are only removed after the cabinet has been deleted on VPin Mania, so that a failed
+   * deletion can be repeated.
+   */
   public boolean deleteCabinet() {
     if (!Features.MANIA_ENABLED) {
       return false;
     }
     try {
-      maniaSettings = preferencesService.getJsonPreference(PreferenceNames.MANIA_SETTINGS, ManiaSettings.class);
-      maniaSettings.setCabinetUuid(null);
-      maniaSettings.setApiKey(null);
-      preferencesService.savePreference(maniaSettings);
+      ManiaSettings settings = preferencesService.getJsonPreference(PreferenceNames.MANIA_SETTINGS, ManiaSettings.class);
+      if (!StringUtils.isEmpty(settings.getCabinetUuid())) {
+        maniaClient.getRestClient().setApiKey(settings.getApiKey());
+        if (!maniaClient.getCabinetClient().deleteCabinet(settings.getCabinetUuid())) {
+          return false;
+        }
+      }
 
-      return maniaClient.getCabinetClient().deleteCabinet();
+      settings.setCabinetUuid(null);
+      settings.setApiKey(null);
+      preferencesService.savePreference(settings);
+      maniaClient.getCabinetClient().clearCache();
+      pendingScores.clear();
+      return true;
     }
     catch (Exception e) {
       LOG.info("Failed to delete cabinet from VPin Mania: {}", e.getMessage(), e);
@@ -685,26 +860,27 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
   }
 
   public void shutdown() {
-    this.setOffline();
-    LOG.info("Cabinet has been set into offline mode.");
+    executor.shutdownNow();
+    if (Features.MANIA_ENABLED && maniaClient != null) {
+      online = false;
+      activeGame = null;
+      doPublishStatus();
+      LOG.info("Cabinet has been set into offline mode.");
+    }
   }
 
   @Override
   public void onApplicationEvent(ApplicationReadyEvent event) {
     try {
       if (Features.MANIA_ENABLED) {
-        refreshDefaultCabinet();
-        Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
-        if (cabinet != null) {
-          new Thread(() -> {
-            Thread.currentThread().setName("VPin Mania Tables Synchronizer");
-            LOG.info("Cabinet is registered on VPin-Mania");
-            synchronizeTables();
-          }).start();
+        if (isRegistered()) {
+          LOG.info("Cabinet is registered on VPin-Mania");
+          executor.execute(this::synchronizeTables);
         }
         else {
           LOG.info("Cabinet is not registered on VPin-Mania");
         }
+        executor.scheduleWithFixedDelay(this::retryFailedUpdates, 1, RETRY_INTERVAL_MINUTES, TimeUnit.MINUTES);
       }
     }
     catch (Exception e) {
@@ -720,13 +896,25 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
   @Override
   public void highscoreUpdated(@NonNull Game game, @NonNull Highscore highscore) {
     if (Features.MANIA_ENABLED) {
-      Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
-      if (cabinet != null) {
-        String extTableId = game.getExtTableId();
-        if (!StringUtils.isEmpty(extTableId)) {
-          synchronizeHighscore(extTableId);
-        }
+      String extTableId = game.getExtTableId();
+      if (!StringUtils.isEmpty(extTableId) && isRegistered() && maniaSettings.isSubmitAllScores()) {
+        executor.execute(() -> submitHighscores(extTableId));
       }
+    }
+  }
+
+  private void submitHighscores(@NonNull String vpsTableId) {
+    try {
+      if (getCabinet() != null) {
+        synchronizeHighscore(vpsTableId);
+      }
+      else {
+        LOG.info("The highscore submission for VPS table {} will be repeated, the VPin Mania cabinet is not available.", vpsTableId);
+        pendingScores.add(vpsTableId);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to submit the highscores of VPS table {}: {}", vpsTableId, e.getMessage(), e);
     }
   }
 
@@ -751,12 +939,8 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
         maniaSettings = preferencesService.getJsonPreference(PreferenceNames.MANIA_SETTINGS, ManiaSettings.class);
 
         refreshDefaultCabinet();
-        Cabinet cabinet = maniaClient.getCabinetClient().getDefaultCabinetCached();
         preferencesService.addChangeListener(this);
-
-        new Thread(() -> {
-          setOnline(cabinet);
-        }).start();
+        setStatus(true, null);
 
         highscoreService.addHighscoreChangeListener(this);
       }

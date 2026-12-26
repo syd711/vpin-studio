@@ -52,4 +52,29 @@ public class FolderMonitoringThreadTest {
       monitor.stopMonitoring();
     }
   }
+
+  @Test
+  void monitorSurvivesFailingListener() throws Exception {
+    Set<File> notified = ConcurrentHashMap.newKeySet();
+    FolderMonitoringThread monitor = new FolderMonitoringThread((f, file) -> {
+      if (file != null) {
+        notified.add(file);
+      }
+      throw new IllegalStateException("listener failed");
+    }, false, false);
+    monitor.setFolder(folder.toFile());
+    try {
+      for (String name : new String[]{"first.zip", "second.zip"}) {
+        File file = Files.writeString(folder.resolve(name), "x").toFile();
+        long end = System.currentTimeMillis() + 15000;
+        while (!notified.contains(file) && System.currentTimeMillis() < end) {
+          Thread.sleep(50);
+        }
+        assertTrue(notified.contains(file), name);
+      }
+    }
+    finally {
+      monitor.stopMonitoring();
+    }
+  }
 }

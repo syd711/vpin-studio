@@ -25,7 +25,7 @@ public class FXUtil {
     if (parent instanceof TitledPane) {
       TitledPane titledPane = (TitledPane) parent;
       Node content = titledPane.getContent();
-      nodeId = content.idProperty().get();
+      nodeId = content != null ? content.getId() : null;
 
       if (nodeId != null && nodeId.equals(id)) {
         return (T) content;
@@ -50,7 +50,7 @@ public class FXUtil {
         for (Node itemNode : splitPane.getItems()) {
           nodeId = itemNode.idProperty().get();
 
-          if (nodeId != null && id.equals(id)) {
+          if (nodeId != null && nodeId.equals(id)) {
             return (T) itemNode;
           }
 

@@ -52,9 +52,8 @@ public class FXResizeHelper {
   private static final String MAXIMIZE_BUTTON_KEY = "fxResizeHelper.maximizeButton";
   private Node maximizeButton;
 
-  // tracks how the stage's geometry was last set, so keyboard/mouse maximize, snap, and
-  // restore actions agree on where "restore" should return the stage to
-  private enum WindowState { NORMAL, MAXIMIZED, SNAPPED_LEFT, SNAPPED_RIGHT }
+  // tracks how the stage's geometry was last set, so that "restore" returns to the last normal bounds
+  private enum WindowState { NORMAL, MAXIMIZED }
 
   private WindowState windowState = WindowState.NORMAL;
 
@@ -161,13 +160,6 @@ public class FXResizeHelper {
     }
   }
 
-  /**
-   * Minimize the stage.
-   */
-  public void minimize() {
-    STAGE.setIconified(true);
-  }
-
   // tolerance for comparing stage size against screen bounds, to absorb DPI-scaling rounding
   private static final double MAXIMIZED_EPSILON = 1.0;
 
@@ -213,11 +205,12 @@ public class FXResizeHelper {
     boolean mIsMaximized = isMaximized(STAGE, screen);
 
     if (mIsMaximized) {
-      STAGE.setX(mXStore);
-      STAGE.setY(mYStore);
-
-      double width = mWidthStore > 0 ? mWidthStore : STAGE.getWidth() - 100;
-      double height = mHeightStore > 0 ? mHeightStore : STAGE.getHeight() - 100;
+      // nothing is stored if the stage has been opened with the size of the screen: stay on this screen then
+      boolean stored = mWidthStore > 0 && mHeightStore > 0;
+      double width = stored ? mWidthStore : STAGE.getWidth() - 100;
+      double height = stored ? mHeightStore : STAGE.getHeight() - 100;
+      STAGE.setX(stored ? mXStore : screen.getVisualBounds().getMinX() + 50);
+      STAGE.setY(stored ? mYStore : screen.getVisualBounds().getMinY() + 50);
 
       if (width > 0) {
         STAGE.setWidth(width);
@@ -254,69 +247,6 @@ public class FXResizeHelper {
       windowState = WindowState.MAXIMIZED;
     }
     return !mIsMaximized;
-  }
-
-  /**
-   * Maximizes the stage to fill the current screen's visual bounds, mirroring the OS Win+Up
-   * shortcut. No-op if already maximized.
-   */
-  public void maximize() {
-    if (windowState == WindowState.MAXIMIZED) {
-      return;
-    }
-    storeNormalGeometry();
-
-    Rectangle2D bounds = getScreen(STAGE).getVisualBounds();
-    STAGE.setX(bounds.getMinX());
-    STAGE.setY(bounds.getMinY());
-    STAGE.setWidth(bounds.getWidth());
-    STAGE.setHeight(bounds.getHeight());
-    windowState = WindowState.MAXIMIZED;
-  }
-
-  /**
-   * Snaps the stage to the left half of the current screen, mirroring the OS Win+Left shortcut.
-   */
-  public void snapLeft() {
-    snap(true);
-  }
-
-  /**
-   * Snaps the stage to the right half of the current screen, mirroring the OS Win+Right shortcut.
-   */
-  public void snapRight() {
-    snap(false);
-  }
-
-  private void snap(boolean left) {
-    storeNormalGeometry();
-
-    Rectangle2D bounds = getScreen(STAGE).getVisualBounds();
-    // the stage can't shrink below its min width, so on screens where a true half would be
-    // narrower than that, fall back to the min width and keep the window flush with its edge
-    double width = Math.min(Math.max(bounds.getWidth() / 2, STAGE.getMinWidth()), bounds.getWidth());
-
-    STAGE.setY(bounds.getMinY());
-    STAGE.setHeight(bounds.getHeight());
-    STAGE.setWidth(width);
-    STAGE.setX(left ? bounds.getMinX() : bounds.getMaxX() - width);
-    windowState = left ? WindowState.SNAPPED_LEFT : WindowState.SNAPPED_RIGHT;
-  }
-
-  /**
-   * Mirrors the OS Win+Down shortcut: restores a maximized/snapped stage to its previous bounds,
-   * or minimizes it if it's already at its normal (non-maximized, non-snapped) size.
-   */
-  public void restoreOrMinimize() {
-    if (windowState == WindowState.NORMAL) {
-      minimize();
-      return;
-    }
-    STAGE.setX(mXStore);
-    STAGE.setY(mYStore);
-    STAGE.setWidth(mWidthStore);
-    STAGE.setHeight(mHeightStore);
-    windowState = WindowState.NORMAL;
   }
 
   private void storeNormalGeometry() {
@@ -451,7 +381,7 @@ public class FXResizeHelper {
       EventHandler<MouseEvent> handler = LISTENER.get(activeCursor);
       if (handler != null) {
         // a manual move/resize makes the geometry user-defined again, so a later restore
-        // shouldn't jump back to a stale maximized/snapped position
+        // shouldn't jump back to a stale position
         windowState = WindowState.NORMAL;
         handler.handle(event);
       }
@@ -489,10 +419,6 @@ public class FXResizeHelper {
   }
 
   /**
-   * Maps a Scene position to the resize/drag cursor of the hit-zone it falls into
-   * ({@link Cursor#DEFAULT} if it is in none).
-   */
-  /**
    * @return true if the node is (inside) a button, menu button or split menu button
    */
   public static boolean isOnButton(javafx.scene.Node node) {
@@ -509,6 +435,10 @@ public class FXResizeHelper {
     return null;
   }
 
+  /**
+   * Maps a Scene position to the resize/drag cursor of the hit-zone it falls into
+   * ({@link Cursor#DEFAULT} if it is in none).
+   */
   private Cursor cursorAt(double sx, double sy) {
     double left = MARGIN;
     double top = MARGIN;

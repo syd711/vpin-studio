@@ -1,6 +1,7 @@
 package de.mephisto.vpin.commons.utils;
 
 import de.mephisto.vpin.commons.MacOSUpdater;
+import de.mephisto.vpin.commons.utils.runtime.RuntimeUpdater;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
@@ -29,6 +30,16 @@ public class Updater {
 
   // guards against two overlapping downloads writing to the same temp/target file concurrently
   private final static Set<String> ACTIVE_DOWNLOADS = ConcurrentHashMap.newKeySet();
+
+  // targets whose last download failed, so that whoever polls the progress does not wait forever
+  private final static Set<String> FAILED_DOWNLOADS = ConcurrentHashMap.newKeySet();
+
+  /**
+   * Returned by {@link #getDownloadProgress(String, long)} if the download failed.
+   */
+  public final static int DOWNLOAD_FAILED = -1;
+
+  private final static int CONNECT_TIMEOUT_MS = 10000;
 
   public final static String BASE_URL = "https://github.com/syd711/vpin-studio/releases/download/%s/";
   private final static String LATEST_RELEASE_URL = "https://github.com/syd711/vpin-studio/releases/latest";
@@ -62,6 +73,7 @@ public class Updater {
     if (ACTIVE_DOWNLOADS.contains(zip.getAbsolutePath())) {
       return;
     }
+    FAILED_DOWNLOADS.remove(zip.getAbsolutePath());
     if (zip.exists() && !zip.delete()) {
       LOG.warn("Failed to delete stale download {}", zip.getAbsolutePath());
     }
@@ -71,11 +83,17 @@ public class Updater {
     }
   }
 
+  /**
+   * @return the progress in percent, 100 if the archive is complete or {@link #DOWNLOAD_FAILED}
+   */
   public static int getDownloadProgress(String targetZip, long estimatedSize) {
     File tmp = new File(getWriteableBaseFolder(), targetZip + DOWNLOAD_SUFFIX);
     File zip = new File(getWriteableBaseFolder(), targetZip);
     if (zip.exists() && !ACTIVE_DOWNLOADS.contains(zip.getAbsolutePath())) {
       return 100;
+    }
+    if (FAILED_DOWNLOADS.contains(zip.getAbsolutePath())) {
+      return DOWNLOAD_FAILED;
     }
 
     int percentage = (int) (tmp.length() * 100 / estimatedSize);
@@ -98,19 +116,19 @@ public class Updater {
       return false;
     }
 
+    // next to the target, so that moving it is only a rename
+    File tmp = new File(target.getAbsoluteFile().getParentFile(), target.getName() + DOWNLOAD_SUFFIX);
+    boolean success = false;
+    FAILED_DOWNLOADS.remove(downloadKey);
     try {
       LOG.info("Downloading {}", downloadUrl);
       URL url = URI.create(downloadUrl).toURL();
       HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+      connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
       connection.setReadTimeout(5000);
       connection.setUseCaches(false);
       connection.setRequestProperty("Cache-Control", "no-cache, no-store");
       connection.setRequestProperty("Pragma", "no-cache");
-
-      File tmp = new File(getWriteableBaseFolder(), target.getName() + DOWNLOAD_SUFFIX);
-      if (tmp.exists()) {
-        tmp.delete();
-      }
 
       long expectedLength;
       long bytesWritten = 0;
@@ -128,7 +146,6 @@ public class Updater {
       if (expectedLength > 0 && bytesWritten != expectedLength) {
         LOG.error("Download of \"{}\" is incomplete or corrupt: expected {} bytes, but received {} bytes. Discarding download.",
             downloadUrl, expectedLength, bytesWritten);
-        tmp.delete();
         return false;
       }
 
@@ -141,10 +158,10 @@ public class Updater {
       // installed right away. A copy of the 500 MB server zip was still running then and was cut off by the
       // server shutdown, leaving a corrupt archive (Windows preallocates the full length, the rest is zeros).
       if (!moveIntoPlace(tmp, target)) {
-        tmp.delete();
         return false;
       }
       LOG.info("Download of {}/({}) finished", target.getAbsolutePath(), target.length());
+      success = true;
       return true;
     }
     catch (Exception e) {
@@ -152,6 +169,12 @@ public class Updater {
       return false;
     }
     finally {
+      if (!success) {
+        FAILED_DOWNLOADS.add(downloadKey);
+        if (tmp.exists() && !tmp.delete()) {
+          LOG.warn("Failed to delete download temp file {}", tmp.getAbsolutePath());
+        }
+      }
       ACTIVE_DOWNLOADS.remove(downloadKey);
     }
   }
@@ -341,12 +364,17 @@ public class Updater {
     }).start();
   }
 
+  /**
+   * @return the version of the latest release, null if it could not be resolved
+   */
+  @Nullable
   public static String checkForUpdate() {
     try {
       URL obj = URI.create(LATEST_RELEASE_URL).toURL();
       HttpURLConnection conn = (HttpURLConnection) obj.openConnection();
       conn.setInstanceFollowRedirects(true);
       HttpURLConnection.setFollowRedirects(true);
+      conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
       conn.setReadTimeout(5000);
       conn.addRequestProperty("Accept-Language", "en-US,en;q=0.8");
       conn.addRequestProperty("User-Agent", "Mozilla");
@@ -355,7 +383,12 @@ public class Updater {
       int responseCode = conn.getResponseCode(); //DO NOT DELETE!!!!
 
       String s = conn.getURL().toString();
-      LATEST_VERSION = s.substring(s.lastIndexOf("/") + 1);
+      String version = parseReleaseVersion(responseCode, s);
+      if (version == null) {
+        LOG.error("Update check failed: HTTP {} for {}", responseCode, s);
+        return null;
+      }
+      LATEST_VERSION = version;
       return LATEST_VERSION;
     }
     catch (Exception e) {
@@ -364,23 +397,23 @@ public class Updater {
     return null;
   }
 
+  /**
+   * GitHub redirects ".../releases/latest" to ".../releases/tag/[version]". Without the redirect, there is no version.
+   */
+  @Nullable
+  static String parseReleaseVersion(int responseCode, String url) {
+    String version = url.substring(url.lastIndexOf("/") + 1);
+    return responseCode == HttpURLConnection.HTTP_OK && version.matches("\\d+(\\.\\d+)*.*") ? version : null;
+  }
+
+  /**
+   * Compares dotted versions of any length, missing segments count as 0.
+   */
   public static boolean isLargerVersionThan(String versionA, String versionB) {
     if (versionA == null || versionB == null) {
       return false;
     }
-
-    List<Integer> versionASegments = Arrays.stream(versionA.split("\\.")).map(Integer::parseInt).toList();
-    List<Integer> versionBSegments = Arrays.stream(versionB.split("\\.")).map(Integer::parseInt).toList();
-
-    for (int i = 0; i < versionBSegments.size(); i++) {
-      if (versionASegments.get(i).intValue() == versionBSegments.get(i).intValue()) {
-        continue;
-      }
-
-      return versionASegments.get(i) > versionBSegments.get(i);
-    }
-
-    return false;
+    return RuntimeUpdater.compareVersions(versionA, versionB) > 0;
   }
 
   public static String loadTemplate(String templateName) throws IOException {

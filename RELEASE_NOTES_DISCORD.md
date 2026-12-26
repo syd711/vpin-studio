@@ -20,10 +20,12 @@ VPin Studio version **6.2.0** has been released. Please read the summary of the 
 
 **Important Fixes**
 - **iScored and Discord**: No more old or duplicate scores, and first scores on new tables are posted.
+- **VPin Mania**: Scores are no longer lost when you are offline for a moment, and hiding your online status works.
 - **VR**: Many fixes for playing in VR with VPX 10.9.
 - **PinballX**: Pause menu and highscore detection work again.
 - **Backups**: Restoring brings back all media and highscores.
 - **Achievements**: Games are no longer lost when a table is closed by VPin Studio.
+- **Updates**: The update dialog shows an error instead of hanging when a download fails.
 
 Full release notes and download:
 https://github.com/syd711/vpin-studio/releases/tag/6.2.0

@@ -45,6 +45,12 @@ public class LocalUISettings {
   public static final String THEME = "theme";
   public static final String DEFAULT_THEME = "dark";
 
+  /**
+   * Windows parks minimized windows at -32000/-32000 (divided by the display scaling). Other negative positions are
+   * valid: they belong to monitors left of or above the primary one.
+   */
+  private static final int MINIMIZED_POSITION = -8000;
+
   private static PropertiesStore store;
 
   private static List<LocalSettingsChangeListener> listeners;
@@ -188,23 +194,23 @@ public class LocalUISettings {
   }
 
   public static void saveLocation(int x, int y, int width, int height) {
-    if (y >= 0) {
-      store.set("x", x);
-      store.set("y", y);
-      store.set("width", width);
-      store.set("height", height);
+    if (isValidLocation(x, y)) {
+      store.set(Map.of("x", String.valueOf(x), "y", String.valueOf(y),
+          "width", String.valueOf(width), "height", String.valueOf(height)));
       LOG.info("Saved window position to store.");
     }
   }
 
   public static void saveLocation(String id, int x, int y, int width, int height) {
-    if (y >= 0 && id != null) {
-      store.set(id + ".x", x);
-      store.set(id + ".y", y);
-      store.set(id + ".width", width);
-      store.set(id + ".height", height);
+    if (id != null && isValidLocation(x, y)) {
+      store.set(Map.of(id + ".x", String.valueOf(x), id + ".y", String.valueOf(y),
+          id + ".width", String.valueOf(width), id + ".height", String.valueOf(height)));
       LOG.info("Saved window position to store for " + id);
     }
+  }
+
+  static boolean isValidLocation(int x, int y) {
+    return x > MINIMIZED_POSITION && y > MINIMIZED_POSITION;
   }
 
   public static Rectangle getPosition() {

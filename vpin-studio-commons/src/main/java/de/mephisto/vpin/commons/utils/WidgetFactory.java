@@ -556,7 +556,7 @@ public class WidgetFactory {
       new KeywordRule("#", "mdi2m-music-accidental-sharp", MatchType.ANYWHERE)
   );
 
-  private static String determineIconLiteral(String nameLower) {
+  static String determineIconLiteral(String nameLower) {
     for (KeywordRule rule : keywordRules) {
       String pattern = switch (rule.getType()) {
         case EXACT -> "\\b" + Pattern.quote(rule.getKeyword()) + "\\b";
@@ -575,10 +575,11 @@ public class WidgetFactory {
     if (firstChar == '#') {
       return "mdi2v-view-list";
     }
-    if (Character.isLetter(firstChar)) {
+    // there are only icons for ASCII characters, any other literal is rejected by the icon font
+    if (firstChar >= 'a' && firstChar <= 'z') {
       return "mdi2a-alpha-" + nameLower.charAt(0) + "-circle";
     }
-    else if (Character.isDigit(firstChar)) {
+    else if (firstChar >= '0' && firstChar <= '9') {
       return "mdi2n-numeric-" + nameLower.charAt(0) + "-circle";
     }
     else {
@@ -925,13 +926,10 @@ public class WidgetFactory {
       dialogHeaderController.setMaximizeable(LocalUISettings.isMaximizeable(stateId));
     }
 
-    if (modalStateId != null && !LocalUISettings.isModal(modalStateId)) {
-      stage.initModality(Modality.NONE);
-    }
-    else {
-      stage.initOwner(owner);
-      stage.initModality(Modality.APPLICATION_MODAL);
-    }
+    // non-modal dialogs have the owner too: they stay on top of it and are closed together with it
+    stage.initOwner(owner);
+    boolean modal = modalStateId == null || LocalUISettings.isModal(modalStateId);
+    stage.initModality(modal ? Modality.APPLICATION_MODAL : Modality.NONE);
 
     stage.setTitle(title);
     stage.setUserData(controller);
@@ -952,7 +950,6 @@ public class WidgetFactory {
       }
     }
 
-    stage.initOwner(owner);
     Scene scene = new Scene(root, Color.TRANSPARENT);
     stage.setScene(scene);
     scene.getRoot().setStyle("-fx-border-width: 1;-fx-border-color: #605E5E;");
@@ -992,7 +989,7 @@ public class WidgetFactory {
    * (disconnected screen, resolution change, undocked laptop, etc.), which would otherwise
    * place an application-modal dialog off-screen and make the whole app appear to hang.
    */
-  private static boolean isOnScreen(Rectangle position) {
+  public static boolean isOnScreen(Rectangle position) {
     double minVisible = 20;
     return !Screen.getScreensForRectangle(position.getX(), position.getY(), Math.max(position.getWidth(), minVisible), Math.max(position.getHeight(), minVisible)).isEmpty();
   }

@@ -377,17 +377,22 @@ public class AccountClient extends VPinManiaClientService {
   @Nullable
   public Account getAccountByUuid(@NonNull String uuid) {
     try {
-      List<Account> accounts = searchAccounts(uuid);
-      Optional<Account> first = accounts.stream().filter(a -> a.getUuid().equals(uuid)).findFirst();
-      if (first.isEmpty()) {
-        return null;
-      }
-
-      return first.get();
+      return findAccountByUuid(uuid);
     }
     catch (Exception e) {
       LOG.error("Account request '{}' failed: {}", "account/search", RestClient.mask(e.getMessage()));
       return null;
     }
+  }
+
+  /**
+   * Same as {@link #getAccountByUuid(String)}, but a failed request can be distinguished from a missing account.
+   *
+   * @return account or null if not found
+   * @throws ResponseStatusException if the request failed, e.g. because VPin Mania can not be reached
+   */
+  @Nullable
+  public Account findAccountByUuid(@NonNull String uuid) {
+    return searchAccounts(uuid).stream().filter(a -> uuid.equals(a.getUuid())).findFirst().orElse(null);
   }
 }

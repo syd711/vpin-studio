@@ -81,6 +81,7 @@ hs_err_pid*
 /resources/achievements/
 resources/media-raw/
 resources/media-cropped/
+/resources/mania-pending-scores.txt
 /resources/overlay.png
 /resources/overlay.jpg
 /resources/pinemhi/pinemhi.ini

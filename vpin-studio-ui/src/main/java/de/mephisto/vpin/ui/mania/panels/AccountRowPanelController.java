@@ -4,9 +4,9 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.connectors.mania.model.Account;
 import de.mephisto.vpin.connectors.mania.model.AccountVisibility;
 import de.mephisto.vpin.connectors.mania.model.Cabinet;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.mania.util.ManiaAvatarCache;
-import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
@@ -43,17 +43,23 @@ public class AccountRowPanelController implements Initializable {
     visibilityCheckbox.selectedProperty().addListener(new ChangeListener<Boolean>() {
       @Override
       public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean newValue) {
-        try {
-          account.setVisibility(newValue ? AccountVisibility.searchable : AccountVisibility.hidden);
-          Cabinet defaultCabinetCached = maniaClient.getCabinetClient().getDefaultCabinetCached();
-          maniaClient.getAccountClient().update(defaultCabinetCached.getId(), account);
-        }
-        catch (Exception e) {
-          LOG.error("Failed to save mania account: " + e.getMessage(), e);
-          Platform.runLater(() -> {
-            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_save_mania_account", e.getMessage()));
-          });
-        }
+        account.setVisibility(newValue ? AccountVisibility.searchable : AccountVisibility.hidden);
+        visibilityCheckbox.setDisable(true);
+        JFXFuture.runAsync(() -> {
+              try {
+                Cabinet defaultCabinetCached = maniaClient.getCabinetClient().getDefaultCabinetCached();
+                maniaClient.getAccountClient().update(defaultCabinetCached.getId(), account);
+              }
+              catch (Exception e) {
+                throw new JFXFuture.JFXRuntimeException(e.getMessage(), e);
+              }
+            })
+            .thenLater(() -> visibilityCheckbox.setDisable(false))
+            .onErrorLater(e -> {
+              LOG.error("Failed to save mania account: {}", e.getMessage(), e);
+              visibilityCheckbox.setDisable(false);
+              WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_save_mania_account", e.getMessage()));
+            });
       }
     });
 

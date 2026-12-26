@@ -1,7 +1,7 @@
 package de.mephisto.vpin.commons.utils.media;
 
 import org.jspecify.annotations.NonNull;
-import javafx.application.Platform;
+import javafx.animation.PauseTransition;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.DoubleBinding;
 import javafx.geometry.Pos;
@@ -39,32 +39,39 @@ public class AudioMediaPlayer extends AssetMediaPlayer {
     setLoading();
 
     Media media = new Media(url);
-    mediaPlayer = new MediaPlayer(media);
+    final MediaPlayer player = new MediaPlayer(media);
+    mediaPlayer = player;
 
-    mediaPlayer.setOnError(() -> {
-      LOG.warn("Media player error: " + mediaPlayer.getError() + ", URL: " + mediaPlayer.getMedia().getSource());
+    player.setOnError(() -> {
+      LOG.warn("Media player error: " + player.getError() + ", URL: " + player.getMedia().getSource());
+      boolean retry = retryCounter < 1 && !isNonRecoverable(player.getError());
+      // release the native resources of the failed player
+      disposeQuietly(player);
+      if (disposed) {
+        return;
+      }
 
-      if (retryCounter < 1 && !isNonRecoverable(mediaPlayer.getError())) {
+      if (retry) {
         retryCounter++;
-        Platform.runLater(() -> {
-          super.disposeMedia();
-          try {
-            Thread.sleep(500);
+        PauseTransition delay = new PauseTransition(Duration.millis(500));
+        delay.setOnFinished(event -> {
+          if (!disposed) {
+            render(url);
           }
-          catch (InterruptedException e) {
-            throw new RuntimeException(e);
-          }
-          render(url);
         });
+        delay.play();
       }
       else {
-        // release the native resources of the failed player, no retry possible
-        super.disposeMedia();
+        disposeMedia();
         setCenter(getErrorLabel());
       }
     });
 
-    mediaPlayer.setOnReady(() -> {
+    player.setOnReady(() -> {
+      if (disposed) {
+        disposeQuietly(player);
+        return;
+      }
       for (MediaPlayerListener listener : this.listeners) {
         listener.onReady(media);
       }

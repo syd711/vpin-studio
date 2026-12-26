@@ -258,7 +258,8 @@ public class SystemResource {
 
   @GetMapping("/muted")
   public boolean isMuted() {
-    return WindowsVolumeControl.isMuted();
+    // null if unknown, e.g. without an audio device
+    return Boolean.TRUE.equals(WindowsVolumeControl.isMuted());
   }
 
 
@@ -335,7 +336,7 @@ public class SystemResource {
       // the new jars need a newer runtime: stage it first, the update script swaps it before the new jar starts
       RuntimeManifest manifest = RuntimeUpdater.loadManifest(version);
       RuntimeInfo runtimeInfo = RuntimeUpdater.getRuntimeInfo(manifest);
-      if (runtimeInfo.isUpdateRequired() && !runtimeInfo.isPendingSwap()) {
+      if (runtimeInfo.isUpdateRequired()) {
         LOG.info("Release {} requires runtime {}, staging it before the update: {}", version, runtimeInfo.getMinimumDistroVersion(), runtimeInfo);
         RuntimeUpdater.stage(manifest);
       }

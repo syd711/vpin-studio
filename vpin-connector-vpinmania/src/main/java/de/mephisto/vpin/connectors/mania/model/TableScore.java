@@ -5,6 +5,7 @@ import java.util.Objects;
 
 public class TableScore {
   private Date creationDate;
+  private boolean creationDateUnknown;
   private long id;
   private long accountId;
   private String accountUUID;
@@ -16,6 +17,18 @@ public class TableScore {
   private String vpsTableId;
   private String vpsVersionId;
   private int position;
+
+  /**
+   * The score already existed with the first scan of the table, the creation date is only the date of that scan.
+   * Such scores are not counted for challenges.
+   */
+  public boolean isCreationDateUnknown() {
+    return creationDateUnknown;
+  }
+
+  public void setCreationDateUnknown(boolean creationDateUnknown) {
+    this.creationDateUnknown = creationDateUnknown;
+  }
 
   public int getPosition() {
     return position;

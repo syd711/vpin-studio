@@ -241,7 +241,8 @@ public class WidgetCompetitionSummaryController extends WidgetController impleme
       String extTableId = game.getExtTableId();
       if (!StringUtils.isEmpty(extTableId)) {
         PaginatedTableScoreDetails highscoresByTable = ServerFX.maniaClient.getHighscoreClient().getHighscoresByTable(extTableId);
-        scoreSummary = fromManiaScores(highscoresByTable.getData());
+        // null if VPin Mania can not be reached
+        scoreSummary = highscoresByTable != null ? fromManiaScores(highscoresByTable.getData()) : new ScoreSummaryRepresentation();
       }
       else {
         scoreSummary = new ScoreSummaryRepresentation();

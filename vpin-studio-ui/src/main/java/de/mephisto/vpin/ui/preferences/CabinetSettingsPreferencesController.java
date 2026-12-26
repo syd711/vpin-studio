@@ -13,6 +13,7 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.PreferenceBindingUtil;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.StudioFileChooser;
+import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -93,19 +94,15 @@ public class CabinetSettingsPreferencesController implements Initializable {
       }
       if (cabinet != null) {
         vpinNameText.textProperty().addListener((observableValue, s, t1) -> debouncer.debounce("cabinetName", () -> {
-          if (StringUtils.isEmpty(t1)) {
-            cabinet.setDisplayName(UIDefaults.VPIN_NAME);
-          }
-          else {
-            cabinet.setDisplayName(t1);
-          }
-
           try {
-            maniaClient.getCabinetClient().update(cabinet);
+            maniaClient.getCabinetClient().modifyDefaultCabinet(c -> {
+              c.setDisplayName(StringUtils.isEmpty(t1) ? UIDefaults.VPIN_NAME : t1);
+              return true;
+            });
           }
           catch (Exception e) {
             LOG.error("Failed to update cabinet name for VPin Mania: " + e.getMessage(), e);
-            WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.failed_to_update_cabinet_name_for_vpin", e.getMessage()));
+            Platform.runLater(() -> WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("msg.failed_to_update_cabinet_name_for_vpin", e.getMessage())));
           }
         }, 500)); 
       }

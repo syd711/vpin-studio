@@ -21,6 +21,7 @@ import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.net.URL;
 import java.util.ResourceBundle;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
@@ -173,6 +174,9 @@ public class UpdateDialogController implements Initializable, DialogController {
             while (true) {
               int progress = client.getSystemService().getServerUpdateProgress();
               LOG.info("Server Update Download: " + progress);
+              if (progress < 0) {
+                throw new IOException("Download of the server update failed.");
+              }
               updateProgress(progress, 100);
               Thread.sleep(1000);
               Platform.runLater(() -> {
@@ -230,6 +234,7 @@ public class UpdateDialogController implements Initializable, DialogController {
         };
       }
     };
+    serverService.setOnFailed(event -> showFailure(serverLabel, serverProgress, serverService.getException()));
     serverService.start();
   }
 
@@ -241,9 +246,15 @@ public class UpdateDialogController implements Initializable, DialogController {
           @Override
           protected Object call() throws Exception {
             client.getSystemService().startRemoteClientUpdate(newServerVersion);
+            boolean downloaded = true;
             while (true) {
               int progress = client.getSystemService().getRemoteClientProgress();
               LOG.info("Server Remote Client Download: " + progress);
+              if (progress < 0) {
+                // the server is already updated, so this client still has to follow
+                downloaded = false;
+                break;
+              }
               updateProgress(progress, 100);
               Thread.sleep(1000);
               Platform.runLater(() -> {
@@ -260,7 +271,7 @@ public class UpdateDialogController implements Initializable, DialogController {
               remoteClientProgress.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
             });
 
-            boolean result = client.getSystemService().installRemoteClientUpdate();
+            boolean result = downloaded && client.getSystemService().installRemoteClientUpdate();
             Platform.runLater(() -> {
               if (result) {
                 remoteClientLabel.setText(Messages.get("updater.remote_client_update_successful", newServerVersion));
@@ -283,6 +294,7 @@ public class UpdateDialogController implements Initializable, DialogController {
         };
       }
     };
+    remoteClientService.setOnFailed(event -> showFailure(remoteClientLabel, remoteClientProgress, remoteClientService.getException()));
     remoteClientService.start();
   }
 
@@ -327,6 +339,9 @@ public class UpdateDialogController implements Initializable, DialogController {
 
               int progress = Updater.getDownloadProgress(file, Updater.UI_ZIP_SIZE);
               LOG.info("Client Update Download: " + progress);
+              if (progress < 0) {
+                throw new IOException("Download of the client update failed.");
+              }
               updateProgress(progress, 100);
               Thread.sleep(1000);
               Platform.runLater(() -> {
@@ -350,7 +365,14 @@ public class UpdateDialogController implements Initializable, DialogController {
         };
       }
     };
+    clientService.setOnFailed(event -> showFailure(clientLabel, clientProgress, clientService.getException()));
     clientService.start();
+  }
+
+  private void showFailure(Label label, ProgressBar progressBar, Throwable e) {
+    LOG.error("Update failed: {}", e.getMessage(), e);
+    label.setText(Messages.get("updater.update_failed_log"));
+    progressBar.setProgress(0);
   }
 
   private void resetShowUpdateInfoFlag() {

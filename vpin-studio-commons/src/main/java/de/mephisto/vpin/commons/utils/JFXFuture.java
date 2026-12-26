@@ -3,9 +3,13 @@ package de.mephisto.vpin.commons.utils;
 import de.mephisto.vpin.restclient.util.ReturnMessage;
 import javafx.application.Platform;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -24,16 +28,47 @@ import java.util.function.Supplier;
  * OR
  * CompletableFuture<Void> f = ...
  * JFXFuture.onErrorLater(f, ex -> deal with exception on JavaFX thread );
+ * An exception nobody deals with is logged.
  */
 public class JFXFuture<T> {
 
+  private final static Logger LOG = LoggerFactory.getLogger(JFXFuture.class);
+
   protected CompletableFuture<T> res;
+
+  /**
+   * Set once somebody continues with the result: the exception is passed on then and must not be logged here.
+   */
+  private volatile boolean continued = false;
 
   public JFXFuture(CompletableFuture<T> res) {
     this.res = res;
+    res.whenComplete((value, ex) -> {
+      if (ex != null) {
+        // the future may fail before the caller had the chance to add its continuation
+        CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(() -> logUnhandled(ex));
+      }
+    });
+  }
+
+  private void logUnhandled(Throwable ex) {
+    Throwable cause = unwrap(ex);
+    if (isUnhandled(cause)) {
+      LOG.error("Unhandled exception in async call: {}", cause.getMessage(), cause);
+    }
+  }
+
+  boolean isUnhandled(Throwable cause) {
+    return !continued && !(cause instanceof CancellationException)
+        && !(cause instanceof JFXRuntimeException jfxe && jfxe.handled);
+  }
+
+  private static Throwable unwrap(Throwable ex) {
+    return ex instanceof CompletionException && ex.getCause() != null ? ex.getCause() : ex;
   }
 
   public CompletableFuture<T> get() {
+    continued = true;
     return res;
   }
 
@@ -49,17 +84,16 @@ public class JFXFuture<T> {
   }
 
   public JFXFuture<Void> thenLater(Runnable f) {
-    return thenLater(res, f);
+    return thenLater(get(), f);
   }
 
   public static <U> JFXFuture<U> onErrorLater(CompletableFuture<U> future, Consumer<Throwable> fn) {
     Function<Throwable, ? extends U> f2 = (ex) -> {
-      if (ex instanceof CompletionException) {
-        ex = ((CompletionException) ex).getCause();
-      }
+      ex = unwrap(ex);
       JFXRuntimeException jfxe = ex instanceof JFXRuntimeException ? 
         (JFXRuntimeException) ex :
-        new JFXRuntimeException(ex.getMessage());
+        new JFXRuntimeException(ex.getMessage(), ex);
+      jfxe.handled = true;
       Platform.runLater(() -> fn.accept(jfxe)); 
       throw jfxe; 
     };
@@ -67,7 +101,7 @@ public class JFXFuture<T> {
   }
 
   public JFXFuture<T> onErrorLater(Consumer<Throwable> fn) {
-    return onErrorLater(res, fn);
+    return onErrorLater(get(), fn);
   }
 
 
@@ -98,7 +132,7 @@ public class JFXFuture<T> {
   }
 
   public JFXFuture<Void> thenAcceptLater(Consumer<? super T> c) {
-    return thenAcceptLater(res, c);
+    return thenAcceptLater(get(), c);
   }
 
   public static <U> JFXFuture<U> onErrorSupply(CompletableFuture<U> future, Function<Throwable, ? extends U> fn) {
@@ -107,7 +141,7 @@ public class JFXFuture<T> {
   }
 
   public JFXFuture<T> onErrorSupply(Function<Throwable, ? extends T> fn) {
-    return onErrorSupply(res, fn);
+    return onErrorSupply(get(), fn);
   }
 
   //-------------------------------
@@ -137,7 +171,10 @@ public class JFXFuture<T> {
   }
 
   public static class JFXRuntimeException extends RuntimeException {
-   
+
+    /** passed to an error handler, the chain still fails with it */
+    private volatile boolean handled = false;
+
     public JFXRuntimeException(String message) {
       super(message);
     }

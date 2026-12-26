@@ -526,6 +526,19 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Restore Players**: Restoring a backup could create a second default player or select the wrong active player.
 - **VPin Mania in Standalone Mode**: Tables launched from the Studio were not counted as played.
 - **VPin Mania**: Changed or deleted players were still used for the highscore synchronization until the server restart.
+- **VPin Mania Highscores**: Scores were lost if VPin Mania was not available for a moment. They are submitted later now,
+  also after a restart of the server.
+- **VPin Mania Challenges**: Old scores of a table could count for a running challenge, and new scores below the own
+  highscore did not count.
+- **VPin Mania Online Status**: "Show Online Status" had no effect, the cabinet was always shown as online.
+- **VPin Mania Privacy Settings**: "Submit All Highscores" could be enabled again by changing another option. The table list
+  and the ratings are removed from VPin Mania as soon as their options are disabled.
+- **VPin Mania Cabinet**: A changed cabinet name or "Cabinet Search" setting could be reverted by the server.
+- **VPin Mania Registration**: A failed deletion of the cabinet can be repeated, and open-ended challenges are removed with
+  the registration. Canceling the deletion does not close the settings anymore.
+- **VPin Mania Scores in the Pause Menu**: They were not updated until the restart of the server.
+- **VPin Mania Performance**: The players view, the settings and the start of the Studio don't freeze anymore if VPin Mania
+  is slow, and imports of many tables send the table list only once.
 - **Players View**: Searching for initials with capital letters found nothing, new players were not selected, and there was
   no message if a player could not be deleted.
 - **Script Options**: Options were not applied by VPX 10.8.1 and newer, because it uses other names and values in the ini file.
@@ -544,3 +557,16 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **ROM Validation**: ROMs in the folder set for the PinMAME plugin of VPX 10.9 were not checked.
 - **Highscores of VPX 10.9**: The shared `VPReg.stg` was read although the table has its own user folder, and a user folder
   created while the server is running was not monitored.
+- **Updates**: The update dialog waited forever if a download failed. It shows an error now.
+- **Update Check**: It failed if GitHub did not return a version, and versions like 6.2.0.1 were not detected as newer.
+- **Client Settings**: Settings files could be damaged if the Studio was terminated while saving, and the table overview was
+  not loaded anymore then.
+- **Playlists**: Playlists with names like "Ärger" caused an error, because there is no icon for the first letter.
+- **Window Positions**: Positions on monitors above the primary monitor were not saved. The main window is shown on the
+  primary monitor if its last monitor is not connected anymore.
+- **Window Restore**: A window opened in full size jumped to the primary monitor when it was restored.
+- **Media Previews**: The loading animation did not stop if an image or video could not be loaded, and the retry for audio
+  files blocked the Studio.
+- **Mute State**: Opening the preferences menu caused a server error without an audio device or on Linux.
+- **Folder Monitoring**: Drop-in, media and highscore folders were not monitored anymore after an error.
+- **Logging**: Errors of background tasks in the Studio are written to the log.

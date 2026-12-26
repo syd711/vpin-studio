@@ -1,6 +1,5 @@
 package de.mephisto.vpin.commons.utils;
 
-import com.sun.jna.ptr.FloatByReference;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import org.slf4j.Logger;
@@ -29,14 +28,6 @@ public class NirCmd {
     run(commands);
   }
 
-  public static int getSystemVolume() {
-    // This is a simplified example - full implementation requires
-    // proper COM interface definitions
-    FloatByReference volume = new FloatByReference();
-    // You'd need to properly define COM interfaces for Core Audio API
-    return (int) volume.getValue();
-  }
-
   public static void setVolume(int volume) {
     int vol = 65535 * volume / 100;
     List<String> commands = Arrays.asList("nircmd.exe", "setvolume", "0", String.valueOf(vol), String.valueOf(vol));
@@ -63,9 +54,4 @@ public class NirCmd {
     executor.executeCommandAsync();
   }
 
-  public static void main(String[] args) {
-//    NirCmd.setTopMost("Chrome");
-//    NirCmd.setTopMost("Edge");
-    System.out.println(NirCmd.getSystemVolume());
-  }
 }

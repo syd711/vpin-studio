@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,6 +22,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Client for cabinet management operations.
@@ -30,7 +32,7 @@ public class CabinetClient extends VPinManiaClientService {
   private final static Logger LOG = LoggerFactory.getLogger(CabinetClient.class);
   private final static int MAX_BADGE_SIZE = 300;
 
-  private Cabinet cabinet;
+  private volatile Cabinet cabinet;
 
   public CabinetClient(VPinManiaClient client) {
     super(client);
@@ -79,20 +81,29 @@ public class CabinetClient extends VPinManiaClientService {
   }
 
   /**
-   * Get cabinet by ID or UUID string.
+   * Loads the default cabinet and caches it.
    * GET /api/cabinet/{cabinetId}
+   * If VPin Mania can not be reached, the cabinet that is already cached is kept.
    *
-   * @param idOrUuid cabinet ID or UUID
+   * @param uuid cabinet UUID
    * @return cabinet or null if not found
    */
   @Nullable
-  public Cabinet getDefaultCabinetCached(@NonNull String idOrUuid) {
+  public synchronized Cabinet getDefaultCabinetCached(@NonNull String uuid) {
     try {
-      cabinet = getRestClient().get(API + "cabinet/" + idOrUuid, Cabinet.class);
+      cabinet = getRestClient().getOrThrow(API + "cabinet/" + uuid, Cabinet.class);
+      return cabinet;
+    }
+    catch (ResourceAccessException e) {
+      LOG.error("Cabinet request failed, VPin Mania can not be reached: " + RestClient.mask(e.getMessage()));
+      if (cabinet != null && !uuid.equals(cabinet.getUuid())) {
+        cabinet = null;
+      }
       return cabinet;
     }
     catch (HttpClientErrorException e) {
       if (e.getStatusCode().equals(HttpStatus.NOT_FOUND)) {
+        cabinet = null;
         return null;
       }
       LOG.error("Cabinet request failed: " + RestClient.mask(e.getMessage()));
@@ -256,6 +267,35 @@ public class CabinetClient extends VPinManiaClientService {
   }
 
   /**
+   * Changes the default cabinet: the update request always contains the name, the status and the settings, and these are
+   * changed by the Studio client, the Studio server and the website. So the change is applied to the current state of
+   * VPin Mania and never to the cached cabinet, which would revert the changes of the others.
+   *
+   * @param change applies the change, returns false if there is nothing to update
+   * @return the current cabinet or null if there is no (existing) default cabinet
+   */
+  @Nullable
+  public synchronized Cabinet modifyDefaultCabinet(@NonNull Predicate<Cabinet> change) throws Exception {
+    Cabinet cached = this.cabinet;
+    if (cached == null) {
+      return null;
+    }
+
+    try {
+      Cabinet current = getRestClient().getOrThrow(API + "cabinet/" + cached.getUuid(), Cabinet.class);
+      this.cabinet = current;
+      if (current != null && change.test(current)) {
+        return update(current);
+      }
+      return current;
+    }
+    catch (HttpClientErrorException e) {
+      LOG.error("Cabinet request failed: " + RestClient.mask(e.getMessage()));
+      throw new ResponseStatusException(e.getStatusCode(), "Cabinet request failed: " + e.getMessage());
+    }
+  }
+
+  /**
    * Update cabinet (uses cabinet's own ID).
    * POST /api/cabinet/{cabinetId}/update
    *
@@ -296,11 +336,27 @@ public class CabinetClient extends VPinManiaClientService {
     return UploadUtil.upload(getRestClient(), avatar, API + "cabinet/" + cabinetId + "/avatar");
   }
 
-  public boolean deleteCabinet() {
-    if (this.cabinet != null) {
-      return deleteCabinet(this.cabinet.getId());
+  /**
+   * Deletes the cabinet with the given UUID.
+   *
+   * @return true if the cabinet was deleted or does not exist anymore
+   * @throws RuntimeException if the cabinet could not be deleted, e.g. because VPin Mania can not be reached
+   */
+  public boolean deleteCabinet(@NonNull String uuid) {
+    Cabinet existing;
+    try {
+      existing = getRestClient().getOrThrow(API + "cabinet/" + uuid, Cabinet.class);
     }
-    return false;
+    catch (HttpClientErrorException e) {
+      LOG.error("Cabinet request failed: " + RestClient.mask(e.getMessage()));
+      throw new ResponseStatusException(e.getStatusCode(), "Cabinet request failed: " + e.getMessage());
+    }
+    if (existing == null) {
+      LOG.info("The cabinet does not exist on VPin Mania anymore.");
+      this.cabinet = null;
+      return true;
+    }
+    return deleteCabinet(existing.getId());
   }
 
   /**
@@ -313,8 +369,9 @@ public class CabinetClient extends VPinManiaClientService {
    */
   public boolean deleteCabinet(long cabinetId) {
     try {
+      boolean deleted = getRestClient().delete(API + "cabinet/" + cabinetId);
       this.cabinet = null;
-      return getRestClient().delete(API + "cabinet/" + cabinetId);
+      return deleted;
     }
     catch (HttpClientErrorException e) {
       LOG.error("Cabinet deletion failed: " + RestClient.mask(e.getMessage()));

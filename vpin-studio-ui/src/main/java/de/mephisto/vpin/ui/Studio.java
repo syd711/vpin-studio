@@ -505,7 +505,7 @@ public class Studio extends Application {
             stage.setResizable(true);
             stage.initStyle(StageStyle.TRANSPARENT);
 
-            if (position.getX() != -1) {
+            if (position.getX() != -1 && WidgetFactory.isOnScreen(position)) {
               stage.setX(position.getX());
               stage.setY(position.getY());
             }

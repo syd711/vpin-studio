@@ -119,7 +119,21 @@ public class HeaderResizeableController implements Initializable, StudioEventLis
       return;
     }
 
-    if (!ManiaHelper.isRegistered()) {
+    // the check requests the cabinet from VPin Mania, so it must not block the UI
+    maniaBtn.setDisable(true);
+    JFXFuture.supplyAsync(ManiaHelper::isRegistered)
+        .thenAcceptLater(registered -> {
+          maniaBtn.setDisable(false);
+          openMania(registered);
+        })
+        .onErrorLater(e -> {
+          LOG.error("VPin Mania registration check failed: {}", e.getMessage(), e);
+          maniaBtn.setDisable(false);
+        });
+  }
+
+  private void openMania(boolean registered) {
+    if (!registered) {
       Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.registration_required"), Messages.get("dialog.you_need_to_register_your_cabinet_for"), null, Messages.get("dialog.register_cabinet"));
       if (result.isPresent() && result.get().equals(ButtonType.OK)) {
         boolean register = ManiaHelper.register();
@@ -348,7 +362,8 @@ public class HeaderResizeableController implements Initializable, StudioEventLis
     maniaOpenBtn.setVisible(Features.MANIA_SOCIAL_ENABLED && Features.MANIA_ENABLED);
 
     if (Features.MANIA_SOCIAL_ENABLED && Features.MANIA_ENABLED) {
-      ManiaHelper.isRegistered();
+      // loads the cabinet
+      JFXFuture.runAsync(ManiaHelper::isRegistered);
     }
 
     Image maniaImage = new Image(Studio.class.getResourceAsStream("mania.png"));

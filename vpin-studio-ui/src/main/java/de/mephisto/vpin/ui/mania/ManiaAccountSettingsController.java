@@ -42,10 +42,8 @@ public class ManiaAccountSettingsController implements Initializable, ManiaSetti
   private void onAccountDelete() {
     boolean deregistered = ManiaHelper.deregister();
     if (deregistered) {
-
+      HeaderResizeableController.toggleManiaView();
     }
-
-    HeaderResizeableController.toggleManiaView();
   }
 
 

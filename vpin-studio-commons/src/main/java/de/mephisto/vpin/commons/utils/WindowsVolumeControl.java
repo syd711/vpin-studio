@@ -6,6 +6,8 @@ import com.sun.jna.Pointer;
 import com.sun.jna.platform.win32.Guid;
 import com.sun.jna.platform.win32.WinNT;
 import com.sun.jna.ptr.PointerByReference;
+import de.mephisto.vpin.restclient.util.OSUtil;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,6 +15,11 @@ import java.lang.invoke.MethodHandles;
 
 public class WindowsVolumeControl {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  /**
+   * COM is already initialized with another threading model on this thread, which works too.
+   */
+  private static final int RPC_E_CHANGED_MODE = 0x80010106;
 
   // CLSID and IID for Windows Core Audio API
   private static final Guid.CLSID CLSID_MMDeviceEnumerator =
@@ -36,12 +43,15 @@ public class WindowsVolumeControl {
    * Returns -1.0f if an error occurs
    */
   public static float getMasterVolume() {
+    if (!OSUtil.isWindows()) {
+      return -1.0f;
+    }
     try {
       // Initialize COM
-      LOG.info("Inside getMasterVolume");
       WinNT.HRESULT hr = Ole32.INSTANCE.CoInitializeEx(null, Ole32.COINIT_APARTMENTTHREADED);
-      if (!hr.equals(WinNT.S_OK) && !hr.equals(WinNT.S_FALSE)) {
-        System.err.println("Failed to initialize COM: " + hr);
+      boolean initialized = hr.equals(WinNT.S_OK) || hr.equals(WinNT.S_FALSE);
+      if (!initialized && hr.intValue() != RPC_E_CHANGED_MODE) {
+        LOG.error("Failed to initialize COM: {}", hr);
         return -1.0f;
       }
 
@@ -57,7 +67,7 @@ public class WindowsVolumeControl {
         );
 
         if (!hr.equals(WinNT.S_OK)) {
-          System.err.println("Failed to create device enumerator: " + hr);
+          LOG.warn("Failed to create device enumerator: {}", hr);
           return -1.0f;
         }
 
@@ -69,8 +79,7 @@ public class WindowsVolumeControl {
         hr = deviceEnumerator.GetDefaultAudioEndpoint(eRender, eConsole, ppDevice);
 
         if (!hr.equals(WinNT.S_OK)) {
-          System.err.println("Failed to get default audio endpoint: " + hr);
-          System.err.println("Make sure you have an audio device connected and enabled");
+          LOG.warn("Failed to get default audio endpoint: {}", hr);
           deviceEnumerator.Release();
           return -1.0f;
         }
@@ -87,7 +96,7 @@ public class WindowsVolumeControl {
         );
 
         if (!hr.equals(WinNT.S_OK)) {
-          System.err.println("Failed to activate endpoint volume: " + hr);
+          LOG.warn("Failed to activate endpoint volume: {}", hr);
           device.Release();
           deviceEnumerator.Release();
           return -1.0f;
@@ -106,22 +115,22 @@ public class WindowsVolumeControl {
         deviceEnumerator.Release();
 
         if (hr.equals(WinNT.S_OK)) {
-          LOG.info("Got Volume-------------------------------------------");
           return volumeLevel[0];
         }
         else {
-          System.err.println("Failed to get master volume level: " + hr);
+          LOG.warn("Failed to get master volume level: {}", hr);
           return -1.0f;
         }
 
       }
       finally {
-        Ole32.INSTANCE.CoUninitialize();
+        if (initialized) {
+          Ole32.INSTANCE.CoUninitialize();
+        }
       }
 
     }
     catch (Exception e) {
-      System.err.println("Exception occurred: " + e.getMessage());
       LOG.error("Problem Getting Volume: {}", e.getMessage());
       return -1.0f;
     }
@@ -146,10 +155,15 @@ public class WindowsVolumeControl {
    *
    * @return true if muted, false if not muted, null if error occurs
    */
+  @Nullable
   public static Boolean isMuted() {
+    if (!OSUtil.isWindows()) {
+      return null;
+    }
     try {
       WinNT.HRESULT hr = Ole32.INSTANCE.CoInitializeEx(null, Ole32.COINIT_APARTMENTTHREADED);
-      if (!hr.equals(WinNT.S_OK) && !hr.equals(WinNT.S_FALSE)) {
+      boolean initialized = hr.equals(WinNT.S_OK) || hr.equals(WinNT.S_FALSE);
+      if (!initialized && hr.intValue() != RPC_E_CHANGED_MODE) {
         return null;
       }
 
@@ -213,12 +227,13 @@ public class WindowsVolumeControl {
 
       }
       finally {
-        Ole32.INSTANCE.CoUninitialize();
+        if (initialized) {
+          Ole32.INSTANCE.CoUninitialize();
+        }
       }
 
     }
     catch (Exception e) {
-      System.err.println("Exception occurred: " + e.getMessage());
       LOG.error("Problem Checking Mute State: {}", e.getMessage());
       return null;
     }

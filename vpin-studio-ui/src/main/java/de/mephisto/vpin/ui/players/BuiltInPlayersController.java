@@ -52,6 +52,12 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 public class BuiltInPlayersController extends BasePlayersController implements Initializable, PreferenceChangeListener, StudioEventListener {
 
   private volatile long activePlayerId = -1;
+
+  /** if the VPin Mania accounts (by uuid) of the players exist, null if they are still loading */
+  private Map<String, ManiaLink> maniaLinks;
+
+  private record ManiaLink(boolean linked, @Nullable String error) {
+  }
   private final static Logger LOG = LoggerFactory.getLogger(BuiltInPlayersController.class);
   private final static double AVATAR_SIZE = 44;
 
@@ -140,7 +146,35 @@ public class BuiltInPlayersController extends BasePlayersController implements I
         tableView.setVisible(true);
 
       });
+      loadManiaLinks(players);
     }).start();
+  }
+
+  /**
+   * Requests the accounts from VPin Mania, so this must not run on the FX thread. The players are already shown.
+   */
+  private void loadManiaLinks(List<PlayerRepresentation> players) {
+    if (!Features.MANIA_ENABLED) {
+      return;
+    }
+    Map<String, ManiaLink> links = new HashMap<>();
+    for (PlayerRepresentation player : players) {
+      String uuid = player.getManiaAccountUuid();
+      if (StringUtils.isEmpty(uuid)) {
+        continue;
+      }
+      try {
+        links.put(uuid, new ManiaLink(maniaClient.getAccountClient().findAccountByUuid(uuid) != null, null));
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to load the VPin Mania account of {}: {}", player.getName(), e.getMessage());
+        links.put(uuid, new ManiaLink(false, String.valueOf(e.getMessage())));
+      }
+    }
+    Platform.runLater(() -> {
+      maniaLinks = links;
+      tableView.refresh();
+    });
   }
 
   @FXML
@@ -360,17 +394,19 @@ public class BuiltInPlayersController extends BasePlayersController implements I
     maniaPlayerColumn.setCellValueFactory(cellData -> {
       PlayerRepresentation value = cellData.getValue();
       if (!StringUtils.isEmpty(value.getManiaAccountUuid()) && Features.MANIA_ENABLED) {
-        try {
-          Account accountByUuid = maniaClient.getAccountClient().getAccountByUuid(value.getManiaAccountUuid());
-          if (accountByUuid != null) {
-            return new SimpleObjectProperty<>(pill(Messages.get("players.builtin_users.linked"), "sm-pill-ok", "mdi2c-check"));
-          }
-        }
-        catch (Exception e) {
-          Label label = pill(Messages.get("players.builtin_users.link_error"), "sm-pill-error", "mdi2a-alert-circle-outline");
-          label.setTooltip(new Tooltip(e.getMessage()));
-          Features.MANIA_ENABLED = false;
+        ManiaLink link = maniaLinks != null ? maniaLinks.get(value.getManiaAccountUuid()) : null;
+        if (link == null) {
+          Label label = new Label("…");
+          label.getStyleClass().add("sm-hint");
           return new SimpleObjectProperty<>(label);
+        }
+        if (link.error() != null) {
+          Label label = pill(Messages.get("players.builtin_users.link_error"), "sm-pill-error", "mdi2a-alert-circle-outline");
+          label.setTooltip(new Tooltip(link.error()));
+          return new SimpleObjectProperty<>(label);
+        }
+        if (link.linked()) {
+          return new SimpleObjectProperty<>(pill(Messages.get("players.builtin_users.linked"), "sm-pill-ok", "mdi2c-check"));
         }
       }
       Label label = new Label(Messages.get("players.builtin_users.not_linked"));

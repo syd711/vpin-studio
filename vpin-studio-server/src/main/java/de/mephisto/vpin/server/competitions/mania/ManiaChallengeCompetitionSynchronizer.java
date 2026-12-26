@@ -192,6 +192,10 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
         }
         return new SyncData(maniaClient, response, participating);
       }
+
+      if (Features.MANIA_ENABLED && (StringUtils.isEmpty(maniaSettings.getApiKey()) || StringUtils.isEmpty(maniaSettings.getCabinetUuid()))) {
+        removeChallengesOfUnregisteredCabinet();
+      }
     }
     catch (Exception e) {
       LOG.error("Failed to synchronize VPin Mania challenges: {}", e.getMessage(), e);
@@ -200,6 +204,18 @@ public class ManiaChallengeCompetitionSynchronizer implements InitializingBean {
       LOG.debug("------------------------------- /MANIA CHALLENGES SYNC ----------------------------------------------");
     }
     return null;
+  }
+
+  /**
+   * Without a registration nobody would ever finish the competitions of open-ended challenges.
+   */
+  private void removeChallengesOfUnregisteredCabinet() {
+    List<Competition> challengeCompetitions = competitionService.getManiaChallengeCompetitions();
+    if (!challengeCompetitions.isEmpty()) {
+      LOG.info("The cabinet is not registered on VPin Mania anymore, removing {} challenge competitions.", challengeCompetitions.size());
+      runCompetitionCleanupCheck(List.of(), challengeCompetitions);
+      runGameCleanupCheck();
+    }
   }
 
   /**

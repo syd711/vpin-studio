@@ -87,6 +87,15 @@ abstract public class AssetMediaPlayer extends MediaViewPane {
     }
   }
 
+  protected static void disposeQuietly(MediaPlayer player) {
+    try {
+      player.dispose();
+    }
+    catch (Exception e) {
+      LOG.info("Disposing failed media player: {}", e.getMessage());
+    }
+  }
+
   public void play() {
     if (mediaPlayer != null) {
       mediaPlayer.play();

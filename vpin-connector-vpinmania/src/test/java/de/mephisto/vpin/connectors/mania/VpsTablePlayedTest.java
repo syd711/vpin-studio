@@ -4,10 +4,11 @@ import de.mephisto.vpin.connectors.mania.model.Account;
 import de.mephisto.vpin.connectors.mania.model.Cabinet;
 import de.mephisto.vpin.connectors.mania.model.ManiaVpsTable;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class VpsTablePlayedTest extends AbstractManiaClientTest {
 
@@ -20,9 +21,6 @@ public class VpsTablePlayedTest extends AbstractManiaClientTest {
     Account testAccount = getTestAccount();
 
     VPinManiaClient client = getClient();
-
-    // Delete any existing played count
-    client.getVpsTableClient().deletePlayedCount(VPS_TABLE_ID, VPS_VERSION_ID);
 
     // Update played count
     ManiaVpsTable maniaVpsTable = client.getVpsTableClient().updatePlayedCount(VPS_TABLE_ID, VPS_VERSION_ID);
@@ -44,12 +42,7 @@ public class VpsTablePlayedTest extends AbstractManiaClientTest {
     // First, update played count to create data
     client.getVpsTableClient().updatePlayedCount(VPS_TABLE_ID, VPS_VERSION_ID);
 
-    // Delete played count
-    boolean deleted = client.getVpsTableClient().deletePlayedCount(VPS_TABLE_ID, VPS_VERSION_ID);
-    assertTrue(deleted);
-
-    // Update again - should start from 1
-    ManiaVpsTable maniaVpsTable = client.getVpsTableClient().updatePlayedCount(VPS_TABLE_ID, VPS_VERSION_ID);
-    assertTrue( maniaVpsTable.getPlayedCount() > 0);
+    // Only editors and administrators may delete the played count
+    assertThrows(ResponseStatusException.class, () -> client.getVpsTableClient().deletePlayedCount(VPS_TABLE_ID, VPS_VERSION_ID));
   }
 }

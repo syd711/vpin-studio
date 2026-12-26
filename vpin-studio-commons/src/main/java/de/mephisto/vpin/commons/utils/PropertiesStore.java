@@ -2,12 +2,13 @@ package de.mephisto.vpin.commons.utils;
 
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.util.*;
@@ -29,9 +30,9 @@ public class PropertiesStore {
     try {
       store.propertiesFile = file;
       if (store.propertiesFile.exists()) {
-        FileInputStream fileInputStream = new FileInputStream(store.propertiesFile);
-        store.properties.load(fileInputStream);
-        fileInputStream.close();
+        try (FileInputStream fileInputStream = new FileInputStream(store.propertiesFile)) {
+          store.properties.load(fileInputStream);
+        }
       }
       else {
         LOG.warn("No properties file found " + file.getAbsolutePath());
@@ -51,7 +52,7 @@ public class PropertiesStore {
     return create(file);
   }
 
-  public List<Object> getEntries() {
+  public synchronized List<Object> getEntries() {
     return new ArrayList<>(this.properties.values());
   }
 
@@ -59,7 +60,7 @@ public class PropertiesStore {
    * Replaces the in-memory values with the current content of the file, so that changes written by
    * other instances (or by hand) are not overwritten by the next save.
    */
-  public void reload() {
+  public synchronized void reload() {
     if (propertiesFile == null) {
       return;
     }
@@ -74,19 +75,24 @@ public class PropertiesStore {
     }
   }
 
-  public boolean containsKey(String key) {
+  public synchronized boolean containsKey(String key) {
     return this.properties.containsKey(key);
   }
 
-  public boolean containsNonEmptyKey(String key) {
+  public synchronized boolean containsNonEmptyKey(String key) {
     return containsKey(key) && !StringUtils.isEmpty(get(key));
   }
 
-  public int getInt(String key, int defaultValue) {
+  public synchronized int getInt(String key, int defaultValue) {
     if (properties.containsKey(key)) {
       String value = properties.getProperty(key).trim();
       if (value.length() > 0) {
-        return Integer.parseInt(value);
+        try {
+          return Integer.parseInt(value);
+        }
+        catch (NumberFormatException e) {
+          LOG.warn("Ignored invalid number \"{}\" of \"{}\".", value, key);
+        }
       }
     }
     else {
@@ -95,7 +101,7 @@ public class PropertiesStore {
     return defaultValue;
   }
 
-  public boolean getBoolean(String key) {
+  public synchronized boolean getBoolean(String key) {
     if (properties.containsKey(key)) {
       String value = properties.getProperty(key).trim();
       if (value.length() > 0) {
@@ -106,35 +112,45 @@ public class PropertiesStore {
   }
 
 
-  public int getInt(String key) {
+  public synchronized int getInt(String key) {
     if (properties.containsKey(key)) {
       String value = properties.getProperty(key).trim();
       if (value.length() > 0) {
-        return Integer.parseInt(value);
+        try {
+          return Integer.parseInt(value);
+        }
+        catch (NumberFormatException e) {
+          LOG.warn("Ignored invalid number \"{}\" of \"{}\".", value, key);
+        }
       }
     }
     return -1;
   }
 
-  public float getFloat(String key) {
+  public synchronized float getFloat(String key) {
     if (properties.containsKey(key)) {
       String value = properties.getProperty(key).trim();
       if (value.length() > 0) {
-        return Float.parseFloat(value);
+        try {
+          return Float.parseFloat(value);
+        }
+        catch (NumberFormatException e) {
+          LOG.warn("Ignored invalid number \"{}\" of \"{}\".", value, key);
+        }
       }
     }
     return -1f;
   }
 
-  public String get(String key) {
+  public synchronized String get(String key) {
     return properties.getProperty(key);
   }
 
-  public String getString(String key) {
+  public synchronized String getString(String key) {
     return properties.getProperty(key);
   }
 
-  public String getString(String key, String defaultValue) {
+  public synchronized String getString(String key, String defaultValue) {
     if (properties.containsKey(key) && !StringUtils.isEmpty(properties.getProperty(key))) {
       return properties.getProperty(key);
     }
@@ -147,21 +163,28 @@ public class PropertiesStore {
     return defaultValue;
   }
 
-  public void set(String key, int value) {
+  public synchronized void set(String key, int value) {
     this.set(key, String.valueOf(value));
   }
 
-  public void set(Map<String, Object> values) {
+  public synchronized void set(Map<String, Object> values) {
     properties.putAll(values);
     save();
   }
 
-  public void set(String key, String value) {
+  /**
+   * @param value the new value, null removes the key
+   */
+  public synchronized void set(String key, @Nullable String value) {
+    if (value == null) {
+      remove(key);
+      return;
+    }
     properties.setProperty(key, value);
     save();
   }
 
-  public void removeValue(String value) {
+  public synchronized void removeValue(String value) {
     Object key = null;
     Set<Map.Entry<Object, Object>> entries = properties.entrySet();
     for (Map.Entry<Object, Object> entry : entries) {
@@ -177,12 +200,12 @@ public class PropertiesStore {
     }
   }
 
-  public void remove(String key) {
+  public synchronized void remove(String key) {
     properties.remove(key);
     save();
   }
 
-  public void removeAll(List<String> keys) {
+  public synchronized void removeAll(List<String> keys) {
     // Remove each key
     for (String key : keys) {
       properties.remove(key);
@@ -190,19 +213,19 @@ public class PropertiesStore {
     save();
   }
 
-  private void save() {
+  private synchronized void save() {
     try {
       if (propertiesFile != null) {
-        FileOutputStream fileOutputStream = new FileOutputStream(propertiesFile);
-        properties.store(fileOutputStream, null);
-        fileOutputStream.close();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        properties.store(out, null);
+        AtomicFileWriter.write(propertiesFile, out.toByteArray());
       }
     } catch (Exception e) {
       LOG.error("Failed to store data store: " + e.getMessage(), e);
     }
   }
 
-  public Properties getProperties() {
+  public synchronized Properties getProperties() {
     return properties;
   }
 }

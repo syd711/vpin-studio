@@ -121,16 +121,19 @@ public class FolderMonitoringThread {
     }
 
 
+    // the fields belong to the next monitor once this one has been stopped
+    final WatchService service = watchService;
     monitorThread = new Thread(() -> {
       Thread.currentThread().setName("Folder Monitoring Thread for \"" + folder + "\"");
       try {
         while (running.get()) {
           try {
-            final WatchKey wk = watchService.take();
+            final WatchKey wk = service.take();
 
             Path dir = keys.get(wk);
             if (dir == null) {
               LOG.info("WatchKey " + wk + " not recognized!");
+              wk.reset();
               continue;
             }
 
@@ -184,12 +187,13 @@ public class FolderMonitoringThread {
           }
           catch (ClosedWatchServiceException e) {
             LOG.info("Terminated closed watch service.");
+            break;
           }
         }
         LOG.info("Terminated: " + Thread.currentThread().getName());
       }
       catch (Exception e) {
-        LOG.info("Folder monitor failed: " + e.getMessage(), e);
+        LOG.error("Folder monitor failed: {}", e.getMessage(), e);
       }
       finally {
         LOG.info(Thread.currentThread().getName() + " terminated.");
@@ -229,7 +233,13 @@ public class FolderMonitoringThread {
   }
 
   private void notifyUpdates(@Nullable File file) {
-    listener.notifyFolderChange(folder, file);
+    try {
+      listener.notifyFolderChange(folder, file);
+    }
+    catch (RuntimeException e) {
+      // a failing listener must not end the monitoring
+      LOG.error("Folder change listener failed for \"{}\": {}", folder, e.getMessage(), e);
+    }
   }
 
   public void setFolder(@Nullable File folder) {

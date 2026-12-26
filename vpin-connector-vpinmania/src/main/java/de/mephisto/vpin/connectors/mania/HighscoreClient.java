@@ -5,12 +5,14 @@ import de.mephisto.vpin.connectors.mania.model.PaginatedTableScoreDetails;
 import de.mephisto.vpin.connectors.mania.model.TableScore;
 import de.mephisto.vpin.connectors.mania.model.TableScoreDetails;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Client for highscore operations.
@@ -19,7 +21,16 @@ import java.util.*;
 public class HighscoreClient extends VPinManiaClientService {
   private final static Logger LOG = LoggerFactory.getLogger(HighscoreClient.class);
 
-  private final Map<String, PaginatedTableScoreDetails> tableHighscoresCache = new HashMap<>();
+  /** the table highscores are shown in the pause menu, so they must be fast but not outdated for the next game */
+  private static final long TABLE_HIGHSCORES_CACHE_MS = 5 * 60 * 1000;
+
+  private final Map<String, CachedTableHighscores> tableHighscoresCache = new ConcurrentHashMap<>();
+
+  private record CachedTableHighscores(PaginatedTableScoreDetails highscores, long loadedAt) {
+    boolean isValid() {
+      return System.currentTimeMillis() - loadedAt < TABLE_HIGHSCORES_CACHE_MS;
+    }
+  }
 
   public HighscoreClient(VPinManiaClient client) {
     super(client);
@@ -45,26 +56,12 @@ public class HighscoreClient extends VPinManiaClientService {
       if (highscore.getCreationDate() == null) {
         highscore.setCreationDate(new Date());
       }
-      return getRestClient().post(API + "highscore/submit", highscore, TableScore.class);
+      TableScore submitted = getRestClient().post(API + "highscore/submit", highscore, TableScore.class);
+      tableHighscoresCache.remove(highscore.getVpsTableId());
+      return submitted;
     }
     catch (HttpClientErrorException e) {
       throw new ResponseStatusException(e.getStatusCode(), "Highscore submission failed: " + e.getMessage());
-    }
-  }
-
-  /**
-   * Update an existing highscore.
-   * POST /api/highscore/update
-   *
-   * @param highscore highscore data
-   * @return updated highscore
-   */
-  public TableScore updateHighscore(TableScore highscore) throws Exception {
-    try {
-      return getRestClient().post(API + "highscore/update", highscore, TableScore.class);
-    }
-    catch (HttpClientErrorException e) {
-      throw new ResponseStatusException(e.getStatusCode(), "Highscore update failed: " + e.getMessage());
     }
   }
 
@@ -91,15 +88,21 @@ public class HighscoreClient extends VPinManiaClientService {
    * Public endpoint - no authentication required.
    *
    * @param vpsTableId VPS table ID
-   * @return paginated highscores
+   * @return paginated highscores or null if VPin Mania can not be reached and nothing has been loaded before
    */
+  @Nullable
   public PaginatedTableScoreDetails getHighscoresByTable(String vpsTableId) {
     try {
-      if (!tableHighscoresCache.containsKey(vpsTableId)) {
-        PaginatedTableScoreDetails result = getRestClient().get(API + "highscores/table/" + vpsTableId, PaginatedTableScoreDetails.class);
-        tableHighscoresCache.put(vpsTableId, result);
+      CachedTableHighscores cached = tableHighscoresCache.get(vpsTableId);
+      if (cached != null && cached.isValid()) {
+        return cached.highscores();
       }
-      return tableHighscoresCache.get(vpsTableId);
+      PaginatedTableScoreDetails result = getRestClient().get(API + "highscores/table/" + vpsTableId, PaginatedTableScoreDetails.class);
+      if (result != null) {
+        tableHighscoresCache.put(vpsTableId, new CachedTableHighscores(result, System.currentTimeMillis()));
+        return result;
+      }
+      return cached != null ? cached.highscores() : null;
     }
     catch (HttpClientErrorException e) {
       LOG.error("Table highscores request failed: " + RestClient.mask(e.getMessage()));
@@ -237,10 +240,11 @@ public class HighscoreClient extends VPinManiaClientService {
    *
    * @param vpsTableId VPS table ID
    * @return list of denied scores
+   * @throws org.springframework.web.client.ResourceAccessException if VPin Mania can not be reached
    */
   public List<DeniedScore> getDeniedScoresByTableId(String vpsTableId) {
     try {
-      return Arrays.asList(getRestClient().get(API + "denylist/" + vpsTableId, DeniedScore[].class));
+      return Arrays.asList(getRestClient().getOrThrow(API + "denylist/" + vpsTableId, DeniedScore[].class));
     }
     catch (HttpClientErrorException e) {
       LOG.error("Denied scores request failed: " + RestClient.mask(e.getMessage()));

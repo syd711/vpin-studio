@@ -1,10 +1,11 @@
 package de.mephisto.vpin.commons.utils.media;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
-import de.mephisto.vpin.commons.utils.CommonImageUtil;
+import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import org.slf4j.Logger;
@@ -18,16 +19,21 @@ public class ImageViewer extends AssetMediaPlayer {
   private ImageView imageView;
 
   public void render(String url,  @Nullable VPinScreen screen, boolean invertPlayfield) {
+    disposed = false;
     setLoading();
       JFXFuture.supplyAsync(() -> new Image(url)).thenAcceptLater(i -> {
-          assert i != null;
+        if (disposed) {
+          return;
+        }
         if (i.isError()) {
           // a 404, e.g. media that was deleted while the list was loaded
           if (i.getException() instanceof java.io.FileNotFoundException) {
             LOG.warn("Image not found: {}", i.getException().getMessage());
+            setCenter(new Label(Messages.get("dialog.no_media_found")));
           }
           else {
             LOG.error("Image failed to load: {}", i.getException().getMessage(), i.getException());
+            setCenter(getErrorLabel());
           }
             return;
         }

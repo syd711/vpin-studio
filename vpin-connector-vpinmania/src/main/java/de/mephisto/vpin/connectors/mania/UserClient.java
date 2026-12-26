@@ -246,7 +246,7 @@ public class UserClient extends VPinManiaClientService {
    * Search users by email.
    * POST /api/user/search
    *
-   * @param email search term (minimum 3 characters, searches partial matches)
+   * @param email the complete email address, there are no partial matches
    * @return list of matching users (uuid and email only)
    */
   public List<User> search(@NonNull String email) throws Exception {

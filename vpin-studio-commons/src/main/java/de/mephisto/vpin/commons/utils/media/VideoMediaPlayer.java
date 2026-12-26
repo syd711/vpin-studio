@@ -2,6 +2,7 @@ package de.mephisto.vpin.commons.utils.media;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import javafx.application.Platform;
 import javafx.geometry.HPos;
 import javafx.geometry.VPos;
 import javafx.scene.control.Button;
@@ -154,17 +155,14 @@ public class VideoMediaPlayer extends AssetMediaPlayer {
       }
       catch (Exception e) {
         LOG.error("Failed to play video: {}", e.getMessage());
+        Platform.runLater(() -> {
+          if (!disposed) {
+            disposeMedia();
+            setCenter(getErrorLabel());
+          }
+        });
       }
     }).start();
-  }
-
-  private void disposeQuietly(MediaPlayer player) {
-    try {
-      player.dispose();
-    }
-    catch (Exception e) {
-      LOG.info("Disposing failed media player: {}", e.getMessage());
-    }
   }
 
   private void installMediaView(VPinScreen screen, Media media) {

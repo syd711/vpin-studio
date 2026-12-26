@@ -84,13 +84,29 @@ public class RestClient implements ClientHttpRequestInterceptor {
     return get(path, entityType, new HashMap<>());
   }
 
-  public <T> T get(String path, Class<T> entityType, Map<String, ?> urlVariables) {
+  /**
+   * Same as {@link #get(String, Class)}, but an unreachable server can be distinguished from an empty result.
+   *
+   * @throws ResourceAccessException if VPin Mania can not be reached
+   */
+  public <T> T getOrThrow(String path, Class<T> entityType) {
+    return doGet(path, entityType, new HashMap<>());
+  }
+
+  private <T> T doGet(String path, Class<T> entityType, Map<String, ?> urlVariables) {
     String url = baseUrl + path;
+    long start = System.currentTimeMillis();
+    T forObject = restTemplate.getForObject(url, entityType, urlVariables);
+    LOG.info("HTTP GET " + mask(url) + " (" + (System.currentTimeMillis() - start) + "ms)");
+    return forObject;
+  }
+
+  /**
+   * @return null if VPin Mania can not be reached
+   */
+  public <T> T get(String path, Class<T> entityType, Map<String, ?> urlVariables) {
     try {
-      long start = System.currentTimeMillis();
-      T forObject = restTemplate.getForObject(url, entityType, urlVariables);
-      LOG.info("HTTP GET " + mask(url) + " (" + (System.currentTimeMillis() - start) + "ms)");
-      return forObject;
+      return doGet(path, entityType, urlVariables);
     }
     catch (ResourceAccessException e) {
       LOG.error("GET request failed: " + mask(e.getMessage()));

@@ -144,7 +144,21 @@ public class ManiaChallengeCompetitionSynchronizerTest {
     mockChallengeClient();
 
     assertFalse(synchronizer.synchronizeChallenges(false));
-    verifyNoInteractions(competitionService);
+    verify(competitionService, never()).save(any());
+    verify(competitionService, never()).delete(anyLong());
+  }
+
+  @Test
+  void synchronizeChallenges_removesChallenges_whenNotRegisteredAnymore() {
+    buildSettings(false, true);
+    mockChallengeClient();
+    Competition openEnded = new Competition();
+    openEnded.setId(5L);
+    openEnded.setUuid("1");
+    when(competitionService.getManiaChallengeCompetitions()).thenReturn(List.of(openEnded), Collections.emptyList());
+
+    assertFalse(synchronizer.synchronizeChallenges(false));
+    verify(competitionService).delete(5L);
   }
 
   @Test
