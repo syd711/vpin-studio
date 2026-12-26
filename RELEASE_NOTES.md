@@ -66,7 +66,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
   Popper, PinballX and PinballY can be moved and resized in the "Screens" view, with the mouse on the map or by entering
   the values. "Keep aspect ratio" (enabled by default) changes the width and height together. Windows of VPX and PinballY and the playfield of
   PinballX can also be switched to fullscreen. A backup of the file (`.studio.bak`) is created before the first change. VPX
-  or the frontend must not be running when their screens are changed.
+  or the frontend must not be running when their screens are changed. The view asks to save unsaved changes when it is
+  left or reloaded.
 - **Backglass Validators**: The preferences have the "Backglasses" validators page now. The check for the EXE start mode
   of the B2S server is not executed in standalone mode.
 - **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like

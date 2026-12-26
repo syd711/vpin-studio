@@ -23,6 +23,7 @@ import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
@@ -64,6 +65,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -192,9 +194,34 @@ public class ScreensController implements Initializable, StudioFXController {
 
   @FXML
   private void onReload() {
+    if (saving) {
+      return;
+    }
+    if (edits.isEmpty()) {
+      discardEdits();
+      return;
+    }
+    askToSaveEdits();
+  }
+
+  private void discardEdits() {
     edits.clear();
     parkedEdits.clear();
     load(true);
+  }
+
+  /**
+   * Saves or discards the unsaved changes, they are kept if the dialog is cancelled.
+   */
+  private void askToSaveEdits() {
+    Optional<ButtonType> result = WidgetFactory.showConfirmationWithOption(Studio.stage, Messages.get("components.screens.unsaved"),
+        Messages.get("components.screens.unsaved_help"), null, Messages.get("common.save"), Messages.get("components.screens.discard"));
+    if (result.isPresent() && ButtonType.OK.equals(result.get())) {
+      saveEdits();
+    }
+    else if (result.isPresent() && ButtonType.APPLY.equals(result.get())) {
+      discardEdits();
+    }
   }
 
   @FXML
@@ -242,6 +269,14 @@ public class ScreensController implements Initializable, StudioFXController {
       load(true);
     }
     activated = true;
+  }
+
+  @Override
+  public void onViewDeactivated() {
+    if (!edits.isEmpty() && !saving) {
+      // not during the navigation, the dialog would block it
+      Platform.runLater(this::askToSaveEdits);
+    }
   }
 
   @Override
