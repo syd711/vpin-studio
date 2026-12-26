@@ -300,11 +300,55 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 ### Fixes
 
-- **PinballX**: The launch and exit events of tables were rejected by the server, so the pause menu, the highscore detection
-  and the event log did not work.
-- **Custom Server Port**: The calls in the scripts of the frontends ignored the port set with `-Dserver.port`. They are
-  updated on the start of the server now, old calls are removed from the PinUP Popper scripts.
-- **Screenshot Key**: The screenshots included the screens that are disabled in the cabinet monitor.
+- **Achievements**: Games of tables with an NVOffset, or with an `.nv` file next to the table in VPX 10.8.1, were evaluated
+  with the wrong file.
+- **Achievements**: Tables whose emulator did not start or that did not save their `.nv` file were counted as played.
+- **Active Player**: The `???` scores of newly added, copied or restored tables were credited to the active player. Only
+  scores of a game that has just been played are now.
+- **Active Player**: Scores and achievements were credited to the wrong player if the player was switched or reset right
+  after a game, e.g. with the reset key.
+- **Active Player**: The `???` scores of a deleted player could be credited to a player that was created later.
+- **Active Player in Standalone Mode**: The end of a game was only detected when VPX was closed or the next table was
+  loaded. It is detected when the player window of VPX is closed now.
+- **ALT Color Backups**: Backups of the shared folder were not restored for tables with their own folders, without an error.
+- **ALT Color of VPX 10.9 Tables**: Files in the `serum` and `vni` folders next to the table were only found if there was
+  also a `pinmame` folder. The folders set for the plugins were ignored for tables with a `pinmame` folder.
+- **ALT Color Validation**: The `.cROMc` check was also shown for tables that use VPinMAME, and `.vni` files without a `.pal`
+  file were not reported. Upper and lower case of the file endings is ignored now.
+- **ALT Color with ROM Alias**: Serum files were installed into the folder of the ROM if it existed, where VPX 10.9 does not
+  find them.
+- **ALT Sound Ducking Profiles**: Deleting the last profile of a sample type left a package that was not played anymore.
+  New profiles had the wrong volume sliders, and "Cancel" kept the changes. Profiles with blanks were read as empty.
+- **ALT Sound Editors**: Saving removed the values of newer CSV columns like `STOPS` or `LOOP_START`, commented rows and the
+  comments of the `altsound.ini`, and set decimal volumes to 0. Decimal volumes are rounded now, everything else is kept.
+- **ALT Sound Files Missing**: Rows that only stop other sounds and commented rows were reported as missing files.
+- **ALT Sound Generation**: The generation with rom2altsound always failed when the factory settings were skipped.
+- **ALT Sound of VPX 10.9 Tables**: Packages in the `altsound` folder next to the table were only found if there was also a
+  `pinmame` folder.
+- **Asset Manager View**: Screens were shown as missing for tables and screens without media support in Standalone mode.
+- **.B2SPro Files of VPX 10.9**: They were shown as active backglass although the B2S plugin does not load them.
+- **Backglass Manager**: The matching table, the settings or the images of another backglass could be shown if the selection
+  was changed quickly.
+- **Backglass Manager**: A failed upload or deletion of a DMD image was not reported, the view stayed blocked if the
+  backglasses could not be loaded, and the selection was lost on reload.
+- **Backglass Manager Filter**: Deselecting all emulators showed the backglasses of all emulators.
+- **Backglass Preview of VPX 10.9**: Hidden backglasses, frames and the grill were shown as set for the B2S server, which the
+  B2S plugin ignores.
+- **Backglass Server Settings in Standalone Mode**: Settings changed while VPX is running were lost. They are rejected now.
+- **Backglass Settings**: "LED bulb light on" could be lost by selecting another table, and the grill option was enabled for
+  backglasses without a grill.
+- **Backglass Settings in Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings
+  of another table could be shown.
+- **Backglass Settings of VPX 10.9**: Changing them also overwrote the settings of the B2S server for the same ROM, which
+  tables of older VPX versions use. They are only saved in the table INI file now.
+- **Backglass Settings of VPX 10.9**: The settings of the B2S server are shown and saved if the B2S plugin is disabled.
+  Tables without a ROM can be configured too.
+- **Backglass Validation**: The check for backglasses that are disabled in VPX was wrong, because the option was read from the wrong
+  section and file. Tables that use the B2S plugin of VPX 10.9 are skipped.
+- **Backup Upload**: `.vpa` files dropped on the table overview or the drop-in folder could not be installed.
+- **Backups**: The crash files of VPX (`crash.txt`, `crash.dmp`) in a table folder were packed into the backup.
+- **Backups**: The parent ROM of split ROMs, `_glf.ini` highscores and the NVRAM of ROMs without readable highscores were
+  missing. A backup now fails if a file of the table folder can't be read, instead of replacing the previous one.
 - **Cabinet Monitor**: The previews and screenshots showed the wrong area of monitors with a Windows scaling above 100%,
   also the screenshots of the pause menu and WOVP.
 - **Cabinet Monitor**: Changing the mode or the refresh interval reset the zoom, the rotation and the disabled screens.
@@ -313,15 +357,23 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Cabinet Monitor**: "Reload screen positioning" did not show new screens and monitors, or changed sizes.
 - **Cabinet Monitor**: In the streaming view, playfields in portrait mode were tiny, and a hidden playfield left a gap.
 - **Cabinet Monitor**: It was also opened on other clients, e.g. on the cabinet, if it was open when the Studio was closed.
-- **Screenshots**: The playfield was turned sideways if Windows uses the portrait mode, and a single failed screen removed the
-  summary image. Failed downloads show an error now, and "All Monitors" takes screenshots of the monitors.
-- **Pause Menu**: Tutorials were not shown on the selected screen in Standalone mode. If the table does not use the screen,
-  they are menu items now.
-- **Pause Menu**: With "Show pause menu instead of overlay", the overlay did not open while VPX showed its own frontend in
-  Standalone mode.
-- **Pause Menu**: It stayed open if a table returned to the frontend of VPX in Standalone mode.
-- **Pause Menu**: A table stayed paused if the pause menu could not be shown.
-- **Key Bindings**: The key "Q" was ignored during a game, also if it does not exit the table.
+- Card templates, own designs and the disabled card generation were lost when a table was moved, copied or cloned.
+- **Client Settings**: Settings files could be damaged if the Studio was terminated while saving, and the table overview was
+  not loaded anymore then.
+- **Component Updates**: The log showed "null" if the check for updates or a comparison was canceled or failed.
+- **Custom Server Port**: The calls in the scripts of the frontends ignored the port set with `-Dserver.port`. They are
+  updated on the start of the server now, old calls are removed from the PinUP Popper scripts.
+- **Deleted Emulators**: The table overview, backglass manager, designer, media recorder and DOF tester still showed the
+  tables of a deleted emulator.
+- **Discord Bot**: The `/hs` command could credit a new `???` score to the default player instead of the active player.
+- **Discord Highscores**: A score was posted again for the second table if VPX 10.8 and 10.9 share the NVRAM folder.
+- **Discord Highscores**: Old scores were posted as new ones after uploads, restored backups and changed ROM names.
+- **Discord Highscores**: The scores of the first game of a new table, or after a highscore reset, were not posted.
+- **Discord Status**: The status of a table was removed if it was launched while the exit of the last one was processed.
+- **DMD Device Settings**: The page showed the values of the previous emulator if the selected one has no `DmdDevice.ini`.
+- **DMD Image of VPX 10.9 Backglasses**: A placed DMD kept its position if the DMD image was replaced by one of another size
+  or deleted. It is scaled with the new image and removed with the image now.
+- **DMD Pack Upload**: Packs inside another folder of the archive were installed into the wrong folder.
 - **Drop-In Files**: An installed file was deleted if it was moved to the folder it is already in and overwriting was
   confirmed.
 - **Drop-In Files**: Files were also moved or deleted if their installation failed.
@@ -334,183 +386,21 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Drop-In Menu**: The marker for new files was also shown after deletions, and "Install" for files that can't be installed.
 - **Drop-In Preferences**: Options of an action that was not selected could be changed, which saved another action than the
   one shown.
-- **Backup Upload**: `.vpa` files dropped on the table overview or the drop-in folder could not be installed.
-- **Deleted Emulators**: The table overview, backglass manager, designer, media recorder and DOF tester still showed the
-  tables of a deleted emulator.
-- **Visual Pinball Emulators**: The "Visual Pinball" tab of the "Updates" view did not list emulators that were created
-  in the "Emulators" view until the next start, and still listed deleted ones.
-- **Component Updates**: The log showed "null" if the check for updates or a comparison was canceled or failed.
-- **Backglass Validation**: The check for backglasses that are disabled in VPX was wrong, because the option was read from the wrong
-  section and file. Tables that use the B2S plugin of VPX 10.9 are skipped.
-- **ROM Validation**: Tables with an own ROM file were reported if the shared VPinMAME folder has an invalid ROM with the
-  same name.
-- **VR Mode**: It could be switched while VPX is running, which then overwrote the restored `VPinballX.ini`.
-- **Backglass Server Settings in Standalone Mode**: Settings changed while VPX is running were lost. They are rejected now.
-- **DMD Device Settings**: The page showed the values of the previous emulator if the selected one has no `DmdDevice.ini`.
-- **Visual Pinball Updates**: The WebAssembly package was preselected for VPX 10.9 instead of the Windows one.
-- **Visual Pinball Detection**: Installations that only have VPX 10.9 were not detected.
-- **Terminated Tables**: Tables closed by stopping the emulators in VPin Studio were not evaluated: achievements and
-  highscores of the game were lost. The same happened if another table was launched from the Studio.
-- **Live Tracking**: The plugins of a VPX 10.9 installation were uninstalled if its emulator was not configured, because
-  the version of another VPX was checked.
-- **Live Tracking**: With several VPX installations, the plugins stayed in the old installation after a newer one was
-  added. They are removed there now, and the original PinMAME plugin is restored.
-- **Live Tracking**: An old score-server plugin of the Achievement Watcher is switched off if it was built for another
-  VPX version.
-- **Live Tracking**: VPX 10.9 reported a game while the ROM was starting, which was counted if it lasted long enough.
-- **Live Tracking**: An empty value of the PinMAME plugin in the `VPinballX.ini` of VPX 10.9 was read as disabled.
-- **Achievements**: Games of tables with an NVOffset, or with an `.nv` file next to the table in VPX 10.8.1, were evaluated
-  with the wrong file.
-- **Achievements**: Tables whose emulator did not start or that did not save their `.nv` file were counted as played.
-- **Visual Pinball Installation**: Files were only partly replaced if VPX was running, the installation is not started then.
-- **Visual Pinball Plugins**: Plugins that were replaced by newer ones (B2SLegacy, ScoreView) stayed after an update. They
-  are moved to the folder `plugins.old`.
-- **VPinballX.ini Button**: It was disabled if only VPX 10.9 has a settings file.
-- **Table Scripts**: Opening, saving or changing the script of a table deleted or replaced a `.vbs` file next to it, which VPX
-  runs instead of the table script. It is kept now, and the script editor opens the script VPX runs.
-- **Table Validators**: The check "No PUP pack and no directb2s file found" could not be disabled for all tables. It has a
-  checkbox in the table validator preferences again.
-- **NVOffset**: The offset is also set in the `.vbs` file VPX runs instead of the table script.
-- **PUP Packs of VPX 10.9**: The table overview did not show packs in the `pupvideos` folder next to the table.
-- **Score Status**: The table data dialog showed "ROM not found" for ROMs that are only next to the table and for ROM
-  aliases.
-- **Table Clones**: "Clone Table" was disabled for tables in subfolders.
-- **Asset Manager View**: Screens were shown as missing for tables and screens without media support in Standalone mode.
-- **Table Overview Sorting**: Sorting by backup date, status and launch audio used wrong or incomplete values.
-- **VPX 10.9 Table Detection**: Running tables were not detected with the latest VPX 10.9 builds because the title of
-  the player window has changed, so recordings failed with "the table could not be launched". The launch script of new
-  VPX 10.9 emulators for PinUP Popper uses the new title too.
-- **VPX 10.9 Validation**: "Colorize DMD not enabled", "External DMD not enabled", "DMD device files missing", the ALT
-  sound mode and "Force Stereo" were reported although the plugins of VPX 10.9 don't use them. They are only checked for
-  tables that use VPinMAME now.
-- **Table Launch of Pinball FX / Pinball M**: Tables were launched from the Studio with their name instead of their
-  table id.
-- **Table Launch on Linux/macOS**: Tables launched from the Studio were treated as exited after 90 seconds, so
-  highscores were not scanned when the game was actually closed.
-- **Backglass Settings of VPX 10.9**: Changing them also overwrote the settings of the B2S server for the same ROM, which
-  tables of older VPX versions use. They are only saved in the table INI file now.
-- **Backglass Settings of VPX 10.9**: The settings of the B2S server are shown and saved if the B2S plugin is disabled.
-  Tables without a ROM can be configured too.
-- **Backglass Settings in Standalone Mode**: Tables with the same ROM shared their backglass settings, so the settings
-  of another table could be shown.
-- **Backglass Settings**: "LED bulb light on" could be lost by selecting another table, and the grill option was enabled for
-  backglasses without a grill.
-- **Backglass Preview of VPX 10.9**: Hidden backglasses, frames and the grill were shown as set for the B2S server, which the
-  B2S plugin ignores.
-- **DMD Image of VPX 10.9 Backglasses**: A placed DMD kept its position if the DMD image was replaced by one of another size
-  or deleted. It is scaled with the new image and removed with the image now.
-- **ScoreView Priorities of VPX 10.9**: Priorities in the `.ini` file of a table were ignored by the backglass validation,
-  "Place DMD" and the "DMD Position" dialog. If a table has its own ones, they are changed there.
-- **VPX 10.9 Settings**: The ScoreView priorities and the backglass settings are not saved anymore while VPX is running,
-  because VPX overwrites them when it exits.
-- **Backglass Manager**: The matching table, the settings or the images of another backglass could be shown if the selection
-  was changed quickly.
-- **Backglass Manager**: A failed upload or deletion of a DMD image was not reported, the view stayed blocked if the
-  backglasses could not be loaded, and the selection was lost on reload.
-- **Backglass Manager Filter**: Deselecting all emulators showed the backglasses of all emulators.
-- **Hide ScoreView**: Showing the ScoreView again restores the former output of the table.
-- **.B2SPro Files of VPX 10.9**: They were shown as active backglass although the B2S plugin does not load them.
-- **VR .ini Files**: The VR `.ini` had no effect if the table has an `.ini` file for the VPX profile, and it was created
-  empty if the table only uses the `.ini` file of its folder.
-- **Table .ini Upload**: The uploaded file had no effect if the table has an `.ini` file for the VPX profile.
-- **Replace Table**: The highscores (NVRAM) and `.cfg` file of the table were overwritten with the ones of the archive. The
-  lines of an uploaded `alias.txt` were not added to the existing file.
-- **Table Upload**: Folders deselected in the asset filter were installed anyway.
-- **Table Upload of VPX 10.9 Archives**: PinMAME samples were left out, archives of tables without a ROM were not recognized,
-  and the `.info` file was not used if the table got another name.
-- **Patches**: "Patch and Replace" kept the old script override of the table, which VPX runs instead of the patched script,
-  ignored the backup and patch version settings and did not scan the table again. An empty result replaced the table file.
-  The highscores of the table are kept now.
-- **Replace Table with Script Overrides**: Scripts in the `user` and `scripts` folders next to the table and the script
-  named after the folder were still used after the table was replaced.
 - **Failed Uploads**: Errors of asset uploads were only written into the log, and archives without a matching file were
   reported as installed.
-- **Media Packs**: `.vbs`, `.nix`, `.scv` and `.cfg` files were not listed, and the target folders were wrong for files that
-  are installed next to the table. Scripts of PUP packs were installed as table script.
-- **Music Upload**: The dialog showed the wrong target folder, and nothing was installed if VPX had no `Music` folder.
-- **DMD Pack Upload**: Packs inside another folder of the archive were installed into the wrong folder.
-- **ROM Upload**: Failed if "All VPX Tables" was selected.
-- **.pov and .res Upload**: The dialogs show if VPX does not use the file.
-- **Table Upload with .ini File**: Window positions of VPX 10.8 are removed for VPX 10.9, which would show these windows on
-  the main screen. The upload dialog could show the name of an `.ini` file that is not the one of the table.
-- **Table Data Section**: The upload buttons stayed disabled after the selection was cleared, and some fields kept the
-  values of the previous table.
-- **ALT Sound of VPX 10.9 Tables**: Packages in the `altsound` folder next to the table were only found if there was also a
-  `pinmame` folder.
-- **ALT Sound Editors**: Saving removed the values of newer CSV columns like `STOPS` or `LOOP_START`, commented rows and the
-  comments of the `altsound.ini`, and set decimal volumes to 0. Decimal volumes are rounded now, everything else is kept.
-- **ALT Sound Files Missing**: Rows that only stop other sounds and commented rows were reported as missing files.
-- **ALT Sound Ducking Profiles**: Deleting the last profile of a sample type left a package that was not played anymore.
-  New profiles had the wrong volume sliders, and "Cancel" kept the changes. Profiles with blanks were read as empty.
-- **ALT Sound Generation**: The generation with rom2altsound always failed when the factory settings were skipped.
-- **ALT Color of VPX 10.9 Tables**: Files in the `serum` and `vni` folders next to the table were only found if there was
-  also a `pinmame` folder. The folders set for the plugins were ignored for tables with a `pinmame` folder.
-- **ALT Color with ROM Alias**: Serum files were installed into the folder of the ROM if it existed, where VPX 10.9 does not
-  find them.
-- **ALT Color Backups**: Backups of the shared folder were not restored for tables with their own folders, without an error.
-- **ALT Color Validation**: The `.cROMc` check was also shown for tables that use VPinMAME, and `.vni` files without a `.pal`
-  file were not reported. Upper and lower case of the file endings is ignored now.
-- **PUP Packs**: PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
-- **PUP Packs in Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.
-- **Media Recorder**: The table row still showed the old media after a recording. It is refreshed now as soon as the
-  recording of the table has finished, also if several tables are recorded.
-- **Media Recorder for VPX 10.9**: The loading screen was recorded, because VPX shows its window before the table is loaded.
-  The recorder waits until the `vpinball.log` reports the end of the loading now.
-- **Media Recorder for VPX 10.9**: Recordings were black if the renderer of VPX is set to OpenGL, and the content of rotated
-  backglass, ScoreView and topper windows was rotated twice.
-- **Media Recorder**: If the emulator was closed or crashed during a recording, the desktop was saved as media. The recording
-  is reported as failed now and the existing media is kept.
-- **Media Recorder**: The options of a screen were lost if the screen was not available when the recorder was opened. Changes
-  of the "Screens" view and monitors turned on later are shown without a restart.
-- **Media Recorder**: The "-Primary" option is hidden for VPX 10.9 tables, because VPX does not support it anymore.
-- **Media Recorder in Standalone Mode**: The windows of the first VPX installation were used for all tables, and the `.ini`
-  file of the table was ignored. The recorder uses the windows VPX really shows now. Screens without a window are skipped
-  and listed after the recording, instead of recording the desktop.
-- **Media Recorder in Standalone Mode**: "Overwrite" could delete the media of other tables in the same folder.
-- **Media Recorder in Standalone Mode**: "If Missing" and the auto-selection skipped the ScoreView if there was only
-  `(DMD)` or `(FullDMD)` media, which VPX 10.9 does not show.
-- **Playlists**: The "Playlists" section of the table sidebar stayed locked after it had been opened while the frontend was
-  running.
-- **Playlists**: The reload button of the playlist manager could reload endlessly if no playlist was selected (PinballX).
-- **Live Tracking**: The VPX plugins of an older VPX 10.9 build could be installed although newer matching ones were
-  available.
-- **Live Tracking**: The score-server and PinMAME plugins were enabled again after they had been disabled in VPX. They stay
-  disabled now, the achievements preferences show it and "Install / Repair" enables them again.
-- **Live Tracking**: VPX 10.9 could crash when a table was closed with the score-server plugin enabled.
-- **Backups**: The crash files of VPX (`crash.txt`, `crash.dmp`) in a table folder were packed into the backup.
-- **Backups**: The parent ROM of split ROMs, `_glf.ini` highscores and the NVRAM of ROMs without readable highscores were
-  missing. A backup now fails if a file of the table folder can't be read, instead of replacing the previous one.
-- **Restore Backup**: Only some of the media was restored if a screen has several files.
-- **Restore Backup for VPX 10.9**: Highscores of EM tables were lost, split ROMs were restored without their parent ROM, the
-  DMD was not placed on the backglass, and the play counters of the `.info` file were lost.
-- **Restore Backup over an Existing Table**: The `.ini` file of the VPX profile and other files in the table folder were not
-  replaced. A table restored into its own folder was not found again and installed a second time.
-- **Restore Backup as New Table**: The table shared the folder, and so the highscores, of the installed one on VPX 10.9.
-- **Restore Backup of VPX 10.9 Tables for VPX 10.8**: Additional ROMs, samples, scripts and user files were left out.
-- **Replace Table**: The `.vbs` file of another table in the tables folder could be deleted.
-- **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
-- **Text Editor**: The embedded text editor only remembered its position. The size is restored now too, and the window can
-  be maximized.
+- **Folder Monitoring**: Drop-in, media and highscore folders were not monitored anymore after an error.
+- **Hide ScoreView**: Showing the ScoreView again restores the former output of the table.
 - Highscore cards and wheels were not updated in the `medias` folder of VPX 10.9 tables after they were generated, and VPX
   showed the video of the same screen instead.
-- Card templates, own designs and the disabled card generation were lost when a table was moved, copied or cloned.
-- The designer did not show wheels in the WebP format, and no wheel at all if the frontend uses a video.
-- The "Other media" layer could show another image than the frontend, or the generated card itself.
+- **Highscore Monitoring**: Highscore files next to the tables of VPX 10.8.1 and newer were not monitored.
 - **Highscore Reset**: Old scores came back if a table has an NVRAM file next to it and in the VPinMAME folder. The
   highscores of Future Pinball tables were not reset at all.
 - **Highscore Reset Dialog**: The information about the resetted NVRAM file was never shown, and the reset value was offered
   for ROM based tables although they ignore it.
 - **Highscore Reset of Competitions**: It could run while a table was played or before its last score was read. It waits
   for the end of the game now.
-- **Offline Competitions**: Default scores of the ROM and scores from before the start could win if the table had not been
-  scanned before.
-- **Offline Competitions**: The table selection shows the emulator of tables that are installed more than once.
-- **Move Table**: Competitions and the score history were lost. A copied table does not take part in the competitions of
-  the original anymore, except for iScored.
-- **Move, Copy and Clone Table**: The competition badge became a permanent part of the copied wheel icon.
-- **WOVP**: The telemetry had no effect if the table has a `.vbs` file, and it was not removed from tables that had been
-  moved. The script check of the challenges uses the `.vbs` file too.
-- **WOVP and VPin Mania Challenges**: Only one of several installed copies of a table was supported.
+- **Highscores of VPX 10.9**: The shared `VPReg.stg` was read although the table has its own user folder, and a user folder
+  created while the server is running was not monitored.
 - **iScored**: Future Pinball tables did not get the competition id and the highscore reset.
 - **iScored**: Old scores were submitted after uploads, restored backups and changed ROM names, and scores were submitted
   again for the second table if VPX 10.8 and 10.9 share the NVRAM folder.
@@ -526,6 +416,176 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **iScored**: The processing of the table exit could hang if iScored did not respond.
 - **iScored**: The list could not be sorted by table or creation date if it has games without a subscription.
 - **iScored Playlist Templates**: The playlists were always empty.
+- **Key Bindings**: The key "Q" was ignored during a game, also if it does not exit the table.
+- **Linux Server Update**: The configuration in `resources/system-linux.properties` was replaced with the template.
+- **Live Tracking**: The plugins of a VPX 10.9 installation were uninstalled if its emulator was not configured, because
+  the version of another VPX was checked.
+- **Live Tracking**: With several VPX installations, the plugins stayed in the old installation after a newer one was
+  added. They are removed there now, and the original PinMAME plugin is restored.
+- **Live Tracking**: An old score-server plugin of the Achievement Watcher is switched off if it was built for another
+  VPX version.
+- **Live Tracking**: VPX 10.9 reported a game while the ROM was starting, which was counted if it lasted long enough.
+- **Live Tracking**: An empty value of the PinMAME plugin in the `VPinballX.ini` of VPX 10.9 was read as disabled.
+- **Live Tracking**: The VPX plugins of an older VPX 10.9 build could be installed although newer matching ones were
+  available.
+- **Live Tracking**: The score-server and PinMAME plugins were enabled again after they had been disabled in VPX. They stay
+  disabled now, the achievements preferences show it and "Install / Repair" enables them again.
+- **Live Tracking**: VPX 10.9 could crash when a table was closed with the score-server plugin enabled.
+- **Logging**: Errors of background tasks in the Studio are written to the log.
+- **Media Packs**: `.vbs`, `.nix`, `.scv` and `.cfg` files were not listed, and the target folders were wrong for files that
+  are installed next to the table. Scripts of PUP packs were installed as table script.
+- **Media Previews**: The loading animation did not stop if an image or video could not be loaded, and the retry for audio
+  files blocked the Studio.
+- **Media Recorder**: The table row still showed the old media after a recording. It is refreshed now as soon as the
+  recording of the table has finished, also if several tables are recorded.
+- **Media Recorder**: If the emulator was closed or crashed during a recording, the desktop was saved as media. The recording
+  is reported as failed now and the existing media is kept.
+- **Media Recorder**: The options of a screen were lost if the screen was not available when the recorder was opened. Changes
+  of the "Screens" view and monitors turned on later are shown without a restart.
+- **Media Recorder**: The "-Primary" option is hidden for VPX 10.9 tables, because VPX does not support it anymore.
+- **Media Recorder for VPX 10.9**: The loading screen was recorded, because VPX shows its window before the table is loaded.
+  The recorder waits until the `vpinball.log` reports the end of the loading now.
+- **Media Recorder for VPX 10.9**: Recordings were black if the renderer of VPX is set to OpenGL, and the content of rotated
+  backglass, ScoreView and topper windows was rotated twice.
+- **Media Recorder in Standalone Mode**: The windows of the first VPX installation were used for all tables, and the `.ini`
+  file of the table was ignored. The recorder uses the windows VPX really shows now. Screens without a window are skipped
+  and listed after the recording, instead of recording the desktop.
+- **Media Recorder in Standalone Mode**: "Overwrite" could delete the media of other tables in the same folder.
+- **Media Recorder in Standalone Mode**: "If Missing" and the auto-selection skipped the ScoreView if there was only
+  `(DMD)` or `(FullDMD)` media, which VPX 10.9 does not show.
+- **Move, Copy and Clone Table**: The competition badge became a permanent part of the copied wheel icon.
+- **Move Table**: Competitions and the score history were lost. A copied table does not take part in the competitions of
+  the original anymore, except for iScored.
+- **Music**: Music in the `music` folder next to a VPX 10.9 table was not found and reported as missing.
+- **Music Upload**: The dialog showed the wrong target folder, and nothing was installed if VPX had no `Music` folder.
+- **Mute State**: Opening the preferences menu caused a server error without an audio device or on Linux.
+- **NVOffset**: The offset is also set in the `.vbs` file VPX runs instead of the table script.
+- **NVOffset**: The highscores were read from the wrong NVRAM file if the table uses the PinMAME plugin of VPX 10.9, which
+  ignores the NVOffset.
+- **NVRAM Files with NVOffset**: The highscores could not be read if the ROM of the table has an alias.
+- **Offline Competitions**: Default scores of the ROM and scores from before the start could win if the table had not been
+  scanned before.
+- **Offline Competitions**: The table selection shows the emulator of tables that are installed more than once.
+- **Patches**: "Patch and Replace" kept the old script override of the table, which VPX runs instead of the patched script,
+  ignored the backup and patch version settings and did not scan the table again. An empty result replaced the table file.
+  The highscores of the table are kept now.
+- **Pause Menu**: Tutorials were not shown on the selected screen in Standalone mode. If the table does not use the screen,
+  they are menu items now.
+- **Pause Menu**: With "Show pause menu instead of overlay", the overlay did not open while VPX showed its own frontend in
+  Standalone mode.
+- **Pause Menu**: It stayed open if a table returned to the frontend of VPX in Standalone mode.
+- **Pause Menu**: A table stayed paused if the pause menu could not be shown.
+- **PinballX**: The launch and exit events of tables were rejected by the server, so the pause menu, the highscore detection
+  and the event log did not work.
+- **Player Ranking**: Scores were counted twice for tables that share a highscore file, e.g. if VPX 10.8 and 10.9 use the
+  same NVRAM folder.
+- **Player Scores**: The list showed the date of the first table scan instead of the date of the score.
+- **Players View**: Searching for initials with capital letters found nothing, new players were not selected, and there was
+  no message if a player could not be deleted.
+- **Playlists**: The "Playlists" section of the table sidebar stayed locked after it had been opened while the frontend was
+  running.
+- **Playlists**: The reload button of the playlist manager could reload endlessly if no playlist was selected (PinballX).
+- **Playlists**: Playlists with names like "Ärger" caused an error, because there is no icon for the first letter.
+- **.pov and .res Upload**: The dialogs show if VPX does not use the file.
+- **POV Files**: The `.pov` file was deleted and all running VPX instances were terminated if the export failed. VPX 10.8 and newer
+  don't export `.pov` files anymore.
+- **PUP Packs**: PUP packs uploaded on their own were not copied into the `pupvideos` folder of VPX 10.9 tables.
+- **PUP Packs in Standalone Mode**: PUP pack uploads were reported as successful, but nothing was installed.
+- **PUP Packs of VPX 10.9**: The table overview did not show packs in the `pupvideos` folder next to the table.
+- **Recent Highscores**: `???` scores credited to a player were missing if the list is filtered by the players.
+- **Replace Table**: The highscores (NVRAM) and `.cfg` file of the table were overwritten with the ones of the archive. The
+  lines of an uploaded `alias.txt` were not added to the existing file.
+- **Replace Table**: The `.vbs` file of another table in the tables folder could be deleted.
+- **Replace Table with Script Overrides**: Scripts in the `user` and `scripts` folders next to the table and the script
+  named after the folder were still used after the table was replaced.
+- **Reset Key in Standalone Mode**: VPX was started again after it was terminated.
+- **Restore Backup**: Only some of the media was restored if a screen has several files.
+- **Restore Backup as New Table**: The table shared the folder, and so the highscores, of the installed one on VPX 10.9.
+- **Restore Backup for VPX 10.9**: Highscores of EM tables were lost, split ROMs were restored without their parent ROM, the
+  DMD was not placed on the backglass, and the play counters of the `.info` file were lost.
+- **Restore Backup of VPX 10.9 Tables for VPX 10.8**: Additional ROMs, samples, scripts and user files were left out.
+- **Restore Backup over an Existing Table**: The `.ini` file of the VPX profile and other files in the table folder were not
+  replaced. A table restored into its own folder was not found again and installed a second time.
+- **Restore Players**: Restoring a backup could create a second default player or select the wrong active player.
+- **ROM Aliases**: Deleting an alias also deleted other aliases that contain its name. The alias is also removed from the
+  `alias.txt` of the PinMAME plugin.
+- **ROM Upload**: Failed if "All VPX Tables" was selected.
+- **ROM Validation**: Tables with an own ROM file were reported if the shared VPinMAME folder has an invalid ROM with the
+  same name.
+- **ROM Validation**: ROMs in the folder set for the PinMAME plugin of VPX 10.9 were not checked.
+- **Score Status**: The table data dialog showed "ROM not found" for ROMs that are only next to the table and for ROM
+  aliases.
+- **ScoreView Priorities of VPX 10.9**: Priorities in the `.ini` file of a table were ignored by the backglass validation,
+  "Place DMD" and the "DMD Position" dialog. If a table has its own ones, they are changed there.
+- **Screenshot Key**: The screenshots included the screens that are disabled in the cabinet monitor.
+- **Screenshots**: The playfield was turned sideways if Windows uses the portrait mode, and a single failed screen removed the
+  summary image. Failed downloads show an error now, and "All Monitors" takes screenshots of the monitors.
+- **Script Options**: Options were not applied by VPX 10.8.1 and newer, because it uses other names and values in the ini file.
+  The ini VPX uses for the table is read now, only changed options are written and nothing is saved while VPX is running.
+- **Table Clones**: "Clone Table" was disabled for tables in subfolders.
+- **Table Data Section**: The upload buttons stayed disabled after the selection was cleared, and some fields kept the
+  values of the previous table.
+- **Table .ini Upload**: The uploaded file had no effect if the table has an `.ini` file for the VPX profile.
+- **Table Launch of Pinball FX / Pinball M**: Tables were launched from the Studio with their name instead of their
+  table id.
+- **Table Launch on Linux/macOS**: Tables launched from the Studio were treated as exited after 90 seconds, so
+  highscores were not scanned when the game was actually closed.
+- **Table Overview Sorting**: Sorting by backup date, status and launch audio used wrong or incomplete values.
+- **Table Scan**: The ROM, music and other script details are read from the `.vbs` file if VPX runs it instead of the script of the
+  table. The table is scanned again if the file is uploaded or edited.
+- **Table Scripts**: Opening, saving or changing the script of a table deleted or replaced a `.vbs` file next to it, which VPX
+  runs instead of the table script. It is kept now, and the script editor opens the script VPX runs.
+- **Table Upload**: Folders deselected in the asset filter were installed anyway.
+- **Table Upload of VPX 10.9 Archives**: PinMAME samples were left out, archives of tables without a ROM were not recognized,
+  and the `.info` file was not used if the table got another name.
+- **Table Upload with .ini File**: Window positions of VPX 10.8 are removed for VPX 10.9, which would show these windows on
+  the main screen. The upload dialog could show the name of an `.ini` file that is not the one of the table.
+- **Table Validators**: The check "No PUP pack and no directb2s file found" could not be disabled for all tables. It has a
+  checkbox in the table validator preferences again.
+- **Terminated Tables**: Tables closed by stopping the emulators in VPin Studio were not evaluated: achievements and
+  highscores of the game were lost. The same happened if another table was launched from the Studio.
+- **Text Editor**: The embedded text editor only remembered its position. The size is restored now too, and the window can
+  be maximized.
+- The designer did not show wheels in the WebP format, and no wheel at all if the frontend uses a video.
+- The "Other media" layer could show another image than the frontend, or the generated card itself.
+- **Update Check**: It failed if GitHub did not return a version, and versions like 6.2.0.1 were not detected as newer.
+- **Updates**: The update dialog waited forever if a download failed. It shows an error now.
+- **Visual Pinball Detection**: Installations that only have VPX 10.9 were not detected.
+- **Visual Pinball Emulators**: The "Visual Pinball" tab of the "Updates" view did not list emulators that were created
+  in the "Emulators" view until the next start, and still listed deleted ones.
+- **Visual Pinball Installation**: Files were only partly replaced if VPX was running, the installation is not started then.
+- **Visual Pinball Plugins**: Plugins that were replaced by newer ones (B2SLegacy, ScoreView) stayed after an update. They
+  are moved to the folder `plugins.old`.
+- **Visual Pinball Updates**: The WebAssembly package was preselected for VPX 10.9 instead of the Windows one.
+- **VPin Mania**: Changed or deleted players were still used for the highscore synchronization until the server restart.
+- **VPin Mania Cabinet**: A changed cabinet name or "Cabinet Search" setting could be reverted by the server.
+- **VPin Mania Challenges**: Old scores of a table could count for a running challenge, and new scores below the own
+  highscore did not count.
+- **VPin Mania Highscores**: Scores were lost if VPin Mania was not available for a moment. They are submitted later now,
+  also after a restart of the server.
+- **VPin Mania in Standalone Mode**: Tables launched from the Studio were not counted as played.
+- **VPin Mania Online Status**: "Show Online Status" had no effect, the cabinet was always shown as online.
+- **VPin Mania Performance**: The players view, the settings and the start of the Studio don't freeze anymore if VPin Mania
+  is slow, and imports of many tables send the table list only once.
+- **VPin Mania Privacy Settings**: "Submit All Highscores" could be enabled again by changing another option. The table list
+  and the ratings are removed from VPin Mania as soon as their options are disabled.
+- **VPin Mania Registration**: A failed deletion of the cabinet can be repeated, and open-ended challenges are removed with
+  the registration. Canceling the deletion does not close the settings anymore.
+- **VPin Mania Scores in the Pause Menu**: They were not updated until the restart of the server.
+- **VPinballX.ini Button**: It was disabled if only VPX 10.9 has a settings file.
+- **VPX 10.9 Settings**: The ScoreView priorities and the backglass settings are not saved anymore while VPX is running,
+  because VPX overwrites them when it exits.
+- **VPX 10.9 Table Detection**: Running tables were not detected with the latest VPX 10.9 builds because the title of
+  the player window has changed, so recordings failed with "the table could not be launched". The launch script of new
+  VPX 10.9 emulators for PinUP Popper uses the new title too.
+- **VPX 10.9 Validation**: "Colorize DMD not enabled", "External DMD not enabled", "DMD device files missing", the ALT
+  sound mode and "Force Stereo" were reported although the plugins of VPX 10.9 don't use them. They are only checked for
+  tables that use VPinMAME now.
+- **.vpxz Files**: The `.ini` and `.vbs` files VPX uses for the table were not always packaged, and tables with a ROM alias did not
+  find their ROM.
+- **VR .ini Files**: The VR `.ini` had no effect if the table has an `.ini` file for the VPX profile, and it was created
+  empty if the table only uses the `.ini` file of its folder.
+- **VR Mode**: It could be switched while VPX is running, which then overwrote the restored `VPinballX.ini`.
 - **VR Mode**: Tables played in VR with VPX 10.9 were not detected as running. The VR mode could be switched while playing,
   which overwrote the `VPinballX.ini`, and tables launched from the Studio got their desktop `.ini` back after 90 seconds.
 - **VR Mode**: VR is enabled in the `VPinballX.ini` of VPX 10.9, tables were started on the desktop without an uploaded VR
@@ -534,69 +594,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **VR Mode**: The default VR launch script of VPX 10.9 waited for the desktop window, which does not exist in VR.
 - **VR Mode**: A warning is shown if a VPX 10.9 build without VR support is started, only the BGFX build has it.
 - **VR Mode**: The media recorder does not start VPX tables in VR mode anymore.
-- **Discord Highscores**: A score was posted again for the second table if VPX 10.8 and 10.9 share the NVRAM folder.
-- **Discord Highscores**: Old scores were posted as new ones after uploads, restored backups and changed ROM names.
-- **Discord Highscores**: The scores of the first game of a new table, or after a highscore reset, were not posted.
-- **Discord Bot**: The `/hs` command could credit a new `???` score to the default player instead of the active player.
-- **Discord Status**: The status of a table was removed if it was launched while the exit of the last one was processed.
-- **Highscore Monitoring**: Highscore files next to the tables of VPX 10.8.1 and newer were not monitored.
-- **NVRAM Files with NVOffset**: The highscores could not be read if the ROM of the table has an alias.
-- **Active Player**: The `???` scores of newly added, copied or restored tables were credited to the active player. Only
-  scores of a game that has just been played are now.
-- **Active Player**: Scores and achievements were credited to the wrong player if the player was switched or reset right
-  after a game, e.g. with the reset key.
-- **Active Player in Standalone Mode**: The end of a game was only detected when VPX was closed or the next table was
-  loaded. It is detected when the player window of VPX is closed now.
-- **Active Player**: The `???` scores of a deleted player could be credited to a player that was created later.
-- **Reset Key in Standalone Mode**: VPX was started again after it was terminated.
-- **Player Ranking**: Scores were counted twice for tables that share a highscore file, e.g. if VPX 10.8 and 10.9 use the
-  same NVRAM folder.
-- **Player Scores**: The list showed the date of the first table scan instead of the date of the score.
-- **Recent Highscores**: `???` scores credited to a player were missing if the list is filtered by the players.
-- **Restore Players**: Restoring a backup could create a second default player or select the wrong active player.
-- **VPin Mania in Standalone Mode**: Tables launched from the Studio were not counted as played.
-- **VPin Mania**: Changed or deleted players were still used for the highscore synchronization until the server restart.
-- **VPin Mania Highscores**: Scores were lost if VPin Mania was not available for a moment. They are submitted later now,
-  also after a restart of the server.
-- **VPin Mania Challenges**: Old scores of a table could count for a running challenge, and new scores below the own
-  highscore did not count.
-- **VPin Mania Online Status**: "Show Online Status" had no effect, the cabinet was always shown as online.
-- **VPin Mania Privacy Settings**: "Submit All Highscores" could be enabled again by changing another option. The table list
-  and the ratings are removed from VPin Mania as soon as their options are disabled.
-- **VPin Mania Cabinet**: A changed cabinet name or "Cabinet Search" setting could be reverted by the server.
-- **VPin Mania Registration**: A failed deletion of the cabinet can be repeated, and open-ended challenges are removed with
-  the registration. Canceling the deletion does not close the settings anymore.
-- **VPin Mania Scores in the Pause Menu**: They were not updated until the restart of the server.
-- **VPin Mania Performance**: The players view, the settings and the start of the Studio don't freeze anymore if VPin Mania
-  is slow, and imports of many tables send the table list only once.
-- **Players View**: Searching for initials with capital letters found nothing, new players were not selected, and there was
-  no message if a player could not be deleted.
-- **Script Options**: Options were not applied by VPX 10.8.1 and newer, because it uses other names and values in the ini file.
-  The ini VPX uses for the table is read now, only changed options are written and nothing is saved while VPX is running.
-- **Table Scan**: The ROM, music and other script details are read from the `.vbs` file if VPX runs it instead of the script of the
-  table. The table is scanned again if the file is uploaded or edited.
-- **Music**: Music in the `music` folder next to a VPX 10.9 table was not found and reported as missing.
-- **NVOffset**: The highscores were read from the wrong NVRAM file if the table uses the PinMAME plugin of VPX 10.9, which
-  ignores the NVOffset.
-- **.vpxz Files**: The `.ini` and `.vbs` files VPX uses for the table were not always packaged, and tables with a ROM alias did not
-  find their ROM.
-- **POV Files**: The `.pov` file was deleted and all running VPX instances were terminated if the export failed. VPX 10.8 and newer
-  don't export `.pov` files anymore.
-- **ROM Aliases**: Deleting an alias also deleted other aliases that contain its name. The alias is also removed from the
-  `alias.txt` of the PinMAME plugin.
-- **ROM Validation**: ROMs in the folder set for the PinMAME plugin of VPX 10.9 were not checked.
-- **Highscores of VPX 10.9**: The shared `VPReg.stg` was read although the table has its own user folder, and a user folder
-  created while the server is running was not monitored.
-- **Updates**: The update dialog waited forever if a download failed. It shows an error now.
-- **Update Check**: It failed if GitHub did not return a version, and versions like 6.2.0.1 were not detected as newer.
-- **Client Settings**: Settings files could be damaged if the Studio was terminated while saving, and the table overview was
-  not loaded anymore then.
-- **Playlists**: Playlists with names like "Ärger" caused an error, because there is no icon for the first letter.
 - **Window Positions**: Positions on monitors above the primary monitor were not saved. The main window is shown on the
   primary monitor if its last monitor is not connected anymore.
 - **Window Restore**: A window opened in full size jumped to the primary monitor when it was restored.
-- **Media Previews**: The loading animation did not stop if an image or video could not be loaded, and the retry for audio
-  files blocked the Studio.
-- **Mute State**: Opening the preferences menu caused a server error without an audio device or on Linux.
-- **Folder Monitoring**: Drop-in, media and highscore folders were not monitored anymore after an error.
-- **Logging**: Errors of background tasks in the Studio are written to the log.
+- **WOVP**: The telemetry had no effect if the table has a `.vbs` file, and it was not removed from tables that had been
+  moved. The script check of the challenges uses the `.vbs` file too.
+- **WOVP and VPin Mania Challenges**: Only one of several installed copies of a table was supported.

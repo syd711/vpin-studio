@@ -1,6 +1,9 @@
 Hi there!
 
-VPin Studio version **6.2.0** has been released. Please read the summary of the release notes below.
+VPin Studio version **6.2.0** has been released. It is the first Studio version with real **VPX 10.9 support** and allows
+migration also for non-Popper users.
+
+Please read the summary of the release notes below.
 
 **VPX 10.9**
 - **10.8 and 10.9 side by side**: Install VPX 10.9 as a new emulator and keep your 10.8 setup.
