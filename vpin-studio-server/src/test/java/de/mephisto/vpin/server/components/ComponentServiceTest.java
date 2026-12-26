@@ -4,6 +4,7 @@ import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.components.NewVpxFolder;
 import de.mephisto.vpin.server.components.facades.*;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -222,6 +223,7 @@ public class ComponentServiceTest {
     Component component = componentWithType(ComponentType.freezy);
     when(componentRepository.findByType(ComponentType.freezy)).thenReturn(Optional.of(component));
     when(freezyComponent.getInstalledReleaseTag()).thenReturn("v3.0.0", "v3.0.0", null);
+    when(freezyComponent.isInstalled()).thenReturn(true);
 
     assertEquals("v3.0.0", service.getComponent(ComponentType.freezy).getInstalledVersion());
     service.getComponent(ComponentType.freezy);
@@ -230,6 +232,18 @@ public class ComponentServiceTest {
     // a manually set version is kept if nothing is detected
     component.setInstalledVersion("v2.0.0");
     assertEquals("v2.0.0", service.getComponent(ComponentType.freezy).getInstalledVersion());
+  }
+
+  @Test
+  void getComponent_resetsVersion_whenNotInstalledAnymore() {
+    Component component = componentWithType(ComponentType.vpinmame);
+    component.setInstalledVersion("v3.6.0-1227-ecd032e");
+    when(componentRepository.findByType(ComponentType.vpinmame)).thenReturn(Optional.of(component));
+    when(vPinMAMEComponent.isInstalled()).thenReturn(false);
+
+    assertEquals("?", service.getComponent(ComponentType.vpinmame).getInstalledVersion());
+    service.getComponent(ComponentType.vpinmame);
+    verify(componentRepository, times(1)).saveAndFlush(component);
   }
 
   // ---- B2S server variants ----
@@ -242,6 +256,7 @@ public class ComponentServiceTest {
     when(componentRepository.findByType(ComponentType.b2sbackglass)).thenReturn(Optional.of(component));
 
     // the first call only stores the variant
+    when(backglassComponent.isInstalled()).thenReturn(true);
     when(backglassComponent.getVariant()).thenReturn(B2SServerVariant.STANDARD);
     when(backglassComponent.getInstalledVariant()).thenReturn(B2SServerVariant.STANDARD);
     when(backglassComponent.getReleasesUrl()).thenReturn("standard");
@@ -310,7 +325,7 @@ public class ComponentServiceTest {
     GameEmulator emulator = new GameEmulator();
     when(emulatorService.createVpxEmulator("10.9", exe, vpx108)).thenReturn(emulator);
 
-    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath());
+    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath(), null);
 
     assertNull(result.log().getStatus());
     assertSame(emulator, result.emulator());
@@ -324,7 +339,7 @@ public class ComponentServiceTest {
   void installVpxEmulator_deletesTheFiles_whenArtifactHasNoExecutable(@TempDir File root) throws Exception {
     File vpx108 = setUpVpxRelease(root, "index.html");
 
-    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath());
+    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath(), null);
 
     assertNotNull(result.log().getStatus());
     assertNull(result.emulator());
@@ -337,11 +352,60 @@ public class ComponentServiceTest {
     File vpx108 = setUpVpxRelease(root, "VPinballX_BGFX64.exe");
     when(emulatorService.createVpxEmulator(any(), any(), any())).thenThrow(new IllegalStateException("locked"));
 
-    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath());
+    ComponentService.VpxEmulatorInstallation result = service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath(), null);
 
     assertTrue(result.log().getStatus().contains("locked"));
     assertNull(result.emulator());
     assertTrue(new File(root, "VisualPinball109/VPinballX_BGFX64.exe").exists());
+  }
+
+  @Test
+  void installVpxEmulator_usesTheSelectedFolder(@TempDir File root) throws Exception {
+    File vpx108 = setUpVpxRelease(root, "VPinballX_BGFX64.exe");
+    File folder = new File(root, "games/vpx");
+    File exe = new File(folder, "VPinballX_BGFX64.exe");
+    GameEmulator emulator = new GameEmulator();
+    when(emulatorService.createVpxEmulator("10.9", exe, vpx108)).thenReturn(emulator);
+
+    assertSame(emulator, service.installVpxEmulator(TAG, "vpx.zip", vpx108.getAbsolutePath(), folder.getAbsolutePath()).emulator());
+    assertTrue(exe.exists());
+    assertFalse(new File(root, "VisualPinball109").exists());
+  }
+
+  @Test
+  void installVpxEmulator_keepsTheFilesOfAUsedFolder(@TempDir File root) throws Exception {
+    File source = new File(root, "VisualPinball");
+    File used = new File(root, "used");
+    assertTrue(used.mkdirs());
+    Files.writeString(new File(used, "table.vpx").toPath(), "");
+
+    assertNotNull(service.installVpxEmulator(TAG, "vpx.zip", source.getAbsolutePath(), used.getAbsolutePath()).log().getStatus());
+    assertArrayEquals(new String[]{"table.vpx"}, used.list());
+  }
+
+  @Test
+  void checkNewVpxFolder(@TempDir File root) throws Exception {
+    File source = new File(root, "VisualPinball");
+    File used = new File(root, "used");
+    assertTrue(used.mkdirs());
+    File file = new File(used, "table.vpx");
+    Files.writeString(file.toPath(), "");
+    String src = source.getAbsolutePath();
+
+    NewVpxFolder check = service.checkNewVpxFolder(TAG, src, null);
+    assertNull(check.getError());
+    assertEquals(new File(root, "VisualPinball109").getAbsolutePath(), check.getFolder());
+    assertNull(service.checkNewVpxFolder(TAG, src, new File(root, "a/b").getAbsolutePath()).getError());
+
+    check = service.checkNewVpxFolder(TAG, src, used.getAbsolutePath());
+    assertEquals(NewVpxFolder.Error.NOT_EMPTY, check.getError());
+    assertEquals(new File(used, "VisualPinball109").getAbsolutePath(), check.getSuggestion());
+
+    assertEquals(NewVpxFolder.Error.INSIDE_INSTALLATION, service.checkNewVpxFolder(TAG, src, src).getError());
+    assertEquals(NewVpxFolder.Error.INSIDE_INSTALLATION, service.checkNewVpxFolder(TAG, src, new File(source, "new").getAbsolutePath()).getError());
+    assertEquals(NewVpxFolder.Error.INVALID, service.checkNewVpxFolder(TAG, src, "VisualPinball109").getError());
+    assertEquals(NewVpxFolder.Error.INVALID, service.checkNewVpxFolder(TAG, src, file.getAbsolutePath()).getError());
+    assertEquals(NewVpxFolder.Error.INVALID, service.checkNewVpxFolder(TAG, src, new File(file, "sub").getAbsolutePath()).getError());
   }
 
   @Test

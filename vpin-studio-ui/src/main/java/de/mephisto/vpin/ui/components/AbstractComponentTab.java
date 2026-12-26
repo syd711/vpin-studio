@@ -66,6 +66,7 @@ abstract public class AbstractComponentTab implements StudioEventListener {
           componentSummaryController.refreshComponent(component);
           componentUpdateController.refreshComponent(component);
           refreshTab(component);
+          refreshVpx109Hint(component);
         });
   }
 
@@ -86,6 +87,30 @@ abstract public class AbstractComponentTab implements StudioEventListener {
     }
   }
 
+  @Override
+  public void emulatorCreated(int emulatorId) {
+    refreshVpxPluginUsage();
+  }
+
+  @Override
+  public void emulatorChanged(@NonNull GameEmulatorRepresentation emulator) {
+    refreshVpxPluginUsage();
+  }
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    refreshVpxPluginUsage();
+  }
+
+  /**
+   * The emulators decide if the component is still needed.
+   */
+  private void refreshVpxPluginUsage() {
+    if (getVpx109HintKey() != null) {
+      thirdPartyVersionUpdated(getComponentType());
+    }
+  }
+
   /**
    * Additional and specific installation processing
    */
@@ -98,7 +123,7 @@ abstract public class AbstractComponentTab implements StudioEventListener {
    */
   @Nullable
   protected String getInstallWarning() {
-    return null;
+    return component.isNotNeeded() ? Messages.get("components.not_needed.install_warning", component.getType()) : null;
   }
 
   /**
@@ -135,16 +160,21 @@ abstract public class AbstractComponentTab implements StudioEventListener {
     return null;
   }
 
-  private void loadVpx109Hint() {
+  private void refreshVpx109Hint(@NonNull ComponentRepresentation current) {
     String key = getVpx109HintKey();
     if (key == null) {
+      return;
+    }
+    if (current.isReplacedByVpxPlugin()) {
+      componentUpdateController.setVpxPluginHint(Messages.get(key + ".only"));
       return;
     }
     JFXFuture.supplyAsync(() -> client.getEmulatorService().getGameEmulatorsUncached().stream()
             .anyMatch(e -> e.isVpxEmulator() && VpxVersions.isVpx109(e.getEmulatorVersion())))
         .thenAcceptLater(installed -> {
-          if (installed) {
-            componentUpdateController.addHint(Messages.get(key));
+          // ignore the result if the component has been refreshed meanwhile
+          if (component == current) {
+            componentUpdateController.setVpxPluginHint(installed ? Messages.get(key) : null);
           }
         });
   }
@@ -200,7 +230,6 @@ abstract public class AbstractComponentTab implements StudioEventListener {
       left.getChildren().add(componentCustomValues);
     }
     componentUpdateController.setHint(componentHint);
-    loadVpx109Hint();
 
     JFXFuture.supplyAsync(() -> client.getComponentService().getComponent(getComponentType()))
         .thenAcceptLater(comp -> {
@@ -208,6 +237,7 @@ abstract public class AbstractComponentTab implements StudioEventListener {
           componentSummaryController.setComponent(this, component);
           componentUpdateController.setComponent(this, component);
           refreshTab(component);
+          refreshVpx109Hint(component);
 
           EventManager.getInstance().addListener(this);
         });

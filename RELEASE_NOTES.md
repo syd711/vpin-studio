@@ -147,7 +147,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
 
 - **Install as New Emulator**: If the selected VPX release has another minor version than the installed one, e.g. 10.9 for
   an installed 10.8, the "Visual Pinball" tab of the "Updates" view has a second install button. It installs the release
-  into its own folder, e.g. `VisualPinball109`, and creates the emulator for it.
+  into its own folder, e.g. `VisualPinball109`, and creates the emulator for it. The folder can be changed before the installation.
+- **Remote Folder Selection**: The folder selection of remote clients has a button to create a new folder.
 - **Overwrite Warning**: Replacing an installation with another minor version shows a warning first.
 - **Emulator Navigation**: The "Emulators" view has a button to open the "Visual Pinball" tab of the "Updates" view for the
   selected VPX emulator, the tab has a button to open the settings of the emulator.
@@ -156,6 +157,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
   selected and compared, and every VPX emulator shows its own update status.
 - **Visual Pinball Updates**: VPX 10.9 can't be installed over VPX 10.8 or older anymore, because the emulator would still
   start the old executable. "Install as new emulator" installs it into its own folder.
+- **Invalid Emulators**: VPX emulators whose installation folder does not exist are not listed in the "Updates" view anymore.
 - **Loading Components**: The "Updates" view shows the progress and the result of every component while the releases are
   loaded the first time. A failed check does not skip the remaining components anymore.
 - **Installed Versions**: The installed versions of VPinMAME, Freezy and FlexDMD are read from their DLLs and don't have to
@@ -163,7 +165,10 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **VPinMAME Updates**: Pre-releases are only offered as update to installations that are newer than the latest stable
   release.
 - **Components of VPX 10.9**: The PinMAME, DMD, FlexDMD, Serum, B2S and DOF tabs show if VPX 10.9 uses its own plugin
-  instead.
+  instead. If all VPX installations are 10.9, VPinMAME, FlexDMD and the B2S server are marked as "Not needed" and not
+  counted as update anymore.
+- **Components That Are Not Installed**: They are marked as "Not installed" instead of "Unknown". The version of a removed
+  component is reset, so no update is shown for it anymore.
 - **Live Tracking of Achievements**: The achievements preferences show if the last launched table could not be tracked live,
   because it belongs to another VPX installation or uses VPinMAME.
 - **VPX Plugins**: The plugins in the "Settings & Folders" tab also list installed plugins that are not in the `VPinballX.ini` yet.
@@ -320,6 +325,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
   tables of a deleted emulator.
 - **Visual Pinball Emulators**: The "Visual Pinball" tab of the "Updates" view did not list emulators that were created
   in the "Emulators" view until the next start, and still listed deleted ones.
+- **Component Updates**: The log showed "null" if the check for updates or a comparison was canceled or failed.
 - **Backglass Validation**: The check for backglasses that are disabled in VPX was wrong, because the option was read from the wrong
   section and file. Tables that use the B2S plugin of VPX 10.9 are skipped.
 - **ROM Validation**: Tables with an own ROM file were reported if the shared VPinMAME folder has an invalid ROM with the

@@ -404,14 +404,16 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   private void refreshTargets(ComponentRepresentation component, List<GameEmulatorRepresentation> emulators) {
     List<VpxTarget> targets = new ArrayList<>();
     for (GameEmulatorRepresentation emulator : emulators) {
-      if (!StringUtils.isEmpty(emulator.getInstallationDirectory())) {
+      if (!StringUtils.isEmpty(emulator.getInstallationDirectory()) && !emulator.isInstallationMissing()) {
         targets.add(new VpxTarget(emulator, emulator.getInstallationDirectory()));
       }
     }
 
     String componentFolder = component.getTargetFolder();
     boolean usedByEmulator = targets.stream().anyMatch(t -> isSameFolder(t.folder(), componentFolder));
-    if (!usedByEmulator && !StringUtils.isEmpty(componentFolder)) {
+    // the missing folder of an invalid emulator must not come back as component folder
+    boolean missing = emulators.stream().anyMatch(e -> e.isInstallationMissing() && isSameFolder(e.getInstallationDirectory(), componentFolder));
+    if (!usedByEmulator && !missing && !StringUtils.isEmpty(componentFolder)) {
       targets.addFirst(new VpxTarget(null, componentFolder));
     }
 

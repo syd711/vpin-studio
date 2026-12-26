@@ -12,9 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
-import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -72,11 +70,7 @@ public class FlexDMDComponent extends DllVersionComponent {
   @Nullable
   @Override
   public OffsetDateTime getModificationDate() {
-    File file = new File(vPinMameService.getMameFolder(), "FlexDMD.dll");
-    if (file.exists()) {
-      return OffsetDateTime.ofInstant(Instant.ofEpochMilli(file.lastModified()), ZoneId.systemDefault());
-    }
-    return null;
+    return getModificationDate(getDllName());
   }
 
   @NonNull

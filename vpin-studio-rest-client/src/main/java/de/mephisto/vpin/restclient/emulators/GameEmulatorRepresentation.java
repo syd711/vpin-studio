@@ -3,6 +3,7 @@ package de.mephisto.vpin.restclient.emulators;
 import de.mephisto.vpin.restclient.vpx.VpxBuild;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
+import de.mephisto.vpin.restclient.validation.GameEmulatorValidationCode;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 
 import java.util.ArrayList;
@@ -187,6 +188,17 @@ public class GameEmulatorRepresentation {
   @JsonIgnore
   public boolean isVpx109Emulator() {
     return isVpxEmulator() && isVersionAtLeast(emulatorVersion, 10, 9);
+  }
+
+  /**
+   * The other validation issues, e.g. an empty tables folder or wrong ini values, don't affect the installation itself.
+   *
+   * @return true if the installation folder is not set or does not exist
+   */
+  @JsonIgnore
+  public boolean isInstallationMissing() {
+    return validationStates != null && validationStates.stream()
+        .anyMatch(s -> s.getCode() == GameEmulatorValidationCode.CODE_NO_INSTALLATION_DIRECTORY);
   }
 
   static boolean isVersionAtLeast(String version, int major, int minor) {

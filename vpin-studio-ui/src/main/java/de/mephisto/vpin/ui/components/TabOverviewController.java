@@ -130,6 +130,8 @@ public class TabOverviewController implements Initializable, PreferenceChangeLis
     }
 
     long updates = visible.stream().filter(c -> c.getStatus() == ComponentShortSummaryController.Status.UPDATE_AVAILABLE).count();
+    // components that are not installed or not needed are ignored
+    long upToDate = visible.stream().filter(c -> c.getStatus() == ComponentShortSummaryController.Status.UP_TO_DATE).count();
     long unknown = visible.stream().filter(c -> c.getStatus() == ComponentShortSummaryController.Status.UNKNOWN).count();
 
     statusLabel.getStyleClass().removeAll(STATUS_STYLES);
@@ -152,7 +154,7 @@ public class TabOverviewController implements Initializable, PreferenceChangeLis
       ThemeColors.setIconColor(statusIcon, ThemeColors.MUTED);
     }
     else {
-      statusLabel.setText(Messages.get("components.overview.all_up_to_date", visible.size()));
+      statusLabel.setText(Messages.get("components.overview.all_up_to_date", upToDate));
       statusLabel.getStyleClass().add("sm-pill-ok");
       statusIcon.setIconLiteral("mdi2c-check-bold");
       ThemeColors.setIconColor(statusIcon, ThemeColors.OK);

@@ -9,6 +9,9 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.io.File;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 
 /**
  * A component whose installed release is detected from the version resource of its DLLs.
@@ -61,6 +64,23 @@ abstract class DllVersionComponent implements ComponentFacade {
     return tag != null && tag32Bit != null && !tag.equals(tag32Bit) ? tag32Bit : null;
   }
 
+  /**
+   * @return the modification date of the first existing file of the installation, null if there is none
+   */
+  @Nullable
+  protected OffsetDateTime getModificationDate(@NonNull String... fileNames) {
+    File folder = getInstallationFolder();
+    if (folder != null) {
+      for (String fileName : fileNames) {
+        File file = new File(folder, fileName);
+        if (file.exists()) {
+          return OffsetDateTime.ofInstant(Instant.ofEpochMilli(file.lastModified()), ZoneId.systemDefault());
+        }
+      }
+    }
+    return null;
+  }
+
   @Nullable
   private String readReleaseTag(@NonNull String dllName) {
     File folder = getInstallationFolder();
@@ -72,7 +92,7 @@ abstract class DllVersionComponent implements ComponentFacade {
    * The folder updates are installed to: the one configured by the user, else the detected one.
    */
   @Nullable
-  private File getInstallationFolder() {
+  protected File getInstallationFolder() {
     String override = componentRepository.findByType(getComponentType()).map(Component::getTargetFolder).orElse(null);
     return StringUtils.isEmpty(override) ? getTargetFolder() : new File(override);
   }

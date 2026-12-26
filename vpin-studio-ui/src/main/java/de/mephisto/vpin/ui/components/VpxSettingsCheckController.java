@@ -53,6 +53,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Comparator;
+import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.ui.events.EventManager;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -246,6 +248,10 @@ public class VpxSettingsCheckController implements Initializable {
     content.setDisable(true);
     JFXFuture.supplyAsync(() -> client.getVpxService().setPluginEnabled(target.getId(), plugin.getId(), enabled))
         .thenAcceptLater(plugins -> {
+          // these components are not needed if all VPX emulators use the plugins
+          for (ComponentType type : List.of(ComponentType.vpinmame, ComponentType.b2sbackglass, ComponentType.freezy, ComponentType.flexdmd)) {
+            EventManager.getInstance().notify3rdPartyVersionUpdate(type);
+          }
           // another emulator may have been selected in the meantime
           if (id == loadId) {
             refresh();

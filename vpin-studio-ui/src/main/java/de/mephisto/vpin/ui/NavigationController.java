@@ -9,6 +9,7 @@ import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.restclient.preferences.VPXZSettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
@@ -661,11 +662,28 @@ public class NavigationController implements Initializable, StudioEventListener,
     loadUpdateCount();
   }
 
+  // the emulators decide if a component is still needed
+
+  @Override
+  public void emulatorCreated(int emulatorId) {
+    loadUpdateCount();
+  }
+
+  @Override
+  public void emulatorChanged(@NonNull GameEmulatorRepresentation emulator) {
+    loadUpdateCount();
+  }
+
+  @Override
+  public void emulatorDeleted(int emulatorId) {
+    loadUpdateCount();
+  }
+
   private void loadUpdateCount() {
     JFXFuture.supplyAsync(() -> client.getComponentService().getComponents()).thenAcceptLater(components -> {
       int count = 0;
       for (ComponentRepresentation component : components) {
-        if (component.isVersionDiff()) {
+        if (component.isUpdateAvailable()) {
           count++;
         }
       }

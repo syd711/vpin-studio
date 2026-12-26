@@ -3,7 +3,9 @@ package de.mephisto.vpin.ui.util;
 import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
+import de.mephisto.vpin.restclient.util.FileUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import javafx.beans.value.ChangeListener;
@@ -40,6 +42,9 @@ public class FolderChooserDialogController implements Initializable, DialogContr
   private Button openBtn;
 
   @FXML
+  private Button newFolderBtn;
+
+  @FXML
   private TextField pathField;
 
   private FolderRepresentation selection;
@@ -60,17 +65,54 @@ public class FolderChooserDialogController implements Initializable, DialogContr
     stage.close();
   }
 
+  @FXML
+  private void onNewFolder() {
+    LazyTreeItem parent = (LazyTreeItem) treeView.getSelectionModel().getSelectedItem();
+    if (parent == null) {
+      return;
+    }
+    Stage stage = (Stage) newFolderBtn.getScene().getWindow();
+    String path = parent.getValue().getPath();
+    String input = WidgetFactory.showInputDialog(stage, Messages.get("util.folder_chooser.new_folder"),
+        Messages.get("util.folder_chooser.new_folder_name"), Messages.get("util.folder_chooser.new_folder_parent", path), null, "");
+    if (input == null || input.isBlank()) {
+      return;
+    }
+    String name = input.trim();
+    if (!FileUtils.isValidFolderName(name)) {
+      WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("util.folder_chooser.new_folder_invalid", name));
+      return;
+    }
+
+    newFolderBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getFolderChooserService().createFolder(path, name))
+        .thenAcceptLater(folder -> {
+          TreeItem<FolderRepresentation> item = parent.addFolder(folder);
+          parent.setExpanded(true);
+          treeView.getSelectionModel().select(item);
+          treeView.scrollTo(Math.max(0, treeView.getRow(item) - 5));
+          newFolderBtn.setDisable(false);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to create folder {} in {}: {}", name, path, e.getMessage(), e);
+          newFolderBtn.setDisable(treeView.getSelectionModel().getSelectedItem() == null);
+          WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("util.folder_chooser.new_folder_failed", name, path));
+        });
+  }
+
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     treeView.setShowRoot(false);
     treeView.setMaxWidth(Double.MAX_VALUE);
     treeView.setMaxHeight(Double.MAX_VALUE);
     openBtn.setDisable(true);
+    newFolderBtn.setDisable(true);
 
     treeView.getSelectionModel().selectedItemProperty().addListener(new ChangeListener<TreeItem<FolderRepresentation>>() {
       @Override
       public void changed(ObservableValue<? extends TreeItem<FolderRepresentation>> observable, TreeItem<FolderRepresentation> oldValue, TreeItem<FolderRepresentation> newValue) {
         openBtn.setDisable(newValue == null);
+        newFolderBtn.setDisable(newValue == null);
         if (newValue != null) {
           pathField.setText(newValue.getValue().getPath());
         }
@@ -189,6 +231,33 @@ public class FolderChooserDialogController implements Initializable, DialogContr
     private void loadChildren() {
       childrenLoaded = true;
       this.getChildren().setAll(buildChildren(getValue()));
+    }
+
+    /**
+     * Adds a created folder, or returns the item of it if the folder is listed already.
+     */
+    private TreeItem<FolderRepresentation> addFolder(FolderRepresentation folder) {
+      if (getValue().getChildren().stream().noneMatch(f -> folder.getPath().equalsIgnoreCase(f.getPath()))) {
+        // the value decides if this item is a leaf
+        List<FolderRepresentation> folders = new ArrayList<>(getValue().getChildren());
+        folders.add(folder);
+        getValue().setChildren(folders);
+      }
+      if (!childrenLoaded) {
+        loadChildren();
+      }
+      for (TreeItem<FolderRepresentation> child : getChildren()) {
+        if (folder.getPath().equalsIgnoreCase(child.getValue().getPath())) {
+          return child;
+        }
+      }
+      LazyTreeItem item = createTreeItem(folder);
+      int index = 0;
+      while (index < getChildren().size() && getChildren().get(index).getValue().getName().compareToIgnoreCase(folder.getName()) < 0) {
+        index++;
+      }
+      getChildren().add(index, item);
+      return item;
     }
 
     @Override

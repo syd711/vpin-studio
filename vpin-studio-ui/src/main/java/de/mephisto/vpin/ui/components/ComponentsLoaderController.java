@@ -170,7 +170,7 @@ public class ComponentsLoaderController implements Initializable {
       if (StringUtils.isEmpty(latest)) {
         setState("mdi2a-alert-circle-outline", ThemeColors.WARN, "sm-text", Messages.get("components.loader.not_available"), "sm-version-warn");
       }
-      else if (component.isVersionDiff()) {
+      else if (component.isUpdateAvailable()) {
         setState("mdi2a-arrow-up-bold-circle-outline", ThemeColors.WARN, "sm-text", Messages.get("components.loader.update", latest), "sm-version-warn");
       }
       else {

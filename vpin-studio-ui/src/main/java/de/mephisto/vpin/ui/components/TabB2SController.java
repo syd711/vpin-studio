@@ -145,7 +145,7 @@ public class TabB2SController extends AbstractComponentTab implements Initializa
   @Override
   protected String getInstallWarning() {
     return component.isVariantSwitch() ? Messages.get("components.b2s.variant.switch_warning",
-        toVariantLabel(component.getInstalledVariant(), null), toVariantLabel(component.getVariant(), null)) : null;
+        toVariantLabel(component.getInstalledVariant(), null), toVariantLabel(component.getVariant(), null)) : super.getInstallWarning();
   }
 
   /**

@@ -9,6 +9,7 @@
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.util.FolderChooserDialogController">
    <top>
@@ -22,7 +23,7 @@
                   <Insets right="12.0" />
                </HBox.margin>
             </Button>
-            <Button fx:id="openBtn" cancelButton="true" layoutX="348.0" layoutY="10.0" mnemonicParsing="false" onAction="#onOpenClick" styleClass="submit-button" text="%backups.backups.open" />
+            <Button fx:id="openBtn" layoutX="348.0" layoutY="10.0" mnemonicParsing="false" onAction="#onOpenClick" styleClass="submit-button" text="%backups.backups.open" />
          </children>
          <BorderPane.margin>
             <Insets bottom="12.0" left="12.0" right="12.0" top="12.0" />
@@ -43,8 +44,13 @@
                   <HBox alignment="CENTER_LEFT" spacing="6.0">
                      <children>
                         <Label styleClass="sm-text" text="%util.folder_chooser.selected_folder" />
-                        <TextField fx:id="pathField" editable="false" minWidth="350.0">
+                        <TextField fx:id="pathField" editable="false" minWidth="350.0" HBox.hgrow="ALWAYS">
                         </TextField>
+                        <Button fx:id="newFolderBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onNewFolder" styleClass="sm-button" text="%util.folder_chooser.new_folder_button">
+                           <graphic>
+                              <FontIcon styleClass="c-icon-white" iconLiteral="mdi2f-folder-plus-outline" iconSize="16" />
+                           </graphic>
+                        </Button>
                      </children>
                   </HBox>
                </children>

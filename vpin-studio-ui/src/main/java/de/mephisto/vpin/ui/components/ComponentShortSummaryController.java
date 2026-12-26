@@ -50,7 +50,22 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
   private static final String[] VERSION_STYLES = {"sm-version-ok", "sm-version-warn"};
 
   public enum Status {
-    UP_TO_DATE, UPDATE_AVAILABLE, UNKNOWN
+    UP_TO_DATE, UPDATE_AVAILABLE, UNKNOWN, NOT_INSTALLED, NOT_NEEDED;
+
+    static Status of(@NonNull ComponentRepresentation component) {
+      if (component.isNotNeeded()) {
+        return NOT_NEEDED;
+      }
+      if (!component.isInstalled()) {
+        return NOT_INSTALLED;
+      }
+      if (component.isUpdateAvailable()) {
+        return UPDATE_AVAILABLE;
+      }
+      String version = component.getInstalledVersion();
+      boolean known = !StringUtils.isEmpty(version) && !version.equals("?") && !version.equals("-");
+      return known && component.isVersionComparable() ? UP_TO_DATE : UNKNOWN;
+    }
   }
 
   @FXML
@@ -130,22 +145,17 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
       }
       installedVersionLabel.setText(installedVersion);
     }
+    else if (!component.isInstalled()) {
+      installedVersionLabel.setText("-");
+    }
     else {
       createHelpIcon(installedVersionLabel, Messages.get("dialog.component_version_unmatched_hint"));
       installedVersionLabel.setText("?");
     }
     latestVersionLabel.setText(component.getLatestReleaseVersion() != null ? component.getLatestReleaseVersion() : "?");
 
-    if (component.isVersionDiff()) {
-      status = Status.UPDATE_AVAILABLE;
-    }
-    else if (installedKnown && component.isVersionComparable()) {
-      status = Status.UP_TO_DATE;
-    }
-    else {
-      status = Status.UNKNOWN;
-    }
-    applyStatus();
+    status = Status.of(component);
+    applyStatus(status, statusLabel, latestVersionLabel);
 
     clearEmulatorRows();
     if (component.getInstalledVariant() != null) {
@@ -159,7 +169,7 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
     if (component.getType().equals(ComponentType.vpinball)) {
       // uncached, the versions of the emulators change with an installation
       JFXFuture.supplyAsync(() -> client.getEmulatorService().getGameEmulatorsUncached().stream()
-              .filter(GameEmulatorRepresentation::isVpxEmulator).toList())
+              .filter(e -> e.isVpxEmulator() && !e.isInstallationMissing()).toList())
           .thenAcceptLater(emulators -> refreshEmulators(component, emulators));
     }
 
@@ -172,7 +182,11 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
     fireChange();
   }
 
-  private void applyStatus() {
+  /**
+   * Shows the status, also used by the version section of the component tabs.
+   */
+  static void applyStatus(@NonNull Status status, @NonNull Label statusLabel, @NonNull Label latestVersionLabel) {
+    statusLabel.setTooltip(null);
     statusLabel.getStyleClass().removeAll(STATUS_STYLES);
     latestVersionLabel.getStyleClass().removeAll(VERSION_STYLES);
     switch (status) {
@@ -185,6 +199,15 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
         statusLabel.setText(Messages.get("components.overview.status_update_available"));
         statusLabel.getStyleClass().add("sm-pill-warn");
         latestVersionLabel.getStyleClass().add("sm-version-warn");
+      }
+      case NOT_INSTALLED -> {
+        statusLabel.setText(Messages.get("components.overview.status_not_installed"));
+        statusLabel.getStyleClass().add("sm-pill-unknown");
+      }
+      case NOT_NEEDED -> {
+        statusLabel.setText(Messages.get("components.overview.status_not_needed"));
+        statusLabel.setTooltip(new Tooltip(Messages.get("components.overview.status_not_needed.tooltip")));
+        statusLabel.getStyleClass().add("sm-pill-unknown");
       }
       default -> {
         statusLabel.setText(Messages.get("components.overview.status_unknown"));
@@ -201,7 +224,7 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
   }
 
   /**
-   * Lists the installed version of every VPX emulator, the component version is only tracked for one folder.
+   * Lists the installed version of every VPX emulator with an existing installation folder, the component version is only tracked for one folder.
    */
   private void refreshEmulators(ComponentRepresentation component, List<GameEmulatorRepresentation> emulators) {
     clearEmulatorRows();
@@ -295,20 +318,26 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
 
   @Override
   public void emulatorCreated(int emulatorId) {
-    // the VPX card lists the emulators
-    thirdPartyVersionUpdated(ComponentType.vpinball);
+    emulatorsUpdated();
   }
 
-  @Override
-  public void emulatorChanged(@NonNull GameEmulatorRepresentation emulator) {
-    if (emulator.isVpxEmulator()) {
-      thirdPartyVersionUpdated(ComponentType.vpinball);
+  /**
+   * The VPX card lists the emulators, the other components may not be needed by them.
+   */
+  private void emulatorsUpdated() {
+    if (component != null) {
+      thirdPartyVersionUpdated(component.getType());
     }
   }
 
   @Override
+  public void emulatorChanged(@NonNull GameEmulatorRepresentation emulator) {
+    emulatorsUpdated();
+  }
+
+  @Override
   public void emulatorDeleted(int emulatorId) {
-    thirdPartyVersionUpdated(ComponentType.vpinball);
+    emulatorsUpdated();
   }
 
   @Override

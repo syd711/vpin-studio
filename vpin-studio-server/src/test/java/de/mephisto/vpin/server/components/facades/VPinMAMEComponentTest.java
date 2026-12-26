@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.components.facades;
 
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
+import de.mephisto.vpin.server.components.ComponentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,6 +18,9 @@ public class VPinMAMEComponentTest {
 
   @Mock
   private VPinMameService vPinMameService;
+
+  @Mock
+  private ComponentRepository componentRepository;
 
   @InjectMocks
   private VPinMAMEComponent component;

@@ -43,6 +43,33 @@ public class ComponentRepresentation {
   /** the version of the 32-bit files if it is not the installed version, else null */
   private String differingVersion32Bit;
 
+  /** all VPX installations are 10.9 or newer and use their own plugin instead of the component */
+  private boolean replacedByVpxPlugin;
+
+  public boolean isReplacedByVpxPlugin() {
+    return replacedByVpxPlugin;
+  }
+
+  public void setReplacedByVpxPlugin(boolean replacedByVpxPlugin) {
+    this.replacedByVpxPlugin = replacedByVpxPlugin;
+  }
+
+  /**
+   * @return true if nothing uses the component. The DMD extensions are also used by other emulators, e.g. Pinball FX.
+   */
+  @JsonIgnore
+  public boolean isNotNeeded() {
+    return replacedByVpxPlugin && type != ComponentType.freezy;
+  }
+
+  /**
+   * @return true if the installed version is outdated and the component is needed
+   */
+  @JsonIgnore
+  public boolean isUpdateAvailable() {
+    return installed && !isNotNeeded() && isVersionDiff();
+  }
+
   public String getDifferingVersion32Bit() {
     return differingVersion32Bit;
   }

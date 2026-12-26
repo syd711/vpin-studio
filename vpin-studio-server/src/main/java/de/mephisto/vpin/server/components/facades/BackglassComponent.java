@@ -171,11 +171,16 @@ public class BackglassComponent implements ComponentFacade {
   @Nullable
   @Override
   public OffsetDateTime getModificationDate() {
-    File file = new File(backglassService.getBackglassServerFolder(), "B2S_ScreenResIdentifier.exe");
+    File file = new File(getInstallationFolder(), "B2S_ScreenResIdentifier.exe");
     if (file.exists()) {
       return OffsetDateTime.ofInstant(Instant.ofEpochMilli(file.lastModified()), ZoneId.systemDefault());
     }
     return null;
+  }
+
+  @Override
+  public boolean isInstalled() {
+    return getInstalledVariant() != null || getModificationDate() != null;
   }
 
   @NonNull

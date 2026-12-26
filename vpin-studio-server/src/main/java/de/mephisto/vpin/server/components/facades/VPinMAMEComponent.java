@@ -12,9 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
-import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -91,14 +89,7 @@ public class VPinMAMEComponent extends DllVersionComponent {
   @Nullable
   @Override
   public OffsetDateTime getModificationDate() {
-    File setupExe = new File(vPinMameService.getMameFolder(), "Setup64.exe");
-    if (!setupExe.exists()) {
-      setupExe = new File(vPinMameService.getMameFolder(), "Setup.exe");
-    }
-    if (setupExe.exists()) {
-      return OffsetDateTime.ofInstant(Instant.ofEpochMilli(setupExe.lastModified()), ZoneId.systemDefault());
-    }
-    return null;
+    return getModificationDate("Setup64.exe", "Setup.exe", getDllName(), getDllName32Bit());
   }
 
   @NonNull

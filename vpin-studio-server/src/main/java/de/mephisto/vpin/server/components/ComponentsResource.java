@@ -31,6 +31,9 @@ public class ComponentsResource {
   @Autowired
   private ComponentService componentService;
 
+  @Autowired
+  private VpxPluginReplacementService vpxPluginReplacementService;
+
   @GetMapping
   public List<ComponentRepresentation> getComponents() {
     return componentService.getComponents().stream().map(c -> toComponentRepresentation(c)).collect(Collectors.toList());
@@ -95,13 +98,19 @@ public class ComponentsResource {
     return toActionLog(log);
   }
 
+  @PostMapping("/install/vpxemulator/folder")
+  public NewVpxFolder checkNewVpxFolder(@RequestBody ComponentInstallation installation) {
+    return componentService.checkNewVpxFolder(installation.getReleaseTag(), installation.getTargetFolder(), installation.getNewEmulatorFolder());
+  }
+
   /**
-   * Installs the VPX release into a new folder next to the given target folder and creates an emulator for it.
+   * Installs the VPX release into the new emulator folder, by default one next to the given target folder, and creates
+   * an emulator for it.
    */
   @PostMapping("/install/vpxemulator")
   public ComponentActionLogRepresentation installVpxEmulator(@RequestBody ComponentInstallation installation) {
     ComponentService.VpxEmulatorInstallation result = componentService.installVpxEmulator(installation.getReleaseTag(),
-        installation.getArtifactName(), installation.getTargetFolder());
+        installation.getArtifactName(), installation.getTargetFolder(), installation.getNewEmulatorFolder());
     ComponentActionLogRepresentation representation = toActionLog(result.log());
     GameEmulator emulator = result.emulator();
     if (emulator != null) {
@@ -162,6 +171,7 @@ public class ComponentsResource {
 
     representation.setVariant(componentFacade.getVariant());
     representation.setInstalledVariant(componentFacade.getInstalledVariant());
+    representation.setReplacedByVpxPlugin(vpxPluginReplacementService.isReplaced(componentType, representation.getInstalledVariant()));
     representation.setInstalledFileVersion(componentFacade.getInstalledFileVersion());
     representation.setInstalledVersionDetected(componentFacade.getInstalledReleaseTag() != null);
     representation.setDifferingVersion32Bit(componentFacade.getDifferingReleaseTag32Bit());

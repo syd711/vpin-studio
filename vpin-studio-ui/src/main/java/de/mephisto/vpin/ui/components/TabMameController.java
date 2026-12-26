@@ -54,6 +54,13 @@ public class TabMameController extends AbstractComponentTab implements Initializ
   }
 
   @Override
+  protected String getInstallWarning() {
+    String warning = super.getInstallWarning();
+    // the PinMAME plugin falls back to the folders of the registered VPinMAME
+    return warning != null && !component.isInstalled() ? warning + "\n" + Messages.get("components.not_needed.vpinmame_warning") : warning;
+  }
+
+  @Override
   protected String getVpx109HintKey() {
     return "components.vpx109_hint.pinmame";
   }

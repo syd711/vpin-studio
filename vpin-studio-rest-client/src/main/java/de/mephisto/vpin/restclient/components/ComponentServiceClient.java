@@ -69,7 +69,14 @@ public class ComponentServiceClient extends VPinStudioClientService {
   }
 
   /**
-   * Installs the VPX release into a new folder next to the target folder and creates an emulator for it.
+   * Checks the new emulator folder of a side by side VPX installation, the default folder is returned if none is set.
+   */
+  public NewVpxFolder checkNewVpxFolder(ComponentInstallation installation) {
+    return getRestClient().post(API + "components/install/vpxemulator/folder", installation, NewVpxFolder.class);
+  }
+
+  /**
+   * Installs the VPX release into the new emulator folder, by default one next to the target folder, and creates an emulator for it.
    * The installation in the target folder is not changed.
    */
   public ComponentActionLogRepresentation installVpxEmulator(ComponentInstallation installation) throws Exception {

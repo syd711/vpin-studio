@@ -6,6 +6,7 @@ import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
 import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentProgressRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.components.NewVpxFolder;
 import de.mephisto.vpin.server.components.facades.*;
 import de.mephisto.vpin.restclient.vpx.VpxBuild;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
@@ -28,6 +29,7 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
@@ -123,13 +125,24 @@ public class ComponentService implements InitializingBean {
    */
   private synchronized boolean refreshInstallation(@NonNull Component component) {
     boolean changed = refreshVariant(component);
-    String installedTag = getComponentFacade(component.getType()).getInstalledReleaseTag();
+    ComponentFacade facade = getComponentFacade(component.getType());
+    String installedTag = facade.getInstalledReleaseTag();
     if (installedTag != null && !installedTag.equals(component.getInstalledVersion())) {
       component.setInstalledVersion(installedTag);
       refreshLatestVersion(component);
       changed = true;
     }
+    else if (installedTag == null && component.getType() != ComponentType.vpinball && hasInstalledVersion(component) && !facade.isInstalled()) {
+      LOG.info("{} is not installed anymore, resetting the installed version {}.", component.getType(), component.getInstalledVersion());
+      component.setInstalledVersion("?");
+      refreshLatestVersion(component);
+      changed = true;
+    }
     return changed;
+  }
+
+  private static boolean hasInstalledVersion(@NonNull Component component) {
+    return !StringUtils.isEmpty(component.getInstalledVersion()) && !"?".equals(component.getInstalledVersion());
   }
 
   /**
@@ -502,20 +515,29 @@ public class ComponentService implements InitializingBean {
   }
 
   /**
-   * Installs a VPX release side by side: into a new folder next to the given installation, which is not changed, and
+   * Installs a VPX release side by side: into its own folder, so that the given installation is not changed, and
    * creates an emulator for it.
    *
    * @param sourceDirectory the existing VPX installation, its emulator is the template of the new one
+   * @param newFolder       the folder to install into, empty for a new folder next to the existing installation
    */
   @NonNull
-  public VpxEmulatorInstallation installVpxEmulator(@NonNull String tag, @NonNull String artifact, @NonNull String sourceDirectory) {
-    String version = VpxVersions.getMinorVersion(tag);
-    if (version == null) {
-      throw new UnsupportedOperationException("The VPX version of the release \"" + tag + "\" is unknown.");
+  public VpxEmulatorInstallation installVpxEmulator(@NonNull String tag, @NonNull String artifact, @NonNull String sourceDirectory,
+                                                    @Nullable String newFolder) {
+    String version = getRequiredMinorVersion(tag);
+    NewVpxFolder check = checkNewVpxFolder(tag, sourceDirectory, newFolder);
+    if (check.getError() != null) {
+      ReleaseArtifactActionLog log = new ReleaseArtifactActionLog(false, false);
+      log.setStatus(switch (check.getError()) {
+        case INVALID -> "The folder \"" + check.getFolder() + "\" is invalid.";
+        case NOT_EMPTY -> "The folder \"" + check.getFolder() + "\" is not empty.";
+        case INSIDE_INSTALLATION -> "The folder \"" + check.getFolder() + "\" belongs to an existing VPX emulator.";
+      });
+      return new VpxEmulatorInstallation(log, null);
     }
 
     File sourceFolder = new File(sourceDirectory).getAbsoluteFile();
-    File targetFolder = resolveNewVpxFolder(sourceFolder, version);
+    File targetFolder = new File(check.getFolder());
     boolean existed = targetFolder.exists();
     LOG.info("Installing VPX {} as new emulator into {}", tag, targetFolder.getAbsolutePath());
 
@@ -551,12 +573,89 @@ public class ComponentService implements InitializingBean {
     }
   }
 
+  @NonNull
+  private static String getRequiredMinorVersion(@NonNull String tag) {
+    String version = VpxVersions.getMinorVersion(tag);
+    if (version == null) {
+      throw new UnsupportedOperationException("The VPX version of the release \"" + tag + "\" is unknown.");
+    }
+    return version;
+  }
+
+  /**
+   * Checks if a VPX release can be installed side by side into the given folder.
+   *
+   * @param newFolder empty for the default folder next to the existing installation
+   */
+  @NonNull
+  public NewVpxFolder checkNewVpxFolder(@NonNull String tag, @NonNull String sourceDirectory, @Nullable String newFolder) {
+    String version = getRequiredMinorVersion(tag);
+    File sourceFolder = new File(sourceDirectory).getAbsoluteFile();
+    NewVpxFolder result = new NewVpxFolder();
+    if (StringUtils.isBlank(newFolder)) {
+      result.setFolder(resolveNewVpxFolder(sourceFolder, version).getAbsolutePath());
+    }
+    else {
+      result.setFolder(newFolder.trim());
+    }
+
+    Path path;
+    try {
+      path = Path.of(result.getFolder());
+    }
+    catch (InvalidPathException e) {
+      result.setError(NewVpxFolder.Error.INVALID);
+      return result;
+    }
+    if (!path.isAbsolute()) {
+      result.setError(NewVpxFolder.Error.INVALID);
+      return result;
+    }
+    path = path.normalize();
+    result.setFolder(path.toString());
+
+    File folder = path.toFile();
+    File existing = folder;
+    while (existing != null && !existing.exists()) {
+      existing = existing.getParentFile();
+    }
+    if (existing == null || !existing.isDirectory()) {
+      result.setError(NewVpxFolder.Error.INVALID);
+    }
+    else if (isInsideVpxInstallation(path, sourceFolder)) {
+      result.setError(NewVpxFolder.Error.INSIDE_INSTALLATION);
+    }
+    else if (folder.exists() && !isEmptyFolder(folder)) {
+      result.setError(NewVpxFolder.Error.NOT_EMPTY);
+      result.setSuggestion(resolveUnusedVpxFolder(folder, version).getAbsolutePath());
+    }
+    return result;
+  }
+
+  private boolean isInsideVpxInstallation(@NonNull Path path, @NonNull File sourceFolder) {
+    List<File> installations = new ArrayList<>();
+    installations.add(sourceFolder);
+    // invalid emulators too: the new emulator could not be told apart from one with the same folder
+    emulatorService.getGameEmulators().stream()
+        .filter(e -> e.isVpxEmulator() && !StringUtils.isEmpty(e.getInstallationDirectory()))
+        .forEach(e -> installations.add(e.getInstallationFolder()));
+    return installations.stream()
+        .map(f -> f.getAbsoluteFile().toPath().normalize())
+        // an installation in the root of a drive would block the whole drive
+        .anyMatch(p -> p.getParent() != null ? path.startsWith(p) : path.equals(p));
+  }
+
   /**
    * An unused folder next to the given installation, e.g. "VisualPinball109". Existing files are never overwritten.
    */
   @NonNull
   static File resolveNewVpxFolder(@NonNull File sourceFolder, @NonNull String version) {
     File parent = sourceFolder.getParentFile() != null ? sourceFolder.getParentFile() : sourceFolder;
+    return resolveUnusedVpxFolder(parent, version);
+  }
+
+  @NonNull
+  private static File resolveUnusedVpxFolder(@NonNull File parent, @NonNull String version) {
     String name = "VisualPinball" + version.replace(".", "");
     File folder = new File(parent, name);
     for (int i = 2; folder.exists() && !isEmptyFolder(folder); i++) {

@@ -228,7 +228,7 @@ public class ComponentSummaryController implements Initializable {
     ignoreBtn.setVisible(component.isInstalled() && !component.isVariantSwitch() &&
         component.getLatestReleaseVersion() != null && !component.getLatestReleaseVersion().equals("?") && component.getReleases().size() > 1);
 
-    installedVersionLabel.setText(installedVersion != null ? installedVersion : "?");
+    installedVersionLabel.setText(installedKnown ? installedVersion : component.isInstalled() ? "?" : "-");
     latestVersionLabel.setText(component.getLatestReleaseVersion() != null ? component.getLatestReleaseVersion() : "?");
 
     if (component.getDifferingVersion32Bit() != null) {
@@ -238,20 +238,7 @@ public class ComponentSummaryController implements Initializable {
 
     // same status logic as the overview cards
     statusRow.setVisible(true);
-    if (component.isVersionDiff()) {
-      statusLabel.setText(Messages.get("components.overview.status_update_available"));
-      statusLabel.getStyleClass().add("sm-pill-warn");
-      latestVersionLabel.getStyleClass().add("sm-version-warn");
-    }
-    else if (installedKnown && component.isVersionComparable()) {
-      statusLabel.setText(Messages.get("components.overview.status_up_to_date"));
-      statusLabel.getStyleClass().add("sm-pill-ok");
-      latestVersionLabel.getStyleClass().add("sm-version-ok");
-    }
-    else {
-      statusLabel.setText(Messages.get("components.overview.status_unknown"));
-      statusLabel.getStyleClass().add("sm-pill-unknown");
-    }
+    ComponentShortSummaryController.applyStatus(ComponentShortSummaryController.Status.of(component), statusLabel, latestVersionLabel);
 
     DateTimeFormatter formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT);
     lastCheckLabel.setText(component.getLastCheck() != null ? Messages.get("components.tab.checked", formatter.format(component.getLastCheck())) : "");

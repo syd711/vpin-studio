@@ -210,6 +210,8 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   /** the reason why the installation is blocked, shown as first hint: tooltips don't work for disabled buttons */
   private final Label blockedLabel = new Label();
 
+  private final Label vpxPluginHintLabel = new Label();
+
   /** true if nothing can be installed, neither over the existing installation nor as new emulator */
   private final BooleanProperty installUnavailable = new SimpleBooleanProperty(true);
 
@@ -254,7 +256,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
       showLog((ComponentActionLogRepresentation) resultModel.getResults().getFirst(), LogType.COMPARISON, null);
       EventManager.getInstance().notify3rdPartyVersionUpdate(type);
     }
-    else {
+    else if (!resultModel.isCancelled()) {
       showError(LogType.COMPARISON, Messages.get("components.component_update_panel.check_failed_see_log_for_details"));
     }
   }
@@ -296,7 +298,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
   @FXML
   private void onInstallSimulate() {
-    run(true, false, Collections.emptyList());
+    run(true, null, Collections.emptyList());
   }
 
   @FXML
@@ -319,7 +321,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
         if (!resultModel.getResults().isEmpty()) {
           showLog((ComponentActionLogRepresentation) resultModel.getResults().getFirst(), LogType.COMPARISON, artifact);
         }
-        else {
+        else if (!resultModel.isCancelled()) {
           showError(LogType.COMPARISON, Messages.get("components.component_update_panel.check_failed_see_log_for_details"));
         }
 
@@ -356,23 +358,27 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     String warning = componentTab.getInstallWarning();
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.install_update", String.valueOf(artifact)), warning != null ? warning : Messages.get("dialog.existing_files_will_be_overwritten"), Messages.get("dialog.make_sure_to_follow_the_additional_instructions"), Messages.get("dialog.continue_button"));
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      run(false, false, Collections.emptyList());
+      run(false, null, Collections.emptyList());
     }
   }
 
   private void runInstallNew() {
-    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage,
-        Messages.get("components.vpx.new_emulator.confirm", toShortVersion(releasesCombo.getValue().getTag())),
-        Messages.get("components.vpx.new_emulator.confirm_folder", getTargetFolder()),
-        Messages.get("components.vpx.new_emulator.confirm_tables"),
-        Messages.get("dialog.continue_button"));
-    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-      run(false, true, Collections.emptyList());
+    String tag = releasesCombo.getValue().getTag();
+    ComponentInstallation install = new ComponentInstallation();
+    install.setComponent(component.getType());
+    install.setReleaseTag(tag);
+    install.setTargetFolder(getTargetFolder());
+    String folder = InstallVpxEmulatorDialogController.open(install, toShortVersion(tag));
+    if (folder != null) {
+      run(false, folder, Collections.emptyList());
     }
   }
 
+  /**
+   * @param newEmulatorFolder the folder of a side by side installation, null to use the existing installation
+   */
   //TODO exclusion dialog for selection files not finished, e.g. skip or not to skip mame mappings
-  private void run(boolean simulate, boolean newEmulator, List<String> exclusions) {
+  private void run(boolean simulate, @Nullable String newEmulatorFolder, List<String> exclusions) {
     LogType type = simulate ? LogType.SIMULATION : LogType.INSTALLATION;
     Platform.runLater(() -> {
       try {
@@ -385,8 +391,9 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
         install.setReleaseTag(release.getTag());
         install.setArtifactName(artifact);
         install.setTargetFolder(getTargetFolder());
+        install.setNewEmulatorFolder(newEmulatorFolder);
 
-        ComponentInstallProgressModel model = new ComponentInstallProgressModel(install, simulate, newEmulator);
+        ComponentInstallProgressModel model = new ComponentInstallProgressModel(install, simulate, newEmulatorFolder != null);
         ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
 
         if (!resultModel.getResults().isEmpty()) {
@@ -483,10 +490,16 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     refreshHintRow();
   }
 
-  public void addHint(String text) {
-    Label label = new Label(text);
-    styleHint(label);
-    hintBox.getChildren().add(label);
+  /**
+   * Sets the hint that VPX 10.9 has its own plugin for the component, null removes it.
+   */
+  public void setVpxPluginHint(@Nullable String text) {
+    hintBox.getChildren().remove(vpxPluginHintLabel);
+    if (text != null) {
+      vpxPluginHintLabel.setText(text);
+      styleHint(vpxPluginHintLabel);
+      hintBox.getChildren().add(vpxPluginHintLabel);
+    }
     refreshHintRow();
   }
 
@@ -753,6 +766,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     ComponentActionLogRepresentation error = new ComponentActionLogRepresentation();
     error.setStatus(message);
     error.setLogsSummary(message);
+    error.setDiffSummary(message);
     error.setDiff(type == LogType.COMPARISON);
     showLog(error, type, null);
   }

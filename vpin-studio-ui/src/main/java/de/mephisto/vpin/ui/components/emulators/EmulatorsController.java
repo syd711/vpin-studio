@@ -751,7 +751,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     editIniBtn.setVisible(vpx);
     componentBtn.setVisible(vpx);
     // the component manager only lists emulators with an installation folder
-    componentBtn.setDisable(!vpx || StringUtils.isEmpty(model.get().getInstallationDirectory()));
+    componentBtn.setDisable(!vpx || StringUtils.isEmpty(model.get().getInstallationDirectory()) || model.get().isInstallationMissing());
     duplicateBtn.setDisable(empty);
     deleteBtn.setDisable(empty || (Features.IS_STANDALONE && model.get().getId() == GameEmulatorRepresentation.STANDALONE_DEFAULT_ID));
     saveBtn.setDisable(empty);

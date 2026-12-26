@@ -6,6 +6,7 @@ public class ComponentInstallation {
   private String artifactName;
   private String releaseTag;
   private String targetFolder;
+  private String newEmulatorFolder;
 
   public ComponentType getComponent() {
     return component;
@@ -37,6 +38,17 @@ public class ComponentInstallation {
 
   public void setTargetFolder(String targetFolder) {
     this.targetFolder = targetFolder;
+  }
+
+  /**
+   * @return the folder of a side by side VPX installation, null for a new folder next to the target folder
+   */
+  public String getNewEmulatorFolder() {
+    return newEmulatorFolder;
+  }
+
+  public void setNewEmulatorFolder(String newEmulatorFolder) {
+    this.newEmulatorFolder = newEmulatorFolder;
   }
 
   @Override
