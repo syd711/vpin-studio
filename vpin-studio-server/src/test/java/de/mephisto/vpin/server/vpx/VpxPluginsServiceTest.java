@@ -54,6 +54,17 @@ public class VpxPluginsServiceTest {
   }
 
   @Test
+  void setPluginEnabled_doesNotChangeTheIniOfAnOlderVersion() throws Exception {
+    write("vpx/plugins/pup/plugin.cfg", "[configuration]\nid = \"PUP\"\nname = \"PUP\"\n");
+    write("appdata/VPinballX/VPinballX.ini", "[Plugin.PUP]\nEnable = 0\n");
+
+    assertThat(service.getPlugins(emulator).isIniExists()).isTrue();
+    assertThat(service.getPlugins(emulator).isIniCreated()).isFalse();
+    assertThatThrownBy(() -> service.setPluginEnabled(emulator, "PUP", true)).isInstanceOf(IllegalStateException.class).hasMessageContaining("Start VPX once");
+    assertThat(Files.readString(tempDir.resolve("appdata/VPinballX/VPinballX.ini"))).isEqualTo("[Plugin.PUP]\nEnable = 0\n");
+  }
+
+  @Test
   void readsPluginsOfIni() throws Exception {
     write("vpx/plugins/pup/plugin.cfg", "[configuration]\nid = \"PUP\"\nname = \"Pin Up Player\"\ndescription = \"Videos\"\nversion = \"1.0\"\n\n[libraries]\n");
     write("vpx/plugins/dmdutil/plugin.cfg", "[configuration]\nid = \"DMDUtil\"\nname = \"DMDUtil\"\n");

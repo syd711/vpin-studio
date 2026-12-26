@@ -463,6 +463,49 @@ public class VpxSettingsCheckServiceTest {
   }
 
   @Test
+  void setWindowOutput_writesTheOutputOfTheWindow() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Topper]\nTopperOutput = 0\nTopperWndX = 5\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+    assertThat(service.check(emulator).getIni().isCreated()).isTrue();
+
+    service.setWindowOutput(emulator, VpxSettingsCheck.DisplayWindow.Topper, 1);
+    assertThat(Files.readString(ini.toPath())).isEqualTo("[Topper]\nTopperOutput = 1\nTopperWndX = 5\n");
+
+    assertThatThrownBy(() -> service.setWindowOutput(emulator, VpxSettingsCheck.DisplayWindow.Topper, 3)).isInstanceOf(IllegalArgumentException.class);
+    vpxRunning = true;
+    assertThatThrownBy(() -> service.setWindowOutput(emulator, VpxSettingsCheck.DisplayWindow.Topper, 0)).isInstanceOf(IllegalStateException.class);
+    assertThat(Files.readString(ini.toPath())).contains("TopperOutput = 1");
+  }
+
+  @Test
+  void setWindowOutput_doesNotChangeTheIniOfAnOlderVersion() throws Exception {
+    File legacy = writeIni("appdata/VPinballX/VPinballX.ini", "[Topper]\nTopperOutput = 0\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+
+    VpxSettingsCheck check = service.check(emulator);
+    assertThat(check.getIni().isExists()).isTrue();
+    assertThat(check.getIni().isCreated()).isFalse();
+    assertThat(check.getIni().getExpectedPath()).isEqualTo(tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini").toFile().getAbsolutePath());
+    assertThatThrownBy(() -> service.setWindowOutput(emulator, VpxSettingsCheck.DisplayWindow.Topper, 1))
+        .isInstanceOf(IllegalStateException.class).hasMessageContaining("Start VPX once");
+    assertThat(Files.readString(legacy.toPath())).isEqualTo("[Topper]\nTopperOutput = 0\n");
+  }
+
+  @Test
+  void setPluginFolder_lockedForVpx109Only() throws Exception {
+    File legacy = writeIni("appdata/VPinballX/VPinballX.ini", "[Plugin.PUP]\nPUPFolder =\n");
+    mkdirs(pinup);
+    assertThatThrownBy(() -> service.setPluginFolder(emulator("10.9.0", ""), FolderKind.PUP, pinup.getAbsolutePath()))
+        .isInstanceOf(IllegalStateException.class).hasMessageContaining("Start VPX once");
+    assertThat(Files.readString(legacy.toPath())).isEqualTo("[Plugin.PUP]\nPUPFolder =\n");
+
+    GameEmulator vpx108 = emulator("10.8.1.3788", "");
+    assertThat(service.check(vpx108).getIni().isCreated()).isTrue();
+    service.setPluginFolder(vpx108, FolderKind.PUP, pinup.getAbsolutePath());
+    assertThat(Files.readString(legacy.toPath())).contains(pinup.getAbsolutePath());
+  }
+
+  @Test
   void savePriorities_onlyGivenValues() throws Exception {
     File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Backglass]\nBackglassOutput = 1\nPriority.PUP = 5\nPriority.B2S = 5\n\n"
         + "[ScoreView]\nScoreViewOutput = 1\nPriority.Nixie = 40\n");

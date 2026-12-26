@@ -9,19 +9,22 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.restclient.vpx.VpxBuild;
+import de.mephisto.vpin.restclient.vpx.VpxFirstStart;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
+import de.mephisto.vpin.ui.components.VpxSettingsCheckController.View;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
+import javafx.animation.PauseTransition;
 import javafx.collections.FXCollections;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
 import javafx.geometry.VPos;
 import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.application.Platform;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -33,6 +36,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -41,7 +45,9 @@ import org.slf4j.LoggerFactory;
 
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
 
@@ -80,11 +86,10 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   /** the emulator to select once the emulators are loaded, set by the navigation, -1 for none */
   private int requestedEmulatorId = -1;
 
-  @Nullable
-  private VpxSettingsCheckController settingsCheckController;
+  private final VpxSettingsCheckController settingsCheckController = new VpxSettingsCheckController();
 
-  @Nullable
-  private Tab settingsCheckTab;
+  /** the tabs of the settings check, not all of them are shown for every VPX version */
+  private final Map<View, Tab> settingsTabs = new EnumMap<>(View.class);
 
   /** the emulator the settings check and the plugins were loaded for, -1 for none */
   private int checkedEmulatorId = -1;
@@ -233,6 +238,60 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   }
 
   @Override
+  protected void installationFinished(@Nullable GameEmulatorRepresentation emulator) {
+    VpxTarget target = emulatorCombo.getValue();
+    GameEmulatorRepresentation installed = emulator != null ? emulator : target != null ? target.emulator() : null;
+    if (installed == null) {
+      return;
+    }
+    int emulatorId = installed.getId();
+    JFXFuture.supplyAsync(() -> client.getVpxService().getFirstStart(emulatorId))
+        .thenAcceptLater(firstStart -> {
+          if (firstStart.isRequired() && !firstStart.isRunning()) {
+            offerFirstStart(emulatorId, firstStart);
+          }
+        })
+        .onErrorLater(e -> LOG.error("Failed to check the first start of VPX: {}", e.getMessage(), e));
+  }
+
+  /**
+   * VPX 10.9 creates its VPinballX.ini and shows its setup wizard when it is started for the first time.
+   */
+  private void offerFirstStart(int emulatorId, VpxFirstStart firstStart) {
+    String help2 = Messages.get(client.getSystemService().isLocal() ? "components.vpx.first_start.help_close" : "components.vpx.first_start.help_remote");
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage,
+        Messages.get("components.vpx.first_start.confirm", String.valueOf(VpxVersions.getMinorVersion(firstStart.getVersion()))),
+        Messages.get("components.vpx.first_start.help"), help2, Messages.get("components.vpx.first_start.start"));
+    if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> client.getVpxService().startFirstTime(emulatorId))
+        .thenAcceptLater(started -> waitForFirstStart(emulatorId, started))
+        .onErrorLater(e -> {
+          LOG.error("Failed to start VPX: {}", e.getMessage(), e);
+          Throwable cause = e.getCause() != null ? e.getCause() : e;
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("components.vpx.first_start.failed", String.valueOf(cause.getMessage())));
+        });
+  }
+
+  /**
+   * Reloads the settings check once VPX is closed: its settings can't be changed before.
+   */
+  private void waitForFirstStart(int emulatorId, VpxFirstStart status) {
+    if (!status.isRunning()) {
+      if (checkedEmulatorId == emulatorId) {
+        settingsCheckController.reload();
+      }
+      return;
+    }
+    PauseTransition delay = new PauseTransition(Duration.seconds(3));
+    delay.setOnFinished(event -> JFXFuture.supplyAsync(() -> client.getVpxService().getFirstStart(emulatorId))
+        .thenAcceptLater(current -> waitForFirstStart(emulatorId, current))
+        .onErrorLater(e -> LOG.warn("Stopped waiting for the first start of VPX: {}", e.getMessage())));
+    delay.play();
+  }
+
+  @Override
   protected String getInstallWarning() {
     if (!isMinorVersionChange()) {
       return null;
@@ -271,22 +330,22 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   //------------------------------------------- settings check -------------------------------------------------------
 
   private void initSettingsCheck() {
-    try {
-      FXMLLoader loader = new FXMLLoader(VpxSettingsCheckController.class.getResource("vpx-settings-check.fxml"));
-      loader.setResources(Messages.getBundle());
-      loader.load();
-      settingsCheckController = loader.getController();
-    }
-    catch (Exception e) {
-      LOG.error("Failed to load the VPX settings check: " + e.getMessage(), e);
-      return;
-    }
     settingsCheckController.setOpenIniAction(this::onOpen);
     settingsCheckController.setSummaryListener(this::refreshCheckSummary);
-    settingsCheckTab = componentUpdateController.addView(Messages.get("components.vpx.check.view"),
-        settingsCheckController.getRoot(), settingsCheckController.getTools());
+    for (View view : View.values()) {
+      Tab tab = componentUpdateController.addView(Messages.get(view.titleKey), settingsCheckController.getRoot(view),
+          settingsCheckController.createTools());
+      tab.selectedProperty().addListener((obs, oldValue, selected) -> {
+        if (selected) {
+          settingsCheckController.reload();
+        }
+      });
+      settingsTabs.put(view, tab);
+    }
+    showSettingsViews(Map.of(View.SETTINGS, false));
+    settingsCheckController.setViewsListener(this::showSettingsViews);
     // the log is empty until the first action, it is selected then
-    componentUpdateController.setEmptyLogView(settingsCheckTab);
+    componentUpdateController.setEmptyLogView(settingsTabs.get(View.SETTINGS));
 
     // left column: compact summary
     Label caption = new Label(Messages.get("components.vpx.check.caption").toUpperCase());
@@ -315,7 +374,9 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     Button details = new Button(Messages.get("components.vpx.check.show_details"));
     details.getStyleClass().add("sm-button-small");
     details.setMnemonicParsing(false);
-    details.setOnAction(e -> componentUpdateController.selectView(settingsCheckTab));
+    // the first view with a warning
+    details.setOnAction(e -> componentUpdateController.selectView(settingsTabs.values().stream()
+        .filter(tab -> tab.getGraphic() != null).findFirst().orElse(settingsTabs.get(View.SETTINGS))));
 
     checkSummary.getChildren().addAll(caption, grid, details);
     VBox customValues = getCustomValuesBox();
@@ -323,6 +384,18 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     // the box is only shown for an emulator, not for the component folder
     customValues.visibleProperty().bind(checkSummary.visibleProperty());
     checkSummary.setVisible(false);
+  }
+
+  /**
+   * The views depend on the VPX version, e.g. there are no plugins and display windows before VPX 10.9.
+   *
+   * @param views the views to show, true for the ones with a warning
+   */
+  private void showSettingsViews(Map<View, Boolean> views) {
+    settingsTabs.forEach((view, tab) ->
+        tab.setGraphic(Boolean.TRUE.equals(views.get(view)) ? VpxSettingsCheckController.severityIcon(VpxSettingsCheck.Severity.WARN) : null));
+    componentUpdateController.setVisibleViews(settingsTabs.entrySet().stream()
+        .filter(e -> views.containsKey(e.getKey())).map(Map.Entry::getValue).toList());
   }
 
   /**
@@ -334,9 +407,16 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     checkSummary.setVisible(emulator != null);
     if (force || emulatorId != checkedEmulatorId) {
       checkedEmulatorId = emulatorId;
-      if (settingsCheckController != null) {
-        settingsCheckController.setEmulator(emulator);
-      }
+      settingsCheckController.setEmulator(emulator);
+    }
+  }
+
+  /**
+   * Called when the VPX tab is shown: the settings may have been changed outside of the Studio.
+   */
+  public void onTabShown() {
+    if (settingsTabs.values().stream().anyMatch(Tab::isSelected)) {
+      settingsCheckController.reload();
     }
   }
 
@@ -417,7 +497,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
       targets.addFirst(new VpxTarget(null, componentFolder));
     }
 
-    // keep the selection over refreshes, the component folder otherwise
+    // keep the selection over refreshes, VPX 10.9 or the component folder otherwise
     VpxTarget selection = emulatorCombo.getValue();
     VpxTarget newSelection = null;
     boolean newlyInstalled = false;
@@ -436,8 +516,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
       newSelection = targets.stream().filter(t -> isSameTarget(t, selection)).findFirst().orElse(null);
     }
     if (newSelection == null) {
-      newSelection = targets.stream().filter(t -> isSameFolder(t.folder(), componentFolder)).findFirst()
-          .orElse(targets.isEmpty() ? null : targets.getFirst());
+      newSelection = getDefaultTarget(targets, componentFolder);
     }
 
     // a temporary null value would reset the target folder and clear the log of the installation that
@@ -453,6 +532,18 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     emulatorCombo.setVisible(targets.size() > 1);
     // the shown log is the one of the new emulator's installation
     applyTarget(newSelection, newlyInstalled);
+  }
+
+  /**
+   * @return the VPX 10.9 installation if there is one, the one of the component folder otherwise
+   */
+  @Nullable
+  static VpxTarget getDefaultTarget(List<VpxTarget> targets, @Nullable String componentFolder) {
+    List<VpxTarget> vpx109 = targets.stream()
+        .filter(t -> t.emulator() != null && VpxVersions.isVpx109(t.emulator().getEmulatorVersion())).toList();
+    List<VpxTarget> candidates = vpx109.isEmpty() ? targets : vpx109;
+    return candidates.stream().filter(t -> isSameFolder(t.folder(), componentFolder)).findFirst()
+        .orElse(candidates.isEmpty() ? null : candidates.getFirst());
   }
 
   private void applyTarget(@Nullable VpxTarget target, boolean keepLog) {

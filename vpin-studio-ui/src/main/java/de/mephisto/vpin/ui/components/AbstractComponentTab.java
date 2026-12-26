@@ -119,6 +119,14 @@ abstract public class AbstractComponentTab implements StudioEventListener {
   }
 
   /**
+   * Called after a successful installation, once the refresh of the tab has been triggered.
+   *
+   * @param emulator the emulator of a side by side installation, null if the existing installation was updated
+   */
+  protected void installationFinished(@Nullable GameEmulatorRepresentation emulator) {
+  }
+
+  /**
    * @return a component specific warning for the confirmation of an installation, null for the default text
    */
   @Nullable

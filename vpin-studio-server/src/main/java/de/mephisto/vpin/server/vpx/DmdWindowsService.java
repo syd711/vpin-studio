@@ -6,9 +6,11 @@ import de.mephisto.vpin.restclient.vpx.DmdWindows;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayWindow;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.frontend.VPinScreenService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameValidationService;
+import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -38,6 +40,9 @@ public class DmdWindowsService {
 
   @Autowired
   private DMDDeviceIniService dmdDeviceIniService;
+
+  @Autowired
+  private SystemService systemService;
 
   @NonNull
   public DmdWindows getDmdWindows(@NonNull GameEmulator emulator, @Nullable Game game) {
@@ -80,7 +85,11 @@ public class DmdWindowsService {
     }
 
     switch (target) {
-      case ScoreView -> vpxSettingsService.setIniValue(emulator, SECTION, OUTPUT_KEY, String.valueOf(value));
+      case ScoreView -> {
+        vpxSettingsService.checkIniCreated(emulator);
+        vpxSettingsService.setIniValues(emulator, SECTION, VPinScreenService.toVpxOutputValues(emulator.getEmulatorVersion(),
+            vpxSettingsService.getIniValues(emulator), DisplayWindow.ScoreView, value, systemService.getMonitorInfos()));
+      }
       case TableScoreView ->
           vpxSettingsService.setTableIniValue(game, SECTION, OUTPUT_KEY, value == DmdWindows.INHERITED ? null : String.valueOf(value));
       case VPinMame -> {

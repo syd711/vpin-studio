@@ -64,9 +64,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
   settings file of the frontend) can be edited in the "Screens" view.
 - **Screen Sizes and Positions**: The displays of the `screenres.txt`, the windows of VPX 10.9 and the screens of PinUP
   Popper, PinballX and PinballY can be moved and resized in the "Screens" view, with the mouse on the map or by entering
-  the values. Windows of VPX and PinballY and the playfield of PinballX can also be switched to fullscreen. A backup of the
-  file (`.studio.bak`) is created before the first change. VPX or the frontend must not be running when their screens are
-  changed.
+  the values. "Keep aspect ratio" (enabled by default) changes the width and height together. Windows of VPX and PinballY and the playfield of
+  PinballX can also be switched to fullscreen. A backup of the file (`.studio.bak`) is created before the first change. VPX
+  or the frontend must not be running when their screens are changed.
 - **Backglass Validators**: The preferences have the "Backglasses" validators page now. The check for the EXE start mode
   of the B2S server is not executed in standalone mode.
 - **Competitions**: Tables of a competition are marked in the table overview and can be found with the iScored filter, like
@@ -171,19 +171,32 @@ Standalone mode has its own emulator management now and supports several VPX ins
   component is reset, so no update is shown for it anymore.
 - **Live Tracking of Achievements**: The achievements preferences show if the last launched table could not be tracked live,
   because it belongs to another VPX installation or uses VPinMAME.
-- **VPX Plugins**: The plugins in the "Settings & Folders" tab also list installed plugins that are not in the `VPinballX.ini` yet.
+- **VPX Plugins**: The "Plugins" tab of the VPX component also lists installed plugins that are not in the `VPinballX.ini` yet.
 
 ### VPX 10.9 Plugins
 
-- **Plugins View**: For VPX 10.9 emulators, the "Settings & Folders" tab of "Visual Pinball" in the "Updates" view
+- **Plugins View**: For VPX 10.9 emulators, the "Plugins" tab of "Visual Pinball" in the "Updates" view
   lists all plugins of the `VPinballX.ini` with their folder and settings and shows if they are enabled, disabled or not
   installed.
   Installed plugins can be enabled and disabled there, as long as VPX is not running.
+- **Display Windows**: The output mode of the ScoreView, backglass and topper windows (off, floating window or embedded in
+  the playfield) can be selected in the "Display windows" tab of the VPX component. The size and position of a window are
+  kept, also unsaved changes in the "Screens" view. Windows that have never been placed don't cover the playfield anymore
+  when they are enabled.
+- **Default Selection**: The VPX component selects the VPX 10.9 installation first if there is one.
+- **First Start of VPX 10.9**: The plugins, their folders, the display windows and their size and position in the "Screens"
+  view can only be changed after VPX 10.9 has been started once, because it creates its own `VPinballX.ini` then.
+  Changes made before were written into the file of the older version.
+- **Start After the Installation**: After the installation of VPX 10.9, the Studio offers to start it if it has no
+  `VPinballX.ini` yet. VPX creates the file and shows its setup wizard then.
+- **Windows in the "Screens" View**: The VPX 10.9 windows are also listed if the emulators have been read again from the
+  frontend.
 - **ROM / PinMAME**: The "VPin MAME" section of the tables sidebar has this name for VPX 10.9 tables. If a table uses the
   PinMAME plugin, the VPinMAME options and the NVOffset button are hidden, because the plugin ignores them, and the alias
   button opens the `alias.txt` the plugin reads instead of `VPMAlias.txt`.
-- **Tabs**: The log and "Settings & Folders" are shown as tabs too, instead of the previous switch. The log is selected
-  as soon as it has content.
+- **Tabs**: The log, settings, plugins, folders, display windows and tables have their own tabs, a warning icon marks the
+  ones with findings. They are reloaded when they are selected. VPX 10.8 only shows the tabs that apply to it.
+  The log is selected as soon as it has content.
 - **Fallback Folders**: The folders of the VPX plugins (PinMAME, ALT Sound, Serum, VNI, PUP, DOF) can be selected in the
   VPX settings check, also from a remote client. If the VPinMAME folder of a VPX 10.8 installation has files a plugin can
   use, it is offered as fallback.

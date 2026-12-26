@@ -126,7 +126,7 @@ public class EnablePluginsOption {
   @NonNull
   private static List<String> getDisabledPlugins(int emulatorId, @NonNull List<String> requiredPlugins) {
     VpxPlugins plugins = client.getVpxService().getPlugins(emulatorId);
-    if (plugins == null) {
+    if (plugins == null || !plugins.isIniCreated()) {
       return List.of();
     }
     return requiredPlugins.stream()

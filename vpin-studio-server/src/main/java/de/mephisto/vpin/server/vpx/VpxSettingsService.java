@@ -190,6 +190,42 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   }
 
   /**
+   * VPX 10.9+ creates its VPinballX.ini with the first start, by copying the one of an older version (vpinball
+   * {@code FileLocator::SetupPrefPath}). Until then {@link #findIniFile(GameEmulator)} may return the ini of the older
+   * version: changes in it would affect that version instead.
+   *
+   * @return true if the ini VPX really uses for this emulator exists
+   */
+  public boolean isIniCreated(@NonNull GameEmulator emulator) {
+    Location location = locateIniFile(emulator);
+    if (location == null) {
+      return false;
+    }
+    if (!EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      // the location changed between the 10.8 builds, any of them may be in use
+      return true;
+    }
+    return switch (location.source()) {
+      case APPDATA_LEGACY -> false;
+      case EXE_FOLDER -> {
+        // only used if the preference folder exists without an ini, otherwise it is copied into the new folder
+        File prefFolder = getPrefFolder(emulator);
+        yield prefFolder != null && prefFolder.isDirectory();
+      }
+      default -> true;
+    };
+  }
+
+  /**
+   * @throws IllegalStateException if VPX has not created its own ini yet, see {@link #isIniCreated(GameEmulator)}
+   */
+  public void checkIniCreated(@NonNull GameEmulator emulator) {
+    if (!isIniCreated(emulator)) {
+      throw new IllegalStateException("VPX has not created the VPinballX.ini of \"" + emulator.getName() + "\" yet. Start VPX once to create it.");
+    }
+  }
+
+  /**
    * @return the other existing VPinballX.ini files VPX does not read for this emulator (e.g. the one of 10.8 in
    * AppData after an update to 10.9)
    */
@@ -285,9 +321,7 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
     if (disabled.isEmpty()) {
       return;
     }
-    if (ini == null || !ini.isFile()) {
-      throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\". Start VPX once to create it.");
-    }
+    checkIniCreated(emulator);
     if (isVpxRunning()) {
       throw new IllegalStateException("The VPX plugins can not be enabled while VPX is running. Close it first.");
     }

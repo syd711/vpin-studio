@@ -820,7 +820,7 @@ public class TableUploadController implements Initializable, DialogController {
     }
     JFXFuture.supplyAsync(() -> client.getVpxService().getPlugins(emulator.getId()))
         .thenAcceptLater(plugins -> {
-          if (lookupId != pluginLookupId || plugins == null) {
+          if (lookupId != pluginLookupId || plugins == null || !plugins.isIniCreated()) {
             return;
           }
           disabledPlugins = required.stream()

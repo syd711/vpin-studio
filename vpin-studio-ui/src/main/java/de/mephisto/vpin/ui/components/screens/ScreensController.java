@@ -3,6 +3,7 @@ package de.mephisto.vpin.ui.components.screens;
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.frontend.DisplayArea;
 import de.mephisto.vpin.restclient.frontend.DisplayEditing;
@@ -63,6 +64,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -91,6 +93,7 @@ public class ScreensController implements Initializable, StudioFXController {
   private static final int MIN_DRAG_SIZE = 16;
   private static final int MAX_VALUE = 32767;
   private static final long FRONTEND_EXIT_TIMEOUT_MS = 15000;
+  private static final String KEEP_RATIO_KEY = "screensKeepRatio";
 
   private static final String COLOR_MONITOR_BORDER = ThemeColors.MONITOR_BORDER;
   private static final String COLOR_MONITOR_WARN = ThemeColors.ERROR_DIM;
@@ -175,13 +178,22 @@ public class ScreensController implements Initializable, StudioFXController {
   private final Map<String, FrontendPlayerDisplay> originals = new HashMap<>();
   /** the unsaved changes by the id of their entry, the updates are never modified */
   private final Map<String, DisplayUpdate> edits = new HashMap<>();
+  /** the unsaved changes of windows that are currently off, they are used again once the window is enabled */
+  private final Map<String, DisplayUpdate> parkedEdits = new HashMap<>();
   private boolean saving = false;
+  /** the first activation follows the initial load */
+  private boolean activated = false;
   /** the map is not rebuilt while a screen is dragged */
   private boolean dragging = false;
+  /** enabled by default */
+  private boolean keepRatio = !"false".equals(LocalUISettings.getString(KEEP_RATIO_KEY));
+  /** the ratios to keep by the id of their entry */
+  private final Map<String, ScreenRatio> ratios = new HashMap<>();
 
   @FXML
   private void onReload() {
     edits.clear();
+    parkedEdits.clear();
     load(true);
   }
 
@@ -225,6 +237,11 @@ public class ScreensController implements Initializable, StudioFXController {
   @Override
   public void onViewActivated(@Nullable NavigationOptions options) {
     NavigationController.setBreadCrumb(List.of(Messages.get("components.components.screens")));
+    // the windows of VPX can be enabled in the VPX component, unsaved changes are kept
+    if (activated && !saving) {
+      load(true);
+    }
+    activated = true;
   }
 
   @Override
@@ -279,18 +296,40 @@ public class ScreensController implements Initializable, StudioFXController {
         errors.addAll(screenSummary.getErrors());
       }
 
-      // keep the other unsaved changes after saving or editing a file
-      edits.entrySet().removeIf(e -> {
-        FrontendPlayerDisplay display = originals.get(e.getKey());
-        return display == null || display.getEditing() == null || display.getEditing().getArea(e.getValue().getAreaId()) == null;
-      });
-      new ArrayList<>(edits.entrySet()).forEach(e -> setEdit(e.getKey(), e.getValue()));
+      restoreEdits();
 
       if (selection != null && findEntry(selection) == null && findMonitor(selection) == null) {
         selection = null;
       }
       refresh();
     }).onErrorLater(e -> LOG.error("Failed to load screen information: {}", e.getMessage(), e));
+  }
+
+  /**
+   * Keeps the other unsaved changes after saving, editing a file or changing the output mode of a VPX window: windows that
+   * are off are not listed, and floating and embedded windows have different areas.
+   */
+  private void restoreEdits() {
+    parkedEdits.putAll(edits);
+    edits.clear();
+    for (Map.Entry<String, DisplayUpdate> entry : new ArrayList<>(parkedEdits.entrySet())) {
+      FrontendPlayerDisplay display = originals.get(entry.getKey());
+      if (display == null || display.getEditing() == null) {
+        continue;
+      }
+      parkedEdits.remove(entry.getKey());
+      DisplayUpdate update = entry.getValue();
+      DisplayEditing editing = display.getEditing();
+      if (editing.getArea(update.getAreaId()) == null) {
+        DisplayArea area = editing.getArea(editing.getAreaId());
+        if (area == null) {
+          continue;
+        }
+        update = fitIntoArea(display, area, update.getX(), update.getY(), update.getWidth(), update.getHeight(),
+            update.isFullscreen() && editing.isFullscreenSupported());
+      }
+      setEdit(entry.getKey(), update);
+    }
   }
 
   private void addEntries(Source source, List<FrontendPlayerDisplay> displays) {
@@ -339,6 +378,23 @@ public class ScreensController implements Initializable, StudioFXController {
     update.setHeight(height);
     update.setFullscreen(fullscreen);
     return update;
+  }
+
+  /**
+   * @return the ratio to keep when the entry is resized, null if the size can be changed freely
+   */
+  @Nullable
+  private ScreenRatio getRatioToKeep(String id, int width, int height) {
+    if (!keepRatio) {
+      return null;
+    }
+    ScreenRatio ratio = ratios.get(id);
+    if (ratio == null || !ratio.matches(width, height)) {
+      // not resized yet or the size has been changed in another way, e.g. by a reset
+      ratio = new ScreenRatio(width, height);
+      ratios.put(id, ratio);
+    }
+    return ratio.isValid() ? ratio : null;
   }
 
   private static boolean isSame(DisplayUpdate a, DisplayUpdate b) {
@@ -506,13 +562,21 @@ public class ScreensController implements Initializable, StudioFXController {
       DisplayArea area = editing.getArea(update.getAreaId());
 
       if (handle != null) {
-        int width = snap(update.getX() + display.getWidth() + deltaX, snap, area.getWidth()) - update.getX();
-        int height = snap(update.getY() + display.getHeight() + deltaY, snap, area.getHeight()) - update.getY();
-        width = Math.clamp(width, MIN_DRAG_SIZE, MAX_VALUE);
-        height = Math.clamp(height, MIN_DRAG_SIZE, MAX_VALUE);
-        if (editing.isInsideArea()) {
-          width = Math.max(1, Math.min(width, area.getWidth() - update.getX()));
-          height = Math.max(1, Math.min(height, area.getHeight() - update.getY()));
+        int areaWidth = area.getWidth() - update.getX();
+        int areaHeight = area.getHeight() - update.getY();
+        int maxWidth = editing.isInsideArea() ? Math.max(1, areaWidth) : MAX_VALUE;
+        int maxHeight = editing.isInsideArea() ? Math.max(1, areaHeight) : MAX_VALUE;
+        int width = display.getWidth() + deltaX;
+        int height = display.getHeight() + deltaY;
+        ScreenRatio ratio = getRatioToKeep(entry.id(), display.getWidth(), display.getHeight());
+        if (ratio != null) {
+          int[] size = ratio.resize(width, height, areaWidth, areaHeight, snap, MIN_DRAG_SIZE, maxWidth, maxHeight);
+          width = size[0];
+          height = size[1];
+        }
+        else {
+          width = Math.min(Math.max(snap(width, snap, areaWidth), MIN_DRAG_SIZE), maxWidth);
+          height = Math.min(Math.max(snap(height, snap, areaHeight), MIN_DRAG_SIZE), maxHeight);
         }
         update = createUpdate(display, area, update.getX(), update.getY(), width, height, false);
       }
@@ -670,6 +734,11 @@ public class ScreensController implements Initializable, StudioFXController {
       for (ScreenEntry entry : items) {
         group.getChildren().add(createListRow(entry));
       }
+      items.stream().map(item -> item.display().getMissingIniPath()).filter(Objects::nonNull).distinct().forEach(path -> {
+        Label missing = createHint(getMissingIniText(path));
+        missing.setPadding(new Insets(4, 14, 4, 14));
+        group.getChildren().add(missing);
+      });
       groupsBox.getChildren().add(group);
     }
 
@@ -896,15 +965,31 @@ public class ScreensController implements Initializable, StudioFXController {
 
     // screens sharing the same position are drawn as one stacked box
     Map<String, List<ScreenEntry>> stacks = getStacks();
-    List<List<ScreenEntry>> sorted = new ArrayList<>(stacks.values());
+    List<List<ScreenEntry>> sorted = new ArrayList<>();
+    // the selected screen gets its own box if it is smaller than its stack, otherwise its borders would not be visible
+    List<ScreenEntry> splitStack = null;
+    for (List<ScreenEntry> stack : stacks.values()) {
+      ScreenEntry selectedEntry = stack.stream().filter(m -> m.id().equals(selection)).findFirst().orElse(null);
+      if (selectedEntry != null && !isSameSize(selectedEntry, stack.get(0))) {
+        splitStack = stack;
+        sorted.add(stack.stream().filter(m -> m != selectedEntry).toList());
+        sorted.add(List.of(selectedEntry));
+      }
+      else {
+        sorted.add(stack);
+      }
+    }
     sorted.sort(Comparator.comparingLong((List<ScreenEntry> s) -> s.get(0).area()).reversed());
 
     Region resizeHandle = null;
+    Region selectionOutline = null;
     for (List<ScreenEntry> members : sorted) {
       ScreenEntry biggest = members.get(0);
       ScreenEntry lead = members.stream().filter(m -> m.id().equals(selection)).findFirst().orElse(biggest);
       boolean selected = lead.id().equals(selection);
       boolean stacked = members.size() > 1;
+      // a click on the selected screen selects the next one of these
+      List<ScreenEntry> cycle = selected && splitStack != null ? splitStack : members;
       String color = lead.source().color;
 
       FrontendPlayerDisplay display = biggest.display();
@@ -924,7 +1009,9 @@ public class ScreensController implements Initializable, StudioFXController {
       }
 
       HBox box = new HBox(6);
-      box.setAlignment(Pos.TOP_LEFT);
+      // the label of the selected screen is in the top left corner of the same stack
+      boolean belowSelected = !selected && splitStack != null && splitStack.contains(lead);
+      box.setAlignment(belowSelected ? Pos.BOTTOM_LEFT : Pos.TOP_LEFT);
       box.setPadding(new Insets(3, 6, 3, 6));
       box.relocate(x, y);
       box.setMinSize(w, h);
@@ -934,11 +1021,11 @@ public class ScreensController implements Initializable, StudioFXController {
       // stacked boxes need an opaque base, otherwise the stack outline behind shines through
       box.setStyle("-fx-background-color: " + (stacked ? COLOR_MAP_BACKGROUND : "transparent") + ", " + color + (selected ? "40" : "1C") + ";"
           + " -fx-background-radius: 3, 3;"
-          + " -fx-border-radius: 3" + (selected ? ", 5" : "") + ";"
-          + " -fx-border-color: " + color + (selected ? ", white" : "") + ";"
-          + " -fx-border-width: 1.5" + (selected ? ", 2" : "") + ";"
-          + (selected ? " -fx-border-insets: 0, -3;" : ""));
+          + " -fx-border-radius: 3; -fx-border-color: " + color + "; -fx-border-width: 1.5;");
       box.setCursor(Cursor.HAND);
+      if (selected) {
+        selectionOutline = createSelectionOutline(box, color);
+      }
 
       Label label = new Label(lead.name());
       label.setMinWidth(Region.USE_PREF_SIZE);
@@ -963,8 +1050,7 @@ public class ScreensController implements Initializable, StudioFXController {
         resizeHandle.resize(12, 12);
         resizeHandle.setCursor(Cursor.SE_RESIZE);
         resizeHandle.setStyle("-fx-background-color: " + ThemeColors.WHITE + "; -fx-background-radius: 3; -fx-border-color: " + color + "; -fx-border-width: 2; -fx-border-radius: 3;");
-        // the box of a stack has the size of the biggest screen
-        relocateHandle(resizeHandle, box, Math.max(18, lead.display().getWidth() * scale), Math.max(14, lead.display().getHeight() * scale));
+        relocateHandle(resizeHandle, box, w, h);
         installDrag(lead, box, label, resizeHandle, scale);
       }
 
@@ -975,9 +1061,9 @@ public class ScreensController implements Initializable, StudioFXController {
           return;
         }
         // clicking a selected stack cycles through its members
-        if (selected && stacked) {
-          int index = members.indexOf(lead);
-          select(members.get((index + 1) % members.size()).id());
+        if (selected && cycle.size() > 1) {
+          int index = cycle.indexOf(lead);
+          select(cycle.get((index + 1) % cycle.size()).id());
         }
         else {
           select(lead.id());
@@ -985,9 +1071,33 @@ public class ScreensController implements Initializable, StudioFXController {
       });
       canvas.getChildren().add(box);
     }
+    if (selectionOutline != null) {
+      canvas.getChildren().add(selectionOutline);
+    }
     if (resizeHandle != null) {
       canvas.getChildren().add(resizeHandle);
     }
+  }
+
+  private static boolean isSameSize(ScreenEntry a, ScreenEntry b) {
+    return a.display().getWidth() == b.display().getWidth() && a.display().getHeight() == b.display().getHeight();
+  }
+
+  /**
+   * The border of the selected screen, drawn above all screens because others may cover it. It follows the box while
+   * dragging and ignores the mouse, so that the screens below can still be selected.
+   */
+  private static Region createSelectionOutline(Region box, String color) {
+    Region outline = new Region();
+    outline.setMouseTransparent(true);
+    outline.layoutXProperty().bind(box.layoutXProperty());
+    outline.layoutYProperty().bind(box.layoutYProperty());
+    outline.minWidthProperty().bind(box.minWidthProperty());
+    outline.minHeightProperty().bind(box.minHeightProperty());
+    outline.prefWidthProperty().bind(box.prefWidthProperty());
+    outline.prefHeightProperty().bind(box.prefHeightProperty());
+    outline.setStyle("-fx-border-color: " + color + ", white; -fx-border-width: 1.5, 2; -fx-border-radius: 3, 5; -fx-border-insets: 0, -3;");
+    return outline;
   }
 
   /**
@@ -1093,6 +1203,9 @@ public class ScreensController implements Initializable, StudioFXController {
       if (display.getEditing() != null) {
         inspector.getChildren().add(createForm(entry, details, stackPane));
       }
+      else if (display.getMissingIniPath() != null) {
+        inspector.getChildren().add(createHint(getMissingIniText(display.getMissingIniPath())));
+      }
       if (configFile != null) {
         Button editButton = new Button(Messages.get("dialog.edit_named", getFileName(configFile)), createEditIcon());
         editButton.setMnemonicParsing(false);
@@ -1136,6 +1249,10 @@ public class ScreensController implements Initializable, StudioFXController {
         inspector.getChildren().add(errorBox);
       }
     }
+  }
+
+  private static String getMissingIniText(String path) {
+    return Messages.get("components.vpx.check.windows_ini_missing", path);
   }
 
   private void renderDetails(GridPane details, ScreenEntry entry) {
@@ -1311,6 +1428,10 @@ public class ScreensController implements Initializable, StudioFXController {
     grid.setVgap(8);
     boolean disabled = saving || values.isFullscreen();
     String[] labels = {"X", "Y", Messages.get("tables.dmd_position.label_width"), Messages.get("tables.dmd_position.label_height")};
+    // the ratio is not read while typing, the first digits of a number would change it
+    ScreenRatio[] ratio = {getRatioToKeep(id, numbers[2], numbers[3])};
+    List<Spinner<Integer>> spinners = new ArrayList<>(Collections.nCopies(labels.length, null));
+    boolean[] adjusting = {false};
     int row = 0;
     for (int i = editing.isSizeOnly() ? 2 : 0; i < labels.length; i++) {
       int index = i;
@@ -1319,17 +1440,45 @@ public class ScreensController implements Initializable, StudioFXController {
       label.getStyleClass().add("sm-hint");
       label.setMinWidth(Region.USE_PREF_SIZE);
       Spinner<Integer> spinner = createSpinner(min, numbers[i], value -> {
+        if (adjusting[0]) {
+          return;
+        }
         numbers[index] = value;
+        if (index >= 2 && ratio[0] != null) {
+          int other = index == 2 ? 3 : 2;
+          numbers[other] = Math.clamp(index == 2 ? ratio[0].heightFor(value) : ratio[0].widthFor(value), 1, MAX_VALUE);
+          adjusting[0] = true;
+          try {
+            spinners.get(other).getValueFactory().setValue(numbers[other]);
+            // the value is not changed if another number has been typed but not committed
+            spinners.get(other).getEditor().setText(String.valueOf(numbers[other]));
+          }
+          finally {
+            adjusting[0] = false;
+          }
+        }
         onChange.run();
       });
+      spinners.set(i, spinner);
       spinner.setDisable(disabled);
       grid.addRow(row++, label, spinner);
     }
 
+    CheckBox keepRatioCheckbox = new CheckBox(Messages.get("components.screens.keep_ratio"));
+    keepRatioCheckbox.setSelected(keepRatio);
+    keepRatioCheckbox.setDisable(disabled);
+    keepRatioCheckbox.setTooltip(new Tooltip(Messages.get("components.screens.keep_ratio_tooltip")));
+    keepRatioCheckbox.setOnAction(e -> {
+      keepRatio = keepRatioCheckbox.isSelected();
+      LocalUISettings.saveProperty(KEEP_RATIO_KEY, String.valueOf(keepRatio));
+      ratios.clear();
+      ratio[0] = getRatioToKeep(id, numbers[2], numbers[3]);
+    });
+
     HBox buttons = new HBox(8, resetButton, saveButton);
     HBox.setHgrow(resetButton, Priority.ALWAYS);
     HBox.setHgrow(saveButton, Priority.ALWAYS);
-    form.getChildren().addAll(grid, error, buttons);
+    form.getChildren().addAll(grid, keepRatioCheckbox, error, buttons);
     updateState.run();
     return form;
   }

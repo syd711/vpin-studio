@@ -115,7 +115,10 @@ public class ComponentsController implements Initializable, StudioFXController, 
     loadTab(doflinxTab, "tab-doflinx.fxml");
     loadTab(dofTab, "tab-dof.fxml");
 
-    tabPane.getSelectionModel().selectedItemProperty().addListener((observableValue, oldTab, newTab) -> updateBreadCrumb());
+    tabPane.getSelectionModel().selectedItemProperty().addListener((observableValue, oldTab, newTab) -> {
+      updateBreadCrumb();
+      notifyVpxTabShown();
+    });
     updateBreadCrumb();
 
     preferencesChanged(PreferenceNames.DOFLINX_SETTINGS, null);
@@ -164,6 +167,13 @@ public class ComponentsController implements Initializable, StudioFXController, 
       if (vpxTabController != null) {
         vpxTabController.selectEmulator(emulator);
       }
+    }
+    notifyVpxTabShown();
+  }
+
+  private void notifyVpxTabShown() {
+    if (vpxTabController != null && tabPane.getSelectionModel().getSelectedItem() == vpxTab) {
+      vpxTabController.onTabShown();
     }
   }
 

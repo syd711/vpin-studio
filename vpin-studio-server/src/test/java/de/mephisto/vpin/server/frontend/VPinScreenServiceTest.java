@@ -55,6 +55,9 @@ public class VPinScreenServiceTest {
   private VpxSettingsService vpxSettingsService;
 
   @Mock
+  private de.mephisto.vpin.server.emulators.EmulatorService emulatorService;
+
+  @Mock
   private BackglassService backglassService;
 
   @Mock
@@ -537,18 +540,60 @@ public class VPinScreenServiceTest {
   }
 
   @Test
+  void vpxDisplays_windowsWithoutASizeUseTheDefaultOfVpx() {
+    Map<String, Map<String, String>> values = Map.of(
+        "player", Map.of("playfielddisplay", "Primary [0, 0]", "playfieldfullscreen", "1"),
+        "backglass", Map.of("backglassoutput", "2"),
+        "scoreview", Map.of("scoreviewoutput", "1"));
+
+    List<FrontendPlayerDisplay> displays = VPinScreenService.toVpxDisplays("10.9.0", values, VPX_MONITORS, null);
+    assertThat(displays.get(1).toString()).isEqualTo("BackGlass [0/0 - 960x1706]");
+    assertThat(displays.get(2).toString()).isEqualTo("ScoreView [1440/227 - 960x1706]");
+  }
+
+  private static Map<String, String> outputValues(int outputMode, Map<String, String> scoreView) {
+    Map<String, Map<String, String>> values = Map.of(
+        "player", Map.of("playfielddisplay", "Primary [0, 0]", "playfieldfullscreen", "1"), "scoreview", scoreView);
+    return VPinScreenService.toVpxOutputValues("10.9.0", values, DisplayWindow.ScoreView, outputMode, VPX_MONITORS);
+  }
+
+  @Test
+  void vpxOutput_keepsTheSizeAndPosition() {
+    Map<String, String> placed = Map.of("scoreviewoutput", "2", "scoreviewwndx", "164", "scoreviewwndy", "483", "scoreviewwidth", "649", "scoreviewheight", "344");
+    assertThat(outputValues(0, placed)).isEqualTo(Map.of("ScoreViewOutput", "0"));
+    assertThat(outputValues(1, placed)).isEqualTo(Map.of("ScoreViewOutput", "1"));
+  }
+
+  @Test
+  void vpxOutput_clearsTheSizeOfWindowsThatWouldCoverThePlayfield() {
+    Map<String, String> unset = Map.of("scoreviewoutput", "0", "scoreviewwndx", "0", "scoreviewwndy", "0", "scoreviewwidth", "16384", "scoreviewheight", "16384");
+    Map<String, String> cleared = Map.of("ScoreViewWndX", "", "ScoreViewWndY", "", "ScoreViewWidth", "", "ScoreViewHeight", "");
+    assertThat(outputValues(0, unset)).containsOnlyKeys("ScoreViewOutput");
+    assertThat(outputValues(1, unset)).containsEntry("ScoreViewOutput", "1").containsAllEntriesOf(cleared);
+    assertThat(outputValues(2, unset)).containsEntry("ScoreViewOutput", "2").containsAllEntriesOf(cleared);
+
+    // fullscreen on the display of the playfield, the size is kept
+    assertThat(outputValues(1, Map.of("scoreviewfullscreen", "1", "scoreviewwidth", "649", "scoreviewheight", "344")))
+        .isEqualTo(Map.of("ScoreViewOutput", "1", "ScoreViewFullScreen", "0"));
+    // its own display may be covered
+    assertThat(outputValues(1, Map.of("scoreviewdisplay", "DELL [-1920, 0]", "scoreviewfullscreen", "1", "scoreviewwidth", "16384", "scoreviewheight", "16384")))
+        .isEqualTo(Map.of("ScoreViewOutput", "1"));
+  }
+
+  @Test
   void screenSummary_withFrontend_listsTheVpxWindowsOncePerIni(@TempDir File folder) throws Exception {
     File ini = new File(folder, "VPinballX.ini");
     Files.writeString(ini.toPath(), "");
     GameEmulator vpx = vpxEmulator(1, "VPX");
     GameEmulator sameIni = vpxEmulator(2, "VPX Copy");
     FrontendConnector connector = mock(FrontendConnector.class);
-    when(connector.getEmulators()).thenReturn(List.of(vpx, sameIni));
+    when(emulatorService.getGameEmulators()).thenReturn(List.of(vpx, sameIni));
     when(frontendService.getFrontendConnector()).thenReturn(connector);
     when(frontendService.getFrontendPlayerDisplays(true)).thenReturn(List.of(new FrontendPlayerDisplay(VPinScreen.PlayField)));
     when(systemService.getFrontendType()).thenReturn(FrontendType.PinballX);
     when(systemService.getMonitorInfos()).thenReturn(VPX_MONITORS);
     when(vpxService.getVPXFile(any())).thenReturn(ini);
+    when(vpxSettingsService.isIniCreated(any())).thenReturn(true);
     when(vpxSettingsService.getIniValues(any())).thenReturn(Map.of("scoreview", Map.of("scoreviewoutput", "2")));
 
     FrontendScreenSummary summary = service.getScreenSummary();
@@ -556,6 +601,43 @@ public class VPinScreenServiceTest {
     assertThat(summary.getFrontendDisplays()).hasSize(1);
     assertThat(summary.getVpxDisplaysDisplays()).extracting(FrontendPlayerDisplay::getName).containsExactly("PlayField (VPX)", "ScoreView (VPX)");
     assertThat(summary.getVpxDisplaysDisplays()).allSatisfy(d -> assertThat(d.getConfigFile().getEmulatorId()).isEqualTo(1));
+  }
+
+  @Test
+  void screenSummary_listsEnabledWindowsWithoutADisplay() {
+    // the values VPX 10.9 writes for a window that has never been placed
+    Map<String, Map<String, String>> values = new java.util.HashMap<>();
+    values.put("player", Map.of("playfielddisplay", "Primary [0, 0]", "playfieldfullscreen", "1"));
+    for (String window : List.of("backglass", "scoreview", "topper")) {
+      values.put(window, Map.of(window + "output", "1", window + "wndx", "0", window + "wndy", "0", window + "width", "16384", window + "height", "16384"));
+    }
+    GameEmulator vpx = vpxEmulator(1, "VPX");
+    when(emulatorService.getGameEmulators()).thenReturn(List.of(vpx));
+    FrontendConnector connector = mock(FrontendConnector.class);
+    when(frontendService.getFrontendConnector()).thenReturn(connector);
+    when(systemService.getFrontendType()).thenReturn(FrontendType.Popper);
+    when(systemService.getMonitorInfos()).thenReturn(VPX_MONITORS);
+    when(vpxSettingsService.isIniCreated(any())).thenReturn(true);
+    when(vpxSettingsService.getIniValues(any())).thenReturn(values);
+
+    assertThat(service.getScreenSummary().getVpxDisplaysDisplays()).extracting(FrontendPlayerDisplay::getName)
+        .containsExactly("PlayField", "BackGlass", "ScoreView", "Topper");
+  }
+
+  @Test
+  void screenSummary_vpxWindowsAreNotEditableUntilVpxCreatedItsIni() {
+    GameEmulator vpx = vpxEmulator(1, "VPX");
+    FrontendConnector connector = mock(FrontendConnector.class);
+    when(emulatorService.getGameEmulators()).thenReturn(List.of(vpx));
+    when(frontendService.getFrontendConnector()).thenReturn(connector);
+    when(systemService.getFrontendType()).thenReturn(FrontendType.PinballX);
+    when(systemService.getMonitorInfos()).thenReturn(VPX_MONITORS);
+
+    assertThat(service.getScreenSummary().getVpxDisplaysDisplays()).isNotEmpty().allSatisfy(d -> {
+      assertThat(d.getEditing()).isNull();
+      assertThat(d.getConfigFile()).isNull();
+      assertThat(d.getMissingIniPath()).isEqualTo("VPinballX.ini");
+    });
   }
 
   // ---- updateDisplay ----

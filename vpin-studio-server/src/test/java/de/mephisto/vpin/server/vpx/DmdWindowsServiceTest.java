@@ -69,6 +69,7 @@ public class DmdWindowsServiceTest {
     ReflectionTestUtils.setField(service, "gameValidationService", validationService);
     ReflectionTestUtils.setField(service, "vPinMameService", vPinMameService);
     ReflectionTestUtils.setField(service, "dmdDeviceIniService", dmdDeviceIniService);
+    ReflectionTestUtils.setField(service, "systemService", mock(de.mephisto.vpin.server.system.SystemService.class));
 
     when(emulator.isVpxEmulator()).thenReturn(true);
     when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7468");

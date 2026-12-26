@@ -113,6 +113,8 @@ public class VpxSettingsCheck {
   public static class IniInfo {
     private String path;
     private boolean exists;
+    private boolean created;
+    private String expectedPath;
     private IniSource source;
     private String launchOption;
     private List<IgnoredIni> ignoredInis = new ArrayList<>();
@@ -132,6 +134,27 @@ public class VpxSettingsCheck {
 
     public void setExists(boolean exists) {
       this.exists = exists;
+    }
+
+    /**
+     * false until the first start of VPX created its own ini, {@link #getPath()} may be the one of an older version then
+     */
+    public boolean isCreated() {
+      return created;
+    }
+
+    public void setCreated(boolean created) {
+      this.created = created;
+    }
+
+    /** the ini VPX creates on its first start, null if unknown */
+    @Nullable
+    public String getExpectedPath() {
+      return expectedPath;
+    }
+
+    public void setExpectedPath(String expectedPath) {
+      this.expectedPath = expectedPath;
     }
 
     public IniSource getSource() {

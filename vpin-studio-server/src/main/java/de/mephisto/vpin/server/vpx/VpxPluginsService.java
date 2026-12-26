@@ -51,6 +51,7 @@ public class VpxPluginsService {
     }
     result.setIniPath(ini.getAbsolutePath());
     result.setIniExists(true);
+    result.setIniCreated(vpxSettingsService.isIniCreated(emulator));
 
     Map<String, Map<String, String>> installed = readInstalledPlugins(emulator);
     for (Map.Entry<String, Map<String, String>> section : VpxIni.readSections(ini).entrySet()) {
@@ -79,6 +80,7 @@ public class VpxPluginsService {
         .findFirst()
         .orElseThrow(() -> new IllegalArgumentException("No installed plugin \"" + pluginId + "\" found for \"" + emulator.getName() + "\"."));
     if (plugin.isEnabled() != enabled) {
+      vpxSettingsService.checkIniCreated(emulator);
       vpxSettingsService.setIniValue(emulator, "Plugin." + plugin.getId(), "Enable", enabled ? "1" : "0");
     }
   }

@@ -15,7 +15,7 @@ VPin Studio version **6.2.0** has been released. Please read the summary of the 
 - Use several emulators, including Future Pinball and Pinball FX.
 
 **More New Features**
-- **Screens**: Move and resize your screens with the mouse.
+- **Screens**: Move and resize your screens with the mouse, and turn the VPX 10.9 windows on and off.
 - **Random backglass**: Show another backglass after each game.
 - **Highscore reset**: Reset the scores but keep settings like volume and free play (most WPC and Stern SAM tables).
 

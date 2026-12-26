@@ -396,8 +396,9 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
         ComponentInstallProgressModel model = new ComponentInstallProgressModel(install, simulate, newEmulatorFolder != null);
         ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
 
+        ComponentActionLogRepresentation result = null;
         if (!resultModel.getResults().isEmpty()) {
-          ComponentActionLogRepresentation result = (ComponentActionLogRepresentation) resultModel.getResults().getFirst();
+          result = (ComponentActionLogRepresentation) resultModel.getResults().getFirst();
           showLog(result, type, artifact);
           if (result.getEmulator() != null) {
             componentTab.emulatorInstalled(result.getEmulator());
@@ -408,6 +409,10 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
         componentTab.postProcessing(simulate);
 
         EventManager.getInstance().notify3rdPartyVersionUpdate(componentType);
+
+        if (!simulate && result != null && StringUtils.isEmpty(result.getStatus())) {
+          componentTab.installationFinished(result.getEmulator());
+        }
       }
       catch (Exception ex) {
         LOG.error("Failed to run component update: " + ex.getMessage(), ex);
@@ -732,6 +737,27 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     emptyLogTab = tab;
     if (log == null) {
       selectView(tab);
+    }
+  }
+
+  /**
+   * Shows only the given ones of the views added with {@link #addView}, after the log and in this order. If the selected
+   * one is not shown anymore, the first one is selected.
+   */
+  public void setVisibleViews(List<Tab> views) {
+    List<Tab> tabs = new ArrayList<>(views);
+    tabs.addFirst(logTab);
+    if (viewTabs.getTabs().equals(tabs)) {
+      return;
+    }
+    if (!tabs.contains(viewTabs.getSelectionModel().getSelectedItem())) {
+      selectView(tabs.stream().skip(1).filter(viewTabs.getTabs()::contains).findFirst().orElse(logTab));
+    }
+    viewTabs.getTabs().removeIf(tab -> !tabs.contains(tab));
+    for (int i = 0; i < tabs.size(); i++) {
+      if (!viewTabs.getTabs().contains(tabs.get(i))) {
+        viewTabs.getTabs().add(i, tabs.get(i));
+      }
     }
   }
 

@@ -69,7 +69,7 @@ class VpxPluginsSection {
 
     /** null if the folder has no finding that can be fixed */
     @Nullable
-    Button createFixButton(FolderCheck folder);
+    Button createFixButton(FolderCheck folder, VpxSettingsCheck check);
   }
 
   private final Actions actions;
@@ -112,7 +112,7 @@ class VpxPluginsSection {
     for (Plugin plugin : sorted) {
       rows.getChildren().add(pluginTile(plugin, check));
     }
-    return VpxSettingsCheckController.section(Messages.get(KEY + "view"), rows);
+    return rows;
   }
 
   @Nullable
@@ -167,14 +167,14 @@ class VpxPluginsSection {
     VBox tile = new VBox();
     tile.setId(plugin.getId());
     tile.getStyleClass().add("sm-plugin-tile");
-    tile.getChildren().add(header(plugin, folderUsed ? folder : null, changed, details));
+    tile.getChildren().add(header(plugin, folderUsed ? folder : null, changed, details, check.getIni().isCreated()));
     if (!details.getChildren().isEmpty()) {
       tile.getChildren().add(details);
     }
     return tile;
   }
 
-  private Node header(Plugin plugin, @Nullable FolderCheck folder, long changed, GridPane details) {
+  private Node header(Plugin plugin, @Nullable FolderCheck folder, long changed, GridPane details, boolean editable) {
     FontIcon chevron = new FontIcon("mdi2c-chevron-right");
     chevron.setIconSize(18);
     chevron.getStyleClass().add("c-icon-muted");
@@ -204,7 +204,7 @@ class VpxPluginsSection {
     if (folder != null) {
       header.getChildren().add(folderStatus(folder));
     }
-    header.getChildren().add(plugin.isInstalled() ? enabledCheckBox(plugin) : notInstalledPill());
+    header.getChildren().add(plugin.isInstalled() ? enabledCheckBox(plugin, editable) : notInstalledPill());
 
     if (details.getChildren().isEmpty()) {
       // keeps its space, so that the names of all tiles are aligned
@@ -303,7 +303,7 @@ class VpxPluginsSection {
       box.getChildren().add(VpxSettingsCheckController.findingRow(folder.getCode().getSeverity(),
           VpxSettingsCheckController.findingText(folder.getCode(), folder.getArgs())));
     }
-    Button fix = actions.createFixButton(folder);
+    Button fix = actions.createFixButton(folder, check);
     if (fix != null) {
       box.getChildren().add(fix);
     }
@@ -381,11 +381,12 @@ class VpxPluginsSection {
     return grid;
   }
 
-  private CheckBox enabledCheckBox(Plugin plugin) {
+  private CheckBox enabledCheckBox(Plugin plugin, boolean editable) {
     CheckBox checkBox = new CheckBox(Messages.get(KEY + "enabled"));
     checkBox.getStyleClass().add("sm-text");
     checkBox.setMinWidth(Region.USE_PREF_SIZE);
     checkBox.setSelected(plugin.isEnabled());
+    checkBox.setDisable(!editable);
     checkBox.setTooltip(new Tooltip(Messages.get(KEY + "enable_tooltip")));
     checkBox.setOnAction(e -> actions.setPluginEnabled(plugin, checkBox));
     return checkBox;

@@ -16,6 +16,7 @@ import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.frontend.VPinScreenService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import org.apache.commons.io.FilenameUtils;
@@ -172,6 +173,9 @@ public class VpxSettingsCheckService {
       info.setExists(location.file().isFile());
       info.setSource(location.source());
     }
+    info.setCreated(vpxSettingsService.isIniCreated(emulator));
+    VpxIni.Location expected = vpxSettingsService.getExpectedIniFile(emulator);
+    info.setExpectedPath(expected != null ? expected.file().getAbsolutePath() : null);
 
     List<File> ignored = vpxSettingsService.getIgnoredIniFiles(emulator);
     for (File f : ignored) {
@@ -518,6 +522,25 @@ public class VpxSettingsCheckService {
   }
 
   /**
+   * Enables or disables a display window for all tables. VPX writes the ini when it exits, so it must not run. The size
+   * and position are kept, unless the window would cover the playfield, see {@link VPinScreenService#toVpxOutputValues}.
+   *
+   * @param outputMode 0 = disabled, 1 = floating window, 2 = embedded in the playfield
+   * @throws IllegalStateException if VPX is running or has not created its own ini yet
+   */
+  public void setWindowOutput(@NonNull GameEmulator emulator, @NonNull DisplayWindow window, int outputMode) throws Exception {
+    if (!EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      throw new IllegalStateException("The display windows need VPX 10.9 or newer.");
+    }
+    if (outputMode < 0 || outputMode > 2) {
+      throw new IllegalArgumentException("Invalid output mode " + outputMode + " for the " + window + " window.");
+    }
+    vpxSettingsService.checkIniCreated(emulator);
+    vpxSettingsService.setIniValues(emulator, window.name(), VPinScreenService.toVpxOutputValues(emulator.getEmulatorVersion(),
+        vpxSettingsService.getIniValues(emulator), window, outputMode, systemService.getMonitorInfos()));
+  }
+
+  /**
    * Writes the recommended renderer priorities into the VPinballX.ini of the emulator, for the display windows whose
    * priorities tie (see {@link Code#RENDERER_PRIORITY_TIE}). VPX writes the ini when it exits, so it must not run.
    *
@@ -532,6 +555,7 @@ public class VpxSettingsCheckService {
     if (ini == null || !ini.isFile()) {
       throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\".");
     }
+    vpxSettingsService.checkIniCreated(emulator);
     Map<String, Map<String, String>> values = VpxIni.readValues(ini);
     List<DisplayWindow> changed = new ArrayList<>();
     for (DisplayWindow window : DisplayWindow.values()) {
@@ -564,6 +588,7 @@ public class VpxSettingsCheckService {
     if (ini == null || !ini.isFile()) {
       throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\".");
     }
+    vpxSettingsService.checkIniCreated(emulator);
     Map<DisplayWindow, Map<String, String>> values = new EnumMap<>(DisplayWindow.class);
     priorities.forEach((window, renderers) -> renderers.forEach((id, priority) -> {
       if (!RECOMMENDED_PRIORITIES.get(window).containsKey(id)) {
@@ -660,6 +685,7 @@ public class VpxSettingsCheckService {
     if (ini == null || !ini.isFile()) {
       throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\". Start VPX once to create it.");
     }
+    vpxSettingsService.checkIniCreated(emulator);
     String section = folder.getKind() == FolderKind.PUP ? "Plugin.PUP" : "Plugin.PinMAME";
     VpxIni.setValues(ini, section, values);
     LOG.info("Fixed {}: set [{}] {} in {}", code, section, values, ini.getAbsolutePath());
@@ -722,6 +748,7 @@ public class VpxSettingsCheckService {
     if (ini == null || !ini.isFile()) {
       throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\". Start VPX once to create it.");
     }
+    vpxSettingsService.checkIniCreated(emulator);
     checkVpxNotRunning();
     VpxIni.setValues(ini, section, Map.of(key, folder.getAbsolutePath()));
     LOG.info("Set [{}] {} = {} in {}", section, key, folder.getAbsolutePath(), ini.getAbsolutePath());

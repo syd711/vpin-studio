@@ -18,9 +18,11 @@ import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.util.ServerMessages;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.vpx.VPXService;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayWindow;
 import org.apache.commons.configuration2.Configuration;
@@ -32,6 +34,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -76,6 +79,10 @@ public class VPinScreenService implements InitializingBean {
 
   @Autowired
   private VpxSettingsService vpxSettingsService;
+
+  @Lazy
+  @Autowired
+  private EmulatorService emulatorService;
 
   @Autowired
   private BackglassService backglassService;
@@ -293,8 +300,8 @@ public class VPinScreenService implements InitializingBean {
     if (vpxIniInt(section, window.getOutputKey().toLowerCase(Locale.ROOT), 0) != 2) {
       return null;
     }
-    int width = Math.min(vpxIniInt(section, prefix + "width", 16384), playfield.getWidth());
-    int height = Math.min(vpxIniInt(section, prefix + "height", 16384), playfield.getHeight());
+    int width = Math.min(vpxIniInt(section, prefix + "width", defaultWindowWidth(playfield.getWidth())), playfield.getWidth());
+    int height = Math.min(vpxIniInt(section, prefix + "height", defaultWindowHeight(playfield.getWidth(), playfield.getHeight())), playfield.getHeight());
     if (width <= 0 || height <= 0) {
       return null;
     }
@@ -306,6 +313,65 @@ public class VPinScreenService implements InitializingBean {
     display.setWidth(width);
     display.setHeight(height);
     return display;
+  }
+
+  /** the size VPX has registered for all windows until it knows their display */
+  private static final int VPX_UNSET_SIZE = 16384;
+
+  /**
+   * The size of a window without one in the ini (vpinball {@code Settings::UpdateDefaults}).
+   */
+  private static int defaultWindowWidth(int areaWidth) {
+    return areaWidth / 4;
+  }
+
+  private static int defaultWindowHeight(int areaWidth, int areaHeight) {
+    return Math.min(areaWidth * 4 / 9, areaHeight);
+  }
+
+  /**
+   * The setup wizard of VPX 10.9 writes 16384 x 16384 pixels for the windows that are off (vpinball
+   * {@code StartupWizardModel::CopyOutputSettings}), so they would cover the whole playfield once they are enabled. The
+   * size and position of such a window are cleared, VPX uses its default size then. All other values are kept, also if
+   * the window is switched off, and windows on another display than the playfield may cover it.
+   *
+   * @param iniValues the values of the VPinballX.ini before the change
+   * @return the keys and values to write into the section of the window to change its output mode
+   */
+  @NonNull
+  public static Map<String, String> toVpxOutputValues(@Nullable String version, @NonNull Map<String, Map<String, String>> iniValues,
+                                                      @NonNull DisplayWindow window, int outputMode, @NonNull List<MonitorInfo> monitors) {
+    Map<String, String> result = new LinkedHashMap<>();
+    result.put(window.getOutputKey(), String.valueOf(outputMode));
+
+    Map<String, String> section = iniValues.getOrDefault(window.name().toLowerCase(Locale.ROOT), Map.of());
+    FrontendPlayerDisplay playfield = toVpxPlayfieldDisplay(version, iniValues.getOrDefault("player", Map.of()), monitors);
+    if (outputMode == 0 || playfield == null || outputMode == vpxIniInt(section, window.getOutputKey().toLowerCase(Locale.ROOT), 0)) {
+      return result;
+    }
+
+    String prefix = window.name().toLowerCase(Locale.ROOT);
+    int areaWidth = playfield.getWidth();
+    int areaHeight = playfield.getHeight();
+    boolean fullscreen = false;
+    if (outputMode == 1) {
+      MonitorInfo monitor = findVpxDisplay(section.get(prefix + "display"), monitors);
+      if (monitor == null || monitor.getId() != playfield.getMonitor()) {
+        return result;
+      }
+      areaWidth = monitor.getWidth();
+      areaHeight = monitor.getHeight();
+      fullscreen = vpxIniInt(section, window.getFullScreenKey().toLowerCase(Locale.ROOT), 0) != 0;
+    }
+    if (fullscreen) {
+      result.put(window.getFullScreenKey(), "0");
+    }
+    if (vpxIniInt(section, prefix + "width", 0) >= areaWidth && vpxIniInt(section, prefix + "height", 0) >= areaHeight) {
+      for (String key : List.of("WndX", "WndY", "Width", "Height")) {
+        result.put(window.name() + key, "");
+      }
+    }
+    return result;
   }
 
   /**
@@ -407,6 +473,7 @@ public class VPinScreenService implements InitializingBean {
     else {
       GameEmulator emulator = getEnabledVpxEmulators().stream().filter(e -> e.getId() == update.getEmulatorId()).findFirst()
           .orElseThrow(() -> new IllegalArgumentException("No VPX emulator with id " + update.getEmulatorId() + "."));
+      vpxSettingsService.checkIniCreated(emulator);
       Map<String, String> values = toVpxIniValues(emulator.getEmulatorVersion(), vpxSettingsService.getIniValues(emulator), update, monitors);
       vpxSettingsService.setIniValues(emulator, getVpxSection(update.getScreen()), values);
     }
@@ -653,7 +720,8 @@ public class VPinScreenService implements InitializingBean {
 
   @NonNull
   private List<GameEmulator> getEnabledVpxEmulators() {
-    return frontendService.getFrontendConnector().getEmulators().stream()
+    // not the ones of the connector: they may be read again from the database of the frontend, without the VPX version
+    return emulatorService.getGameEmulators().stream()
         .filter(e -> e.isVpxEmulator() && e.isEnabled()).toList();
   }
 
@@ -667,8 +735,24 @@ public class VPinScreenService implements InitializingBean {
     for (GameEmulator emulator : emulators) {
       List<FrontendPlayerDisplay> displays = toVpxDisplays(emulator.getEmulatorVersion(), vpxSettingsService.getIniValues(emulator),
           monitors, emulators.size() > 1 ? emulator.getName() : null);
+      if (displays.isEmpty()) {
+        continue;
+      }
+      if (!vpxSettingsService.isIniCreated(emulator)) {
+        // only shown: the values are the defaults or the ones of an older VPX version
+        VpxIni.Location expected = vpxSettingsService.getExpectedIniFile(emulator);
+        File missing = expected != null ? expected.file() : new File(VpxIni.INI);
+        if (iniFiles.add(missing)) {
+          displays.forEach(display -> {
+            display.setEditing(null);
+            display.setMissingIniPath(missing.getPath());
+          });
+          result.addAll(displays);
+        }
+        continue;
+      }
       File ini = vpxService.getVPXFile(emulator);
-      if (!displays.isEmpty() && iniFiles.add(ini)) {
+      if (iniFiles.add(ini)) {
         setConfigFile(displays, TextEditorFileTypes.VPinballXIni, emulator.getId(), ini);
         displays.forEach(display -> display.getEditing().setEmulatorId(emulator.getId()));
         result.addAll(displays);
@@ -787,8 +871,9 @@ public class VPinScreenService implements InitializingBean {
       return display;
     }
 
-    int width = vpxIniInt(section, prefix + "width", 16384);
-    int height = vpxIniInt(section, prefix + "height", 16384);
+    boolean playfield = VPinScreen.PlayField.equals(screen);
+    int width = vpxIniInt(section, prefix + "width", playfield ? VPX_UNSET_SIZE : defaultWindowWidth(displayWidth));
+    int height = vpxIniInt(section, prefix + "height", playfield ? VPX_UNSET_SIZE : defaultWindowHeight(displayWidth, displayHeight));
     if (width <= 0 || height <= 0) {
       return null;
     }

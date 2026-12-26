@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.vpx.DmdWindows;
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
+import de.mephisto.vpin.restclient.vpx.VpxFirstStart;
 import de.mephisto.vpin.restclient.vpx.VpxPauseKey;
 import de.mephisto.vpin.restclient.vpx.VpxPauseMenuCheck;
 import de.mephisto.vpin.restclient.vpx.VpxPluginSettings;
@@ -96,6 +97,30 @@ public class VPXResource {
 
   @Autowired
   private GameStatusService gameStatusService;
+
+  @Autowired
+  private VpxFirstStartService vpxFirstStartService;
+
+  /**
+   * Whether VPX 10.9 has to be started once to create its VPinballX.ini, and if this start is running.
+   */
+  @GetMapping("/firststart/{emulatorId}")
+  public VpxFirstStart getFirstStart(@PathVariable("emulatorId") int emulatorId) {
+    return vpxFirstStartService.getStatus(getVpxEmulator(emulatorId));
+  }
+
+  /**
+   * Starts VPX without a table, it creates its VPinballX.ini and shows its setup wizard.
+   */
+  @PostMapping("/firststart/{emulatorId}")
+  public VpxFirstStart firstStart(@PathVariable("emulatorId") int emulatorId) {
+    try {
+      return vpxFirstStartService.start(getVpxEmulator(emulatorId));
+    }
+    catch (RuntimeException e) {
+      throw settingsError(e);
+    }
+  }
 
   /**
    * The key that pauses the running table, and if it is paused.
@@ -201,6 +226,23 @@ public class VPXResource {
     GameEmulator emulator = getVpxEmulator(emulatorId);
     try {
       vpxSettingsCheckService.savePriorities(emulator, priorities);
+    }
+    catch (Exception e) {
+      throw settingsError(e);
+    }
+    return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
+  }
+
+  /**
+   * Enables or disables a display window (VPX 10.9) for all tables and returns the new check, see
+   * {@link VpxSettingsCheckService#setWindowOutput}.
+   */
+  @PostMapping("/settingscheck/{emulatorId}/window/{window}/{outputMode}")
+  public VpxSettingsCheck setWindowOutput(@PathVariable("emulatorId") int emulatorId, @PathVariable("window") VpxSettingsCheck.DisplayWindow window,
+                                          @PathVariable("outputMode") int outputMode) {
+    GameEmulator emulator = getVpxEmulator(emulatorId);
+    try {
+      vpxSettingsCheckService.setWindowOutput(emulator, window, outputMode);
     }
     catch (Exception e) {
       throw settingsError(e);

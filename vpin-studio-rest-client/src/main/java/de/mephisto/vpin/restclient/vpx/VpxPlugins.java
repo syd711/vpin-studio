@@ -12,6 +12,8 @@ public class VpxPlugins {
   /** the ini VPX reads, or the one it creates on its first start, null if unknown */
   private String iniPath;
   private boolean iniExists;
+  /** false until the first start of VPX created its own ini, the plugins can't be changed until then */
+  private boolean iniCreated;
   private List<Plugin> plugins = new ArrayList<>();
 
   public int getEmulatorId() {
@@ -36,6 +38,14 @@ public class VpxPlugins {
 
   public void setIniExists(boolean iniExists) {
     this.iniExists = iniExists;
+  }
+
+  public boolean isIniCreated() {
+    return iniCreated;
+  }
+
+  public void setIniCreated(boolean iniCreated) {
+    this.iniCreated = iniCreated;
   }
 
   public List<Plugin> getPlugins() {

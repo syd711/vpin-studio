@@ -66,6 +66,30 @@ public class VpxSettingsServiceTest {
   }
 
   @Test
+  void iniCreated_notTheOneOfAnOlderVersion() throws Exception {
+    GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
+    assertThat(service.isIniCreated(emulator)).isFalse();
+
+    // copied into the 10.9 folder on the first start
+    File appData = tempDir.resolve("appdata/VPinballX").toFile();
+    appData.mkdirs();
+    Files.writeString(new File(appData, "VPinballX.ini").toPath(), "[Player]\n");
+    assertThat(service.isIniCreated(emulator)).isFalse();
+    File installFolder = tempDir.resolve("vPinball").toFile();
+    installFolder.mkdirs();
+    Files.writeString(new File(installFolder, "VPinballX.ini").toPath(), "[Player]\n");
+    assertThat(service.isIniCreated(emulator)).isFalse();
+
+    // the preference folder without an ini: VPX uses the one next to the executable
+    File prefFolder = new File(appData, "10.9");
+    prefFolder.mkdirs();
+    assertThat(service.isIniCreated(emulator)).isTrue();
+
+    Files.writeString(new File(prefFolder, "VPinballX.ini").toPath(), "[Player]\n");
+    assertThat(service.isIniCreated(emulator)).isTrue();
+  }
+
+  @Test
   void enablePlugins_onlyTheDisabledTablePlugins() throws Exception {
     GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
     File ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini").toFile();

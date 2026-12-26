@@ -46,6 +46,12 @@ public class FrontendPlayerDisplay {
    */
   private DisplayEditing editing;
 
+  /**
+   * The VPinballX.ini VPX creates on its first start: the window can't be configured until then. Null for all other
+   * displays. Only set for the screen summary.
+   */
+  private String missingIniPath;
+
   public FrontendPlayerDisplay() {
   }
 
@@ -167,6 +173,14 @@ public class FrontendPlayerDisplay {
 
   public void setConfigFile(TextEditorFile configFile) {
     this.configFile = configFile;
+  }
+
+  public String getMissingIniPath() {
+    return missingIniPath;
+  }
+
+  public void setMissingIniPath(String missingIniPath) {
+    this.missingIniPath = missingIniPath;
   }
 
   public DisplayEditing getEditing() {

@@ -69,6 +69,27 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Whether VPX 10.9 has to be started once to create its VPinballX.ini, and if this start is running.
+   */
+  public VpxFirstStart getFirstStart(int emulatorId) {
+    return getRestClient().get(API + "vpx/firststart/" + emulatorId, VpxFirstStart.class);
+  }
+
+  /**
+   * Starts VPX on the cabinet without a table, it creates its VPinballX.ini and shows its setup wizard.
+   *
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public VpxFirstStart startFirstTime(int emulatorId) {
+    try {
+      return getRestClient().post(API + "vpx/firststart/" + emulatorId, new HashMap<>(), VpxFirstStart.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
    * The key that pauses the running table, and if it is paused.
    */
   public VpxPauseKey getPauseKey(int gameId) {
@@ -136,6 +157,23 @@ public class VpxServiceClient extends VPinStudioClientService {
   public VpxSettingsCheck savePriorities(int emulatorId, Map<VpxSettingsCheck.DisplayWindow, Map<String, Integer>> priorities) {
     try {
       return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/priorities/custom", priorities, VpxSettingsCheck.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
+   * Enables or disables a display window for all tables of a VPX 10.9 emulator.
+   *
+   * @param outputMode 0 = disabled, 1 = floating window, 2 = embedded in the playfield
+   * @return the new check
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public VpxSettingsCheck setWindowOutput(int emulatorId, VpxSettingsCheck.DisplayWindow window, int outputMode) {
+    try {
+      return getRestClient().post(API + "vpx/settingscheck/" + emulatorId + "/window/" + window.name() + "/" + outputMode,
+          new HashMap<>(), VpxSettingsCheck.class);
     }
     catch (RestClientResponseException e) {
       throw toException(e);

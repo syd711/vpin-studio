@@ -14,18 +14,21 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.RendererPriority;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
+import de.mephisto.vpin.ui.NavigationController;
+import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FolderChooserDialog;
 import de.mephisto.vpin.ui.util.SystemUtil;
-import javafx.fxml.FXML;
-import javafx.fxml.Initializable;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
@@ -40,6 +43,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.StringConverter;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -47,7 +51,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.net.URL;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -55,12 +58,15 @@ import java.time.format.FormatStyle;
 import java.util.Comparator;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.ui.events.EventManager;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.ResourceBundle;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static de.mephisto.vpin.ui.Studio.client;
@@ -69,18 +75,42 @@ import static de.mephisto.vpin.ui.Studio.client;
  * View of the VPX settings check (#1135): which VPinballX.ini VPX reads, where it looks for each kind of file, which
  * renderer fills the display windows of VPX 10.9, the tables whose files VPX will not find and the plugins of VPX 10.9
  * with their folders ({@link VpxPluginsSection}). The only changes it offers are writing the recommended or own renderer priorities, the
- * recommended or own plugin folders and enabling or disabling plugins. Shown in the right panel of the VPX tab, see {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
+ * recommended or own plugin folders and enabling or disabling plugins and changing the output mode of the display windows. Every {@link View} is a tab in the right panel of the VPX tab, see {@link TabVpxController}; the summary of the left column is filled through {@link #setSummaryListener(Consumer)}.
  */
-public class VpxSettingsCheckController implements Initializable {
+public class VpxSettingsCheckController {
   private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsCheckController.class);
 
   private static final String KEY = "components.vpx.check.";
 
-  @FXML
-  private ScrollPane root;
+  /** the views in the order of their tabs */
+  enum View {
+    SETTINGS("components.vpx.check.caption"),
+    PLUGINS("components.vpx.plugins.view"),
+    FOLDERS("components.vpx.check.section_folders"),
+    DISPLAYS("components.vpx.check.section_displays"),
+    TABLES("components.vpx.check.section_tables");
 
-  @FXML
-  private VBox content;
+    final String titleKey;
+
+    View(String titleKey) {
+      this.titleKey = titleKey;
+    }
+  }
+
+  private record Pane(ScrollPane root, VBox content) {
+    /** the scroll pane keeps its position as a fraction of this height */
+    double getScrollRange() {
+      return Math.max(0, content.getHeight() - root.getViewportBounds().getHeight());
+    }
+  }
+
+  private final Map<View, Pane> panes = new EnumMap<>(View.class);
+
+  /** true while the settings are checked or a change is written */
+  private final BooleanProperty busy = new SimpleBooleanProperty(true);
+
+  @Nullable
+  private Consumer<Map<View, Boolean>> viewsListener;
 
   private final VpxPluginsSection pluginsSection = new VpxPluginsSection(new VpxPluginsSection.Actions() {
     @Override
@@ -95,19 +125,10 @@ public class VpxSettingsCheckController implements Initializable {
 
     @Override
     @Nullable
-    public Button createFixButton(FolderCheck folder) {
-      return VpxSettingsCheckController.this.createFixButton(folder);
+    public Button createFixButton(FolderCheck folder, VpxSettingsCheck check) {
+      return VpxSettingsCheckController.this.createFixButton(folder, check);
     }
   });
-
-  @FXML
-  private HBox tools;
-
-  @FXML
-  private Button openIniBtn;
-
-  @FXML
-  private Button refreshBtn;
 
   @Nullable
   private GameEmulatorRepresentation emulator;
@@ -124,12 +145,68 @@ public class VpxSettingsCheckController implements Initializable {
   /** true if the check of the current emulator is shown, it stays visible while it is loaded again */
   private boolean loaded;
 
-  public ScrollPane getRoot() {
-    return root;
+  VpxSettingsCheckController() {
+    for (View view : View.values()) {
+      VBox content = new VBox(22);
+      content.setPadding(new Insets(18));
+      ScrollPane root = new ScrollPane(content);
+      root.setFitToWidth(true);
+      root.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+      root.getStyleClass().add("sm-transparent-scroll");
+      panes.put(view, new Pane(root, content));
+    }
+    showInAllViews(() -> hint(Messages.get(KEY + "no_emulator")));
   }
 
-  public HBox getTools() {
+  public ScrollPane getRoot(View view) {
+    return panes.get(view).root();
+  }
+
+  /**
+   * @return the buttons of the toolbar above a view, every view needs its own ones
+   */
+  public HBox createTools() {
+    FontIcon openIcon = new FontIcon("mdi2c-card-text-outline");
+    openIcon.setIconSize(16);
+    openIcon.getStyleClass().add("c-icon-white");
+    Button openIniBtn = new Button(Messages.get(KEY + "open_ini"), openIcon);
+    openIniBtn.getStyleClass().add("sm-button");
+    openIniBtn.setMnemonicParsing(false);
+    openIniBtn.setOnAction(e -> onOpenIni());
+
+    FontIcon refreshIcon = new FontIcon("mdi2r-refresh");
+    refreshIcon.setIconSize(16);
+    refreshIcon.getStyleClass().add("c-icon-white");
+    Button refreshBtn = new Button(null, refreshIcon);
+    refreshBtn.getStyleClass().addAll("sm-button", "sm-button-icon");
+    refreshBtn.setTooltip(new Tooltip(Messages.get(KEY + "refresh")));
+    refreshBtn.disableProperty().bind(busy);
+    refreshBtn.setOnAction(e -> onRefresh());
+
+    HBox tools = new HBox(8, openIniBtn, refreshBtn);
+    tools.setAlignment(Pos.CENTER_LEFT);
     return tools;
+  }
+
+  /**
+   * Called with the views the selected emulator has, the value is true if the view shows a warning.
+   */
+  public void setViewsListener(@Nullable Consumer<Map<View, Boolean>> viewsListener) {
+    this.viewsListener = viewsListener;
+  }
+
+  private void notifyViews(Map<View, Boolean> views) {
+    if (viewsListener != null) {
+      viewsListener.accept(views);
+    }
+  }
+
+  private void setContentDisabled(boolean disabled) {
+    panes.values().forEach(pane -> pane.content().setDisable(disabled));
+  }
+
+  private void showInAllViews(Supplier<Node> message) {
+    panes.values().forEach(pane -> pane.content().getChildren().setAll(message.get()));
   }
 
   public void setOpenIniAction(@Nullable Runnable openIniAction) {
@@ -155,13 +232,21 @@ public class VpxSettingsCheckController implements Initializable {
     refresh();
   }
 
-  @FXML
   private void onRefresh() {
     pluginsSection.resetOrder();
     refresh();
   }
 
-  @FXML
+  /**
+   * Checks the current emulator again when the view is shown, e.g. because VPX has been started in the meantime. Skipped
+   * while a check is running or a change is written, both end with the current values.
+   */
+  public void reload() {
+    if (emulator != null && !busy.get()) {
+      refresh();
+    }
+  }
+
   private void onOpenIni() {
     if (openIniAction != null) {
       openIniAction.run();
@@ -195,20 +280,23 @@ public class VpxSettingsCheckController implements Initializable {
     int id = ++loadId;
     notifySummary(null);
     GameEmulatorRepresentation target = emulator;
-    refreshBtn.setDisable(true);
+    busy.set(true);
     if (target == null) {
-      content.setDisable(false);
-      content.getChildren().setAll(hint(Messages.get(KEY + "no_emulator")));
+      setContentDisabled(false);
+      showInAllViews(() -> hint(Messages.get(KEY + "no_emulator")));
+      notifyViews(Map.of(View.SETTINGS, false));
       return;
     }
 
     if (!loaded) {
-      content.setDisable(false);
-      ProgressIndicator spinner = new ProgressIndicator();
-      spinner.setPrefSize(18, 18);
-      HBox loading = new HBox(10, spinner, hint(Messages.get(KEY + "loading", target.getName())));
-      loading.setAlignment(Pos.CENTER_LEFT);
-      content.getChildren().setAll(loading);
+      setContentDisabled(false);
+      showInAllViews(() -> {
+        ProgressIndicator spinner = new ProgressIndicator();
+        spinner.setPrefSize(18, 18);
+        HBox loading = new HBox(10, spinner, hint(Messages.get(KEY + "loading", target.getName())));
+        loading.setAlignment(Pos.CENTER_LEFT);
+        return loading;
+      });
     }
 
     JFXFuture.supplyAsync(() -> load(target))
@@ -216,9 +304,10 @@ public class VpxSettingsCheckController implements Initializable {
           if (id != loadId) {
             return;
           }
-          refreshBtn.setDisable(false);
-          content.setDisable(false);
+          setContentDisabled(false);
           showKeepingPosition(result);
+          // last, a tab that is selected because another one is not shown anymore must not start the next check
+          busy.set(false);
           notifySummary(result.check());
         })
         .onErrorLater(e -> {
@@ -227,9 +316,9 @@ public class VpxSettingsCheckController implements Initializable {
           }
           LOG.error("VPX settings check failed: {}", e.getMessage(), e);
           loaded = false;
-          refreshBtn.setDisable(false);
-          content.setDisable(false);
-          content.getChildren().setAll(findingRow(Severity.WARN, Messages.get(KEY + "failed", e.getMessage())));
+          busy.set(false);
+          setContentDisabled(false);
+          showInAllViews(() -> findingRow(Severity.WARN, Messages.get(KEY + "failed", e.getMessage())));
         });
   }
 
@@ -244,8 +333,8 @@ public class VpxSettingsCheckController implements Initializable {
     }
     boolean enabled = checkBox.isSelected();
     int id = ++loadId;
-    refreshBtn.setDisable(true);
-    content.setDisable(true);
+    busy.set(true);
+    setContentDisabled(true);
     JFXFuture.supplyAsync(() -> client.getVpxService().setPluginEnabled(target.getId(), plugin.getId(), enabled))
         .thenAcceptLater(plugins -> {
           // these components are not needed if all VPX emulators use the plugins
@@ -260,8 +349,8 @@ public class VpxSettingsCheckController implements Initializable {
         .onErrorLater(e -> {
           LOG.error("Failed to change the VPX plugin {}: {}", plugin.getId(), e.getMessage(), e);
           if (id == loadId) {
-            refreshBtn.setDisable(false);
-            content.setDisable(false);
+            busy.set(false);
+            setContentDisabled(false);
             checkBox.setSelected(!enabled);
           }
           WidgetFactory.showAlert(Studio.stage, Messages.get("components.vpx.plugins.update_failed", plugin.getName()), e.getMessage());
@@ -281,50 +370,81 @@ public class VpxSettingsCheckController implements Initializable {
    * plugin that has just been enabled or disabled.
    */
   private void showKeepingPosition(Result result) {
-    double scrollTop = loaded ? root.getVvalue() * getScrollRange() : 0;
+    Map<View, Double> positions = new EnumMap<>(View.class);
+    panes.forEach((view, pane) -> positions.put(view, loaded ? pane.root().getVvalue() * pane.getScrollRange() : 0));
     show(result);
-    root.applyCss();
-    root.layout();
-    double range = getScrollRange();
-    root.setVvalue(range > 0 ? Math.clamp(scrollTop / range, 0, 1) : 0);
+    panes.forEach((view, pane) -> {
+      pane.root().applyCss();
+      pane.root().layout();
+      double range = pane.getScrollRange();
+      pane.root().setVvalue(range > 0 ? Math.clamp(positions.get(view) / range, 0, 1) : 0);
+    });
   }
 
-  private double getScrollRange() {
-    return Math.max(0, content.getHeight() - root.getViewportBounds().getHeight());
-  }
-
+  /**
+   * Fills the views and reports the ones the VPX version has: before VPX 10.8.1 only the settings file, before VPX 10.9
+   * no plugin list and no display windows.
+   */
   private void show(Result result) {
     VpxSettingsCheck check = result.check();
     loaded = check != null;
-    content.getChildren().clear();
     if (check == null) {
-      content.getChildren().add(hint(Messages.get(KEY + "failed", "-")));
+      showInAllViews(() -> hint(Messages.get(KEY + "failed", "-")));
       return;
     }
-    content.getChildren().add(iniSection(check));
+    panes.values().forEach(pane -> pane.content().getChildren().clear());
+    Map<View, Boolean> views = new LinkedHashMap<>();
+
+    addToView(View.SETTINGS, iniSection(check));
+    views.put(View.SETTINGS, check.getFindings().stream().anyMatch(f -> f.getCode() == Code.LAUNCH_OPTION_UNRESOLVED));
     if (!check.isPluginsSupported()) {
-      content.getChildren().add(findingRow(Severity.INFO, Messages.get(KEY + "no_plugins")));
+      addToView(View.SETTINGS, findingRow(Severity.INFO, Messages.get(KEY + "no_plugins")));
+      notifyViews(views);
       return;
     }
-    if (result.plugins() != null) {
-      content.getChildren().add(pluginsSection.create(result.plugins(), check));
-    }
-    else if (result.pluginsError() != null) {
-      content.getChildren().add(findingRow(Severity.WARN, Messages.get("components.vpx.plugins.failed", result.pluginsError())));
-    }
+
+    boolean locked = !check.getIni().isCreated();
     List<FolderCheck> otherFolders = VpxPluginsSection.getOtherFolders(check, result.plugins());
+    if (check.isDefaultsEnabled()) {
+      if (locked) {
+        addToView(View.PLUGINS, iniMissingRow("plugins_ini_missing", check));
+      }
+      if (result.plugins() != null) {
+        addToView(View.PLUGINS, pluginsSection.create(result.plugins(), check));
+      }
+      else if (result.pluginsError() != null) {
+        addToView(View.PLUGINS, findingRow(Severity.WARN, Messages.get("components.vpx.plugins.failed", result.pluginsError())));
+      }
+      views.put(View.PLUGINS, result.pluginsError() != null
+          || check.getFolders().stream().anyMatch(f -> !otherFolders.contains(f) && hasWarning(f)));
+    }
     if (!otherFolders.isEmpty()) {
-      content.getChildren().add(foldersSection(otherFolders, check));
+      if (locked && otherFolders.stream().anyMatch(f -> f.getKind() != VpxSettingsCheck.FolderKind.TABLES)) {
+        addToView(View.FOLDERS, iniMissingRow("plugins_ini_missing", check));
+      }
+      addToView(View.FOLDERS, foldersSection(otherFolders, check));
+      views.put(View.FOLDERS, otherFolders.stream().anyMatch(VpxSettingsCheckController::hasWarning));
     }
     if (!check.getDisplays().isEmpty()) {
-      content.getChildren().add(displaysSection(check));
+      addToView(View.DISPLAYS, displaysSection(check));
+      views.put(View.DISPLAYS, check.getDisplays().stream().anyMatch(d -> d.getStatus() == Severity.WARN));
     }
     if (check.getTables() != null) {
-      content.getChildren().add(tablesSection(check.getTables()));
+      addToView(View.TABLES, tablesSection(check.getTables()));
+      views.put(View.TABLES, !check.getTables().getFindings().isEmpty());
     }
+    notifyViews(views);
   }
 
-  private Node iniSection(VpxSettingsCheck check) {
+  private void addToView(View view, Node node) {
+    panes.get(view).content().getChildren().add(node);
+  }
+
+  private static boolean hasWarning(FolderCheck folder) {
+    return folder.getCode() != null && folder.getCode().getSeverity() == Severity.WARN;
+  }
+
+  private VBox iniSection(VpxSettingsCheck check) {
     VpxSettingsCheck.IniInfo ini = check.getIni();
     GridPane grid = factGrid();
     int row = 0;
@@ -371,7 +491,10 @@ public class VpxSettingsCheckController implements Initializable {
       addFact(grid, row++, Messages.get(KEY + "ignored_inis"), ignored);
     }
 
-    VBox section = section(Messages.get(KEY + "section_ini"), grid);
+    VBox section = new VBox(10, grid);
+    if (ini.isExists() && !ini.isCreated()) {
+      section.getChildren().add(iniMissingRow("plugins_ini_missing", check));
+    }
     for (VpxSettingsCheck.Finding finding : check.getFindings()) {
       if (finding.getCode() == Code.INI_NOT_CREATED || finding.getCode() == Code.LAUNCH_OPTION_UNRESOLVED || finding.getCode() == Code.INI_IGNORED) {
         section.getChildren().add(findingRow(finding.getSeverity(), findingText(finding.getCode(), finding.getArgs())));
@@ -389,7 +512,7 @@ public class VpxSettingsCheckController implements Initializable {
     for (FolderCheck folder : folders) {
       rows.getChildren().add(folderRow(folder, check));
     }
-    return section(Messages.get(KEY + "section_folders"), rows);
+    return rows;
   }
 
   private Node folderRow(FolderCheck folder, VpxSettingsCheck check) {
@@ -463,7 +586,7 @@ public class VpxSettingsCheckController implements Initializable {
     if (folder.getCode() != null) {
       row.getChildren().add(findingRow(folder.getCode().getSeverity(), findingText(folder.getCode(), folder.getArgs())));
     }
-    Button fix = createFixButton(folder);
+    Button fix = createFixButton(folder, check);
     if (fix != null) {
       actions.getChildren().addFirst(small(fix));
     }
@@ -500,7 +623,7 @@ public class VpxSettingsCheckController implements Initializable {
       return null;
     }
     Button select = button(Messages.get("pref.client.select.folder"));
-    select.setDisable(!check.getIni().isExists());
+    select.setDisable(!check.getIni().isCreated());
     select.setOnAction(e -> onSelectFolder(select, folder));
     return select;
   }
@@ -516,7 +639,7 @@ public class VpxSettingsCheckController implements Initializable {
     String version = folder.getVpinMameVersion();
     Button use = button(version != null ? Messages.get(KEY + "use_vpx_folder", version) : Messages.get(KEY + "use_vpinmame_folder"));
     use.setTooltip(new Tooltip(folder.getVpinMameFolder()));
-    use.setDisable(!check.getIni().isExists());
+    use.setDisable(!check.getIni().isCreated());
     use.setOnAction(e -> onUseVpinMameFolder(use, folder));
     return use;
   }
@@ -537,12 +660,13 @@ public class VpxSettingsCheckController implements Initializable {
    * @return null if the folder has no finding the server can fix
    */
   @Nullable
-  private Button createFixButton(FolderCheck folder) {
+  private Button createFixButton(FolderCheck folder, VpxSettingsCheck check) {
     String change = folder.getCode() != null ? VpxSettingsCheck.getFixDescription(folder.getCode(), folder.getArgs()) : null;
     if (change == null) {
       return null;
     }
     Button fix = fixButton(Messages.get("validation.emulator.action.fix"));
+    fix.setDisable(!check.getIni().isCreated());
     fix.setOnAction(e -> onFix(fix, folder.getCode(), change));
     return fix;
   }
@@ -582,7 +706,7 @@ public class VpxSettingsCheckController implements Initializable {
   private void setFolder(GameEmulatorRepresentation target, Button button, FolderCheck folder, String path) {
     int id = ++loadId;
     button.setDisable(true);
-    refreshBtn.setDisable(true);
+    busy.set(true);
     JFXFuture.supplyAsync(() -> client.getVpxService().setPluginFolder(target.getId(), folder.getKind(), path))
         .thenAcceptLater(updated -> {
           if (id != loadId) {
@@ -594,7 +718,7 @@ public class VpxSettingsCheckController implements Initializable {
           LOG.error("Failed to set the {} folder: {}", folder.getKind(), e.getMessage(), e);
           if (id == loadId) {
             button.setDisable(false);
-            refreshBtn.setDisable(false);
+            busy.set(false);
           }
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("validation.emulator.action.fix_failed", e.getMessage()));
         });
@@ -646,10 +770,14 @@ public class VpxSettingsCheckController implements Initializable {
   private Node displaysSection(VpxSettingsCheck check) {
     VBox box = new VBox(10);
     box.getChildren().add(hint(Messages.get(KEY + "displays_hint")));
+    boolean configurable = check.getIni().isCreated();
+    if (!configurable) {
+      box.getChildren().add(iniMissingRow("windows_ini_missing", check));
+    }
     VBox rows = new VBox();
     rows.getStyleClass().add("sm-inset");
     for (DisplayCheck display : check.getDisplays()) {
-      rows.getChildren().add(displayRow(display));
+      rows.getChildren().add(displayRow(display, check));
     }
     box.getChildren().add(rows);
 
@@ -657,6 +785,7 @@ public class VpxSettingsCheckController implements Initializable {
     FlowPane actions = new FlowPane(8, 8);
     if (!tied.isEmpty()) {
       Button apply = fixButton(Messages.get(KEY + "apply_priorities"));
+      apply.setDisable(!configurable);
       apply.setOnAction(e -> onApplyPriorities(check, tied));
       actions.getChildren().add(apply);
     }
@@ -666,14 +795,14 @@ public class VpxSettingsCheckController implements Initializable {
     Button configure = new Button(Messages.get(KEY + "configure_priorities"), icon);
     configure.getStyleClass().add("sm-button");
     configure.setMnemonicParsing(false);
-    configure.setDisable(!check.getIni().isExists());
+    configure.setDisable(!configurable);
     configure.setOnAction(e -> onConfigurePriorities(check));
     actions.getChildren().add(configure);
     box.getChildren().add(actions);
-    return section(Messages.get(KEY + "section_displays"), box);
+    return box;
   }
 
-  private Node displayRow(DisplayCheck display) {
+  private Node displayRow(DisplayCheck display, VpxSettingsCheck check) {
     String window = display.getWindow().name();
     VBox row = new VBox(4);
     row.getStyleClass().add("sm-row");
@@ -685,17 +814,17 @@ public class VpxSettingsCheckController implements Initializable {
     HBox.setHgrow(spacer, Priority.ALWAYS);
     HBox header = new HBox(10, name, spacer);
     header.setAlignment(Pos.CENTER_LEFT);
+    ComboBox<Integer> output = outputCombo(check, display);
     if (!display.isEnabled()) {
-      header.getChildren().add(pill(Messages.get(KEY + "window_off"), "sm-pill-unknown"));
+      header.getChildren().add(output);
       row.getChildren().add(header);
       row.getChildren().add(small(Messages.get(KEY + "window_off_hint", window, display.getWindow().getOutputKey())));
       return row;
     }
-    String mode = Messages.get(KEY + "output." + Math.min(display.getOutputMode(), 2));
     if (display.getOutputMode() == 1) {
-      mode = mode + ", " + Messages.get(KEY + "fullscreen." + Math.min(display.getFullScreenMode(), 2));
+      header.getChildren().add(small(Messages.get(KEY + "fullscreen." + Math.min(display.getFullScreenMode(), 2))));
     }
-    header.getChildren().addAll(small(mode), statusPill(display.getStatus()));
+    header.getChildren().addAll(statusPill(display.getStatus()), output);
     row.getChildren().add(header);
 
     // the renderers in the order VPX asks them, renderers of disabled plugins and negative priorities are left out
@@ -709,7 +838,73 @@ public class VpxSettingsCheckController implements Initializable {
     for (VpxSettingsCheck.Finding finding : display.getFindings()) {
       row.getChildren().add(findingRow(finding.getSeverity(), findingText(finding.getCode(), localizedArgs(finding))));
     }
+    if (check.getIni().isCreated()) {
+      row.getChildren().add(link(Messages.get(KEY + "window_configure"), () -> NavigationController.navigateTo(NavigationItem.Screens)));
+    }
     return row;
+  }
+
+  /**
+   * The output modes of VPX 10.9: 0 = off, 1 = floating window, 2 = embedded in the playfield.
+   */
+  private ComboBox<Integer> outputCombo(VpxSettingsCheck check, DisplayCheck display) {
+    ComboBox<Integer> combo = new ComboBox<>();
+    combo.setPrefWidth(200);
+    combo.setMinWidth(Region.USE_PREF_SIZE);
+    combo.setConverter(new StringConverter<>() {
+      @Override
+      public String toString(Integer outputMode) {
+        return outputMode != null ? Messages.get(KEY + "output." + outputMode) : "";
+      }
+
+      @Override
+      public Integer fromString(String s) {
+        return null;
+      }
+    });
+    combo.getItems().addAll(0, 1, 2);
+    int current = Math.clamp(display.getOutputMode(), 0, 2);
+    combo.setValue(current);
+    combo.setDisable(!check.getIni().isCreated());
+    combo.valueProperty().addListener((obs, oldMode, newMode) -> {
+      // the value is set back to the one of the ini if saving fails
+      if (newMode != null && newMode != current) {
+        saveWindowOutput(check, display, combo, current, newMode);
+      }
+    });
+    return combo;
+  }
+
+  /**
+   * Writes the output mode of the window into the VPinballX.ini and runs the check again. The combo box is reset if that
+   * fails.
+   */
+  private void saveWindowOutput(VpxSettingsCheck check, DisplayCheck display, ComboBox<Integer> combo, int current, int outputMode) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null || target.getId() != check.getEmulatorId()) {
+      combo.setValue(current);
+      return;
+    }
+    int id = ++loadId;
+    busy.set(true);
+    setContentDisabled(true);
+    JFXFuture.supplyAsync(() -> client.getVpxService().setWindowOutput(target.getId(), display.getWindow(), outputMode))
+        .thenAcceptLater(updated -> {
+          // another emulator may have been selected in the meantime
+          if (id == loadId) {
+            refresh();
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to change the {} window: {}", display.getWindow(), e.getMessage(), e);
+          if (id == loadId) {
+            busy.set(false);
+            setContentDisabled(false);
+            combo.setValue(current);
+          }
+          WidgetFactory.showAlert(Studio.stage, Messages.get(KEY + "window_update_failed",
+              Messages.get(KEY + "window." + display.getWindow().name())), e.getMessage());
+        });
   }
 
   /**
@@ -765,7 +960,7 @@ public class VpxSettingsCheckController implements Initializable {
       return;
     }
     int id = ++loadId;
-    refreshBtn.setDisable(true);
+    busy.set(true);
     JFXFuture.supplyAsync(() -> client.getVpxService().applyRecommendedPriorities(target.getId()))
         .thenAcceptLater(updated -> {
           if (id != loadId) {
@@ -775,7 +970,7 @@ public class VpxSettingsCheckController implements Initializable {
         })
         .onErrorLater(e -> {
           LOG.error("Failed to apply the renderer priorities: {}", e.getMessage(), e);
-          refreshBtn.setDisable(false);
+          busy.set(false);
           WidgetFactory.showAlert(Studio.stage, Messages.get(KEY + "apply_priorities_failed", e.getMessage()));
         });
   }
@@ -787,7 +982,7 @@ public class VpxSettingsCheckController implements Initializable {
       box.getChildren().add(hint(Messages.get(KEY + "tables_none")));
     }
     else {
-      GridPane grid = factGrid();
+      GridPane grid = factGrid(270);
       addFact(grid, 0, Messages.get(KEY + "tables_per_table"), text(String.valueOf(tables.getPerTable())));
       addFact(grid, 1, Messages.get(KEY + "tables_shared"), text(String.valueOf(tables.getShared())));
       box.getChildren().add(grid);
@@ -798,7 +993,7 @@ public class VpxSettingsCheckController implements Initializable {
         box.getChildren().add(tableFinding(finding));
       }
     }
-    return section(Messages.get(KEY + "section_tables"), box);
+    return box;
   }
 
   /**
@@ -817,6 +1012,8 @@ public class VpxSettingsCheckController implements Initializable {
     warn.setIconSize(16);
     warn.getStyleClass().add("c-icon-warn");
     Label title = text(Messages.get(KEY + "table_finding." + code));
+    // a wrapping label in the graphic makes the button as high as the label at its minimum width
+    title.setWrapText(false);
     Region spacer = new Region();
     HBox.setHgrow(spacer, Priority.ALWAYS);
     HBox graphic = new HBox(8, chevron, warn, title, spacer, pill(String.valueOf(finding.getGameIds().size()), "sm-pill-warn"));
@@ -828,7 +1025,7 @@ public class VpxSettingsCheckController implements Initializable {
     toggle.setMnemonicParsing(false);
 
     VBox details = new VBox(6);
-    details.getChildren().add(hint(findingText(finding.getCode(), List.of(String.valueOf(finding.getGameIds().size())))));
+    details.getChildren().add(hint(Messages.get(KEY + "finding." + code, finding.getGameIds().size())));
     VBox names = new VBox(2);
     for (String gameName : finding.getGameNames()) {
       names.getChildren().add(text(gameName));
@@ -864,7 +1061,7 @@ public class VpxSettingsCheckController implements Initializable {
     if (warnings > 0) {
       return Messages.get(KEY + "status_warnings", warnings);
     }
-    if (!check.getIni().isExists()) {
+    if (!check.getIni().isCreated()) {
       return Messages.get(KEY + "status_not_created");
     }
     return Messages.get(KEY + "status_ok");
@@ -874,16 +1071,16 @@ public class VpxSettingsCheckController implements Initializable {
     if (check.getWarningCount() > 0) {
       return "sm-pill-warn";
     }
-    return check.getIni().isExists() ? "sm-pill-ok" : "sm-pill-info";
+    return check.getIni().isCreated() ? "sm-pill-ok" : "sm-pill-info";
   }
 
   //------------------------------------------- building blocks ------------------------------------------------------
 
-  static VBox section(String caption, Node body) {
-    Label label = new Label(caption.toUpperCase());
-    label.getStyleClass().add("sm-caption");
-    VBox section = new VBox(10, label, body);
-    return section;
+  /**
+   * The hint that VPX has not created its own ini yet, nothing can be changed until then.
+   */
+  private static Node iniMissingRow(String key, VpxSettingsCheck check) {
+    return findingRow(Severity.INFO, Messages.get(KEY + key, StringUtils.defaultIfEmpty(check.getIni().getExpectedPath(), "VPinballX.ini")));
   }
 
   private static GridPane factGrid() {
@@ -1022,9 +1219,4 @@ public class VpxSettingsCheckController implements Initializable {
     return link;
   }
 
-  @Override
-  public void initialize(URL url, ResourceBundle resourceBundle) {
-    content.getChildren().setAll(hint(Messages.get(KEY + "no_emulator")));
-    refreshBtn.setDisable(true);
-  }
 }
