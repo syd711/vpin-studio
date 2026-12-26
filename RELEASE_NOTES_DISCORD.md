@@ -5,6 +5,7 @@ VPin Studio version **6.2.0** has been released. Please read the summary of the 
 **VPX 10.9**
 - **10.8 and 10.9 side by side**: Install VPX 10.9 as a new emulator and keep your 10.8 setup.
 - **Move/copy tables**: Copy tables to 10.9 and see what won't work there.
+- **Missing 10.8 files**: Find and copy ROMs, PUP packs and media still missing for 10.9 tables.
 - **DMD on backglasses**: The DMD can be placed automatically, or by hand in a new editor.
 - **Plugins**: Turn VPX plugins on and off in VPin Studio.
 - **Pause menu**: Pauses 10.9 tables reliably again.

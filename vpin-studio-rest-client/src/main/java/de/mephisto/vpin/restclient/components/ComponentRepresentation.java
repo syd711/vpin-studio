@@ -40,6 +40,17 @@ public class ComponentRepresentation {
   /** the installed version is read from the installation, so it can't be set manually */
   private boolean installedVersionDetected;
 
+  /** the version of the 32-bit files if it is not the installed version, else null */
+  private String differingVersion32Bit;
+
+  public String getDifferingVersion32Bit() {
+    return differingVersion32Bit;
+  }
+
+  public void setDifferingVersion32Bit(String differingVersion32Bit) {
+    this.differingVersion32Bit = differingVersion32Bit;
+  }
+
   public B2SServerVariant getVariant() {
     return variant;
   }
@@ -189,7 +200,7 @@ public class ComponentRepresentation {
       return false;
     }
 
-    if (ComponentType.vpinball.equals(type)) {
+    if (ComponentType.vpinball.equals(type) || ComponentType.vpinmame.equals(type)) {
       // a newer build than the latest release is no update
       Integer c = VpxVersions.compare(installedVersion, latestReleaseVersion);
       if (c != null && c >= 0) {

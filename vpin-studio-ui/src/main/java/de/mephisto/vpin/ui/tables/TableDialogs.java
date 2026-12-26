@@ -1012,6 +1012,16 @@ public class TableDialogs {
     return false;
   }
 
+  /**
+   * Selects and copies the files of the VPX 10.8 installation that are missing for the given VPX 10.9 table.
+   */
+  public static void openLegacyAssetsDialog(@NonNull GameRepresentation game) {
+    Stage stage = Dialogs.createStudioDialogStage("legacyAssets", Studio.stage, LegacyAssetsController.class, "dialog-legacy-assets.fxml", Messages.get("dialog.legacy_assets"));
+    LegacyAssetsController controller = (LegacyAssetsController) stage.getUserData();
+    controller.setData(stage, game);
+    stage.showAndWait();
+  }
+
   public static void openDismissAllDialog(GameRepresentation gameRepresentation) {
     Stage stage = WidgetFactory.createDialogStage(DismissAllController.class, Studio.stage, Messages.get("dialog.dismiss_validation_errors"), "dialog-dismiss-all.fxml");
     DismissAllController controller = (DismissAllController) stage.getUserData();

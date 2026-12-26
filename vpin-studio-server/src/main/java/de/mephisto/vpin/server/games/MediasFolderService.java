@@ -146,7 +146,7 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
    * The media is named after the table folder like everywhere else, unless the folder holds several tables.
    */
   @NonNull
-  private static String getMediaName(@NonNull Game game) {
+  static String getMediaName(@NonNull Game game) {
     File[] tables = game.getGameFolder().listFiles(f -> f.isFile() && FilenameUtils.isExtension(f.getName().toLowerCase(Locale.ROOT), "vpx", "vpt"));
     return tables != null && tables.length > 1 ? StandaloneMediaAccessStrategy.getTableFileName(game) : game.getGameFolder().getName();
   }

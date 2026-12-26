@@ -103,7 +103,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
   the emulator moved from the "Matching Table" tab into the toolbar. They are disabled if a backglass has no matching table.
   A new button deletes the selected backglass.
 - **.res Editor**: The `.res` editor, "Change Resolution of all .res Files…" and the `.res` edit button of the table
-  sidebar are hidden for VPX 10.9 tables and backglasses, because VPX 10.9 does not read `.res` files.
+  sidebar are hidden for VPX 10.9 tables and backglasses, because VPX 10.9 does not read `.res` files. The backglass
+  manager has a button to delete the `.res` file of these tables instead.
 - **Tables Sidebar**: The "Backglass" section shows if the DMD image of a VPX 10.9 table is visible on the ScoreView, and why
   not. The dual mode and the LED type can be reset to "Standard".
 - **DMD Windows**: New card in the settings of the backglass manager for VPX 10.9 backglasses. It enables or disables the
@@ -155,6 +156,12 @@ Standalone mode has its own emulator management now and supports several VPX ins
   selected and compared, and every VPX emulator shows its own update status.
 - **Visual Pinball Updates**: VPX 10.9 can't be installed over VPX 10.8 or older anymore, because the emulator would still
   start the old executable. "Install as new emulator" installs it into its own folder.
+- **Loading Components**: The "Updates" view shows the progress and the result of every component while the releases are
+  loaded the first time. A failed check does not skip the remaining components anymore.
+- **Installed Versions**: The installed versions of VPinMAME, Freezy and FlexDMD are read from their DLLs and don't have to
+  be set manually anymore. A hint is shown if the 32-bit and 64-bit files have different versions.
+- **VPinMAME Updates**: Pre-releases are only offered as update to installations that are newer than the latest stable
+  release.
 - **Components of VPX 10.9**: The PinMAME, DMD, FlexDMD, Serum, B2S and DOF tabs show if VPX 10.9 uses its own plugin
   instead.
 - **Live Tracking of Achievements**: The achievements preferences show if the last launched table could not be tracked live,
@@ -194,6 +201,9 @@ Standalone mode has its own emulator management now and supports several VPX ins
   colorizations, `.B2SPro` backglasses, PinSound, NVOffset, VPinSPA, `.res` files and PUP pack screens positioned in a
   loop. The PinSound mode can be reset there.
   Tables have to be scanned again to detect VPinSPA.
+- **Remaining VPX 10.8 Assets**: New table validation for VPX 10.9 tables that reports files only the VPX 10.8 installation
+  has: ROM, NVRAM, `.cfg` and samples of VPinMAME, ALT sound, ALT color, PUP packs, music and frontend media. "Copy Assets…"
+  in the validation popover shows them with their size and copies the selected ones. Existing files are not replaced.
 
 ### Emulator Validation
 

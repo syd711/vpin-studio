@@ -102,7 +102,7 @@ public class ComponentService implements InitializingBean {
 
   public Component getComponent(ComponentType type) {
     Component component = componentRepository.findByType(type).get();
-    if (refreshVariant(component)) {
+    if (refreshInstallation(component)) {
       componentRepository.saveAndFlush(component);
     }
     return component;
@@ -119,12 +119,26 @@ public class ComponentService implements InitializingBean {
   }
 
   /**
+   * @return true if the component has been changed
+   */
+  private synchronized boolean refreshInstallation(@NonNull Component component) {
+    boolean changed = refreshVariant(component);
+    String installedTag = getComponentFacade(component.getType()).getInstalledReleaseTag();
+    if (installedTag != null && !installedTag.equals(component.getInstalledVersion())) {
+      component.setInstalledVersion(installedTag);
+      refreshLatestVersion(component);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /**
    * The versions and releases of the B2S server variants are not comparable: the installed version is dropped when the
    * server has been replaced with the other variant, the releases when the other variant is selected.
    *
    * @return true if the component has been changed
    */
-  private synchronized boolean refreshVariant(@NonNull Component component) {
+  private boolean refreshVariant(@NonNull Component component) {
     ComponentFacade facade = getComponentFacade(component.getType());
     B2SServerVariant variant = facade.getVariant();
     if (variant == null) {
@@ -141,12 +155,6 @@ public class ComponentService implements InitializingBean {
         component.setIgnoredVersions(null);
       }
       component.setVariant(installed);
-      changed = true;
-    }
-
-    String installedTag = facade.getInstalledReleaseTag();
-    if (installedTag != null && !installedTag.equals(component.getInstalledVersion())) {
-      component.setInstalledVersion(installedTag);
       changed = true;
     }
 
@@ -340,27 +348,35 @@ public class ComponentService implements InitializingBean {
     if (match.isPresent()) {
       return match.get();
     }
-    String installed = isEffectiveTargetFolder(component.getType(), targetFolder) ? resolveInstalledVersion(component) : resolveVpxVersion(targetFolder);
+    String installed = component.getType() != ComponentType.vpinball || isEffectiveTargetFolder(component.getType(), targetFolder)
+        ? resolveInstalledVersion(component) : resolveVpxVersion(targetFolder);
     return getLatestRelease(component, installed, githubReleases);
   }
 
   /**
-   * The newest release. The ones of VPX include the pre-releases of the next version, see {@link VpxVersions#getLatestRelease}.
+   * The newest release. The ones of VPX and VPinMAME include pre-releases of the next version, see {@link VpxVersions#getLatestRelease}.
    */
   @Nullable
   private static GithubRelease getLatestRelease(@NonNull Component component, @Nullable String installed, @NonNull List<GithubRelease> releases) {
-    if (component.getType() == ComponentType.vpinball) {
+    if (hasPreReleases(component.getType())) {
       return VpxVersions.getLatestRelease(installed, releases, GithubRelease::getTag, GithubRelease::isPreRelease);
     }
     return releases.isEmpty() ? null : releases.getFirst();
   }
 
   /**
-   * The latest version of VPX depends on the installed one.
+   * Pre-releases of these components are only offered to installations newer than the latest stable release.
+   */
+  private static boolean hasPreReleases(@NonNull ComponentType type) {
+    return type == ComponentType.vpinball || type == ComponentType.vpinmame;
+  }
+
+  /**
+   * The latest version of VPX and VPinMAME depends on the installed one.
    */
   private void refreshLatestVersion(@NonNull Component component) {
     List<GithubRelease> releases = releaseCache.getOrDefault(component.getType(), List.of());
-    if (component.getType() == ComponentType.vpinball && !releases.isEmpty()) {
+    if (hasPreReleases(component.getType()) && !releases.isEmpty()) {
       GithubRelease latest = getLatestRelease(component, resolveInstalledVersion(component), releases);
       component.setLatestReleaseVersion(latest != null ? latest.getTag() : null);
     }
@@ -655,6 +671,7 @@ public class ComponentService implements InitializingBean {
         component.setInstalledVersion(githubRelease.getTag());
         // the version belongs to the new variant, if the variant has been changed
         component.setVariant(componentFacade.getInstalledVariant());
+        refreshLatestVersion(component);
         componentRepository.saveAndFlush(component);
       }
       if (type.equals(ComponentType.vpinball)) {

@@ -43,6 +43,25 @@ public class GithubReleaseFactory {
   }
 
   /**
+   * The releases of the release page. The latest stable release is added if the page only lists newer pre-releases.
+   */
+  public static List<GithubRelease> loadReleasesWithStable(@NonNull String url, @NonNull List<String> allowList, @NonNull List<String> ignoreList) throws IOException {
+    List<GithubRelease> releases = new ArrayList<>(loadReleases(url, allowList, ignoreList));
+    if (!releases.isEmpty() && releases.stream().allMatch(GithubRelease::isPreRelease)) {
+      try {
+        GithubRelease stable = loadLatestStableRelease(url, allowList, ignoreList);
+        if (stable != null) {
+          releases.add(stable);
+        }
+      }
+      catch (IOException e) {
+        LOG.warn("Failed to load the latest stable release of {}: {}", url, e.toString());
+      }
+    }
+    return releases;
+  }
+
+  /**
    * The latest release, including its artifacts.
    */
   public static GithubRelease loadRelease(@NonNull String url, @NonNull List<String> allowList, @NonNull List<String> ignoreList) throws IOException {

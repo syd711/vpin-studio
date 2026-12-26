@@ -4,6 +4,7 @@ import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.GithubReleaseFactory;
 import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
+import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import org.jspecify.annotations.NonNull;
@@ -21,12 +22,39 @@ import java.util.Collections;
 import java.util.List;
 
 @Service
-public class FreezyComponent implements ComponentFacade {
+public class FreezyComponent extends DllVersionComponent {
 
   private final static List<String> INVALID_MAME_FILES = Arrays.asList("serum.dll", "serum.exp", "serum.lib", "serum64.dll", "serum64.exp", "serum64.lib");
 
   @Autowired
   private VPinMameService vPinMameService;
+
+  @NonNull
+  @Override
+  protected ComponentType getComponentType() {
+    return ComponentType.freezy;
+  }
+
+  @NonNull
+  @Override
+  protected String getDllName() {
+    return "DmdDevice64.dll";
+  }
+
+  @NonNull
+  @Override
+  protected String getDllName32Bit() {
+    return "DmdDevice.dll";
+  }
+
+  /**
+   * The DLL of other DMD vendors has the same name.
+   */
+  @Nullable
+  @Override
+  protected String toReleaseTag(@NonNull String productVersion, @Nullable String productName) {
+    return productName != null && productName.startsWith("Universal DmdDevice") ? "v" + productVersion : null;
+  }
 
   @NonNull
   @Override

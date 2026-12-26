@@ -125,6 +125,9 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
     installedVersionLabel.setGraphic(null);
     installedVersionLabel.setTooltip(null);
     if (installedKnown) {
+      if (component.getDifferingVersion32Bit() != null) {
+        createHelpIcon(installedVersionLabel, Messages.get("components.tab.version_32bit_differs", component.getDifferingVersion32Bit(), installedVersion));
+      }
       installedVersionLabel.setText(installedVersion);
     }
     else {

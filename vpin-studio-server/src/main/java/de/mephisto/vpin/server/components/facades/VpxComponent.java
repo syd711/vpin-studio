@@ -70,19 +70,7 @@ public class VpxComponent implements ComponentFacade {
 
   @Override
   public List<GithubRelease> loadReleases() throws IOException {
-    List<GithubRelease> releases = new ArrayList<>(GithubReleaseFactory.loadReleases(getReleasesUrl(), ARTIFACT_ALLOW_LIST, ARTIFACT_IGNORE_LIST));
-    if (!releases.isEmpty() && releases.stream().allMatch(GithubRelease::isPreRelease)) {
-      try {
-        GithubRelease stable = GithubReleaseFactory.loadLatestStableRelease(getReleasesUrl(), ARTIFACT_ALLOW_LIST, ARTIFACT_IGNORE_LIST);
-        if (stable != null) {
-          releases.add(stable);
-        }
-      }
-      catch (IOException e) {
-        LOG.warn("Failed to load the latest stable VPX release: {}", e.toString());
-      }
-    }
-    return releases;
+    return GithubReleaseFactory.loadReleasesWithStable(getReleasesUrl(), ARTIFACT_ALLOW_LIST, ARTIFACT_IGNORE_LIST);
   }
 
   @NonNull

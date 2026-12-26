@@ -83,6 +83,14 @@ public interface ComponentFacade {
     return null;
   }
 
+  /**
+   * The tag of the installed 32-bit release, null if it is unknown or the same as {@link #getInstalledReleaseTag()}.
+   */
+  @Nullable
+  default String getDifferingReleaseTag32Bit() {
+    return null;
+  }
+
   default boolean isInstalled() {
     return getModificationDate() != null;
   }

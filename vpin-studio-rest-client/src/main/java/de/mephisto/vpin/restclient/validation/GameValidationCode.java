@@ -62,6 +62,8 @@ public interface GameValidationCode {
 
   /** something of the table does not work with the plugins of VPX 10.9, options: see {@link Vpx109Issue} */
   int CODE_VPX109_UNSUPPORTED = 100;
+  /** files of the VPX 10.8 installation are missing for the VPX 10.9 table, options: the names of the {@link de.mephisto.vpin.restclient.games.LegacyAssetType}s */
+  int CODE_VPX109_ASSETS_REMAINING = 101;
 
   static String name(int code) {
       return switch (code) {
@@ -108,6 +110,7 @@ public interface GameValidationCode {
           case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "Controller.stop call missing";
           case CODE_SCRIPT_FILES_MISSING -> "Included script missing";
           case CODE_VPX109_UNSUPPORTED -> "Not fully supported by VPX 10.9";
+          case CODE_VPX109_ASSETS_REMAINING -> "VPX 10.8 assets not copied to VPX 10.9";
           default -> "Unknown validation code (" + code + ")";
       };
   }

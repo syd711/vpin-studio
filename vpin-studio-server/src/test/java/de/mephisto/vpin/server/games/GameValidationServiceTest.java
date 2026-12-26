@@ -13,6 +13,7 @@ import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.restclient.validation.IgnoredValidationSettings;
 import de.mephisto.vpin.restclient.validation.ValidationSettings;
+import de.mephisto.vpin.restclient.games.LegacyAssetType;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
 import de.mephisto.vpin.server.altcolor.AltColorService;
@@ -91,6 +92,8 @@ public class GameValidationServiceTest {
   private DOFLinxService dofLinxService;
   @Mock
   private VpxSettingsService vpxSettingsService;
+  @Mock
+  private LegacyAssetsService legacyAssetsService;
 
   @InjectMocks
   private GameValidationService service;
@@ -628,5 +631,19 @@ public class GameValidationServiceTest {
     when(altColorService.getAltColor(game)).thenReturn(altColor);
     assertEquals("pin2dmd.pal", service.validateAltColor(game).stream()
         .filter(s -> s.getCode() == CODE_ALT_COLOR_FILES_MISSING).findFirst().orElseThrow().getOption());
+  }
+
+  @Test
+  void remainingVpx108Assets_areReportedWithTheirTypes() throws Exception {
+    Frontend frontend = new Frontend();
+    frontend.setIgnoredValidations(java.util.stream.IntStream.range(0, 2000).boxed().filter(code -> code != CODE_VPX109_ASSETS_REMAINING).toList());
+    setField("frontend", frontend);
+    Game game = serumGameOn("10.9.0");
+    assertTrue(service.validate(game, true).isEmpty());
+
+    when(legacyAssetsService.getMissingAssetTypes(game)).thenReturn(List.of(LegacyAssetType.ROM, LegacyAssetType.PUP_PACK));
+    List<ValidationState> states = service.validate(game, true);
+    assertEquals(List.of(CODE_VPX109_ASSETS_REMAINING), states.stream().map(ValidationState::getCode).toList());
+    assertEquals(List.of("ROM", "PUP_PACK"), states.getFirst().getOptions());
   }
 }

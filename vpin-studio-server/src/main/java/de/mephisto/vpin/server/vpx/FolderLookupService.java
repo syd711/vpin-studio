@@ -473,6 +473,14 @@ public class FolderLookupService {
   }
 
   /**
+   * The existing shared VPinMAME folder of the emulator, null if there is none.
+   */
+  @Nullable
+  public File getSharedMameFolder(@NonNull GameEmulator emulator) {
+    return getLegacyMameFolder(emulator);
+  }
+
+  /**
    * Finds a script the table loads with {@code ExecuteGlobal GetTextFile(..)} the way VPX searches it
    * (FileLocator::SearchScript): next to the table, for VPX 10.8.1+ also in its user and scripts folder, then in the
    * installation folder and its user, scripts and tables folder, last in the preference folder of VPX 10.8.1+ and its

@@ -67,6 +67,9 @@ public class ComponentSummaryController implements Initializable {
   private Label latestVersionLabel;
 
   @FXML
+  private Label version32BitLabel;
+
+  @FXML
   private Label folderLabel;
 
   @FXML
@@ -205,6 +208,7 @@ public class ComponentSummaryController implements Initializable {
     folderBtn.setVisible(true);
     folderResetBtn.setVisible(false);
     statusRow.setVisible(false);
+    version32BitLabel.setVisible(false);
 
     if (component == null) {
       return;
@@ -226,6 +230,11 @@ public class ComponentSummaryController implements Initializable {
 
     installedVersionLabel.setText(installedVersion != null ? installedVersion : "?");
     latestVersionLabel.setText(component.getLatestReleaseVersion() != null ? component.getLatestReleaseVersion() : "?");
+
+    if (component.getDifferingVersion32Bit() != null) {
+      version32BitLabel.setText(Messages.get("components.tab.version_32bit_differs", component.getDifferingVersion32Bit(), installedVersion));
+      version32BitLabel.setVisible(true);
+    }
 
     // same status logic as the overview cards
     statusRow.setVisible(true);
@@ -299,6 +308,7 @@ public class ComponentSummaryController implements Initializable {
   @Override
   public void initialize(URL location, ResourceBundle resources) {
     ignoreBtn.setVisible(false);
+    version32BitLabel.managedProperty().bind(version32BitLabel.visibleProperty());
     statusRow.managedProperty().bind(statusRow.visibleProperty());
     setVersionBtn.managedProperty().bind(setVersionBtn.visibleProperty());
     resetVersionBtn.managedProperty().bind(resetVersionBtn.visibleProperty());

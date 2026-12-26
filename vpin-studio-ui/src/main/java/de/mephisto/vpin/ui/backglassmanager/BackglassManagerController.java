@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.backglassmanager;
 
+import de.mephisto.vpin.ui.tables.ResFileSupport;
 import de.mephisto.vpin.ui.tables.panels.PlayButtonController;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.Dialogs;
@@ -79,6 +80,9 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
 
   @FXML
   private SplitMenuButton resBtn;
+
+  @FXML
+  private Button resDeleteBtn;
 
   @FXML
   private Button uploadBtn;
@@ -265,6 +269,39 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     }
   }
 
+  /**
+   * Only offered for VPX 10.9, where the .res file is usually a leftover of an older version.
+   */
+  @FXML
+  private void onResDelete(ActionEvent e) {
+    GameRepresentation game = getGameFromSelection();
+    if (game == null || game.getResPath() == null) {
+      return;
+    }
+    // the B2S server still reads the file if the plugin is disabled
+    ResFileSupport.checkIgnored(game, ignored -> {
+      Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_res_for_table", game.getGameDisplayName()),
+          game.getResPath(), Messages.get(ignored ? "backglass.res_delete.unused" : "backglass.res_delete.used"), Messages.get("backglass.directb2s_admin.res_delete"));
+      if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+        return;
+      }
+      JFXFuture.supplyAsync(() -> {
+        client.getResService().delete(game.getId());
+        GameRepresentation updated = client.getGameService().getGame(game.getId());
+        return updated == null || updated.getResPath() == null;
+      }).thenAcceptLater(deleted -> {
+        // reloads the backglass too
+        EventManager.getInstance().notifyTableChange(game.getId(), null);
+        if (!deleted) {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("backglass.res_delete.failed"));
+        }
+      }).onErrorLater(ex -> {
+        LOG.error("Failed to delete the .res file of \"{}\": {}", game.getGameDisplayName(), ex.getMessage());
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage());
+      });
+    });
+  }
+
   @FXML
   protected void onTableDataManager(ActionEvent e) {
     GameRepresentation game = getGameFromSelection();
@@ -425,12 +462,14 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     tableView.setPlaceholder(new Label(Messages.get("backglass.directb2s_admin.no_backglasses_found")));
 
     resBtn.managedProperty().bindBidirectional(resBtn.visibleProperty());
+    resDeleteBtn.managedProperty().bindBidirectional(resDeleteBtn.visibleProperty());
 
     // reference the controllers
     backglassManagerSideBarController.setBackglassManagerController(this);
     backglassManagerSideBarController.setRootController(tablesController);
 
     resBtn.setVisible(Features.RES_EDITOR);
+    resDeleteBtn.setVisible(false);
     setMatchingTableActionsDisabled(true);
     FrontendUtil.replaceName(stopBtn.getTooltip(), client.getFrontendService().getFrontendCached());
     PlayButtonController.attachStopButton(stopBtn);
@@ -563,7 +602,12 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
       resBulk.setDisable(emulator == null || emulator.getId() == TableOverviewController.ALL_VPX_ID);
       resMenu = ContextMenus.menu(Messages.get("backglass.directb2s_admin.res_editor"), "mdi2i-image-edit-outline", resEdit, resBulk);
     }
-    ContextMenus.section(menu, backgroundMenu, dmdMenu, dmdPositionItem, resMenu);
+    MenuItem resDeleteItem = null;
+    if (isResDeleteAvailable(b2sEmulator)) {
+      resDeleteItem = ContextMenus.danger(Messages.get("backglass.context_menu.res_delete"), "mdi2d-delete-outline", null, () -> onResDelete(null));
+      resDeleteItem.setDisable(!hasGame || !isTableResFile(model.getResPath()));
+    }
+    ContextMenus.section(menu, backgroundMenu, dmdMenu, dmdPositionItem, resMenu, resDeleteItem);
 
     // --- matching table
     MenuItem launchItem = ContextMenus.primary(Messages.get("tables.context_menu.launch"), "mdi2p-play", null, sidebar::onGameLaunch);
@@ -792,6 +836,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     }
 
     refreshResButton(model);
+    this.resDeleteBtn.setDisable(true);
     this.dmdPositionBtn.setDisable(true);
     this.uploadBtn.setDisable(true);
     // these only need the backglass file
@@ -822,6 +867,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
         GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
         dmdPositionBtn.setDisable(!emulator.isVpxEmulator());
         resBtn.setDisable(emulator.isFxEmulator());
+        resDeleteBtn.setDisable(game.getResPath() == null);
         uploadBtn.setDisable(false);
 
         // Pass Game to sidebar so that it also updates the Game section
@@ -839,6 +885,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
         ? client.getEmulatorService().getGameEmulator(model.getEmulatorId())
         : emulatorCombo.getValue();
     resBtn.setVisible(isResEditorAvailable(emulator));
+    resDeleteBtn.setVisible(isResDeleteAvailable(emulator));
   }
 
   /**
@@ -846,6 +893,20 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
    */
   private static boolean isResEditorAvailable(@Nullable GameEmulatorRepresentation emulator) {
     return Features.RES_EDITOR && (emulator == null || !emulator.isVpx109Emulator());
+  }
+
+  /**
+   * Replaces the editor for VPX 10.9, to delete the files that are left over from an older version.
+   */
+  private static boolean isResDeleteAvailable(@Nullable GameEmulatorRepresentation emulator) {
+    return emulator != null && emulator.isVpx109Emulator();
+  }
+
+  /**
+   * The screen res file of a backglass may also be a ScreenRes.txt in a sub folder, which is not deleted.
+   */
+  private static boolean isTableResFile(@Nullable String path) {
+    return path != null && Strings.CI.endsWith(path, ".res");
   }
 
   private void setMatchingTableActionsDisabled(boolean disabled) {

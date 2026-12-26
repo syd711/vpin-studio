@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.GameFileType;
 import de.mephisto.vpin.restclient.games.GameFilterRequest;
 import de.mephisto.vpin.restclient.games.GameScoreValidation;
+import de.mephisto.vpin.restclient.games.LegacyAsset;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
@@ -63,6 +64,9 @@ public class GamesResource {
 
   @Autowired
   private GameMoveCopyService gameMoveCopyService;
+
+  @Autowired
+  private LegacyAssetsService legacyAssetsService;
 
   @Autowired
   private TableFolderRenameService tableFolderRenameService;
@@ -269,6 +273,22 @@ public class GamesResource {
       return Collections.emptyList();
     }
     return gameService.validate(game);
+  }
+
+  @GetMapping("/legacyassets/{id}")
+  public List<LegacyAsset> getLegacyAssets(@PathVariable("id") int id) {
+    Game game = gameService.getGame(id);
+    return game != null ? legacyAssetsService.getMissingAssets(game) : Collections.emptyList();
+  }
+
+  @PostMapping("/legacyassets/{id}")
+  public boolean copyLegacyAsset(@PathVariable("id") int id, @RequestBody Map<String, Object> data) throws Exception {
+    Game game = gameService.getGame(id);
+    if (game == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No game found for id " + id);
+    }
+    legacyAssetsService.copyAsset(game, String.valueOf(data.get("assetId")));
+    return true;
   }
 
   @GetMapping("/eventlog/{id}")

@@ -575,6 +575,10 @@ public class TableValidationPopover {
         addSection(actions, Section.AltColor);
         addPreferences(actions, "mame", "preferences.nav.mame");
       }
+      case CODE_VPX109_ASSETS_REMAINING -> actions.add(createButton(Messages.get("validation.action.copy_legacy_assets"), "mdi2c-content-copy", () -> {
+        hide();
+        TableDialogs.openLegacyAssetsDialog(game);
+      }));
       case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> addScriptEditor(actions);
       case CODE_SCRIPT_FILES_MISSING -> {
         addSection(actions, Section.ScriptDetails);
@@ -772,6 +776,7 @@ public class TableValidationPopover {
       case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "script_controller_stop_missing";
       case CODE_SCRIPT_FILES_MISSING -> "script_files_missing";
       case CODE_VPX109_UNSUPPORTED -> "vpx109_unsupported";
+      case CODE_VPX109_ASSETS_REMAINING -> "vpx109_assets_remaining";
       default -> null;
     };
     return key != null ? Messages.get("validation.help." + key) : null;

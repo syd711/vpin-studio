@@ -44,6 +44,7 @@
                   </VBox>
                </children>
             </GridPane>
+            <Label fx:id="version32BitLabel" styleClass="sm-small, sm-version-warn" visible="false" wrapText="true" />
             <HBox fx:id="statusRow" alignment="CENTER_LEFT" spacing="8.0">
                <children>
                   <Label fx:id="statusLabel" minWidth="-Infinity" styleClass="sm-pill, sm-pill-unknown" text="-" />

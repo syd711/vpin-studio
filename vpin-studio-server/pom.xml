@@ -650,6 +650,7 @@
                                         <include>competition-badges/*</include>
                                         <include>pupgames/*</include>
                                         <include>puppacktweaker/*</include>
+                                        <include>rom2altsound/**</include>
                                         <include>manufacturers/**</include>
                                         <include>frames/*</include>
                                         <include>*.exe</include>

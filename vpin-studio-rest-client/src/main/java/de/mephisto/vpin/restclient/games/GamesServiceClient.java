@@ -46,6 +46,9 @@ import org.springframework.web.client.RestTemplate;
 import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 
@@ -55,11 +58,17 @@ import java.util.stream.Collectors;
 public class GamesServiceClient extends VPinStudioClientService {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  private final Map<Integer, List<GameRepresentation>> allGames = new HashMap<>();
   /**
-   * a status map to avoid multiple loads in parallel, check getGamesCached()
+   * The cached games by emulator id. The lists are read and updated by several threads, so they are never modified:
+   * an update replaces the list by a changed copy, see {@link #updateCachedGame(GameRepresentation)}.
    */
-  private final Map<Integer, Boolean> loadingFlags = new HashMap<>();
+  private final Map<Integer, List<GameRepresentation>> allGames = new ConcurrentHashMap<>();
+  /**
+   * The running loads by emulator id, to avoid multiple loads in parallel, see {@link #loadGames(int)}.
+   * Guarded by {@link #loadLock}.
+   */
+  private final Map<Integer, CompletableFuture<List<GameRepresentation>>> runningLoads = new HashMap<>();
+  private final Object loadLock = new Object();
   private List<Integer> ignoredEmulatorIds = new ArrayList<>();
 
   public GamesServiceClient(VPinStudioClient client) {
@@ -71,13 +80,17 @@ public class GamesServiceClient extends VPinStudioClientService {
   }
 
   public void clearCache() {
-    this.allGames.clear();
-    this.loadingFlags.clear();
+    synchronized (loadLock) {
+      this.allGames.clear();
+      this.runningLoads.clear();
+    }
   }
 
   public void clearCache(int emulatorId) {
-    this.allGames.remove(emulatorId);
-    this.loadingFlags.remove(emulatorId);
+    synchronized (loadLock) {
+      this.allGames.remove(emulatorId);
+      this.runningLoads.remove(emulatorId);
+    }
   }
 
   public void reload() {
@@ -185,10 +198,11 @@ public class GamesServiceClient extends VPinStudioClientService {
       Boolean result = getRestClient().post(API + "games/delete", descriptor, Boolean.class);
       //the game is gone once its frontend entry has been removed, otherwise it stays in the list (e.g. without table file)
       if (descriptor.isDeleteFromFrontend()) {
-        List<GameRepresentation> gameRepresentations = this.allGames.get(game.getEmulatorId());
-        if (gameRepresentations != null) {
-          gameRepresentations.removeIf(g -> g.getId() == game.getId());
-        }
+        this.allGames.computeIfPresent(game.getEmulatorId(), (emulatorId, games) -> {
+          List<GameRepresentation> updated = new ArrayList<>(games);
+          updated.removeIf(g -> g.getId() == game.getId());
+          return updated;
+        });
       }
       else if (descriptor.isDeleteTable()) {
         clearCache(game.getEmulatorId());
@@ -293,6 +307,22 @@ public class GamesServiceClient extends VPinStudioClientService {
     }
   }
 
+  /**
+   * The files of the VPX 10.8 installation that are missing for the given VPX 10.9 table.
+   */
+  public List<LegacyAsset> getLegacyAssets(int gameId) {
+    return Arrays.asList(getRestClient().get(API + "games/legacyassets/" + gameId, LegacyAsset[].class));
+  }
+
+  /**
+   * Copies one of the {@link #getLegacyAssets(int)} to the table, returns once all files are copied.
+   */
+  public void copyLegacyAsset(int gameId, @NonNull String assetId) throws Exception {
+    Map<String, Object> data = new HashMap<>();
+    data.put("assetId", assetId);
+    getRestClient().post(API + "games/legacyassets/" + gameId, data, Boolean.class);
+  }
+
   public void deleteGameFile(int emulatorId, @NonNull String name) {
     try {
       Map<String, Object> data = new HashMap<>();
@@ -392,22 +422,8 @@ public class GamesServiceClient extends VPinStudioClientService {
   public GameRepresentation getGame(int id) {
     try {
       GameRepresentation gameRepresentation = getRestClient().get(API + "games/" + id, GameRepresentation.class);
-      if (gameRepresentation != null && !this.allGames.isEmpty()) {
-        int emulatorId = gameRepresentation.getEmulatorId();
-        // update the cache in place if it is already populated for this emulator
-        // (must mutate the cache-backed list directly, getGamesCached() only hands out copies)
-        List<GameRepresentation> games = this.allGames.get(emulatorId);
-        if (games != null) {
-          int index = games.indexOf(gameRepresentation);
-          if (index != -1) {
-            games.remove(index);
-            games.add(index, gameRepresentation);
-          }
-          else {
-            games.add(gameRepresentation);
-            games.sort(Comparator.comparing(GameRepresentation::getGameDisplayName));
-          }
-        }
+      if (gameRepresentation != null) {
+        updateCachedGame(gameRepresentation);
       }
       return gameRepresentation;
     }
@@ -415,6 +431,24 @@ public class GamesServiceClient extends VPinStudioClientService {
       LOG.error("Failed to retrieve game {}: {}", id, e.getMessage());
     }
     return null;
+  }
+
+  /**
+   * Updates or adds the game if the games of its emulator are already cached.
+   */
+  private void updateCachedGame(@NonNull GameRepresentation game) {
+    this.allGames.computeIfPresent(game.getEmulatorId(), (emulatorId, games) -> {
+      List<GameRepresentation> updated = new ArrayList<>(games);
+      int index = updated.indexOf(game);
+      if (index != -1) {
+        updated.set(index, game);
+      }
+      else {
+        updated.add(game);
+        updated.sort(Comparator.comparing(GameRepresentation::getGameDisplayName));
+      }
+      return updated;
+    });
   }
 
   public List<Integer> getUnknownGameIds() {
@@ -646,22 +680,59 @@ public class GamesServiceClient extends VPinStudioClientService {
     }
   }
 
-  //--------------- avoid multiple loading in //
   /**
-   * one blocking thread by emulatorId
+   * Returns the cached games of the emulator, or waits until they are loaded. Parallel calls share one load.
+   * The callers get the result of the load itself, so they return even if the cache is cleared in the meantime.
    */
-  private Map<Integer, Object> locks = new HashMap<>();
+  private List<GameRepresentation> loadGames(int emulatorId) {
+    CompletableFuture<List<GameRepresentation>> load;
+    synchronized (loadLock) {
+      List<GameRepresentation> cachedGames = this.allGames.get(emulatorId);
+      if (cachedGames != null) {
+        return cachedGames;
+      }
 
-  private Object getLock(int emulatorId) {
-    Object lock = null;
-    synchronized (locks) {
-      lock = locks.get(emulatorId);
-      if (lock == null) {
-        lock = new Object();
-        locks.put(emulatorId, lock);
+      load = runningLoads.get(emulatorId);
+      if (load == null) {
+        CompletableFuture<List<GameRepresentation>> newLoad = new CompletableFuture<>();
+        runningLoads.put(emulatorId, newLoad);
+        new Thread(() -> runLoad(emulatorId, newLoad), "LoadingThreadFor_" + emulatorId).start();
+        load = newLoad;
       }
     }
-    return lock;
+
+    try {
+      return load.get();
+    }
+    catch (InterruptedException e) {
+      LOG.error("The loading of known games for emulator {} has been interrupted, games may be in an inconsistent state, "
+          + "consider reloading the games", emulatorId, e);
+      Thread.currentThread().interrupt();
+    }
+    catch (ExecutionException e) {
+      LOG.error("Failed to load the known games for emulator {}: {}", emulatorId, e.getMessage(), e);
+    }
+    return Collections.emptyList();
+  }
+
+  private void runLoad(int emulatorId, @NonNull CompletableFuture<List<GameRepresentation>> load) {
+    try {
+      List<GameRepresentation> emulatorGames = this.getKnownGames(emulatorId);
+      LOG.info("Loaded {} known games for emulator {}", emulatorGames.size(), emulatorId);
+      synchronized (loadLock) {
+        //if the cache has been cleared during the load, the result may be outdated and is not cached
+        if (runningLoads.remove(emulatorId, load)) {
+          this.allGames.put(emulatorId, emulatorGames);
+        }
+      }
+      load.complete(emulatorGames);
+    }
+    catch (Throwable e) {
+      synchronized (loadLock) {
+        runningLoads.remove(emulatorId, load);
+      }
+      load.completeExceptionally(e);
+    }
   }
 
   public List<GameRepresentation> getGamesByEmulator(int emulatorId) {
@@ -685,51 +756,8 @@ public class GamesServiceClient extends VPinStudioClientService {
       return games;
     }
 
-    // else
-    if (!allGames.containsKey(emulatorId)) {
-      Object lock = getLock(emulatorId);
-      synchronized (lock) {
-        // If a thread is already fetching data, do not start again, just wait for it
-        if (loadingFlags.get(emulatorId) == null) {
-          loadingFlags.put(emulatorId, Boolean.TRUE);
-          // load games in a separate thread not to block the UI
-          new Thread(() -> {
-            List<GameRepresentation> emulatorGames = this.getKnownGames(emulatorId);
-            LOG.info("Loaded {} known games for emulator {}", emulatorGames.size(), emulatorId);
-            Object lockInThread = getLock(emulatorId);
-            synchronized (lockInThread) {
-              // add games in cache and notify waiting thread
-              this.allGames.put(emulatorId, emulatorGames);
-              this.loadingFlags.remove(emulatorId);
-              lockInThread.notifyAll();
-            }
-          }, "LoadingThreadFor_" + emulatorId).start();
-        }
-        while (!allGames.containsKey(emulatorId)) {
-          try {
-            lock.wait();
-          }
-          catch (InterruptedException ie) {
-            LOG.error("The loading of known games for emulator " + emulatorId + " has been interrupted, "
-                + "games may be in an inconsistant state, consider reloading the games", ie);
-            Thread.currentThread().interrupt();
-            break;
-          }
-        }
-      }
-    }
-
-    List<GameRepresentation> gameRepresentations = Collections.emptyList();
-    if (allGames.containsKey(emulatorId) && allGames.get(emulatorId) != null) {
-      // defensive copy: never hand out the cache-backed list itself, it may be mutated
-      // in place (e.g. by getGame()/deleteGame()) from another thread concurrently
-      gameRepresentations = new ArrayList<>(this.allGames.get(emulatorId));
-    }
-    else {
-      LOG.warn("Failed to load client cached games, there is no emulator with id {} available!", emulatorId);
-    }
-
-    return gameRepresentations;
+    // defensive copy: callers may sort or filter the list, the cached one must not be modified
+    return new ArrayList<>(loadGames(emulatorId));
   }
 
   public List<GameRepresentation> getVpxGamesCached() {

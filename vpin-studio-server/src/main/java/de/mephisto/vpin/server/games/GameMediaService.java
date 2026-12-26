@@ -1293,7 +1293,7 @@ public class GameMediaService extends MediaService {
    * the remaining part of the base name is kept. Files that do not start with the game name of the original (found
    * via a media search term) get a numbered name. Names already used for another media item are never reused.
    */
-  private File resolveCloneMediaFile(File cloneMediaFolder, File mediaFile, String originalGameName, String cloneGameName, Set<File> usedTargets) {
+  static File resolveCloneMediaFile(File cloneMediaFolder, File mediaFile, String originalGameName, String cloneGameName, Set<File> usedTargets) {
     String suffix = FilenameUtils.getExtension(mediaFile.getName());
     String baseName = FilenameUtils.getBaseName(mediaFile.getName());
     String remainder = StringUtils.startsWithIgnoreCase(baseName, originalGameName) ? baseName.substring(originalGameName.length()) : "";
@@ -1313,7 +1313,7 @@ public class GameMediaService extends MediaService {
    * the medias folder of the clone, so that the clone finds its media. The same applies to media named after the table
    * file. Other files keep their name.
    */
-  private File resolveStandaloneCloneMediaFile(File cloneMediaFolder, File mediaFile, Game original, Game clone) {
+  static File resolveStandaloneCloneMediaFile(File cloneMediaFolder, File mediaFile, Game original, Game clone) {
     String renamed = StandaloneMediaAccessStrategy.renameMediaFileName(mediaFile.getName(),
         StandaloneMediaAccessStrategy.getMediaName(original), StandaloneMediaAccessStrategy.getMediaName(clone));
     if (renamed == null) {

@@ -3,6 +3,7 @@ package de.mephisto.vpin.ui.tables.validation;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.LegacyAssetType;
 import de.mephisto.vpin.restclient.validation.AltColorIssue;
 import de.mephisto.vpin.restclient.validation.AltSoundIssue;
 import de.mephisto.vpin.restclient.validation.ValidationState;
@@ -11,9 +12,11 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.restclient.validation.GameValidationCode.*;
 import static de.mephisto.vpin.ui.Studio.Features;
@@ -233,6 +236,12 @@ public class GameValidationTexts {
         text = getVpx109Text(state.getOptions());
         break;
       }
+      case CODE_VPX109_ASSETS_REMAINING: {
+        label = Messages.get("validation.game.vpx109_assets_remaining.label");
+        text = Messages.get("validation.game.vpx109_assets_remaining.text", state.getOptions().stream()
+            .map(option -> getLegacyAssetName(LegacyAssetType.fromOption(option), option)).collect(Collectors.joining(", ")));
+        break;
+      }
       default: {
         throw new UnsupportedOperationException("unmapped validation state");
       }
@@ -259,6 +268,26 @@ public class GameValidationTexts {
       });
     }
     return String.join("\n", texts);
+  }
+
+  /**
+   * @param option the name of the type, returned if the type is unknown (newer server)
+   */
+  public static String getLegacyAssetName(@Nullable LegacyAssetType type, @Nullable String option) {
+    if (type == null) {
+      return option;
+    }
+    return switch (type) {
+      case ROM -> Messages.get("backups.backup_restore.rom");
+      case NVRAM -> Messages.get("tables.legacy_assets.type_nvram");
+      case CFG -> Messages.get("tables.legacy_assets.type_cfg");
+      case SAMPLES -> Messages.get("tables.legacy_assets.type_samples");
+      case ALT_SOUND -> Messages.get("backups.backup_restore.alt_sound");
+      case ALT_COLOR -> Messages.get("backups.backup_restore.alt_color");
+      case PUP_PACK -> Messages.get("backups.backup_restore.pup_pack");
+      case MUSIC -> Messages.get("backups.backup_restore.music");
+      case MEDIA -> Messages.get("tables.legacy_assets.type_media");
+    };
   }
 
   /**

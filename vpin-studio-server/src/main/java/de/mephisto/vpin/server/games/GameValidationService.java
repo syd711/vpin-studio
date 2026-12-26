@@ -131,6 +131,9 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     @Autowired
     private VpxSettingsService vpxSettingsService;
 
+    @Autowired
+    private LegacyAssetsService legacyAssetsService;
+
     /**
      * The media that is validated in Standalone mode, only the built-in frontend of VPX 10.9 shows it. The other
      * screens are ignored there, see StandaloneConnector#getFrontend.
@@ -346,6 +349,16 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             List<String> issues = getVpx109Issues(game);
             if (!issues.isEmpty()) {
                 result.add(ValidationStateFactory.create(CODE_VPX109_UNSUPPORTED, issues));
+                if (findFirst) {
+                    return result;
+                }
+            }
+        }
+
+        if (isVPX && isValidationEnabled(game, CODE_VPX109_ASSETS_REMAINING)) {
+            List<String> assetTypes = legacyAssetsService.getMissingAssetTypes(game).stream().map(Enum::name).toList();
+            if (!assetTypes.isEmpty()) {
+                result.add(ValidationStateFactory.create(CODE_VPX109_ASSETS_REMAINING, assetTypes));
                 if (findFirst) {
                     return result;
                 }

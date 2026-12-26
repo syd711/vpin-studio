@@ -215,6 +215,23 @@ public class ComponentServiceTest {
     assertSame(dofComponent, service.getComponentFacade(ComponentType.dof));
   }
 
+  // ---- detected versions ----
+
+  @Test
+  void getComponent_storesDetectedVersion() {
+    Component component = componentWithType(ComponentType.freezy);
+    when(componentRepository.findByType(ComponentType.freezy)).thenReturn(Optional.of(component));
+    when(freezyComponent.getInstalledReleaseTag()).thenReturn("v3.0.0", "v3.0.0", null);
+
+    assertEquals("v3.0.0", service.getComponent(ComponentType.freezy).getInstalledVersion());
+    service.getComponent(ComponentType.freezy);
+    verify(componentRepository, times(1)).saveAndFlush(component);
+
+    // a manually set version is kept if nothing is detected
+    component.setInstalledVersion("v2.0.0");
+    assertEquals("v2.0.0", service.getComponent(ComponentType.freezy).getInstalledVersion());
+  }
+
   // ---- B2S server variants ----
 
   @Test
@@ -368,6 +385,26 @@ public class ComponentServiceTest {
 
     service.setVersion(ComponentType.vpinball, "v10.9.0-7468-24fe1d6c7");
     assertEquals(rc.getTag(), component.getLatestReleaseVersion());
+  }
+
+  @Test
+  void latestVPinMameRelease_isThePreReleaseForNewerInstallationsOnly() throws Exception {
+    GithubRelease rc = new GithubRelease();
+    rc.setTag("v3.7.0-1262-22e78fd");
+    rc.setPreRelease(true);
+    GithubRelease stable = new GithubRelease();
+    stable.setTag("v3.6.0-1227-ecd032e");
+    Component component = componentWithType(ComponentType.vpinmame);
+    when(componentRepository.findByType(ComponentType.vpinmame)).thenReturn(Optional.of(component));
+    when(vPinMAMEComponent.loadReleases()).thenReturn(List.of(rc, stable));
+    service.getCached(component);
+    assertEquals(stable.getTag(), component.getLatestReleaseVersion());
+
+    when(vPinMAMEComponent.getInstalledReleaseTag()).thenReturn("v3.7.0-222-8133307");
+    assertEquals(rc.getTag(), service.getComponent(ComponentType.vpinmame).getLatestReleaseVersion());
+
+    when(vPinMAMEComponent.getInstalledReleaseTag()).thenReturn("v3.5-217-bd54096");
+    assertEquals(stable.getTag(), service.getComponent(ComponentType.vpinmame).getLatestReleaseVersion());
   }
 
   private Component componentWithType(ComponentType type) {

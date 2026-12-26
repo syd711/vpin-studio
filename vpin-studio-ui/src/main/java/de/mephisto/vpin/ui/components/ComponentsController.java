@@ -2,8 +2,6 @@ package de.mephisto.vpin.ui.components;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.restclient.PreferenceNames;
-import de.mephisto.vpin.restclient.components.ComponentActionLogRepresentation;
-import de.mephisto.vpin.restclient.components.ComponentInstallation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
@@ -16,11 +14,8 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
 import javafx.scene.Parent;
-import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.layout.VBox;
-import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,7 +23,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.ResourceBundle;
 
@@ -72,10 +66,7 @@ public class ComponentsController implements Initializable, StudioFXController, 
   private TabPane tabPane;
 
   @FXML
-  private Label loaderLabel;
-
-  @FXML
-  private VBox componentLoader;
+  private ComponentsLoaderController componentLoaderController; //fxml magic! Not unused -> id + "Controller"
 
   private boolean initialized = false;
 
@@ -102,7 +93,6 @@ public class ComponentsController implements Initializable, StudioFXController, 
     EventManager.getInstance().addListener(this);
     client.getPreferenceService().addListener(this);
     tabPane.managedProperty().bindBidirectional(tabPane.visibleProperty());
-    componentLoader.managedProperty().bindBidirectional(componentLoader.visibleProperty());
     tabPane.setVisible(false);
 
 
@@ -155,29 +145,9 @@ public class ComponentsController implements Initializable, StudioFXController, 
 
     if (!initialized) {
       tabPane.setVisible(false);
-      componentLoader.setVisible(true);
-      List<ComponentType> list = Arrays.asList(ComponentType.getValues());
-
-      JFXFuture.runAsync(() -> {
-        try {
-          for (ComponentType componentType : list) {
-            ComponentInstallation install = new ComponentInstallation();
-            install.setComponent(componentType);
-            install.setReleaseTag("-latest-");
-            install.setArtifactName("-latest-");
-            install.setTargetFolder("-any-");
-            ComponentActionLogRepresentation check = client.getComponentService().check(install, false);
-            if (!StringUtils.isEmpty(check.getStatus())) {
-              LOG.error("Failed to check component " + componentType + ": " + check.getStatus());
-            }
-            EventManager.getInstance().notify3rdPartyVersionUpdate(componentType);
-          }
-        }
-        catch (Exception e) {
-          LOG.error("Component update check failed: {}", e.getMessage(), e);
-        }
-      }).thenLater(() -> {
-        componentLoader.setVisible(false);
+      componentLoaderController.setVisible(true);
+      componentLoaderController.load(() -> {
+        componentLoaderController.setVisible(false);
         tabPane.setVisible(true);
       });
       initialized = true;

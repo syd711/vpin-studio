@@ -216,8 +216,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
     if (target != null && target.emulator() != null && !isSameFolder(target.folder(), component.getTargetFolder())) {
       return ComponentShortSummaryController.getLatestVpxRelease(component, target.emulator().getEmulatorVersion());
     }
-    return component.getReleases().stream().filter(r -> r.getTag().equals(component.getLatestReleaseVersion())).findFirst()
-        .orElseGet(() -> super.getDefaultRelease(component));
+    return super.getDefaultRelease(component);
   }
 
   @Override

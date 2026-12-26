@@ -164,6 +164,7 @@ public class ComponentsResource {
     representation.setInstalledVariant(componentFacade.getInstalledVariant());
     representation.setInstalledFileVersion(componentFacade.getInstalledFileVersion());
     representation.setInstalledVersionDetected(componentFacade.getInstalledReleaseTag() != null);
+    representation.setDifferingVersion32Bit(componentFacade.getDifferingReleaseTag32Bit());
 
     representation.setTargetFolderOverride(component.getTargetFolder());
 

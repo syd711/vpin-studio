@@ -30,6 +30,8 @@
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_vpx109_finds_the_alt_sound" wrapText="true" />
                         <CheckBox fx:id="pref_100" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.vpx109_unsupported" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_the_table_works_with_the_vpx109_plugins" wrapText="true" />
+                        <CheckBox fx:id="pref_101" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.vpx109_assets_remaining" />
+                        <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_vpx108_assets_have_not_been_copied" wrapText="true" />
                         <CheckBox fx:id="pref_5" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.nvoffset_check" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.if_a_table_has_set_an_nvoffset_all" wrapText="true" />
                         <CheckBox fx:id="pref_3" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.rom_file_check" />

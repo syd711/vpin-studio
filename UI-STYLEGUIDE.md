@@ -360,6 +360,9 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `sm-inset` grid with `sm-hint` keys and `sm-text` values (Installed / Latest); flexible spacer; footer row = `sm-link`
   (left, grows) + `sm-button` "Manage ›" (chevron as right graphic). Cards sit in a 3-column `GridPane`, gap 14.
 - **Status row** (`tab-overview.fxml`): large pill with icon + `sm-small` "last checked" + spacer + `sm-button` action.
+- **Loading card** (`component-loader.fxml`): centered `sm-panel` (max 560px), `sm-title` + `sm-small` "n of m", `ProgressBar`, `sm-hint`,
+  one `sm-divider` row per step = 18px state icon (outline circle / small `sm-loading-arc` spinner / check / alert) + name + status text.
+  Use it instead of a spinner if the steps of a longer loading are known.
 - **Risk alert** (`tab-overview.fxml`): `sm-alert` HBox, round red `sm-alert-icon` (30px), title + bullet texts,
   close button top right, `sm-alert-button`s bottom right. Dismissable, one per view at most.
 - **Split view** (`component-update-panel.fxml`, `screens/tab-screens.fxml`, `emulators/tab-emulators.fxml`): HBox of
@@ -644,6 +647,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   rows (`sm-text` check box growing, `sm-small` right-aligned meta column, `sm-danger-button, sm-button-icon` delete).
 - Loading / no results = `sm-empty-state` inside the list. Footer = `sm-footer` with the `sm-hint` "N of M selected"
   summary and a `submit-button` that shows the count ("Import (3)") and is disabled while nothing is selected.
+- Same layout: `dialog-legacy-assets.fxml` (assets of the VPX 10.8 installation, all preselected, source path as
+  `sm-small, sm-checkbox-hint` line below the check box).
 
 ### Bulk importer (`tables/dialogs/dialog-bulk-importer.fxml`)
 - Four numbered `sm-tile, sm-tile-bordered` sections like the upload dialog: "1 · SOURCE" (emulator combo, `sm-mono`

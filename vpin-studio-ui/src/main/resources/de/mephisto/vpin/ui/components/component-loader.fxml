@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="root" alignment="TOP_CENTER" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.components.ComponentsLoaderController">
+   <padding>
+      <Insets bottom="24.0" left="16.0" right="16.0" top="48.0" />
+   </padding>
+   <children>
+      <VBox maxWidth="560.0" spacing="12.0" styleClass="sm-panel">
+         <padding>
+            <Insets bottom="18.0" left="18.0" right="18.0" top="18.0" />
+         </padding>
+         <children>
+            <HBox alignment="BASELINE_LEFT" spacing="12.0">
+               <children>
+                  <Label maxWidth="Infinity" styleClass="sm-title" text="%components.components.loading_component_information" HBox.hgrow="ALWAYS" />
+                  <Label fx:id="progressLabel" minWidth="-Infinity" styleClass="sm-small" />
+               </children>
+            </HBox>
+            <ProgressBar fx:id="progressBar" maxWidth="Infinity" progress="0.0" />
+            <Label styleClass="sm-hint" text="%components.loader.description" wrapText="true" />
+            <VBox fx:id="rows" />
+         </children>
+      </VBox>
+   </children>
+</VBox>

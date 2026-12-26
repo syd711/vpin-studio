@@ -114,7 +114,9 @@ abstract public class AbstractComponentTab implements StudioEventListener {
    */
   @Nullable
   protected GithubReleaseRepresentation getDefaultRelease(@NonNull ComponentRepresentation component) {
-    return component.getReleases().isEmpty() ? null : component.getReleases().getFirst();
+    // the first release may be a pre-release that is not offered as update
+    return component.getReleases().stream().filter(r -> r.getTag().equals(component.getLatestReleaseVersion())).findFirst()
+        .orElseGet(() -> component.getReleases().isEmpty() ? null : component.getReleases().getFirst());
   }
 
   /**

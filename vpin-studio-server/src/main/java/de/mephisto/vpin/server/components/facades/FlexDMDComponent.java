@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.components.facades;
 
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.GithubReleaseFactory;
+import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -19,10 +20,31 @@ import java.util.Collections;
 import java.util.List;
 
 @Service
-public class FlexDMDComponent implements ComponentFacade {
+public class FlexDMDComponent extends DllVersionComponent {
 
   @Autowired
   private VPinMameService vPinMameService;
+
+  @NonNull
+  @Override
+  protected ComponentType getComponentType() {
+    return ComponentType.flexdmd;
+  }
+
+  @NonNull
+  @Override
+  protected String getDllName() {
+    return "FlexDMD.dll";
+  }
+
+  /**
+   * "1.9.1.0" is the release "1.9.1". The tags of the pre-releases (0.x) have another format, they are not detected.
+   */
+  @Nullable
+  @Override
+  protected String toReleaseTag(@NonNull String productVersion, @Nullable String productName) {
+    return productVersion.matches("[1-9]\\d*\\.\\d+\\.\\d+\\.0") ? productVersion.substring(0, productVersion.length() - 2) : null;
+  }
 
   @NonNull
   @Override

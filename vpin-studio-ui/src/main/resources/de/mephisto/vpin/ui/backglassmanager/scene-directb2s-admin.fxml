@@ -114,6 +114,14 @@
                                     <Tooltip text="%backglass.directb2s_admin.open_res_editor" />
                                  </tooltip>
                               </SplitMenuButton>
+                              <Button fx:id="resDeleteBtn" disable="true" mnemonicParsing="false" onAction="#onResDelete" styleClass="sm-danger-button" text="%backglass.directb2s_admin.res_delete">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%backglass.directb2s_admin.res_delete_tooltip" />
+                                 </tooltip>
+                              </Button>
                               <Button fx:id="dmdPositionBtn" mnemonicParsing="false" onAction="#onDMDPosition" text="%backglass.directb2s_admin.dmd_position">
                                  <graphic>
                                     <FontIcon iconLiteral="mdi2t-target-variant" iconSize="18" styleClass="c-icon-white" />
