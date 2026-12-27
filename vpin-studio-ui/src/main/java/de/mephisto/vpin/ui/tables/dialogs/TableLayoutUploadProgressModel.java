@@ -10,6 +10,7 @@ import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.ui.util.UploadProgressModel;
 import javafx.application.Platform;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,6 +25,7 @@ public class TableLayoutUploadProgressModel extends UploadProgressModel {
 
   private final int gameId;
   private final AssetType assetType;
+  private String warning;
 
   public TableLayoutUploadProgressModel(int gameId, AssetType assetType, String title, File file) {
     super(file, title);
@@ -31,11 +33,18 @@ public class TableLayoutUploadProgressModel extends UploadProgressModel {
     this.assetType = assetType;
   }
 
+  /** @return what may not work with the installed layout, null if nothing is known */
+  @Nullable
+  public String getWarning() {
+    return warning;
+  }
+
   @Override
   public void processNext(ProgressResultModel progressResultModel, File next) {
     try {
       UploadDescriptor result = Studio.client.getVpxService().uploadTableLayoutFile(next, assetType, gameId, percent -> progressResultModel.setProgress(percent));
       progressResultModel.addProcessed();
+      warning = result.getWarning();
       if (!StringUtils.isEmpty(result.getError())) {
         progressResultModel.addError();
         Platform.runLater(() -> {

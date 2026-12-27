@@ -1,5 +1,9 @@
 ## Release Notes 6.2.1
 
+- **Report a Problem**: Problems can be reported with a form in "Preferences → Help & Support", in the menu of the preferences
+  button or with the "Report Problem…" button of error dialogs. The log files and information on the system and the selected table are attached automatically, passwords,
+  tokens and user names in paths are masked and databases are never sent. No account is required. The report can also be saved
+  as zip file.
 - **VPX 10.9 Display Windows**: The screen and the display mode (windowed or borderless fullscreen) of the ScoreView, backglass
   and topper windows can be changed with "Window options…" in the "Display windows" tab of "Visual Pinball" in the "Updates"
   view.
@@ -41,12 +45,15 @@
   if the Nixie plugin draws the ScoreView. If the DMD image of the backglass hides the `.nix` layout of a table, the validation
   offers "Let Nixie draw the ScoreView" for this table only, the same question is shown after the upload of a `.nix` file.
 - **Display Layout**: The "Score Display (Nixie)" dialog of the backglass manager can create and edit the `.nix` file of a table
-  with a single display: style, resolution, position, size and background image. Files with several layouts or displays are not
-  changed. The Jetsons, Domino's, Rob Zombie and Spider-Man Home Edition start with the resolution of their display, because
-  Nixie has no layout for them.
+  with its DMD, segment displays or video screen: style, position, size and background image, with a preview. The display of the
+  table is detected by its ROM, also if Nixie has no layout for it. The dialog warns if the `.nix` file does not match the
+  display, because Nixie shows nothing then. If a `.nix` file has the layouts of several displays, the one of the table is used.
+- **Upload of .nix Files**: Files the Nixie plugin can't read are not installed anymore, the message names the invalid line. After
+  the upload you are warned if the layout does not match the display of the table or if its images are missing.
 - **DMD Position**: "Place DMD" and "Detect" use the shape of the display of the game instead of always 4:1, e.g. 2:1 for The
   Jetsons and 4:3 for Pinball 2000. The dialog for VPX 10.9 has the additional ratios 16:9 and 2:1.
 - **Fixes**:
+  - Hints in the settings of the backglass manager were cut off.
   - An update was shown for components that are newer than the latest release, e.g. for development builds of Freezy.
   - The disabled install button of the "Updates" view did not explain that most components can only be installed with the Studio
     client on the cabinet.
@@ -73,6 +80,9 @@
     A tutorial that has been downloaded as media of the table is played from there.
   - Video previews of the Studio, the maintenance screen and, without VLC, tutorials on a screen randomly failed to load on
     Windows for the same reason. If only the Studio client is installed, the server has to be updated too.
+  - Tables that do not exist anymore stayed in the table overview until it was reloaded.
+  - The buttons of the "DOFLinx" tab in the "Updates" view could stay disabled after opening it.
+  - The server logged an error when the executables of a disabled emulator were requested.
 
 ---
 

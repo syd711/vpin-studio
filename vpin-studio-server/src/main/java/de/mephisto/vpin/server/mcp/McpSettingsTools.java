@@ -195,6 +195,23 @@ public class McpSettingsTools implements McpToolProvider {
 
   //-------------------------------- helpers ----------------------------------------------------------
 
+  /**
+   * The secret values of all settings (passwords, API keys, tokens, webhook URLs), so that they can be removed from
+   * files that leave the system.
+   */
+  public Set<String> getSecretTexts() {
+    Set<String> keys = new LinkedHashSet<>(SETTINGS.keySet());
+    keys.addAll(FORBIDDEN);
+    Set<String> result = new HashSet<>();
+    for (String key : keys) {
+      JsonSettings settings = preferencesService.getJsonPreference(key);
+      if (settings != null) {
+        result.addAll(McpSecrets.getSecretTexts(settings));
+      }
+    }
+    return result;
+  }
+
   private static String requireKey(McpArguments args) {
     String key = StringUtils.trimToNull(args.getString("key"));
     if (key == null) {

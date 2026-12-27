@@ -35,6 +35,10 @@
    <bottom>
       <HBox alignment="CENTER_RIGHT" BorderPane.alignment="CENTER">
          <children>
+            <Button fx:id="reportButton" managed="false" mnemonicParsing="false" onAction="#onReport" styleClass="default-button" stylesheets="@stylesheet.css" text="%dialog.bug_report.alert_button" visible="false">
+               <HBox.margin>
+                  <Insets right="12.0" />
+               </HBox.margin></Button>
             <Button fx:id="cancelButton" cancelButton="true" mnemonicParsing="false" onAction="#onDialogCancel" styleClass="default-button" stylesheets="@stylesheet.css" text="%backglass.res_generator.cancel">
                <HBox.margin>
                   <Insets right="12.0" />

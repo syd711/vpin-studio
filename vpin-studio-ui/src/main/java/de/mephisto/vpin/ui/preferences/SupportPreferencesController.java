@@ -6,6 +6,7 @@ import de.mephisto.vpin.commons.utils.runtime.RuntimeManifest;
 import de.mephisto.vpin.commons.utils.runtime.RuntimeUpdater;
 import de.mephisto.vpin.restclient.system.RuntimeInfo;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.support.BugReportDialog;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import javafx.application.Platform;
@@ -62,6 +63,11 @@ public class SupportPreferencesController implements Initializable {
 
   @Nullable
   private RuntimeInfo clientRuntime;
+
+  @FXML
+  private void onBugReport() {
+    BugReportDialog.open();
+  }
 
   @FXML
   private void onZipDownload() {

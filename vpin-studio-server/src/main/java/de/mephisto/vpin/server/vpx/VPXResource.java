@@ -35,8 +35,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -433,6 +436,26 @@ public class VPXResource {
       throw settingsError(e);
     }
     return getNixieSettings(emulatorId, gameId);
+  }
+
+  /**
+   * The background image of the .nix file of the table, see {@link NixieLayoutService#getBackgroundImage}.
+   */
+  @GetMapping("/nixie/{emulatorId}/tablelayout/{gameId}/image")
+  public ResponseEntity<Resource> getNixieBackgroundImage(@PathVariable("emulatorId") int emulatorId, @PathVariable("gameId") int gameId) {
+    try {
+      File image = nixieLayoutService.getBackgroundImage(requireEmulatorGame(emulatorId, gameId));
+      if (image == null) {
+        return ResponseEntity.notFound().build();
+      }
+      return ResponseEntity.ok()
+          .contentType(MediaType.APPLICATION_OCTET_STREAM)
+          .cacheControl(CacheControl.noStore())
+          .body(new FileSystemResource(image));
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
   }
 
   /**

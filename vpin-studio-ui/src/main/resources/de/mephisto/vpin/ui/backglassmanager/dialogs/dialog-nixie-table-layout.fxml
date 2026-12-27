@@ -5,6 +5,7 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Spinner?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -29,37 +30,40 @@
                         <ColumnConstraints hgrow="ALWAYS" />
                      </columnConstraints>
                      <children>
-                        <Label styleClass="sm-text" text="%backglass.nixie_layout.style" GridPane.rowIndex="0" />
-                        <ComboBox fx:id="styleCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
-                        <Label fx:id="styleHintLabel" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                        <Label styleClass="sm-text" text="%backglass.nixie_layout.source" GridPane.rowIndex="2" />
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.display" GridPane.rowIndex="0" />
+                        <ComboBox fx:id="displayCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
+                        <Label fx:id="displayHintLabel" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.style" GridPane.rowIndex="2" />
+                        <ComboBox fx:id="styleCombo" maxWidth="1.7976931348623157E308" promptText="%backglass.nixie.mixed" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label fx:id="styleHintLabel" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <Label fx:id="sourceLabel" styleClass="sm-text" text="%backglass.nixie_layout.source" GridPane.rowIndex="4" />
+                        <HBox fx:id="sourceBox" alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="4">
                            <children>
                               <Spinner fx:id="sourceWidthSpinner" prefWidth="110.0" />
                               <Label styleClass="sm-hint" text="x" />
                               <Spinner fx:id="sourceHeightSpinner" prefWidth="110.0" />
                            </children>
                         </HBox>
-                        <Label minHeight="-Infinity" styleClass="sm-hint" text="%backglass.nixie_layout.source_help" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                        <Label styleClass="sm-text" text="%backglass.nixie_layout.size" GridPane.rowIndex="4" />
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                        <Label fx:id="sourceHintLabel" minHeight="-Infinity" styleClass="sm-hint" text="%backglass.nixie_layout.source_help" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.size" GridPane.rowIndex="6" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="6">
                            <children>
                               <Spinner fx:id="widthSpinner" prefWidth="110.0" />
                               <Label styleClass="sm-hint" text="x" />
                               <Spinner fx:id="heightSpinner" prefWidth="110.0" />
                            </children>
                         </HBox>
-                        <Label minHeight="-Infinity" styleClass="sm-hint" text="%backglass.nixie_layout.size_help" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                        <Label styleClass="sm-text" text="%backglass.nixie_layout.position" GridPane.rowIndex="6" />
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                        <Label minHeight="-Infinity" styleClass="sm-hint" text="%backglass.nixie_layout.size_help" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="7" />
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.position" GridPane.rowIndex="8" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="8">
                            <children>
                               <Spinner fx:id="xSpinner" prefWidth="110.0" />
                               <Label styleClass="sm-hint" text="/" />
                               <Spinner fx:id="ySpinner" prefWidth="110.0" />
                            </children>
                         </HBox>
-                        <Label styleClass="sm-text" text="%backglass.nixie_layout.display_size" GridPane.rowIndex="7" />
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="7">
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.display_size" GridPane.rowIndex="9" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="9">
                            <children>
                               <Spinner fx:id="displayWidthSpinner" prefWidth="110.0" />
                               <Label styleClass="sm-hint" text="x" />
@@ -67,24 +71,26 @@
                               <Button mnemonicParsing="false" onAction="#onFit" styleClass="sm-button" text="%backglass.nixie_layout.fit" />
                            </children>
                         </HBox>
-                        <Label styleClass="sm-text" text="%backglass.nixie_layout.image" GridPane.rowIndex="8" />
-                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="8">
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.image" GridPane.rowIndex="10" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="10">
                            <children>
-                              <Label fx:id="imageLabel" maxWidth="1.7976931348623157E308" styleClass="sm-text" HBox.hgrow="ALWAYS" />
                               <Button minWidth="-Infinity" mnemonicParsing="false" onAction="#onImage" styleClass="sm-button" text="%backglass.nixie_layout.select" />
                               <Button fx:id="imageRemoveBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onImageRemove" styleClass="sm-button" text="%backglass.nixie_layout.remove" />
                            </children>
                         </HBox>
-                        <Label styleClass="sm-text" text="%backglass.nixie_layout.preview" GridPane.rowIndex="9" />
-                        <Pane fx:id="preview" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" GridPane.columnIndex="1" GridPane.rowIndex="9">
+                        <Label fx:id="imageLabel" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="11" />
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.preview" GridPane.rowIndex="12" />
+                        <Pane fx:id="preview" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" GridPane.columnIndex="1" GridPane.rowIndex="12">
                            <children>
                               <Region fx:id="previewLayout" managed="false" styleClass="sm-inset" />
-                              <Region fx:id="previewDisplay" managed="false" styleClass="sm-tile, sm-tile-bordered" />
+                              <ImageView fx:id="previewImage" managed="false" />
+                              <Region fx:id="previewDisplay" managed="false" styleClass="sm-preview-display" />
+                              <Pane fx:id="previewSegments" managed="false" />
                            </children>
                         </Pane>
                      </children>
                   </GridPane>
-                  <Label fx:id="errorLabel" minHeight="-Infinity" styleClass="sm-text, c-text-danger" text=" " wrapText="true" />
+                  <Label fx:id="errorLabel" minHeight="-Infinity" styleClass="sm-text" text=" " wrapText="true" />
                </children>
                <padding>
                   <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

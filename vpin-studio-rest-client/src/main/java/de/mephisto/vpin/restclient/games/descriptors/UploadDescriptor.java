@@ -24,6 +24,8 @@ public class UploadDescriptor {
   private String tempFilename;
   private String originalUploadedFileName;
   private String error;
+  /** the upload has been installed, but may not work as expected */
+  private String warning;
   private int gameId;
   private int emulatorId;
   private boolean folderBasedImport;
@@ -297,6 +299,14 @@ public class UploadDescriptor {
 
   public void setError(String error) {
     this.error = error;
+  }
+
+  public String getWarning() {
+    return warning;
+  }
+
+  public void setWarning(String warning) {
+    this.warning = warning;
   }
 
   public UploadType getUploadType() {

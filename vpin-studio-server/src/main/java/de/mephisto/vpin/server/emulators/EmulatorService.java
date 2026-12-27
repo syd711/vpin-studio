@@ -86,7 +86,8 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
 
   public List<String> getAltExeNames(int emulatorId) {
     GameEmulator gameEmulator = getGameEmulator(emulatorId);
-    return getAltExeNames(gameEmulator);
+    // disabled emulators are not loaded
+    return gameEmulator != null ? getAltExeNames(gameEmulator) : Collections.emptyList();
   }
 
   public List<String> getAltExeNames(GameEmulator emulator) {

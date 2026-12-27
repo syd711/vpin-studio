@@ -30,6 +30,7 @@ import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.jobs.JobPoller;
 import de.mephisto.vpin.commons.utils.network.MacAddressDetector;
 import de.mephisto.vpin.ui.launcher.LauncherController;
+import de.mephisto.vpin.ui.support.BugReportDialog;
 import de.mephisto.vpin.ui.tables.ClearCacheProgressModel;
 import de.mephisto.vpin.ui.tables.TableReloadProgressModel;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
@@ -158,6 +159,7 @@ public class Studio extends Application {
     }
     Messages.reload();
     RestClient.setLocale(Messages.getLocale());
+    BugReportDialog.installAlertButton();
 
     runExtensionsInstallation();
 

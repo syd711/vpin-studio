@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui;
 
+import de.mephisto.vpin.ui.support.BugReportDialog;
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.*;
@@ -294,6 +295,11 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
   public void onMonitorClose() {
     monitorOpen = false;
     monitorBtn.getStyleClass().remove("toggle-button-selected");
+  }
+
+  @FXML
+  private void onBugReport() {
+    BugReportDialog.open();
   }
 
   @FXML

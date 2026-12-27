@@ -5,8 +5,8 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
-import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import javafx.stage.Stage;
+import org.jspecify.annotations.Nullable;
 
 public class BackglassManagerDialogs {
 
@@ -22,14 +22,15 @@ public class BackglassManagerDialogs {
   }
 
   /**
-   * The layout file (.nix) of the table with a single display.
+   * The layout file (.nix) of the table with its display and a background image.
    *
+   * @param layoutPath the existing layout file, null if there is none
    * @return true if it has been saved
    */
-  static boolean openNixieTableLayout(Stage owner, int emulatorId, int gameId, NixieTableLayout layout) {
+  static boolean openNixieTableLayout(Stage owner, int emulatorId, int gameId, NixieSettings settings, @Nullable String layoutPath) {
     Stage stage = Dialogs.createStudioDialogStage(owner, NixieTableLayoutDialogController.class, "dialog-nixie-table-layout.fxml", Messages.get("backglass.nixie_layout.title"), null);
     NixieTableLayoutDialogController controller = (NixieTableLayoutDialogController) stage.getUserData();
-    controller.setData(stage, emulatorId, gameId, layout);
+    controller.setData(stage, emulatorId, gameId, settings, layoutPath);
     stage.showAndWait();
     return controller.isSaved();
   }

@@ -38,6 +38,13 @@
     -fx-background-radius: 4;
 }
 
+/* the display in the preview of a layout: translucent, because it may cover the whole background image */
+.sm-preview-display {
+    -fx-background-color: -c-highlight-faint;
+    -fx-border-color: -c-highlight;
+    -fx-border-width: 2;
+}
+
 .sm-divider {
     -fx-border-color: transparent transparent -c-selected transparent;
     -fx-border-width: 0 0 1 0;

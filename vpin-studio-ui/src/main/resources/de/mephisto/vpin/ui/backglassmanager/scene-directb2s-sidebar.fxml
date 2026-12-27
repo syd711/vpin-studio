@@ -86,8 +86,8 @@
                         </StackPane>
                         <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                            <children>
-                              <Label fx:id="validationErrorLabel" styleClass="sm-alert-title" wrapText="true" />
-                              <Label fx:id="validationErrorText" styleClass="sm-alert-text" wrapText="true" />
+                              <Label fx:id="validationErrorLabel" minHeight="-Infinity" styleClass="sm-alert-title" wrapText="true" />
+                              <Label fx:id="validationErrorText" minHeight="-Infinity" styleClass="sm-alert-text" wrapText="true" />
                            </children>
                         </VBox>
                         <HBox alignment="TOP_RIGHT" minWidth="-Infinity" spacing="6.0">
@@ -117,7 +117,7 @@
                   <HBox fx:id="noneActiveInfo" alignment="CENTER_LEFT" spacing="10.0" styleClass="sm-inset">
                      <children>
                         <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="18" styleClass="c-icon-warn" />
-                        <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.none_of_the_backglasses_is_currently_activated" wrapText="true" />
+                        <Label minHeight="-Infinity" styleClass="sm-text" text="%backglass.directb2s_sidebar.none_of_the_backglasses_is_currently_activated" wrapText="true" />
                      </children>
                      <padding>
                         <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
@@ -313,7 +313,7 @@
                                           </Label>
                                        </children>
                                     </VBox>
-                                    <Label fx:id="b2sPluginHint" managed="false" styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_plugin_hint" visible="false" wrapText="true" />
+                                    <Label fx:id="b2sPluginHint" managed="false" minHeight="-Infinity" styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_plugin_hint" visible="false" wrapText="true" />
                                     <!-- DMD windows, VPX 10.9 only -->
                                     <VBox fx:id="dmdWindowsTile" managed="false" styleClass="sm-tile" visible="false">
                                        <children>
@@ -369,16 +369,16 @@
                                                 <ColumnConstraints halignment="RIGHT" hgrow="NEVER" prefWidth="240.0" />
                                              </columnConstraints>
                                              <children>
-                                                <Label styleClass="sm-text" text="%backglass.dmd_windows.scoreview_all" wrapText="true" GridPane.rowIndex="0" />
+                                                <Label minHeight="-Infinity" styleClass="sm-text" text="%backglass.dmd_windows.scoreview_all" wrapText="true" GridPane.rowIndex="0" />
                                                 <ComboBox fx:id="scoreViewCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
-                                                <Label styleClass="sm-text" text="%backglass.dmd_windows.scoreview_table" wrapText="true" GridPane.rowIndex="1" />
+                                                <Label minHeight="-Infinity" styleClass="sm-text" text="%backglass.dmd_windows.scoreview_table" wrapText="true" GridPane.rowIndex="1" />
                                                 <ComboBox fx:id="tableScoreViewCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                                                <Label styleClass="sm-hint" text="%backglass.dmd_windows.scoreview_hint" wrapText="true" GridPane.columnSpan="2" GridPane.rowIndex="2" />
-                                                <Label fx:id="vpinMameWindowLabel" styleClass="sm-text" text="%backglass.dmd_windows.vpinmame" wrapText="true" GridPane.rowIndex="3" />
+                                                <Label minHeight="-Infinity" styleClass="sm-hint" text="%backglass.dmd_windows.scoreview_hint" wrapText="true" GridPane.columnSpan="2" GridPane.rowIndex="2" />
+                                                <Label fx:id="vpinMameWindowLabel" minHeight="-Infinity" styleClass="sm-text" text="%backglass.dmd_windows.vpinmame" wrapText="true" GridPane.rowIndex="3" />
                                                 <CheckBox fx:id="vpinMameWindowCheckbox" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                                                <Label fx:id="virtualDmdLabel" styleClass="sm-text" text="%backglass.dmd_windows.virtual_dmd" wrapText="true" GridPane.rowIndex="4" />
+                                                <Label fx:id="virtualDmdLabel" minHeight="-Infinity" styleClass="sm-text" text="%backglass.dmd_windows.virtual_dmd" wrapText="true" GridPane.rowIndex="4" />
                                                 <CheckBox fx:id="virtualDmdCheckbox" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                                <Label fx:id="dmdWindowsHint" styleClass="sm-hint" wrapText="true" GridPane.columnSpan="2" GridPane.rowIndex="5" />
+                                                <Label fx:id="dmdWindowsHint" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" GridPane.columnSpan="2" GridPane.rowIndex="5" />
                                              </children>
                                              <padding>
                                                 <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
@@ -412,9 +412,9 @@
                                              </columnConstraints>
                                              <children>
                                                 <Label styleClass="sm-hint" text="%backglass.nixie.renderer" />
-                                                <Label fx:id="nixieRendererLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" />
+                                                <Label fx:id="nixieRendererLabel" minHeight="-Infinity" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" />
                                                 <Label styleClass="sm-hint" text="%backglass.nixie.style" GridPane.rowIndex="1" />
-                                                <Label fx:id="nixieStyleLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                                <Label fx:id="nixieStyleLabel" minHeight="-Infinity" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                                 <CheckBox fx:id="lcdTableCheckbox" mnemonicParsing="false" onAction="#onLcdTable" styleClass="sm-text, sm-accent-checkbox" text="%backglass.nixie.lcd_table" GridPane.columnSpan="2" GridPane.rowIndex="2">
                                                    <tooltip>
                                                       <Tooltip prefWidth="400.0" text="%backglass.nixie.lcd_table.tooltip" wrapText="true" />

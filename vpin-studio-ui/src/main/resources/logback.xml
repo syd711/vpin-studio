@@ -20,6 +20,9 @@
         </encoder>
     </appender>
 
+    <!-- the last error for the bug report button of the error dialogs -->
+    <appender name="RECENT_ERROR" class="de.mephisto.vpin.ui.support.RecentErrorAppender"/>
+
     <!-- VPin Mania client: request logging exposes account/cabinet ids and polling traffic -->
     <logger name="de.mephisto.vpin.connectors.mania" level="WARN"/>
     <logger name="javafx.fxml" level="ERROR"/>
@@ -32,5 +35,6 @@
     <root level="INFO">
         <appender-ref ref="STDOUT" />
         <appender-ref ref="FILE" />
+        <appender-ref ref="RECENT_ERROR" />
     </root>
 </configuration>

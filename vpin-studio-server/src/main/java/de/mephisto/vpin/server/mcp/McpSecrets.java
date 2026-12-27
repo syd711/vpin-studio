@@ -72,6 +72,27 @@ final class McpSecrets {
     return changed;
   }
 
+  /**
+   * @return the texts of all secrets of the settings, e.g. to remove them from log files
+   */
+  static Set<String> getSecretTexts(Object settings) {
+    Set<String> result = new HashSet<>();
+    getSecrets(settings).values().forEach(node -> collectTexts(node, result));
+    return result;
+  }
+
+  private static void collectTexts(JsonNode node, Set<String> result) {
+    if (node == null) {
+      return;
+    }
+    if (node.isString()) {
+      result.add(node.stringValue());
+    }
+    else if (node.isContainer()) {
+      node.forEach(child -> collectTexts(child, result));
+    }
+  }
+
   static boolean isSecret(Field field) {
     if (field.isAnnotationPresent(Secret.class)) {
       return true;

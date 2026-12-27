@@ -680,8 +680,7 @@ public class TablesController implements Initializable, StudioFXController, Stud
             else {
               Optional<GameRepresentationModel> first = this.tableOverviewController.getTableView().getItems().stream().filter(t -> t.getGameId() == gameId).findFirst();
               if (first.isPresent()) {
-                this.tableOverviewController.getTableView().getItems().remove(first.get());
-                this.tableOverviewController.getTableView().refresh();
+                this.tableOverviewController.removeModel(first.get());
               }
             }
           });

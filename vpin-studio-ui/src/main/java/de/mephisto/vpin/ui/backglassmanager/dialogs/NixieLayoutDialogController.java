@@ -81,6 +81,8 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
   @FXML
   private Button resetBtn;
   @FXML
+  private Button cancelBtn;
+  @FXML
   private Button saveBtn;
 
   private Stage stage;
@@ -93,6 +95,8 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
   private boolean updating;
   private boolean tableChanged;
   private boolean globalChanged;
+  /** the display layout has been saved by its own dialog */
+  private boolean layoutSaved;
 
   @Override
   public void initialize(URL url, ResourceBundle resources) {
@@ -138,7 +142,7 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
   }
 
   /** the default cell stays blank instead of showing the prompt when the value changes to null */
-  private static void showPromptForNull(@NonNull ComboBox<String> combo) {
+  static void showPromptForNull(@NonNull ComboBox<String> combo) {
     combo.setButtonCell(new ListCell<>() {
       @Override
       protected void updateItem(String item, boolean empty) {
@@ -181,7 +185,7 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     }
     change.accept(getLayout());
     (isTableScope() ? tableChanges : globalChanges).add(change);
-    saveBtn.setDisable(false);
+    refreshButtons();
   }
 
   private void refresh() {
@@ -222,6 +226,7 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     layoutBox.setVisible(isTableScope());
     layoutBtn.setDisable(!settings.isTableLayoutEditable());
     layoutLabel.setText(Messages.get(!settings.isTableLayoutEditable() ? "backglass.nixie_layout.not_editable"
+        : layoutSaved && settings.isTableLayoutCustom() ? "backglass.nixie_layout.saved"
         : settings.isTableLayoutCustom() ? "backglass.nixie_layout.custom" : "backglass.nixie_layout.none"));
 
     String warning = getWarning();
@@ -230,7 +235,14 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     form.setDisable(!settings.isLayoutsAvailable());
     glassCombo.setDisable(settings.getGlassImages().isEmpty());
     resetBtn.setDisable(!layout.isCustom() && !(isTableScope() && layout.getRenderer() != null));
-    saveBtn.setDisable(tableChanges.isEmpty() && globalChanges.isEmpty());
+    refreshButtons();
+  }
+
+  /** the display layout and a reset are saved already, there is nothing to cancel then */
+  private void refreshButtons() {
+    boolean unsaved = !tableChanges.isEmpty() || !globalChanges.isEmpty();
+    saveBtn.setDisable(!unsaved);
+    cancelBtn.setText(Messages.get(!unsaved && (tableChanged || globalChanged) ? "common.close" : "common.cancel"));
   }
 
   private void refreshTintReset() {
@@ -244,6 +256,9 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     }
     if (!settings.isPluginEnabled()) {
       return Messages.get("backglass.nixie.plugin_disabled");
+    }
+    if (isTableScope() && settings.isTableLayoutMismatch()) {
+      return Messages.get("backglass.nixie.layout_mismatch", NixieTableLayoutDialogController.getDisplayName(settings.getRomDisplays()));
     }
     return settings.isScoreViewEnabled() ? null : Messages.get("backglass.place_dmd.scoreview_disabled");
   }
@@ -297,8 +312,9 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
   /** the layout is saved by its own dialog, the changes of this one are kept */
   @FXML
   private void onTableLayout() {
-    if (settings.getTableLayout() != null && BackglassManagerDialogs.openNixieTableLayout(stage, emulatorId, gameId, settings.getTableLayout())) {
+    if (!settings.getTableLayouts().isEmpty() && BackglassManagerDialogs.openNixieTableLayout(stage, emulatorId, gameId, settings, settings.getTable().getPath())) {
       markChanged(true);
+      layoutSaved = true;
       NixiePriority.checkLayoutHidden(stage, gameId, () -> run(() -> client.getVpxService().getNixieSettings(emulatorId, gameId), this::setSettings));
     }
   }

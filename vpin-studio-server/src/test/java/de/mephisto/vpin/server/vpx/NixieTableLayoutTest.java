@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
@@ -25,6 +26,15 @@ import static org.mockito.Mockito.mock;
 public class NixieTableLayoutTest {
   private static final String SCREEN = "- ScoreView\n\tWidth: 16\n\tHeight: 9\n\tFit: Contain\n\n\tVisuals:\n\t\t- Screen:\n\t\t\tRect: [0,0,16,9]\n\t\t\tStyle: LCD\n\t\t\tSize: [1366, 768]\n";
   private static final String DMD = "- ScoreView\n\tWidth: 128\n\tHeight: 32\n\tVisuals:\n\t\t- DMD:\n\t\t\tRect: [0,0,128,32]\n\t\t\tSize: [128, 32]\n";
+
+  /** like lay4x1-alpha2x16.nix */
+  private static final String SEGMENTS = "- ScoreView\n\tWidth: 301.5\n\tHeight: 75\n\tFit: Contain\n\n\tVisuals:\n" + segments(0, 6) + segments(1, 38);
+
+  private static String segments(int id, int top) {
+    return "\t\t- SegDisplay:\n\t\t\tRect: [0," + top + ",310,32]\n\t\t\tSrc: ctrl://default/seg?id=" + id
+        + "\n\t\t\tXPos: [0.00, 18.5, 37, 55.5, 74, 92.5, 111, 129.5, 148, 166.5, 185, 203.5, 222, 240.5, 259, 277.5]\n"
+        + "\t\t\tGlass:\n\t\t\t\tRoughness: 0.15\n\t\t\t\tImage:     ./Glass-1.webp\n";
+  }
 
   @TempDir
   Path tempDir;
@@ -120,7 +130,9 @@ public class NixieTableLayoutTest {
     assertThat(NixieLayoutFile.readTableLayout(DMD).getStyle()).isEqualTo("Auto");
     assertThat(NixieLayoutFile.readTableLayout("# mine\n\n" + SCREEN)).isNotNull();
     assertThat(NixieLayoutFile.readTableLayout(SCREEN + DMD)).isNull();
-    assertThat(NixieLayoutFile.readTableLayout(SCREEN + "\t\t\tTint: [1,0,0]\n")).isNull();
+    assertThat(NixieLayoutFile.readTableLayout(SCREEN + "\t\t\tTint: [1,0,0]\n")).isNotNull();
+    assertThat(NixieLayoutFile.readTableLayout(SCREEN + "\t\t\tUnknown: 1\n")).isNull();
+    assertThat(NixieLayoutFile.readTableLayout(SCREEN + SEGMENTS.substring(SEGMENTS.indexOf("\t\t- Seg")))).isNull();
     assertThat(NixieLayoutFile.readTableLayout(SCREEN + "\t\t\t# note\n")).isNull();
     assertThat(NixieLayoutFile.readTableLayout(SCREEN + "\t\t- Picture:\n\t\t\tRect: [0,0,16,9]\n\t\t\tImage: ./a.png\n")).isNull();
     assertThat(NixieLayoutFile.readTableLayout(SCREEN.replace("[0,0,16,9]", "[0,0.5,16,9]"))).isNull();
@@ -145,6 +157,8 @@ public class NixieTableLayoutTest {
         "\t\t- Screen:", "\t\t\tRect: [100,0,1720,1080]", "\t\t\tStyle: LCD", "\t\t\tSize: [1920,1080]", ""));
     assertThat(table("G.nix.png")).hasBinaryContent(new byte[]{1, 2});
 
+    assertThat(service.getBackgroundImage(game)).isEqualTo(table("G.nix.png").toFile());
+
     // unchanged image, then a copy, a rename and no image
     settings = service.getSettings(emulator, game);
     assertThat(settings.isTableLayoutCustom()).isTrue();
@@ -164,6 +178,7 @@ public class NixieTableLayoutTest {
     settings.getTableLayout().setBackgroundImage(null);
     service.saveTableLayout(emulator, game, settings.getTableLayout());
     assertThat(table("G.nix.png")).doesNotExist();
+    assertThat(service.getBackgroundImage(game)).isNull();
   }
 
   @Test
@@ -183,6 +198,151 @@ public class NixieTableLayoutTest {
     assertThat(service.getSettings(emulator, game).isTableLayoutEditable()).isFalse();
     assertThatThrownBy(() -> service.saveTableLayout(emulator, game, NixieTableLayout.of(16, 9, "LCD"))).isInstanceOf(IllegalStateException.class);
     assertThat(Files.readString(table("G.nix"))).isEqualTo(SCREEN + DMD);
+  }
+
+  @Test
+  void displaysOfPinmame() {
+    assertThat(PinmameDisplays.getDisplays(game)).isNull();
+    game.setRom("BCATS_l5");
+    assertThat(PinmameDisplays.getDisplays(game).getSegments()).containsExactly(16, 16);
+    assertThat(PinmameDisplays.getDisplays(game).getWidth()).isZero();
+    game.setRom("afm_113b");
+    assertThat(PinmameDisplays.getDisplays(game).isDmd()).isTrue();
+    assertThat(PinmameDisplays.getDisplays(game).isScreen()).isFalse();
+    assertThat(PinmameDisplays.getDisplays(game).getHeight()).isEqualTo(32);
+    game.setRom("babypac");
+    assertThat(PinmameDisplays.getDisplays(game).isScreen()).isTrue();
+    assertThat(PinmameDisplays.getDisplays(game).getWidth()).isEqualTo(192);
+  }
+
+  @Test
+  void layoutsThatDoNotMatchTheRom() throws Exception {
+    game.setRom("bcats_l5");
+    write("tables/Godzilla/G.nix", DMD);
+    assertThat(service.getSettings(emulator, game).isTableLayoutMismatch()).isTrue();
+    // one matching layout is enough, other ones are not judged
+    write("tables/Godzilla/G.nix", DMD + SEGMENTS);
+    assertThat(service.getSettings(emulator, game).isTableLayoutMismatch()).isFalse();
+    write("tables/Godzilla/G.nix", DMD + "\t\t\tSrc: ctrl://flexdmd/display\n");
+    assertThat(service.getSettings(emulator, game).isTableLayoutMismatch()).isFalse();
+    write("tables/Godzilla/G.nix", DMD);
+    game.setRom("afm_113b");
+    assertThat(service.getSettings(emulator, game).isTableLayoutMismatch()).isFalse();
+    write("tables/Godzilla/G.nix", SCREEN);
+    assertThat(service.getSettings(emulator, game).isTableLayoutMismatch()).isTrue();
+    game.setLcdTable(true);
+    assertThat(service.getSettings(emulator, game).isTableLayoutMismatch()).isFalse();
+  }
+
+  @Test
+  void segmentDisplaysWithBackground() throws Exception {
+    write("vpx/plugins/nixie/layouts/seg.nix", SEGMENTS);
+    game.setRom("bcats_l5");
+    NixieSettings settings = service.getSettings(emulator, game);
+    NixieTableLayout layout = settings.getTableLayout();
+    assertThat(layout.getTemplate()).isEqualTo("seg.nix");
+    assertThat(layout.getSegmentDisplays()).extracting("elements").containsExactly(16, 16);
+    assertThat(settings.getTableLayouts()).extracting("template").containsExactly("seg.nix", "a.nix");
+    assertThat(settings.getRomDisplays().matches(layout)).isTrue();
+    assertThat(settings.getRomDisplays().matches(settings.getTableLayouts().get(1))).isFalse();
+
+    layout.setWidth(1920);
+    layout.setHeight(1080);
+    layout.setDisplayX(100);
+    layout.setDisplayY(700);
+    layout.setDisplayWidth(1206);
+    layout.setDisplayHeight(300);
+    layout.setStyle("Blue VFD");
+    layout.setBackgroundImage("back.png");
+    layout.setBackgroundImageData("AQ==");
+    service.saveTableLayout(emulator, game, layout);
+    String text = Files.readString(table("G.nix"));
+    assertThat(text).contains("- Picture:", "Src: ctrl://default/seg?id=1", "Style: Blue VFD", "Roughness: 0.15",
+        "Image: " + tempDir.resolve("vpx/plugins/nixie/layouts/Glass-1.webp").toFile().getAbsolutePath().replace('\\', '/'));
+
+    // the area keeps its ratio of 301.5 x 64 and is centered
+    settings = service.getSettings(emulator, game);
+    assertThat(settings.isTableLayoutMismatch()).isFalse();
+    NixieTableLayout saved = settings.getTableLayout();
+    assertThat(saved.getTemplate()).isNull();
+    assertThat(saved.getStyle()).isEqualTo("Blue VFD");
+    assertThat(saved.getDisplayX()).isEqualTo(100);
+    assertThat(saved.getDisplayWidth()).isEqualTo(1206);
+    assertThat(saved.getDisplayHeight()).isEqualTo(256);
+    assertThat(saved.getDisplayY()).isEqualTo(722);
+    saved.setStyle("Auto");
+    service.saveTableLayout(emulator, game, saved);
+    saved = service.getSettings(emulator, game).getTableLayout();
+    assertThat(saved.getStyle()).isEqualTo("Auto");
+    assertThat(saved.getDisplayWidth()).isEqualTo(1206);
+    assertThat(Files.readString(table("G.nix"))).contains("Roughness: 0.15").doesNotContain("Style:");
+  }
+
+  @Test
+  void matchingLayoutOfAFileWithSeveralLayouts() throws Exception {
+    // the look is changed first, the file has all layouts of the plugin then
+    write("vpx/plugins/nixie/layouts/seg.nix", SEGMENTS);
+    write("vpx/plugins/nixie/layouts/lcd.nix", SCREEN);
+    write("vpx/plugins/nixie/layouts/Glass-1.webp", "image");
+    game.setRom("bcats_l5");
+    NixieLayout look = service.getSettings(emulator, game).getTable();
+    look.setSegmentStyle("Blue VFD");
+    look.setTint("#FF0000");
+    service.save(emulator, game, look);
+    assertThat(Files.readString(table("G.nix"))).contains("- DMD:", "- Screen:", "- SegDisplay:");
+
+    NixieSettings settings = service.getSettings(emulator, game);
+    assertThat(settings.isTableLayoutEditable()).isTrue();
+    assertThat(settings.getTableLayout().getTemplate()).isNull();
+    assertThat(settings.getTableLayout().getStyle()).isEqualTo("Blue VFD");
+    assertThat(settings.getTableLayout().getSegmentDisplays()).hasSize(2);
+    service.saveTableLayout(emulator, game, settings.getTableLayout());
+    assertThat(Files.readString(table("G.nix"))).contains("Style: Blue VFD", "Tint: [1.000,0.000,0.000]", "Roughness: 0.15")
+        .doesNotContain("- DMD:", "- Screen:");
+    assertThat(service.getSettings(emulator, game).isTableLayoutMismatch()).isFalse();
+
+    // a small DMD layout is scaled
+    game.setRom("afm_113b");
+    write("tables/Godzilla/G.nix", DMD + SEGMENTS);
+    assertThat(service.getSettings(emulator, game).getTableLayout().getWidth()).isEqualTo(1920);
+    assertThat(service.getSettings(emulator, game).getTableLayout().getSourceWidth()).isEqualTo(128);
+
+    // nothing else gets lost
+    for (String text : new String[]{DMD + DMD, DMD + SCREEN.replace("ScoreView", "Topper"), DMD + SEGMENTS + "\t\t\t# note\n", SEGMENTS + SCREEN}) {
+      write("tables/Godzilla/G.nix", text);
+      assertThat(service.getSettings(emulator, game).isTableLayoutEditable()).isFalse();
+      assertThatThrownBy(() -> service.saveTableLayout(emulator, game, NixieTableLayout.of(128, 32, "Auto"))).isInstanceOf(IllegalStateException.class);
+      assertThat(Files.readString(table("G.nix"))).isEqualTo(text);
+    }
+  }
+
+  @Test
+  void segmentDisplaysWithoutLayoutOfThePlugin() throws Exception {
+    game.setRom("taxi_l4");
+    NixieSettings settings = service.getSettings(emulator, game);
+    NixieTableLayout layout = settings.getTableLayout();
+    assertThat(layout.getTemplate()).isEqualTo(NixieTableLayout.TEMPLATE_ROM);
+    assertThat(layout.getSegmentDisplays()).extracting("elements").containsExactly(16, 16, 7);
+    service.saveTableLayout(emulator, game, layout);
+    settings = service.getSettings(emulator, game);
+    assertThat(settings.isTableLayoutMismatch()).isFalse();
+    assertThat(settings.getTableLayout().getSegmentDisplays()).hasSize(3);
+
+    layout.setTemplate("../secret.nix");
+    assertThatThrownBy(() -> service.saveTableLayout(emulator, game, layout)).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void dmdKeepsTheGlassOfThePlugin() throws Exception {
+    write("vpx/plugins/nixie/layouts/a.nix", DMD + "\t\t\tGlass:\n\t\t\t\tRoughness: 0.24\n");
+    game.setRom("afm_113b");
+    NixieTableLayout layout = service.getSettings(emulator, game).getTableLayout();
+    assertThat(layout.getTemplate()).isEqualTo("a.nix");
+    assertThat(layout.getWidth()).isEqualTo(1920);
+    assertThat(layout.getHeight()).isEqualTo(480);
+    service.saveTableLayout(emulator, game, layout);
+    assertThat(Files.readString(table("G.nix"))).contains("Size: [128,32]", "Glass:", "Roughness: 0.24");
+    assertThat(service.getSettings(emulator, game).isTableLayoutEditable()).isTrue();
   }
 
   @Test

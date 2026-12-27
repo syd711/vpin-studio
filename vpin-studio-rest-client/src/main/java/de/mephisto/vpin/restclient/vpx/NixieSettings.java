@@ -24,16 +24,47 @@ public class NixieSettings {
   /** null without a table */
   private NixieLayout table;
   private NixieLayout global;
-  /** the single display of the .nix file of the table, a suggestion if there is no file, null if it can't be edited */
+  /** the displays of the .nix file of the table, a suggestion if there is no file, null if it can't be edited */
   private NixieTableLayout tableLayout;
-  /** the table has a .nix file with a single display */
+  /** the table has a .nix file that can be edited */
   private boolean tableLayoutCustom;
-  /** false if the .nix file of the table has several layouts or displays */
+  /** false if the .nix file of the table has several layouts or different displays */
   private boolean tableLayoutEditable;
+  /** the layouts that can be edited: the current one or the best one for the table first, then all other ones */
+  private List<NixieTableLayout> tableLayouts = new ArrayList<>();
+  /** the displays of the ROM of the table, null if they are not known */
+  private NixieRomDisplays romDisplays;
+  /** the table has a .nix file, but no layout for the displays of its ROM: Nixie draws nothing */
+  private boolean tableLayoutMismatch;
   /** marked as LCD table, or detected by its .nix file */
   private boolean lcdTable;
   /** the .nix file of the table has been made for its display, B2S should not draw the ScoreView */
   private boolean ownLayout;
+
+  public List<NixieTableLayout> getTableLayouts() {
+    return tableLayouts;
+  }
+
+  public void setTableLayouts(List<NixieTableLayout> tableLayouts) {
+    this.tableLayouts = tableLayouts;
+  }
+
+  @Nullable
+  public NixieRomDisplays getRomDisplays() {
+    return romDisplays;
+  }
+
+  public void setRomDisplays(@Nullable NixieRomDisplays romDisplays) {
+    this.romDisplays = romDisplays;
+  }
+
+  public boolean isTableLayoutMismatch() {
+    return tableLayoutMismatch;
+  }
+
+  public void setTableLayoutMismatch(boolean tableLayoutMismatch) {
+    this.tableLayoutMismatch = tableLayoutMismatch;
+  }
 
   @Nullable
   public NixieTableLayout getTableLayout() {

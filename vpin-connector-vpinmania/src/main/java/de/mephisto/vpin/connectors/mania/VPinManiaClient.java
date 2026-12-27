@@ -16,6 +16,7 @@ public class VPinManiaClient {
   private final VPSTableClient vpsTableClient;
   private final DiscordChallengeClient discordChallengeClient;
   private final AchievementClient achievementClient;
+  private final BugReportClient bugReportClient;
 
   public VPinManiaClient(String host, String token) {
     restClient = RestClient.createInstance(host, token);
@@ -28,6 +29,7 @@ public class VPinManiaClient {
     this.vpsTableClient = new VPSTableClient(this);
     this.discordChallengeClient = new DiscordChallengeClient(this);
     this.achievementClient = new AchievementClient(this);
+    this.bugReportClient = new BugReportClient(this);
   }
 
   public UserClient getUserClient() {
@@ -56,6 +58,10 @@ public class VPinManiaClient {
 
   public AchievementClient getAchievementClient() {
     return achievementClient;
+  }
+
+  public BugReportClient getBugReportClient() {
+    return bugReportClient;
   }
 
   public DiscordChallengeClient getDiscordChallengeClient() {

@@ -328,6 +328,13 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * @return the background image of the .nix file of the table, null if it can't be loaded
+   */
+  public byte[] getNixieBackgroundImage(int emulatorId, int gameId) {
+    return getRestClient().readBinary(API + "vpx/nixie/" + emulatorId + "/tablelayout/" + gameId + "/image");
+  }
+
+  /**
    * @return true if the DMD image of the backglass hides the .nix layout of the table on the ScoreView
    */
   public boolean isNixieLayoutHidden(int gameId) {

@@ -1063,6 +1063,23 @@ public class WidgetFactory {
     return controller.getResult();
   }
 
+  /**
+   * Offers a "Report Problem…" button in the alerts, only set by the Studio.
+   */
+  public interface AlertReporter {
+    /**
+     * @return the action of the button, null if this alert should not have one
+     */
+    @Nullable
+    Runnable getReportAction(String message);
+  }
+
+  private static AlertReporter alertReporter;
+
+  public static void setAlertReporter(AlertReporter reporter) {
+    alertReporter = reporter;
+  }
+
   public static void showAlert(Stage owner, String msg) {
     showAlert(owner, msg, null, null);
   }
@@ -1076,6 +1093,9 @@ public class WidgetFactory {
     ConfirmationDialogController controller = (ConfirmationDialogController) stage.getUserData();
     controller.hideCancel();
     controller.initDialog(stage, msg, help1, help2);
+    if (alertReporter != null) {
+      controller.setReportAction(alertReporter.getReportAction(msg));
+    }
     stage.showAndWait();
   }
 

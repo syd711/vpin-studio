@@ -57,6 +57,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import de.mephisto.vpin.server.vpx.NixieUploadCheck;
 import org.springframework.context.annotation.Lazy;
 import de.mephisto.vpin.server.vr.VRService;
 import org.springframework.stereotype.Service;
@@ -289,7 +290,38 @@ public class UniversalUploadService {
       uploadDescriptor.setError(ServerMessages.msg("upload.error.no_matching_file", uploadDescriptor.getOriginalUploadFileName(), "." + assetType.getExtension()));
       return;
     }
+    if (AssetType.NIX.equals(assetType)) {
+      String error = getNixieError(uploadDescriptor, analysis);
+      if (error != null) {
+        LOG.warn("Skipped upload of \"{}\": {}", uploadDescriptor.getOriginalUploadFileName(), error);
+        uploadDescriptor.setError(error);
+        return;
+      }
+    }
     importFileBasedAssets(uploadDescriptor, analysis, assetType);
+    if (AssetType.NIX.equals(assetType)) {
+      Game game = gameService.getGame(uploadDescriptor.getGameId());
+      uploadDescriptor.setWarning(game != null ? NixieUploadCheck.getWarning(game) : null);
+    }
+  }
+
+  /**
+   * An invalid layout is not installed, it would replace a working one and the Nixie plugin ignores it.
+   */
+  @Nullable
+  private String getNixieError(@NonNull UploadDescriptor uploadDescriptor, @Nullable UploaderAnalysis analysis) throws IOException {
+    if (analysis == null) {
+      return NixieUploadCheck.getError(new File(uploadDescriptor.getTempFilename()), uploadDescriptor.getOriginalUploadFileName());
+    }
+    for (String entry : analysis.getFileNamesForAssetType(AssetType.NIX)) {
+      File file = writeTableFilenameBasedEntry(uploadDescriptor, entry);
+      uploadDescriptor.getTempFiles().add(file);
+      String error = NixieUploadCheck.getError(file, FilenameUtils.getName(entry));
+      if (error != null) {
+        return error;
+      }
+    }
+    return null;
   }
 
   public void importFileBasedAssets(UploadDescriptor uploadDescriptor, UploaderAnalysis analysis, AssetType assetType) throws Exception {

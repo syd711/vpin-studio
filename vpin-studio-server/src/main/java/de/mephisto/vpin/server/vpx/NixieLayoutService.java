@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
+import de.mephisto.vpin.restclient.vpx.NixieRomDisplays;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayCheck;
@@ -26,11 +27,13 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The score displays of the Nixie plugin of VPX 10.9. The plugin uses the first of these with a layout for the window:
@@ -78,13 +81,17 @@ public class NixieLayoutService {
     if (game != null) {
       NixieLayout table = new NixieLayout();
       File file = VideoDisplays.findLayoutFile(game);
+      // the video screen of LCD tables is not created by PinMAME
+      NixieRomDisplays romDisplays = getRomDisplays(game);
+      settings.setRomDisplays(romDisplays);
       if (file != null) {
         table.setCustom(true);
         table.setPath(file.getAbsolutePath());
         NixieLayoutFile.Values layoutValues = new NixieLayoutFile.Values();
         NixieLayoutFile.read(read(file), layoutValues);
         layoutValues.writeTo(table);
-        settings.setTableLayout(NixieLayoutFile.readTableLayout(read(file)));
+        settings.setTableLayout(getEditableLayout(read(file), romDisplays));
+        settings.setTableLayoutMismatch(romDisplays != null && !NixieLayoutFile.matches(read(file), romDisplays));
         settings.setTableLayoutCustom(settings.getTableLayout() != null);
         settings.setTableLayoutEditable(settings.getTableLayout() != null);
       }
@@ -94,8 +101,14 @@ public class NixieLayoutService {
       settings.setLcdTable(VideoDisplays.isLcdTable(game));
       settings.setOwnLayout(VideoDisplays.hasOwnLayout(game));
       if (file == null) {
-        settings.setTableLayout(getSuggestedLayout(game));
         settings.setTableLayoutEditable(true);
+      }
+      if (settings.isTableLayoutEditable()) {
+        if (settings.getTableLayout() != null) {
+          settings.getTableLayouts().add(settings.getTableLayout());
+        }
+        settings.getTableLayouts().addAll(getSuggestedLayouts(game, romDisplays, folder));
+        settings.setTableLayout(settings.getTableLayouts().getFirst());
       }
       table.setRenderer(getTableRenderer(emulator, game, values));
       settings.setTable(table);
@@ -165,7 +178,106 @@ public class NixieLayoutService {
     }
   }
 
-  //------------------------------------------- layout with a single display ------------------------------------------
+  //------------------------------------------- layout for the display of the table -----------------------------------
+
+  @Nullable
+  static NixieRomDisplays getRomDisplays(@NonNull Game game) {
+    return game.isLcdTable() ? null : PinmameDisplays.getDisplays(game);
+  }
+
+  /** @return the values of the layout to edit, null if the file can't be edited, see {@link NixieLayoutFile#selectLayout} */
+  @Nullable
+  private static NixieTableLayout getEditableLayout(@NonNull String text, @Nullable NixieRomDisplays displays) {
+    String selected = NixieLayoutFile.selectLayout(text, displays);
+    NixieTableLayout layout = selected != null ? NixieLayoutFile.readTableLayout(selected) : null;
+    if (layout != null && !selected.equals(text) && layout.getBackgroundImage() == null && layout.fillsLayout()) {
+      // the layouts of the plugin are too small to edit them with whole numbers, e.g. 128x32
+      return NixieLayoutFile.toSuggestion(NixieLayoutFile.readLayout(selected).displays());
+    }
+    return layout;
+  }
+
+  /** @return the best layout for the table, followed by all other ones */
+  @NonNull
+  private static List<NixieTableLayout> getSuggestedLayouts(@NonNull Game game, @Nullable NixieRomDisplays displays, @Nullable File folder) throws IOException {
+    List<NixieTableLayout> result = new ArrayList<>();
+    if (folder != null) {
+      for (File file : listLayouts(folder)) {
+        List<NixieLayoutFile.Display> template = readTemplate(folder, file);
+        NixieTableLayout layout = template != null ? NixieLayoutFile.toSuggestion(template) : null;
+        if (layout != null) {
+          layout.setTemplate(file.getName());
+          result.add(layout);
+        }
+      }
+    }
+    if (displays == null) {
+      NixieTableLayout suggested = getSuggestedLayout(game);
+      Optional<NixieTableLayout> same = result.stream().filter(l -> isSameDisplay(l, suggested)).findFirst();
+      same.ifPresent(result::remove);
+      result.addFirst(same.orElse(suggested));
+      return result;
+    }
+    // the plugin prefers the layout with the most displays too
+    Optional<NixieTableLayout> best = result.stream().filter(displays::matches)
+        .max(Comparator.comparingInt(NixieLayoutFile::getScore));
+    if (displays.getWidth() == 0 && (best.isEmpty() || best.get().getSegmentDisplays().size() < displays.getSegments().size())) {
+      NixieTableLayout all = NixieLayoutFile.toSuggestion(NixieLayoutFile.createSegments(PinmameDisplays.getSegments(game)));
+      if (all != null) {
+        all.setTemplate(NixieTableLayout.TEMPLATE_ROM);
+        result.addFirst(all);
+      }
+    }
+    else if (best.isEmpty()) {
+      result.addFirst(displays.isScreen() && !displays.isDmd() ? getSuggestedLayout(game)
+          : NixieTableLayout.of(displays.getWidth(), displays.getHeight(), NixieSettings.DMD_STYLES.getFirst()));
+    }
+    best.ifPresent(layout -> {
+      result.remove(layout);
+      result.addFirst(layout);
+    });
+    return result;
+  }
+
+  private static boolean isSameDisplay(@NonNull NixieTableLayout layout, @NonNull NixieTableLayout other) {
+    return !layout.hasSegments() && layout.getStyle().equals(other.getStyle())
+        && layout.getSourceWidth() * other.getSourceHeight() == layout.getSourceHeight() * other.getSourceWidth();
+  }
+
+  /** @return the displays of a layout of the plugin with absolute image paths, null if it is not a simple one */
+  private static @Nullable List<NixieLayoutFile.Display> readTemplate(@NonNull File folder, @NonNull File file) throws IOException {
+    NixieLayoutFile.Layout layout = NixieLayoutFile.readLayout(NixieLayoutFile.join(List.of(read(file)), image -> toLayoutPath(folder, image)));
+    return layout != null ? layout.displays() : null;
+  }
+
+  /** @return the displays the new layout is based on, null for a plain DMD or video screen */
+  private @Nullable List<NixieLayoutFile.Display> getTemplate(@NonNull GameEmulator emulator, @NonNull Game game, @NonNull NixieTableLayout layout,
+                                                              NixieLayoutFile.@Nullable Layout former) throws IOException {
+    List<NixieLayoutFile.Display> result = null;
+    if (NixieTableLayout.TEMPLATE_ROM.equals(layout.getTemplate())) {
+      result = NixieLayoutFile.createSegments(PinmameDisplays.getSegments(game));
+    }
+    else if (layout.getTemplate() != null) {
+      File folder = getLayoutFolder(emulator, vpxSettingsService.getIniValues(emulator));
+      // only the listed files, the name is not used as path
+      for (File file : folder != null ? listLayouts(folder) : List.<File>of()) {
+        if (file.getName().equals(layout.getTemplate())) {
+          result = readTemplate(folder, file);
+        }
+      }
+    }
+    else if (former != null) {
+      result = former.displays();
+    }
+    NixieTableLayout source = result != null && !result.isEmpty() ? NixieLayoutFile.toSuggestion(result) : null;
+    if (source == null && (layout.getTemplate() != null || layout.hasSegments())) {
+      throw new IllegalArgumentException("The display layout \"" + layout.getTemplate() + "\" does not exist.");
+    }
+    if (source != null && source.hasSegments() != layout.hasSegments()) {
+      throw new IllegalArgumentException("The display does not match the display layout.");
+    }
+    return source != null ? result : null;
+  }
 
   @NonNull
   private static NixieTableLayout getSuggestedLayout(@NonNull Game game) {
@@ -178,18 +290,21 @@ public class NixieLayoutService {
   }
 
   /**
-   * Writes the layout file (.nix) of the table with a single display.
+   * Writes the layout file (.nix) of the table with its DMD, video screen or segment displays.
    *
-   * @throws IllegalStateException if the existing file has more than that, it is never replaced
+   * @throws IllegalStateException if the existing file has anything else that would be lost, it is not replaced then
    */
   public void saveTableLayout(@NonNull GameEmulator emulator, @NonNull Game game, @NonNull NixieTableLayout layout) throws IOException {
     checkSupported(emulator);
     validate(layout);
     File source = VideoDisplays.findLayoutFile(game);
     String former = source != null ? read(source) : null;
-    if (former != null && NixieLayoutFile.readTableLayout(former) == null) {
-      throw new IllegalStateException("\"" + source.getName() + "\" has more than a single display and is not replaced.");
+    String selected = former != null ? NixieLayoutFile.selectLayout(former, getRomDisplays(game)) : null;
+    NixieTableLayout current = selected != null ? NixieLayoutFile.readTableLayout(selected) : null;
+    if (former != null && current == null) {
+      throw new IllegalStateException("\"" + source.getName() + "\" has several layouts or different displays and is not replaced.");
     }
+    List<NixieLayoutFile.Display> template = getTemplate(emulator, game, layout, selected != null ? NixieLayoutFile.readLayout(selected) : null);
     File file = getTableLayoutFile(game);
     File picture = null;
     if (layout.getBackgroundImageData() != null) {
@@ -205,15 +320,30 @@ public class NixieLayoutService {
     }
     else if (layout.getBackgroundImage() != null) {
       // no other files than the current one
-      NixieTableLayout current = former != null ? NixieLayoutFile.readTableLayout(former) : null;
       if (current == null || !layout.getBackgroundImage().equals(current.getBackgroundImage())) {
         throw new IllegalArgumentException("The background image \"" + layout.getBackgroundImage() + "\" has not been uploaded.");
       }
       picture = new File(file.getParentFile(), NixieLayoutFile.fileName(layout.getBackgroundImage()));
     }
-    write(file, NixieLayoutFile.writeTableLayout(layout, former));
+    write(file, NixieLayoutFile.writeTableLayout(layout, former, template));
     deletePictures(game, picture);
     LOG.info("Saved the display layout of \"{}\" to {}", game.getGameDisplayName(), file.getAbsolutePath());
+  }
+
+  /**
+   * @return the background image of the layout file with a single display, null if there is none
+   */
+  @Nullable
+  public File getBackgroundImage(@NonNull Game game) throws IOException {
+    File file = VideoDisplays.findLayoutFile(game);
+    NixieTableLayout layout = file != null ? getEditableLayout(read(file), getRomDisplays(game)) : null;
+    if (layout == null || layout.getBackgroundImage() == null
+        || !NixiePictures.SUFFIXES.contains(FilenameUtils.getExtension(layout.getBackgroundImage()).toLowerCase(Locale.ROOT))) {
+      return null;
+    }
+    // relative to the layout file or absolute
+    File image = file.getParentFile().toPath().resolve(layout.getBackgroundImage()).normalize().toFile();
+    return image.isFile() ? image : null;
   }
 
   private static void deletePictures(@NonNull Game game, @Nullable File used) throws IOException {
@@ -234,7 +364,8 @@ public class NixieLayoutService {
         || layout.getDisplayY() + layout.getDisplayHeight() > layout.getHeight()) {
       throw new IllegalArgumentException("The display is outside of the layout.");
     }
-    if (!NixieTableLayout.SCREEN_STYLES.contains(layout.getStyle()) && !NixieSettings.DMD_STYLES.contains(layout.getStyle())) {
+    if (layout.hasSegments() ? layout.getStyle() != null && !NixieSettings.SEGMENT_STYLES.contains(layout.getStyle())
+        : !NixieTableLayout.SCREEN_STYLES.contains(layout.getStyle()) && !NixieSettings.DMD_STYLES.contains(layout.getStyle())) {
       throw new IllegalArgumentException("Unknown display style \"" + layout.getStyle() + "\".");
     }
   }
@@ -253,7 +384,7 @@ public class NixieLayoutService {
       for (File f : listLayouts(folder)) {
         texts.add(read(f));
       }
-      text = NixieLayoutFile.join(texts, image -> toLayoutPath(folder.toPath().resolve(image).normalize().toFile()));
+      text = NixieLayoutFile.join(texts, image -> toLayoutPath(folder, image));
     }
     String glassPath = layout.getGlassImage() != null ? toLayoutPath(new File(folder, layout.getGlassImage())) : null;
     write(file, NixieLayoutFile.apply(text, layout, glassPath));
@@ -324,7 +455,7 @@ public class NixieLayoutService {
   }
 
   @NonNull
-  private static File getTableLayoutFile(@NonNull Game game) {
+  static File getTableLayoutFile(@NonNull Game game) {
     return new File(game.getGameFile().getParentFile(), FilenameUtils.getBaseName(game.getGameFile().getName()) + ".nix");
   }
 
@@ -350,6 +481,12 @@ public class NixieLayoutService {
   private static List<File> list(@NonNull File folder, @NonNull String suffix) {
     File[] files = folder.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(suffix));
     return files != null ? Arrays.stream(files).filter(File::isFile).sorted().toList() : List.of();
+  }
+
+  /** @param image the path as written in a layout of the folder */
+  @NonNull
+  private static String toLayoutPath(@NonNull File folder, @NonNull String image) {
+    return toLayoutPath(folder.toPath().resolve(image).normalize().toFile());
   }
 
   @NonNull

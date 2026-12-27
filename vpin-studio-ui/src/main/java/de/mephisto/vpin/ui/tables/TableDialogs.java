@@ -358,6 +358,9 @@ public class TableDialogs {
           TableLayoutUploadProgressModel model = new TableLayoutUploadProgressModel(game.getId(), assetType,
               Messages.get("dialog.table_layout_upload", suffix), file);
           ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
+          if (resultModel.isSuccess() && model.getWarning() != null) {
+            WidgetFactory.showAlert(stage, Messages.get("dialog.table_layout_upload", suffix), model.getWarning());
+          }
           if (resultModel.isSuccess() && assetType == AssetType.NIX) {
             // the DMD image of the backglass may hide the new layout
             NixiePriority.checkLayoutHidden(stage, game.getId(), finalizer);
@@ -726,8 +729,8 @@ public class TableDialogs {
     controller.setData(game, analysis, file, stage, filterMode, emulatorId);
     controller.setFinalizer(finalizer);
     FXResizeHelper.install(stage, 30, 6);
-    stage.setMinWidth(900);
-    stage.setMinHeight(500);
+    stage.setMinWidth(1000);
+    stage.setMinHeight(620);
     stage.showAndWait();
 
     return controller.uploadFinished();

@@ -715,6 +715,11 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - The avatar `StackPane` is snapshotted on save to create the initials avatar: keep it a bare 200×200 stack.
 - Footer = `sm-footer` with `default-button` Cancel and the `submit-button` Save.
 
+### Bug report dialog (`support/dialog-bug-report.fxml`)
+- Two `sm-tile, sm-tile-bordered` cards (Problem, What Is Sent) with `sm-small` labels above the inputs. The consent check box
+  sits above the `sm-footer`, outside of the scrolled content, because "Send Report" is disabled without it.
+- Alerts get a "Report Problem…" `default-button` next to OK only if an error was logged right before (`RecentErrorAppender`).
+
 ### Release notes (`dialog-update-info.fxml`, `UpdateInfoDialogController`, `ui/releasenotes`)
 - Left: `release-notes-nav` column (`-c-panel`, `-c-selected` divider) with an upper-cased `sm-caption` and the
   versions of the loaded RELEASE_NOTES.md as `release-notes-version` rows (`sm-title` version + `sm-small` state:

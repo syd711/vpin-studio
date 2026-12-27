@@ -511,6 +511,16 @@ public abstract class BaseTableController<T, M extends BaseLoadingModel<T, M>> {
     return models.stream().filter(m -> m.sameBean(bean)).findFirst().orElse(null);
   }
 
+  /**
+   * Removes the model from the source list: the items of the table are a sorted view that can not be modified.
+   */
+  public void removeModel(M model) {
+    // the filtered view updates itself, the current (maybe server side) filter must be kept
+    if (models.remove(model) && filteredModels != null) {
+      applyTableCount();
+    }
+  }
+
   public List<T> getData() {
     return models.stream().map(m -> m.getBean()).collect(Collectors.toList());
   }

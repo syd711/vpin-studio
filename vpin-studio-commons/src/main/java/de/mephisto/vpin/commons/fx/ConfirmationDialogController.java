@@ -29,6 +29,12 @@ public class ConfirmationDialogController implements DialogController {
   @FXML
   private Button cancelButton;
 
+  /** only part of the dialog-alert.fxml */
+  @FXML
+  private Button reportButton;
+
+  private Runnable reportAction;
+
   private Optional<ButtonType> result = Optional.of(ButtonType.CANCEL);
 
   private Stage stage;
@@ -84,6 +90,23 @@ public class ConfirmationDialogController implements DialogController {
         okButton.requestFocus();
       }
     });
+  }
+
+  @FXML
+  private void onReport() {
+    stage.close();
+    reportAction.run();
+  }
+
+  /**
+   * @param action opens the bug report dialog, null hides the button
+   */
+  public void setReportAction(Runnable action) {
+    this.reportAction = action;
+    this.reportButton.setVisible(action != null);
+    this.reportButton.setManaged(action != null);
+    // hidden in alerts, would leave a gap between the buttons
+    this.cancelButton.setManaged(action == null);
   }
 
   public Optional<ButtonType> getResult() {

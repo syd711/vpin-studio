@@ -25,6 +25,10 @@ public abstract class JsonSettings {
   }
 
   public static <T> T fromJson(Class<T> clazz, String json) throws Exception {
+    // never saved so far, e.g. the settings of an unused frontend
+    if (json == null || json.isBlank()) {
+      return clazz.getDeclaredConstructor().newInstance();
+    }
     try {
       T t = objectMapper.readValue(json, clazz);
       if (t != null) {

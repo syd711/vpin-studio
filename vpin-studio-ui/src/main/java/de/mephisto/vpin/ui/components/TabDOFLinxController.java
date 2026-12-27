@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.components;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentSummary;
 import de.mephisto.vpin.restclient.components.ComponentSummaryEntry;
 import de.mephisto.vpin.restclient.components.ComponentType;
@@ -119,20 +120,14 @@ public class TabDOFLinxController extends AbstractComponentTab implements Initia
   }
 
   @Override
-  protected void refresh() {
-    super.refresh();
+  protected void refreshTab(ComponentRepresentation component) {
     onReload();
   }
 
   @FXML
   private void onReload() {
+    disableButtons();
     try {
-      openFolderButton.setDisable(true);
-      stopBtn.setDisable(true);
-      restartBtn.setDisable(true);
-      configBtn.setDisable(true);
-      iniBtn.setDisable(true);
-
       String installFolder = component.getTargetFolder();
       if (!StringUtils.isEmpty(installFolder)) {
         File folder = new File(installFolder);
@@ -159,6 +154,14 @@ public class TabDOFLinxController extends AbstractComponentTab implements Initia
     }
   }
 
+  private void disableButtons() {
+    openFolderButton.setDisable(true);
+    stopBtn.setDisable(true);
+    restartBtn.setDisable(true);
+    configBtn.setDisable(true);
+    iniBtn.setDisable(true);
+  }
+
   @Override
   protected ComponentType getComponentType() {
     return ComponentType.doflinx;
@@ -167,7 +170,8 @@ public class TabDOFLinxController extends AbstractComponentTab implements Initia
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    // enabled by refreshTab once the component has been loaded
+    disableButtons();
     super.initialize();
-    onReload();
   }
 }

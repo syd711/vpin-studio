@@ -108,7 +108,7 @@
          <children>
             <Button fx:id="resetBtn" mnemonicParsing="false" onAction="#onReset" styleClass="default-button" text="%common.reset" />
             <Region HBox.hgrow="ALWAYS" />
-            <Button cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%common.cancel" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%common.cancel" />
             <Button fx:id="saveBtn" defaultButton="true" disable="true" mnemonicParsing="false" onAction="#onSave" styleClass="submit-button" text="%common.save" />
          </children>
          <padding>

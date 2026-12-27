@@ -128,6 +128,11 @@
                                       <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />
                                   </graphic>
                               </MenuItem>
+                              <MenuItem mnemonicParsing="false" onAction="#onBugReport" text="%pref.support.bug_report_button">
+                                  <graphic>
+                                      <FontIcon styleClass="c-icon-white" iconLiteral="mdi2b-bug-outline" iconSize="18" />
+                                  </graphic>
+                              </MenuItem>
                               <SeparatorMenuItem />
                             <MenuItem fx:id="disconnectMenuItem" mnemonicParsing="false" onAction="#onDisconnect" text="%toolbar.disconnect">
                                  <graphic>

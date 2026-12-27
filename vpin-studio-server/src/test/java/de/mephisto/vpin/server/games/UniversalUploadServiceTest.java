@@ -176,6 +176,51 @@ public class UniversalUploadServiceTest {
   }
 
   @Test
+  void importFileBasedAssets_nixFile_isChecked(@TempDir Path tempDir) throws Exception {
+    game(tempDir);
+    Path installed = tempDir.resolve("Table.nix");
+    Files.writeString(installed, "former");
+    String layout = "- ScoreView\n\tVisuals:\n\t\t- DMD:\n\t\t\tSize: [128,32]\n\t\t\tGlass:\n\t\t\t\tImage: ./glass.png\n";
+
+    // the existing file is kept
+    UploadDescriptor invalid = nixUpload(tempDir, "Some.nix", layout.replace("Size", "Rect"));
+    universalUploadService.importFileBasedAssets(invalid, AssetType.NIX);
+    assertThat(invalid.getError()).contains("Some.nix", "Rect: [128,32]");
+    assertThat(invalid.getWarning()).isNull();
+    assertThat(Files.readString(installed)).isEqualTo("former");
+
+    UploadDescriptor archive = nixUpload(tempDir, "Some.zip", "- ScoreView");
+    universalUploadService.importFileBasedAssets(archive, AssetType.NIX);
+    assertThat(archive.getError()).contains("Some.nix");
+    assertThat(Files.readString(installed)).isEqualTo("former");
+
+    UploadDescriptor valid = nixUpload(tempDir, "Some.zip", layout);
+    universalUploadService.importFileBasedAssets(valid, AssetType.NIX);
+    assertThat(valid.getError()).isNull();
+    assertThat(valid.getWarning()).contains("./glass.png");
+    assertThat(Files.readString(installed)).isEqualTo(layout);
+  }
+
+  private static UploadDescriptor nixUpload(Path tempDir, String fileName, String text) throws IOException {
+    File upload = tempDir.resolve("upload-" + fileName).toFile();
+    if (fileName.endsWith(".zip")) {
+      try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(upload))) {
+        zip.putNextEntry(new java.util.zip.ZipEntry("Some.nix"));
+        zip.write(text.getBytes());
+        zip.closeEntry();
+      }
+    }
+    else {
+      Files.writeString(upload.toPath(), text);
+    }
+    UploadDescriptor descriptor = new UploadDescriptor();
+    descriptor.setGameId(1);
+    descriptor.setOriginalUploadFileName(fileName);
+    descriptor.setTempFilename(upload.getAbsolutePath());
+    return descriptor;
+  }
+
+  @Test
   void importFileBasedAssets_archiveWithIniAndVrIni_restoresBoth(@TempDir Path tempDir) throws Exception {
     Game game = game(tempDir);
     File archive = tempDir.resolve("backup.zip").toFile();
