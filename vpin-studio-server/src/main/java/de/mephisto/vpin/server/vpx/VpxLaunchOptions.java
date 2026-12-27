@@ -32,6 +32,9 @@ public record VpxLaunchOptions(@Nullable File prefPath, @Nullable File iniFile) 
   public static final VpxLaunchOptions NONE = new VpxLaunchOptions(null, null);
 
   private static final Pattern SET = Pattern.compile("^set\\s+\"?([^=\"\\s]+)=(.*?)\"?\\s*$", Pattern.CASE_INSENSITIVE);
+  /** a line of a batch script continued with "^" */
+  private static final Pattern LINE_CONTINUATION = Pattern.compile("\\^[ \\t]*\\r?\\n");
+  private static final Pattern VPX_EXE = Pattern.compile("(?:^|[\\\\/(\\]])(vpinballx[^\\\\/\\[\\]%]*\\.exe)$", Pattern.CASE_INSENSITIVE);
   private static final Pattern VARIABLE = Pattern.compile("%([^%\\s]+)%");
 
   public boolean isEmpty() {
@@ -88,6 +91,95 @@ public record VpxLaunchOptions(@Nullable File prefPath, @Nullable File iniFile) 
     return inspect(launchLine.toString(), emulator.getInstallationFolder(), System.getenv());
   }
 
+  /**
+   * The VPX executable of the command that starts the table (the one with {@code -play}), e.g.
+   * {@code start "" /D "%VPX%" "%VPX%\\VPinballX_BGFX64.exe" -play "[GAMEFULLNAME]"}. Other commands, like a
+   * {@code taskkill} of another build, are ignored.
+   *
+   * @return the file name of the executable, null if the script starts none or its name can not be resolved
+   */
+  @Nullable
+  public static String findStartedExe(@Nullable String launchScript) {
+    return findStartedExe(launchScript, System.getenv());
+  }
+
+  @Nullable
+  static String findStartedExe(@Nullable String launchScript, @NonNull Map<String, String> environment) {
+    if (StringUtils.isBlank(launchScript)) {
+      return null;
+    }
+    Map<String, String> variables = toVariables(environment);
+    for (String line : readCommands(launchScript)) {
+      if (readVariable(line, variables)) {
+        continue;
+      }
+      String exeName = null;
+      for (String token : tokenize(line)) {
+        if (exeName != null && isOption(token, "play")) {
+          return exeName;
+        }
+        Matcher exe = VPX_EXE.matcher(resolveVariables(token, variables).strip());
+        if (exeName == null && exe.find()) {
+          exeName = exe.group(1);
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * @return the lines of the script without empty lines and comments
+   */
+  @NonNull
+  private static List<String> readCommands(@NonNull String script) {
+    List<String> commands = new ArrayList<>();
+    for (String rawLine : LINE_CONTINUATION.matcher(script).replaceAll(" ").split("\\r?\\n")) {
+      String line = rawLine.strip();
+      if (line.startsWith("@")) {
+        line = line.substring(1).strip();
+      }
+      String lower = line.toLowerCase(Locale.ROOT);
+      if (line.isEmpty() || lower.equals("rem") || lower.startsWith("rem ") || line.startsWith("::")) {
+        continue;
+      }
+      commands.add(line);
+    }
+    return commands;
+  }
+
+  /**
+   * Variable names are not case-sensitive in batch scripts.
+   */
+  @NonNull
+  private static Map<String, String> toVariables(@NonNull Map<String, String> environment) {
+    Map<String, String> variables = new HashMap<>();
+    environment.forEach((k, v) -> variables.put(k.toLowerCase(Locale.ROOT), v));
+    return variables;
+  }
+
+  /**
+   * @return true if the line is a {@code SET} command, its value is added to the variables
+   */
+  private static boolean readVariable(@NonNull String line, @NonNull Map<String, String> variables) {
+    Matcher set = SET.matcher(line);
+    if (!set.matches()) {
+      return false;
+    }
+    variables.put(set.group(1).toLowerCase(Locale.ROOT), resolveVariables(set.group(2).strip(), variables));
+    return true;
+  }
+
+  /**
+   * Replaces the known variables, unknown ones are kept.
+   */
+  @NonNull
+  private static String resolveVariables(@NonNull String value, @NonNull Map<String, String> variables) {
+    return VARIABLE.matcher(value).replaceAll(m -> {
+      String variable = variables.get(m.group(1).toLowerCase(Locale.ROOT));
+      return Matcher.quoteReplacement(variable != null ? variable : m.group());
+    });
+  }
+
   @NonNull
   static VpxLaunchOptions parse(@Nullable String launchLine, @NonNull File installationFolder, @NonNull Map<String, String> environment) {
     return inspect(launchLine, installationFolder, environment).resolved();
@@ -100,23 +192,12 @@ public record VpxLaunchOptions(@Nullable File prefPath, @Nullable File iniFile) 
     }
     List<String> options = new ArrayList<>();
     List<String> unresolved = new ArrayList<>();
-    Map<String, String> variables = new HashMap<>();
-    environment.forEach((k, v) -> variables.put(k.toLowerCase(Locale.ROOT), v));
+    Map<String, String> variables = toVariables(environment);
 
     File prefPath = null;
     File iniFile = null;
-    for (String rawLine : launchLine.split("\\r?\\n")) {
-      String line = rawLine.strip();
-      if (line.startsWith("@")) {
-        line = line.substring(1).strip();
-      }
-      String lower = line.toLowerCase(Locale.ROOT);
-      if (line.isEmpty() || lower.equals("rem") || lower.startsWith("rem ") || line.startsWith("::")) {
-        continue;
-      }
-      Matcher set = SET.matcher(line);
-      if (set.matches()) {
-        variables.put(set.group(1).toLowerCase(Locale.ROOT), set.group(2).strip());
+    for (String line : readCommands(launchLine)) {
+      if (readVariable(line, variables)) {
         continue;
       }
 
@@ -182,14 +263,7 @@ public record VpxLaunchOptions(@Nullable File prefPath, @Nullable File iniFile) 
 
   @Nullable
   private static File toFile(@NonNull String value, @NonNull File installationFolder, @NonNull Map<String, String> variables) {
-    Matcher m = VARIABLE.matcher(value);
-    StringBuilder resolved = new StringBuilder();
-    while (m.find()) {
-      String variable = variables.get(m.group(1).toLowerCase(Locale.ROOT));
-      m.appendReplacement(resolved, Matcher.quoteReplacement(variable != null ? variable : m.group()));
-    }
-    m.appendTail(resolved);
-    String path = resolved.toString()
+    String path = resolveVariables(value, variables)
         .replaceAll("(?i)\\[DIREMU][\\\\/]?", Matcher.quoteReplacement(installationFolder.getAbsolutePath() + File.separator))
         .strip();
     if (path.isEmpty() || path.contains("[") || path.contains("%")) {

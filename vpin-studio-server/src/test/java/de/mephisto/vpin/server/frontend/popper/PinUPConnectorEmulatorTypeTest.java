@@ -16,6 +16,17 @@ class PinUPConnectorEmulatorTypeTest {
   }
 
   @Test
+  void launchScriptExe() {
+    assertThat(PinUPConnector.getLaunchScriptExe("SET VPXEXE=VPinballX64.exe\n" +
+        "start \"\" \"%VPX%\\VPinballX_BGFX64.exe\" -play \"[GAMEFULLNAME]\"")).isEqualTo("VPinballX_BGFX64.exe");
+    // set without extension
+    assertThat(PinUPConnector.getLaunchScriptExe("SET VPXEXE=VPinballX_GL64\n" +
+        "START \"\" %VPXEXE% -play \"[GAMEFULLNAME]\"")).isEqualTo("VPinballX_GL64.exe");
+    assertThat(PinUPConnector.getLaunchScriptExe("rem SET VPXEXE=VPinballX_GL64.exe")).isNull();
+    assertThat(PinUPConnector.getLaunchScriptExe(null)).isNull();
+  }
+
+  @Test
   void zenEmulators_keepTheirType() {
     assertThat(connector.getEmulatorType("Pinball FX", null, "pak", "")).isEqualTo(EmulatorType.ZenFX);
     assertThat(connector.getEmulatorType("Pinball FX2", null, "pxp", "start fx2")).isEqualTo(EmulatorType.ZenFX2);

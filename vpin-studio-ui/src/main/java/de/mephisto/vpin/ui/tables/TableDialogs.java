@@ -720,6 +720,9 @@ public class TableDialogs {
     MediaUploadController controller = (MediaUploadController) stage.getUserData();
     controller.setData(game, analysis, file, stage, filterMode, emulatorId);
     controller.setFinalizer(finalizer);
+    FXResizeHelper.install(stage, 30, 6);
+    stage.setMinWidth(900);
+    stage.setMinHeight(500);
     stage.showAndWait();
 
     return controller.uploadFinished();

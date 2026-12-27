@@ -68,6 +68,7 @@
                         <Tooltip prefWidth="300.0" text="%dialog.the_previous_version_will_be_used_as" wrapText="true" />
                      </tooltip>
                   </Button>
+                  <Button fx:id="resetIgnoredBtn" mnemonicParsing="false" onAction="#onIgnoredReset" styleClass="sm-button, sm-button-small" text="%components.tab.reset_ignored" />
                </children>
             </FlowPane>
          </children>

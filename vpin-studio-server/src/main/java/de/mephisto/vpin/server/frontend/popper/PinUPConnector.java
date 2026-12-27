@@ -28,6 +28,7 @@ import de.mephisto.vpin.server.recorder.EmulatorRecorderJob;
 import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.configuration2.INIConfiguration;
 import org.apache.commons.configuration2.SubnodeConfiguration;
+import de.mephisto.vpin.server.vpx.VpxLaunchOptions;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
@@ -1755,11 +1756,16 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
   }
 
   /**
-   * @return the VPX executable set in the launch script (VPXEXE), null if there is none
+   * @return the VPX executable started by the launch script. If its start command can not be read, it is the one set as
+   * VPXEXE, null if there is none
    */
   @Nullable
   public static String getLaunchScriptExe(@Nullable String launchScript) {
-    String exeName = null;
+    // custom scripts may start the executable directly, without VPXEXE
+    String exeName = VpxLaunchOptions.findStartedExe(launchScript);
+    if (exeName != null) {
+      return exeName;
+    }
     if (StringUtils.isNotEmpty(launchScript)) {
       Pattern pattern = Pattern.compile("\\b(\\w+)=(\\w+)\\b");
       for (String line : launchScript.split("\\R")) {

@@ -262,7 +262,8 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
    */
   @Nullable
   static GithubReleaseRepresentation getLatestVpxRelease(ComponentRepresentation component, @Nullable String version) {
-    return VpxVersions.getLatestRelease(version, component.getReleases(), GithubReleaseRepresentation::getTag, GithubReleaseRepresentation::isPreRelease);
+    List<GithubReleaseRepresentation> releases = component.getReleases().stream().filter(r -> !r.isIgnored()).toList();
+    return VpxVersions.getLatestRelease(version, releases, GithubReleaseRepresentation::getTag, GithubReleaseRepresentation::isPreRelease);
   }
 
   private static boolean isUpToDate(ComponentRepresentation component, String version) {

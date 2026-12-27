@@ -14,6 +14,16 @@ public class GithubReleaseRepresentation {
   /** false if the artifacts are not loaded yet, see ComponentServiceClient#getRelease */
   private boolean detailsLoaded;
   private boolean preRelease;
+  /** ignored by the user, so it is not offered as update */
+  private boolean ignored;
+
+  public boolean isIgnored() {
+    return ignored;
+  }
+
+  public void setIgnored(boolean ignored) {
+    this.ignored = ignored;
+  }
 
   public boolean isPreRelease() {
     return preRelease;

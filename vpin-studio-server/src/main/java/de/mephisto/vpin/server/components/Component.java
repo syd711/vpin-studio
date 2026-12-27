@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.Arrays;
 
 @Entity
 @Table(name = "Components")
@@ -103,6 +104,10 @@ public class Component {
 
   public void setIgnoredVersions(String ignoredVersions) {
     this.ignoredVersions = ignoredVersions;
+  }
+
+  public boolean isVersionIgnored(String version) {
+    return ignoredVersions != null && Arrays.asList(ignoredVersions.split(",")).contains(version);
   }
 
   @Override

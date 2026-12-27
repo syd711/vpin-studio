@@ -153,7 +153,35 @@ public class GameServiceVpsLinkTest {
 
     assertThat(gameDetails.getExtTableId()).isEqualTo("def456");
     assertThat(infoVpsId()).isEqualTo("def456");
+    assertThat(connector.getTableInfoVpsVersionId(GAME_ID)).isEqualTo("v2");
     verify(frontendService, never()).removeTableInfoVpsId(anyInt());
+  }
+
+  @Test
+  void link_versionIsKeptByOtherChangesAndRemovedWithTheLink() throws Exception {
+    gameService.vpsLink(GAME_ID, "abc123", "v1");
+    connector.saveTableDetails(GAME_ID, connector.getTableDetails(GAME_ID));
+    assertThat(connector.getTableInfoVpsVersionId(GAME_ID)).isEqualTo("v1");
+
+    gameService.vpsLink(GAME_ID, "abc123", null);
+    assertThat(infoVpsId()).isEqualTo("abc123");
+    assertThat(connector.getTableInfoVpsVersionId(GAME_ID)).isNull();
+
+    gameService.vpsLink(GAME_ID, "abc123", "v1");
+    gameService.vpsLink(GAME_ID, null, null);
+    assertThat(Files.readString(infoFile.toPath())).doesNotContain("VPSId").doesNotContain("VPSVersionId").contains("Rating");
+  }
+
+  /**
+   * The version of a file that is shared by the tables of a folder is the one of the table linked last.
+   */
+  @Test
+  void versionOfASharedInformationFile_isNotUsed() throws Exception {
+    gameService.vpsLink(GAME_ID, "abc123", "v1");
+    new File(table.getParentFile(), "Other version.vpx").createNewFile();
+
+    assertThat(connector.getTableInfoVpsVersionId(GAME_ID)).isNull();
+    assertThat(connector.getTableInfoVpsId(GAME_ID)).isEqualTo("abc123");
   }
 
   @Test

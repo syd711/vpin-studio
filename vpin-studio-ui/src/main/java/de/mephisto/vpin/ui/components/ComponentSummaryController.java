@@ -25,6 +25,7 @@ import java.io.File;
 import java.net.URL;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
 
@@ -59,6 +60,9 @@ public class ComponentSummaryController implements Initializable {
 
   @FXML
   private Button ignoreBtn;
+
+  @FXML
+  private Button resetIgnoredBtn;
 
   @FXML
   private Label installedVersionLabel;
@@ -153,6 +157,17 @@ public class ComponentSummaryController implements Initializable {
   }
 
   @FXML
+  public void onIgnoredReset() {
+    try {
+      client.getComponentService().resetIgnoredVersions(component.getType());
+      EventManager.getInstance().notify3rdPartyVersionUpdate(component.getType());
+    }
+    catch (Exception e) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_reset_ignored_versions", e.getMessage()));
+    }
+  }
+
+  @FXML
   public void onFolderSelect() {
     StudioFolderChooser chooser = new StudioFolderChooser();
     chooser.setTitle(Messages.get("dialog.select_target_folder"));
@@ -209,6 +224,7 @@ public class ComponentSummaryController implements Initializable {
     folderResetBtn.setVisible(false);
     statusRow.setVisible(false);
     version32BitLabel.setVisible(false);
+    resetIgnoredBtn.setVisible(false);
 
     if (component == null) {
       return;
@@ -225,8 +241,15 @@ public class ComponentSummaryController implements Initializable {
     resetVersionBtn.setVisible(versionEditable);
     resetVersionBtn.setDisable(!installedKnown);
 
-    ignoreBtn.setVisible(component.isInstalled() && !component.isVariantSwitch() &&
-        component.getLatestReleaseVersion() != null && !component.getLatestReleaseVersion().equals("?") && component.getReleases().size() > 1);
+    // ignoring the latest version of an up-to-date installation would only hide the next update
+    ComponentShortSummaryController.Status status = ComponentShortSummaryController.Status.of(component);
+    ignoreBtn.setVisible(component.isInstalled() && !component.isVariantSwitch() && status != ComponentShortSummaryController.Status.UP_TO_DATE &&
+        component.getLatestReleaseVersion() != null && !component.getLatestReleaseVersion().equals("?") &&
+        component.getReleases().stream().filter(r -> !r.isIgnored()).count() > 1);
+
+    List<String> ignored = component.getReleases().stream().filter(GithubReleaseRepresentation::isIgnored).map(GithubReleaseRepresentation::getTag).toList();
+    resetIgnoredBtn.setVisible(!ignored.isEmpty());
+    resetIgnoredBtn.setTooltip(ignored.isEmpty() ? null : new Tooltip(Messages.get("components.tab.reset_ignored_hint", String.join(", ", ignored))));
 
     installedVersionLabel.setText(installedKnown ? installedVersion : component.isInstalled() ? "?" : "-");
     latestVersionLabel.setText(component.getLatestReleaseVersion() != null ? component.getLatestReleaseVersion() : "?");
@@ -238,7 +261,7 @@ public class ComponentSummaryController implements Initializable {
 
     // same status logic as the overview cards
     statusRow.setVisible(true);
-    ComponentShortSummaryController.applyStatus(ComponentShortSummaryController.Status.of(component), statusLabel, latestVersionLabel);
+    ComponentShortSummaryController.applyStatus(status, statusLabel, latestVersionLabel);
 
     DateTimeFormatter formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT);
     lastCheckLabel.setText(component.getLastCheck() != null ? Messages.get("components.tab.checked", formatter.format(component.getLastCheck())) : "");
@@ -300,6 +323,8 @@ public class ComponentSummaryController implements Initializable {
     setVersionBtn.managedProperty().bind(setVersionBtn.visibleProperty());
     resetVersionBtn.managedProperty().bind(resetVersionBtn.visibleProperty());
     ignoreBtn.managedProperty().bind(ignoreBtn.visibleProperty());
+    resetIgnoredBtn.managedProperty().bind(resetIgnoredBtn.visibleProperty());
+    resetIgnoredBtn.setVisible(false);
     folderBtn.managedProperty().bind(folderBtn.visibleProperty());
     folderResetBtn.managedProperty().bind(folderResetBtn.visibleProperty());
   }

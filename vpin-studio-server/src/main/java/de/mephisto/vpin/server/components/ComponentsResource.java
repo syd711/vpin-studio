@@ -7,7 +7,6 @@ import de.mephisto.vpin.restclient.components.*;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.server.components.facades.ComponentFacade;
 import de.mephisto.vpin.server.games.GameEmulator;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,6 +70,11 @@ public class ComponentsResource {
   @PutMapping("/ignoreversion/{type}/{version}")
   public boolean ignoreVersion(@PathVariable("type") ComponentType type, @PathVariable("version") String version) {
     return componentService.ignoreVersion(type, version);
+  }
+
+  @PutMapping("/resetignoredversions/{type}")
+  public boolean resetIgnoredVersions(@PathVariable("type") ComponentType type) {
+    return componentService.resetIgnoredVersions(type);
   }
 
   @PutMapping("/targetfolder/{type}")
@@ -151,13 +155,13 @@ public class ComponentsResource {
 
     ComponentFacade componentFacade = componentService.getComponentFacade(componentType);
     List<GithubRelease> releases = componentService.getReleases(componentType);
-    if (!StringUtils.isEmpty(component.getIgnoredVersions())) {
-      releases = releases.stream().filter(release -> !component.getIgnoredVersions().contains(release.getTag())).toList();
-    }
 
     List<GithubReleaseRepresentation> artifacts = new ArrayList<>();
-    releases.forEach(release -> artifacts.add(toReleaseRepresentation(release)));
-
+    for (GithubRelease release : releases) {
+      GithubReleaseRepresentation releaseRepresentation = toReleaseRepresentation(release);
+      releaseRepresentation.setIgnored(component.isVersionIgnored(release.getTag()));
+      artifacts.add(releaseRepresentation);
+    }
 
     ComponentRepresentation representation = new ComponentRepresentation();
     representation.setReleases(artifacts);

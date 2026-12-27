@@ -29,9 +29,10 @@ import java.util.List;
  * <pre>
  * {"Info": {"Title": "Twister", "Authors": ["xxx"], "Manufacturer": "Sega", "Year": 1996, "VPSId": "...", "IPDBId": "..."}}
  * </pre>
+ * "VPSVersionId" is an additional field of the Studio next to the "VPSId": the id of the VPS table version.
  * The "User" part belongs to the frontends: its tags, rating and favorite flag are only written in Standalone mode, see
  * {@link UserData}. The "VPX" part has the play counters of VPX 10.9 and is only read. The file is written for
- * tables of VPX 10.8.1+ emulators from their {@link TableDetails}, see {@link #write(File, File, TableDetails, String)}.
+ * tables of VPX 10.8.1+ emulators from their {@link TableDetails}, see {@link #write(File, File, TableDetails, String, String)}.
  */
 public class VpxTableInfoFile {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
@@ -46,6 +47,7 @@ public class VpxTableInfoFile {
   private String manufacturer;
   private Integer year;
   private String vpsId;
+  private String vpsVersionId;
   private String ipdbId;
   private final List<String> tags = new ArrayList<>();
   private int rating;
@@ -84,6 +86,19 @@ public class VpxTableInfoFile {
   }
 
   /**
+   * @return true if the information file is named after the table folder and the folder has several tables. The tables
+   * have the same VPS table then, but usually not the same version of it.
+   */
+  public static boolean isShared(@NonNull File tableFile) {
+    File infoFile = find(tableFile);
+    if (infoFile == null || FilenameUtils.getBaseName(infoFile.getName()).equalsIgnoreCase(FilenameUtils.getBaseName(tableFile.getName()))) {
+      return false;
+    }
+    String[] tables = infoFile.getParentFile().list((dir, name) -> FilenameUtils.isExtension(name.toLowerCase(), "vpx", "vpt", "fpt"));
+    return tables != null && tables.length > 1;
+  }
+
+  /**
    * @return the information file to write for the given table: the existing one, otherwise one named after the table
    * folder, or after the table file when the table lies directly in the games folder
    */
@@ -105,18 +120,21 @@ public class VpxTableInfoFile {
    * part of an existing file are kept, as are the values that are empty in the table details.
    */
   @Nullable
-  public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId) throws Exception {
-    return write(tableFile, gamesFolder, tableDetails, vpsId, null);
+  public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId,
+                           @Nullable String vpsVersionId) throws Exception {
+    return write(tableFile, gamesFolder, tableDetails, vpsId, vpsVersionId, null);
   }
 
   /**
+   * @param vpsVersionId the version of the given VPS table, null to keep the existing one if the VPS table is still the
+   *                     same, empty to remove it
    * @param userData the values to write into the "User" part, if any. Only for Standalone mode, the other frontends store
    *                 them in their own database.
    * @return the written file, or null if it is already up to date
    */
   @Nullable
   public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId,
-                           @Nullable UserData userData) throws Exception {
+                           @Nullable String vpsVersionId, @Nullable UserData userData) throws Exception {
     File infoFile = resolveTarget(tableFile, gamesFolder);
 
     ObjectNode root = null;
@@ -147,7 +165,15 @@ public class VpxTableInfoFile {
     if (tableDetails.getGameYear() != null && tableDetails.getGameYear() > 0) {
       info.put("Year", tableDetails.getGameYear());
     }
-    putIfNotEmpty(info, "VPSId", vpsId);
+    if (!StringUtils.isBlank(vpsId)) {
+      if (!StringUtils.isBlank(vpsVersionId)) {
+        info.put("VPSVersionId", vpsVersionId.trim());
+      }
+      else if (vpsVersionId != null || !vpsId.trim().equals(getString(info, "VPSId"))) {
+        info.remove("VPSVersionId");
+      }
+      info.put("VPSId", vpsId.trim());
+    }
     putIfNotEmpty(info, "IPDBId", tableDetails.getIPDBNum());
     if (userData != null) {
       putUserData(root, userData);
@@ -162,10 +188,10 @@ public class VpxTableInfoFile {
   }
 
   /**
-   * Removes the VPS id from the information file of the given table, all other values are kept. {@link #write} never
+   * Removes the VPS ids (table and version) from the information file of the given table, all other values are kept. {@link #write} never
    * does this, it keeps the existing id when no VPS id is given.
    *
-   * @return true if the file had a VPS id
+   * @return true if the file had one of the ids
    */
   public static boolean removeVpsId(@NonNull File tableFile) throws Exception {
     File infoFile = find(tableFile);
@@ -173,7 +199,12 @@ public class VpxTableInfoFile {
       return false;
     }
     JsonNode root = MAPPER.readTree(infoFile);
-    if (root == null || !(root.get("Info") instanceof ObjectNode info) || info.remove("VPSId") == null) {
+    if (root == null || !(root.get("Info") instanceof ObjectNode info)) {
+      return false;
+    }
+    boolean hadTableId = info.remove("VPSId") != null;
+    boolean hadVersionId = info.remove("VPSVersionId") != null;
+    if (!hadTableId && !hadVersionId) {
       return false;
     }
     Files.writeString(infoFile.toPath(), MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(root), StandardCharsets.UTF_8);
@@ -282,6 +313,7 @@ public class VpxTableInfoFile {
     result.description = getString(info, "Description");
     result.manufacturer = getString(info, "Manufacturer");
     result.vpsId = getString(info, "VPSId");
+    result.vpsVersionId = getString(info, "VPSVersionId");
     result.ipdbId = getString(info, "IPDBId");
 
     JsonNode year = info.path("Year");
@@ -375,6 +407,14 @@ public class VpxTableInfoFile {
   @Nullable
   public String getVpsId() {
     return vpsId;
+  }
+
+  /**
+   * @return the id of the VPS table version, only valid if it belongs to the VPS table of {@link #getVpsId()}
+   */
+  @Nullable
+  public String getVpsVersionId() {
+    return vpsVersionId;
   }
 
   @Nullable

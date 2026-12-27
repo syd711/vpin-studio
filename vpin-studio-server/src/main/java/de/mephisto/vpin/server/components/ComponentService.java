@@ -34,7 +34,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.restclient.components.ComponentProgressRepresentation.*;
 
@@ -260,6 +259,22 @@ public class ComponentService implements InitializingBean {
   }
 
   /**
+   * Offers all ignored versions as update again.
+   */
+  public boolean resetIgnoredVersions(@NonNull ComponentType type) {
+    Optional<Component> byType = componentRepository.findByType(type);
+    if (byType.isPresent()) {
+      Component component = byType.get();
+      component.setIgnoredVersions(null);
+      componentRepository.saveAndFlush(component);
+      LOG.info("Reset ignored versions of {}", type.name());
+      loadReleases(component);
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Target folder value for checks that only refresh the release information, without comparing an installation.
    */
   public static final String ANY_TARGET_FOLDER = "-any-";
@@ -367,10 +382,11 @@ public class ComponentService implements InitializingBean {
   }
 
   /**
-   * The newest release. The ones of VPX and VPinMAME include pre-releases of the next version, see {@link VpxVersions#getLatestRelease}.
+   * The newest release that is not ignored. The ones of VPX and VPinMAME include pre-releases of the next version, see {@link VpxVersions#getLatestRelease}.
    */
   @Nullable
-  private static GithubRelease getLatestRelease(@NonNull Component component, @Nullable String installed, @NonNull List<GithubRelease> releases) {
+  private static GithubRelease getLatestRelease(@NonNull Component component, @Nullable String installed, @NonNull List<GithubRelease> allReleases) {
+    List<GithubRelease> releases = allReleases.stream().filter(r -> !component.isVersionIgnored(r.getTag())).toList();
     if (hasPreReleases(component.getType())) {
       return VpxVersions.getLatestRelease(installed, releases, GithubRelease::getTag, GithubRelease::isPreRelease);
     }
@@ -799,11 +815,8 @@ public class ComponentService implements InitializingBean {
         LOG.info("The variant of {} has been changed while its releases were loaded, ignoring them.", component);
         return;
       }
-      if (!StringUtils.isEmpty(component.getIgnoredVersions())) {
-        githubReleases = githubReleases.stream().filter(release -> !component.getIgnoredVersions().contains(release.getTag())).collect(Collectors.toList());
-      }
-      if (!githubReleases.isEmpty()) {
-        GithubRelease latest = getLatestRelease(component, resolveInstalledVersion(component), githubReleases);
+      GithubRelease latest = getLatestRelease(component, resolveInstalledVersion(component), githubReleases);
+      if (latest != null) {
         component.setLatestReleaseVersion(latest.getTag());
         // the latest release is the one usually installed, the others are loaded when they are selected
         loadDetails(latest);

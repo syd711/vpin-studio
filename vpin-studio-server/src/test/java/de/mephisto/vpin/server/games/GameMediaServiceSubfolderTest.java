@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
+import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
@@ -25,6 +26,8 @@ import org.mockito.quality.Strictness;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -217,6 +220,16 @@ public class GameMediaServiceSubfolderTest {
 
     gameMediaService.completePerTableInstallation(game, true);
     verify(gameService).vpsLink(2, "abc123", null);
+
+    VpsTableVersion version = new VpsTableVersion();
+    version.setId("v5");
+    VpsTable vpsTable = new VpsTable();
+    vpsTable.setTableFiles(new ArrayList<>(List.of(version)));
+    when(vpsService.getTableById("abc123")).thenReturn(vpsTable);
+    when(frontendService.getTableInfoVpsId(2)).thenReturn("abc123");
+    when(frontendService.getTableInfoVpsVersionId(2)).thenReturn("v5");
+    gameMediaService.completePerTableInstallation(game, true);
+    verify(gameService).vpsLink(2, "abc123", "v5");
   }
 
   private TableDetails mockExistingTable(String gameFileName) throws Exception {

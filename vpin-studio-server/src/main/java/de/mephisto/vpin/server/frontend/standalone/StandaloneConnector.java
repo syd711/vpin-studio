@@ -455,17 +455,21 @@ public class StandaloneConnector extends BaseConnector {
     try {
       VpxTableInfoFile info = VpxTableInfoFile.read(tableFile);
       Integer rating = toInfoRating(details.getGameRating(), info != null ? info.getRating() : 0);
-      writeInfo(emuId, tableFile, details, new VpxTableInfoFile.UserData(TaggingUtil.getTags(details.getTags()), rating, null));
+      writeInfo(emuId, tableFile, details, null, new VpxTableInfoFile.UserData(TaggingUtil.getTags(details.getTags()), rating, null));
     }
     catch (Exception e) {
       LOG.error("Failed to write the table information file of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);
     }
   }
 
-  private void writeInfo(int emuId, @NonNull File tableFile, @NonNull TableDetails details, VpxTableInfoFile.@NonNull UserData userData) throws Exception {
+  /**
+   * @param vpsVersionId see {@link VpxTableInfoFile#write(File, File, TableDetails, String, String, VpxTableInfoFile.UserData)}
+   */
+  private void writeInfo(int emuId, @NonNull File tableFile, @NonNull TableDetails details, @Nullable String vpsVersionId,
+                         VpxTableInfoFile.@Nullable UserData userData) throws Exception {
     try {
       GameEmulator emulator = getEmulator(emuId);
-      VpxTableInfoFile.write(tableFile, emulator != null ? emulator.getGamesFolder() : null, details, details.getWebGameId(), userData);
+      VpxTableInfoFile.write(tableFile, emulator != null ? emulator.getGamesFolder() : null, details, details.getWebGameId(), vpsVersionId, userData);
     }
     finally {
       infoCache.remove(tableFile.getAbsolutePath());
@@ -530,6 +534,35 @@ public class StandaloneConnector extends BaseConnector {
     File tableFile = getTableFile(id);
     VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
     return info != null ? info.getVpsId() : null;
+  }
+
+  @Nullable
+  @Override
+  public String getTableInfoVpsVersionId(int id) {
+    File tableFile = getTableFile(id);
+    VpxTableInfoFile info = tableFile != null ? readInfo(tableFile) : null;
+    return info != null && info.getVpsVersionId() != null && !VpxTableInfoFile.isShared(tableFile) ? info.getVpsVersionId() : null;
+  }
+
+  /**
+   * The table details only have the id of the VPS table, so the version is written separately.
+   */
+  @Override
+  public void vpsLink(int gameId, String extTableId, String extTableVersionId) {
+    super.vpsLink(gameId, extTableId, extTableVersionId);
+
+    GameEntry entry = getGameEntry(gameId);
+    File tableFile = getTableFile(gameId);
+    if (entry == null || tableFile == null || StringUtils.isEmpty(extTableId)) {
+      return;
+    }
+    try {
+      TableDetails details = getGameFromDb(entry.getEmuId(), entry.getFilename());
+      writeInfo(entry.getEmuId(), tableFile, details, StringUtils.defaultString(extTableVersionId), null);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to write the VPS version into the table information file of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);
+    }
   }
 
   @Override
@@ -627,7 +660,7 @@ public class StandaloneConnector extends BaseConnector {
     }
     try {
       TableDetails details = getGameFromDb(entry.getEmuId(), entry.getFilename());
-      writeInfo(entry.getEmuId(), tableFile, details, new VpxTableInfoFile.UserData(null, null, favorite));
+      writeInfo(entry.getEmuId(), tableFile, details, null, new VpxTableInfoFile.UserData(null, null, favorite));
     }
     catch (Exception e) {
       LOG.error("Failed to save the favorite flag of \"{}\": {}", tableFile.getAbsolutePath(), e.getMessage(), e);

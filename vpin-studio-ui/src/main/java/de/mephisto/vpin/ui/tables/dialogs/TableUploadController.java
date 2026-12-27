@@ -1003,7 +1003,9 @@ public class TableUploadController implements Initializable, DialogController {
         || assetMediaLabel.isVisible()
         || assetBackglassLabel.isVisible()
         || assetPupPackLabel.isVisible()
-        || assetRomLabel.isVisible());
+        || assetRomLabel.isVisible()
+        // keep the filter button reachable if all assets have been excluded
+        || !uploaderAnalysis.getExclusions().isEmpty());
   }
 
   private void updateContentHeight() {

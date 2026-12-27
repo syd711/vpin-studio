@@ -98,202 +98,199 @@
                      </children>
                   </VBox>
 
-                  <ScrollPane fx:id="dataBoxScrollPane" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" vbarPolicy="NEVER">
-                     <content>
-                        <VBox fx:id="dataBox" spacing="14.0">
+                  <!-- no nested ScrollPane: its height ignores wrapped labels and the last rows are cut off -->
+                  <VBox fx:id="dataBox" spacing="14.0">
+                     <children>
+                        <!-- background and DMD image tiles -->
+                        <GridPane hgap="14.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                              <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                           </columnConstraints>
                            <children>
-                              <!-- background and DMD image tiles -->
-                              <GridPane hgap="14.0">
-                                 <columnConstraints>
-                                    <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
-                                    <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
-                                 </columnConstraints>
-                                 <children>
-                                    <VBox styleClass="sidebar-section">
-                                       <children>
-                                          <Label styleClass="sm-caption" text="%backglass.directb2s_sidebar.background_preview" />
-                                          <StackPane minHeight="200.0" prefHeight="200.0" styleClass="sm-inset">
-                                             <children>
-                                                <ImageView fx:id="thumbnailImage" fitHeight="190.0" fitWidth="260.0" pickOnBounds="true" preserveRatio="true" />
-                                             </children>
-                                          </StackPane>
-                                          <Label fx:id="resolutionLabel" styleClass="sm-small" />
-                                       </children>
-                                    </VBox>
-                                    <VBox styleClass="sidebar-section" GridPane.columnIndex="1">
-                                       <children>
-                                          <Label styleClass="sm-caption" text="%backglass.directb2s_sidebar.dmd_preview" />
-                                          <StackPane minHeight="200.0" prefHeight="200.0" styleClass="sm-inset">
-                                             <children>
-                                                <ImageView fx:id="dmdThumbnailImage" fitHeight="190.0" fitWidth="260.0" pickOnBounds="true" preserveRatio="true" />
-                                             </children>
-                                          </StackPane>
-                                          <Label fx:id="dmdResolutionLabel" styleClass="sm-small" />
-                                          <!-- VPX 10.9: if and how the DMD image is shown -->
-                                          <HBox fx:id="scoreViewInfo" alignment="CENTER_LEFT" spacing="8.0">
-                                             <children>
-                                                <Label fx:id="scoreViewLabel" maxWidth="1.7976931348623157E308" styleClass="sm-hint" wrapText="true" HBox.hgrow="ALWAYS" />
-                                                <Button minWidth="-Infinity" mnemonicParsing="false" onAction="#onBackglassManager" styleClass="sm-button, sm-button-icon">
-                                                   <graphic>
-                                                      <FontIcon iconLiteral="mdi2c-cog-outline" iconSize="18" styleClass="c-icon-white" />
-                                                   </graphic>
-                                                   <tooltip>
-                                                      <Tooltip text="%tables.tables_sidebar_directb2s.open_backglass_manager" />
-                                                   </tooltip>
-                                                </Button>
-                                             </children>
-                                          </HBox>
-                                       </children>
-                                    </VBox>
-                                 </children>
-                              </GridPane>
-
-                              <!-- backglass settings (B2STableSettings.xml) -->
                               <VBox styleClass="sidebar-section">
                                  <children>
-                                    <Label styleClass="sm-caption" text="%backglass.directb2s_sidebar.backglass_settings" />
-                                    <!-- VPX 10.9 with several backglass plugins only -->
-                                    <VBox fx:id="backglassPluginPane" managed="false" spacing="6.0" visible="false">
+                                    <Label styleClass="sm-caption" text="%backglass.directb2s_sidebar.background_preview" />
+                                    <StackPane minHeight="200.0" prefHeight="200.0" styleClass="sm-inset">
                                        <children>
-                                          <GridPane styleClass="sm-fact-grid">
-                                             <columnConstraints>
-                                                <ColumnConstraints minWidth="230.0" prefWidth="230.0" />
-                                                <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
-                                             </columnConstraints>
-                                             <children>
-                                                <Label styleClass="sm-text" text="%backglass.plugin.label" />
-                                                <ComboBox fx:id="backglassPluginCombo" prefWidth="200.0" GridPane.columnIndex="1">
-                                                   <tooltip>
-                                                      <Tooltip prefWidth="300.0" text="%backglass.plugin.tooltip" wrapText="true" />
-                                                   </tooltip>
-                                                </ComboBox>
-                                             </children>
-                                          </GridPane>
-                                          <Label fx:id="backglassPluginWarning" managed="false" minHeight="-Infinity" styleClass="sm-text" visible="false" wrapText="true">
-                                             <graphic>
-                                                <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="18" styleClass="c-icon-warn" />
-                                             </graphic>
-                                          </Label>
+                                          <ImageView fx:id="thumbnailImage" fitHeight="190.0" fitWidth="260.0" pickOnBounds="true" preserveRatio="true" />
                                        </children>
-                                    </VBox>
-                                    <Label fx:id="b2sPluginHint" managed="false" styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_plugin_hint" visible="false" wrapText="true" />
-                                    <GridPane fx:id="b2sSettings" styleClass="sm-fact-grid">
-                                       <columnConstraints>
-                                          <ColumnConstraints minWidth="230.0" prefWidth="230.0" />
-                                          <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
-                                          <ColumnConstraints minWidth="16.0" />
-                                       </columnConstraints>
-                                       <children>
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.grill_visibility" />
-                                          <ComboBox fx:id="hideGrill" prefWidth="200.0" GridPane.columnIndex="1" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.backglass_hidden" GridPane.rowIndex="1" />
-                                          <CheckBox fx:id="hideB2SBackglass" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.b2s_dmd_hidden" GridPane.rowIndex="2" />
-                                          <CheckBox fx:id="hideB2SDMD" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.dmd_visibility" GridPane.rowIndex="3" />
-                                          <ComboBox fx:id="hideDMD" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.mode" GridPane.rowIndex="4" />
-                                          <ComboBox fx:id="dualModes" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.skip_lamp_frames" GridPane.rowIndex="5" />
-                                          <Spinner fx:id="skipLampFrames" prefWidth="100.0" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.skip_gi_frames" GridPane.rowIndex="6" />
-                                          <Spinner fx:id="skipGIFrames" prefWidth="100.0" GridPane.columnIndex="1" GridPane.rowIndex="6" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.skip_solenoid_frames" GridPane.rowIndex="7" />
-                                          <Spinner fx:id="skipSolenoidFrames" prefWidth="100.0" GridPane.columnIndex="1" GridPane.rowIndex="7" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.skip_led_frames" GridPane.rowIndex="8" />
-                                          <Spinner fx:id="skipLEDFrames" prefWidth="100.0" GridPane.columnIndex="1" GridPane.rowIndex="8" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.used_led_type" GridPane.rowIndex="9" />
-                                          <ComboBox fx:id="usedLEDType" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="9" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.led_bulb_light_on" GridPane.rowIndex="10" />
-                                          <CheckBox fx:id="lightBulbOn" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="10" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.glowing" GridPane.rowIndex="11" />
-                                          <ComboBox fx:id="glowing" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="11" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.background" GridPane.rowIndex="12" />
-                                          <ComboBox fx:id="startBackground" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="12" />
-                                          <Label styleClass="sm-text" text="%tables.tables_sidebar_directb2s.start_as_exe" GridPane.rowIndex="13" />
-                                          <ComboBox fx:id="startAsExe" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="13" />
-                                          <Label styleClass="sm-text" text="%tables.tables_sidebar_directb2s.start_as_exe_server_default" GridPane.rowIndex="14" />
-                                          <CheckBox fx:id="startAsExeServer" disable="true" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="14" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.bring_forms" GridPane.rowIndex="15" />
-                                          <ComboBox fx:id="formToPosition" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="15" />
-                                          <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.no_focus" GridPane.rowIndex="16" />
-                                          <CheckBox fx:id="formNoFocus" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="16" />
-
-                                          <Label GridPane.columnIndex="2" GridPane.rowIndex="5">
-                                             <graphic>
-                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backglass.directb2s_sidebar.only_enabled_for_backglasses_with_illuminations" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                          <Label GridPane.columnIndex="2" GridPane.rowIndex="6">
-                                             <graphic>
-                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backglass.directb2s_sidebar.only_enabled_for_backglasses_with_illuminations" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                          <Label GridPane.columnIndex="2" GridPane.rowIndex="7">
-                                             <graphic>
-                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backglass.directb2s_sidebar.only_enabled_for_backglasses_with_illuminations" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                          <Label GridPane.columnIndex="2" GridPane.rowIndex="8">
-                                             <graphic>
-                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
-                                             </graphic>
-                                             <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%backglass.directb2s_sidebar.only_enabled_for_backglasses_with_illuminations" wrapText="true" />
-                                             </tooltip>
-                                          </Label>
-                                       </children>
-                                    </GridPane>
+                                    </StackPane>
+                                    <Label fx:id="resolutionLabel" styleClass="sm-small" />
                                  </children>
                               </VBox>
-
-                              <!-- file metadata -->
-                              <VBox styleClass="sidebar-section">
+                              <VBox styleClass="sidebar-section" GridPane.columnIndex="1">
                                  <children>
-                                    <Label styleClass="sm-caption" text="%tables.tables_sidebar_directb2s.directb2s_file_metadata" />
+                                    <Label styleClass="sm-caption" text="%backglass.directb2s_sidebar.dmd_preview" />
+                                    <StackPane minHeight="200.0" prefHeight="200.0" styleClass="sm-inset">
+                                       <children>
+                                          <ImageView fx:id="dmdThumbnailImage" fitHeight="190.0" fitWidth="260.0" pickOnBounds="true" preserveRatio="true" />
+                                       </children>
+                                    </StackPane>
+                                    <Label fx:id="dmdResolutionLabel" styleClass="sm-small" />
+                                    <!-- VPX 10.9: if and how the DMD image is shown -->
+                                    <HBox fx:id="scoreViewInfo" alignment="CENTER_LEFT" spacing="8.0">
+                                       <children>
+                                          <Label fx:id="scoreViewLabel" maxWidth="1.7976931348623157E308" styleClass="sm-hint" wrapText="true" HBox.hgrow="ALWAYS" />
+                                          <Button minWidth="-Infinity" mnemonicParsing="false" onAction="#onBackglassManager" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2c-cog-outline" iconSize="18" styleClass="c-icon-white" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%tables.tables_sidebar_directb2s.open_backglass_manager" />
+                                             </tooltip>
+                                          </Button>
+                                       </children>
+                                    </HBox>
+                                 </children>
+                              </VBox>
+                           </children>
+                        </GridPane>
+
+                        <!-- backglass settings (B2STableSettings.xml) -->
+                        <VBox styleClass="sidebar-section">
+                           <children>
+                              <Label styleClass="sm-caption" text="%backglass.directb2s_sidebar.backglass_settings" />
+                              <!-- VPX 10.9 with several backglass plugins only -->
+                              <VBox fx:id="backglassPluginPane" managed="false" spacing="6.0" visible="false">
+                                 <children>
                                     <GridPane styleClass="sm-fact-grid">
                                        <columnConstraints>
                                           <ColumnConstraints minWidth="230.0" prefWidth="230.0" />
                                           <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
                                        </columnConstraints>
                                        <children>
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.name" />
-                                          <Label fx:id="nameLabel" styleClass="sm-text-bold" text="-" GridPane.columnIndex="1" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.table_type" GridPane.rowIndex="1" />
-                                          <Label fx:id="typeLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.author" GridPane.rowIndex="2" />
-                                          <Label fx:id="authorLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.artwork" GridPane.rowIndex="3" />
-                                          <Label fx:id="artworkLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.grill_height" GridPane.rowIndex="4" />
-                                          <Label fx:id="grillLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_data_elements" GridPane.rowIndex="5" />
-                                          <Label fx:id="b2sElementsLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.bulbs" GridPane.rowIndex="6" />
-                                          <Label fx:id="bulbsLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.number_of_players" GridPane.rowIndex="7" />
-                                          <Label fx:id="playersLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.file_size" GridPane.rowIndex="8" />
-                                          <Label fx:id="filesizeLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="8" />
-                                          <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.modification_date" GridPane.rowIndex="9" />
-                                          <Label fx:id="modificationDateLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="9" />
+                                          <Label styleClass="sm-text" text="%backglass.plugin.label" />
+                                          <ComboBox fx:id="backglassPluginCombo" prefWidth="200.0" GridPane.columnIndex="1">
+                                             <tooltip>
+                                                <Tooltip prefWidth="300.0" text="%backglass.plugin.tooltip" wrapText="true" />
+                                             </tooltip>
+                                          </ComboBox>
                                        </children>
                                     </GridPane>
+                                    <Label fx:id="backglassPluginWarning" managed="false" minHeight="-Infinity" styleClass="sm-text" visible="false" wrapText="true">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="18" styleClass="c-icon-warn" />
+                                       </graphic>
+                                    </Label>
                                  </children>
                               </VBox>
+                              <Label fx:id="b2sPluginHint" managed="false" styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_plugin_hint" visible="false" wrapText="true" />
+                              <GridPane fx:id="b2sSettings" styleClass="sm-fact-grid">
+                                 <columnConstraints>
+                                    <ColumnConstraints minWidth="230.0" prefWidth="230.0" />
+                                    <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                                    <ColumnConstraints minWidth="16.0" />
+                                 </columnConstraints>
+                                 <children>
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.grill_visibility" />
+                                    <ComboBox fx:id="hideGrill" prefWidth="200.0" GridPane.columnIndex="1" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.backglass_hidden" GridPane.rowIndex="1" />
+                                    <CheckBox fx:id="hideB2SBackglass" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.b2s_dmd_hidden" GridPane.rowIndex="2" />
+                                    <CheckBox fx:id="hideB2SDMD" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.dmd_visibility" GridPane.rowIndex="3" />
+                                    <ComboBox fx:id="hideDMD" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.mode" GridPane.rowIndex="4" />
+                                    <ComboBox fx:id="dualModes" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.skip_lamp_frames" GridPane.rowIndex="5" />
+                                    <Spinner fx:id="skipLampFrames" prefWidth="100.0" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.skip_gi_frames" GridPane.rowIndex="6" />
+                                    <Spinner fx:id="skipGIFrames" prefWidth="100.0" GridPane.columnIndex="1" GridPane.rowIndex="6" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.skip_solenoid_frames" GridPane.rowIndex="7" />
+                                    <Spinner fx:id="skipSolenoidFrames" prefWidth="100.0" GridPane.columnIndex="1" GridPane.rowIndex="7" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.skip_led_frames" GridPane.rowIndex="8" />
+                                    <Spinner fx:id="skipLEDFrames" prefWidth="100.0" GridPane.columnIndex="1" GridPane.rowIndex="8" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.used_led_type" GridPane.rowIndex="9" />
+                                    <ComboBox fx:id="usedLEDType" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="9" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.led_bulb_light_on" GridPane.rowIndex="10" />
+                                    <CheckBox fx:id="lightBulbOn" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="10" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.glowing" GridPane.rowIndex="11" />
+                                    <ComboBox fx:id="glowing" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="11" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.background" GridPane.rowIndex="12" />
+                                    <ComboBox fx:id="startBackground" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="12" />
+                                    <Label styleClass="sm-text" text="%tables.tables_sidebar_directb2s.start_as_exe" GridPane.rowIndex="13" />
+                                    <ComboBox fx:id="startAsExe" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="13" />
+                                    <Label styleClass="sm-text" text="%tables.tables_sidebar_directb2s.start_as_exe_server_default" GridPane.rowIndex="14" />
+                                    <CheckBox fx:id="startAsExeServer" disable="true" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="14" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.bring_forms" GridPane.rowIndex="15" />
+                                    <ComboBox fx:id="formToPosition" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="15" />
+                                    <Label styleClass="sm-text" text="%backglass.directb2s_sidebar.no_focus" GridPane.rowIndex="16" />
+                                    <CheckBox fx:id="formNoFocus" mnemonicParsing="false" GridPane.columnIndex="1" GridPane.rowIndex="16" />
+
+                                    <Label GridPane.columnIndex="2" GridPane.rowIndex="5">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backglass.directb2s_sidebar.only_enabled_for_backglasses_with_illuminations" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                    <Label GridPane.columnIndex="2" GridPane.rowIndex="6">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backglass.directb2s_sidebar.only_enabled_for_backglasses_with_illuminations" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                    <Label GridPane.columnIndex="2" GridPane.rowIndex="7">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backglass.directb2s_sidebar.only_enabled_for_backglasses_with_illuminations" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                    <Label GridPane.columnIndex="2" GridPane.rowIndex="8">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip prefWidth="300.0" text="%backglass.directb2s_sidebar.only_enabled_for_backglasses_with_illuminations" wrapText="true" />
+                                       </tooltip>
+                                    </Label>
+                                 </children>
+                              </GridPane>
                            </children>
                         </VBox>
-                     </content>
-                  </ScrollPane>
+
+                        <!-- file metadata -->
+                        <VBox styleClass="sidebar-section">
+                           <children>
+                              <Label styleClass="sm-caption" text="%tables.tables_sidebar_directb2s.directb2s_file_metadata" />
+                              <GridPane styleClass="sm-fact-grid">
+                                 <columnConstraints>
+                                    <ColumnConstraints minWidth="230.0" prefWidth="230.0" />
+                                    <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                                 </columnConstraints>
+                                 <children>
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.name" />
+                                    <Label fx:id="nameLabel" styleClass="sm-text-bold" text="-" GridPane.columnIndex="1" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.table_type" GridPane.rowIndex="1" />
+                                    <Label fx:id="typeLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.author" GridPane.rowIndex="2" />
+                                    <Label fx:id="authorLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.artwork" GridPane.rowIndex="3" />
+                                    <Label fx:id="artworkLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.grill_height" GridPane.rowIndex="4" />
+                                    <Label fx:id="grillLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_data_elements" GridPane.rowIndex="5" />
+                                    <Label fx:id="b2sElementsLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.bulbs" GridPane.rowIndex="6" />
+                                    <Label fx:id="bulbsLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.number_of_players" GridPane.rowIndex="7" />
+                                    <Label fx:id="playersLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="7" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.file_size" GridPane.rowIndex="8" />
+                                    <Label fx:id="filesizeLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="8" />
+                                    <Label styleClass="sm-hint" text="%backglass.directb2s_sidebar.modification_date" GridPane.rowIndex="9" />
+                                    <Label fx:id="modificationDateLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="9" />
+                                 </children>
+                              </GridPane>
+                           </children>
+                        </VBox>
+                     </children>
+                  </VBox>
 
                   <VBox fx:id="emptyDataBox">
                      <children>

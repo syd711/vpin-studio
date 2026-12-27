@@ -159,8 +159,7 @@ public class VpxPluginsSection {
     for (Plugin plugin : plugins) {
       boolean enabled = plugin.isInstalled() && plugin.isEnabled();
       ToggleButton pill = FilterPills.create(group, plugin.getName(), enabled ? ThemeColors.OK : ThemeColors.DISABLED);
-      pill.setTooltip(new Tooltip(Messages.get(!plugin.isInstalled() ? KEY + "not_installed"
-          : enabled ? KEY + "enabled" : "backglass.directb2s_admin.status_disabled")));
+      pill.setTooltip(new Tooltip(Messages.get(getStatusKey(plugin))));
       pill.setSelected(plugin.getId().equals(selectedPluginId));
       pill.setOnAction(e -> {
         selectedPluginId = plugin.getId();
@@ -452,13 +451,28 @@ public class VpxPluginsSection {
     return grid;
   }
 
+  private static String getStatusKey(Plugin plugin) {
+    if (!plugin.isInstalled()) {
+      return KEY + "not_installed";
+    }
+    if (VpxPlugins.isBackglassPlugin(plugin.getId())) {
+      return KEY + (plugin.isEnabled() ? "backglass_default" : "backglass_default_available");
+    }
+    return plugin.isEnabled() ? KEY + "enabled" : "backglass.directb2s_admin.status_disabled";
+  }
+
+  /** the VPinballX.ini only defines the default of the backglass plugins, the ini of a table can enable another one */
   private CheckBox enabledCheckBox(Plugin plugin, boolean editable) {
-    CheckBox checkBox = new CheckBox(Messages.get(KEY + "enabled"));
+    boolean backglassPlugin = VpxPlugins.isBackglassPlugin(plugin.getId());
+    CheckBox checkBox = new CheckBox(Messages.get(KEY + (backglassPlugin ? "backglass_default" : "enabled")));
     checkBox.getStyleClass().add("sm-text");
     checkBox.setMinWidth(Region.USE_PREF_SIZE);
     checkBox.setSelected(plugin.isEnabled());
     checkBox.setDisable(!editable);
-    checkBox.setTooltip(new Tooltip(Messages.get(KEY + "enable_tooltip")));
+    Tooltip tooltip = new Tooltip(Messages.get(KEY + (backglassPlugin ? "backglass_default_tooltip" : "enable_tooltip")));
+    tooltip.setWrapText(true);
+    tooltip.setMaxWidth(400);
+    checkBox.setTooltip(tooltip);
     checkBox.setOnAction(e -> actions.setPluginEnabled(plugin, checkBox));
     return checkBox;
   }

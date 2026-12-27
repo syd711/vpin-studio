@@ -227,12 +227,14 @@ public class ComponentRepresentation {
       return false;
     }
 
-    if (ComponentType.vpinball.equals(type) || ComponentType.vpinmame.equals(type)) {
-      // a newer build than the latest release is no update
-      Integer c = VpxVersions.compare(installedVersion, latestReleaseVersion);
-      if (c != null && c >= 0) {
-        return false;
-      }
+    // a newer version than the latest release is no update, e.g. a development build
+    Integer c = VpxVersions.compare(installedVersion, latestReleaseVersion);
+    if (c != null && c > 0) {
+      return false;
+    }
+    // only the tags of these components contain the build number, others may differ in a suffix like "-BETA2"
+    if (c != null && c == 0 && (ComponentType.vpinball.equals(type) || ComponentType.vpinmame.equals(type))) {
+      return false;
     }
     return !installedVersion.equals(latestReleaseVersion);
   }

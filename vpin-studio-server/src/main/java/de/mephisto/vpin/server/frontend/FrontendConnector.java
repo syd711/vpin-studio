@@ -102,7 +102,16 @@ public interface FrontendConnector {
   }
 
   /**
-   * Removes the VPS id from the information file of the table, for frontends that link tables by this id. Without
+   * @return the VPS version id of the information file of the table, null if there is none or if the file is shared by
+   * several tables
+   */
+  @Nullable
+  default String getTableInfoVpsVersionId(int id) {
+    return null;
+  }
+
+  /**
+   * Removes the VPS ids from the information file of the table, for frontends that link tables by this id. Without
    * this, a table whose VPS link has been reset would be linked again.
    */
   default void removeTableInfoVpsId(int id) {

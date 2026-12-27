@@ -209,9 +209,6 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
   @FXML
   private ComboBox<String> directB2SCombo;
 
-  @FXML
-  private ScrollPane dataBoxScrollPane;
-
   //-- Editors
 
   @FXML
@@ -369,7 +366,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    dataBoxScrollPane.managedProperty().bindBidirectional(dataBoxScrollPane.visibleProperty());
+    dataBox.managedProperty().bindBidirectional(dataBox.visibleProperty());
     emptyDataBox.managedProperty().bindBidirectional(emptyDataBox.visibleProperty());
     versionSelectorPane.managedProperty().bindBidirectional(versionSelectorPane.visibleProperty());
     noneActiveInfo.managedProperty().bindBidirectional(noneActiveInfo.visibleProperty());
@@ -389,7 +386,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     view5.setFitHeight(18);
     backglassManagerBtn.setGraphic(view5);
 
-    dataBoxScrollPane.setVisible(false);
+    dataBox.setVisible(false);
     emptyDataBox.setVisible(true);
 
     directB2SCombo.valueProperty().addListener((obs, o, n) -> {
@@ -776,7 +773,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     openDefaultPictureBtn.setDisable(!g.isPresent() || !directb2sAvailable);
     uploadBtn.setDisable(!g.isPresent());
     reloadBtn.setDisable(!g.isPresent());
-    dataBoxScrollPane.setVisible(g.isPresent() && directb2sAvailable);
+    dataBox.setVisible(g.isPresent() && directb2sAvailable);
     emptyDataBox.setVisible(!g.isPresent() || !directb2sAvailable);
 
     setDisable(b2sSettings, true);

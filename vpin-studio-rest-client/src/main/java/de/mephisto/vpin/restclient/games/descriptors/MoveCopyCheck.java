@@ -1,7 +1,9 @@
 package de.mephisto.vpin.restclient.games.descriptors;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The result of checking tables before they are moved, copied or restored to a VPX emulator: which optional steps are
@@ -44,6 +46,15 @@ public class MoveCopyCheck {
    * The names of these folders, relative to the tables folder of the target.
    */
   private List<String> existingFolders = new ArrayList<>();
+  /**
+   * The full path of the table file at the target for each naming of the table folder, only set for a single table.
+   */
+  private Map<SubfolderNaming, String> targetFiles = new LinkedHashMap<>();
+  /**
+   * The full path of the table file at the target if no subfolder is created, only set for a single table and targets
+   * where the subfolder is optional.
+   */
+  private String targetFileWithoutSubfolder;
 
   public boolean isCoinDoorSettingsDiffer() {
     return coinDoorSettingsDiffer;
@@ -115,5 +126,21 @@ public class MoveCopyCheck {
 
   public void setExistingFolders(List<String> existingFolders) {
     this.existingFolders = existingFolders;
+  }
+
+  public Map<SubfolderNaming, String> getTargetFiles() {
+    return targetFiles;
+  }
+
+  public void setTargetFiles(Map<SubfolderNaming, String> targetFiles) {
+    this.targetFiles = targetFiles;
+  }
+
+  public String getTargetFileWithoutSubfolder() {
+    return targetFileWithoutSubfolder;
+  }
+
+  public void setTargetFileWithoutSubfolder(String targetFileWithoutSubfolder) {
+    this.targetFileWithoutSubfolder = targetFileWithoutSubfolder;
   }
 }

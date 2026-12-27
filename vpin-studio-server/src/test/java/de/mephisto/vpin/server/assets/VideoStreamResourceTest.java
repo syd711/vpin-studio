@@ -9,7 +9,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -100,7 +99,9 @@ public class VideoStreamResourceTest {
     }
   }
 
-  @Configuration
+  /**
+   * No @Configuration, the component scan of the Spring Boot tests would find it and fail with a second localeResolver.
+   */
   @EnableWebMvc
   @Import({VideoStreamResource.class, MediaStub.class})
   static class TestConfig {

@@ -23,13 +23,30 @@
   changed in the dialogs and in the server settings of the preferences. The new option "VPS Name" uses the name of the VPS entry,
   e.g. `Twister (Sega 1996)`. Tables without VPS entry use the name of the table file. The naming selected last for "Move/Copy"
   has to be selected again once.
+- **Move/Copy Preview**: The "Move/Copy" dialog shows the target path of the table file for the selected folder naming if a
+  single table is selected.
 - **Table Upload**: The guessed VPS entry of a new table can be changed before the upload. The table is linked with the selected
   entry, only its version is matched automatically.
+- **Asset Selection**: The dialog to select the assets of an archive or media pack can be resized and maximized.
+- **VPS Version in `.info` Files**: The selected VPS version of a table is also saved in its `.info` file (`VPSVersionId`), so it
+  is kept if the database is lost or the table folder is moved to another PC. Files without this field and files shared by
+  several tables of a folder are matched automatically as before.
 - **Controller Setup**: The "True Fullscreen Enabled" warning names the emulators whose launch script has to be changed and
   ignores disabled emulators.
+- **Freezy Updates**: Freezy can be installed and updated from a remote Studio client, not only on the cabinet.
+- **Ignored Component Versions**: Versions ignored in the "Updates" view stay in the release list, marked as "ignored", and can
+  be offered as update again with "Show ignored versions again".
 - **Fixes**:
+  - An update was shown for components that are newer than the latest release, e.g. for development builds of Freezy.
+  - The disabled install button of the "Updates" view did not explain that most components can only be installed with the Studio
+    client on the cabinet.
+  - Tables were started with `VPinballX64.exe` instead of the executable of the PinUP Popper emulator if its launch script
+    starts another one directly, e.g. `VPinballX_BGFX64.exe`, without the `VPXEXE` variable. The settings folder of the script
+    (`-PrefPath`) is also found if its path is built from several variables.
   - Tables were handled as if the old B2S server shows their backglasses if the B2S plugin of VPX 10.9 was disabled in favor of
     the B2S Pro plugin.
+  - The "Filter Selection" button of the table and patch upload dialogs disappeared if all additional assets of the archive were
+    deselected, so the selection could not be changed again.
   - The "True Fullscreen Enabled" warning in "Controller Setup" was always shown for frontends other than PinUP Popper.
   - The pause menu in apron mode did not fill the display and was not centered with "Auto-Scaling" enabled.
   - The silver bar of the pause menu did not fill the width of the screen if the menu was scaled down, e.g. on Full HD monitors.

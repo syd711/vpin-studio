@@ -14,11 +14,23 @@ public class ComponentRepresentationTest {
     assertFalse(isVersionDiff("v3.7.0-1300-abcdef0"));
   }
 
+  @Test
+  void isVersionDiff_freezy_ignoresNewerVersions() {
+    assertFalse(isVersionDiff(ComponentType.freezy, "v2.5.1-CORE-r9", "v2.5.0"));
+    assertFalse(isVersionDiff(ComponentType.freezy, "v2.5.0", "v2.5.0"));
+    assertTrue(isVersionDiff(ComponentType.freezy, "v2.5.1-CORE-r9", "v3.0.0"));
+    assertTrue(isVersionDiff(ComponentType.freezy, "v2.2.0-BETA2", "v2.2.0"));
+  }
+
   private static boolean isVersionDiff(String installed) {
+    return isVersionDiff(ComponentType.vpinmame, installed, "v3.7.0-1262-22e78fd");
+  }
+
+  private static boolean isVersionDiff(ComponentType type, String installed, String latest) {
     ComponentRepresentation component = new ComponentRepresentation();
-    component.setType(ComponentType.vpinmame);
+    component.setType(type);
     component.setInstalledVersion(installed);
-    component.setLatestReleaseVersion("v3.7.0-1262-22e78fd");
+    component.setLatestReleaseVersion(latest);
     return component.isVersionDiff();
   }
 }

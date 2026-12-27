@@ -180,7 +180,9 @@ public class AssetFilterPanelController implements Initializable {
         || assetNixLabel.isVisible()
         || assetScvLabel.isVisible()
         || assetDmdLabel.isVisible()
-        || assetRomLabel.isVisible());
+        || assetRomLabel.isVisible()
+        // keep the filter button reachable if all assets have been excluded
+        || !uploaderAnalysis.getExclusions().isEmpty());
   }
 
   public void setData(Stage parentStage, GameRepresentation game, AssetType filteringMode) {

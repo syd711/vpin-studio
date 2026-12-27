@@ -195,6 +195,25 @@ public class ComponentServiceTest {
     assertFalse(service.ignoreVersion(ComponentType.freezy, "1.9.0"));
   }
 
+  @Test
+  void ignoredVersion_staysInTheReleases_andCanBeReset() throws IOException {
+    Component component = componentWithType(ComponentType.freezy);
+    when(componentRepository.findByType(ComponentType.freezy)).thenReturn(Optional.of(component));
+    GithubRelease latest = mock(GithubRelease.class);
+    when(latest.getTag()).thenReturn("v3.0.0");
+    GithubRelease previous = mock(GithubRelease.class);
+    when(previous.getTag()).thenReturn("v2.5.0");
+    when(freezyComponent.loadReleases()).thenReturn(List.of(latest, previous));
+
+    service.ignoreVersion(ComponentType.freezy, "v3.0.0");
+    assertEquals("v2.5.0", component.getLatestReleaseVersion());
+    assertEquals(List.of(latest, previous), service.getReleases(ComponentType.freezy));
+
+    assertTrue(service.resetIgnoredVersions(ComponentType.freezy));
+    assertNull(component.getIgnoredVersions());
+    assertEquals("v3.0.0", component.getLatestReleaseVersion());
+  }
+
   // ---- getReleases ----
 
   @Test

@@ -19,7 +19,7 @@
 
 <BorderPane fx:id="root" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefWidth="1180.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.MediaUploadController">
    <top>
-      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
    <center>
       <VBox spacing="14.0" BorderPane.alignment="CENTER">
@@ -109,8 +109,11 @@
                                     <TableColumn fx:id="columnFilename" minWidth="100.0" prefWidth="360.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.media_upload.archive_entry" />
                                     <TableColumn fx:id="columnPreview" minWidth="10.0" prefWidth="250.0" sortable="false" style="-fx-alignment: CENTER;" text="%backglass.res_generator.preview" />
                                     <TableColumn fx:id="columnAssetType" minWidth="100.0" prefWidth="140.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.media_upload.asset_type" />
-                                    <TableColumn fx:id="columnTarget" minWidth="10.0" prefWidth="300.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.media_upload.target" />
+                                    <TableColumn fx:id="columnTarget" minWidth="100.0" prefWidth="300.0" style="-fx-alignment: CENTER_LEFT;" text="%tables.media_upload.target" />
                                  </columns>
+                                 <columnResizePolicy>
+                                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN" />
+                                 </columnResizePolicy>
                               </TableView>
                            </children>
                         </StackPane>

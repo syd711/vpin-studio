@@ -1,6 +1,8 @@
 package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.connectors.vps.matcher.VpsMatch;
+import de.mephisto.vpin.connectors.vps.model.VpsTable;
+import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import de.mephisto.vpin.connectors.vps.model.VPSChanges;
 import de.mephisto.vpin.restclient.games.GamesLoadingProgress;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -890,8 +892,8 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
   /**
    * Standalone mode has no database with VPS links and no import that matches the tables, but e.g. competitions need
    * them: a table that is not linked yet is linked with the VPS table of its information file (see
-   * {@link de.mephisto.vpin.server.vpx.VpxTableInfoFile}). The file only has the id of the VPS table, the table version is
-   * searched by the auto-match. A table without such an id is auto-matched. This runs once per table, as the result is
+   * {@link de.mephisto.vpin.server.vpx.VpxTableInfoFile}). The version of the file is used if it belongs to this VPS table,
+   * otherwise it is searched by the auto-match. A table without such an id is auto-matched. This runs once per table, as the result is
    * stored. No information file is written here, that would create one for every table.
    * <p>
    * The link is saved without {@link GameService#vpsLink}, its events would build the game again.
@@ -916,19 +918,23 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
       if (StringUtils.isEmpty(vpsId)) {
         return autoMatchStandaloneGame(game, gameDetails);
       }
-      if (vpsService.getTableById(vpsId) == null) {
+      VpsTable vpsTable = vpsService.getTableById(vpsId);
+      if (vpsTable == null) {
         //probably newer than the local VPS database
         return gameDetails;
       }
 
+      VpsTableVersion infoVersion = vpsTable.getTableVersionById(frontendService.getTableInfoVpsVersionId(game.getId()));
+      //also with a known VPS version, for the version of the table itself
       VpsMatch match = findTableVersion(game, vpsId);
+      String matchedVersionId = match != null ? match.getExtTableVersionId() : null;
       if (!vpsId.equals(frontendService.getTableInfoVpsId(game.getId()))) {
         //reset or changed by the user during the auto-match
         return gameDetails;
       }
 
       GameDetails linked = gameDetailsRepositoryService.linkVpsTableIfUnlinked(game.getId(), vpsId,
-          match != null ? match.getExtTableVersionId() : null, match != null ? match.getVersion() : null);
+          infoVersion != null ? infoVersion.getId() : matchedVersionId, match != null ? match.getVersion() : null);
       if (linked == null) {
         return gameDetails;
       }

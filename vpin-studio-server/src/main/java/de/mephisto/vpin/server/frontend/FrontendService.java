@@ -142,7 +142,7 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
   public void vpsLink(int gameId, String extTableId, String extTableVersionId) {
     getFrontendConnector().vpsLink(gameId, extTableId, extTableVersionId);
-    writeTableInfoFile(gameId, null);
+    writeTableInfoFile(gameId, null, true);
   }
 
   /**
@@ -159,7 +159,21 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   }
 
   /**
-   * Removes the VPS id from the information file of the table, see {@link FrontendConnector#removeTableInfoVpsId(int)}
+   * @return the VPS version id of the information file of the table, see {@link FrontendConnector#getTableInfoVpsVersionId(int)}.
+   * It has to be checked if the version belongs to the VPS table.
+   */
+  @Nullable
+  public String getTableInfoVpsVersionId(int gameId) {
+    if (getFrontendType() == FrontendType.Standalone) {
+      return getFrontendConnector().getTableInfoVpsVersionId(gameId);
+    }
+    File tableFile = getVpxTableFile(gameId);
+    VpxTableInfoFile info = tableFile != null ? VpxTableInfoFile.read(tableFile) : null;
+    return info != null && info.getVpsVersionId() != null && !VpxTableInfoFile.isShared(tableFile) ? info.getVpsVersionId() : null;
+  }
+
+  /**
+   * Removes the VPS ids from the information file of the table, see {@link FrontendConnector#removeTableInfoVpsId(int)}
    */
   public void removeTableInfoVpsId(int gameId) {
     if (getFrontendType() == FrontendType.Standalone) {
@@ -191,6 +205,13 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
    * @param tableDetails the current table details, null to read them from the frontend
    */
   public void writeTableInfoFile(int gameId, @Nullable TableDetails tableDetails) {
+    writeTableInfoFile(gameId, tableDetails, false);
+  }
+
+  /**
+   * @param linkChanged true to also remove the VPS version of the file if the table is linked without a version
+   */
+  private void writeTableInfoFile(int gameId, @Nullable TableDetails tableDetails, boolean linkChanged) {
     try {
       Game game = getOriginalGame(gameId);
       if (game == null || !game.isVpxGame() || !game.getEmulator().isPerTableFileStructureSupported()) {
@@ -207,8 +228,11 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
         }
       }
       GameDetails gameDetails = gameDetailsRepositoryService.findByPupId(gameId);
-      String vpsId = gameDetails != null && !StringUtils.isEmpty(gameDetails.getExtTableId()) ? gameDetails.getExtTableId() : game.getExtTableId();
-      VpxTableInfoFile.write(tableFile, game.getEmulator().getGamesFolder(), tableDetails, vpsId);
+      boolean linked = gameDetails != null && !StringUtils.isEmpty(gameDetails.getExtTableId());
+      String vpsId = linked ? gameDetails.getExtTableId() : game.getExtTableId();
+      String vpsVersionId = StringUtils.trimToNull(linked ? gameDetails.getExtTableVersionId() : game.getExtTableVersionId());
+      VpxTableInfoFile.write(tableFile, game.getEmulator().getGamesFolder(), tableDetails, vpsId,
+          linkChanged ? StringUtils.defaultString(vpsVersionId) : vpsVersionId);
     }
     catch (Exception e) {
       LOG.warn("Failed to write the table information file of game {}: {}", gameId, e.getMessage(), e);

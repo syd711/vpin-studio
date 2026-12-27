@@ -358,38 +358,19 @@ public class GameMoveCopyService {
         perTableTarget ? "per table" : "shared", targetEmulator.getEmulatorVersion());
 
     //resolve the target file, preserving a possible subfolder structure
-    String relativeName = original.getGameFileName();
-    File target;
-    File targetSubFolder = null;
-    boolean overwriteExistingFolder = false;
-    if (createSubfolder) {
-      String subFolderName = resolveSubfolderName(original, subfolderNaming);
-      targetSubFolder = new File(targetEmulator.getGamesFolder(), subFolderName);
-      //VPX 10.8.1/10.9: the user has confirmed to copy into the existing folder, see check(..)
-      boolean overwrite = perTableTarget && descriptor.isOverwriteExistingFolder() && targetSubFolder.isDirectory()
-          && !isSourceTableFolder(original, targetSubFolder);
-      if (overwrite) {
-        LOG.info("Copying \"{}\" into the existing folder \"{}\", existing files are overwritten", original.getGameDisplayName(), targetSubFolder.getAbsolutePath());
-        overwriteExistingFolder = true;
-      }
-      else {
-        targetSubFolder = FileUtils.uniqueFolder(targetSubFolder);
-      }
+    TargetFile targetFile = resolveTargetFile(original, targetEmulator, createSubfolder ? subfolderNaming : null, descriptor.isOverwriteExistingFolder());
+    File target = targetFile.file();
+    File targetSubFolder = targetFile.subfolder();
+    boolean overwriteExistingFolder = targetFile.existingFolder();
+    if (overwriteExistingFolder) {
+      LOG.info("Copying \"{}\" into the existing folder \"{}\", existing files are overwritten", original.getGameDisplayName(), targetSubFolder.getAbsolutePath());
+    }
+    if (targetSubFolder != null) {
       targetSubFolder.mkdirs();
       if (perTableTarget && !skipPinMAME) {
         //must exist before the moved table is resolved, so that all its files are looked up next to it
         folderLookupService.createPerTableFileStructure(targetSubFolder);
       }
-      target = new File(targetSubFolder, sourceFile.getName());
-    }
-    else if (FileUtils.lastSeparatorIndex(relativeName) >= 0) {
-      String subFolderName = relativeName.substring(0, FileUtils.lastSeparatorIndex(relativeName));
-      targetSubFolder = FileUtils.uniqueFolder(new File(targetEmulator.getGamesFolder(), subFolderName));
-      targetSubFolder.mkdirs();
-      target = new File(targetSubFolder, sourceFile.getName());
-    }
-    else {
-      target = FileUtils.uniqueFile(new File(targetEmulator.getGamesFolder(), sourceFile.getName()));
     }
 
     org.apache.commons.io.FileUtils.copyFile(sourceFile, target);
@@ -1107,6 +1088,60 @@ public class GameMoveCopyService {
   }
 
   /**
+   * The table file at the target of a move/copy.
+   *
+   * @param subfolder      the folder of the table, null if the file is placed directly into the tables folder
+   * @param existingFolder true if the files are copied into an already existing table folder
+   */
+  record TargetFile(@NonNull File file, @Nullable File subfolder, boolean existingFolder) {
+  }
+
+  /**
+   * Resolves where the table file is placed at the target, without creating anything. Also used for the preview of the
+   * dialog, see {@link MoveCopyCheck#getTargetFiles()}.
+   *
+   * @param subfolderNaming   the naming of the new subfolder, null to preserve the subfolder structure of the source
+   * @param useExistingFolder VPX 10.8.1/10.9 layout: use an existing table folder instead of a new one with a unique
+   *                          name, the user has to confirm this, see {@link #check(List, int, SubfolderNaming)}
+   */
+  TargetFile resolveTargetFile(Game original, GameEmulator targetEmulator, @Nullable SubfolderNaming subfolderNaming, boolean useExistingFolder) {
+    File gamesFolder = targetEmulator.getGamesFolder();
+    String fileName = original.getGameFile().getName();
+    String relativeName = original.getGameFileName();
+    if (subfolderNaming != null) {
+      File subfolder = new File(gamesFolder, resolveSubfolderName(original, subfolderNaming));
+      boolean existing = targetEmulator.isPerTableFileStructureSupported() && useExistingFolder && subfolder.isDirectory()
+          && !isSourceTableFolder(original, subfolder);
+      if (!existing) {
+        subfolder = FileUtils.uniqueFolder(subfolder);
+      }
+      return new TargetFile(new File(subfolder, fileName), subfolder, existing);
+    }
+    int separator = FileUtils.lastSeparatorIndex(relativeName);
+    if (separator >= 0) {
+      File subfolder = FileUtils.uniqueFolder(new File(gamesFolder, relativeName.substring(0, separator)));
+      return new TargetFile(new File(subfolder, fileName), subfolder, false);
+    }
+    return new TargetFile(FileUtils.uniqueFile(new File(gamesFolder, fileName)), null, false);
+  }
+
+  /**
+   * The preview of the table file at the target for every folder naming. An existing table folder is shown as it is,
+   * because the user is asked to use it before anything is copied.
+   */
+  void addTargetFiles(MoveCopyCheck check, Game game, GameEmulator targetEmulator) {
+    if (targetEmulator.getGamesFolder() == null || game.getGameFile() == null || StringUtils.isEmpty(game.getGameFileName())) {
+      return;
+    }
+    for (SubfolderNaming naming : SubfolderNaming.values()) {
+      check.getTargetFiles().put(naming, resolveTargetFile(game, targetEmulator, naming, true).file().getAbsolutePath());
+    }
+    if (!targetEmulator.isPerTableFileStructureSupported()) {
+      check.setTargetFileWithoutSubfolder(resolveTargetFile(game, targetEmulator, null, false).file().getAbsolutePath());
+    }
+  }
+
+  /**
    * Resolves the subfolder name a table is placed into when {@code createSubfolder} is enabled,
    * sanitizing it for use as a Windows folder name.
    */
@@ -1177,6 +1212,9 @@ public class GameMoveCopyService {
     check.setCoinDoorSettingsDiffer(sourceEmulator != null && isCoinDoorSettingsDiffer(sourceEmulator, targetEmulator));
     check.setMediaFolderMissing(!hasMediaFolder(targetEmulator));
     check.setMaxPathLength(MAX_PATH_LENGTH);
+    if (gameIds.size() == 1) {
+      addTargetFiles(check, games.get(0), targetEmulator);
+    }
 
     if (!targetEmulator.isPerTableFileStructureSupported()) {
       return check;

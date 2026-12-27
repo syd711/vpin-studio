@@ -46,6 +46,13 @@ public class ComponentServiceClient extends VPinStudioClientService {
     return getRestClient().put(API + "components/ignoreversion/" + type.name() + "/" + version, new HashMap<>(), Boolean.class);
   }
 
+  /**
+   * Offers all ignored versions as update again.
+   */
+  public boolean resetIgnoredVersions(ComponentType type) throws Exception {
+    return getRestClient().put(API + "components/resetignoredversions/" + type.name(), new HashMap<>(), Boolean.class);
+  }
+
   public boolean setTargetFolder(ComponentType type, String targetFolder) throws Exception {
     Map<String, Object> body = new HashMap<>();
     body.put("targetFolder", targetFolder);

@@ -65,7 +65,7 @@ public class VpxTableInfoFileTest {
   void write_createsInfoFileNamedAfterTheFolder() throws Exception {
     File table = createTable("Twister (Sega 1996)", "Twister v1.1.vpx");
 
-    File written = VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "abc123");
+    File written = VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "abc123", "v1");
 
     assertThat(written).isEqualTo(new File(table.getParentFile(), "Twister (Sega 1996).info"));
     VpxTableInfoFile info = VpxTableInfoFile.read(table);
@@ -78,14 +78,14 @@ public class VpxTableInfoFileTest {
     assertThat(info.getIpdbId()).isEqualTo("2984");
 
     //unchanged: not written again
-    assertThat(VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "abc123")).isNull();
+    assertThat(VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "abc123", "v1")).isNull();
   }
 
   @Test
   void write_tableInGamesFolderIsNamedAfterTheTable() throws Exception {
     File table = createTable("Tables", "Twister.vpx");
 
-    File written = VpxTableInfoFile.write(table, table.getParentFile(), tableDetails(), null);
+    File written = VpxTableInfoFile.write(table, table.getParentFile(), tableDetails(), null, null);
 
     assertThat(written).isEqualTo(new File(table.getParentFile(), "Twister.info"));
   }
@@ -96,7 +96,7 @@ public class VpxTableInfoFileTest {
     File existing = new File(table.getParentFile(), "Twister v1.1.info");
     write(existing, "{\"Info\": {\"Title\": \"Old\", \"Description\": \"Desc\", \"VPSId\": \"keep\"}, \"User\": {\"Rating\": 8}}");
 
-    File written = VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), null);
+    File written = VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), null, null);
 
     assertThat(written).isEqualTo(existing);
     JsonNode json = new ObjectMapper().readTree(existing);
@@ -111,7 +111,7 @@ public class VpxTableInfoFileTest {
     File table = createTable("Twister (Sega 1996)", "Twister v1.1.vpx");
     write(new File(table.getParentFile(), "Twister v1.1.info"), "{\"Info\": {\"Title\": \"Old\"}, \"User\": {\"Tags\": [\"a\"]}}");
 
-    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), null);
+    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), null, null);
 
     assertThat(VpxTableInfoFile.read(table).getTags()).containsExactly("a");
   }
@@ -160,7 +160,7 @@ public class VpxTableInfoFileTest {
   void removeVpsId_keepsOtherFields() throws Exception {
     File table = createTable("Twister (Sega 1996)", "Twister v1.1.vpx");
     File existing = new File(table.getParentFile(), "Twister (Sega 1996).info");
-    write(existing, "{\"Info\": {\"Title\": \"Twister\", \"VPSId\": \"abc123\", \"Version\": \"1.1\"}, \"User\": {\"Rating\": 8}, \"VPX\": {\"RunCount\": 3}}");
+    write(existing, "{\"Info\": {\"Title\": \"Twister\", \"VPSId\": \"abc123\", \"VPSVersionId\": \"v1\", \"Version\": \"1.1\"}, \"User\": {\"Rating\": 8}, \"VPX\": {\"RunCount\": 3}}");
 
     assertThat(VpxTableInfoFile.removeVpsId(table)).isTrue();
 
@@ -180,5 +180,40 @@ public class VpxTableInfoFileTest {
       assertThat(VpxTableInfoFile.removeVpsId(table)).isFalse();
       assertThat(infoFile).hasContent(content);
     }
+  }
+
+  @Test
+  void write_vpsVersionId() throws Exception {
+    File table = createTable("Twister", "Twister.vpx");
+    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "abc123", "v1");
+
+    // unknown version or VPS table: kept
+    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "abc123", null);
+    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), null, null);
+    assertThat(VpxTableInfoFile.read(table).getVpsVersionId()).isEqualTo("v1");
+
+    // another VPS table: the version does not belong to it
+    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "def456", null);
+    assertThat(VpxTableInfoFile.read(table).getVpsId()).isEqualTo("def456");
+    assertThat(VpxTableInfoFile.read(table).getVpsVersionId()).isNull();
+
+    // linked without a version
+    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "def456", "v2");
+    VpxTableInfoFile.write(table, tempDir.toFile(), tableDetails(), "def456", "");
+    assertThat(VpxTableInfoFile.read(table).getVpsVersionId()).isNull();
+  }
+
+  @Test
+  void isShared_onlyForAFileNamedAfterAFolderWithSeveralTables() throws Exception {
+    File table = createTable("Twister", "Twister v1.vpx");
+    assertThat(VpxTableInfoFile.isShared(table)).isFalse();
+    write(new File(table.getParentFile(), "Twister.info"), "{\"Info\": {}}");
+    assertThat(VpxTableInfoFile.isShared(table)).isFalse();
+
+    File other = createTable("Twister", "Twister v2.vpx");
+    assertThat(VpxTableInfoFile.isShared(table)).isTrue();
+
+    write(new File(table.getParentFile(), "Twister v2.info"), "{\"Info\": {}}");
+    assertThat(VpxTableInfoFile.isShared(other)).isFalse();
   }
 }

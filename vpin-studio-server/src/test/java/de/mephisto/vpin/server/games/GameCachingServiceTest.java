@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.connectors.vps.matcher.VpsMatch;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
+import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
@@ -371,6 +372,23 @@ public class GameCachingServiceTest {
 
     assertLink(service.getKnownGames(EMU_ID).getFirst(), "abc123", "v1", "1.1");
     verify(vpsService, times(1)).autoMatch(any(Game.class), anyBoolean());
+  }
+
+  @Test
+  void tableInfoVpsVersionId_isUsedIfItBelongsToTheVpsTable() {
+    setUpStandalone(FrontendType.Standalone);
+    VpsTableVersion version = new VpsTableVersion();
+    version.setId("v5");
+    VpsTable vpsTable = new VpsTable();
+    vpsTable.setTableFiles(new ArrayList<>(List.of(version)));
+    when(vpsService.getTableById("abc123")).thenReturn(vpsTable);
+
+    when(frontendService.getTableInfoVpsVersionId(1)).thenReturn("other");
+    assertLink(service.getGame(1), "abc123", "v1", "1.1");
+
+    storedLinks.put(1, new String[]{null, null, null});
+    when(frontendService.getTableInfoVpsVersionId(1)).thenReturn("v5");
+    assertLink(service.invalidate(1), "abc123", "v5", "1.1");
   }
 
   @Test

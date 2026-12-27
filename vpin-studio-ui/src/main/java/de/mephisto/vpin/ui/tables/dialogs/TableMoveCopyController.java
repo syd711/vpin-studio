@@ -24,6 +24,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -130,6 +132,14 @@ public class TableMoveCopyController implements Initializable, DialogController 
   @FXML
   private ToggleGroup subfolderNamingGroup;
 
+  /**
+   * The preview of the table file at the target, only shown for a single table.
+   */
+  @FXML
+  private HBox targetPathBox;
+  @FXML
+  private Label targetPathLabel;
+
   @FXML
   private Button okBtn;
 
@@ -160,6 +170,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
   private void onSubfolderToggle(ActionEvent e) {
     userSubfolderSelection = subfolderCheckBox.isSelected();
     subfolderNamingBox.setDisable(!subfolderCheckBox.isSelected());
+    updateTargetPath();
   }
 
   /**
@@ -222,6 +233,19 @@ public class TableMoveCopyController implements Initializable, DialogController 
     setVisible(exportMediasNoteLabel, mediaFolderMissing && perTable);
     exportMediasCheckBox.setSelected(mediaFolderMissing || isExportMediasSetting());
     refreshSkippedAssets();
+    updateTargetPath();
+  }
+
+  /**
+   * Shows where the table file is placed with the selected folder naming, the paths are resolved by the server.
+   */
+  private void updateTargetPath() {
+    String path = null;
+    if (checkResult != null) {
+      path = subfolderCheckBox.isSelected() ? checkResult.getTargetFiles().get(getSelectedSubfolderNaming()) : checkResult.getTargetFileWithoutSubfolder();
+    }
+    targetPathLabel.setText(path != null ? path : "–");
+    targetPathLabel.setTooltip(path != null ? new Tooltip(path) : null);
   }
 
   /**
@@ -433,6 +457,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
     skipVPinMAMECheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> refreshSkippedAssets());
     subfolderNamingGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> {
       if (newValue != null) {
+        updateTargetPath();
         ServerSettings serverSettings = loadServerSettings();
         serverSettings.setSubfolderNaming(getSelectedSubfolderNaming());
         client.getPreferenceService().setJsonPreference(serverSettings);
@@ -469,6 +494,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
     this.tableOverviewController = tableOverviewController;
     this.games = games;
 
+    setVisible(targetPathBox, games.size() == 1);
     onOperationChange();
 
     //tables of different emulators can't be moved/copied together, the target must differ from the source emulator
@@ -504,6 +530,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
     setSkipVPinMAMEVisible(false);
     setVisible(exportMediasBox, false);
     setCheckResult(null);
+    setVisible(targetPathBox, false);
     okBtn.setDisable(true);
     layoutHintLabel.setText(reason);
   }

@@ -93,6 +93,42 @@ public class VpxLaunchOptionsTest {
   }
 
   @Test
+  void variablesOfOtherVariables_areResolved() {
+    String script = "set VPX=[DIREMU]\n" +
+        "set PREFS=%VPX%\\Settings\n" +
+        "start \"\" ^\r\n  VPinballX64.exe -PrefPath \"%PREFS%\\10.9\" -play \"[GAMEFULLNAME]\"\n";
+    VpxLaunchOptions options = VpxLaunchOptions.parse(script, install(), Map.of());
+    assertThat(options.prefPath()).isEqualTo(new File(install().getAbsolutePath() + File.separator + "Settings\\10.9"));
+  }
+
+  @Test
+  void startedExe_calledDirectly() {
+    // https://github.com/syd711/vpin-studio/issues/1150
+    String start = "start \"\" /D \"%VPX%\" \"%VPX%\\VPinballX_BGFX64.exe\" -PrefPath \"%VPX%\\Settings\\10.9\" -play \"%TABLE%\"\n";
+    assertThat(VpxLaunchOptions.findStartedExe(start, Map.of())).isEqualTo("VPinballX_BGFX64.exe");
+    // an unused VPXEXE and other commands do not count
+    assertThat(VpxLaunchOptions.findStartedExe("SET VPXEXE=VPinballX64.exe\n" +
+        "taskkill /f /im VPinballX_GL64.exe\n" +
+        "rem start \"\" VPinballX.exe -play \"%TABLE%\"\n" + start, Map.of())).isEqualTo("VPinballX_BGFX64.exe");
+  }
+
+  @Test
+  void startedExe_ofVariable() {
+    assertThat(VpxLaunchOptions.findStartedExe("SET VPXEXE=VPinballX_GL64.exe\n" +
+        "if NOT \"[ALTEXE]\"==\"\" (SET VPXEXE=[ALTEXE] )\n" +
+        "START /min \"\" %VPXEXE% \"[DIREMU]\" -minimized -play \"[GAMEFULLNAME]\"\n", Map.of())).isEqualTo("VPinballX_GL64.exe");
+    assertThat(VpxLaunchOptions.findStartedExe("set \"MYEXE=VPinballX-10.9.exe\"\n" +
+        "\"[DIREMU]\\%myexe%\" /Play \"[GAMEFULLNAME]\"", Map.of())).isEqualTo("VPinballX-10.9.exe");
+  }
+
+  @Test
+  void startedExe_unknown() {
+    assertThat(VpxLaunchOptions.findStartedExe(null, Map.of())).isNull();
+    assertThat(VpxLaunchOptions.findStartedExe("START \"\" [ALTEXE] -play \"[GAMEFULLNAME]\"", Map.of())).isNull();
+    assertThat(VpxLaunchOptions.findStartedExe("taskkill /im VPinballX64.exe", Map.of())).isNull();
+  }
+
+  @Test
   void of_readsExeParametersAndLaunchScript() {
     File pref = tempDir.resolve("prefs").toFile();
     GameEmulator emulator = mock(GameEmulator.class);

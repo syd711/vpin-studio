@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
@@ -122,6 +123,44 @@ public class GameMoveCopyServiceMigrationTest {
     vpsTable.setYear(1993);
     when(vpsService.getTableById("abc")).thenReturn(vpsTable);
     assertThat(service.resolveSubfolderName(original, SubfolderNaming.VPS_NAME)).isEqualTo("Twilight Zone - Special (Bally 1993)");
+  }
+
+  @Test
+  void addTargetFiles_everyNamingWithoutCreatingFolders() {
+    original.setGameName("TZ");
+    original.setGameFileName("Folder/Twilight Zone.vpx");
+    original.setGameDisplayName("Twilight Zone (Bally 1993)");
+
+    MoveCopyCheck check = new MoveCopyCheck();
+    service.addTargetFiles(check, original, target);
+    File games = target.getGamesFolder();
+    //the existing folder "Twilight Zone" is used after the user has confirmed it
+    assertThat(check.getTargetFiles()).containsOnly(
+        Map.entry(SubfolderNaming.TABLE_NAME, new File(games, "TZ/Twilight Zone.vpx").getAbsolutePath()),
+        Map.entry(SubfolderNaming.TABLE_DISPLAY_NAME, new File(games, "Twilight Zone (Bally 1993)/Twilight Zone.vpx").getAbsolutePath()),
+        Map.entry(SubfolderNaming.TABLE_FILENAME, new File(games, "Twilight Zone/Twilight Zone.vpx").getAbsolutePath()),
+        Map.entry(SubfolderNaming.VPS_NAME, new File(games, "Twilight Zone/Twilight Zone.vpx").getAbsolutePath()));
+    assertThat(check.getTargetFileWithoutSubfolder()).isNull();
+    assertThat(new File(games, "TZ")).doesNotExist();
+  }
+
+  @Test
+  void addTargetFiles_uniqueNamesForSharedFolders() throws IOException {
+    GameEmulator shared = emulator("VPX 10.8 (2)", "10.8.0", false);
+    File games = shared.getGamesFolder();
+    write(new File(games, "Twilight Zone.vpx"), "vpx");
+    new File(games, "TZ").mkdirs();
+    original.setGameName("TZ");
+    original.setGameFileName("Twilight Zone.vpx");
+
+    MoveCopyCheck check = new MoveCopyCheck();
+    service.addTargetFiles(check, original, shared);
+    assertThat(check.getTargetFiles().get(SubfolderNaming.TABLE_NAME)).isEqualTo(new File(games, "TZ (1)/Twilight Zone.vpx").getAbsolutePath());
+    assertThat(check.getTargetFileWithoutSubfolder()).isEqualTo(new File(games, "Twilight Zone (1).vpx").getAbsolutePath());
+
+    original.setGameFileName("Folder/Twilight Zone.vpx");
+    service.addTargetFiles(check, original, shared);
+    assertThat(check.getTargetFileWithoutSubfolder()).isEqualTo(new File(games, "Folder/Twilight Zone.vpx").getAbsolutePath());
   }
 
   @Test
