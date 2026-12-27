@@ -46,7 +46,20 @@ jobs:
           java-package: 'jdk+fx'
           java-version: '25'
           architecture: ${{ matrix.java_arch }}
-          cache: 'maven'
+
+      # restore-keys: after a pom change the previous cache is used and only new artifacts are downloaded
+      - name: Cache Maven repository
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
+
+      # after setup-java, which writes its own settings.xml
+      - name: Use Maven Central mirror
+        shell: bash
+        run: cp .github/maven-settings.xml ~/.m2/settings.xml
 
       - name: Install Parent POM
         run: |
@@ -188,7 +201,20 @@ jobs:
           distribution: 'zulu'
           java-package: 'jdk+fx'
           java-version: '25'
-          cache: 'maven'
+
+      # restore-keys: after a pom change the previous cache is used and only new artifacts are downloaded
+      - name: Cache Maven repository
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
+
+      # after setup-java, which writes its own settings.xml
+      - name: Use Maven Central mirror
+        shell: bash
+        run: cp .github/maven-settings.xml ~/.m2/settings.xml
 
       - name: Install Parent POM
         run: mvn -N install -DskipTests
@@ -263,7 +289,20 @@ jobs:
           distribution: 'zulu'
           java-package: 'jdk+fx'
           java-version: '25'
-          cache: 'maven'
+
+      # restore-keys: after a pom change the previous cache is used and only new artifacts are downloaded
+      - name: Cache Maven repository
+        uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
+
+      # after setup-java, which writes its own settings.xml
+      - name: Use Maven Central mirror
+        shell: bash
+        run: cp .github/maven-settings.xml ~/.m2/settings.xml
 
       - name: Install Parent POM
         run: |
