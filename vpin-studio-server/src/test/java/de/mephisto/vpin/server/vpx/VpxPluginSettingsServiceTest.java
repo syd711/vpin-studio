@@ -79,6 +79,34 @@ class VpxPluginSettingsServiceTest {
   }
 
   @Test
+  void theProPluginHasItsOwnSection() throws Exception {
+    Files.writeString(ini, "[Plugin.B2S]\nEnable = 0\nDualMode = 2\n");
+    assertThat(service.getSettings(emulator).isB2sEnabled()).isFalse();
+
+    when(settingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(true);
+    VpxPluginSettings settings = service.update(emulator, Setting.HideGrill, 0);
+    assertThat(settings.isB2sEnabled()).isTrue();
+    assertThat(settings.isHideGrill()).isFalse();
+    assertThat(settings.getDualMode()).isEqualTo(1);
+    assertThat(Files.readString(ini)).containsSubsequence("[Plugin.B2S]", "DualMode = 2", "[Plugin.B2SPro]", "ShowGrill = 1");
+  }
+
+  @Test
+  void theLegacyPluginHasItsOwnKeys() throws Exception {
+    Files.writeString(ini, "[Plugin.B2S]\nEnable = 0\n");
+    when(settingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(true);
+    VpxPluginSettings settings = service.getSettings(emulator);
+    assertThat(settings.isB2sEnabled()).isTrue();
+    assertThat(settings.isHideGrill()).isFalse();
+    assertThat(settings.isLedTypeSupported()).isFalse();
+
+    assertThat(service.update(emulator, Setting.HideGrill, 1).isHideGrill()).isTrue();
+    assertThat(service.update(emulator, Setting.DualMode, 2).getDualMode()).isEqualTo(2);
+    assertThat(Files.readString(ini)).containsSubsequence("[Plugin.B2SLegacy]", "B2SHideGrill = 1").contains("B2SDualMode = 2");
+    assertThatThrownBy(() -> service.update(emulator, Setting.UsedLedType, 1)).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void dmdStream() throws Exception {
     VpxPluginSettings settings = service.update(emulator, Setting.DmdStream, 1);
     assertThat(settings.isDmdStream()).isTrue();

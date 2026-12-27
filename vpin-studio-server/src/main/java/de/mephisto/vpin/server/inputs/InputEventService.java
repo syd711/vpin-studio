@@ -581,7 +581,7 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
         }
         case PreferenceNames.PAUSE_MENU_SETTINGS: {
           pauseMenuSettings = preferencesService.getJsonPreference(PreferenceNames.PAUSE_MENU_SETTINGS, PauseMenuSettings.class);
-          LOG.info("Input settings have been reloaded.");
+          LOG.info("Pause menu and input settings have been loaded: {}", pauseMenuSettings.toJson());
           break;
         }
       }

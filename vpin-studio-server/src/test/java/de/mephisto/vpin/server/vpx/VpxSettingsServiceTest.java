@@ -112,6 +112,60 @@ public class VpxSettingsServiceTest {
   }
 
   @Test
+  void enablePlugins_onlyOneBackglassPlugin() throws Exception {
+    GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
+    File ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini").toFile();
+    ini.getParentFile().mkdirs();
+    Files.writeString(ini.toPath(), "[Plugin.B2SPro]\nEnable = 1\n[Plugin.B2S]\nEnable = 0\n");
+
+    // removed, but still in the ini
+    assertThat(service.isPluginEnabled(emulator, "B2SPro")).isFalse();
+    Path cfg = tempDir.resolve("vPinball/plugins/b2spro/plugin.cfg");
+    Files.createDirectories(cfg.getParent());
+    Files.writeString(cfg, "[configuration]\nid = \"B2SPro\"\n");
+    assertThat(service.isPluginEnabled(emulator, "B2SPro")).isTrue();
+
+    service.enablePlugins(emulator, java.util.List.of("B2S"));
+    assertThat(Files.readString(ini.toPath())).isEqualTo("[Plugin.B2SPro]\nEnable = 1\n[Plugin.B2S]\nEnable = 0\n");
+
+    Files.writeString(ini.toPath(), "[Player]\n");
+    ini.setLastModified(ini.lastModified() + 2000);
+    assertThat(service.isPluginEnabled(emulator, "B2SPro")).isFalse();
+    de.mephisto.vpin.server.frontend.FrontendService frontendService = mock(de.mephisto.vpin.server.frontend.FrontendService.class);
+    org.springframework.test.util.ReflectionTestUtils.setField(service, "frontendService", frontendService);
+    service.enablePlugins(emulator, java.util.List.of("B2S", "B2SPro"));
+    org.mockito.Mockito.verify(frontendService).getGamesByEmulator(1);
+    assertThat(de.mephisto.vpin.server.achievements.scoreserver.VpxIni.readValues(ini))
+        .containsEntry("plugin.b2spro", java.util.Map.of("enable", "1")).containsEntry("plugin.b2s", java.util.Map.of("enable", "0"));
+  }
+
+  @Test
+  void enablePlugins_withTheLegacyBackglassPlugin() throws Exception {
+    GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
+    File ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini").toFile();
+    ini.getParentFile().mkdirs();
+    String text = "[Plugin.B2SLegacy]\nEnable = 1\n[Plugin.B2S]\nEnable = 0\n";
+    Files.writeString(ini.toPath(), text);
+    // an older VPX build had the plugin
+    assertThat(service.isPluginEnabled(emulator, "B2SLegacy")).isFalse();
+    for (String folder : java.util.List.of("b2slegacy", "b2spro")) {
+      Path cfg = tempDir.resolve("vPinball/plugins/" + folder + "/plugin.cfg");
+      Files.createDirectories(cfg.getParent());
+      Files.writeString(cfg, "");
+    }
+    assertThat(service.isPluginEnabled(emulator, "B2SLegacy")).isTrue();
+
+    service.enablePlugins(emulator, java.util.List.of("B2S"));
+    assertThat(Files.readString(ini.toPath())).isEqualTo(text);
+
+    // a .B2SPro file needs the B2S Pro plugin
+    org.springframework.test.util.ReflectionTestUtils.setField(service, "frontendService", mock(de.mephisto.vpin.server.frontend.FrontendService.class));
+    service.enablePlugins(emulator, java.util.List.of("B2SPro"));
+    assertThat(de.mephisto.vpin.server.achievements.scoreserver.VpxIni.readValues(ini)).containsEntry("plugin.b2spro", java.util.Map.of("enable", "1"))
+        .containsEntry("plugin.b2slegacy", java.util.Map.of("enable", "0")).containsEntry("plugin.b2s", java.util.Map.of("enable", "0"));
+  }
+
+  @Test
   void profileName_ofTheGlobalSection() throws Exception {
     GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
     org.mockito.Mockito.lenient().when(emulator.getName()).thenReturn("VPX");

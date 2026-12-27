@@ -107,7 +107,7 @@
                               <Insets top="12.0" />
                            </VBox.margin>
                         </HBox>
-                        <HBox fx:id="fullScreenWarning" spacing="12.0" styleClass="sm-alert">
+                        <HBox fx:id="fullScreenWarning" managed="false" visible="false" spacing="12.0" styleClass="sm-alert">
                            <children>
                               <StackPane maxHeight="24.0" maxWidth="24.0" minHeight="24.0" minWidth="24.0" styleClass="sm-alert-icon">
                                  <children>
@@ -117,7 +117,7 @@
                               <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                                  <children>
                                     <Label text="%pref.inputs.true_fullscreen_enabled" styleClass="sm-alert-title" wrapText="true" />
-                                    <Label text="%pref.inputs.one_of_the_emulator_configurations_contains_the_entry" styleClass="sm-alert-text" wrapText="true" />
+                                    <Label fx:id="fullScreenText" styleClass="sm-alert-text" wrapText="true" />
                                     <Label text="%pref.inputs.this_will_avoid_any_vpin_studio_overlay_from" styleClass="sm-alert-text" wrapText="true" />
                                  </children>
                               </VBox>

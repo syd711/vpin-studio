@@ -13,6 +13,7 @@ import javafx.scene.media.MediaView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.Rectangle;
 import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
@@ -58,23 +59,6 @@ public class StudioMediaPlayer {
       if (folder != null && folder.exists()) {
         File vlcExe = new File(folder, "vlc.exe");
         if (vlcExe.exists()) {
-          double screenStageX = display.getX() + asset.getOffsetX();
-          double screenStageY = display.getY() + asset.getOffsetY();
-          double width = display.getWidth();
-          double height = display.getHeight();
-
-          double rotation = asset.getRotation();
-
-          if (asset.getRotation() == 90 || asset.getRotation() == 270) {
-            screenStageX = screenStageX + ((double) display.getWidth() / 2) - ((double) display.getHeight() / 2);
-            screenStageY = screenStageY - ((double) display.getHeight() / 2) + ((double) display.getHeight() / 2);
-            width = display.getHeight();
-            height = display.getWidth();
-          }
-          if (asset.getRotation() == 180) {
-            screenStageY = screenStageY + display.getHeight();
-          }
-
           List<String> cmds = new ArrayList<>(List.of(vlcExe.getAbsolutePath(),
               asset.getUrl().toExternalForm(),
               "--mouse-hide-timeout=0",
@@ -95,32 +79,23 @@ public class StudioMediaPlayer {
           ));
 
           if (asset.isFullScreen()) {
-            cmds.add("--vout=directdraw");
-            cmds.add("--directx-device=\\\\.\\" + "DISPLAY" + (display.getMonitor() + 1));
-            cmds.add("--fullscreen");
+            cmds.addAll(getFullscreenOptions(display));
+            cmds.add("--aspect-ratio=");
           }
           else {
-            cmds.add("--video-x=" + (int) screenStageX);
-            cmds.add("--video-y=" + (int) screenStageY);
-            cmds.add("--width=" + (int) width);
-            cmds.add("--height=" + (int) height);
+            cmds.addAll(getWindowOptions(display, asset));
           }
 
           LOG.info("VLC is playing: {}", asset.getUrl().toExternalForm());
           LOG.info("VLC command: {}", String.join(" ", cmds));
-          if (rotation != 0 && !asset.isFullScreen()) {
-            cmds.add("--video-filter=transform");
-            cmds.add("--transform-type=" + rotation);
-          }
-          else {
-            cmds.add("--aspect-ratio=");
-//            cmds.add("--no-video-orientation");
-          }
-
 //          executor = new SystemCommandExecutor(cmds);
 //          executor.executeCommandAsync();
           ProcessBuilder pb = new ProcessBuilder(cmds);
           vlcProcess = pb.start();
+          if (!asset.isFullScreen()) {
+            VlcWindow.place(vlcProcess, new Rectangle(display.getX() + asset.getOffsetX(), display.getY() + asset.getOffsetY(),
+                display.getWidth(), display.getHeight()));
+          }
           LOG.info("Launch VLC player {}.", vlcExe.getAbsolutePath());
           return true;
         }
@@ -130,6 +105,44 @@ public class StudioMediaPlayer {
       //ignore
     }
     return false;
+  }
+
+  /**
+   * VLC uses the monitor its window is on for the fullscreen mode, so the window is opened inside the display.
+   * The monitor of the display can't be used: it is not set for PinUP Popper and not the number of the Windows device.
+   */
+  static List<String> getFullscreenOptions(@NonNull FrontendPlayerDisplay display) {
+    int x = display.getX() + display.getWidth() / 4;
+    int y = display.getY() + display.getHeight() / 4;
+    return List.of("--vout=directdraw",
+        //VLC ignores the position 0
+        "--video-x=" + (x == 0 ? 1 : x),
+        "--video-y=" + (y == 0 ? 1 : y),
+        //otherwise the window has the size of the video and may be mostly on the next monitor
+        "--zoom=0.1",
+        "--fullscreen");
+  }
+
+  /**
+   * VLC always opens its window with the size of the video ("--width" and "--height" are ignored), so it is opened as small
+   * as possible and gets its size from {@link VlcWindow}. The video is rotated inside the window.
+   */
+  static List<String> getWindowOptions(@NonNull FrontendPlayerDisplay display, @NonNull FrontendScreenAsset asset) {
+    int x = display.getX() + asset.getOffsetX();
+    int y = display.getY() + asset.getOffsetY();
+    List<String> options = new ArrayList<>(List.of(
+        //VLC ignores the position 0
+        "--video-x=" + (x == 0 ? 1 : x),
+        "--video-y=" + (y == 0 ? 1 : y),
+        "--zoom=0.1"));
+    if (asset.getRotation() != 0) {
+      options.add("--video-filter=transform");
+      options.add("--transform-type=" + asset.getRotation());
+    }
+    else {
+      options.add("--aspect-ratio=");
+    }
+    return options;
   }
 
   private Node renderJfxMediaPlayer(String mediaUrl) {

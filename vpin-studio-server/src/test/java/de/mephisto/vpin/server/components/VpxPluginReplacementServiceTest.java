@@ -78,7 +78,21 @@ public class VpxPluginReplacementServiceTest {
   void needed_whenPluginDisabled() {
     emulators(vpx(VPX_109));
     when(vpxSettingsService.isPluginEnabled(any(), eq("B2SPro"))).thenReturn(false);
+    when(vpxSettingsService.isPluginEnabled(any(), eq("B2SLegacy"))).thenReturn(false);
 
+    assertTrue(service.isReplaced(ComponentType.b2sbackglass, B2SServerVariant.STANDARD));
+    assertFalse(service.isReplaced(ComponentType.b2sbackglass, B2SServerVariant.PRO));
+
+    // B2S Pro replaces the B2S plugin
+    when(vpxSettingsService.isPluginEnabled(any(), eq("B2S"))).thenReturn(false);
+    assertFalse(service.isReplaced(ComponentType.b2sbackglass, B2SServerVariant.STANDARD));
+    when(vpxSettingsService.isPluginEnabled(any(), eq("B2SPro"))).thenReturn(true);
+    assertTrue(service.isReplaced(ComponentType.b2sbackglass, B2SServerVariant.STANDARD));
+    assertTrue(service.isReplaced(ComponentType.b2sbackglass, B2SServerVariant.PRO));
+
+    // B2SLegacy too, but it does not load .B2SPro files
+    when(vpxSettingsService.isPluginEnabled(any(), eq("B2SPro"))).thenReturn(false);
+    when(vpxSettingsService.isPluginEnabled(any(), eq("B2SLegacy"))).thenReturn(true);
     assertTrue(service.isReplaced(ComponentType.b2sbackglass, B2SServerVariant.STANDARD));
     assertFalse(service.isReplaced(ComponentType.b2sbackglass, B2SServerVariant.PRO));
 

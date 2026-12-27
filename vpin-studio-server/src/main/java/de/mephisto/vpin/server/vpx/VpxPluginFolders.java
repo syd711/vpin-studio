@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import org.apache.commons.lang3.StringUtils;
@@ -99,12 +100,19 @@ public record VpxPluginFolders(@Nullable File pinMamePath,
   }
 
   /**
-   * VPX 10.9 enables its core plugins unless {@code Enable = 0}, DOF always needs {@code Enable = 1}, older versions
-   * need it for all plugins.
+   * VPX 10.9 enables its core plugins unless {@code Enable = 0}, DOF and the backglass plugins that are not part of VPX always
+   * need {@code Enable = 1}, older versions need it for all plugins.
    */
   public static boolean isPluginEnabled(@NonNull Map<String, Map<String, String>> values, @NonNull String pluginId, @Nullable String vpxVersion) {
-    boolean byDefault = !"DOF".equalsIgnoreCase(pluginId) && EmulatorVersion.isVpx109CommandLine(vpxVersion);
+    boolean byDefault = !"DOF".equalsIgnoreCase(pluginId) && !VpxPlugins.isExternalBackglassPlugin(pluginId) && EmulatorVersion.isVpx109CommandLine(vpxVersion);
     return isPluginEnabled(values, pluginId, byDefault);
+  }
+
+  /**
+   * @return true if the B2S plugin of VPX or a plugin that replaces it is enabled
+   */
+  public static boolean isBackglassPluginEnabled(@NonNull Map<String, Map<String, String>> values, @Nullable String vpxVersion) {
+    return VpxPlugins.BACKGLASS_PLUGINS.stream().anyMatch(id -> isPluginEnabled(values, id, vpxVersion));
   }
 
   /**
@@ -136,7 +144,9 @@ public record VpxPluginFolders(@Nullable File pinMamePath,
       return null;
     }
     for (Map.Entry<String, T> entry : neededPlugins.entrySet()) {
-      if (!isPluginEnabled(values, entry.getKey(), vpxVersion)) {
+      boolean enabled = VpxPlugins.B2S.equalsIgnoreCase(entry.getKey())
+          ? isBackglassPluginEnabled(values, vpxVersion) : isPluginEnabled(values, entry.getKey(), vpxVersion);
+      if (!enabled) {
         disabled.put(entry.getKey(), entry.getValue());
       }
     }

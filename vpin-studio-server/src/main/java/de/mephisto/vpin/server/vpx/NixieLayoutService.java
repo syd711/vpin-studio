@@ -322,10 +322,10 @@ public class NixieLayoutService {
   private static String getTableRenderer(@NonNull GameEmulator emulator, @NonNull Game game, @NonNull Map<String, Map<String, String>> values) throws IOException {
     File ini = game.getEffectiveIniFile();
     Map<String, String> section = ini.isFile() ? VpxIni.readValues(ini).getOrDefault(sectionKey(), Map.of()) : Map.of();
-    if (!section.containsKey("priority.b2s") && !section.containsKey("priority.nixie")) {
+    if (getPriorityKeys(emulator, VpxSettingsService.mergeTableIniValues(values, game)).stream().noneMatch(key -> section.containsKey(key.toLowerCase(Locale.ROOT)))) {
       return null;
     }
-    return checkScoreView(emulator, merge(values, section)).hasB2SBeforeNixie() ? NixieSettings.RENDERER_B2S : NixieSettings.RENDERER_NIXIE;
+    return VpxSettingsCheckService.checkScoreView(values, emulator, game).hasB2SBeforeNixie() ? NixieSettings.RENDERER_B2S : NixieSettings.RENDERER_NIXIE;
   }
 
   private void saveTableRenderer(@NonNull GameEmulator emulator, @NonNull Game game, @NonNull Map<String, Map<String, String>> values,
@@ -334,17 +334,19 @@ public class NixieLayoutService {
       return;
     }
     checkVpxNotRunning();
+    // the ini of the table can enable another backglass plugin
+    Map<String, Map<String, String>> tableValues = VpxSettingsService.mergeTableIniValues(values, game);
     game.updateTableIni(ini -> {
       Map<String, String> section = ini.isFile() ? VpxIni.readValues(ini).getOrDefault(sectionKey(), Map.of()) : Map.of();
       Map<String, String> priorities = new LinkedHashMap<>();
       if (renderer != null) {
-        priorities.putAll(getPriorities(emulator, merge(values, section), renderer));
+        priorities.putAll(getPriorities(emulator, merge(tableValues, section), renderer));
       }
       else {
         // VPX uses the VPinballX.ini for empty values
-        for (String id : List.of(NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE)) {
-          if (section.containsKey(("Priority." + id).toLowerCase(Locale.ROOT))) {
-            priorities.put("Priority." + id, "");
+        for (String key : getPriorityKeys(emulator, tableValues)) {
+          if (section.containsKey(key.toLowerCase(Locale.ROOT))) {
+            priorities.put(key, "");
           }
         }
       }
@@ -359,6 +361,13 @@ public class NixieLayoutService {
     LOG.info("Set the ScoreView renderer of \"{}\" to {}", game.getGameDisplayName(), renderer);
   }
 
+  /** the keys of the backglass plugin that is used and of Nixie */
+  @NonNull
+  private static List<String> getPriorityKeys(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values) {
+    return VpxSettingsCheckService.getPriorityKeys(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView,
+        List.of(NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE));
+  }
+
   /** both values are set, so that a table ini does not depend on later changes of the VPinballX.ini */
   @NonNull
   private static Map<String, String> getPriorities(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values, @NonNull String renderer) {
@@ -368,8 +377,9 @@ public class NixieLayoutService {
         .mapToInt(RendererPriority::getEffectivePriority).max().orElse(0);
     int priority = Math.min(Math.max(highest, 0) + 1, MAX_PRIORITY);
     Map<String, String> priorities = new LinkedHashMap<>();
-    priorities.put("Priority." + renderer, String.valueOf(priority));
-    priorities.put("Priority." + other, String.valueOf(Math.min(Math.max(getPriority(emulator, values, other), 0), priority - 1)));
+    String version = emulator.getEmulatorVersion();
+    priorities.put(VpxSettingsCheckService.getPriorityKey(values, version, DisplayWindow.ScoreView, renderer), String.valueOf(priority));
+    priorities.put(VpxSettingsCheckService.getPriorityKey(values, version, DisplayWindow.ScoreView, other), String.valueOf(Math.min(Math.max(getPriority(emulator, values, other), 0), priority - 1)));
     return priorities;
   }
 

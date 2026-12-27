@@ -19,6 +19,7 @@ import de.mephisto.vpin.restclient.games.ValidationStateFactory;
 import de.mephisto.vpin.restclient.highscores.HighscoreFiles;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.MimeTypeUtil;
@@ -798,7 +799,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (AltColorTypes.pac.equals(game.getAltColorType()) && isPinMamePluginUsed(game, emulator, hasBackglass)) {
             issues.add(Vpx109Issue.PAC.name());
         }
-        if (hasBackglass && BackglassFileType.isB2SPro(backglass.getName()) && isPluginEnabled(game, emulator, "B2S") && !isB2SProPluginEnabled(emulator)) {
+        if (hasBackglass && BackglassFileType.isB2SPro(backglass.getName()) && isBackglassPluginEnabled(game, emulator) && !isB2SProPluginEnabled(game, emulator)) {
             issues.add(Vpx109Issue.B2SPRO.name());
         }
         //the sound mode is stored in the registry only, the plugin has none
@@ -821,7 +822,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (game.isVpinSpa()) {
             issues.add(Vpx109Issue.VPINSPA.name());
         }
-        if (game.getResFile() != null && game.getResFile().isFile() && isPluginEnabled(game, emulator, "B2S")) {
+        if (game.getResFile() != null && game.getResFile().isFile() && isBackglassPluginEnabled(game, emulator)) {
             issues.add(Vpx109Issue.RES_FILE.name());
         }
         return issues;
@@ -854,8 +855,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (game.getPupPackName() != null && pupPacksService.isPupPackUnused(game)) {
             result.add(AssetType.PUP_PACK);
         }
-        if (unsupportedEnabled && isPluginEnabled(game, emulator, "B2S")) {
-            if (BackglassFileType.isB2SPro(game.getDirectB2SPath()) && !isB2SProPluginEnabled(emulator)) {
+        if (unsupportedEnabled && isBackglassPluginEnabled(game, emulator)) {
+            if (BackglassFileType.isB2SPro(game.getDirectB2SPath()) && !isB2SProPluginEnabled(game, emulator)) {
                 result.add(AssetType.DIRECTB2S);
             }
             if (game.getResPath() != null) {
@@ -888,7 +889,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     }
 
     private boolean isPinMamePluginUsed(@NonNull Game game, @NonNull GameEmulator emulator, boolean hasBackglass) {
-        return isPluginEnabled(game, emulator, "PinMAME") && (!hasBackglass || isPluginEnabled(game, emulator, "B2S"));
+        return isPluginEnabled(game, emulator, "PinMAME") && (!hasBackglass || isBackglassPluginEnabled(game, emulator));
     }
 
     /**
@@ -910,11 +911,15 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         return vpxSettingsService.isPluginEnabled(emulator, pluginId);
     }
 
+    private boolean isB2SProPluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator) {
+        return isPluginEnabled(game, emulator, VpxPlugins.B2S_PRO);
+    }
+
     /**
-     * The B2S Pro plugin is not part of VPX, so it needs {@code Enable = 1}.
+     * Whether VPX shows the backglass: with its own B2S plugin or with a plugin that replaces it.
      */
-    private boolean isB2SProPluginEnabled(@NonNull GameEmulator emulator) {
-        return VpxPluginFolders.isPluginEnabled(vpxSettingsService.getCachedIniValues(emulator), "B2SPro", false);
+    private boolean isBackglassPluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator) {
+        return VpxPlugins.BACKGLASS_PLUGINS.stream().anyMatch(id -> isPluginEnabled(game, emulator, id));
     }
 
     public List<ValidationState> validateAltSound(Game game) {
@@ -993,7 +998,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
 
     /** the B2S plugin of VPX 10.9 does not need controller.vbs to show the backglass */
     private boolean isB2SPluginUsed(@NonNull Game game) {
-        return isVpx109(game) && isPluginEnabled(game, game.getEmulator(), "B2S");
+        return isVpx109(game) && isBackglassPluginEnabled(game, game.getEmulator());
     }
 
     private static boolean isVpx109(@NonNull Game game) {

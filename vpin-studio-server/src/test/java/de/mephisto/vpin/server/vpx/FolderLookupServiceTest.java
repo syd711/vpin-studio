@@ -924,6 +924,9 @@ public class FolderLookupServiceTest {
     when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
     lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
     lenient().when(vpxSettingsService.isPluginEnabled(eq(emulator), anyString())).thenReturn(true);
+    // not part of VPX
+    lenient().when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(false);
+    lenient().when(vpxSettingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(false);
     Game game = tableGame(emulator, tableFolder);
 
     assertThat(folderLookupService.getAltSoundFolder(game, "twst_405")).isEqualTo(pack);
@@ -947,6 +950,9 @@ public class FolderLookupServiceTest {
     when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
     lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
     lenient().when(vpxSettingsService.isPluginEnabled(eq(emulator), anyString())).thenReturn(true);
+    // not part of VPX
+    lenient().when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(false);
+    lenient().when(vpxSettingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(false);
     Game game = tableGame(emulator, tableFolder);
 
     // an existing shared pack is still shown, but a new one is installed where VPX finds it
@@ -990,6 +996,9 @@ public class FolderLookupServiceTest {
     when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
     lenient().when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
     lenient().when(vpxSettingsService.isPluginEnabled(eq(emulator), anyString())).thenReturn(true);
+    // not part of VPX
+    lenient().when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(false);
+    lenient().when(vpxSettingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(false);
     Game game = tableGame(emulator, tableFolder);
 
     // the shared files are still shown

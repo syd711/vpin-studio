@@ -66,7 +66,7 @@ public class B2SPluginSettingsMigrationTest {
     settings.setDualMode(0);
     settings.setUsedLEDType(0);
 
-    assertThat(B2SPluginSettings.migrate(ini, settings, Map.of("AnimationSlowDowns", "Saucer=3"))).isTrue();
+    assertThat(B2SPluginSettings.migrate(ini, B2SPluginSettings.SECTION, settings, Map.of("AnimationSlowDowns", "Saucer=3"))).isTrue();
 
     String content = Files.readString(ini.toPath());
     assertThat(content).contains("[TableOverride]", "BallTrail = 0", "[Plugin.B2S]", "ShowGrill = 0", "AnimationSlowDowns = Saucer=3");
@@ -78,7 +78,7 @@ public class B2SPluginSettingsMigrationTest {
     File ini = new File(folder, "Attack from Mars.ini");
     Files.writeString(ini.toPath(), "[Plugin.B2S]\nShowGrill = 0\n");
 
-    assertThat(B2SPluginSettings.addAnimationSlowDowns(ini, B2STableSettingsParser.readAnimationSlowDowns(xml(), "afm_113b"))).isTrue();
+    assertThat(B2SPluginSettings.addAnimationSlowDowns(ini, B2SPluginSettings.SECTION, B2STableSettingsParser.readAnimationSlowDowns(xml(), "afm_113b"))).isTrue();
     assertThat(Files.readString(ini.toPath())).contains("ShowGrill = 0", "AnimationSlowDowns = Saucer=3;Martians=2");
   }
 
@@ -87,9 +87,9 @@ public class B2SPluginSettingsMigrationTest {
     File ini = new File(folder, "Attack from Mars.ini");
     Files.writeString(ini.toPath(), "[Plugin.B2S]\nAllAnimationSlowDown = 4\n");
 
-    assertThat(B2SPluginSettings.addAnimationSlowDowns(ini, Map.of("AnimationSlowDowns", "Saucer=3"))).isFalse();
+    assertThat(B2SPluginSettings.addAnimationSlowDowns(ini, B2SPluginSettings.SECTION, Map.of("AnimationSlowDowns", "Saucer=3"))).isFalse();
     assertThat(Files.readString(ini.toPath())).doesNotContain("Saucer");
-    assertThat(B2SPluginSettings.addAnimationSlowDowns(new File(folder, "none.ini"), Map.of())).isFalse();
+    assertThat(B2SPluginSettings.addAnimationSlowDowns(new File(folder, "none.ini"), B2SPluginSettings.SECTION, Map.of())).isFalse();
   }
 
   @Test
@@ -98,7 +98,47 @@ public class B2SPluginSettingsMigrationTest {
     DirectB2STableSettings settings = new DirectB2STableSettings();
     settings.setHideGrill(2);
 
-    assertThat(B2SPluginSettings.migrate(ini, settings, Map.of())).isFalse();
+    assertThat(B2SPluginSettings.migrate(ini, B2SPluginSettings.SECTION, settings, Map.of())).isFalse();
     assertThat(ini).doesNotExist();
+  }
+
+  @Test
+  void copiesTheSettingsFromAndToTheLegacyPlugin() throws Exception {
+    File ini = new File(folder, "legacy.ini");
+    Files.writeString(ini.toPath(), "[Plugin.B2S]\nEnable = 1\nShowGrill = 1\nDualMode = 2\nUsedLEDType = 1\nAnimationSlowDowns = Saucer=3\n");
+    assertThat(B2SPluginSettings.copySettings(ini, B2SPluginSettings.SECTION, B2SPluginSettings.LEGACY_SECTION)).isTrue();
+    var values = de.mephisto.vpin.server.achievements.scoreserver.VpxIni.readValues(ini);
+    assertThat(values.get("plugin.b2slegacy")).isEqualTo(Map.of("b2shidegrill", "0", "b2sdualmode", "2"));
+    assertThat(values.get("plugin.b2s")).doesNotContainKey("enable");
+
+    assertThat(B2SPluginSettings.copySettings(ini, B2SPluginSettings.LEGACY_SECTION, B2SPluginSettings.PRO_SECTION)).isTrue();
+    assertThat(de.mephisto.vpin.server.achievements.scoreserver.VpxIni.readValues(ini).get("plugin.b2spro")).isEqualTo(Map.of("showgrill", "1", "dualmode", "2"));
+
+    // the table keeps using the B2S server
+    Files.writeString(ini.toPath(), "[Plugin.B2S]\nEnable = 0\n");
+    assertThat(B2SPluginSettings.copySettings(ini, B2SPluginSettings.SECTION, B2SPluginSettings.LEGACY_SECTION)).isTrue();
+    assertThat(de.mephisto.vpin.server.achievements.scoreserver.VpxIni.readValues(ini).get("plugin.b2slegacy")).isEqualTo(Map.of("enable", "0"));
+  }
+
+  @Test
+  void copiesTheSettingsToTheProPlugin() throws Exception {
+    File ini = new File(folder, "pro.ini");
+    Files.writeString(ini.toPath(), "[Plugin.B2S]\nEnable = 1\nShowGrill = 1\nDualMode = 2\nUsedLEDType = \nAnimationSlowDowns = Saucer=3\n\n"
+        + "[Plugin.B2SPro]\nDualMode = 1\nShowGrill = \n");
+    assertThat(B2SPluginSettings.copySettings(ini, B2SPluginSettings.SECTION, B2SPluginSettings.PRO_SECTION)).isTrue();
+    var values = de.mephisto.vpin.server.achievements.scoreserver.VpxIni.readValues(ini);
+    // values of B2S Pro win, and only one plugin is enabled for the table
+    assertThat(values.get("plugin.b2spro")).isEqualTo(Map.of("showgrill", "1", "dualmode", "1", "animationslowdowns", "Saucer=3"));
+    assertThat(values.get("plugin.b2s")).isEqualTo(Map.of("showgrill", "1", "dualmode", "2", "animationslowdowns", "Saucer=3"));
+    assertThat(B2SPluginSettings.copySettings(ini, B2SPluginSettings.SECTION, B2SPluginSettings.PRO_SECTION)).isFalse();
+
+    // the table keeps using the B2S server
+    Files.writeString(ini.toPath(), "[Plugin.B2S]\nEnable = 0\n");
+    assertThat(B2SPluginSettings.copySettings(ini, B2SPluginSettings.SECTION, B2SPluginSettings.PRO_SECTION)).isTrue();
+    assertThat(de.mephisto.vpin.server.achievements.scoreserver.VpxIni.readValues(ini).get("plugin.b2spro")).isEqualTo(Map.of("enable", "0"));
+
+    Files.writeString(ini.toPath(), "[Player]\nVolume = 50\n");
+    assertThat(B2SPluginSettings.copySettings(ini, B2SPluginSettings.SECTION, B2SPluginSettings.PRO_SECTION)).isFalse();
+    assertThat(Files.readString(ini.toPath())).isEqualTo("[Player]\nVolume = 50\n");
   }
 }

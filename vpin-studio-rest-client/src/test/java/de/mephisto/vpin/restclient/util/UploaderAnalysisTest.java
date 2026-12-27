@@ -412,6 +412,7 @@ public class UploaderAnalysisTest {
     assertNull(analysis.validateAssetTypeInArchive(AssetType.DIRECTB2S));
     assertEquals(List.of("table.B2SPro"), analysis.getFileNamesForAssetType(AssetType.DIRECTB2S));
     assertEquals(AssetType.DIRECTB2S, AssetType.fromExtension(null, "b2spro"));
+    assertEquals(List.of("B2SPro"), analysis.getRequiredVpxPlugins());
   }
 
   @Test

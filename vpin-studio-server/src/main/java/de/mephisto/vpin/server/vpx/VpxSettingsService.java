@@ -1,7 +1,10 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.directb2s.B2SPluginSettings;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni.Location;
 import de.mephisto.vpin.server.vpx.VpxLaunchOptions.LaunchLine;
 import de.mephisto.vpin.server.games.Game;
@@ -10,6 +13,8 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -17,10 +22,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -30,6 +37,10 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class VpxSettingsService implements org.springframework.beans.factory.InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsService.class);
+
+  @Autowired
+  @Lazy
+  private FrontendService frontendService;
 
   @Override
   public void afterPropertiesSet() {
@@ -293,18 +304,30 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   /**
    * @return true if the given plugin is enabled in the VPinballX.ini of the emulator, see
    * {@link VpxPluginFolders#isPluginEnabled(Map, String, String)} (VPX 10.9 enables its core plugins by default, also
-   * without an ini). The values are cached until the ini changes.
+   * without an ini). The values are cached until the ini changes. The backglass plugins that are not part of VPX must
+   * be installed too, their section stays in the ini if they are removed.
    */
   public boolean isPluginEnabled(@NonNull GameEmulator emulator, @NonNull String pluginId) {
-    return VpxPluginFolders.isPluginEnabled(getCachedIniValues(emulator), pluginId, emulator.getEmulatorVersion());
+    return VpxPluginFolders.isPluginEnabled(getCachedIniValues(emulator), pluginId, emulator.getEmulatorVersion())
+        && (!VpxPlugins.isExternalBackglassPlugin(pluginId) || isPluginFolderInstalled(emulator, pluginId));
+  }
+
+  /**
+   * @return true if one of the plugins folders VPX scans has the folder of the plugin
+   */
+  private boolean isPluginFolderInstalled(@NonNull GameEmulator emulator, @NonNull String pluginId) {
+    return java.util.stream.Stream.of(emulator.getInstallationFolder(), getPrefFolder(emulator))
+        .filter(Objects::nonNull)
+        .anyMatch(folder -> new File(folder, "plugins/" + pluginId.toLowerCase(java.util.Locale.ROOT) + "/plugin.cfg").isFile());
   }
 
   /** the plugins tables depend on, only these are enabled by {@link #enablePlugins(GameEmulator, List)} */
-  static final List<String> TABLE_PLUGINS = List.of("PinMAME", "B2S", "PUP", "Serum", "VNI", "AltSound", "FlexDMD");
+  static final List<String> TABLE_PLUGINS = List.of("PinMAME", VpxPlugins.B2S, VpxPlugins.B2S_PRO, "PUP", "Serum", "VNI", "AltSound", "FlexDMD");
 
   /**
    * Enables the given plugins in the VPinballX.ini of the emulator, the ones already enabled and unknown ones are
-   * skipped. VPX writes the ini when it exits, so it must not run.
+   * skipped. VPX writes the ini when it exits, so it must not run. Only one of the backglass plugins is enabled: B2S is
+   * skipped if a plugin that replaces it is used, the others are disabled if B2S Pro gets enabled.
    *
    * @throws IllegalStateException if a plugin has to be enabled, but VPX is running or has not created its ini yet
    */
@@ -314,7 +337,14 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
     }
     File ini = findIniFile(emulator);
     Map<String, Map<String, String>> values = ini != null && ini.isFile() ? VpxIni.readValues(ini) : Map.of();
+    boolean proInstalled = isPluginFolderInstalled(emulator, VpxPlugins.B2S_PRO);
+    List<String> replacements = VpxPlugins.EXTERNAL_BACKGLASS_PLUGINS.stream()
+        .filter(id -> isPluginFolderInstalled(emulator, id) && VpxPluginFolders.isPluginEnabled(values, id, emulator.getEmulatorVersion()))
+        .toList();
+    boolean b2sReplaced = !replacements.isEmpty() || (proInstalled && pluginIds.stream().anyMatch(VpxPlugins.B2S_PRO::equalsIgnoreCase));
     List<String> disabled = TABLE_PLUGINS.stream()
+        .filter(id -> !VpxPlugins.B2S_PRO.equals(id) || proInstalled)
+        .filter(id -> !VpxPlugins.B2S.equals(id) || !b2sReplaced)
         .filter(id -> pluginIds.stream().anyMatch(id::equalsIgnoreCase))
         .filter(id -> !VpxPluginFolders.isPluginEnabled(values, id, emulator.getEmulatorVersion()))
         .toList();
@@ -328,7 +358,50 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
     for (String id : disabled) {
       VpxIni.setPluginEnabled(ini, id, true);
     }
+    if (disabled.contains(VpxPlugins.B2S_PRO)) {
+      // written with a section, the plugin is enabled without one
+      VpxIni.setValues(ini, "Plugin." + VpxPlugins.B2S, Map.of("Enable", "0"));
+      boolean legacyUsed = replacements.contains(VpxPlugins.B2S_LEGACY)
+          && !VpxPluginFolders.isPluginEnabled(values, VpxPlugins.B2S, emulator.getEmulatorVersion());
+      if (replacements.contains(VpxPlugins.B2S_LEGACY)) {
+        VpxIni.setPluginEnabled(ini, VpxPlugins.B2S_LEGACY, false);
+      }
+      copyBackglassPluginSettings(emulator, legacyUsed ? VpxPlugins.B2S_LEGACY : VpxPlugins.B2S, VpxPlugins.B2S_PRO);
+    }
     LOG.info("Enabled the plugins {} in {}", disabled, ini.getAbsolutePath());
+  }
+
+  /**
+   * Every backglass plugin reads its own section, so the settings of the tables of the emulator are copied if another
+   * plugin is used, see {@link B2SPluginSettings#copySettings(File, String, String)}. Tables without an ini use the settings of
+   * the VPinballX.ini, which are not copied. A folder ini is changed once for all tables that read it.
+   */
+  void copyBackglassPluginSettings(@NonNull GameEmulator emulator, @NonNull String fromPluginId, @NonNull String toPluginId) {
+    Set<File> inis = new LinkedHashSet<>();
+    for (Game game : frontendService.getGamesByEmulator(emulator.getId())) {
+      File ini = game.getEffectiveIniFile();
+      if (ini.isFile()) {
+        inis.add(ini);
+      }
+    }
+    int copied = 0;
+    for (File ini : inis) {
+      try {
+        if (B2SPluginSettings.copySettings(ini, getBackglassPluginSection(fromPluginId), getBackglassPluginSection(toPluginId))) {
+          copied++;
+        }
+      }
+      catch (Exception e) {
+        LOG.error("Failed to copy the backglass settings of {} to the {} plugin: {}", ini.getAbsolutePath(), toPluginId, e.getMessage(), e);
+      }
+    }
+    LOG.info("Copied the {} settings of {} table ini file(s) of \"{}\" to the {} plugin", fromPluginId, copied, emulator.getName(), toPluginId);
+  }
+
+  /** with the id as the plugin spells it */
+  @NonNull
+  private static String getBackglassPluginSection(@NonNull String pluginId) {
+    return "Plugin." + VpxPlugins.BACKGLASS_PLUGINS.stream().filter(pluginId::equalsIgnoreCase).findFirst().orElseThrow();
   }
 
   public boolean isVpxRunning() {

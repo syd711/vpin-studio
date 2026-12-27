@@ -376,7 +376,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - **Plugin tile** (`VpxPluginsSection`, `sm-plugin-tile`): header = chevron, `sm-title` name + `sm-small` version / id, `sm-hint`
   description below, right `sm-status` text and the "Enabled" check box; below a hairline label / value rows with one label
   column (130px): folder (read-only `sm-mono` field + buttons, `sm-small` source), numbered search order, settings in two
-  columns of `sm-setting-row`.
+  columns of `sm-setting-row`. Tiles are sorted by name; a FlowPane of `FilterPills` above them (All + one per plugin without
+  count, `-c-ok` / `-c-disabled` dot) shows a single tile and opens its details.
 - **Panel footer** (`sm-footer`): pinned below a `sm-transparent-scroll` ScrollPane, holds the buttons
   (`sm-button` + one `sm-accent-button`, equal width via `HBox.hgrow`) and an info-icon hint row.
 - **Selectable list** (Screens / Emulators lists): rows built in code with `sm-list-row`, selection via

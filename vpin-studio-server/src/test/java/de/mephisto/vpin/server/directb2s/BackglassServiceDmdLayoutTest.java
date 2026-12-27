@@ -142,6 +142,8 @@ class BackglassServiceDmdLayoutTest {
   void theTableIniCanOverrideThePriorities() throws Exception {
     when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
     when(vpxSettingsService.isPluginEnabled(any(), any())).thenReturn(true);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(false);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(false);
     when(vpxSettingsService.getCachedIniValues(emulator))
         .thenReturn(Map.of("scoreview", Map.of("scoreviewoutput", "1", "priority.nixie", "20", "priority.b2s", "30")));
     File ini = folder.resolve("table.ini").toFile();
@@ -214,6 +216,8 @@ class BackglassServiceDmdLayoutTest {
   void aTableWithHiddenScoreViewNeedsADmdOnTheBackglass() {
     when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
     when(vpxSettingsService.isPluginEnabled(any(), any())).thenReturn(true);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(false);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(false);
     when(vpxSettingsService.getTableIniValue(table, "ScoreView", "ScoreViewOutput")).thenReturn("0");
     DirectB2SData data = new DirectB2SData();
     data.setBackgroundAvailable(true);
@@ -264,6 +268,8 @@ class BackglassServiceDmdLayoutTest {
   void pluginDmdNeedsVpx109AndBothPlugins() {
     Game game = mock(Game.class);
     when(vpxSettingsService.isPluginEnabled(any(), any())).thenReturn(true);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(false);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(false);
 
     when(emulator.getEmulatorVersion()).thenReturn("10.8.0");
     assertThat(service.isPluginDmd(game)).isFalse();

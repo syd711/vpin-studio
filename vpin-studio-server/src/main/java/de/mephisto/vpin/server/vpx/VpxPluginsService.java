@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.io.IOException;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -69,19 +70,45 @@ public class VpxPluginsService {
   }
 
   /**
-   * Writes the {@code Enable} value of an installed plugin into the VPinballX.ini.
+   * Writes the {@code Enable} value of an installed plugin into the VPinballX.ini. The backglass plugins replace each
+   * other, so enabling one of them disables the others. A switch to B2S Pro or B2SLegacy copies the B2S settings of the
+   * tables.
    *
    * @throws IllegalArgumentException if the plugin is not installed
    * @throws IllegalStateException    if VPX is running or has not created its ini yet
    */
   public synchronized void setPluginEnabled(@NonNull GameEmulator emulator, @NonNull String pluginId, boolean enabled) throws IOException {
-    Plugin plugin = getPlugins(emulator).getPlugins().stream()
+    List<Plugin> plugins = getPlugins(emulator).getPlugins();
+    Plugin plugin = plugins.stream()
         .filter(p -> p.isInstalled() && p.getId().equalsIgnoreCase(pluginId))
         .findFirst()
         .orElseThrow(() -> new IllegalArgumentException("No installed plugin \"" + pluginId + "\" found for \"" + emulator.getName() + "\"."));
     if (plugin.isEnabled() != enabled) {
       vpxSettingsService.checkIniCreated(emulator);
       vpxSettingsService.setIniValue(emulator, "Plugin." + plugin.getId(), "Enable", enabled ? "1" : "0");
+    }
+    if (!VpxPlugins.isBackglassPlugin(pluginId)) {
+      return;
+    }
+
+    // the other backglass plugins VPX loads, B2S first
+    List<String> others = VpxPlugins.BACKGLASS_PLUGINS.stream()
+        .filter(id -> !id.equalsIgnoreCase(pluginId))
+        .filter(id -> plugins.stream().anyMatch(p -> p.isInstalled() && p.isEnabled() && id.equalsIgnoreCase(p.getId())))
+        .toList();
+    if (enabled) {
+      for (String replaced : others) {
+        vpxSettingsService.checkIniCreated(emulator);
+        vpxSettingsService.setIniValue(emulator, "Plugin." + replaced, "Enable", "0");
+        LOG.info("Disabled the {} plugin of \"{}\", it is replaced by {}", replaced, emulator.getName(), plugin.getId());
+      }
+      if (VpxPlugins.isExternalBackglassPlugin(pluginId)) {
+        vpxSettingsService.copyBackglassPluginSettings(emulator, others.isEmpty() ? VpxPlugins.B2S : others.getFirst(), pluginId);
+      }
+    }
+    else if (plugin.isEnabled() && !others.isEmpty() && VpxPlugins.isExternalBackglassPlugin(others.getFirst())) {
+      // several have been enabled in VPX, the switch is completed here
+      vpxSettingsService.copyBackglassPluginSettings(emulator, pluginId, others.getFirst());
     }
   }
 

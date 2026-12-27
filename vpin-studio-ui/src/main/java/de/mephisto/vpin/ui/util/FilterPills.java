@@ -26,17 +26,27 @@ public final class FilterPills {
    * @param dotColor a {@link ThemeColors} constant for the status dot, null for no dot ("All")
    */
   public static ToggleButton create(ToggleGroup group, String label, @Nullable String dotColor, long count) {
-    Label text = new Label(label);
-    text.getStyleClass().add("sm-filter-pill-label");
+    ToggleButton pill = create(group, label, dotColor);
     Label countLabel = new Label(String.valueOf(count));
     countLabel.getStyleClass().add("sm-filter-pill-count");
+    ((HBox) pill.getGraphic()).getChildren().add(countLabel);
+    pill.getProperties().put(COUNT_KEY, countLabel);
+    return pill;
+  }
+
+  /**
+   * A pill without a count, for filters that select a single item.
+   */
+  public static ToggleButton create(ToggleGroup group, String label, @Nullable String dotColor) {
+    Label text = new Label(label);
+    text.getStyleClass().add("sm-filter-pill-label");
 
     HBox content = new HBox(6);
     content.setAlignment(Pos.CENTER_LEFT);
     if (dotColor != null) {
       content.getChildren().add(createDot(dotColor));
     }
-    content.getChildren().addAll(text, countLabel);
+    content.getChildren().add(text);
 
     ToggleButton pill = new ToggleButton();
     pill.getStyleClass().add("sm-filter-pill");
@@ -45,7 +55,6 @@ public final class FilterPills {
     pill.setMnemonicParsing(false);
     pill.setMinWidth(Region.USE_PREF_SIZE);
     pill.setToggleGroup(group);
-    pill.getProperties().put(COUNT_KEY, countLabel);
     SegmentedToggles.keepSelected(pill);
     return pill;
   }

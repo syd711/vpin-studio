@@ -823,9 +823,7 @@ public class TableUploadController implements Initializable, DialogController {
           if (lookupId != pluginLookupId || plugins == null || !plugins.isIniCreated()) {
             return;
           }
-          disabledPlugins = required.stream()
-              .filter(id -> plugins.getPlugins().stream().anyMatch(p -> p.isInstalled() && !p.isEnabled() && id.equalsIgnoreCase(p.getId())))
-              .toList();
+          disabledPlugins = plugins.findDisabledPlugins(required);
           enablePluginsCheckbox.setText(Messages.get("tables.table_move_copy.enable_plugins", String.join(", ", disabledPlugins)));
           enablePluginsBox.setVisible(!disabledPlugins.isEmpty());
         })

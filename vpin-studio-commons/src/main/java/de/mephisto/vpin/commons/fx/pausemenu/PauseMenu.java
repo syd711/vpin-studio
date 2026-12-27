@@ -178,7 +178,15 @@ public class PauseMenu extends Application {
 
     stage.setY(screenY);
 
-    if (pauseMenuSettings.getRotation() == 90 || pauseMenuSettings.getRotation() == 270) {
+    boolean rotated = pauseMenuSettings.getRotation() == 90 || pauseMenuSettings.getRotation() == 270;
+    boolean apronAutoScale = pauseMenuSettings.isApronMode() && pauseMenuSettings.isAutoScale();
+    if (apronAutoScale) {
+      LOG.info("Window Mode: Apron");
+      rootPane.setRotate(rotated ? -pauseMenuSettings.getRotation() : pauseMenuSettings.getRotation());
+      stage.setX(screenX);
+      scaling = menuController.fitApronToScreen(rotated ? screenHeight : screenWidth, rotated ? screenWidth : screenHeight);
+    }
+    else if (pauseMenuSettings.getRotation() == 90 || pauseMenuSettings.getRotation() == 270) {
       LOG.info("Window Mode: Cab"); //scaling is ignored here!!!
       rootPane.setRotate(-(pauseMenuSettings.getRotation()));
       stage.setX(screenX + screenWidth / 2 / 2);
@@ -240,11 +248,16 @@ public class PauseMenu extends Application {
       rootPane.setScaleY(scaling);
     }
 
+    menuController.fitRowToScreen(rotated ? screenHeight : screenWidth, scaling);
 
     stage.setX(stage.getX() + pauseMenuSettings.getStageOffsetX());
     stage.setY(stage.getY() + pauseMenuSettings.getStageOffsetY());
 
-    if (pauseMenuSettings.isApronMode()) {
+    if (apronAutoScale) {
+      stage.setWidth(screenWidth);
+      stage.setHeight(screenHeight);
+    }
+    else if (pauseMenuSettings.isApronMode()) {
       stage.setHeight(monitorInfo.getHeight() + Math.abs(pauseMenuSettings.getStageOffsetY()));
       stage.setWidth(monitorInfo.getWidth() + Math.abs(pauseMenuSettings.getStageOffsetX()));
     }

@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
+import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins.Plugin;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
@@ -128,6 +129,16 @@ public class VpxSettingsCheckController {
     public Button createFixButton(FolderCheck folder, VpxSettingsCheck check) {
       return VpxSettingsCheckController.this.createFixButton(folder, check);
     }
+
+    @Override
+    public void installBackglassPlugin(BackglassPluginStatus status) {
+      VpxSettingsCheckController.this.installBackglassPlugin(status);
+    }
+
+    @Override
+    public void uninstallBackglassPlugin(BackglassPluginStatus status) {
+      VpxSettingsCheckController.this.uninstallBackglassPlugin(status);
+    }
   });
 
   @Nullable
@@ -141,6 +152,9 @@ public class VpxSettingsCheckController {
 
   /** increased with every load, results of outdated loads are dropped */
   private int loadId;
+
+  /** the backglass plugins of the current emulator that are not part of VPX, empty until they are loaded */
+  private List<BackglassPluginStatus> backglassPlugins = List.of();
 
   /** true if the check of the current emulator is shown, it stays visible while it is loaded again */
   private boolean loaded;
@@ -181,7 +195,7 @@ public class VpxSettingsCheckController {
     refreshBtn.getStyleClass().addAll("sm-button", "sm-button-icon");
     refreshBtn.setTooltip(new Tooltip(Messages.get(KEY + "refresh")));
     refreshBtn.disableProperty().bind(busy);
-    refreshBtn.setOnAction(e -> onRefresh());
+    refreshBtn.setOnAction(e -> refresh());
 
     HBox tools = new HBox(8, openIniBtn, refreshBtn);
     tools.setAlignment(Pos.CENTER_LEFT);
@@ -226,14 +240,9 @@ public class VpxSettingsCheckController {
   public void setEmulator(@Nullable GameEmulatorRepresentation emulator) {
     if (emulator == null || this.emulator == null || emulator.getId() != this.emulator.getId()) {
       loaded = false;
-      pluginsSection.resetOrder();
+      backglassPlugins = List.of();
     }
     this.emulator = emulator;
-    refresh();
-  }
-
-  private void onRefresh() {
-    pluginsSection.resetOrder();
     refresh();
   }
 
@@ -309,6 +318,9 @@ public class VpxSettingsCheckController {
           // last, a tab that is selected because another one is not shown anymore must not start the next check
           busy.set(false);
           notifySummary(result.check());
+          if (result.plugins() != null) {
+            loadBackglassPlugins(target, result, id);
+          }
         })
         .onErrorLater(e -> {
           if (id != loadId) {
@@ -319,6 +331,99 @@ public class VpxSettingsCheckController {
           busy.set(false);
           setContentDisabled(false);
           showInAllViews(() -> findingRow(Severity.WARN, Messages.get(KEY + "failed", e.getMessage())));
+        });
+  }
+
+  /**
+   * Loaded after the check is shown, because the server may have to wait for GitHub.
+   */
+  private void loadBackglassPlugins(GameEmulatorRepresentation target, Result result, int id) {
+    JFXFuture.supplyAsync(() -> client.getVpxService().getBackglassPlugins(target.getId()))
+        .thenAcceptLater(plugins -> {
+          if (id == loadId) {
+            backglassPlugins = plugins;
+            showKeepingPosition(result);
+          }
+        })
+        .onErrorLater(e -> LOG.warn("Failed to load the status of the backglass plugins: {}", e.getMessage(), e));
+  }
+
+  private void installBackglassPlugin(BackglassPluginStatus status) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null) {
+      return;
+    }
+    String key = "components.vpx.plugins.backglass_plugin." + (status.isInstalled() ? "update" : "install") + "_confirm";
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get(key, status.getLatestVersion(), target.getName(), VpxPluginsSection.getBackglassPluginName(status.getPluginId())), status.getFolder());
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      changeBackglassPlugin(target, status.getPluginId(), "install_failed", () -> {
+        client.getVpxService().installBackglassPlugin(target.getId(), status.getPluginId());
+        return client.getVpxService().getPlugins(target.getId());
+      }, plugins -> offerBackglassPlugin(target, status, plugins));
+    }
+  }
+
+  private void uninstallBackglassPlugin(BackglassPluginStatus status) {
+    GameEmulatorRepresentation target = emulator;
+    if (target == null) {
+      return;
+    }
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("components.vpx.plugins.backglass_plugin.uninstall_confirm", target.getName(), VpxPluginsSection.getBackglassPluginName(status.getPluginId())),
+        Messages.get("components.vpx.plugins.backglass_plugin.uninstall_hint"), status.getFolder(), Messages.get("components.vpx.plugins.backglass_plugin.uninstall"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      changeBackglassPlugin(target, status.getPluginId(), "uninstall_failed", () -> {
+        client.getVpxService().uninstallBackglassPlugin(target.getId(), status.getPluginId());
+        return null;
+      }, plugins -> {
+      });
+    }
+  }
+
+  /**
+   * The plugin is off after its installation. Not asked for an update of a plugin that has been disabled.
+   *
+   * @param status the status before the installation
+   */
+  private void offerBackglassPlugin(GameEmulatorRepresentation target, BackglassPluginStatus status, @Nullable VpxPlugins plugins) {
+    boolean used = plugins == null || !plugins.isIniCreated() || (!plugins.hasBackglassPluginConflict()
+        && plugins.getPlugins().stream().anyMatch(p -> status.getPluginId().equalsIgnoreCase(p.getId()) && p.isEnabled()));
+    if (used || status.isInstalled()) {
+      return;
+    }
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("components.vpx.plugins.backglass_plugin.enable_confirm", target.getName(), VpxPluginsSection.getBackglassPluginName(status.getPluginId())),
+        Messages.get("components.vpx.plugins.backglass_plugin.enable_hint"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      changeBackglassPlugin(target, status.getPluginId(), "enable_failed", () -> client.getVpxService().setPluginEnabled(target.getId(), status.getPluginId(), true), p -> {
+      });
+    }
+  }
+
+  /**
+   * Runs a change on the server and checks the settings again.
+   *
+   * @param whenDone called with the result of the change before the check is started
+   */
+  private void changeBackglassPlugin(GameEmulatorRepresentation target, String pluginId, String errorKey, Supplier<@Nullable VpxPlugins> change, Consumer<@Nullable VpxPlugins> whenDone) {
+    int id = ++loadId;
+    busy.set(true);
+    setContentDisabled(true);
+    JFXFuture.supplyAsync(change::get)
+        .thenAcceptLater(plugins -> {
+          EventManager.getInstance().notify3rdPartyVersionUpdate(ComponentType.b2sbackglass);
+          if (id == loadId) {
+            whenDone.accept(plugins);
+          }
+          // unless the next change has been started or another emulator has been selected
+          if (id == loadId) {
+            refresh();
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to change the {} plugin: {}", pluginId, e.getMessage(), e);
+          if (id == loadId) {
+            refresh();
+          }
+          WidgetFactory.showAlert(Studio.stage, Messages.get("components.vpx.plugins.backglass_plugin." + errorKey, VpxPluginsSection.getBackglassPluginName(pluginId)), e.getMessage());
         });
   }
 
@@ -410,12 +515,13 @@ public class VpxSettingsCheckController {
         addToView(View.PLUGINS, iniMissingRow("plugins_ini_missing", check));
       }
       if (result.plugins() != null) {
-        addToView(View.PLUGINS, pluginsSection.create(result.plugins(), check));
+        addToView(View.PLUGINS, pluginsSection.create(result.plugins(), check, backglassPlugins));
       }
       else if (result.pluginsError() != null) {
         addToView(View.PLUGINS, findingRow(Severity.WARN, Messages.get("components.vpx.plugins.failed", result.pluginsError())));
       }
       views.put(View.PLUGINS, result.pluginsError() != null
+          || (result.plugins() != null && result.plugins().hasBackglassPluginConflict())
           || check.getFolders().stream().anyMatch(f -> !otherFolders.contains(f) && hasWarning(f)));
     }
     if (!otherFolders.isEmpty()) {

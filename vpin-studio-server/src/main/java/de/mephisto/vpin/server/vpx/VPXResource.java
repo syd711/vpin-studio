@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
 import de.mephisto.vpin.restclient.vpx.DmdWindows;
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
@@ -42,6 +43,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Map;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
@@ -76,6 +78,9 @@ public class VPXResource {
 
   @Autowired
   private VpxPluginsService vpxPluginsService;
+
+  @Autowired
+  private BackglassPluginInstaller backglassPluginInstaller;
 
   @Autowired
   private VpxPluginSettingsService vpxPluginSettingsService;
@@ -195,6 +200,41 @@ public class VPXResource {
       throw settingsError(e);
     }
     return plugins(emulatorId);
+  }
+
+  /**
+   * The installed and the latest versions of the backglass plugins that are not part of VPX (B2S Pro, B2SLegacy).
+   */
+  @GetMapping("/backglassplugins/{emulatorId}")
+  public List<BackglassPluginStatus> getBackglassPlugins(@PathVariable("emulatorId") int emulatorId) {
+    return backglassPluginInstaller.getStatus(getVpxEmulator(emulatorId));
+  }
+
+  /**
+   * Installs the latest release of the plugin or updates the installed one.
+   */
+  @PostMapping("/backglassplugins/{emulatorId}/{pluginId}/install")
+  public BackglassPluginStatus installBackglassPlugin(@PathVariable("emulatorId") int emulatorId, @PathVariable("pluginId") String pluginId) {
+    GameEmulator emulator = getVpxEmulator(emulatorId);
+    try {
+      backglassPluginInstaller.install(emulator, pluginId);
+      return backglassPluginInstaller.getStatus(emulator, pluginId);
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
+  }
+
+  @PostMapping("/backglassplugins/{emulatorId}/{pluginId}/uninstall")
+  public BackglassPluginStatus uninstallBackglassPlugin(@PathVariable("emulatorId") int emulatorId, @PathVariable("pluginId") String pluginId) {
+    GameEmulator emulator = getVpxEmulator(emulatorId);
+    try {
+      backglassPluginInstaller.uninstall(emulator, pluginId);
+      return backglassPluginInstaller.getStatus(emulator, pluginId);
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
   }
 
   /**

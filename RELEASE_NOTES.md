@@ -3,8 +3,34 @@
 - **VPX 10.9 Display Windows**: The screen and the display mode (windowed or borderless fullscreen) of the ScoreView, backglass
   and topper windows can be changed with "Window options…" in the "Display windows" tab of "Visual Pinball" in the "Updates"
   view.
-- **Screens**: The VPX 10.9 windows can be moved to every monitor, not only to the ones already used in the `VPinballX.ini`
-  (Windows only).
+- **Screens**: The VPX 10.9 windows can be moved to every monitor, not only to the ones already used in the `VPinballX.ini`.
+  On Linux, the server needs access to the display and the `libSDL3.so` of VPX for this.
+- **B2S Pro Plugin**: The [B2S Pro plugin](https://github.com/KWildman69/B2S-Pro-Plugin) of VPX 10.9 is fully supported. If it
+  replaces the B2S plugin, its backglass settings, DMD placement, validations and the "Not needed" state of the B2S server
+  work the same way. Enabling one of both plugins in the "Plugins" tab of "Visual Pinball" disables the other one, and the tab
+  warns if both are enabled. A switch to B2S Pro copies the B2S settings of the tables.
+  The plugin can be installed, updated and uninstalled there too (64-bit VPX 10.9 on Windows).
+- **B2SLegacy Plugin**: The [B2SLegacy plugin](https://github.com/vpinball/vpx-b2slegacy-plugin), which is not part of VPX 10.9
+  anymore, can be installed, updated and used in the same way. It shows `.directb2s` backglasses like the B2S server, has
+  no LED type setting and is kept when VPX is updated.
+- **VPX 10.9 Plugins**: The "Plugins" tab of "Visual Pinball" is sorted by name and has filter pills to show a single plugin.
+- **Table Overview**: Right-click the table header to show or hide columns.
+- **Controller Setup**: The "True Fullscreen Enabled" warning names the emulators whose launch script has to be changed and
+  ignores disabled emulators.
+- **Fixes**:
+  - Tables were handled as if the old B2S server shows their backglasses if the B2S plugin of VPX 10.9 was disabled in favor of
+    the B2S Pro plugin.
+  - The "True Fullscreen Enabled" warning in "Controller Setup" was always shown for frontends other than PinUP Popper.
+  - The pause menu in apron mode did not fill the display and was not centered with "Auto-Scaling" enabled.
+  - The silver bar of the pause menu did not fill the width of the screen if the menu was scaled down, e.g. on Full HD monitors.
+  - The tutorials of the pause menu were always shown on the first monitor, not on the selected screen, if "Use Fullscreen Mode"
+    was enabled. Without VLC, the option was ignored.
+  - Without VLC, the tutorials of the pause menu were not fitted to the selected screen and misplaced on scaled monitors.
+  - With VLC, the tutorials of the pause menu were shown in their original size instead of the size of the selected screen. The
+    rotations 180 and 270 did not work, and rotated tutorials were moved out of the screen.
+  - Highscore cards shown on a screen when a table starts were misplaced on scaled monitors and not visible if rotated.
+  - Tutorial videos shown as menu item of the pause menu often stayed black, because failed streams were not started again.
+    A tutorial that has been downloaded as media of the table is played from there.
 
 ---
 
@@ -227,7 +253,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **.res Files**: They are no longer copied to VPX 10.9 emulators with an enabled B2S plugin, because it does not read them.
 - **Long Paths**: Asks before files are copied to paths VPX can not open, for the selected subfolder naming pattern.
 - **VPX 10.9 Compatibility Check**: New table validation for everything the plugins of VPX 10.9 do not support: PAC
-  colorizations, `.B2SPro` backglasses, PinSound, NVOffset, VPinSPA, `.res` files and PUP pack screens positioned in a
+  colorizations, `.B2SPro` backglasses without the B2S Pro plugin, PinSound, NVOffset, VPinSPA, `.res` files and PUP pack screens positioned in a
   loop. The PinSound mode can be reset there.
   Tables have to be scanned again to detect VPinSPA.
 - **Remaining VPX 10.8 Assets**: New table validation for VPX 10.9 tables that reports files only the VPX 10.8 installation
@@ -252,7 +278,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Auto-Fill**: With "Overwrite existing values", the VPS feature tags are replaced instead of added to the existing ones.
 - **Table Files**: The "Table Data" section of the sidebar marks `.res` and `.pov` files VPX 10.9 does not use, and `.ini`
   files that belong to the folder or to the VPX profile. The upload of `.res` files is hidden if the B2S plugin is used.
-- **Table Overview**: ALT sound, ALT color, PUP packs, `.B2SPro` backglasses, `.res` and `.pov` files that VPX 10.9 does not
+- **Table Overview**: ALT sound, ALT color, PUP packs, `.B2SPro` backglasses without the B2S Pro plugin, `.res` and `.pov` files that VPX 10.9 does not
   use are marked in their columns, with the reason as tooltip. The INI column marks the `.ini` file of a folder.
 - **Shared .ini Files**: A confirmation is shown before the `.ini` file of a folder is edited, as other tables use it too.
 - **Table Upload**: The auto-match checkbox keeps its last state. Without auto-match, the VPS id of an `.info` file is not
@@ -336,7 +362,7 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **ALT Sound of VPX 10.9 Tables**: Packages in the `altsound` folder next to the table were only found if there was also a
   `pinmame` folder.
 - **Asset Manager View**: Screens were shown as missing for tables and screens without media support in Standalone mode.
-- **.B2SPro Files of VPX 10.9**: They were shown as active backglass although the B2S plugin does not load them.
+- **.B2SPro Files of VPX 10.9**: They were shown as active backglass although only the B2S Pro plugin loads them.
 - **Backglass Manager**: The matching table, the settings or the images of another backglass could be shown if the selection
   was changed quickly.
 - **Backglass Manager**: A failed upload or deletion of a DMD image was not reported, the view stayed blocked if the

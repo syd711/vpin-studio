@@ -6,11 +6,13 @@ import org.slf4j.LoggerFactory;
 
 import java.awt.*;
 import java.awt.geom.AffineTransform;
+import java.io.File;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  *
@@ -18,7 +20,20 @@ import java.util.Optional;
 public class MonitorInfoUtil {
   private final static org.slf4j.Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+  /** before the monitors, they are loaded with it */
+  private static volatile Supplier<List<File>> vpxFolders;
+
   private static volatile List<MonitorInfo> monitors = load();
+
+  /**
+   * Linux only: the ids VPX uses for the monitors are read with the SDL library of VPX. They are available after the next
+   * {@link #refresh()}.
+   *
+   * @param folders the VPX installation folders, the preferred ones first
+   */
+  public static void setVpxFolders(Supplier<List<File>> folders) {
+    vpxFolders = folders;
+  }
 
   /**
    * Reads the monitors again, e.g. because one has been turned on after the server has been started.
@@ -56,6 +71,14 @@ public class MonitorInfoUtil {
       }
       catch (Throwable t) {
         LOG.error("No monitors available: {}", t.getMessage());
+      }
+    }
+    if (OSUtil.isLinux() && vpxFolders != null) {
+      try {
+        SdlLinuxDisplays.assignVpxDisplayIds(monitors, vpxFolders.get());
+      }
+      catch (Exception e) {
+        LOG.warn("Reading the VPX display ids failed: {}", e.getMessage());
       }
     }
     return monitors;

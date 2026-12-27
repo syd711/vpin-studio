@@ -22,8 +22,10 @@ import java.lang.invoke.MethodHandles;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /*********************************************************************************************************************
@@ -126,6 +128,40 @@ public class VpxServiceClient extends VPinStudioClientService {
   public VpxPlugins setPluginEnabled(int emulatorId, String pluginId, boolean enabled) {
     try {
       return getRestClient().post(API + "vpx/plugins/" + emulatorId + "/" + pluginId + "/" + enabled, new HashMap<>(), VpxPlugins.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
+   * The installed and the latest versions of the {@link VpxPlugins#EXTERNAL_BACKGLASS_PLUGINS}, may wait for GitHub.
+   */
+  public List<BackglassPluginStatus> getBackglassPlugins(int emulatorId) {
+    return Arrays.asList(getRestClient().get(API + "vpx/backglassplugins/" + emulatorId, BackglassPluginStatus[].class));
+  }
+
+  /**
+   * Installs the latest release of the plugin or updates the installed one.
+   *
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public BackglassPluginStatus installBackglassPlugin(int emulatorId, String pluginId) {
+    return postBackglassPlugin(emulatorId, pluginId, "install");
+  }
+
+  /**
+   * Deletes the plugin and enables the B2S plugin of VPX again if it was used.
+   *
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public BackglassPluginStatus uninstallBackglassPlugin(int emulatorId, String pluginId) {
+    return postBackglassPlugin(emulatorId, pluginId, "uninstall");
+  }
+
+  private BackglassPluginStatus postBackglassPlugin(int emulatorId, String pluginId, String action) {
+    try {
+      return getRestClient().post(API + "vpx/backglassplugins/" + emulatorId + "/" + pluginId + "/" + action, new HashMap<>(), BackglassPluginStatus.class);
     }
     catch (RestClientResponseException e) {
       throw toException(e);

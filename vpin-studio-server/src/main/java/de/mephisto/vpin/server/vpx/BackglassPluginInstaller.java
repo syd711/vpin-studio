@@ -1,0 +1,463 @@
+package de.mephisto.vpin.server.vpx;
+
+import de.mephisto.vpin.restclient.util.OSUtil;
+import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.emulators.EmulatorVersion;
+import de.mephisto.vpin.server.games.GameEmulator;
+import org.apache.commons.io.FileUtils;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.EnumMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * Installs, updates and removes the backglass plugins of a VPX 10.9 emulator that are not part of VPX: B2S Pro and
+ * B2SLegacy. They are no components of the component management: every VPX installation has its own plugins folder.
+ */
+@Service
+public class BackglassPluginInstaller {
+  private final static Logger LOG = LoggerFactory.getLogger(BackglassPluginInstaller.class);
+
+  /** a plugin with its releases on GitHub, the archives contain its folder */
+  enum ExternalPlugin {
+    /** the latest release, never a pre-release */
+    PRO(VpxPlugins.B2S_PRO, "B2S Pro", "https://api.github.com/repos/KWildman69/B2S-Pro-Plugin/releases/latest"),
+    /** all releases: until the first version is released, there is only the pre-release "latest" of the last build */
+    LEGACY(VpxPlugins.B2S_LEGACY, "B2SLegacy", "https://api.github.com/repos/vpinball/vpx-b2slegacy-plugin/releases?per_page=20");
+
+    final String id;
+    final String title;
+    final String releasesUrl;
+    final String folder;
+    final String dll;
+
+    ExternalPlugin(@NonNull String id, @NonNull String title, @NonNull String releasesUrl) {
+      this.id = id;
+      this.title = title;
+      this.releasesUrl = releasesUrl;
+      this.folder = id.toLowerCase(Locale.ROOT);
+      this.dll = "plugin-" + folder + "64.dll";
+    }
+
+    @NonNull
+    static ExternalPlugin of(@NonNull String id) {
+      return Stream.of(values()).filter(p -> p.id.equalsIgnoreCase(id)).findFirst()
+          .orElseThrow(() -> new IllegalArgumentException("Unknown backglass plugin \"" + id + "\"."));
+    }
+  }
+
+  /** in the "link" of the plugin.cfg, the plugin that was part of older VPX 10.9 builds (version 1.0) has none */
+  private static final String LEGACY_REPOSITORY = "vpx-b2slegacy-plugin";
+  private static final Pattern LEGACY_ARCHIVE = Pattern.compile("vpx-b2slegacy-plugin-(\\d+(?:\\.\\d+)*)-.*windows-x64\\.zip");
+
+  private static final String PLUGIN_CFG = "plugin.cfg";
+
+  private static final Duration CACHE_TIME = Duration.ofHours(1);
+  /** GitHub limits the requests, so a failed one is not repeated at once */
+  private static final Duration ERROR_CACHE_TIME = Duration.ofMinutes(2);
+
+  /**
+   * @param sha256 the checksum of the archive, or the URL of the file with it
+   */
+  record Release(@NonNull String version, @NonNull String zipUrl, @NonNull String sha256) {
+  }
+
+  private record CachedRelease(@Nullable Release release, @Nullable String error, long time) {
+  }
+
+  @Autowired
+  private EmulatorService emulatorService;
+
+  @Autowired
+  private VpxSettingsService vpxSettingsService;
+
+  @Autowired
+  private VpxPluginsService vpxPluginsService;
+
+  private final ObjectMapper mapper = JsonMapper.builder().build();
+  private final HttpClient http = HttpClient.newBuilder()
+      .connectTimeout(Duration.ofSeconds(10))
+      .followRedirects(HttpClient.Redirect.NORMAL)
+      .build();
+
+  private final Map<ExternalPlugin, CachedRelease> cachedReleases = new EnumMap<>(ExternalPlugin.class);
+
+  /**
+   * @return the status of all backglass plugins that are not part of VPX
+   */
+  @NonNull
+  public List<BackglassPluginStatus> getStatus(@NonNull GameEmulator emulator) {
+    return VpxPlugins.EXTERNAL_BACKGLASS_PLUGINS.stream().map(id -> getStatus(emulator, id)).toList();
+  }
+
+  /**
+   * @throws IllegalArgumentException if the plugin is none of {@link VpxPlugins#EXTERNAL_BACKGLASS_PLUGINS}
+   */
+  @NonNull
+  public synchronized BackglassPluginStatus getStatus(@NonNull GameEmulator emulator, @NonNull String pluginId) {
+    ExternalPlugin plugin = ExternalPlugin.of(pluginId);
+    BackglassPluginStatus status = new BackglassPluginStatus();
+    status.setPluginId(plugin.id);
+    status.setSupported(isSupported(emulator));
+    File installed = findPluginFolder(emulator, plugin);
+    status.setInstalled(installed != null);
+    status.setFolder((installed != null ? installed : getDefaultFolder(emulator, plugin)).getAbsolutePath());
+    if (installed != null) {
+      status.setInstalledVersion(readConfiguration(installed).get("version"));
+    }
+    if (status.isSupported()) {
+      CachedRelease latest = getLatestRelease(plugin);
+      status.setLatestVersionError(latest.error());
+      if (latest.release() != null) {
+        String version = latest.release().version();
+        status.setLatestVersion(version);
+        // an unknown installed version can be replaced too, and the B2SLegacy plugin of an older VPX build
+        status.setUpdateAvailable(installed != null && (status.getInstalledVersion() == null
+            || (plugin == ExternalPlugin.LEGACY && !isLegacyRelease(installed))
+            || VpxIni.compareVersion(version, status.getInstalledVersion()) > 0));
+      }
+    }
+    return status;
+  }
+
+  /**
+   * Installs the latest release or replaces the installed one. The state of the plugin in the VPinballX.ini is not
+   * changed, see {@link VpxPluginsService#setPluginEnabled(GameEmulator, String, boolean)}.
+   *
+   * @throws IllegalStateException if the emulator is not supported or VPX is running
+   * @throws IOException           if the release can not be downloaded or its files can not be written, the installed
+   *                               version is kept then
+   */
+  public synchronized void install(@NonNull GameEmulator emulator, @NonNull String pluginId) throws IOException {
+    ExternalPlugin plugin = ExternalPlugin.of(pluginId);
+    if (!isSupported(emulator)) {
+      throw new IllegalStateException("The " + plugin.title + " plugin needs the 64-bit version of VPX 10.9 on Windows.");
+    }
+    checkVpxNotRunning();
+    CachedRelease latest = getLatestRelease(plugin);
+    Release release = latest.release();
+    if (release == null) {
+      throw new IOException("The latest release of the " + plugin.title + " plugin could not be loaded: " + latest.error());
+    }
+
+    LOG.info("Downloading the {} plugin {}", plugin.title, release.version());
+    byte[] zip = get(release.zipUrl());
+    String expected = release.sha256().matches("[0-9a-fA-F]{64}")
+        ? release.sha256() : new String(get(release.sha256()), StandardCharsets.UTF_8).strip().split("\\s+")[0];
+    if (!sha256(zip).equalsIgnoreCase(expected)) {
+      throw new IOException("The download of the " + plugin.title + " plugin " + release.version() + " is damaged, its checksum is wrong.");
+    }
+
+    File installed = findPluginFolder(emulator, plugin);
+    File target = installed != null ? installed : getDefaultFolder(emulator, plugin);
+    // next to the plugins folder: on the same drive, but VPX does not find a second plugin if the server is stopped
+    File base = target.getParentFile().getParentFile();
+    File staging = new File(base, plugin.folder + ".studio-new");
+    File backup = new File(base, plugin.folder + ".studio-old");
+    // an interrupted update
+    if (backup.exists() && !target.exists()) {
+      Files.move(backup.toPath(), target.toPath());
+    }
+    FileUtils.deleteDirectory(staging);
+    FileUtils.deleteDirectory(backup);
+    try {
+      unzip(zip, plugin.folder, staging);
+      if (!plugin.id.equalsIgnoreCase(readConfiguration(staging).get("id")) || !new File(staging, plugin.dll).isFile()) {
+        throw new IOException("The release " + release.version() + " does not contain the " + plugin.title + " plugin.");
+      }
+      // may have been started during the download
+      checkVpxNotRunning();
+      if (target.exists()) {
+        keepAdditionalFiles(target, staging);
+        Files.move(target.toPath(), backup.toPath());
+      }
+      else {
+        Files.createDirectories(target.getParentFile().toPath());
+      }
+      try {
+        Files.move(staging.toPath(), target.toPath());
+      }
+      catch (IOException e) {
+        if (backup.exists()) {
+          Files.move(backup.toPath(), target.toPath());
+        }
+        throw e;
+      }
+      if (!FileUtils.deleteQuietly(backup) && backup.exists()) {
+        LOG.warn("Failed to delete {}", backup.getAbsolutePath());
+      }
+    }
+    finally {
+      FileUtils.deleteQuietly(staging);
+    }
+    LOG.info("Installed the {} plugin {} into {}", plugin.title, release.version(), target.getAbsolutePath());
+  }
+
+  /**
+   * Deletes the plugin. If it is used, the B2S plugin of VPX is enabled again first, for all emulators that load the
+   * plugin from this folder.
+   *
+   * @throws IllegalStateException if VPX is running
+   */
+  public synchronized void uninstall(@NonNull GameEmulator emulator, @NonNull String pluginId) throws IOException {
+    ExternalPlugin plugin = ExternalPlugin.of(pluginId);
+    checkVpxNotRunning();
+    File folder = findPluginFolder(emulator, plugin);
+    if (folder == null) {
+      return;
+    }
+    for (GameEmulator e : emulatorService.getVpxGameEmulators()) {
+      if (e.getId() != emulator.getId() && isVpx109(e) && folder.equals(findPluginFolder(e, plugin))) {
+        disable(e, plugin);
+      }
+    }
+    disable(emulator, plugin);
+
+    // fails without deleting single files if one is locked
+    File removed = new File(folder.getParentFile().getParentFile(), plugin.folder + ".studio-old");
+    FileUtils.deleteDirectory(removed);
+    Files.move(folder.toPath(), removed.toPath());
+    if (!FileUtils.deleteQuietly(removed) && removed.exists()) {
+      LOG.warn("Failed to delete {}", removed.getAbsolutePath());
+    }
+    LOG.info("Removed the {} plugin from {}", plugin.title, folder.getAbsolutePath());
+  }
+
+  private void disable(@NonNull GameEmulator emulator, @NonNull ExternalPlugin plugin) throws IOException {
+    // the ini of an older VPX version is not changed, the plugin is not in use then
+    if (!vpxSettingsService.isIniCreated(emulator) || !vpxSettingsService.isPluginEnabled(emulator, plugin.id)) {
+      return;
+    }
+    boolean b2sInstalled = vpxPluginsService.getPlugins(emulator).getPlugins().stream()
+        .anyMatch(p -> p.isInstalled() && VpxPlugins.B2S.equalsIgnoreCase(p.getId()));
+    if (b2sInstalled) {
+      // disables the plugin
+      vpxPluginsService.setPluginEnabled(emulator, VpxPlugins.B2S, true);
+    }
+    else {
+      vpxPluginsService.setPluginEnabled(emulator, plugin.id, false);
+    }
+  }
+
+  private void checkVpxNotRunning() {
+    if (vpxSettingsService.isVpxRunning()) {
+      throw new IllegalStateException("VPX is running and uses the plugin. Close it first.");
+    }
+  }
+
+  /** package visible for tests */
+  boolean isSupported(@NonNull GameEmulator emulator) {
+    return OSUtil.isWindows() && isVpx109(emulator) && emulator.getInstallationFolder() != null
+        && !EmulatorVersion.getInstalled64BitVersions(emulator.getInstallationFolder()).isEmpty();
+  }
+
+  private static boolean isVpx109(@NonNull GameEmulator emulator) {
+    return emulator.isVpxEmulator() && EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion());
+  }
+
+  @NonNull
+  private static File getDefaultFolder(@NonNull GameEmulator emulator, @NonNull ExternalPlugin plugin) {
+    return new File(emulator.getInstallationFolder(), "plugins/" + plugin.folder);
+  }
+
+  /**
+   * @return the folder VPX loads the plugin from: next to the executable, then in its preference folder
+   */
+  @Nullable
+  private File findPluginFolder(@NonNull GameEmulator emulator, @NonNull ExternalPlugin plugin) {
+    return Stream.of(emulator.getInstallationFolder(), vpxSettingsService.getPrefFolder(emulator))
+        .filter(Objects::nonNull)
+        .map(folder -> new File(folder, "plugins/" + plugin.folder))
+        .filter(folder -> new File(folder, PLUGIN_CFG).isFile())
+        .findFirst().orElse(null);
+  }
+
+  /**
+   * @return true if the folder contains a release of the B2SLegacy plugin, false for the one of an older VPX build
+   */
+  public static boolean isLegacyRelease(@NonNull File pluginFolder) {
+    return new File(pluginFolder, PLUGIN_CFG).isFile() && readConfiguration(pluginFolder).getOrDefault("link", "").contains(LEGACY_REPOSITORY);
+  }
+
+  @NonNull
+  private static Map<String, String> readConfiguration(@NonNull File pluginFolder) {
+    try {
+      return VpxIni.readValues(new File(pluginFolder, PLUGIN_CFG)).getOrDefault("configuration", Map.of());
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to read the {} of {}: {}", PLUGIN_CFG, pluginFolder.getAbsolutePath(), e.getMessage());
+      return Map.of();
+    }
+  }
+
+  /**
+   * Files that are not part of the release, e.g. notes of the user.
+   */
+  private static void keepAdditionalFiles(@NonNull File installed, @NonNull File staging) throws IOException {
+    for (File file : FileUtils.listFiles(installed, null, true)) {
+      File copy = new File(staging, installed.toPath().relativize(file.toPath()).toString());
+      if (!copy.exists()) {
+        FileUtils.copyFile(file, copy);
+      }
+    }
+  }
+
+  /**
+   * Extracts the folder of the plugin.
+   */
+  private static void unzip(byte @NonNull [] zip, @NonNull String folder, @NonNull File target) throws IOException {
+    String root = target.getCanonicalPath() + File.separator;
+    try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+      ZipEntry entry;
+      while ((entry = in.getNextEntry()) != null) {
+        String name = entry.getName().replace('\\', '/');
+        if (entry.isDirectory() || !name.startsWith(folder + "/")) {
+          continue;
+        }
+        File file = new File(target, name.substring(folder.length() + 1));
+        if (!file.getCanonicalPath().startsWith(root)) {
+          throw new IOException("Invalid path in the archive: " + entry.getName());
+        }
+        Files.createDirectories(file.getParentFile().toPath());
+        Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+      }
+    }
+  }
+
+  //------------------------------------------- GitHub ----------------------------------------------------------------
+
+  @NonNull
+  private CachedRelease getLatestRelease(@NonNull ExternalPlugin plugin) {
+    CachedRelease cached = cachedReleases.get(plugin);
+    long now = System.currentTimeMillis();
+    if (cached != null && now - cached.time() < (cached.release() != null ? CACHE_TIME : ERROR_CACHE_TIME).toMillis()) {
+      return cached;
+    }
+    try {
+      cached = new CachedRelease(parseRelease(plugin, mapper.readTree(get(plugin.releasesUrl))), null, now);
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to load the latest release of the {} plugin: {}", plugin.title, e.toString());
+      String error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+      cached = new CachedRelease(null, error, now);
+    }
+    cachedReleases.put(plugin, cached);
+    return cached;
+  }
+
+  @NonNull
+  private static Release parseRelease(@NonNull ExternalPlugin plugin, @NonNull JsonNode json) throws IOException {
+    return plugin == ExternalPlugin.PRO ? parseProRelease(json) : parseLegacyRelease(json);
+  }
+
+  /**
+   * The newest release (the API lists them first), or the newest pre-release if there is none.
+   */
+  @NonNull
+  private static Release parseLegacyRelease(@NonNull JsonNode releases) throws IOException {
+    Release preRelease = null;
+    for (JsonNode json : releases) {
+      if (json.path("draft").asBoolean(false)) {
+        continue;
+      }
+      for (JsonNode asset : json.path("assets")) {
+        Matcher matcher = LEGACY_ARCHIVE.matcher(asset.path("name").asString(""));
+        String url = asset.path("browser_download_url").asString("");
+        String digest = asset.path("digest").asString("");
+        if (!matcher.matches() || url.isEmpty() || !digest.startsWith("sha256:")) {
+          continue;
+        }
+        Release release = new Release(matcher.group(1), url, digest.substring("sha256:".length()));
+        if (!json.path("prerelease").asBoolean(false)) {
+          return release;
+        }
+        if (preRelease == null) {
+          preRelease = release;
+        }
+      }
+    }
+    if (preRelease == null) {
+      throw new IOException("There is no release with an archive for Windows and a checksum.");
+    }
+    return preRelease;
+  }
+
+  @NonNull
+  private static Release parseProRelease(@NonNull JsonNode json) throws IOException {
+    String tag = json.path("tag_name").asString("");
+    String zip = null;
+    String sha256 = null;
+    for (JsonNode asset : json.path("assets")) {
+      String name = asset.path("name").asString("");
+      if (name.startsWith("B2S-Pro-Plugin-") && name.endsWith(".zip")) {
+        zip = asset.path("browser_download_url").asString(null);
+      }
+      else if (name.startsWith("B2S-Pro-Plugin-") && name.endsWith(".zip.sha256")) {
+        sha256 = asset.path("browser_download_url").asString(null);
+      }
+    }
+    if (tag.isEmpty() || zip == null || sha256 == null) {
+      throw new IOException("The release \"" + tag + "\" has no plugin archive with a checksum.");
+    }
+    return new Release(tag.startsWith("v") ? tag.substring(1) : tag, zip, sha256);
+  }
+
+  /** package visible for tests */
+  byte[] get(@NonNull String url) throws IOException {
+    HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).header("User-Agent", "VPin-Studio").GET().build();
+    try {
+      HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+      if (response.statusCode() != 200) {
+        throw new IOException("HTTP " + response.statusCode() + " for " + url);
+      }
+      return response.body();
+    }
+    catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("The download was interrupted.", e);
+    }
+  }
+
+  @NonNull
+  private static String sha256(byte @NonNull [] data) throws IOException {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+    }
+    catch (NoSuchAlgorithmException e) {
+      throw new IOException(e);
+    }
+  }
+}

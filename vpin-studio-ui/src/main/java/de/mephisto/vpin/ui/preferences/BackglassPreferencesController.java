@@ -188,6 +188,7 @@ public class BackglassPreferencesController implements Initializable {
           vpxHideGrill.setSelected(settings.isHideGrill());
           vpxDualMode.setValue(DUAL_MODES.stream().filter(v -> v.getId() == settings.getDualMode()).findFirst().orElse(null));
           vpxLedType.setValue(TablesSidebarDirectB2SController.TABLE_LED_TYPES.stream().filter(v -> v.getId() == settings.getUsedLedType()).findFirst().orElse(null));
+          vpxLedType.setDisable(vpxLedType.isDisable() || !settings.isLedTypeSupported());
         },
         settings -> settings.isB2sEnabled() ? null : Messages.get("pref.backglass.vpx_plugin_disabled"));
     vpxDualMode.setItems(FXCollections.observableList(DUAL_MODES));

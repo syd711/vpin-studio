@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.directb2s;
 import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
 import de.mephisto.vpin.server.VPinStudioException;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -21,10 +22,11 @@ import java.util.Set;
 class StandaloneB2SServerSettings {
 
   /**
-   * @param ini    the existing VPinballX.ini of an emulator
-   * @param plugin true if the emulator shows the backglasses with the B2S plugin of VPX 10.9, see {@link B2SPluginSettings}
+   * @param ini           the existing VPinballX.ini of an emulator
+   * @param pluginSection the section of the plugin that shows the backglasses in VPX 10.9, see {@link B2SPluginSettings},
+   *                      null for older versions
    */
-  record Target(@NonNull File ini, boolean plugin) {
+  record Target(@NonNull File ini, @Nullable String pluginSection) {
   }
 
   private StandaloneB2SServerSettings() {
@@ -33,8 +35,8 @@ class StandaloneB2SServerSettings {
   @NonNull
   static DirectB2ServerSettings read(@NonNull Target target) {
     DirectB2ServerSettings settings = new B2STableSettingsParser().parseServerSettingsIni(target.ini());
-    if (target.plugin()) {
-      B2SPluginSettings.read(target.ini(), settings, true);
+    if (target.pluginSection() != null) {
+      B2SPluginSettings.read(target.ini(), target.pluginSection(), settings, true);
     }
     return settings;
   }
@@ -68,9 +70,9 @@ class StandaloneB2SServerSettings {
       if (written.add(target.ini())) {
         new B2STableSettingsSerializer().serializeIni(values.get(i), new DirectB2ServerSettings(), target.ini());
       }
-      if (target.plugin() && pluginWritten.add(target.ini())) {
+      if (target.pluginSection() != null && pluginWritten.add(target.ini())) {
         try {
-          B2SPluginSettings.write(target.ini(), values.get(i), true);
+          B2SPluginSettings.write(target.ini(), target.pluginSection(), values.get(i), true);
         }
         catch (IOException e) {
           throw new VPinStudioException("Cannot write the B2S plugin settings to " + target.ini().getAbsolutePath() + ": " + e.getMessage(), e);

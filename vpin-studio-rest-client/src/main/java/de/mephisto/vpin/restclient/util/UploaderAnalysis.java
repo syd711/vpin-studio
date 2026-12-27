@@ -1017,7 +1017,14 @@ public class UploaderAnalysis {
       plugins.add("PinMAME");
     }
     if (validateAssetTypeInArchive(AssetType.DIRECTB2S) == null) {
-      plugins.add("B2S");
+      // the B2S plugin does not load .B2SPro files
+      boolean pro = hasFileWithSuffix("b2spro");
+      if (!pro || hasFileWithSuffix("directb2s")) {
+        plugins.add("B2S");
+      }
+      if (pro) {
+        plugins.add("B2SPro");
+      }
     }
     if (validateAssetTypeInArchive(AssetType.PUP_PACK) == null) {
       plugins.add("PUP");

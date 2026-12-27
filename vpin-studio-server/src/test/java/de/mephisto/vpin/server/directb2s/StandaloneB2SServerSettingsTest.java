@@ -25,8 +25,8 @@ public class StandaloneB2SServerSettingsTest {
 
   @Test
   void save_appliesOnlyTheChangesToTheOtherInstallations() throws Exception {
-    Target vpx108 = new Target(ini("108.ini", "[Standalone]\nB2SHideGrill = 0\nB2SHideB2SDMD = 0\n"), false);
-    Target vpx109 = new Target(ini("109.ini", "[Standalone]\nB2SHideB2SDMD = 0\n\n[Plugin.B2S]\nShowGrill = 1\nDualMode = 2\n\n[Player]\nVolume = 50\n"), true);
+    Target vpx108 = new Target(ini("108.ini", "[Standalone]\nB2SHideGrill = 0\nB2SHideB2SDMD = 0\n"), null);
+    Target vpx109 = new Target(ini("109.ini", "[Standalone]\nB2SHideB2SDMD = 0\n\n[Plugin.B2S]\nShowGrill = 1\nDualMode = 2\n\n[Player]\nVolume = 50\n"), B2SPluginSettings.SECTION);
 
     DirectB2ServerSettings settings = StandaloneB2SServerSettings.read(vpx108);
     settings.setHideGrillBoolean(true);
@@ -47,11 +47,11 @@ public class StandaloneB2SServerSettingsTest {
   @Test
   void save_sharedIni() throws Exception {
     File ini = ini("VPinballX.ini", "[Standalone]\nB2SHideB2SDMD = 0\n");
-    Target first = new Target(ini, false);
+    Target first = new Target(ini, null);
 
     DirectB2ServerSettings settings = StandaloneB2SServerSettings.read(first);
     settings.setHideB2SDMD(true);
-    StandaloneB2SServerSettings.save(List.of(first, new Target(ini, true)), settings);
+    StandaloneB2SServerSettings.save(List.of(first, new Target(ini, B2SPluginSettings.SECTION)), settings);
 
     assertThat(StandaloneB2SServerSettings.read(first).isHideB2SDMD()).isTrue();
     assertThat(Files.readString(ini.toPath())).containsOnlyOnce("B2SHideB2SDMD");

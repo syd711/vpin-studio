@@ -1,5 +1,6 @@
 package de.mephisto.vpin.commons.fx;
 
+import de.mephisto.vpin.commons.MonitorInfoUtil;
 import de.mephisto.vpin.commons.StudioMediaPlayer;
 import de.mephisto.vpin.commons.fx.pausemenu.model.FrontendScreenAsset;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
@@ -9,11 +10,17 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
+import javafx.scene.media.MediaView;
+import javafx.scene.paint.Color;
 import javafx.stage.Stage;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +29,8 @@ import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
+import java.util.Comparator;
+import java.util.List;
 import java.util.ResourceBundle;
 
 public class FrontendScreenController implements Initializable {
@@ -125,20 +134,12 @@ public class FrontendScreenController implements Initializable {
   }
 
   private void showOnDisplay(FrontendScreenAsset asset) throws IOException {
-    Image image;
     FrontendPlayerDisplay display = asset.getDisplay();
     String mimeType = asset.getMimeType();
 
     LOG.info("Showing asset on display \"" + display + "\"");
     if (mimeType.startsWith("image")) {
-      InputStream inputStream = asset.getUrl().openStream();
-      image = new Image(inputStream, display.getWidth(), display.getHeight(), false, true);
-      inputStream.close();
-
-      imageView.setPreserveRatio(false);
-      imageView.setFitWidth(display.getWidth());
-      imageView.setFitHeight(display.getHeight());
-      imageView.setImage(image);
+      showImage(asset, display);
     }
     else if (mimeType.startsWith("video")) {
       imageView.setVisible(false);
@@ -146,43 +147,110 @@ public class FrontendScreenController implements Initializable {
       mediaPlayer = new StudioMediaPlayer();
       Node node = mediaPlayer.render(display, asset);
       if (node != null) {
-        root.getChildren().add(node);
-      }
-      else {
-        return;
+        showVideo(asset, display, (MediaView) node);
       }
     }
     else {
       LOG.error("Unsupported mime type for screen asset: " + mimeType);
       throw new UnsupportedEncodingException("Unsupported mime type for screen asset: " + mimeType);
     }
-
-    showStage(asset, display);
   }
 
-  private void showStage(FrontendScreenAsset asset, FrontendPlayerDisplay display) {
-    Stage screenStage = asset.getScreenStage();
+  /**
+   * Fills the display with the image. A sideways image keeps its aspect ratio, it would be distorted too much otherwise.
+   */
+  private void showImage(FrontendScreenAsset asset, FrontendPlayerDisplay display) throws IOException {
+    boolean sideways = isSideways(asset.getRotation());
+    try (InputStream in = asset.getUrl().openStream()) {
+      imageView.setImage(sideways ? new Image(in) : new Image(in, display.getWidth(), display.getHeight(), false, true));
+    }
+
+    MonitorInfo monitor = findMonitor(display, MonitorInfoUtil.getMonitors());
+    Rectangle2D bounds = toStageBounds(display, asset.getOffsetX(), asset.getOffsetY(), monitor, ServerFX.resolveFxScreen(monitor).getBounds());
+    LOG.info("Showing image on {}, rotation: {}", bounds, asset.getRotation());
+
+    imageView.setPreserveRatio(sideways);
+    imageView.setSmooth(true);
+    imageView.setFitWidth(sideways ? bounds.getHeight() : bounds.getWidth());
+    imageView.setFitHeight(sideways ? bounds.getWidth() : bounds.getHeight());
+    showNode(asset.getScreenStage(), imageView, bounds, asset.getRotation());
+  }
+
+  private static boolean isSideways(int rotation) {
+    return rotation == 90 || rotation == 270;
+  }
+
+  /**
+   * Fits the video into the display, or its whole monitor in fullscreen mode, with black borders if it has another aspect
+   * ratio. Rotation and offset are not used in fullscreen mode, like in the one of VLC.
+   */
+  private void showVideo(FrontendScreenAsset asset, FrontendPlayerDisplay display, MediaView mediaView) {
+    MonitorInfo monitor = findMonitor(display, MonitorInfoUtil.getMonitors());
+    Rectangle2D bounds = ServerFX.resolveFxScreen(monitor).getBounds();
+    int rotation = 0;
+    if (!asset.isFullScreen()) {
+      bounds = toStageBounds(display, asset.getOffsetX(), asset.getOffsetY(), monitor, bounds);
+      rotation = asset.getRotation();
+    }
+    LOG.info("Showing video on {}, fullscreen: {}, rotation: {}", bounds, asset.isFullScreen(), rotation);
+
+    boolean sideways = isSideways(rotation);
+    mediaView.setPreserveRatio(true);
+    mediaView.setFitWidth(sideways ? bounds.getHeight() : bounds.getWidth());
+    mediaView.setFitHeight(sideways ? bounds.getWidth() : bounds.getHeight());
+    asset.getScreenStage().getScene().setFill(Color.BLACK);
+    showNode(asset.getScreenStage(), mediaView, bounds, rotation);
+  }
+
+  private void showNode(Stage screenStage, Node node, Rectangle2D bounds, int rotation) {
+    node.setRotate(rotation);
+    //the layout ignores the rotation of a node, but not the one of the content of a group
+    root.getChildren().remove(node);
+    root.getChildren().add(new Group(node));
+
     screenStage.setTitle("VPin UI");
-    screenStage.setX(display.getX() + asset.getOffsetX());
-    screenStage.setY(display.getY() + asset.getOffsetY());
-    screenStage.setHeight(display.getHeight());
-    screenStage.setWidth(display.getWidth());
+    screenStage.setX(bounds.getMinX());
+    screenStage.setY(bounds.getMinY());
+    screenStage.setWidth(bounds.getWidth());
+    screenStage.setHeight(bounds.getHeight());
+  }
 
-    if (asset.getRotation() == 90 || asset.getRotation() == 270) {
-      screenStage.setX(screenStage.getX() + ((double) display.getWidth() / 2) - ((double) display.getHeight() / 2));
-      screenStage.setY(screenStage.getY() - ((double) display.getHeight() / 2) + ((double) display.getHeight() / 2));
-      screenStage.setHeight(display.getWidth());
-      screenStage.setWidth(display.getHeight());
+  /**
+   * Converts the pixel coordinates of the display to the ones of JavaFX, which depend on the scaling of the monitors.
+   *
+   * @param screen the bounds of the JavaFX screen of the monitor
+   */
+  @NonNull
+  static Rectangle2D toStageBounds(@NonNull FrontendPlayerDisplay display, int offsetX, int offsetY, @Nullable MonitorInfo monitor, @NonNull Rectangle2D screen) {
+    double x = display.getX() + offsetX;
+    double y = display.getY() + offsetY;
+    if (monitor == null || monitor.getWidth() <= 0) {
+      return new Rectangle2D(x, y, display.getWidth(), display.getHeight());
     }
-    else if (asset.getRotation() == 180) {
-      screenStage.setY(screenStage.getY() + display.getHeight());
-    }
+    double factor = screen.getWidth() / monitor.getWidth();
+    return new Rectangle2D(screen.getMinX() + (x - monitor.getX()) * factor, screen.getMinY() + (y - monitor.getY()) * factor,
+        display.getWidth() * factor, display.getHeight() * factor);
+  }
 
-    root.setRotate(asset.getRotation());
+  /**
+   * The displays use the pixel coordinates of the monitors, which differ from the ones of the JavaFX screens if a monitor
+   * is scaled.
+   *
+   * @return the monitor with the center of the display, otherwise the closest one, null if there are no monitors
+   */
+  @Nullable
+  static MonitorInfo findMonitor(@NonNull FrontendPlayerDisplay display, @NonNull List<MonitorInfo> monitors) {
+    double centerX = display.getX() + display.getWidth() / 2d;
+    double centerY = display.getY() + display.getHeight() / 2d;
+    return monitors.stream()
+        .min(Comparator.comparingDouble(m -> Math.hypot(
+            distance(centerX, m.getX(), m.getX() + m.getWidth()),
+            distance(centerY, m.getY(), m.getY() + m.getHeight()))))
+        .orElse(null);
+  }
 
-    if (asset.getRotation() == 90 || asset.getRotation() == 270) {
-      root.translateXProperty().setValue(-(display.getHeight() + (display.getHeight() / 2)));
-    }
+  private static double distance(double value, double min, double max) {
+    return Math.max(0, Math.max(min - value, value - max));
   }
 
   public void dispose() {

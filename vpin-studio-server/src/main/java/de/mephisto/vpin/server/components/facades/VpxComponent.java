@@ -12,6 +12,7 @@ import de.mephisto.vpin.server.components.ComponentRepository;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.BackglassPluginInstaller;
 import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -43,7 +44,7 @@ public class VpxComponent implements ComponentFacade {
   private static final List<String> ARTIFACT_IGNORE_LIST = List.of("Debug", "Source", "linux", "sc-", "macos", "ios", "android", "wasm");
 
   /**
-   * Plugins of older 10.9 builds and the ones that replaced them. VPX still finds the old ones as long as their folder exists.
+   * Plugins of older 10.9 builds and the ones that replaced them. A separately installed B2SLegacy plugin is kept. VPX still finds the old ones as long as their folder exists.
    */
   private static final Map<String, String> SUPERSEDED_PLUGINS = Map.of("b2slegacy", "b2s", "scoreview", "nixie");
 
@@ -175,7 +176,7 @@ public class VpxComponent implements ComponentFacade {
           .collect(Collectors.toSet());
       for (Map.Entry<String, String> entry : SUPERSEDED_PLUGINS.entrySet()) {
         File old = new File(plugins, entry.getKey());
-        if (!old.isDirectory() || isReleased(released, entry.getKey()) || !isReleased(released, entry.getValue())) {
+        if (!old.isDirectory() || BackglassPluginInstaller.isLegacyRelease(old) || isReleased(released, entry.getKey()) || !isReleased(released, entry.getValue())) {
           continue;
         }
         File backup = new File(targetFolder, "plugins.old/" + entry.getKey());

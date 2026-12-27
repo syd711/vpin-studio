@@ -27,8 +27,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
+import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.Charset;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -37,6 +42,8 @@ import static de.mephisto.vpin.commons.fx.ServerFX.client;
 
 public class PauseMenuItemsFactory {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  private final static String TUTORIALS_URL = "https://assets.vpin-mania.net/tutorials/kongedam/";
 
   public static List<PauseMenuItem> createPauseMenuItems(@NonNull PauseMenuState state, @Nullable VPinScreen cardScreen, @NonNull FrontendMediaRepresentation frontendMedia) {
     GameRepresentation game = state.getGame();
@@ -191,7 +198,44 @@ public class PauseMenuItemsFactory {
   }
 
   public static String createVideoUrl(GameRepresentation game) {
-    return "https://assets.vpin-mania.net/tutorials/kongedam/" + game.getExtTableId() + ".mp4";
+    return TUTORIALS_URL + game.getExtTableId() + ".mp4";
+  }
+
+  /**
+   * Tutorials can be downloaded as media of the table, this copy is used then instead of streaming the video again.
+   * The download has the name of the table, so it is recognized by its size. Must not be called on the FX thread.
+   */
+  @NonNull
+  public static String resolveVideoUrl(@NonNull String videoUrl, @Nullable FrontendMediaRepresentation frontendMedia) {
+    if (!videoUrl.startsWith(TUTORIALS_URL) || frontendMedia == null || findVideos(frontendMedia).isEmpty()) {
+      return videoUrl;
+    }
+    try (HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()) {
+      HttpRequest request = HttpRequest.newBuilder(URI.create(videoUrl)).timeout(Duration.ofSeconds(3)).method("HEAD", HttpRequest.BodyPublishers.noBody()).build();
+      HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+      long size = response.statusCode() == 200 ? response.headers().firstValueAsLong("Content-Length").orElse(-1) : -1;
+      FrontendMediaItemRepresentation download = findDownloadedVideo(frontendMedia, size);
+      if (download != null) {
+        LOG.info("Using the downloaded tutorial \"{}\" of screen {}.", download.getName(), download.getScreen());
+        return client.getURL(download.getUri() + "/" + URLEncoder.encode(download.getName(), Charset.defaultCharset()));
+      }
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to check for a downloaded copy of {}: {}", videoUrl, e.getMessage());
+    }
+    return videoUrl;
+  }
+
+  @Nullable
+  static FrontendMediaItemRepresentation findDownloadedVideo(@NonNull FrontendMediaRepresentation frontendMedia, long size) {
+    return size <= 0 ? null : findVideos(frontendMedia).stream().filter(item -> item.getSize() == size).findFirst().orElse(null);
+  }
+
+  private static List<FrontendMediaItemRepresentation> findVideos(@NonNull FrontendMediaRepresentation frontendMedia) {
+    return frontendMedia.getMedia().values().stream()
+        .flatMap(List::stream)
+        .filter(item -> item.getMimeType() != null && item.getMimeType().startsWith("video/"))
+        .toList();
   }
 
   public static List<VpsTutorialUrls> getVideoTutorials(@NonNull GameRepresentation game, @NonNull PauseMenuSettings pauseMenuSettings) {

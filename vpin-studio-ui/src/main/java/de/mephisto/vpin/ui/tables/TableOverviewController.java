@@ -70,6 +70,7 @@ import javafx.collections.ListChangeListener;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.event.EventHandler;
+import javafx.event.EventTarget;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
@@ -78,8 +79,10 @@ import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
+import javafx.scene.control.skin.TableHeaderRow;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -107,7 +110,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.ui.Studio.*;
@@ -414,6 +419,8 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private final AtomicLong achievementsLoadId = new AtomicLong();
 
   private UISettings uiSettings;
+
+  private List<ToggleableColumn> toggleableColumns = List.of();
   private VpsSettings vpsSettings;
   private ServerSettings serverSettings;
   private VPXZSettings vpxzSettings;
@@ -2352,6 +2359,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     new TableOverviewDragDropHandler(this, tableView, loaderStack);
 
     bindTable();
+    installHeaderContextMenu();
 
     if (Features.PUPPACKS_ENABLED) {
       Image image3 = new Image(Studio.class.getResourceAsStream("popper-media.png"));
@@ -2574,34 +2582,107 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     boolean zaccariaMode = newValue == null || newValue.isZaccariaEmulator();
     boolean mameMode = newValue == null || newValue.isMameEmulator();
 
-    columnVersion.setVisible((vpxMode || fpMode) && !assetManagerMode && uiSettings.isColumnVersion());
-    columnEmulator.setVisible((vpxMode || fpMode) && !assetManagerMode && uiSettings.isColumnEmulator());
-    columnVPS.setVisible((vpxMode || fpMode || zenEmulator) && !assetManagerMode && uiSettings.isColumnVpsStatus());
-    columnPatchVersion.setVisible((vpxMode || fpMode || zenEmulator) && !assetManagerMode && uiSettings.isColumnPatchVersion());
-    columnRom.setVisible(mameMode || pinballMMode || fx1Mode || (vpxMode && !assetManagerMode && uiSettings.isColumnRom()));
-    columnB2S.setVisible((vpxMode || fpMode || zenEmulator) && !assetManagerMode && uiSettings.isColumnBackglass());
-    columnRating.setVisible((vpxMode || fpMode) && !assetManagerMode && Features.RATINGS && uiSettings.isColumnRating());
-    columnAchievements.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnAchievements());
+    boolean romRequired = mameMode || pinballMMode || fx1Mode;
+
+    toggleableColumns = List.of(
+        new ToggleableColumn(columnVersion, "pref.client.col.version", vpxMode || fpMode, UISettings::isColumnVersion, UISettings::setColumnVersion),
+        new ToggleableColumn(columnEmulator, "pref.client.col.emulator", vpxMode || fpMode, UISettings::isColumnEmulator, UISettings::setColumnEmulator),
+        new ToggleableColumn(columnVPS, "pref.client.col.vps_status", vpxMode || fpMode || zenEmulator, UISettings::isColumnVpsStatus, UISettings::setColumnVpsStatus),
+        new ToggleableColumn(columnPatchVersion, "pref.client.col.patch_version", vpxMode || fpMode || zenEmulator, UISettings::isColumnPatchVersion, UISettings::setColumnPatchVersion),
+        // always shown for the emulators that identify their tables by the ROM
+        new ToggleableColumn(columnRom, "pref.client.col.rom", vpxMode && !romRequired, UISettings::isColumnRom, UISettings::setColumnRom),
+        new ToggleableColumn(columnB2S, "pref.client.col.backglass", vpxMode || fpMode || zenEmulator, UISettings::isColumnBackglass, UISettings::setColumnBackglass),
+        new ToggleableColumn(columnRating, "pref.client.col.rating", (vpxMode || fpMode) && Features.RATINGS, UISettings::isColumnRating, UISettings::setColumnRating),
+        new ToggleableColumn(columnAchievements, "pref.client.col.achievements", vpxMode, UISettings::isColumnAchievements, UISettings::setColumnAchievements),
+        new ToggleableColumn(columnPUPPack, "pref.client.col.puppack", vpxMode && Features.PUPPACKS_ENABLED, UISettings::isColumnPupPack, UISettings::setColumnPupPack),
+        new ToggleableColumn(columnPinVol, "pref.client.col.pinvol", vpxMode, UISettings::isColumnPinVol, UISettings::setColumnPinVol),
+        new ToggleableColumn(columnAltSound, "pref.client.col.altsound", vpxMode, UISettings::isColumnAltSound, UISettings::setColumnAltSound),
+        new ToggleableColumn(columnMusic, "pref.client.col.music", vpxMode, UISettings::isColumnMusic, UISettings::setColumnMusic),
+        new ToggleableColumn(columnAltColor, "pref.client.col.altcolor", vpxMode || fx1Mode || fx3Mode, UISettings::isColumnAltColor, UISettings::setColumnAltColor),
+        new ToggleableColumn(columnPOV, "pref.client.col.pov", vpxMode, UISettings::isColumnPov, UISettings::setColumnPov),
+        new ToggleableColumn(columnTutorials, "pref.client.col.tutorials", vpxMode, UISettings::isColumnTutorial, UISettings::setColumnTutorial),
+        new ToggleableColumn(columnINI, "pref.client.col.ini", vpxMode, UISettings::isColumnIni, UISettings::setColumnIni),
+        new ToggleableColumn(columnRES, "pref.client.col.res", vpxMode, UISettings::isColumnRes, UISettings::setColumnRes),
+        new ToggleableColumn(columnVBS, "pref.client.col.vbs", vpxMode, UISettings::isColumnVbs, UISettings::setColumnVbs),
+        new ToggleableColumn(columnHSType, "pref.client.col.highscore", vpxMode, UISettings::isColumnHighscore, UISettings::setColumnHighscore),
+        new ToggleableColumn(columnDateAdded, "pref.client.col.date_added", mameMode || vpxMode || fpMode, UISettings::isColumnDateAdded, UISettings::setColumnDateAdded),
+        new ToggleableColumn(columnDateModified, "pref.client.col.date_updated", mameMode || vpxMode || fpMode, UISettings::isColumnDateModified, UISettings::setColumnDateModified),
+        new ToggleableColumn(columnLauncher, "pref.client.col.launcher", vpxMode, UISettings::isColumnLauncher, UISettings::setColumnLauncher),
+        new ToggleableColumn(columnComment, "pref.client.col.comment", vpxMode || fpMode || zenEmulator || zaccariaMode, UISettings::isColumnComment, UISettings::setColumnComment),
+        new ToggleableColumn(columnBackupDate, "pref.client.col.backup_date", vpxMode, UISettings::isColumnBackupDate, UISettings::setColumnBackupDate),
+        new ToggleableColumn(columnPlaylists, "pref.client.col.playlists", (vpxMode || fpMode || zenEmulator || zaccariaMode || mameMode) && Features.PLAYLIST_ENABLED, UISettings::isColumnPlaylists, UISettings::setColumnPlaylists)
+    );
+    for (ToggleableColumn c : toggleableColumns) {
+      c.column().setVisible(c.available() && !assetManagerMode && c.getter().test(uiSettings) || (c.column() == columnRom && romRequired));
+    }
+
     if (columnAchievements.isVisible() && achievementsByRom == null) {
       refreshAchievements();
     }
-    columnPUPPack.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnPupPack() && Features.PUPPACKS_ENABLED);
-    columnPinVol.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnPinVol());
-    columnAltSound.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnAltSound());
-    columnMusic.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnMusic());
-    columnAltColor.setVisible((vpxMode || fx1Mode || fx3Mode) && !assetManagerMode && uiSettings.isColumnAltColor());
-    columnPOV.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnPov());
-    columnTutorials.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnTutorial());
-    columnINI.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnIni());
-    columnRES.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnRes());
-    columnVBS.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnVbs());
-    columnHSType.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnHighscore());
-    columnDateAdded.setVisible((mameMode || vpxMode || fpMode) && !assetManagerMode && uiSettings.isColumnDateAdded());
-    columnDateModified.setVisible((mameMode || vpxMode || fpMode) && !assetManagerMode && uiSettings.isColumnDateModified());
-    columnLauncher.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnLauncher());
-    columnComment.setVisible((vpxMode || fpMode || zenEmulator || zaccariaMode) && !assetManagerMode && uiSettings.isColumnComment());
-    columnBackupDate.setVisible(vpxMode && !assetManagerMode && uiSettings.isColumnBackupDate());
-    columnPlaylists.setVisible((vpxMode || fpMode || zenEmulator || zaccariaMode || mameMode) && !assetManagerMode && Features.PLAYLIST_ENABLED && uiSettings.isColumnPlaylists());
+  }
+
+  /**
+   * A column that can be shown or hidden by the user.
+   *
+   * @param available false if the column does not apply to the selected emulator
+   */
+  private record ToggleableColumn(TableColumn<GameRepresentationModel, ?> column, String labelKey, boolean available,
+                                  Predicate<UISettings> getter, BiConsumer<UISettings, Boolean> setter) {
+  }
+
+  /**
+   * Context menu of the table header to show and hide the columns, stored in the same settings as the
+   * "Visible Table Columns" preferences.
+   */
+  private void installHeaderContextMenu() {
+    ContextMenu menu = new ContextMenu();
+    tableView.addEventFilter(ContextMenuEvent.CONTEXT_MENU_REQUESTED, event -> {
+      if (!isTableHeader(event.getTarget())) {
+        return;
+      }
+      event.consume();
+      menu.hide();
+      // the columns of the asset manager view depend on the screens and their validators
+      if (assetManagerMode) {
+        return;
+      }
+
+      List<MenuItem> items = toggleableColumns.stream()
+          .filter(ToggleableColumn::available)
+          .map(this::createColumnMenuItem)
+          .sorted(Comparator.comparing(MenuItem::getText, String.CASE_INSENSITIVE_ORDER))
+          .toList();
+      if (items.isEmpty()) {
+        return;
+      }
+      menu.getItems().setAll(ContextMenus.caption(Messages.get("pref.client.columns.title")));
+      menu.getItems().addAll(items);
+      menu.show(tableView, event.getScreenX(), event.getScreenY());
+    });
+  }
+
+  private MenuItem createColumnMenuItem(ToggleableColumn column) {
+    CheckMenuItem item = new CheckMenuItem(Messages.get(column.labelKey()));
+    item.setMnemonicParsing(false);
+    item.setSelected(column.getter().test(uiSettings));
+    item.setOnAction(e -> {
+      // the columns are refreshed by the preference change event
+      UISettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
+      column.setter().accept(settings, item.isSelected());
+      client.getPreferenceService().setJsonPreference(settings);
+    });
+    return item;
+  }
+
+  private boolean isTableHeader(EventTarget target) {
+    Node node = target instanceof Node n ? n : null;
+    while (node != null && node != tableView) {
+      if (node instanceof TableHeaderRow) {
+        return true;
+      }
+      node = node.getParent();
+    }
+    return false;
   }
 
   @Override

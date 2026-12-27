@@ -2,6 +2,9 @@ package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,11 +14,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class VpxPluginsServiceTest {
 
@@ -24,6 +30,7 @@ public class VpxPluginsServiceTest {
 
   private VpxPluginsService service;
   private GameEmulator emulator;
+  private final FrontendService frontendService = mock(FrontendService.class);
   private boolean vpxRunning;
 
   @BeforeEach
@@ -39,6 +46,7 @@ public class VpxPluginsServiceTest {
         return vpxRunning;
       }
     };
+    ReflectionTestUtils.setField(settingsService, "frontendService", frontendService);
     service = new VpxPluginsService();
     ReflectionTestUtils.setField(service, "vpxSettingsService", settingsService);
     emulator = mock(GameEmulator.class);
@@ -108,6 +116,97 @@ public class VpxPluginsServiceTest {
     assertThatThrownBy(() -> service.setPluginEnabled(emulator, "Old", true)).isInstanceOf(IllegalArgumentException.class);
     vpxRunning = true;
     assertThatThrownBy(() -> service.setPluginEnabled(emulator, "PUP", true)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void theBackglassPluginsReplaceEachOther() throws Exception {
+    String ini = "appdata/VPinballX/10.9/VPinballX.ini";
+    write("vpx/plugins/b2s/plugin.cfg", "[configuration]\nid = \"B2S\"\nname = \"B2S\"\n");
+    write("vpx/plugins/b2spro/plugin.cfg", "[configuration]\nid = \"B2SPro\"\nname = \"B2S Pro\"\n");
+    write(ini, "[Plugin.B2S]\nEnable = \n[Plugin.B2SPro]\nEnable = \n");
+    assertThat(enabledPlugins()).containsExactly("B2S");
+
+    service.setPluginEnabled(emulator, "B2SPro", true);
+    assertThat(enabledPlugins()).containsExactly("B2SPro");
+    service.setPluginEnabled(emulator, "B2S", true);
+    assertThat(enabledPlugins()).containsExactly("B2S");
+
+    // both enabled in VPX
+    write(ini, "[Plugin.B2SPro]\nEnable = 1\n");
+    assertThat(service.getPlugins(emulator).hasBackglassPluginConflict()).isTrue();
+    service.setPluginEnabled(emulator, "B2S", false);
+    assertThat(enabledPlugins()).containsExactly("B2SPro");
+    assertThat(service.getPlugins(emulator).hasBackglassPluginConflict()).isFalse();
+    assertThat(service.getPlugins(emulator).findDisabledPlugins(java.util.List.of("B2S"))).isEmpty();
+  }
+
+  @Test
+  void switchingToB2SProCopiesTheTableSettings() throws Exception {
+    String ini = "appdata/VPinballX/10.9/VPinballX.ini";
+    write("vpx/plugins/b2s/plugin.cfg", "[configuration]\nid = \"B2S\"\n");
+    write("vpx/plugins/b2spro/plugin.cfg", "[configuration]\nid = \"B2SPro\"\n");
+    write(ini, "[Plugin.B2S]\nEnable = 1\n");
+    write("tables/a.ini", "[Plugin.B2S]\nDualMode = 2\n");
+    Game a = game("tables/a.ini");
+    Game sameFolder = game("tables/a.ini");
+    Game withoutIni = game("tables/b.ini");
+    when(frontendService.getGamesByEmulator(anyInt())).thenReturn(java.util.List.of(a, sameFolder, withoutIni));
+
+    service.setPluginEnabled(emulator, "B2SPro", true);
+    assertThat(VpxIni.readValues(tempDir.resolve("tables/a.ini").toFile())).containsEntry("plugin.b2spro", Map.of("dualmode", "2"));
+    assertThat(tempDir.resolve("tables/b.ini")).doesNotExist();
+
+    // both enabled in VPX, the switch is completed here
+    write(ini, "[Plugin.B2S]\nEnable = 1\n[Plugin.B2SPro]\nEnable = 1\n");
+    write("tables/a.ini", "[Plugin.B2S]\nShowGrill = 1\n");
+    service.setPluginEnabled(emulator, "B2S", false);
+    assertThat(VpxIni.readValues(tempDir.resolve("tables/a.ini").toFile())).containsEntry("plugin.b2spro", Map.of("showgrill", "1"));
+
+    // nothing is copied back
+    write("tables/a.ini", "[Plugin.B2SPro]\nShowGrill = 1\n");
+    service.setPluginEnabled(emulator, "B2S", true);
+    assertThat(Files.readString(tempDir.resolve("tables/a.ini"))).isEqualTo("[Plugin.B2SPro]\nShowGrill = 1\n");
+
+    // nothing is changed while VPX is running
+    write("tables/a.ini", "[Plugin.B2S]\nShowGrill = 1\n");
+    vpxRunning = true;
+    assertThatThrownBy(() -> service.setPluginEnabled(emulator, "B2SPro", true)).isInstanceOf(IllegalStateException.class);
+    assertThat(Files.readString(tempDir.resolve("tables/a.ini"))).isEqualTo("[Plugin.B2S]\nShowGrill = 1\n");
+  }
+
+  @Test
+  void theLegacyPluginReplacesTheOthers() throws Exception {
+    String ini = "appdata/VPinballX/10.9/VPinballX.ini";
+    write("vpx/plugins/b2s/plugin.cfg", "[configuration]\nid = \"B2S\"\n");
+    write("vpx/plugins/b2spro/plugin.cfg", "[configuration]\nid = \"B2SPro\"\n");
+    write("vpx/plugins/b2slegacy/plugin.cfg", "[configuration]\nid = \"B2SLegacy\"\n");
+    write(ini, "[Plugin.B2S]\nEnable = \n[Plugin.B2SPro]\nEnable = 1\n");
+    write("tables/a.ini", "[Plugin.B2S]\nShowGrill = 0\n[Plugin.B2SPro]\nDualMode = 2\n");
+    Game a = game("tables/a.ini");
+    when(frontendService.getGamesByEmulator(anyInt())).thenReturn(java.util.List.of(a));
+    assertThat(enabledPlugins()).containsExactlyInAnyOrder("B2S", "B2SPro");
+
+    service.setPluginEnabled(emulator, "B2S", false);
+    service.setPluginEnabled(emulator, "B2SLegacy", true);
+    assertThat(enabledPlugins()).containsExactly("B2SLegacy");
+    // of the plugin used before, which has got the ones of the B2S plugin
+    assertThat(VpxIni.readValues(tempDir.resolve("tables/a.ini").toFile())).containsEntry("plugin.b2slegacy", Map.of("b2shidegrill", "1", "b2sdualmode", "2"));
+    assertThat(service.getPlugins(emulator).hasBackglassPluginConflict()).isFalse();
+    assertThat(service.getPlugins(emulator).findDisabledPlugins(java.util.List.of("B2S"))).isEmpty();
+    assertThat(service.getPlugins(emulator).findDisabledPlugins(java.util.List.of("B2S", "B2SPro"))).containsExactly("B2SPro");
+
+    service.setPluginEnabled(emulator, "B2S", true);
+    assertThat(enabledPlugins()).containsExactly("B2S");
+  }
+
+  private Game game(String ini) {
+    Game game = mock(Game.class);
+    when(game.getEffectiveIniFile()).thenReturn(tempDir.resolve(ini).toFile());
+    return game;
+  }
+
+  private java.util.List<String> enabledPlugins() throws Exception {
+    return service.getPlugins(emulator).getPlugins().stream().filter(VpxPlugins.Plugin::isEnabled).map(VpxPlugins.Plugin::getId).toList();
   }
 
   @Test

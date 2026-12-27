@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.vpx.VpxPluginSettings;
 import de.mephisto.vpin.restclient.vpx.VpxPluginSettings.Setting;
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.directb2s.B2SPluginSettings;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
@@ -66,12 +67,15 @@ public class VpxPluginSettingsService {
     VpxPluginSettings settings = new VpxPluginSettings();
     settings.setIniFile(ini != null ? ini.getAbsolutePath() : null);
 
-    settings.setB2sEnabled(VpxPluginFolders.isPluginEnabled(values, "B2S", true));
+    settings.setB2sEnabled(VpxPluginFolders.isPluginEnabled(values, VpxPlugins.B2S, true) 
+        || VpxPlugins.EXTERNAL_BACKGLASS_PLUGINS.stream().anyMatch(id -> vpxSettingsService.isPluginEnabled(emulator, id)));
+    String b2sSection = getB2SSection(emulator);
     DirectB2STableSettings b2s = new DirectB2STableSettings();
-    B2SPluginSettings.apply(section(values, B2SPluginSettings.SECTION), b2s, true);
+    B2SPluginSettings.apply(section(values, b2sSection), b2sSection, b2s, true);
     settings.setHideGrill(b2s.getHideGrill() == 1);
     settings.setDualMode(b2s.getDualMode());
     settings.setUsedLedType(b2s.getUsedLEDType());
+    settings.setLedTypeSupported(b2s.isLedTypeSupported());
 
     settings.setPinMameEnabled(VpxPluginFolders.isPluginEnabled(values, "PinMAME", true));
     settings.setCheat(bool(section(values, PINMAME_SECTION), CHEAT));
@@ -94,14 +98,28 @@ public class VpxPluginSettingsService {
   @NonNull
   public VpxPluginSettings update(@NonNull GameEmulator emulator, @NonNull Setting setting, int value) throws IOException {
     checkSupported(emulator);
+    String b2sSection = getB2SSection(emulator);
     switch (setting) {
-      case HideGrill -> write(emulator, B2SPluginSettings.SECTION, Map.of(B2SPluginSettings.SHOW_GRILL, check(value, 0, 1) == 1 ? "0" : "1"));
-      case DualMode -> write(emulator, B2SPluginSettings.SECTION, Map.of(B2SPluginSettings.DUAL_MODE, String.valueOf(check(value, 1, 2))));
-      case UsedLedType -> write(emulator, B2SPluginSettings.SECTION, Map.of(B2SPluginSettings.USED_LED_TYPE, String.valueOf(check(value, 0, 2))));
+      case HideGrill -> write(emulator, b2sSection, B2SPluginSettings.toHideGrillValue(b2sSection, check(value, 0, 1) == 1));
+      case DualMode -> write(emulator, b2sSection, B2SPluginSettings.toDualModeValue(b2sSection, check(value, 1, 2)));
+      case UsedLedType -> {
+        if (B2SPluginSettings.isLegacy(b2sSection)) {
+          throw new IllegalArgumentException("The B2SLegacy plugin has no LED type setting.");
+        }
+        write(emulator, b2sSection, Map.of(B2SPluginSettings.USED_LED_TYPE, String.valueOf(check(value, 0, 2))));
+      }
       case Cheat -> write(emulator, PINMAME_SECTION, Map.of(CHEAT, String.valueOf(check(value, 0, 1))));
       case DmdStream -> updateDmdStream(emulator, check(value, 0, 1) == 1);
     }
     return getSettings(emulator);
+  }
+
+  /**
+   * The B2S Pro and the B2SLegacy plugin replace the B2S plugin of VPX and have their own sections.
+   */
+  @NonNull
+  private String getB2SSection(@NonNull GameEmulator emulator) {
+    return B2SPluginSettings.getSection(id -> vpxSettingsService.isPluginEnabled(emulator, id));
   }
 
   private void updateDmdStream(@NonNull GameEmulator emulator, boolean enabled) throws IOException {

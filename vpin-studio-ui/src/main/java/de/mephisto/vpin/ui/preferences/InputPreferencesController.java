@@ -20,7 +20,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.net.URL;
-import java.util.List;
 import java.util.ResourceBundle;
 
 import static de.mephisto.vpin.ui.Studio.client;
@@ -37,6 +36,9 @@ public class InputPreferencesController implements Initializable {
 
   @FXML
   private Pane fullScreenWarning;
+
+  @FXML
+  private Label fullScreenText;
 
   @FXML
   private Pane exclusiveFullscreenWarning;
@@ -82,23 +84,21 @@ public class InputPreferencesController implements Initializable {
 
     if (client.getFrontendService().getFrontendCached().getFrontendType().equals(FrontendType.Popper)) {
       JFXFuture.supplyAsync(() -> {
-        List<GameEmulatorRepresentation> gameEmulators = client.getEmulatorService().getVpxGameEmulators();
-        for (GameEmulatorRepresentation emulator : gameEmulators) {
-          String script = emulator.getLaunchScript().getScript();
-          if (!StringUtils.isEmpty(script)) {
-            String[] split = script.split("\n");
-            for (String line : split) {
-              if (line.contains("FSMODE=EnableTrueFullScreen") && !line.toLowerCase().contains("rem")) {
-                return true;
-              }
-            }
-          }
-        }
-        return false;
-      }).thenAcceptLater(visible -> {
-        fullScreenWarning.setVisible(visible);
-      });
+        return client.getEmulatorService().getVpxGameEmulators().stream()
+            .filter(GameEmulatorRepresentation::isEnabled)
+            .filter(InputPreferencesController::isTrueFullscreenEnabled)
+            .map(GameEmulatorRepresentation::getName)
+            .toList();
+      }).thenAcceptLater(emulators -> {
+        fullScreenText.setText(Messages.get("pref.inputs.true_fullscreen_text", String.join(", ", emulators)));
+        fullScreenWarning.setVisible(!emulators.isEmpty());
+      }).onErrorLater(e -> LOG.error("Failed to check the launch scripts: {}", e.getMessage(), e));
     }
+  }
 
+  private static boolean isTrueFullscreenEnabled(GameEmulatorRepresentation emulator) {
+    String script = emulator.getLaunchScript() != null ? emulator.getLaunchScript().getScript() : null;
+    return !StringUtils.isEmpty(script) && script.lines()
+        .anyMatch(line -> line.contains("FSMODE=EnableTrueFullScreen") && !line.toLowerCase().contains("rem"));
   }
 }

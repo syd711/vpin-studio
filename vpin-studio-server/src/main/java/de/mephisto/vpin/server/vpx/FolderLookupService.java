@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.system.ScoringDBMapping;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
@@ -137,7 +138,7 @@ public class FolderLookupService {
   private boolean isPinMamePluginUsed(@NonNull Game game, @NonNull GameEmulator emulator) {
     File backglass = game.getDirectB2SFile();
     return isTablePluginEnabled(game, emulator, "PinMAME")
-        && (backglass == null || !backglass.isFile() || isTablePluginEnabled(game, emulator, "B2S"));
+        && (backglass == null || !backglass.isFile() || VpxPlugins.BACKGLASS_PLUGINS.stream().anyMatch(id -> isTablePluginEnabled(game, emulator, id)));
   }
 
   /**

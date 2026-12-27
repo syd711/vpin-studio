@@ -66,7 +66,7 @@ public class VpxWindowDialogController implements DialogController {
     modeCombo.getItems().setAll(currentMode == 2 ? List.of(0, 1, 2) : List.of(0, 1));
     modeCombo.setValue(currentMode);
 
-    // the names VPX uses for the displays are only known on Windows
+    // the names VPX uses for the displays may be unknown on Linux
     boolean namesUnknown = check.getMonitors().stream().anyMatch(m -> StringUtils.isEmpty(m.getVpxDisplayId()));
     screensHint.setVisible(namesUnknown);
     screensHint.setManaged(namesUnknown);

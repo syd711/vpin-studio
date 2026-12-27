@@ -8,6 +8,24 @@ import java.util.List;
  * VPinballX.ini.
  */
 public class VpxPlugins {
+  /** the backglass plugin of VPX, only loads .directb2s files */
+  public static final String B2S = "B2S";
+  /**
+   * github.com/KWildman69/B2S-Pro-Plugin, loads .B2SPro and .directb2s files. It is installed separately and replaces
+   * the B2S plugin, which has to be disabled: both provide the B2S server for the scripts.
+   */
+  public static final String B2S_PRO = "B2SPro";
+  /**
+   * github.com/vpinball/vpx-b2slegacy-plugin, the port of the B2S server older VPX 10.9 builds shipped. It is installed
+   * separately, only loads .directb2s files and stays inactive as long as the B2S plugin is enabled.
+   */
+  public static final String B2S_LEGACY = "B2SLegacy";
+
+  /** the backglass plugins that are not part of VPX, the folder of a plugin is its id in lowercase */
+  public static final List<String> EXTERNAL_BACKGLASS_PLUGINS = List.of(B2S_PRO, B2S_LEGACY);
+  /** only one of them can show the backglass */
+  public static final List<String> BACKGLASS_PLUGINS = List.of(B2S, B2S_PRO, B2S_LEGACY);
+
   private int emulatorId;
   /** the ini VPX reads, or the one it creates on its first start, null if unknown */
   private String iniPath;
@@ -54,6 +72,43 @@ public class VpxPlugins {
 
   public void setPlugins(List<Plugin> plugins) {
     this.plugins = plugins;
+  }
+
+  /**
+   * @return true for one of the {@link #BACKGLASS_PLUGINS}, ids are case-insensitive
+   */
+  public static boolean isBackglassPlugin(String id) {
+    return BACKGLASS_PLUGINS.stream().anyMatch(p -> p.equalsIgnoreCase(id));
+  }
+
+  /**
+   * @return true for one of the {@link #EXTERNAL_BACKGLASS_PLUGINS}, ids are case-insensitive
+   */
+  public static boolean isExternalBackglassPlugin(String id) {
+    return EXTERNAL_BACKGLASS_PLUGINS.stream().anyMatch(p -> p.equalsIgnoreCase(id));
+  }
+
+  /**
+   * @param requiredPlugins the ids of the plugins a table needs
+   * @return the ones that are installed but disabled. Only one of the backglass plugins is needed.
+   */
+  public List<String> findDisabledPlugins(List<String> requiredPlugins) {
+    boolean proRequired = requiredPlugins.stream().anyMatch(B2S_PRO::equalsIgnoreCase);
+    boolean b2sReplaced = plugins.stream().anyMatch(p -> p.isInstalled() && isExternalBackglassPlugin(p.getId())
+        && (p.isEnabled() || (proRequired && B2S_PRO.equalsIgnoreCase(p.getId()))));
+    return requiredPlugins.stream()
+        .filter(id -> !b2sReplaced || !B2S.equalsIgnoreCase(id))
+        .filter(id -> plugins.stream().anyMatch(p -> p.isInstalled() && !p.isEnabled() && id.equalsIgnoreCase(p.getId())))
+        .toList();
+  }
+
+  /**
+   * @return true if several backglass plugins are enabled, although only one of them can show the backglass
+   */
+  public boolean hasBackglassPluginConflict() {
+    return plugins.stream()
+        .filter(p -> p.isInstalled() && p.isEnabled() && isBackglassPlugin(p.getId()))
+        .count() > 1;
   }
 
   public static class Plugin {

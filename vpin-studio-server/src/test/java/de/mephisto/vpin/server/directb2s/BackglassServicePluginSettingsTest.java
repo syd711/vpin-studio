@@ -183,8 +183,49 @@ class BackglassServicePluginSettingsTest {
   @Test
   void b2sProFilesNeedTheProPlugin() {
     assertThat(isB2SProUnsupported()).isTrue();
-    when(vpxSettingsService.getCachedIniValues(emulator)).thenReturn(Map.of("plugin.b2spro", Map.of("enable", "1")));
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(true);
     assertThat(isB2SProUnsupported()).isFalse();
+  }
+
+  @Test
+  void theProPluginReplacesTheB2SPlugin() throws Exception {
+    pluginEnabled(false);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(true);
+    when(game.getRom()).thenReturn("rom1");
+    Files.writeString(ini.toPath(), "[Plugin.B2S]\nDualMode = 1\n", StandardCharsets.UTF_8);
+
+    assertThat(service.isB2SPluginUsed(1, game)).isTrue();
+    assertThat(isB2SProUnsupported()).isFalse();
+    DirectB2STableSettings settings = service.getTableSettings(game);
+    assertThat(settings.isPluginUsed()).isTrue();
+    assertThat(settings.getDualMode()).isEqualTo(0);
+
+    settings.setDualMode(2);
+    service.saveTableSettings(game, settings);
+    assertThat(Files.readString(ini.toPath())).containsSubsequence("[Plugin.B2S]", "DualMode = 1", "[Plugin.B2SPro]", "DualMode = 2");
+    assertThat(service.getTableSettings(game).getDualMode()).isEqualTo(2);
+  }
+
+  @Test
+  void theLegacyPluginReplacesTheB2SPlugin() throws Exception {
+    pluginEnabled(false);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(true);
+    when(game.getRom()).thenReturn("rom1");
+
+    assertThat(service.isB2SPluginUsed(1, game)).isTrue();
+    assertThat(isB2SProUnsupported()).isTrue();
+    DirectB2STableSettings settings = service.getTableSettings(game);
+    assertThat(settings.isPluginUsed()).isTrue();
+    assertThat(settings.isLedTypeSupported()).isFalse();
+
+    settings.setHideGrill(1);
+    service.saveTableSettings(game, settings);
+    assertThat(Files.readString(ini.toPath())).contains("[Plugin.B2SLegacy]", "B2SHideGrill = 1").doesNotContain("ShowGrill");
+    assertThat(service.getTableSettings(game).getHideGrill()).isEqualTo(1);
+
+    // inactive as long as the B2S plugin is enabled
+    pluginEnabled(true);
+    assertThat(service.getTableSettings(game).isLedTypeSupported()).isTrue();
   }
 
   private boolean isB2SProUnsupported() {

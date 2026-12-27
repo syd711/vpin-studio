@@ -129,9 +129,7 @@ public class EnablePluginsOption {
     if (plugins == null || !plugins.isIniCreated()) {
       return List.of();
     }
-    return requiredPlugins.stream()
-        .filter(id -> plugins.getPlugins().stream().anyMatch(p -> p.isInstalled() && !p.isEnabled() && id.equalsIgnoreCase(p.getId())))
-        .toList();
+    return plugins.findDisabledPlugins(requiredPlugins);
   }
 
   private static void enable(int emulatorId, @NonNull List<String> plugins) {
@@ -152,7 +150,7 @@ public class EnablePluginsOption {
       case ALT_SOUND -> List.of("AltSound");
       case ALT_COLOR -> List.of("Serum", "VNI");
       case PUP_PACK -> List.of("PUP");
-      case DIRECTB2S -> List.of("B2S");
+      case DIRECTB2S -> List.of(VpxPlugins.B2S, VpxPlugins.B2S_PRO);
       case DMD_PACK -> List.of("FlexDMD");
       default -> List.of();
     };
@@ -162,11 +160,12 @@ public class EnablePluginsOption {
     if (file == null) {
       return List.of();
     }
-    // .B2SPro files need another plugin, .pac files are not supported by VPX 10.9
+    // .pac files are not supported by VPX 10.9
     String plugin = switch (FilenameUtils.getExtension(file.getName()).toLowerCase()) {
       case "crz", "cromc" -> "Serum";
       case "vni", "pal" -> "VNI";
-      case "directb2s" -> "B2S";
+      case "directb2s" -> VpxPlugins.B2S;
+      case "b2spro" -> VpxPlugins.B2S_PRO;
       default -> null;
     };
     return plugin != null && supported.contains(plugin) ? List.of(plugin) : List.of();

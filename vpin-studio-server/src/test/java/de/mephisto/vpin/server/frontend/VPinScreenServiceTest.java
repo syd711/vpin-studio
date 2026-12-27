@@ -598,6 +598,15 @@ public class VPinScreenServiceTest {
   }
 
   @Test
+  void findVpxDisplay_waylandPositionDiffersFromTheMonitor() {
+    MonitorInfo primary = vpxMonitor(0, 0, 0, 3840, 2160, true);
+    primary.setVpxDisplayId("Primary [0, 0]");
+    MonitorInfo right = vpxMonitor(1, 3840, 0, 1920, 1080, false);
+    right.setVpxDisplayId("PnP [2560, 0]");
+    assertThat(VPinScreenService.findVpxDisplay("PnP [2560, 0]", List.of(primary, right))).isSameAs(right);
+  }
+
+  @Test
   void vpxPlacement_windowedKeepsAUsableSize() {
     Map<String, String> placed = Map.of("scoreviewdisplay", "DELL [-1920, 0]", "scoreviewfullscreen", "1", "scoreviewwidth", "649", "scoreviewheight", "344");
     assertThat(placementValues(2, 0, placed)).isEqualTo(Map.of("ScoreViewFullScreen", "0"));

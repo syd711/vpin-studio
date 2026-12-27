@@ -1413,7 +1413,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     GameEmulatorRepresentation emulator = directb2s != null ? client.getEmulatorService().getGameEmulator(directb2s.getEmulatorId()) : null;
     boolean b2sPlugin = emulator != null && emulator.isB2SPluginEmulator();
     // corrected as soon as the settings of the table are loaded: the plugin may be disabled
-    showB2SPluginSettings(b2sPlugin, b2sPlugin);
+    showB2SPluginSettings(b2sPlugin, b2sPlugin, true);
     refreshNixie(b2sPlugin ? emulator.getId() : -1, gameId);
     refreshDmdWindows(b2sPlugin ? emulator.getId() : -1, gameId);
 
@@ -1463,7 +1463,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             boolean serverLaunchAsExe = serverSettings != null && serverSettings.getDefaultStartMode() == DirectB2ServerSettings.EXE_START_MODE;
             startAsExeServerLabel.setText(Messages.get(serverLaunchAsExe ? "backglass.sidebar.server_default_exe_on" : "backglass.sidebar.server_default_exe_off"));
 
-            showB2SPluginSettings(b2sPlugin, tableSettings != null && tableSettings.isPluginUsed());
+            showB2SPluginSettings(b2sPlugin, tableSettings != null && tableSettings.isPluginUsed(), tableSettings == null || tableSettings.isLedTypeSupported());
 
             // table without ROM or deleted meanwhile, the controls stay disabled
             if (tableSettings == null) {
@@ -1781,8 +1781,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
    *
    * @param vpx109    true for an emulator of VPX 10.9
    * @param b2sPlugin false if the plugin is disabled, the B2S server shows the backglass then
+   * @param ledType   false if the plugin has no LED type setting (B2SLegacy)
    */
-  private void showB2SPluginSettings(boolean vpx109, boolean b2sPlugin) {
+  private void showB2SPluginSettings(boolean vpx109, boolean b2sPlugin, boolean ledType) {
     b2sPluginHint.setVisible(b2sPlugin);
     b2sPluginHint.setManaged(b2sPlugin);
     for (Node node : List.of(frameSkippingTile, launchTile)) {
@@ -1791,6 +1792,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     }
     GridPane visibilityGrid = (GridPane) hideGrill.getParent();
     GridPane ledGrid = (GridPane) usedLEDType.getParent();
+    Node ledTile = ledGrid.getParent();
+    ledTile.setVisible(!b2sPlugin || ledType);
+    ledTile.setManaged(!b2sPlugin || ledType);
     if (b2sPlugin) {
       GridRows.showOnly(visibilityGrid, List.of(hideScoreViewCheckbox, hideGrill, dualModes));
       GridRows.showOnly(ledGrid, List.of(usedLEDType));

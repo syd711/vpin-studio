@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.emulators;
 
+import de.mephisto.vpin.commons.MonitorInfoUtil;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.alx.TableAlxEntry;
@@ -137,6 +138,18 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
 
   public List<GameEmulator> getBackglassGameEmulators() {
     return getGameEmulators().stream().filter(e -> (e.isVpxEmulator() || e.isZenEmulator()) && e.isValid()).collect(Collectors.toList());
+  }
+
+  /**
+   * @return the installation folders of the VPX emulators, VPX 10.9 first
+   */
+  @NonNull
+  private List<File> getVpxInstallationFolders() {
+    return new ArrayList<>(getGameEmulators()).stream()
+        .filter(e -> e.isVpxEmulator() && !StringUtils.isEmpty(e.getInstallationDirectory()))
+        .sorted(Comparator.comparing((GameEmulator e) -> !EmulatorVersion.isVpx109CommandLine(e.getEmulatorVersion())))
+        .map(GameEmulator::getInstallationFolder)
+        .toList();
   }
 
   public void setFrontendService(FrontendService frontendService) {
@@ -439,6 +452,7 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
 
   @Override
   public void afterPropertiesSet() throws Exception {
+    MonitorInfoUtil.setVpxFolders(this::getVpxInstallationFolders);
     preferencesService.addChangeListener(this);
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
   }

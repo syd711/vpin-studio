@@ -178,6 +178,13 @@ public class VpxComponentTest {
     assertArrayEquals(new String[]{"b2s", "custom"}, new File(folder, "plugins").list());
     assertEquals("old", Files.readString(new File(folder, "plugins.old/b2slegacy/plugin.cfg").toPath()));
     assertTrue(new File(folder, "plugins.old/scoreview").isDirectory());
+
+    // installed separately
+    assertTrue(new File(folder, "plugins/b2slegacy").mkdirs());
+    Files.writeString(new File(folder, "plugins/b2slegacy/plugin.cfg").toPath(),
+        "[configuration]\nid = \"B2SLegacy\"\nlink = \"https://github.com/vpinball/vpx-b2slegacy-plugin\"\n");
+    component.cleanUp(folder, archive(root, "plugins/b2s/plugin.cfg", "plugins/nixie/plugin.cfg"), log);
+    assertTrue(new File(folder, "plugins/b2slegacy/plugin.cfg").isFile());
   }
 
   private static File archive(File root, String... entries) throws Exception {

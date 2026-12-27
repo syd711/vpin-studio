@@ -15,6 +15,8 @@ public class DirectB2STableSettings implements DirectB2sConstants {
   private int giStringsSkipFrames = 3;
   private int ledsSkipFrames = 0;
   private int usedLEDType = 0;
+  /** false if the B2SLegacy plugin of VPX 10.9 shows the backglass */
+  private boolean ledTypeSupported = true;
   private boolean isGlowBulbOn = false;
   private int glowIndex = -1;
   private int startAsEXE = 2; // standard
@@ -60,6 +62,15 @@ public class DirectB2STableSettings implements DirectB2sConstants {
     this.formToPosition = that.formToPosition;
     this.formNoFocus = that.formNoFocus;
     this.pluginUsed = that.pluginUsed;
+    this.ledTypeSupported = that.ledTypeSupported;
+  }
+
+  public boolean isLedTypeSupported() {
+    return ledTypeSupported;
+  }
+
+  public void setLedTypeSupported(boolean ledTypeSupported) {
+    this.ledTypeSupported = ledTypeSupported;
   }
 
   public boolean isPluginUsed() {

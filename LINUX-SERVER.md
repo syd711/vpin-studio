@@ -147,6 +147,15 @@ client, but never gets a runtime update.
 The server detects this from `DISPLAY` / `WAYLAND_DISPLAY` and starts headless by itself, without
 the overlay and pause menu, which is enough to manage the tables. Pass `-Djava.awt.headless=true`
 to force it, for instance when the server starts before the session and `DISPLAY` is already set.
+The monitors are unknown then, so the windows of VPX 10.9 can't be placed.
+
+### Monitors of VPX 10.9
+
+VPX 10.9 stores the monitor of a window by its SDL name. The server reads these names with the `libSDL3.so` in the VPX
+installation folder (or the one of the system), so its windows can be moved to every monitor. If this fails, the reason is in the
+server log and only the primary monitor and the ones already used in the `VPinballX.ini` can be selected. The names differ
+between X11 and Wayland, so on a Wayland desktop start the server with the same `WAYLAND_DISPLAY` and `XDG_RUNTIME_DIR`
+as VPX.
 
 ## Things to know
 

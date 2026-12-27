@@ -437,8 +437,8 @@ public class VPinScreenService implements InitializingBean {
   }
 
   /**
-   * VPX only finds a display by its exact "name [x, y]", otherwise it uses the primary one. The SDL name is only known on
-   * Windows ({@link MonitorInfo#getVpxDisplayId()}). Without it, only the displays that are already used by a window of the
+   * VPX only finds a display by its exact "name [x, y]", otherwise it uses the primary one. The SDL name may be unknown on
+   * Linux ({@link MonitorInfo#getVpxDisplayId()}). Without it, only the displays that are already used by a window of the
    * VPinballX.ini can be selected and the primary one.
    *
    * @return the value of {@code <Window>Display} by the id of the monitor
@@ -973,7 +973,7 @@ public class VPinScreenService implements InitializingBean {
 
   /**
    * VPX identifies a display by "name [x, y]" (SDL name and position), the position is compared with the monitors, with
-   * and without their scaling. Like VPX, the primary display is used if it is not available or not configured.
+   * and without their scaling, if the id is not the one of a monitor. Like VPX, the primary display is used if it is not available or not configured.
    */
   @Nullable
   public static MonitorInfo findVpxDisplay(@Nullable String displayId, @NonNull List<MonitorInfo> monitors) {
@@ -989,7 +989,14 @@ public class VPinScreenService implements InitializingBean {
 
   @Nullable
   private static MonitorInfo matchVpxDisplay(@Nullable String displayId, @NonNull List<MonitorInfo> monitors) {
-    Matcher matcher = VPX_DISPLAY_ID.matcher(StringUtils.strip(StringUtils.defaultString(displayId), "\" \t"));
+    String id = StringUtils.strip(StringUtils.defaultString(displayId), "\" \t");
+    // on Wayland, the position of VPX may differ from the one of the monitor
+    for (MonitorInfo monitor : monitors) {
+      if (!id.isEmpty() && id.equals(monitor.getVpxDisplayId())) {
+        return monitor;
+      }
+    }
+    Matcher matcher = VPX_DISPLAY_ID.matcher(id);
     if (matcher.matches()) {
       int x = Integer.parseInt(matcher.group(1));
       int y = Integer.parseInt(matcher.group(2));

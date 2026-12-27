@@ -9,11 +9,11 @@ import org.jspecify.annotations.Nullable;
 public class VpxPluginSettings {
 
   public enum Setting {
-    /** [Plugin.B2S] ShowGrill (inverted), 0 or 1 */
+    /** [Plugin.B2S] or [Plugin.B2SPro] ShowGrill (inverted), [Plugin.B2SLegacy] B2SHideGrill, 0 or 1 */
     HideGrill,
-    /** [Plugin.B2S] DualMode, 1 = authentic, 2 = fantasy */
+    /** [Plugin.B2S] or [Plugin.B2SPro] DualMode, [Plugin.B2SLegacy] B2SDualMode, 1 = authentic, 2 = fantasy */
     DualMode,
-    /** [Plugin.B2S] UsedLEDType, 0 = as set in the backglass, 1 = simple, 2 = Dream7 */
+    /** [Plugin.B2S] or [Plugin.B2SPro] UsedLEDType, 0 = as set in the backglass, 1 = simple, 2 = Dream7 */
     UsedLedType,
     /** [Plugin.PinMAME] Cheat, 0 or 1 */
     Cheat,
@@ -26,6 +26,8 @@ public class VpxPluginSettings {
   private boolean hideGrill;
   private int dualMode;
   private int usedLedType;
+  /** false for the B2SLegacy plugin */
+  private boolean ledTypeSupported = true;
   private boolean pinMameEnabled;
   private boolean cheat;
   private boolean dmdUtilInstalled;
@@ -75,6 +77,14 @@ public class VpxPluginSettings {
 
   public void setUsedLedType(int usedLedType) {
     this.usedLedType = usedLedType;
+  }
+
+  public boolean isLedTypeSupported() {
+    return ledTypeSupported;
+  }
+
+  public void setLedTypeSupported(boolean ledTypeSupported) {
+    this.ledTypeSupported = ledTypeSupported;
   }
 
   public boolean isPinMameEnabled() {

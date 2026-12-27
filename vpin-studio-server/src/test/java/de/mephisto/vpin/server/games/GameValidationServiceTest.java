@@ -321,6 +321,9 @@ public class GameValidationServiceTest {
     lenient().when(emulator.getEmulatorVersion()).thenReturn(vpxVersion);
     lenient().when(game.getEmulator()).thenReturn(emulator);
     lenient().when(vpxSettingsService.isPluginEnabled(eq(emulator), anyString())).thenReturn(true);
+    // not part of VPX
+    lenient().when(vpxSettingsService.isPluginEnabled(emulator, "B2SPro")).thenReturn(false);
+    lenient().when(vpxSettingsService.isPluginEnabled(emulator, "B2SLegacy")).thenReturn(false);
     return game;
   }
 
@@ -447,6 +450,14 @@ public class GameValidationServiceTest {
     when(game.getDirectB2SPath()).thenReturn(backglass.getAbsolutePath());
     when(game.getResPath()).thenReturn(res.getAbsolutePath());
     assertEquals(List.of(AssetType.ALT_COLOR, AssetType.DIRECTB2S, AssetType.RES), service.getUnusedAssets(game));
+
+    // the B2S Pro plugin replaces the B2S plugin
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2S")).thenReturn(false);
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2SPro")).thenReturn(true);
+    assertEquals(List.of("PAC", "PINSOUND", "VPINSPA", "RES_FILE"), service.getVpx109Issues(game));
+    assertEquals(List.of(AssetType.ALT_COLOR, AssetType.RES), service.getUnusedAssets(game));
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2SPro")).thenReturn(false);
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2SLegacy")).thenReturn(false);
 
     // the table ini disables the plugins: the legacy components are used
     java.io.File ini = java.nio.file.Files.writeString(dir.resolve("Table.ini"), "[Plugin.PinMAME]\nEnable = 0\n[Plugin.B2S]\nEnable = 0\n").toFile();

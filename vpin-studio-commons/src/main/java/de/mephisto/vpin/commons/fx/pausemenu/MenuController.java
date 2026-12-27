@@ -28,6 +28,8 @@ import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
+import javafx.geometry.Bounds;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import de.mephisto.vpin.restclient.players.PlayerRepresentation;
@@ -38,6 +40,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
@@ -65,6 +68,8 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class MenuController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+
+  private final static int MAX_VIDEO_ATTEMPTS = 10;
 
   @FXML
   private Node bluePanel;
@@ -110,6 +115,9 @@ public class MenuController implements Initializable {
 
   @FXML
   private StackPane footerStack;
+
+  @FXML
+  private StackPane screenStack;
 
   @FXML
   private ImageView screenBackgroundImageView;
@@ -498,13 +506,17 @@ public class MenuController implements Initializable {
       mediaView.setVisible(true);
 
       if (StateMananger.getInstance().isRunning()) {
-        Media media = new Media(activeSelection.getVideoUrl());
-        MediaPlayer mediaPlayer = new MediaPlayer(media);
-        mediaPlayer.setAutoPlay(true);
-        mediaPlayer.setCycleCount(-1);
-        mediaPlayer.setMute(false);
-        mediaView.setMediaPlayer(mediaPlayer);
-        LOG.info("Started streaming of {}", activeSelection.getVideoUrl());
+        showVideoPreview(activeSelection);
+        PauseMenuItem item = activeSelection;
+        FrontendMediaRepresentation media = frontendMedia;
+        JFXFuture.supplyAsync(() -> PauseMenuItemsFactory.resolveVideoUrl(item.getVideoUrl(), media))
+            .thenAcceptLater(videoUrl -> {
+              //the item may have been left and selected again while the url was resolved
+              if (activeSelection == item && StateMananger.getInstance().isRunning() && !isVideoActive()) {
+                playVideo(item, videoUrl, 1);
+              }
+            })
+            .onErrorLater(e -> LOG.error("Failed to play video {}: {}", item.getVideoUrl(), e.getMessage(), e));
       }
     }
     else if (activeSelection.getDataImageUrl() != null) {
@@ -515,6 +527,60 @@ public class MenuController implements Initializable {
         screenImageView.setImage(image);
       });
     }
+  }
+
+  /**
+   * JavaFX randomly fails with ERROR_MEDIA_INVALID when streaming valid videos from a remote server,
+   * so the video is started again as long as its menu item is selected.
+   */
+  private void playVideo(@NonNull PauseMenuItem item, @NonNull String videoUrl, int attempt) {
+    MediaPlayer mediaPlayer = new MediaPlayer(new Media(videoUrl));
+    mediaPlayer.setAutoPlay(true);
+    mediaPlayer.setCycleCount(-1);
+    mediaPlayer.setMute(false);
+    mediaPlayer.setOnReady(() -> {
+      if (mediaView.getMediaPlayer() == mediaPlayer && activeSelection == item) {
+        screenImageView.setVisible(false);
+      }
+    });
+    mediaPlayer.setOnError(() -> {
+      LOG.warn("Pause menu video failed, attempt {}/{}: {}, URL: {}", attempt, MAX_VIDEO_ATTEMPTS, mediaPlayer.getError(), videoUrl);
+      mediaPlayer.dispose();
+      //the selection has changed or the menu has been closed in the meantime
+      if (mediaView.getMediaPlayer() != mediaPlayer) {
+        return;
+      }
+      mediaView.setMediaPlayer(null);
+      if (attempt < MAX_VIDEO_ATTEMPTS && activeSelection == item && StateMananger.getInstance().isRunning()) {
+        playVideo(item, videoUrl, attempt + 1);
+      }
+    });
+    mediaView.setMediaPlayer(mediaPlayer);
+    LOG.info("Started streaming of {}", videoUrl);
+  }
+
+  private boolean isVideoActive() {
+    MediaPlayer mediaPlayer = mediaView.getMediaPlayer();
+    return mediaPlayer != null && mediaPlayer.getStatus() != MediaPlayer.Status.DISPOSED;
+  }
+
+  /**
+   * Shows the preview image of a video until it is playing.
+   */
+  private void showVideoPreview(@NonNull PauseMenuItem item) {
+    if (item.getDataImageUrl() == null) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> new Image(ServerFX.client.getCachedUrlImage(item.getDataImageUrl())))
+        .thenAcceptLater(image -> {
+          MediaPlayer mediaPlayer = mediaView.getMediaPlayer();
+          boolean playing = mediaPlayer != null && (mediaPlayer.getStatus() == MediaPlayer.Status.READY || mediaPlayer.getStatus() == MediaPlayer.Status.PLAYING);
+          if (activeSelection == item && StateMananger.getInstance().isRunning() && !playing) {
+            screenImageView.setImage(image);
+            screenImageView.setVisible(true);
+          }
+        })
+        .onErrorLater(e -> LOG.warn("Failed to load the video preview {}: {}", item.getDataImageUrl(), e.getMessage()));
   }
 
   public void reset() {
@@ -629,6 +695,44 @@ public class MenuController implements Initializable {
     catch (IOException e) {
       LOG.error("Failed to init custom controller: " + e.getMessage(), e);
     }
+  }
+
+  /**
+   * The whole menu is scaled, so with a scaling below 100% the row would end before the screen borders.
+   * It is stretched with a transform on purpose: a larger fitWidth would increase the minimum width of the layout,
+   * which moves the selection out of the center.
+   *
+   * @param visibleLength the length of the screen in the direction of the row
+   */
+  void fitRowToScreen(double visibleLength, double scaling) {
+    double scaledLength = rowImage.getFitWidth() * scaling;
+    rowImage.setScaleX(scaledLength > 0 ? Math.max(1, visibleLength / scaledLength) : 1);
+  }
+
+  /**
+   * The apron mode only shows the screen of the menu, so it is centered and its frame fills the whole display.
+   * The frame is stretched to the aspect ratio of the display, the content keeps its own.
+   *
+   * @return the scaling to use for the whole menu
+   */
+  double fitApronToScreen(double visibleWidth, double visibleHeight) {
+    Bounds frame = screenBackgroundImageView.getBoundsInLocal();
+    double scaling = Math.min(visibleWidth / frame.getWidth(), visibleHeight / frame.getHeight());
+
+    //without the space for the navigation bar the screen is in the center of the display
+    StackPane.setMargin(screenStack, Insets.EMPTY);
+    screenStack.getChildren().forEach(child -> StackPane.setMargin(child, Insets.EMPTY));
+
+    screenBackgroundImageView.setPreserveRatio(false);
+    screenBackgroundImageView.setFitWidth(visibleWidth / scaling);
+    screenBackgroundImageView.setFitHeight(visibleHeight / scaling);
+
+    //the unscaled screen can be larger than the display: it has to keep its size and must not enlarge the parent,
+    //which would move it out of the center
+    screenStack.setMinSize(visibleWidth / scaling, visibleHeight / scaling);
+    screenStack.setMaxSize(visibleWidth / scaling, visibleHeight / scaling);
+    ((Region) screenStack.getParent()).setMinSize(0, 0);
+    return scaling;
   }
 
   private void applyPauseMenuTheme() {

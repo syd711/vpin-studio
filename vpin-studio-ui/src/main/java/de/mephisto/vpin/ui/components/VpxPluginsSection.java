@@ -1,6 +1,7 @@
 package de.mephisto.vpin.ui.components;
 
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins.Plugin;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins.Setting;
@@ -8,6 +9,8 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderKind;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
+import de.mephisto.vpin.ui.util.FilterPills;
+import de.mephisto.vpin.ui.util.ThemeColors;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.VPos;
@@ -17,9 +20,12 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -32,12 +38,14 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * The plugin list of the VPX settings check, see {@link VpxSettingsCheckController}: one tile per plugin with its
+ * The plugin list of the VPX settings check, see {@link VpxSettingsCheckController}: filter pills to show a single
+ * plugin and, sorted by name, one tile per plugin with its
  * enabled state, the folder it reads (checked by the server), the search order and its other settings in the
  * VPinballX.ini.
  */
@@ -51,7 +59,6 @@ class VpxPluginsSection {
   private record PluginFolder(FolderKind kind, String pluginId, String key) {
   }
 
-  /** in the order of the list, plugins with a folder are the first ones */
   private static final List<PluginFolder> PLUGIN_FOLDERS = List.of(
       new PluginFolder(FolderKind.PINMAME, "PinMAME", "PinMAMEPath"),
       new PluginFolder(FolderKind.ALTSOUND, "AltSound", "Folder"),
@@ -70,6 +77,11 @@ class VpxPluginsSection {
     /** null if the folder has no finding that can be fixed */
     @Nullable
     Button createFixButton(FolderCheck folder, VpxSettingsCheck check);
+
+    /** installs or updates a backglass plugin that is not part of VPX */
+    void installBackglassPlugin(BackglassPluginStatus status);
+
+    void uninstallBackglassPlugin(BackglassPluginStatus status);
   }
 
   private final Actions actions;
@@ -77,18 +89,14 @@ class VpxPluginsSection {
   /** the tiles the user opened or closed, by plugin id, kept over a refresh */
   private final Map<String, Boolean> expanded = new HashMap<>();
 
-  /** the plugin ids as shown: the server lists enabled plugins first, but a changed tile must not jump away */
-  private List<String> order = List.of();
+  /** the plugin id of the selected filter pill, null for all plugins, kept over a refresh */
+  @Nullable
+  private String selectedPluginId;
+
+  private List<BackglassPluginStatus> backglassPlugins = List.of();
 
   VpxPluginsSection(Actions actions) {
     this.actions = actions;
-  }
-
-  /**
-   * Uses the order of the server with the next {@link #create}.
-   */
-  void resetOrder() {
-    order = List.of();
   }
 
   /**
@@ -100,29 +108,90 @@ class VpxPluginsSection {
         .toList();
   }
 
-  VBox create(VpxPlugins plugins, VpxSettingsCheck check) {
+  /**
+   * @param backglassPlugins the versions of the backglass plugins that are not part of VPX, empty while they are loaded
+   */
+  VBox create(VpxPlugins plugins, VpxSettingsCheck check, List<BackglassPluginStatus> backglassPlugins) {
+    this.backglassPlugins = backglassPlugins;
     List<Plugin> sorted = new ArrayList<>(plugins.getPlugins());
-    List<String> previous = order;
-    sorted.sort(Comparator.comparingInt(VpxPluginsSection::folderIndex)
-        .thenComparingInt(p -> previous.contains(p.getId()) ? previous.indexOf(p.getId()) : Integer.MAX_VALUE));
-    order = sorted.stream().map(Plugin::getId).toList();
+    for (BackglassPluginStatus status : backglassPlugins) {
+      if (status.isSupported() && sorted.stream().noneMatch(p -> status.getPluginId().equalsIgnoreCase(p.getId()))) {
+        sorted.add(createBackglassPlugin(status.getPluginId()));
+      }
+    }
+    sorted.sort(Comparator.comparing(Plugin::getName, String.CASE_INSENSITIVE_ORDER));
 
     VBox rows = new VBox(12);
     rows.getChildren().add(VpxSettingsCheckController.hint(Messages.get(KEY + (sorted.isEmpty() ? "none" : "hint"))));
-    for (Plugin plugin : sorted) {
-      rows.getChildren().add(pluginTile(plugin, check));
+    if (plugins.hasBackglassPluginConflict()) {
+      rows.getChildren().add(VpxSettingsCheckController.findingRow(Severity.WARN, Messages.get(KEY + "backglass_conflict")));
     }
+    Map<String, VBox> tiles = new LinkedHashMap<>();
+    for (Plugin plugin : sorted) {
+      tiles.put(plugin.getId(), pluginTile(plugin, check));
+    }
+    if (tiles.size() > 1) {
+      rows.getChildren().add(filterPills(sorted, tiles));
+    }
+    rows.getChildren().addAll(tiles.values());
     return rows;
+  }
+
+  /**
+   * "All" and one pill per plugin with a dot for its state, a plugin pill shows only the tile of the plugin.
+   */
+  private Node filterPills(List<Plugin> plugins, Map<String, VBox> tiles) {
+    // e.g. another emulator without this plugin
+    if (selectedPluginId != null && !tiles.containsKey(selectedPluginId)) {
+      selectedPluginId = null;
+    }
+
+    ToggleGroup group = new ToggleGroup();
+    FlowPane pills = new FlowPane(8, 8);
+    ToggleButton all = FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_all"), null, plugins.size());
+    all.setSelected(selectedPluginId == null);
+    all.setOnAction(e -> {
+      selectedPluginId = null;
+      applyFilter(tiles);
+    });
+    pills.getChildren().add(all);
+
+    for (Plugin plugin : plugins) {
+      boolean enabled = plugin.isInstalled() && plugin.isEnabled();
+      ToggleButton pill = FilterPills.create(group, plugin.getName(), enabled ? ThemeColors.OK : ThemeColors.DISABLED);
+      pill.setTooltip(new Tooltip(Messages.get(!plugin.isInstalled() ? KEY + "not_installed"
+          : enabled ? KEY + "enabled" : "backglass.directb2s_admin.status_disabled")));
+      pill.setSelected(plugin.getId().equals(selectedPluginId));
+      pill.setOnAction(e -> {
+        selectedPluginId = plugin.getId();
+        applyFilter(tiles);
+        openDetails(plugin.getId(), tiles.get(plugin.getId()));
+      });
+      pills.getChildren().add(pill);
+    }
+    applyFilter(tiles);
+    return pills;
+  }
+
+  private void applyFilter(Map<String, VBox> tiles) {
+    tiles.forEach((id, tile) -> {
+      boolean visible = selectedPluginId == null || selectedPluginId.equals(id);
+      tile.setVisible(visible);
+      tile.setManaged(visible);
+    });
+  }
+
+  /** the details are the second child of a tile, see {@link #pluginTile}, tiles without details have only the header */
+  private void openDetails(String pluginId, VBox tile) {
+    if (tile.getChildren().size() > 1) {
+      tile.getChildren().get(1).setVisible(true);
+      expanded.put(pluginId, true);
+    }
   }
 
   @Nullable
   private static PluginFolder findPluginFolder(Plugin plugin) {
     return PLUGIN_FOLDERS.stream().filter(f -> f.pluginId().equalsIgnoreCase(plugin.getId())).findFirst().orElse(null);
-  }
-
-  private static int folderIndex(Plugin plugin) {
-    PluginFolder folder = findPluginFolder(plugin);
-    return folder != null ? PLUGIN_FOLDERS.indexOf(folder) : PLUGIN_FOLDERS.size();
   }
 
   @Nullable
@@ -135,7 +204,7 @@ class VpxPluginsSection {
    * A collapsible tile: name, id, description, folder state and the enabled check box in the header, the folder, its
    * search order and the other keys of the section below. Plugins that use a folder or have changed settings are open.
    */
-  private Node pluginTile(Plugin plugin, VpxSettingsCheck check) {
+  private VBox pluginTile(Plugin plugin, VpxSettingsCheck check) {
     FolderCheck folder = findFolder(check, plugin);
     PluginFolder pluginFolder = folder != null ? findPluginFolder(plugin) : null;
     boolean folderUsed = folder != null && VpxSettingsCheckController.isFolderUsed(folder);
@@ -204,6 +273,8 @@ class VpxPluginsSection {
     if (folder != null) {
       header.getChildren().add(folderStatus(folder));
     }
+    backglassPlugins.stream().filter(s -> s.getPluginId().equalsIgnoreCase(plugin.getId())).findFirst()
+        .ifPresent(status -> header.getChildren().addAll(backglassPluginButtons(status)));
     header.getChildren().add(plugin.isInstalled() ? enabledCheckBox(plugin, editable) : notInstalledPill());
 
     if (details.getChildren().isEmpty()) {
@@ -390,6 +461,58 @@ class VpxPluginsSection {
     checkBox.setTooltip(new Tooltip(Messages.get(KEY + "enable_tooltip")));
     checkBox.setOnAction(e -> actions.setPluginEnabled(plugin, checkBox));
     return checkBox;
+  }
+
+  /** the name of a backglass plugin that is not part of VPX */
+  static String getBackglassPluginName(String pluginId) {
+    return VpxPlugins.B2S_PRO.equalsIgnoreCase(pluginId) ? "B2S Pro" : pluginId;
+  }
+
+  /** the tile to install the plugin, it is not part of VPX */
+  private static Plugin createBackglassPlugin(String pluginId) {
+    Plugin plugin = new Plugin();
+    plugin.setId(pluginId);
+    plugin.setName(getBackglassPluginName(pluginId));
+    plugin.setDescription(Messages.get(KEY + pluginId.toLowerCase(Locale.ROOT) + ".description"));
+    return plugin;
+  }
+
+  /**
+   * The latest version and the buttons to install, update and uninstall a backglass plugin that is not part of VPX.
+   */
+  private List<Node> backglassPluginButtons(BackglassPluginStatus status) {
+    List<Node> nodes = new ArrayList<>();
+    if (status.isSupported()) {
+      String latest = status.getLatestVersion();
+      Label version = VpxSettingsCheckController.small(latest == null ? Messages.get(KEY + "backglass_plugin.latest_unknown")
+          : status.isInstalled() && !status.isUpdateAvailable() ? Messages.get(KEY + "backglass_plugin.up_to_date") : Messages.get(KEY + "backglass_plugin.latest", latest));
+      version.setMinWidth(Region.USE_PREF_SIZE);
+      if (latest == null && status.getLatestVersionError() != null) {
+        version.setTooltip(new Tooltip(status.getLatestVersionError()));
+      }
+      nodes.add(version);
+      if (latest != null && (!status.isInstalled() || status.isUpdateAvailable())) {
+        Button install = smallButton(Messages.get(status.isInstalled() ? "common.update" : KEY + "backglass_plugin.install"), "sm-button");
+        install.setTooltip(new Tooltip(status.getFolder()));
+        install.setOnAction(e -> actions.installBackglassPlugin(status));
+        nodes.add(install);
+      }
+    }
+    if (status.isInstalled()) {
+      Button uninstall = smallButton(Messages.get(KEY + "backglass_plugin.uninstall"), "sm-danger-button");
+      uninstall.setTooltip(new Tooltip(status.getFolder()));
+      uninstall.setOnAction(e -> actions.uninstallBackglassPlugin(status));
+      nodes.add(uninstall);
+    }
+    return nodes;
+  }
+
+  private static Button smallButton(String text, String styleClass) {
+    Button button = new Button(text);
+    button.getStyleClass().addAll(styleClass, "sm-button-small");
+    button.setMinWidth(Region.USE_PREF_SIZE);
+    button.setMnemonicParsing(false);
+    return button;
   }
 
   private static Label notInstalledPill() {

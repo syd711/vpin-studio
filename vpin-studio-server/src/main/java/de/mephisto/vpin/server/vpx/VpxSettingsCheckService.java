@@ -15,6 +15,7 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.directb2s.B2SPluginSettings;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -498,6 +499,29 @@ public class VpxSettingsCheckService {
     }
   }
 
+  /**
+   * The B2S Pro plugin registers its renderer with the id of the B2S plugin, B2SLegacy has an own one for each window.
+   *
+   * @param values the values of the VPinballX.ini, for a table with the ones of its ini
+   * @param id     the renderer, "B2S" for the backglass plugin that is used
+   * @return the key in the section of the window
+   */
+  @NonNull
+  public static String getPriorityKey(@NonNull Map<String, Map<String, String>> values, @Nullable String version, @NonNull DisplayWindow window, @NonNull String id) {
+    if ("B2S".equals(id) && B2SPluginSettings.isLegacy(B2SPluginSettings.getSection(p -> VpxPluginFolders.isPluginEnabled(values, p, version)))) {
+      return window == DisplayWindow.ScoreView ? "Priority.B2SLegacyDMD" : "Priority.B2SLegacy";
+    }
+    return "Priority." + id;
+  }
+
+  /**
+   * @see #getPriorityKey(Map, String, DisplayWindow, String)
+   */
+  @NonNull
+  public static List<String> getPriorityKeys(@NonNull Map<String, Map<String, String>> values, @Nullable String version, @NonNull DisplayWindow window, @NonNull List<String> ids) {
+    return ids.stream().map(id -> getPriorityKey(values, version, window, id)).toList();
+  }
+
   @NonNull
   public static DisplayCheck checkDisplay(@NonNull Map<String, Map<String, String>> values, @Nullable String version, @NonNull DisplayWindow window) {
     Map<String, String> section = values.getOrDefault(window.name().toLowerCase(Locale.ROOT), Map.of());
@@ -509,8 +533,10 @@ public class VpxSettingsCheckService {
     for (Map.Entry<String, Integer> recommended : RECOMMENDED_PRIORITIES.get(window).entrySet()) {
       String id = recommended.getKey();
       String plugin = RENDERER_PLUGINS.get(id);
-      boolean enabled = plugin == null || VpxPluginFolders.isPluginEnabled(values, plugin, version);
-      String raw = section.get(("Priority." + id).toLowerCase(Locale.ROOT));
+      // "B2S" is the backglass plugin that is used, see getPriorityKey()
+      boolean enabled = plugin == null || ("B2S".equals(id)
+          ? VpxPluginFolders.isBackglassPluginEnabled(values, version) : VpxPluginFolders.isPluginEnabled(values, plugin, version));
+      String raw = section.get(getPriorityKey(values, version, window, id).toLowerCase(Locale.ROOT));
       Integer priority = raw != null ? intValue(raw, 0) : null;
       display.getRenderers().add(new RendererPriority(id, enabled, priority, recommended.getValue()));
     }
@@ -601,7 +627,7 @@ public class VpxSettingsCheckService {
       }
       checkVpxNotRunning();
       Map<String, String> priorities = new LinkedHashMap<>();
-      RECOMMENDED_PRIORITIES.get(window).forEach((id, priority) -> priorities.put("Priority." + id, String.valueOf(priority)));
+      RECOMMENDED_PRIORITIES.get(window).forEach((id, priority) -> priorities.put(getPriorityKey(values, emulator.getEmulatorVersion(), window, id), String.valueOf(priority)));
       if (VpxIni.setValues(ini, window.name(), priorities)) {
         changed.add(window);
       }
@@ -625,6 +651,7 @@ public class VpxSettingsCheckService {
       throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\".");
     }
     vpxSettingsService.checkIniCreated(emulator);
+    Map<String, Map<String, String>> iniValues = VpxIni.readValues(ini);
     Map<DisplayWindow, Map<String, String>> values = new EnumMap<>(DisplayWindow.class);
     priorities.forEach((window, renderers) -> renderers.forEach((id, priority) -> {
       if (!RECOMMENDED_PRIORITIES.get(window).containsKey(id)) {
@@ -634,7 +661,7 @@ public class VpxSettingsCheckService {
         throw new IllegalArgumentException("Invalid priority " + priority + " of " + id + ", it must be between "
             + RendererPriority.MIN + " and " + RendererPriority.MAX + ".");
       }
-      values.computeIfAbsent(window, w -> new LinkedHashMap<>()).put("Priority." + id, String.valueOf(priority));
+      values.computeIfAbsent(window, w -> new LinkedHashMap<>()).put(getPriorityKey(iniValues, emulator.getEmulatorVersion(), window, id), String.valueOf(priority));
     }));
     checkVpxNotRunning();
     for (Map.Entry<DisplayWindow, Map<String, String>> entry : values.entrySet()) {
@@ -677,7 +704,8 @@ public class VpxSettingsCheckService {
     if (ini == null || !ini.isFile()) {
       throw new IllegalStateException("No VPinballX.ini found for \"" + emulator.getName() + "\".");
     }
-    DisplayCheck display = checkDisplay(VpxIni.readValues(ini), emulator.getEmulatorVersion(), DisplayWindow.ScoreView);
+    Map<String, Map<String, String>> values = VpxIni.readValues(ini);
+    DisplayCheck display = checkDisplay(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView);
     if (display.hasB2SBeforeNixie()) {
       return false;
     }
@@ -686,10 +714,11 @@ public class VpxSettingsCheckService {
         .mapToInt(RendererPriority::getEffectivePriority).max().orElse(0);
     Map<String, String> priorities = new LinkedHashMap<>();
     if (display.hasPriorityTie() || highest >= MAX_PRIORITY) {
-      RECOMMENDED_PRIORITIES.get(DisplayWindow.ScoreView).forEach((id, priority) -> priorities.put("Priority." + id, String.valueOf(priority)));
+      RECOMMENDED_PRIORITIES.get(DisplayWindow.ScoreView).forEach((id, priority) ->
+          priorities.put(getPriorityKey(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView, id), String.valueOf(priority)));
     }
     else {
-      priorities.put("Priority.B2S", String.valueOf(Math.max(highest, 0) + 1));
+      priorities.put(getPriorityKey(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView, "B2S"), String.valueOf(Math.max(highest, 0) + 1));
     }
     VpxIni.setValues(ini, DisplayWindow.ScoreView.name(), priorities);
     LOG.info("Set the ScoreView priorities {} in {}", priorities, ini.getAbsolutePath());

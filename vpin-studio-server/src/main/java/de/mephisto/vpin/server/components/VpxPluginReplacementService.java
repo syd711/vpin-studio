@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.components;
 
 import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -54,7 +55,15 @@ public class VpxPluginReplacementService {
       return false;
     }
     return vpxEmulators.stream().allMatch(e -> VpxVersions.isVpx109(e.getEmulatorVersion())
-        && plugins.stream().allMatch(plugin -> vpxSettingsService.isPluginEnabled(e, plugin)));
+        && plugins.stream().allMatch(plugin -> isPluginUsed(e, plugin)));
+  }
+
+  /**
+   * The B2S Pro and the B2SLegacy plugin replace the B2S plugin, which is disabled then.
+   */
+  private boolean isPluginUsed(@NonNull GameEmulator emulator, @NonNull String pluginId) {
+    return vpxSettingsService.isPluginEnabled(emulator, pluginId)
+        || (VpxPlugins.B2S.equals(pluginId) && VpxPlugins.EXTERNAL_BACKGLASS_PLUGINS.stream().anyMatch(id -> vpxSettingsService.isPluginEnabled(emulator, id)));
   }
 
   @NonNull
@@ -64,7 +73,8 @@ public class VpxPluginReplacementService {
       case flexdmd -> List.of("FlexDMD");
       // the DmdDevice is used by VPinMAME and FlexDMD
       case freezy -> List.of("PinMAME", "FlexDMD");
-      case b2sbackglass -> installedVariant == B2SServerVariant.PRO ? List.of("B2S", "B2SPro") : List.of("B2S");
+      // only the B2S Pro plugin loads the .B2SPro files of the B2S Pro server
+      case b2sbackglass -> List.of(installedVariant == B2SServerVariant.PRO ? VpxPlugins.B2S_PRO : VpxPlugins.B2S);
       default -> List.of();
     };
   }

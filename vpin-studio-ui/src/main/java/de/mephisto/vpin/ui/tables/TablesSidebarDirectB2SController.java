@@ -728,13 +728,15 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
   /**
    * VPX 10.9 shows the backglass with its B2S plugin, which only uses the grill, dual mode and LED type settings.
+   *
+   * @param ledType false if the plugin has no LED type setting (B2SLegacy)
    */
-  private void showB2SPluginSettings(boolean b2sPlugin) {
+  private void showB2SPluginSettings(boolean b2sPlugin, boolean ledType) {
     b2sPluginHint.setVisible(b2sPlugin);
     b2sPluginHint.setManaged(b2sPlugin);
     if (b2sSettings instanceof GridPane grid) {
       if (b2sPlugin) {
-        GridRows.showOnly(grid, List.of(hideGrill, dualModes, usedLEDType));
+        GridRows.showOnly(grid, ledType ? List.of(hideGrill, dualModes, usedLEDType) : List.of(hideGrill, dualModes));
       }
       else {
         GridRows.showAll(grid);
@@ -828,7 +830,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
         GameRepresentation game = g.get();
         GameEmulatorRepresentation emulatorRepresentation = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
         dmdPositionBtn.setVisible(emulatorRepresentation.isVpxEmulator());
-        showB2SPluginSettings(tableSettings != null && tableSettings.isPluginUsed());
+        showB2SPluginSettings(tableSettings != null && tableSettings.isPluginUsed(), tableSettings == null || tableSettings.isLedTypeSupported());
         nameLabel.setText(tableData.getName());
         typeLabel.setText(DirectB2SData.getTableType(tableData.getTableType()));
         authorLabel.setText(tableData.getAuthor());

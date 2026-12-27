@@ -586,6 +586,22 @@ public class VpxSettingsCheckServiceTest {
         "plugin.nixie", java.util.Map.of("enable", "0")), "10.9.0", VpxSettingsCheck.DisplayWindow.ScoreView).hasB2SBeforeNixie()).isTrue();
   }
 
+  @Test
+  void theLegacyPluginHasItsOwnRenderers() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[ScoreView]\nScoreViewOutput = 2\nPriority.PUP = 1\nPriority.Nixie = 5\nPriority.B2S = 9\n"
+        + "[Plugin.B2S]\nEnable = 0\n[Plugin.B2SLegacy]\nEnable = 1\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+
+    assertThat(service.prioritizeB2SOnScoreView(emulator)).isTrue();
+    assertThat(Files.readString(ini.toPath())).contains("Priority.Nixie = 5\nPriority.B2S = 9\n", "Priority.B2SLegacyDMD = 6");
+    assertThat(service.prioritizeB2SOnScoreView(emulator)).isFalse();
+
+    service.savePriorities(emulator, java.util.Map.of(VpxSettingsCheck.DisplayWindow.Backglass, java.util.Map.of("B2S", 12)));
+    assertThat(Files.readString(ini.toPath())).contains("Priority.B2SLegacy = 12");
+    assertThat(VpxSettingsCheckService.checkDisplay(de.mephisto.vpin.server.achievements.scoreserver.VpxIni.readValues(ini), "10.9.0", VpxSettingsCheck.DisplayWindow.Backglass)
+        .getRenderers()).filteredOn(r -> "B2S".equals(r.getId())).extracting(VpxSettingsCheck.RendererPriority::getPriority).containsExactly(12);
+  }
+
   private static VpxSettingsCheck.DisplayCheck scoreView(String b2s, String nixie) {
     return VpxSettingsCheckService.checkDisplay(java.util.Map.of("scoreview",
         java.util.Map.of("scoreviewoutput", "1", "priority.b2s", b2s, "priority.nixie", nixie)), "10.9.0", VpxSettingsCheck.DisplayWindow.ScoreView);

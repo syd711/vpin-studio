@@ -210,10 +210,10 @@ public class McpBackglassTools implements McpToolProvider {
       throw new McpToolException("Nothing to update: pass at least one setting, see get_backglass_settings.");
     }
     if (settings.isPluginUsed()) {
-      List<String> ignored = updated.stream().filter(name -> !PLUGIN_SETTINGS.contains(name)).toList();
+      List<String> ignored = updated.stream().filter(name -> !PLUGIN_SETTINGS.contains(name) || ("ledType".equals(name) && !settings.isLedTypeSupported())).toList();
       if (!ignored.isEmpty()) {
-        throw new McpToolException("The B2S plugin of VPX 10.9 shows this backglass, it only supports " + PLUGIN_SETTINGS
-            + ". Not supported: " + ignored + ".");
+        throw new McpToolException("The B2S plugin of VPX 10.9 shows this backglass, it only supports "
+            + PLUGIN_SETTINGS.stream().filter(name -> !"ledType".equals(name) || settings.isLedTypeSupported()).toList() + ". Not supported: " + ignored + ".");
       }
     }
 
