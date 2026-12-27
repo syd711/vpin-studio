@@ -48,6 +48,7 @@ public class DOFService implements InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(DOFService.class);
 
   public static final String COM_OBJECT_DLL = "DirectOutputComObject.dll";
+  private static final String DOF_DLL = "DirectOutput.dll";
 
   /**
    * The folder libdof (the DOF plugin of VPX 10.9) reads the config from, inside [Plugin.DOF] DOFPath or the folder
@@ -72,6 +73,7 @@ public class DOFService implements InitializingBean {
 
   public DOFSettings saveSettings(DOFSettings settings) {
     try {
+      settings.setInstallationPath(normalizeInstallationPath(settings.getInstallationPath()));
       preferencesService.savePreference(settings);
       return getSettings();
     }
@@ -84,7 +86,8 @@ public class DOFService implements InitializingBean {
   public DOFSettings getSettings() {
     try {
       DOFSettings settings = preferencesService.getJsonPreference(PreferenceNames.DOF_SETTINGS, DOFSettings.class);
-      settings.setValidDOFFolder(StringUtils.isEmpty(settings.getInstallationPath()) || new File(settings.getInstallationPath(), "config").exists());
+      settings.setInstallationPath(normalizeInstallationPath(settings.getInstallationPath()));
+      updateStatus(settings);
       return settings;
     }
     catch (Exception e) {
@@ -121,7 +124,73 @@ public class DOFService implements InitializingBean {
     if (StringUtils.isEmpty(settings.getInstallationPath())) {
       return false;
     }
-    return new File(settings.getInstallationPath(), "config").exists();
+    return isSyncable(new File(settings.getInstallationPath()));
+  }
+
+  /**
+   * The DLLs and the config folder are checked separately: a missing config folder is created by the synchronization.
+   */
+  static void updateStatus(@NonNull DOFSettings settings) {
+    if (StringUtils.isEmpty(settings.getInstallationPath())) {
+      settings.setValidDOFFolder(true);
+      settings.setBinariesMissing(false);
+      settings.setConfigFolderMissing(false);
+      return;
+    }
+    File folder = new File(settings.getInstallationPath());
+    boolean installed = isInstallation(folder);
+    settings.setValidDOFFolder(isSyncable(folder));
+    settings.setBinariesMissing(!installed);
+    settings.setConfigFolderMissing(installed && !resolveConfigFolder(folder).isDirectory());
+  }
+
+  /**
+   * The folder DOF reads its config from: "Config", or the installation folder itself if there is no "Config" folder
+   * and the config files are in there. DOF would ignore these files as soon as a "Config" folder exists.
+   *
+   * @return the folder, "Config" does not have to exist
+   */
+  @NonNull
+  public static File resolveConfigFolder(@NonNull File installationFolder) {
+    File config = new File(installationFolder, "Config");
+    if (!config.isDirectory()) {
+      File[] globalConfigs = installationFolder.listFiles((dir, name) -> {
+        String lower = name.toLowerCase();
+        return lower.startsWith("globalconfig") && lower.endsWith(".xml");
+      });
+      if ((globalConfigs != null && globalConfigs.length > 0) || !findConfigFiles(installationFolder).isEmpty()) {
+        return installationFolder;
+      }
+    }
+    return config;
+  }
+
+  /**
+   * The config can be written if there is a config folder or a DOF installation to create it in.
+   */
+  static boolean isSyncable(@NonNull File installationFolder) {
+    return new File(installationFolder, "Config").isDirectory() || isInstallation(installationFolder);
+  }
+
+  private static boolean isInstallation(@NonNull File folder) {
+    return Stream.of(folder, new File(folder, "x64"), new File(folder, "x86"))
+        .anyMatch(f -> hasBinaries(f) || new File(f, DOF_DLL).exists());
+  }
+
+  /**
+   * The DLLs in "x64" and "x86" use the "Config" folder next to these folders, so the parent is the installation folder.
+   */
+  @Nullable
+  static String normalizeInstallationPath(@Nullable String path) {
+    if (StringUtils.isEmpty(path)) {
+      return path;
+    }
+    File folder = new File(path);
+    boolean platformFolder = folder.getName().equalsIgnoreCase("x64") || folder.getName().equalsIgnoreCase("x86");
+    if (platformFolder && folder.getParent() != null && isInstallation(folder) && !new File(folder, "Config").isDirectory()) {
+      return folder.getParent();
+    }
+    return path;
   }
 
   /**
@@ -141,7 +210,7 @@ public class DOFService implements InitializingBean {
       return null;
     }
 
-    return new File(settings.getInstallationPath());
+    return new File(normalizeInstallationPath(settings.getInstallationPath()));
   }
 
   public boolean isValid() {
@@ -311,7 +380,7 @@ public class DOFService implements InitializingBean {
   }
 
   /**
-   * @return the "Config" folder of the DOF installation, null if not set or missing
+   * @return the config folder of the DOF installation, null if not set or missing
    */
   @Nullable
   private File getLegacyConfigFolder() {
@@ -319,7 +388,7 @@ public class DOFService implements InitializingBean {
     if (installationFolder == null) {
       return null;
     }
-    File config = new File(installationFolder, "Config");
+    File config = resolveConfigFolder(installationFolder);
     return config.isDirectory() ? config : null;
   }
 
@@ -369,7 +438,7 @@ public class DOFService implements InitializingBean {
     summary.setType(ComponentType.dof);
 
     if (isValid()) {
-      File tableMappingsfile = new File(getInstallationFolder(), "Config/tablemappings.xml");
+      File tableMappingsfile = new File(resolveConfigFolder(getInstallationFolder()), "tablemappings.xml");
       if (tableMappingsfile.exists()) {
         summary.addEntry("tablemappings.xml", tableMappingsfile.getAbsolutePath());
         summary.addEntry(ServerMessages.msg("component.summary.last_modified"), DateUtil.formatDateTime(OffsetDateTime.ofInstant(Instant.ofEpochMilli(tableMappingsfile.lastModified()), ZoneId.systemDefault())));
@@ -400,7 +469,7 @@ public class DOFService implements InitializingBean {
           boolean doSync = false;
           List<DOFVpxConfigFolder> vpxFolders = getVpxConfigFolders();
           if (isValidInstallation(settings)) {
-            doSync = isSyncDue(new File(settings.getInstallationPath(), "Config/tablemappings.xml"), interval, Instant.now());
+            doSync = isSyncDue(new File(resolveConfigFolder(new File(settings.getInstallationPath())), "tablemappings.xml"), interval, Instant.now());
           }
           else if (vpxFolders.isEmpty()) {
             LOG.info("Skipped DOF sync, because the config is not valid or set.");

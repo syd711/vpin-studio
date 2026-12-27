@@ -56,6 +56,9 @@ public class DOFPreferencesController implements Initializable {
   private Label dofFolderErrorLabel;
 
   @FXML
+  private Label dofConfigHintLabel;
+
+  @FXML
   private Spinner<Integer> syncInterval;
 
   @FXML
@@ -125,7 +128,9 @@ public class DOFPreferencesController implements Initializable {
       boolean installationValid = !StringUtils.isEmpty(settings.getInstallationPath()) && settings.isValidDOFFolder();
       // VPX 10.9 reads its own config copy, so a cabinet without a DOF installation can be synchronized too
       downloadBtn.setDisable(StringUtils.isEmpty(apiKeyText.getText()) || (!installationValid && vpxFolders.isEmpty()));
-      dofFolderErrorLabel.setVisible(!settings.isValidDOFFolder());
+      // servers before 6.2.1 only send "validDOFFolder"
+      dofFolderErrorLabel.setVisible(settings.isBinariesMissing() || !settings.isValidDOFFolder());
+      dofConfigHintLabel.setVisible(settings.isConfigFolderMissing());
       showVpxFolders(vpxFolders);
       showB2SDofWarning(vpxStatus.getB2sDofPlugin());
     };
@@ -261,7 +266,15 @@ public class DOFPreferencesController implements Initializable {
       debouncer.debounce("installationFolderText", () -> {
         try {
           settings.setInstallationPath(t1);
-          client.getDofService().saveSettings(settings);
+          String savedPath = client.getDofService().saveSettings(settings).getInstallationPath();
+          if (!StringUtils.equals(savedPath, t1)) {
+            // the server uses the parent of the "x64" and "x86" folders
+            Platform.runLater(() -> {
+              if (StringUtils.equals(installationFolderText.getText(), t1)) {
+                installationFolderText.setText(savedPath);
+              }
+            });
+          }
           PreferencesController.markDirty(PreferenceType.dofSettings);
           refresh();
         }

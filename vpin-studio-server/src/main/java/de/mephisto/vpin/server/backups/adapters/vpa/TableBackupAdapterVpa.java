@@ -108,7 +108,7 @@ public class TableBackupAdapterVpa implements TableBackupAdapter {
       LOG.info("Packaging {} into {}", game.getGameDisplayName(), temporaryTarget.getAbsolutePath());
 
       BackupPackageInfo packageInfo = new BackupPackageInfo();
-      try (ZipFile zipOut = vpaService.createProtectedArchive(temporaryTarget)) {
+      try (ZipFile zipOut = vpaService.openArchive(temporaryTarget)) {
         vpaService.createBackup(packageInfo, jobDescriptor, (fileToZip, fileName) -> {
           if (isCancelled(jobDescriptor)) {
             return;
@@ -120,7 +120,7 @@ public class TableBackupAdapterVpa implements TableBackupAdapter {
             jobDescriptor.setProgress(Math.min(progress, MAX_PACKING_PROGRESS));
           }
           try {
-            ZipUtil.zipFileEncrypted(fileToZip, fileName, zipOut);
+            ZipUtil.zipFileUnencrypted(fileToZip, fileName, zipOut);
           }
           catch (IOException ioe) {
             LOG.error("Cannot add {} to the backup of {}: {}", fileToZip.getAbsolutePath(), game.getGameDisplayName(), ioe.getMessage(), ioe);
@@ -191,7 +191,7 @@ public class TableBackupAdapterVpa implements TableBackupAdapter {
     File manifestFile = File.createTempFile("package-info", ".json");
     try {
       Files.write(manifestFile.toPath(), packageInfoJson.getBytes());
-      ZipUtil.zipFileEncrypted(manifestFile, BackupPackageInfo.PACKAGE_INFO_JSON_FILENAME, zipOut);
+      ZipUtil.zipFileUnencrypted(manifestFile, BackupPackageInfo.PACKAGE_INFO_JSON_FILENAME, zipOut);
     }
     finally {
       if (!manifestFile.delete()) {

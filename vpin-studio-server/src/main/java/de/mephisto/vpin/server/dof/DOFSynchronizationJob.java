@@ -61,8 +61,8 @@ public class DOFSynchronizationJob implements Job {
       File tempFolder = null;
       try {
         String installationPath = settings.getInstallationPath();
-        File targetFolder = StringUtils.isEmpty(installationPath) ? null : new File(installationPath, "Config");
-        boolean installationValid = targetFolder != null && targetFolder.exists();
+        File targetFolder = StringUtils.isEmpty(installationPath) ? null : DOFService.resolveConfigFolder(new File(installationPath));
+        boolean installationValid = targetFolder != null && DOFService.isSyncable(new File(installationPath));
         if (!installationValid && vpxConfigFolders.isEmpty()) {
           result.setError(ServerMessages.get("dof.sync.error.invalid_folder", locale, targetFolder == null ? "-" : targetFolder.getAbsolutePath()));
           return;

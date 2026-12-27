@@ -585,18 +585,7 @@ public class BackupsController extends BaseTableController<BackupDescriptorRepre
   }
 
   public void refreshView(Optional<BackupDescriptorRepresentation> selection) {
-    toolbar.getItems().stream().forEach(i -> i.setDisable(true));
-    JFXFuture.supplyAsync(() -> {
-      return client.getAuthenticationService().isAuthenticated();
-    }).thenAcceptLater(authenticated -> {
-      if (authenticated) {
-        toolbar.getItems().stream().forEach(i -> i.setDisable(false));
-        this.doReload(selection);
-      }
-      else {
-        WidgetFactory.showInformation(stage, Messages.get("dialog.authentication_required"), Messages.get("dialog.go_to_the_backup_settings_for_more"));
-      }
-    });
+    this.doReload(selection);
   }
 
   @Override

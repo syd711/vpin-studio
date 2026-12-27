@@ -20,7 +20,10 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.invoke.MethodHandles;
+import java.util.Comparator;
 import java.util.List;
 
 public class VpaArchiveUtil {
@@ -28,7 +31,10 @@ public class VpaArchiveUtil {
 
   private static final JsonMapper objectMapper;
 
-  private static String PASSWORD = null;
+  /**
+   * The passwords of backups created by older versions (the login name of the VPU or VPF account), new backups have none.
+   */
+  private static volatile List<String> legacyPasswords = List.of();
 
   static {
       objectMapper = JsonMapper.builder()
@@ -41,16 +47,56 @@ public class VpaArchiveUtil {
 
   }
 
-  public static void setPassword(String password) {
-    PASSWORD = password;
-    LOG.info("Updated backup password.");
+  public static void setLegacyPasswords(@NonNull List<String> passwords) {
+    legacyPasswords = List.copyOf(passwords);
+    LOG.info("Updated the passwords for backups of older versions.");
   }
 
+  /**
+   * Opens an archive, backups of older versions with the password that matches. A new file is created without a password.
+   */
   public static ZipFile createZipFile(File target) {
-    if (PASSWORD == null) {
-      return new ZipFile(target);
+    ZipFile zipFile = new ZipFile(target);
+    List<String> passwords = legacyPasswords;
+    if (passwords.isEmpty() || !target.isFile()) {
+      return zipFile;
     }
-    return new ZipFile(target, PASSWORD.toCharArray());
+
+    try {
+      if (zipFile.isEncrypted()) {
+        zipFile.setPassword(findPassword(zipFile, passwords).toCharArray());
+      }
+    }
+    catch (Exception e) {
+      // not a valid archive, reported by the caller that reads from it
+      LOG.warn("Failed to check the encryption of {}: {}", target.getAbsolutePath(), e.getMessage());
+    }
+    return zipFile;
+  }
+
+  /**
+   * @return the password the smallest encrypted file can be read with, the first one if there is none
+   */
+  private static String findPassword(ZipFile zipFile, List<String> passwords) throws IOException {
+    if (passwords.size() > 1) {
+      FileHeader smallest = zipFile.getFileHeaders().stream()
+          .filter(header -> header.isEncrypted() && !header.isDirectory())
+          .min(Comparator.comparingLong(FileHeader::getCompressedSize))
+          .orElse(null);
+      if (smallest != null) {
+        for (String password : passwords) {
+          zipFile.setPassword(password.toCharArray());
+          try (InputStream in = zipFile.getInputStream(smallest)) {
+            in.transferTo(OutputStream.nullOutputStream());
+            return password;
+          }
+          catch (IOException e) {
+            LOG.debug("Password does not match for {}: {}", zipFile.getFile().getAbsolutePath(), e.getMessage());
+          }
+        }
+      }
+    }
+    return passwords.getFirst();
   }
 
   public static TableDetails readTableDetails(File file) throws JacksonException {
@@ -218,7 +264,7 @@ public class VpaArchiveUtil {
             }
             zipFile.extractFile(fileHeader, target.getParentFile().getAbsolutePath(), target.getName());
             UnpackProgress.of(archiveFile).add(target.length());
-            LOG.info("Encrypted unzipped \"{}\": {}", target.getAbsolutePath(), itempath);
+            LOG.info("Unzipped \"{}\": {}", target.getAbsolutePath(), itempath);
           }
         }
       }

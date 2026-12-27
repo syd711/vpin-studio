@@ -16,6 +16,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -251,8 +252,7 @@ public class JobPoller implements StudioEventListener {
       try {
         FXMLLoader loader = new FXMLLoader(JobsContainerController.class.getResource("jobs-container.fxml"));
         loader.setResources(Messages.getBundle());
-        BorderPane root = loader.load();
-        root.getStyleClass().add("dropin-menu-item");
+        VBox root = loader.load();
         JobsContainerController containerController = loader.getController();
         containerController.setData(this, descriptor);
         CustomMenuItem item = new CustomMenuItem();

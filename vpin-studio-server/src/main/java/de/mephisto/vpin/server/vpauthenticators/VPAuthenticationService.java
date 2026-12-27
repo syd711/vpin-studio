@@ -3,7 +3,6 @@ package de.mephisto.vpin.server.vpauthenticators;
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationProvider;
-import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationSettings;
 import de.mephisto.vpin.restclient.vpauthenticators.CredentialSettings;
 import de.mephisto.vpin.restclient.vpf.VPFSettings;
 import de.mephisto.vpin.restclient.vpu.VPUSettings;
@@ -25,22 +24,11 @@ public class VPAuthenticationService {
   private PreferencesService preferencesService;
 
   public String login(@NonNull AuthenticationProvider authenticationProvider, @NonNull String login, @NonNull String password) throws Exception {
-    AuthenticationSettings authenticationSettings = preferencesService.getJsonPreference(PreferenceNames.AUTHENTICATION_SETTINGS, AuthenticationSettings.class);
-    authenticationSettings.setAuthenticated(false);
-    preferencesService.savePreference(authenticationSettings, true);
     String result = authenticate(authenticationProvider, login, password);
     if (result == null) {
       LOG.info("Login successful for authentication provider {}/{}", authenticationProvider, authenticationProvider.getUrl());
-      authenticationSettings.setAuthenticated(true);
-      authenticationSettings.setToken(login);
-      preferencesService.savePreference(authenticationSettings);
     }
     return result;
-  }
-
-  public boolean isAuthenticated() {
-    AuthenticationSettings authenticationSettings = preferencesService.getJsonPreference(PreferenceNames.AUTHENTICATION_SETTINGS, AuthenticationSettings.class);
-    return authenticationSettings.isAuthenticated();
   }
 
   public String authenticate(AuthenticationProvider authenticationProvider, String login, String password) {

@@ -14,7 +14,9 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
 import org.apache.commons.lang3.StringUtils;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,6 +45,12 @@ public class JobsContainerController implements Initializable {
 
   @FXML
   private ProgressBar progressBar;
+
+  @FXML
+  private HBox progressBox;
+
+  @FXML
+  private Label progressLabel;
 
   @FXML
   private Label statusLabel;
@@ -82,10 +90,41 @@ public class JobsContainerController implements Initializable {
   }
 
   public void setCancelled() {
-    this.progressBar.setProgress(1);
-    statusLabel.setText("");
-    statusLabel.setGraphic(WidgetFactory.createExclamationIcon());
-    statusLabel.setText(Messages.get("jobs.jobs_container.job_cancelled"));
+    stopBtn.setDisable(true);
+    showResult(WidgetFactory.createExclamationIcon(), Messages.get("jobs.jobs_container.job_cancelled"));
+  }
+
+  /**
+   * Replaces the status text and the progress bar with the result of the job.
+   */
+  private void showResult(FontIcon icon, String text) {
+    infoLabel.setVisible(false);
+    progressBox.setVisible(false);
+    statusLabel.setVisible(true);
+    statusLabel.setGraphic(icon);
+    statusLabel.setText(text);
+    statusLabel.setTooltip(new Tooltip(text));
+  }
+
+  /**
+   * Shows the status text and the progress of a running job, a job without both is still queued.
+   */
+  private void showProgress() {
+    String status = jobDescriptor.getStatus();
+    double progress = jobDescriptor.getProgress();
+    boolean hasStatus = !StringUtils.isEmpty(status);
+    boolean hasProgress = progress > 0;
+
+    infoLabel.setVisible(hasStatus);
+    infoLabel.setText(status);
+    infoLabel.setTooltip(hasStatus ? new Tooltip(status) : null);
+
+    progressBox.setVisible(hasStatus || hasProgress);
+    progressBar.setProgress(hasProgress ? progress : ProgressBar.INDETERMINATE_PROGRESS);
+    progressLabel.setVisible(hasProgress);
+    progressLabel.setText((int) (progress * 100) + "%");
+
+    statusLabel.setVisible(!hasStatus && !hasProgress);
   }
 
   public void setData(JobPoller poller, JobDescriptor jobDescriptor) {
@@ -97,10 +136,7 @@ public class JobsContainerController implements Initializable {
     this.jobDescriptor = jobDescriptor;
     Platform.runLater(() -> {
       nameLabel.setText(this.jobDescriptor.getTitle());
-      nameLabel.setStyle("-fx-font-size: 1.071em;-fx-font-weight: bold;");
       nameLabel.setTooltip(new Tooltip(jobDescriptor.getTitle()));
-      infoLabel.setText(jobDescriptor.getStatus());
-      infoLabel.setStyle("-fx-font-size: 0.929em");
       openBtn.setVisible(jobDescriptor.getGameId() > 0);
 
       if (!jobDescriptor.isCancelable()) {
@@ -108,49 +144,27 @@ public class JobsContainerController implements Initializable {
         stopBtn.setTooltip(new Tooltip(Messages.get("dialog.job_cannot_be_canceled")));
       }
 
-      progressBar.setVisible(!StringUtils.isEmpty(jobDescriptor.getStatus()));
-      progressBar.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
-
-      if (jobDescriptor.getProgress() <= 0) {
-
-      }
-      else {
-        progressBar.setProgress(jobDescriptor.getProgress());
-        int progress = (int) (jobDescriptor.getProgress() * 100);
-        progressBar.setTooltip(new Tooltip(progress + "%"));
-      }
-
       if (jobDescriptor.getProgress() == 1 || jobDescriptor.getError() != null) {
         finalizedJob = true;
 
-        boolean error = jobDescriptor.getError() != null;
-        statusLabel.setVisible(true);
-        statusLabel.getGraphic().setVisible(true);
-        if (error) {
-          statusLabel.setGraphic(WidgetFactory.createExclamationIcon());
-          statusLabel.setText(jobDescriptor.getError());
-          statusLabel.setTooltip(new Tooltip(jobDescriptor.getError()));
+        if (jobDescriptor.getError() != null) {
+          showResult(WidgetFactory.createExclamationIcon(), jobDescriptor.getError());
         }
         else if (jobDescriptor.isCancelled() || cancelled) {
           setCancelled();
         }
         else {
-          statusLabel.setGraphic(WidgetFactory.createCheckboxIcon(ThemeColors.SUCCESS_LIGHT));
-          statusLabel.setText(Messages.get("jobs.jobs_container.job_successful"));
+          showResult(WidgetFactory.createCheckboxIcon(ThemeColors.SUCCESS_LIGHT), Messages.get("jobs.jobs_container.job_successful"));
         }
 
-        infoLabel.setVisible(false);
-        progressBar.setVisible(false);
-        openBtn.setVisible(jobDescriptor.getGameId() > 0);
         openBtn.setDisable(jobDescriptor.getGameId() <= 0);
         stopBtn.setDisable(true);
         removeBtn.setDisable(false);
 
-
         poller.notifyJobFinished(jobDescriptor);
       }
-      else if (jobDescriptor.getProgress() > 0) {
-        progressBar.setProgress(jobDescriptor.getProgress());
+      else if (!jobDescriptor.isCancelled() && !cancelled) {
+        showProgress();
       }
 
       if (jobDescriptor.isCancelled()) {
@@ -168,10 +182,11 @@ public class JobsContainerController implements Initializable {
     openBtn.managedProperty().bindBidirectional(openBtn.visibleProperty());
     statusLabel.managedProperty().bindBidirectional(statusLabel.visibleProperty());
     infoLabel.managedProperty().bindBidirectional(infoLabel.visibleProperty());
-    progressBar.managedProperty().bindBidirectional(progressBar.visibleProperty());
-    progressBar.setVisible(false);
+    progressBox.managedProperty().bindBidirectional(progressBox.visibleProperty());
+    progressLabel.managedProperty().bindBidirectional(progressLabel.visibleProperty());
+    infoLabel.setVisible(false);
+    progressBox.setVisible(false);
     statusLabel.setText(Messages.get("jobs.jobs_container.queued"));
-    statusLabel.getGraphic().setVisible(false);
     openBtn.setDisable(true);
     removeBtn.setDisable(true);
   }

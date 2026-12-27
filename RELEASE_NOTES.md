@@ -1,14 +1,19 @@
-## Release Notes 6.2.1
+## Release Notes 6.3.0
 
-- **Report a Problem**: Problems can be reported with a form in "Preferences → Help & Support", in the menu of the preferences
-  button or with the "Report Problem…" button of error dialogs. The log files and information on the system and the selected table are attached automatically, passwords,
-  tokens and user names in paths are masked and databases are never sent. No account is required, the contact is remembered for the next report. The report can also be saved
-  as zip file.
-- **VPX 10.9 Display Windows**: The screen and the display mode (windowed or borderless fullscreen) of the ScoreView, backglass
-  and topper windows can be changed with "Window options…" in the "Display windows" tab of "Visual Pinball" in the "Updates"
-  view.
-- **Screens**: The VPX 10.9 windows can be moved to every monitor, not only to the ones already used in the `VPinballX.ini`.
-  On Linux, the server needs access to the display and the `libSDL3.so` of VPX for this.
+### Report a Problem
+
+Problems can be reported with a form in "Preferences → Help & Support", in the menu of the preferences button or with the
+"Report Problem…" button of error dialogs.
+
+- **Attachments**: The log files and information on the system and the selected table are attached automatically. The
+  report can also be saved as zip file.
+- **Privacy**: Passwords, tokens and user names in paths are masked and databases are never sent. No account is required,
+  the contact is remembered for the next report.
+
+### VPX 10.9 Backglass Plugins
+
+The B2S Pro and B2SLegacy plugins are supported as replacements of the B2S plugin of VPX 10.9.
+
 - **B2S Pro Plugin**: The [B2S Pro plugin](https://github.com/KWildman69/B2S-Pro-Plugin) of VPX 10.9 is fully supported. If it
   replaces the B2S plugin, its backglass settings, DMD placement, validations and the "Not needed" state of the B2S server
   work the same way. Enabling one of both plugins in the "Plugins" tab of "Visual Pinball" disables the other one, and the tab
@@ -22,24 +27,9 @@
   disabled for this table, its backglass settings are copied. The table validation reports tables with several enabled backglass
   plugins.
 - **VPX 10.9 Plugins**: The "Plugins" tab of "Visual Pinball" is sorted by name and has filter pills to show a single plugin.
-- **Table Overview**: Right-click the table header to show or hide columns.
-- **Table Folder Naming**: Table uploads and "Move/Copy" share one default for the name of the table folder, which can be
-  changed in the dialogs and in the server settings of the preferences. The new option "VPS Name" uses the name of the VPS entry,
-  e.g. `Twister (Sega 1996)`. Tables without VPS entry use the name of the table file. The naming selected last for "Move/Copy"
-  has to be selected again once.
-- **Move/Copy Preview**: The "Move/Copy" dialog shows the target path of the table file for the selected folder naming if a
-  single table is selected.
-- **Table Upload**: The guessed VPS entry of a new table and its version can be changed before the upload. If no version is
-  selected, it is matched automatically.
-- **Asset Selection**: The dialog to select the assets of an archive or media pack can be resized and maximized.
-- **VPS Version in `.info` Files**: The selected VPS version of a table is also saved in its `.info` file (`VPSVersionId`), so it
-  is kept if the database is lost or the table folder is moved to another PC. Files without this field and files shared by
-  several tables of a folder are matched automatically as before.
-- **Controller Setup**: The "True Fullscreen Enabled" warning names the emulators whose launch script has to be changed and
-  ignores disabled emulators.
-- **Freezy Updates**: Freezy can be installed and updated from a remote Studio client, not only on the cabinet.
-- **Ignored Component Versions**: Versions ignored in the "Updates" view stay in the release list, marked as "ignored", and can
-  be offered as update again with "Show ignored versions again".
+
+### Score Displays and DMD
+
 - **LCD Tables**: Tables of VPX 10.9 with a video screen instead of a DMD (e.g. Stern SPIKE 2, Spooky Pinball) are detected by
   their `.nix` file or can be marked as "LCD table" in the backglass manager. "Place DMD" and the backglass validation skip them
   if the Nixie plugin draws the ScoreView. If the DMD image of the backglass hides the `.nix` layout of a table, the validation
@@ -52,37 +42,90 @@
   the upload you are warned if the layout does not match the display of the table or if its images are missing.
 - **DMD Position**: "Place DMD" and "Detect" use the shape of the display of the game instead of always 4:1, e.g. 2:1 for The
   Jetsons and 4:3 for Pinball 2000. The dialog for VPX 10.9 has the additional ratios 16:9 and 2:1.
-- **Fixes**:
-  - Hints in the settings of the backglass manager were cut off.
-  - An update was shown for components that are newer than the latest release, e.g. for development builds of Freezy.
-  - The disabled install button of the "Updates" view did not explain that most components can only be installed with the Studio
-    client on the cabinet.
-  - Tables were started with `VPinballX64.exe` instead of the executable of the PinUP Popper emulator if its launch script
-    starts another one directly, e.g. `VPinballX_BGFX64.exe`, without the `VPXEXE` variable. The settings folder of the script
-    (`-PrefPath`) is also found if its path is built from several variables.
-  - Tables were handled as if the old B2S server shows their backglasses if the B2S plugin of VPX 10.9 was disabled in favor of
-    the B2S Pro plugin.
-  - The "DMD" section of the tables and "More Settings" of the "DMD Windows" in the backglass manager offered `DmdDevice.ini`,
-    FlexDMD and VPinMAME setup for VPX 10.9 tables that use the plugins of VPX, which ignore these settings. The help for ROM
-    aliases described the `VPMAlias.txt` instead of the `alias.txt` for these tables.
-  - The "Filter Selection" button of the table and patch upload dialogs disappeared if all additional assets of the archive were
-    deselected, so the selection could not be changed again.
-  - The "True Fullscreen Enabled" warning in "Controller Setup" was always shown for frontends other than PinUP Popper.
-  - The pause menu in apron mode did not fill the display and was not centered with "Auto-Scaling" enabled.
-  - The silver bar of the pause menu did not fill the width of the screen if the menu was scaled down, e.g. on Full HD monitors.
-  - The tutorials of the pause menu were always shown on the first monitor, not on the selected screen, if "Use Fullscreen Mode"
-    was enabled. Without VLC, the option was ignored.
-  - Without VLC, the tutorials of the pause menu were not fitted to the selected screen and misplaced on scaled monitors.
-  - With VLC, the tutorials of the pause menu were shown in their original size instead of the size of the selected screen. The
-    rotations 180 and 270 did not work, and rotated tutorials were moved out of the screen.
-  - Highscore cards shown on a screen when a table starts were misplaced on scaled monitors and not visible if rotated.
-  - Tutorial videos shown as menu item of the pause menu often stayed black, because JavaFX rejects valid videos at random.
-    A tutorial that has been downloaded as media of the table is played from there.
-  - Video previews of the Studio, the maintenance screen and, without VLC, tutorials on a screen randomly failed to load on
-    Windows for the same reason. If only the Studio client is installed, the server has to be updated too.
-  - Tables that do not exist anymore stayed in the table overview until it was reloaded.
-  - The buttons of the "DOFLinx" tab in the "Updates" view could stay disabled after opening it.
-  - The server logged an error when the executables of a disabled emulator were requested.
+
+### VPX 10.9 Screens
+
+- **VPX 10.9 Display Windows**: The screen and the display mode (windowed or borderless fullscreen) of the ScoreView, backglass
+  and topper windows can be changed with "Window options…" in the "Display windows" tab of "Visual Pinball" in the "Updates"
+  view.
+- **Screens**: The VPX 10.9 windows can be moved to every monitor, not only to the ones already used in the `VPinballX.ini`.
+  On Linux, the server needs access to the display and the `libSDL3.so` of VPX for this.
+
+### Table Management
+
+- **Table Upload**: The guessed VPS entry of a new table and its version can be changed before the upload. If no version is
+  selected, it is matched automatically.
+- **Table Folder Naming**: Table uploads and "Move/Copy" share one default for the name of the table folder, which can be
+  changed in the dialogs and in the server settings of the preferences. The new option "VPS Name" uses the name of the VPS entry,
+  e.g. `Twister (Sega 1996)`. Tables without VPS entry use the name of the table file. The naming selected last for "Move/Copy"
+  has to be selected again once.
+- **Move/Copy Preview**: The "Move/Copy" dialog shows the target path of the table file for the selected folder naming if a
+  single table is selected.
+- **Asset Selection**: The dialog to select the assets of an archive or media pack can be resized and maximized.
+- **Table Overview**: Right-click the table header to show or hide columns.
+- **VPS Version in `.info` Files**: The selected VPS version of a table is also saved in its `.info` file (`VPSVersionId`), so it
+  is kept if the database is lost or the table folder is moved to another PC. Files without this field and files shared by
+  several tables of a folder are matched automatically as before.
+
+### Table Backups
+
+Backups are for private use only.
+
+- **No Account Required**: No VP Universe or VP Forums account is required anymore to create, view and restore backups,
+  and new backups are not protected with the login name of the account.
+- **Existing Backups**: They are still read with the login names that are already stored. For other ones, e.g. from
+  another PC, the login name can be entered in "Preferences → Backups".
+
+### Components and Setup
+
+- **Freezy Updates**: Freezy can be installed and updated from a remote Studio client, not only on the cabinet.
+- **Ignored Component Versions**: Versions ignored in the "Updates" view stay in the release list, marked as "ignored", and can
+  be offered as update again with "Show ignored versions again".
+- **Controller Setup**: The "True Fullscreen Enabled" warning names the emulators whose launch script has to be changed and
+  ignores disabled emulators.
+
+### Fixes
+
+- **Backglass Manager**: Hints in the settings of the backglass manager were cut off.
+- **Backglasses of VPX 10.9 Tables**: Tables were handled as if the old B2S server shows their backglasses if the B2S
+  plugin of VPX 10.9 was disabled in favor of the B2S Pro plugin.
+- **Component Updates**: An update was shown for components that are newer than the latest release, e.g. for development
+  builds of Freezy.
+- **Component Updates**: The disabled install button of the "Updates" view did not explain that most components can only
+  be installed with the Studio client on the cabinet.
+- **Controller Setup**: The "True Fullscreen Enabled" warning in "Controller Setup" was always shown for frontends other
+  than PinUP Popper.
+- **DMD Settings of VPX 10.9 Tables**: The "DMD" section of the tables and "More Settings" of the "DMD Windows" in the
+  backglass manager offered `DmdDevice.ini`, FlexDMD and VPinMAME setup for VPX 10.9 tables that use the plugins of VPX,
+  which ignore these settings. The help for ROM aliases described the `VPMAlias.txt` instead of the `alias.txt` for these
+  tables.
+- **DOF Preferences**: The DOF preferences reported missing DLLs if only the `Config` folder of the DOF installation was
+  missing. This folder is created by the synchronization now. If the `x64` or `x86` folder is selected, its parent folder
+  is used.
+- **DOFLinx**: The buttons of the "DOFLinx" tab in the "Updates" view could stay disabled after opening it.
+- **Highscore Cards**: Highscore cards shown on a screen when a table starts were misplaced on scaled monitors and not
+  visible if rotated.
+- **Pause Menu**: The pause menu in apron mode did not fill the display and was not centered with "Auto-Scaling" enabled.
+- **Pause Menu**: The silver bar of the pause menu did not fill the width of the screen if the menu was scaled down, e.g.
+  on Full HD monitors.
+- **Pause Menu Tutorials**: The tutorials of the pause menu were always shown on the first monitor, not on the selected
+  screen, if "Use Fullscreen Mode" was enabled. Without VLC, the option was ignored.
+- **Pause Menu Tutorials**: Without VLC, the tutorials of the pause menu were not fitted to the selected screen and
+  misplaced on scaled monitors.
+- **Pause Menu Tutorials**: With VLC, the tutorials of the pause menu were shown in their original size instead of the
+  size of the selected screen. The rotations 180 and 270 did not work, and rotated tutorials were moved out of the screen.
+- **Pause Menu Tutorials**: Tutorial videos shown as menu item of the pause menu often stayed black, because JavaFX
+  rejects valid videos at random. A tutorial that has been downloaded as media of the table is played from there.
+- **Server Log**: The server logged an error when the executables of a disabled emulator were requested.
+- **Table Launch**: Tables were started with `VPinballX64.exe` instead of the executable of the PinUP Popper emulator if
+  its launch script starts another one directly, e.g. `VPinballX_BGFX64.exe`, without the `VPXEXE` variable. The settings
+  folder of the script (`-PrefPath`) is also found if its path is built from several variables.
+- **Table Overview**: Tables that do not exist anymore stayed in the table overview until it was reloaded.
+- **Table Upload**: The "Filter Selection" button of the table and patch upload dialogs disappeared if all additional
+  assets of the archive were deselected, so the selection could not be changed again.
+- **Video Previews**: Video previews of the Studio, the maintenance screen and, without VLC, tutorials on a screen
+  randomly failed to load on Windows, because JavaFX rejects valid videos at random. If only the Studio client is
+  installed, the server has to be updated too.
 
 ---
 

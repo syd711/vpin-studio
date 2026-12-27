@@ -11,6 +11,9 @@ import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationSettings;
+import de.mephisto.vpin.restclient.vpauthenticators.CredentialSettings;
+import de.mephisto.vpin.restclient.vpf.VPFSettings;
+import de.mephisto.vpin.restclient.vpu.VPUSettings;
 import de.mephisto.vpin.server.backups.adapters.TableBackupAdapter;
 import de.mephisto.vpin.server.backups.adapters.TableBackupAdapterFactory;
 import de.mephisto.vpin.server.backups.adapters.vpa.VpaBackupSource;
@@ -24,7 +27,6 @@ import de.mephisto.vpin.server.highscores.cards.CardService;
 import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
-import de.mephisto.vpin.server.vpauthenticators.VPAuthenticationService;
 import org.apache.commons.lang3.StringUtils;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.jspecify.annotations.NonNull;
@@ -38,12 +40,18 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class BackupService implements InitializingBean, PreferenceChangedListener {
   private final static Logger LOG = LoggerFactory.getLogger(BackupService.class);
 
   private static final Comparator<BackupDescriptor> BY_FILENAME = Comparator.comparing(BackupDescriptor::getFilename, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+
+  /**
+   * The settings with login names that protect backups of older versions.
+   */
+  private static final Set<String> LEGACY_PASSWORD_SETTINGS = Set.of(PreferenceNames.AUTHENTICATION_SETTINGS, PreferenceNames.VPU_SETTINGS, PreferenceNames.VPF_SETTINGS);
 
   @Autowired
   private GameService gameService;
@@ -68,9 +76,6 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
 
   @Autowired
   private UniversalUploadService universalUploadService;
-
-  @Autowired
-  private VPAuthenticationService vpAuthenticationService;
 
   @Autowired
   private PreferencesService preferencesService;
@@ -108,15 +113,10 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
   }
 
   /**
-   * @return the backups of all enabled sources. Backups are encrypted with the account of the authentication
-   * provider, so there are none to read without it.
+   * @return the backups of all enabled sources
    */
   @NonNull
   public List<BackupDescriptor> getBackupDescriptors() {
-    if (!vpAuthenticationService.isAuthenticated()) {
-      return Collections.emptyList();
-    }
-
     List<BackupDescriptor> result = new ArrayList<>();
     for (BackupSourceAdapter adapter : getAdapters()) {
       if (adapter.getBackupSource().isEnabled()) {
@@ -129,10 +129,6 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
 
   @NonNull
   public List<BackupDescriptor> getBackupDescriptors(long sourceId) {
-    if (!vpAuthenticationService.isAuthenticated()) {
-      return Collections.emptyList();
-    }
-
     BackupSourceAdapter adapter = getBackupSourceAdapter(sourceId);
     if (adapter == null) {
       return Collections.emptyList();
@@ -330,17 +326,26 @@ public class BackupService implements InitializingBean, PreferenceChangedListene
 
   @Override
   public void preferenceChanged(String propertyName, Object oldValue, Object newValue) {
-    if (PreferenceNames.AUTHENTICATION_SETTINGS.equalsIgnoreCase(propertyName)) {
-      AuthenticationSettings authenticationSettings = preferencesService.getJsonPreference(PreferenceNames.AUTHENTICATION_SETTINGS, AuthenticationSettings.class);
-      if (authenticationSettings.isAuthenticated() && !StringUtils.isEmpty(authenticationSettings.getToken())) {
-        VpaArchiveUtil.setPassword(authenticationSettings.getToken());
-      }
-      else {
-        VpaArchiveUtil.setPassword(null);
-      }
-      // archives that could (not) be read with the previous password
+    if (LEGACY_PASSWORD_SETTINGS.contains(propertyName)) {
+      VpaArchiveUtil.setLegacyPasswords(getLegacyPasswords());
+      // archives that could (not) be read with the previous passwords
       invalidateCache();
     }
+  }
+
+  /**
+   * Backups of older versions are protected with the login name of the VPU or VPF account. It does not matter if the login
+   * has ever been verified, a wrong one just does not open the backup.
+   */
+  @NonNull
+  private List<String> getLegacyPasswords() {
+    AuthenticationSettings authenticationSettings = preferencesService.getJsonPreference(PreferenceNames.AUTHENTICATION_SETTINGS, AuthenticationSettings.class);
+    CredentialSettings vpuSettings = preferencesService.getJsonPreference(PreferenceNames.VPU_SETTINGS, VPUSettings.class);
+    CredentialSettings vpfSettings = preferencesService.getJsonPreference(PreferenceNames.VPF_SETTINGS, VPFSettings.class);
+    return Stream.of(authenticationSettings.getToken(), vpuSettings.getLogin(), vpfSettings.getLogin())
+        .filter(StringUtils::isNotBlank)
+        .distinct()
+        .toList();
   }
 
   @Override

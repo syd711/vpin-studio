@@ -68,6 +68,14 @@
                                     <Insets left="3.0" right="3.0" />
                                  </padding>
                               </Label>
+                              <Label styleClass="sm-text, sm-version-warn" fx:id="dofConfigHintLabel" text="%pref.dof.config_folder_missing" visible="false" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-warn" iconLiteral="mdi2a-alert-outline" iconSize="16" />
+                                 </graphic>
+                                 <padding>
+                                    <Insets left="3.0" right="3.0" />
+                                 </padding>
+                              </Label>
                            </children>
                            <VBox.margin>
                               <Insets top="12.0" />

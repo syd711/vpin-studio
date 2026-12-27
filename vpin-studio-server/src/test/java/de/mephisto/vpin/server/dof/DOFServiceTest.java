@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.dof;
 
+import de.mephisto.vpin.restclient.dof.DOFSettings;
 import de.mephisto.vpin.restclient.dof.DOFVpxConfigFolder.Status;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,6 +45,66 @@ public class DOFServiceTest {
 
     Files.createFile(folder.resolve("DirectOutputComObject.dll"));
     assertFalse(DOFService.isMultiPlatformInstallation(folder.toFile()));
+  }
+
+  @Test
+  void checksDllsAndConfigFolderSeparately() throws Exception {
+    DOFSettings settings = new DOFSettings();
+    DOFService.updateStatus(settings);
+    assertStatus(settings, true, false, false);
+
+    settings.setInstallationPath(folder.toString());
+    DOFService.updateStatus(settings);
+    assertStatus(settings, false, true, false);
+
+    Files.createDirectories(folder.resolve("x64"));
+    Files.createFile(folder.resolve("x64/DirectOutput.dll"));
+    // the folder of the VPX plugin is not read by the DOF installation
+    Files.createDirectories(folder.resolve("directoutputconfig"));
+    DOFService.updateStatus(settings);
+    assertStatus(settings, true, false, true);
+
+    Files.createDirectories(folder.resolve("Config"));
+    DOFService.updateStatus(settings);
+    assertStatus(settings, true, false, false);
+
+    Files.delete(folder.resolve("x64/DirectOutput.dll"));
+    DOFService.updateStatus(settings);
+    assertStatus(settings, true, true, false);
+  }
+
+  private static void assertStatus(DOFSettings settings, boolean valid, boolean binariesMissing, boolean configFolderMissing) {
+    assertEquals(valid, settings.isValidDOFFolder());
+    assertEquals(binariesMissing, settings.isBinariesMissing());
+    assertEquals(configFolderMissing, settings.isConfigFolderMissing());
+  }
+
+  @Test
+  void usesParentOfPlatformFolder() throws Exception {
+    Path x64 = Files.createDirectories(folder.resolve("x64"));
+    assertEquals(x64.toString(), DOFService.normalizeInstallationPath(x64.toString()));
+
+    Files.createFile(x64.resolve("DirectOutputComObject.dll"));
+    assertEquals(folder.toString(), DOFService.normalizeInstallationPath(x64.toString()));
+    assertEquals(folder.toString(), DOFService.normalizeInstallationPath(folder.toString()));
+
+    // a ZIP release extracted into a folder with this name
+    Files.createDirectories(x64.resolve("Config"));
+    assertEquals(x64.toString(), DOFService.normalizeInstallationPath(x64.toString()));
+    assertNull(DOFService.normalizeInstallationPath(null));
+  }
+
+  @Test
+  void resolvesConfigFolder() throws Exception {
+    File config = folder.resolve("Config").toFile();
+    assertEquals(config, DOFService.resolveConfigFolder(folder.toFile()));
+
+    // config files in the installation folder must stay in use
+    Files.createFile(folder.resolve("GlobalConfig_B2SServer.xml"));
+    assertEquals(folder.toFile(), DOFService.resolveConfigFolder(folder.toFile()));
+
+    assertTrue(config.mkdir());
+    assertEquals(config, DOFService.resolveConfigFolder(folder.toFile()));
   }
 
   @Test

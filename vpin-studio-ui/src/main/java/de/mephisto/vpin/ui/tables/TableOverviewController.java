@@ -607,17 +607,8 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
 
   @FXML
   public void onBackup() {
-    JFXFuture.supplyAsync(() -> {
-      return client.getAuthenticationService().isAuthenticated();
-    }).thenAcceptLater(authenticated -> {
-      if (authenticated) {
-        List<GameRepresentation> selectedItems = getSelections();
-        BackupDialogs.openTablesBackupDialog(selectedItems);
-      }
-      else {
-        WidgetFactory.showInformation(stage, Messages.get("dialog.authentication_required"), Messages.get("dialog.go_to_the_backup_settings_for_more"));
-      }
-    });
+    List<GameRepresentation> selectedItems = getSelections();
+    BackupDialogs.openTablesBackupDialog(selectedItems);
   }
 
 

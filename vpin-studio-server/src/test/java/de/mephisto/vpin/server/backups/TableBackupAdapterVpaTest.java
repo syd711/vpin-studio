@@ -50,9 +50,9 @@ public class TableBackupAdapterVpaTest {
 
   @BeforeEach
   void setUp() {
-    VpaArchiveUtil.setPassword("test");
+    VpaArchiveUtil.setLegacyPasswords(List.of("test"));
     vpaService = mock(VpaService.class);
-    when(vpaService.createProtectedArchive(any())).thenAnswer(i -> VpaArchiveUtil.createZipFile(i.getArgument(0)));
+    when(vpaService.openArchive(any())).thenAnswer(i -> VpaArchiveUtil.createZipFile(i.getArgument(0)));
 
     source = new BackupSource();
     source.setLocation(folder.getAbsolutePath());
@@ -63,7 +63,7 @@ public class TableBackupAdapterVpaTest {
 
   @AfterEach
   void tearDown() {
-    VpaArchiveUtil.setPassword(null);
+    VpaArchiveUtil.setLegacyPasswords(List.of());
   }
 
   @Test
@@ -76,6 +76,11 @@ public class TableBackupAdapterVpaTest {
     assertThat(job.getError()).isNull();
     assertThat(new File(folder, "AC-DC (Premium).vpa")).isFile();
     assertThat(folder.list()).containsExactly("AC-DC (Premium).vpa");
+    // readable without an account, even if the login for backups of older versions is still set
+    try (net.lingala.zip4j.ZipFile zip = new net.lingala.zip4j.ZipFile(new File(folder, "AC-DC (Premium).vpa"))) {
+      assertThat(zip.isEncrypted()).isFalse();
+      assertThat(VpaArchiveUtil.readStringFromZip(zip, "acdc_premium.vpx")).isEqualTo("table");
+    }
   }
 
   @Test

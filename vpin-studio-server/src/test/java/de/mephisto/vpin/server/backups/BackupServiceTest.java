@@ -10,7 +10,6 @@ import de.mephisto.vpin.server.highscores.cards.CardService;
 import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.system.SystemService;
-import de.mephisto.vpin.server.vpauthenticators.VPAuthenticationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -18,7 +17,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 public class BackupServiceTest {
@@ -43,8 +41,6 @@ public class BackupServiceTest {
   private UniversalUploadService universalUploadService;
   @Mock
   private VpaService vpaService;
-  @Mock
-  private VPAuthenticationService vpAuthenticationService;
   @Mock
   private PreferencesService preferencesService;
 
@@ -100,9 +96,7 @@ public class BackupServiceTest {
   }
 
   @Test
-  void getBackupDescriptors_bySourceId_notAuthenticated_returnsEmptyList() {
-    when(vpAuthenticationService.isAuthenticated()).thenReturn(false);
-
+  void getBackupDescriptors_bySourceId_unknownSource_returnsEmptyList() {
     assertThat(service.getBackupDescriptors(1L)).isEmpty();
   }
 

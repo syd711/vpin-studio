@@ -826,7 +826,7 @@ public class UniversalUploadService {
       BackupSettings restoreSettings = preferencesService.getJsonPreference(PreferenceNames.BACKUP_RESTORE_SETTINGS, BackupRestoreSettings.class);
       File tempFile = new File(uploadDescriptor.getTempFilename());
       GameEmulator gameEmulator = emulatorService.getGameEmulator(uploadDescriptor.getEmulatorId());
-      try (ZipFile zipFile = vpaService.createProtectedArchive(tempFile)) {
+      try (ZipFile zipFile = vpaService.openArchive(tempFile)) {
         Game restoredGame = gameService.getGame(uploadDescriptor.getGameId());
         if (restoredGame != null) {
           if (restoreSettings.isRom()) {

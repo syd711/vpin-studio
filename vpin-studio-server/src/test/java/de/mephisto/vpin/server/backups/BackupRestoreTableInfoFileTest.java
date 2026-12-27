@@ -67,7 +67,7 @@ public class BackupRestoreTableInfoFileTest extends AbstractVPinServerTest {
   @BeforeEach
   public void init() throws IOException {
     setupSystem();
-    VpaArchiveUtil.setPassword("test");
+    VpaArchiveUtil.setLegacyPasswords(List.of("test"));
 
     // the restore adds the table to the B2S server settings, which are shared and stay in the test system
     b2sSettingsXml = backglassService.getB2STableSettingsXml();
@@ -89,7 +89,7 @@ public class BackupRestoreTableInfoFileTest extends AbstractVPinServerTest {
 
   @AfterEach
   public void cleanup() throws IOException {
-    VpaArchiveUtil.setPassword(null);
+    VpaArchiveUtil.setLegacyPasswords(List.of());
     GameEmulator testEmulator = emulatorService.getGameEmulator(1);
     testEmulator.setGamesDirectory(gamesDirectory);
     emulatorService.save(testEmulator);

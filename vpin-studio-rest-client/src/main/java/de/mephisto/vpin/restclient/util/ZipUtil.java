@@ -4,7 +4,6 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import net.lingala.zip4j.model.ZipParameters;
 import net.lingala.zip4j.model.enums.CompressionLevel;
-import net.lingala.zip4j.model.enums.EncryptionMethod;
 import org.apache.commons.io.FilenameUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -201,46 +200,6 @@ public class ZipUtil {
   }
 
 
-  public static void zipFileEncrypted(File fileToZip, String fileName, net.lingala.zip4j.ZipFile zipOut) throws IOException {
-    if (fileToZip.isHidden()) {
-      return;
-    }
-
-    if (fileToZip.isDirectory()) {
-      LOG.info("Zipping [{}]: {}", fileToZip.getAbsolutePath(), fileName);
-
-      if (!fileName.endsWith("/")) {
-        fileName = fileName + "/";
-      }
-
-      File[] children = fileToZip.listFiles();
-      if (children != null) {
-        for (File childFile : children) {
-          ZipParameters zipParameters = new ZipParameters();
-          zipParameters.setEncryptFiles(true);
-          zipParameters.setCompressionLevel(CompressionLevel.HIGHER);
-          zipParameters.setEncryptionMethod(EncryptionMethod.AES);
-          zipParameters.setFileNameInZip(fileName + childFile.getName());
-          zipOut.addFile(childFile, zipParameters);
-
-          if (childFile.isDirectory()) {
-            zipFileEncrypted(childFile, fileName + childFile.getName(), zipOut);
-          }
-        }
-      }
-
-      return;
-    }
-
-    ZipParameters zipParameters = new ZipParameters();
-    zipParameters.setEncryptFiles(true);
-    zipParameters.setCompressionLevel(CompressionLevel.HIGHER);
-    zipParameters.setEncryptionMethod(EncryptionMethod.AES);
-    zipParameters.setFileNameInZip(fileName);
-    zipOut.addFile(fileToZip, zipParameters);
-  }
-
-
   public static void zipFileUnencrypted(File fileToZip, String fileName, net.lingala.zip4j.ZipFile zipOut) throws IOException {
     if (fileToZip.isHidden()) {
       return;
@@ -263,7 +222,7 @@ public class ZipUtil {
           zipOut.addFile(childFile, zipParameters);
 
           if (childFile.isDirectory()) {
-            zipFileEncrypted(childFile, fileName + childFile.getName(), zipOut);
+            zipFileUnencrypted(childFile, fileName + childFile.getName(), zipOut);
           }
         }
       }

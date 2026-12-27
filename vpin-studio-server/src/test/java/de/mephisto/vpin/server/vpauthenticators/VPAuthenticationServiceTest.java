@@ -1,8 +1,6 @@
 package de.mephisto.vpin.server.vpauthenticators;
 
-import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationProvider;
-import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationSettings;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,7 +9,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -22,26 +19,6 @@ public class VPAuthenticationServiceTest {
 
   @InjectMocks
   private VPAuthenticationService service;
-
-  // ---- isAuthenticated ----
-
-  @Test
-  void isAuthenticated_returnsTrue_whenSettingsAuthenticated() {
-    AuthenticationSettings settings = new AuthenticationSettings();
-    settings.setAuthenticated(true);
-    when(preferencesService.getJsonPreference(PreferenceNames.AUTHENTICATION_SETTINGS, AuthenticationSettings.class)).thenReturn(settings);
-
-    assertTrue(service.isAuthenticated());
-  }
-
-  @Test
-  void isAuthenticated_returnsFalse_whenNotAuthenticated() {
-    AuthenticationSettings settings = new AuthenticationSettings();
-    settings.setAuthenticated(false);
-    when(preferencesService.getJsonPreference(PreferenceNames.AUTHENTICATION_SETTINGS, AuthenticationSettings.class)).thenReturn(settings);
-
-    assertFalse(service.isAuthenticated());
-  }
 
   // ---- authenticate (no provider) ----
 
@@ -74,15 +51,9 @@ public class VPAuthenticationServiceTest {
   // ---- login ----
 
   @Test
-  void login_setsAuthenticatedFalse_initially() throws Exception {
-    AuthenticationSettings settings = new AuthenticationSettings();
-    when(preferencesService.getJsonPreference(PreferenceNames.AUTHENTICATION_SETTINGS, AuthenticationSettings.class)).thenReturn(settings);
+  void failedLogin_keepsTheLoginOfExistingBackups() throws Exception {
+    assertNotNull(service.login(null, "user", "pass"));
 
-    // authenticate with null provider returns error; login sets authenticated=false first, then
-    // leaves it false since authenticate returned non-null
-    String result = service.login(null, "user", "pass");
-
-    assertNotNull(result);
-    verify(preferencesService, atLeastOnce()).savePreference(any(), anyBoolean());
+    verifyNoInteractions(preferencesService);
   }
 }

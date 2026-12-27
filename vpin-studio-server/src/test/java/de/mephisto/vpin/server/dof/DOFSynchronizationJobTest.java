@@ -119,6 +119,20 @@ public class DOFSynchronizationJobTest {
   }
 
   @Test
+  void createsMissingConfigFolder() throws Exception {
+    Path installation = Files.createDirectories(folder.resolve("DirectOutput"));
+    settings.setInstallationPath(installation.toString());
+    assertNotNull(run(200, "application/zip", zip("directoutputconfig51.ini", "new")).getError());
+
+    Files.createDirectories(installation.resolve("x64"));
+    Files.createFile(installation.resolve("x64/DirectOutputComObject.dll"));
+    JobDescriptor result = run(200, "application/zip", zip("directoutputconfig51.ini", "new"));
+
+    assertNull(result.getError());
+    assertEquals("new", Files.readString(installation.resolve("Config/directoutputconfig51.ini")));
+  }
+
+  @Test
   void syncsVpxFoldersWithoutDofInstallation() throws Exception {
     settings.setInstallationPath("");
     Path vpxConfig = Files.createDirectories(folder.resolve("VPinballX/10.9/directoutputconfig"));

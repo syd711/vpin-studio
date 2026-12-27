@@ -1,21 +1,20 @@
 package de.mephisto.vpin.ui.preferences;
 
+import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.backups.BackupSourceRepresentation;
-import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationProvider;
 import de.mephisto.vpin.restclient.vpauthenticators.AuthenticationSettings;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.backups.BackupDialogs;
 import de.mephisto.vpin.ui.events.EventManager;
 import javafx.beans.property.SimpleObjectProperty;
-import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
+import org.apache.commons.lang3.StringUtils;
 
 import java.net.URL;
 import java.util.*;
@@ -24,6 +23,7 @@ import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class BackupRepositoriesPreferencesController implements Initializable {
+  private final Debouncer debouncer = new Debouncer();
 
   @FXML
   private TableView<BackupSourceRepresentation> tableView;
@@ -41,10 +41,7 @@ public class BackupRepositoriesPreferencesController implements Initializable {
   private Button deleteBtn;
 
   @FXML
-  private Button providerBtn;
-
-  @FXML
-  private ComboBox<AuthenticationProvider> providerCombo;
+  private TextField legacyLoginText;
 
   @FXML
   private Button editBtn;
@@ -100,23 +97,6 @@ public class BackupRepositoriesPreferencesController implements Initializable {
     }
   }
 
-  @FXML
-  private void onProvider() {
-    AuthenticationProvider value = providerCombo.getValue();
-    if (value != null) {
-      switch (value) {
-        case VPF: {
-          PreferencesController.open("vpf");
-          break;
-        }
-        case VPU: {
-          PreferencesController.open("vpu");
-          break;
-        }
-      }
-    }
-  }
-
   private void onReload() {
     List<BackupSourceRepresentation> sources = client.getBackupService().getBackupSources();
     tableView.setItems(FXCollections.observableList(sources));
@@ -131,20 +111,13 @@ public class BackupRepositoriesPreferencesController implements Initializable {
     deleteBtn.setDisable(true);
     editBtn.setDisable(true);
 
-    List<AuthenticationProvider> providers = new ArrayList<>(Arrays.asList(AuthenticationProvider.VPF, AuthenticationProvider.VPU));
-    providers.addFirst( null);
-    providerCombo.setItems(FXCollections.observableList(providers));
-
     AuthenticationSettings authenticationSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.AUTHENTICATION_SETTINGS, AuthenticationSettings.class);
-    providerCombo.setValue(authenticationSettings.getAuthenticationProvider());
-
-    providerCombo.valueProperty().addListener(new ChangeListener<AuthenticationProvider>() {
-      @Override
-      public void changed(ObservableValue<? extends AuthenticationProvider> observable, AuthenticationProvider oldValue, AuthenticationProvider newValue) {
-        authenticationSettings.setAuthenticationProvider(newValue);
-        client.getPreferenceService().setJsonPreference(authenticationSettings);
-      }
-    });
+    legacyLoginText.setText(authenticationSettings.getToken());
+    legacyLoginText.textProperty().addListener((observable, oldValue, newValue) -> debouncer.debounce("legacyLoginText", () -> {
+      authenticationSettings.setToken(StringUtils.trimToNull(newValue));
+      client.getPreferenceService().setJsonPreference(authenticationSettings);
+      onReload();
+    }, 500, true));
 
     nameColumn.setCellValueFactory(cellData -> {
       BackupSourceRepresentation value = cellData.getValue();

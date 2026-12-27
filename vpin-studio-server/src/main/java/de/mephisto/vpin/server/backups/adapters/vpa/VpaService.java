@@ -137,7 +137,7 @@ public class VpaService implements InitializingBean {
   @Autowired
   private FolderLookupService folderLookupService;
 
-  public ZipFile createProtectedArchive(@NonNull File target) {
+  public ZipFile openArchive(@NonNull File target) {
     return VpaArchiveUtil.createZipFile(target);
   }
 

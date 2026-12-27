@@ -60,7 +60,7 @@ public class DOFComponent implements ComponentFacade {
   @Override
   public OffsetDateTime getModificationDate() {
     if (dofService.getInstallationFolder() != null) {
-      File testExe = new File(dofService.getInstallationFolder(), "config/tablemappings.xml");
+      File testExe = new File(DOFService.resolveConfigFolder(dofService.getInstallationFolder()), "tablemappings.xml");
       if (testExe.exists()) {
         return OffsetDateTime.ofInstant(Instant.ofEpochMilli(testExe.lastModified()), ZoneId.systemDefault());
       }

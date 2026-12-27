@@ -174,7 +174,7 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
   private DOFEngine directOutputEngine() {
     File installationFolder = dofService.getInstallationFolder();
     File binariesFolder = dofService.getBinariesFolder();
-    return new DOFEngine(installationFolder != null ? getConfigFolder(installationFolder) : null,
+    return new DOFEngine(installationFolder != null ? DOFService.resolveConfigFolder(installationFolder) : null,
         binariesFolder != null ? new File(binariesFolder, DOFService.COM_OBJECT_DLL) : null, null);
   }
 
@@ -215,7 +215,7 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
       return ServerMessages.msg("dof.tester.error.not_installed");
     }
     if (engine.configFolder() == null || findIniFiles(engine.configFolder()).isEmpty()) {
-      return ServerMessages.msg("dof.tester.error.no_config", getConfigFolder(installationFolder).getAbsolutePath());
+      return ServerMessages.msg("dof.tester.error.no_config", DOFService.resolveConfigFolder(installationFolder).getAbsolutePath());
     }
     return null;
   }
@@ -507,11 +507,6 @@ public class DOFTesterService implements InitializingBean, TableStatusChangeList
 
   private static String getKey(@NonNull List<File> files) {
     return files.stream().map(f -> f.getAbsolutePath() + ":" + f.lastModified() + ":" + f.length()).toList().toString();
-  }
-
-  @NonNull
-  private static File getConfigFolder(@NonNull File installationFolder) {
-    return new File(installationFolder, "Config");
   }
 
   /**
