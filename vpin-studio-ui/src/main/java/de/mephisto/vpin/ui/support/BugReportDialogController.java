@@ -4,6 +4,7 @@ import de.mephisto.vpin.commons.fx.DialogController;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.connectors.mania.model.BugReport;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.util.LogRedactor;
@@ -67,6 +68,7 @@ public class BugReportDialogController implements Initializable, DialogControlle
 
   @FXML
   private void onSend() {
+    saveContact();
     BugReportProgressModel model = new BugReportProgressModel(createReport(), getGameId(), null);
     ProgressDialog.createProgressDialog(stage, model);
     if (model.getReportNumber() == null) {
@@ -89,6 +91,7 @@ public class BugReportDialogController implements Initializable, DialogControlle
       return;
     }
 
+    saveContact();
     BugReportProgressModel model = new BugReportProgressModel(createReport(), getGameId(), target);
     ProgressDialog.createProgressDialog(stage, model);
     if (model.getError() != null) {
@@ -110,6 +113,13 @@ public class BugReportDialogController implements Initializable, DialogControlle
   @Override
   public void onDialogCancel() {
     stage.close();
+  }
+
+  /**
+   * Kept for the next report, an emptied field removes it.
+   */
+  private void saveContact() {
+    LocalUISettings.saveProperty(LocalUISettings.BUG_REPORT_CONTACT, StringUtils.trimToNull(contactField.getText()));
   }
 
   @NonNull
@@ -166,6 +176,8 @@ public class BugReportDialogController implements Initializable, DialogControlle
     // a text that is not one of the tables would be ignored
     tableAutoComplete.setText("");
     clearTableBtn.setDisable(true);
+
+    contactField.setText(StringUtils.defaultString(LocalUISettings.getString(LocalUISettings.BUG_REPORT_CONTACT)));
 
     titleField.textProperty().addListener((observable, oldValue, newValue) -> validate());
     descriptionText.textProperty().addListener((observable, oldValue, newValue) -> validate());

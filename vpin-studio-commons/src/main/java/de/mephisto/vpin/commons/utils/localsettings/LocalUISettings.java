@@ -25,6 +25,10 @@ public class LocalUISettings {
   public static final String DROP_IN_POST_TARGET_FOLDER = "dropInPostTargetFolder";
   public static final String DROP_IN_SORT = "dropInSort";
   public static final String LANGUAGE = "language";
+  /**
+   * Contact of the last bug report, e.g. the Discord name.
+   */
+  public static final String BUG_REPORT_CONTACT = "bugReportContact";
   public static final String ASSET_MANAGER_DESELECTED_SOURCES = "assetManagerDeselectedSources";
 
   /**

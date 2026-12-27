@@ -2,7 +2,7 @@
 
 - **Report a Problem**: Problems can be reported with a form in "Preferences → Help & Support", in the menu of the preferences
   button or with the "Report Problem…" button of error dialogs. The log files and information on the system and the selected table are attached automatically, passwords,
-  tokens and user names in paths are masked and databases are never sent. No account is required. The report can also be saved
+  tokens and user names in paths are masked and databases are never sent. No account is required, the contact is remembered for the next report. The report can also be saved
   as zip file.
 - **VPX 10.9 Display Windows**: The screen and the display mode (windowed or borderless fullscreen) of the ScoreView, backglass
   and topper windows can be changed with "Window options…" in the "Display windows" tab of "Visual Pinball" in the "Updates"

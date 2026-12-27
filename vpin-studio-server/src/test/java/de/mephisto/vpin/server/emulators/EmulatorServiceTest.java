@@ -67,6 +67,11 @@ public class EmulatorServiceTest extends AbstractVPinServerTest {
   }
 
   @Test
+  public void testGetAltExeNamesOfUnknownEmulator() {
+    assertEquals(List.of(), emulatorService.getAltExeNames(987654));
+  }
+
+  @Test
   public void testGetAltExeNames() {
     List<String> altExeNames = emulatorService.getAltExeNames(1);
     assertNotNull(altExeNames);
