@@ -177,7 +177,7 @@ public class DefaultTableAndFrontendStatusChangeListenerImpl implements Initiali
 
     highscoreService.scanScore(game, EventOrigin.TABLE_EXIT_EVENT);
     if (game.isVpxGame() && notificationService.isEnabled(NotificationSettings::isHighscoreCheckedNotification)) {
-      File wheelImage = frontendService.getWheelImage(game);
+      File wheelImage = frontendService.getNotificationIcon(game);
       Notification notification = NotificationFactory.createNotification(wheelImage, game.getGameDisplayName(), ServerMessages.get("notification.highscore.scan_finished", ServerMessages.resolveLocalLocale()));
       notificationService.showNotification(notification);
     }

@@ -537,6 +537,8 @@ Standalone mode has its own emulator management now and supports several VPX ins
 - **Music**: Music in the `music` folder next to a VPX 10.9 table was not found and reported as missing.
 - **Music Upload**: The dialog showed the wrong target folder, and nothing was installed if VPX had no `Music` folder.
 - **Mute State**: Opening the preferences menu caused a server error without an audio device or on Linux.
+- **Notification Icons**: Only PNG wheels are used as icons. If the wheel of a table is animated or in another format, the
+  first PNG wheel of the table is shown, or no icon if there is none.
 - **NVOffset**: The offset is also set in the `.vbs` file VPX runs instead of the table script.
 - **NVOffset**: The highscores were read from the wrong NVRAM file if the table uses the PinMAME plugin of VPX 10.9, which
   ignores the NVOffset.

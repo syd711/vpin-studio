@@ -439,6 +439,11 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     return frontendService.getWheelImage(game);
   }
 
+  @Nullable
+  public File getNotificationIcon(@NonNull Game game) {
+    return frontendService.getNotificationIcon(game);
+  }
+
   public GameList getImportableTables(int emuId) {
     GameEmulator emulator = emulatorService.getGameEmulator(emuId);
     if (emulator == null) {

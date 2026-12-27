@@ -3,6 +3,7 @@ package de.mephisto.vpin.commons.fx.notifications;
 import de.mephisto.vpin.connectors.mania.util.ImageUtil;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.scene.image.Image;
+import org.apache.commons.io.FilenameUtils;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -10,10 +11,10 @@ import java.io.IOException;
 
 public class NotificationFactory {
 
-  // the wheel image may be any format ImageUtil can read (e.g. apng/webp), JavaFX images can not load all of them
+  // only PNG images are supported as notification icons, other formats (e.g. apng/webp) are not shown
   private static Image getImage(File file) {
     Image image = null;
-    if (file != null && file.exists()) {
+    if (file != null && file.exists() && "png".equalsIgnoreCase(FilenameUtils.getExtension(file.getName()))) {
       try {
         BufferedImage bufferedImage = ImageUtil.loadImage(file);
         image = SwingFXUtils.toFXImage(bufferedImage, null);

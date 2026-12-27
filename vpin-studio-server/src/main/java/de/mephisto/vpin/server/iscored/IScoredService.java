@@ -138,7 +138,7 @@ public class IScoredService implements PreferenceChangedListener, InitializingBe
       if (result.isSent() && notificationService.isEnabled(NotificationSettings::isIscoredNotification)) {
         Game game = gameService.getGame(newScore.getGameId());
         if (game != null) {
-          File wheelImage = gameService.getWheelImage(game);
+          File wheelImage = gameService.getNotificationIcon(game);
           Notification notification = NotificationFactory.createNotification(wheelImage,
               game.getGameDisplayName(), ServerMessages.get("notification.iscored.posted", ServerMessages.resolveLocalLocale()),
               newScore.getPosition() + ". " + newScore.getPlayerInitials() + "\t" + newScore.getFormattedScore());
