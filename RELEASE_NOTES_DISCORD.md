@@ -8,7 +8,7 @@ VPin Studio version **6.2.1** has been released. Please read the summary of the 
 - **VPX plugins**: The plugin list is sorted by name and has filter buttons to jump to a plugin.
 - **Table overview**: Right-click the table header to show or hide columns.
 - **Table folders**: Uploaded and migrated tables can be put into folders with their VPS name. "Move/Copy" shows a preview of the target path.
-- **Table upload**: A wrongly guessed VPS entry can be corrected before the upload.
+- **Table upload**: A wrongly guessed VPS entry can be corrected and its version selected before the upload.
 - **Asset filter**: The filter button of the upload dialog no longer disappears when you deselect all additional assets.
 - **VPS version**: The selected VPS version is stored next to the table and kept when you move the folder to another PC.
 - **Table launch**: The Studio now starts the VPX version of your Popper launch script, even if you use a custom script.

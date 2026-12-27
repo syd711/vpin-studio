@@ -1,5 +1,6 @@
 package de.mephisto.vpin.restclient.vpx;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,6 +31,8 @@ public class DmdWindows {
   private String rom;
   private Boolean vpinMameWindow;
   private Boolean virtualDmd;
+  private boolean legacyVPinMameUsed;
+  private boolean legacyFlexDmdUsed;
 
   public int getScoreViewOutput() {
     return scoreViewOutput;
@@ -77,5 +80,29 @@ public class DmdWindows {
 
   public void setVirtualDmd(@Nullable Boolean virtualDmd) {
     this.virtualDmd = virtualDmd;
+  }
+
+  /** false without a table and if the PinMAME plugin of VPX runs the ROM, which ignores the settings of VPinMAME */
+  public boolean isLegacyVPinMameUsed() {
+    return legacyVPinMameUsed;
+  }
+
+  public void setLegacyVPinMameUsed(boolean legacyVPinMameUsed) {
+    this.legacyVPinMameUsed = legacyVPinMameUsed;
+  }
+
+  /** false without a table and if the table has no FlexDMD or uses the FlexDMD plugin of VPX */
+  public boolean isLegacyFlexDmdUsed() {
+    return legacyFlexDmdUsed;
+  }
+
+  public void setLegacyFlexDmdUsed(boolean legacyFlexDmdUsed) {
+    this.legacyFlexDmdUsed = legacyFlexDmdUsed;
+  }
+
+  /** the DmdDevice.dll of freezy and its DmdDevice.ini are only used by the legacy VPinMAME and FlexDMD */
+  @JsonIgnore
+  public boolean isDmdDeviceUsed() {
+    return legacyVPinMameUsed || legacyFlexDmdUsed;
   }
 }

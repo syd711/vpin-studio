@@ -115,6 +115,12 @@
                                     </Button>
                                  </children>
                               </HBox>
+                              <!-- only shown for the match of a new table -->
+                              <ComboBox fx:id="vpsVersionCombo" maxWidth="1.7976931348623157E308" minWidth="0.0" prefWidth="200.0">
+                                 <tooltip>
+                                    <Tooltip text="%tables.table_upload.vps_version_tooltip" />
+                                 </tooltip>
+                              </ComboBox>
                            </children>
                         </VBox>
                         <VBox spacing="4.0" styleClass="vps-fact, vps-fact-last" GridPane.columnIndex="2">

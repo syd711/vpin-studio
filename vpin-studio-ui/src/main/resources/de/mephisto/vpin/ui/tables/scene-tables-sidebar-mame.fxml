@@ -188,7 +188,7 @@
                                                 <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
                                              </graphic>
                                              <tooltip>
-                                                <Tooltip prefWidth="300.0" text="%tables.tables_sidebar_mame.in_visual_pinmame_vpinmame_the_vpmalias_mapping_feature" wrapText="true" />
+                                                <Tooltip fx:id="romAliasTooltip" prefWidth="300.0" text="%tables.tables_sidebar_mame.in_visual_pinmame_vpinmame_the_vpmalias_mapping_feature" wrapText="true" />
                                              </tooltip>
                                           </Label>
                                        </children>

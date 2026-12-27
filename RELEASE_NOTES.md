@@ -25,8 +25,8 @@
   has to be selected again once.
 - **Move/Copy Preview**: The "Move/Copy" dialog shows the target path of the table file for the selected folder naming if a
   single table is selected.
-- **Table Upload**: The guessed VPS entry of a new table can be changed before the upload. The table is linked with the selected
-  entry, only its version is matched automatically.
+- **Table Upload**: The guessed VPS entry of a new table and its version can be changed before the upload. If no version is
+  selected, it is matched automatically.
 - **Asset Selection**: The dialog to select the assets of an archive or media pack can be resized and maximized.
 - **VPS Version in `.info` Files**: The selected VPS version of a table is also saved in its `.info` file (`VPSVersionId`), so it
   is kept if the database is lost or the table folder is moved to another PC. Files without this field and files shared by
@@ -45,6 +45,9 @@
     (`-PrefPath`) is also found if its path is built from several variables.
   - Tables were handled as if the old B2S server shows their backglasses if the B2S plugin of VPX 10.9 was disabled in favor of
     the B2S Pro plugin.
+  - The "DMD" section of the tables and "More Settings" of the "DMD Windows" in the backglass manager offered `DmdDevice.ini`,
+    FlexDMD and VPinMAME setup for VPX 10.9 tables that use the plugins of VPX, which ignore these settings. The help for ROM
+    aliases described the `VPMAlias.txt` instead of the `alias.txt` for these tables.
   - The "Filter Selection" button of the table and patch upload dialogs disappeared if all additional assets of the archive were
     deselected, so the selection could not be changed again.
   - The "True Fullscreen Enabled" warning in "Controller Setup" was always shown for frontends other than PinUP Popper.

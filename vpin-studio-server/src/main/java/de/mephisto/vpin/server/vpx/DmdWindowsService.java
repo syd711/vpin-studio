@@ -58,12 +58,15 @@ public class DmdWindowsService {
     String rom = dmdDeviceIniService.getRom(game);
     windows.setRom(rom);
 
+    windows.setLegacyVPinMameUsed(rom != null && !gameValidationService.isPinMamePluginUsed(game, emulator));
+    windows.setLegacyFlexDmdUsed(isLegacyFlexDmd(game, emulator));
+
     VPinMameOptions options = null;
-    if (rom != null && Features.VPINMAME_OPTIONS && !gameValidationService.isPinMamePluginUsed(game, emulator)) {
+    if (windows.isLegacyVPinMameUsed() && Features.VPINMAME_OPTIONS) {
       options = vPinMameService.getOptions(rom);
       windows.setVpinMameWindow(options.isShowDmd());
     }
-    if (Features.DMD_DEVICE_INI && ((options != null && options.isUseExternalDmd()) || isLegacyFlexDmd(game, emulator))) {
+    if (Features.DMD_DEVICE_INI && ((options != null && options.isUseExternalDmd()) || windows.isLegacyFlexDmdUsed())) {
       windows.setVirtualDmd(dmdDeviceIniService.getVirtualDmdEnabled(game));
     }
     return windows;

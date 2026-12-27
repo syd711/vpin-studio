@@ -38,6 +38,10 @@ public class UploadDescriptor {
    * The VPS table to link a new table with, null if the server should match it.
    */
   private String vpsTableId;
+  /**
+   * The version of {@link #vpsTableId} to link a new table with, null if the server should match it.
+   */
+  private String vpsVersionId;
   private MultipartFile file;
   private String rom;
   private boolean async;
@@ -221,6 +225,14 @@ public class UploadDescriptor {
 
   public void setUniqueSubfolder(boolean uniqueSubfolder) {
     this.uniqueSubfolder = uniqueSubfolder;
+  }
+
+  public String getVpsVersionId() {
+    return vpsVersionId;
+  }
+
+  public void setVpsVersionId(String vpsVersionId) {
+    this.vpsVersionId = vpsVersionId;
   }
 
   public String getVpsTableId() {

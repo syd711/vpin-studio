@@ -1640,8 +1640,6 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     });
     vpinMameWindowCheckbox.selectedProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.VPinMame, n ? 1 : 0));
     virtualDmdCheckbox.selectedProperty().addListener((obs, o, n) -> saveDmdWindow(DmdWindows.Target.VirtualDmd, n ? 1 : 0));
-    vpinMameSetupItem.setVisible(Features.VPINMAME_OPTIONS);
-    editDmdDeviceIniItem.setVisible(Features.DMD_DEVICE_INI);
     dmdPreferencesItem.setVisible(Features.DMD_DEVICE_INI);
   }
 
@@ -1690,6 +1688,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       Boolean virtualDmd = windows != null ? windows.getVirtualDmd() : null;
       showDmdWindowRow(vpinMameWindowLabel, vpinMameWindowCheckbox, vpinMame);
       showDmdWindowRow(virtualDmdLabel, virtualDmdCheckbox, virtualDmd);
+      // the plugins of VPX ignore the settings of the legacy components
+      vpinMameSetupItem.setVisible(Features.VPINMAME_OPTIONS && windows != null && windows.isLegacyVPinMameUsed());
+      editDmdDeviceIniItem.setVisible(Features.DMD_DEVICE_INI && windows != null && windows.isDmdDeviceUsed());
 
       String hint = null;
       if (windows != null && dmdWindowsGameId != -1) {

@@ -1,7 +1,9 @@
 package de.mephisto.vpin.ui.tables;
 
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.restclient.dmd.DMDPackage;
+import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
@@ -20,6 +22,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -90,6 +93,8 @@ public class TablesSidebarDMDController implements Initializable {
   private TablesSidebarController tablesSidebarController;
   private DMDPackage dmdPackage;
   private ValidationState validationState;
+  /** the number of the latest request, only used on the FX thread */
+  private int legacyButtonsRequest;
 
   // Add a public no-args constructor
   public TablesSidebarDMDController() {
@@ -167,10 +172,36 @@ public class TablesSidebarDMDController implements Initializable {
     emptyDataBox.setVisible(true);
 
     flexDMDUIBtn.managedProperty().bind(flexDMDUIBtn.visibleProperty());
-    flexDMDUIBtn.setVisible(!Features.IS_STANDALONE);
 
     dmdDeviceBtn.managedProperty().bind(dmdDeviceBtn.visibleProperty());
-    dmdDeviceBtn.setVisible(!Features.IS_STANDALONE);
+    showLegacyButtons(true, true);
+  }
+
+  private void showLegacyButtons(boolean dmdDevice, boolean flexDmd) {
+    dmdDeviceBtn.setVisible(dmdDevice && !Features.IS_STANDALONE);
+    flexDMDUIBtn.setVisible(flexDmd && !Features.IS_STANDALONE);
+  }
+
+  /**
+   * The plugins of VPX 10.9 ignore the DmdDevice.ini and the FlexDMD setup, only tables that still use the legacy
+   * components need them.
+   */
+  private void refreshLegacyButtons(@Nullable GameRepresentation game) {
+    int request = ++legacyButtonsRequest;
+    GameEmulatorRepresentation emulator = game != null ? client.getEmulatorService().getGameEmulator(game.getEmulatorId()) : null;
+    if (emulator == null || !emulator.isVpx109Emulator()) {
+      showLegacyButtons(true, true);
+      return;
+    }
+    showLegacyButtons(false, false);
+    JFXFuture.supplyAsync(() -> client.getVpxService().getDmdWindows(emulator.getId(), game.getId()))
+        .thenAcceptLater(windows -> {
+          // another table has been selected meanwhile
+          if (request == legacyButtonsRequest) {
+            showLegacyButtons(windows.isDmdDeviceUsed(), windows.isLegacyFlexDmdUsed());
+          }
+        })
+        .onErrorLater(e -> LOG.error("Failed to read the DMD windows of {}: {}", game.getGameDisplayName(), e.getMessage()));
   }
 
   public void setGame(Optional<GameRepresentation> game) {
@@ -181,6 +212,7 @@ public class TablesSidebarDMDController implements Initializable {
   public void refreshView(Optional<GameRepresentation> g) {
     this.dmdPackage = null;
     this.validationState = null;
+    refreshLegacyButtons(g.orElse(null));
     reloadBtn.setDisable(g.isEmpty());
 
     dataBox.setVisible(false);

@@ -145,6 +145,9 @@ public class DmdWindowsServiceTest {
     DmdWindows windows = service.getDmdWindows(emulator, game);
     assertThat(windows.getVpinMameWindow()).isNull();
     assertThat(windows.getVirtualDmd()).isNull();
+    assertThat(windows.isLegacyVPinMameUsed()).isFalse();
+    assertThat(windows.isDmdDeviceUsed()).isFalse();
+    assertThat(service.getDmdWindows(emulator, null).isDmdDeviceUsed()).isFalse();
   }
 
   @Test
@@ -154,6 +157,9 @@ public class DmdWindowsServiceTest {
     assertThat(service.getDmdWindows(emulator, game).getVpinMameWindow()).isTrue();
     // without the external DMD, VPinMAME does not load the DmdDevice.dll
     assertThat(service.getDmdWindows(emulator, game).getVirtualDmd()).isNull();
+    assertThat(service.getDmdWindows(emulator, game).isLegacyVPinMameUsed()).isTrue();
+    assertThat(service.getDmdWindows(emulator, game).isLegacyFlexDmdUsed()).isFalse();
+    assertThat(service.getDmdWindows(emulator, game).isDmdDeviceUsed()).isTrue();
     options.setUseExternalDmd(true);
     assertThat(service.getDmdWindows(emulator, game).getVirtualDmd()).isTrue();
 
@@ -172,7 +178,10 @@ public class DmdWindowsServiceTest {
     when(dmdDeviceIniService.getVirtualDmdEnabled(game)).thenReturn(false);
     when(validationService.isPluginEnabled(game, emulator, "FlexDMD")).thenReturn(true);
     assertThat(service.getDmdWindows(emulator, game).getVirtualDmd()).isNull();
+    assertThat(service.getDmdWindows(emulator, game).isDmdDeviceUsed()).isFalse();
     when(validationService.isPluginEnabled(game, emulator, "FlexDMD")).thenReturn(false);
     assertThat(service.getDmdWindows(emulator, game).getVirtualDmd()).isFalse();
+    assertThat(service.getDmdWindows(emulator, game).isLegacyFlexDmdUsed()).isTrue();
+    assertThat(service.getDmdWindows(emulator, game).isLegacyVPinMameUsed()).isFalse();
   }
 }

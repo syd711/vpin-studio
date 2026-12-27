@@ -6,6 +6,7 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.connectors.vps.matcher.TableMatcher;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
+import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
@@ -26,6 +27,7 @@ import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.UploadFinalizer;
 import de.mephisto.vpin.ui.tables.TableDialogs;
 import de.mephisto.vpin.ui.tables.UploadAnalysisDispatcher;
+import de.mephisto.vpin.ui.tables.vps.VpsTableVersionCell;
 import de.mephisto.vpin.ui.util.*;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -194,6 +196,22 @@ public class TableUploadController implements Initializable, DialogController {
   @Nullable
   private VpsTable selectedVpsTable;
 
+  /**
+   * Combo box entry to let the server match the version.
+   */
+  private static final VpsTableVersion AUTO_VERSION = new VpsTableVersion();
+
+  /**
+   * The version of the shown VPS entry the user has selected, null if the server should match it.
+   */
+  @Nullable
+  private VpsTableVersion selectedVpsVersion;
+
+  /**
+   * True while the version combo box is filled, its changes are not made by the user then.
+   */
+  private boolean updatingVpsVersions = false;
+
   private AutoCompleteTextField vpsAutoComplete;
 
   /**
@@ -284,6 +302,9 @@ public class TableUploadController implements Initializable, DialogController {
   private Button vpsEditBtn;
 
   @FXML
+  private ComboBox<VpsTableVersion> vpsVersionCombo;
+
+  @FXML
   private TextField vpsSearchField;
 
   @FXML
@@ -353,6 +374,7 @@ public class TableUploadController implements Initializable, DialogController {
       boolean autoFill = this.autofillCheckbox.isSelected();
       boolean vpsSubfolder = isVpsSubfolderName(subFolder);
       String vpsTableId = getVpsTableIdToLink(useSubFolder && vpsSubfolder);
+      String vpsVersionId = vpsTableId != null && selectedVpsVersion != null ? selectedVpsVersion.getId() : null;
       int gameId = getGameId();
       List<String> enablePlugins = enablePluginsBox.isVisible() && enablePluginsCheckbox.isSelected() ? disabledPlugins : List.of();
 
@@ -368,6 +390,7 @@ public class TableUploadController implements Initializable, DialogController {
         uploadDescriptor.setFolderBasedImport(useSubFolder);
         uploadDescriptor.setUniqueSubfolder(vpsSubfolder);
         uploadDescriptor.setVpsTableId(vpsTableId);
+        uploadDescriptor.setVpsVersionId(vpsVersionId);
         uploadDescriptor.setAutoFill(autoFill);
         uploadDescriptor.setEnablePlugins(enablePlugins);
         uploadDescriptor.setImportMedias(!importMediasBox.isVisible() || importMediasCheckbox.isSelected());
@@ -476,6 +499,7 @@ public class TableUploadController implements Initializable, DialogController {
 
   private void setSelection(boolean rescan) {
     selectedVpsTable = null;
+    selectedVpsVersion = null;
     this.readmeLabel.setText("–");
     this.readmeLabel.setVisible(true);
     this.readmeBtn.setVisible(false);
@@ -669,7 +693,8 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   /**
-   * The VPS entry a new table has to be linked with: the one selected by the user or the one its folder is named after.
+   * The VPS entry a new table has to be linked with: the one selected by the user (or whose version was selected) or the
+   * one its folder is named after.
    * Otherwise the server matches it, as it also knows the ROM and script of the table. The same applies to archives in the
    * VPX 10.8.1 layout, their information file is more precise than the guess.
    */
@@ -680,6 +705,9 @@ public class TableUploadController implements Initializable, DialogController {
     }
     if (selectedVpsTable != null) {
       return selectedVpsTable.getId();
+    }
+    if (selectedVpsVersion != null && vpsMatchTable != null) {
+      return vpsMatchTable.getId();
     }
     boolean perTableArchive = uploaderAnalysis != null && uploaderAnalysis.isPerTableLayout();
     return vpsSubfolder && vpsMatchTable != null && !perTableArchive ? vpsMatchTable.getId() : null;
@@ -1174,6 +1202,16 @@ public class TableUploadController implements Initializable, DialogController {
     vpsSearchField.managedProperty().bind(vpsSearchField.visibleProperty());
     vpsSearchField.setVisible(false);
     vpsEditBtn.setVisible(false);
+    vpsVersionCombo.managedProperty().bind(vpsVersionCombo.visibleProperty());
+    vpsVersionCombo.setVisible(false);
+    vpsVersionCombo.setCellFactory(c -> new UploadVersionCell(false));
+    vpsVersionCombo.setButtonCell(new UploadVersionCell(true));
+    vpsVersionCombo.valueProperty().addListener((obs, o, version) -> {
+      if (!updatingVpsVersions) {
+        selectedVpsVersion = version == AUTO_VERSION ? null : version;
+        updateVpsGuessedBadge();
+      }
+    });
     // the dialog would be closed otherwise
     vpsSearchField.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
       if (e.getCode() == KeyCode.ESCAPE) {
@@ -1396,6 +1434,7 @@ public class TableUploadController implements Initializable, DialogController {
     setVpsSearchVisible(false);
     if (vpsTable != null) {
       selectedVpsTable = vpsTable;
+      selectedVpsVersion = null;
       updateVpsMatch();
     }
   }
@@ -1413,6 +1452,45 @@ public class TableUploadController implements Initializable, DialogController {
     vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
     vpsMatchLabel.setGraphic(vpsMatchIcon);
     updateDefaultSubfolderName();
+    if (!isExistingTableUpload()) {
+      showVpsVersions(vpsTable);
+    }
+  }
+
+  /**
+   * Offers the versions of the VPS entry for the emulator. A version selected before is kept if the entry has it.
+   */
+  private void showVpsVersions(@NonNull VpsTable vpsTable) {
+    String[] formats = emulatorRepresentation != null ? emulatorRepresentation.getVpsEmulatorFeatures() : null;
+    List<VpsTableVersion> versions = new ArrayList<>();
+    if (vpsTable.getTableFiles() != null) {
+      versions.addAll(formats != null ? vpsTable.getTableFilesForFormat(formats) : vpsTable.getTableFiles());
+    }
+    if (selectedVpsVersion != null && !versions.contains(selectedVpsVersion)) {
+      selectedVpsVersion = null;
+    }
+    boolean available = !versions.isEmpty();
+    versions.addFirst(AUTO_VERSION);
+
+    updatingVpsVersions = true;
+    try {
+      vpsVersionCombo.setItems(FXCollections.observableList(versions));
+      vpsVersionCombo.setValue(selectedVpsVersion != null ? selectedVpsVersion : AUTO_VERSION);
+    }
+    finally {
+      updatingVpsVersions = false;
+    }
+    vpsVersionCombo.setVisible(available);
+    updateVpsGuessedBadge();
+  }
+
+  private boolean isExistingTableUpload() {
+    return game != null && (uploadType == UploadType.uploadAndReplace || uploadType == UploadType.uploadAndClone);
+  }
+
+  private void updateVpsGuessedBadge() {
+    // only toggle the visibility: the pill is taller than the caption, unmanaging it would make the facts row jump
+    vpsGuessedBadge.setVisible(!isExistingTableUpload() && selectedVpsTable == null && selectedVpsVersion == null);
   }
 
   /**
@@ -1427,9 +1505,9 @@ public class TableUploadController implements Initializable, DialogController {
     vpsMatchLabel.getStyleClass().removeAll("sm-hint", "sm-text", "sm-version-ok");
     vpsMatchLabel.getStyleClass().add("sm-hint");
 
-    boolean existingTable = game != null && (uploadType == UploadType.uploadAndReplace || uploadType == UploadType.uploadAndClone);
-    // only toggle the visibility: the pill is taller than the caption, unmanaging it would make the facts row jump
-    vpsGuessedBadge.setVisible(!existingTable && selectedVpsTable == null);
+    boolean existingTable = isExistingTableUpload();
+    vpsVersionCombo.setVisible(false);
+    updateVpsGuessedBadge();
 
     // the name of the previous match does not apply anymore
     updateDefaultSubfolderName();
@@ -1545,5 +1623,20 @@ public class TableUploadController implements Initializable, DialogController {
 
   public Optional<UploadDescriptor> uploadFinished() {
     return result;
+  }
+
+  private static class UploadVersionCell extends VpsTableVersionCell {
+    private UploadVersionCell(boolean compact) {
+      super(compact);
+    }
+
+    @Override
+    protected void updateItem(VpsTableVersion item, boolean empty) {
+      super.updateItem(item, empty);
+      if (item == AUTO_VERSION && !empty) {
+        setGraphic(null);
+        setText(Messages.get("tables.table_upload.vps_version_auto"));
+      }
+    }
   }
 }

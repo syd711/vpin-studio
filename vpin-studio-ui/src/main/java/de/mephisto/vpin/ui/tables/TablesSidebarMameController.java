@@ -177,6 +177,9 @@ public class TablesSidebarMameController implements Initializable {
   @FXML
   private Tooltip aliasTooltip;
 
+  @FXML
+  private Tooltip romAliasTooltip;
+
 
   private Optional<GameRepresentation> game = Optional.empty();
 
@@ -451,6 +454,8 @@ public class TablesSidebarMameController implements Initializable {
     aliasTooltip.setText(pluginUsed && pluginInfo.getAliasFile() != null
         ? Messages.get("tables.tables_sidebar_mame.open_alias_txt", pluginInfo.getAliasFile())
         : Messages.get("components.doflinx.open_vpmalias_txt_file"));
+    romAliasTooltip.setText(Messages.get(pluginUsed ? "tables.tables_sidebar_mame.alias_help_plugin"
+        : "tables.tables_sidebar_mame.in_visual_pinmame_vpinmame_the_vpmalias_mapping_feature"));
     aliasBtn.setDisable(game == null || (pluginUsed && pluginInfo.getAliasFile() == null));
   }
 

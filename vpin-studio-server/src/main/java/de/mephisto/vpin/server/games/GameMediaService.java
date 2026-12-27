@@ -386,6 +386,25 @@ public class GameMediaService extends MediaService {
   }
 
   /**
+   * Links the VPS version selected in the upload dialog, if it belongs to the VPS table of the game.
+   */
+  private void linkSelectedVpsVersion(@NonNull Game game, @NonNull UploadDescriptor uploadDescriptor) {
+    String vpsTableId = uploadDescriptor.getVpsTableId();
+    String vpsVersionId = uploadDescriptor.getVpsVersionId();
+    if (StringUtils.isEmpty(vpsVersionId) || StringUtils.isEmpty(vpsTableId) || !vpsTableId.equals(game.getExtTableId())
+        || vpsVersionId.equals(game.getExtTableVersionId())) {
+      return;
+    }
+    VpsTable vpsTable = vpsService.getTableById(vpsTableId);
+    if (vpsTable == null || vpsTable.getTableVersionById(vpsVersionId) == null) {
+      LOG.warn("The selected VPS version {} of table {} does not exist, keeping the matched one.", vpsVersionId, vpsTableId);
+      return;
+    }
+    gameService.vpsLink(game.getId(), vpsTableId, vpsVersionId);
+    game.setExtTableVersionId(vpsVersionId);
+  }
+
+  /**
    * @return false if there is no such VPS table
    */
   private boolean linkVpsTable(@NonNull Game game, @Nullable String vpsTableId, @Nullable String vpsVersionId) {
@@ -982,6 +1001,7 @@ public class GameMediaService extends MediaService {
               gameService.vpsLink(game.getId(), infoVpsId, infoVersionId);
               game.setExtTableVersionId(infoVersionId);
             }
+            linkSelectedVpsVersion(game, uploadDescriptor);
           }
 
           TableDetails tableDetails = getTableDetails(game.getId());

@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.games;
 
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
+import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
@@ -129,6 +130,44 @@ public class GameMediaServiceSubfolderTest {
     assertThat(game.getExtTableId()).isEqualTo("abc123");
     // only the table version is matched
     verify(vpsService).autoMatch(game, false);
+  }
+
+  @Test
+  public void testImportLinksSelectedVpsVersion() throws Exception {
+    Game game = importedGame();
+    when(vpsService.getTableById("abc123")).thenReturn(vpsTable("v1"));
+    UploadDescriptor descriptor = descriptor(true);
+    descriptor.setAutoFill(true);
+    descriptor.setVpsTableId("abc123");
+    descriptor.setVpsVersionId("v1");
+
+    gameMediaService.uploadAndImport(upload, descriptor, null);
+
+    verify(gameService).vpsLink(5, "abc123", "v1");
+    assertThat(game.getExtTableVersionId()).isEqualTo("v1");
+  }
+
+  @Test
+  public void testImportIgnoresUnknownVpsVersion() throws Exception {
+    Game game = importedGame();
+    when(vpsService.getTableById("abc123")).thenReturn(vpsTable("v1"));
+    UploadDescriptor descriptor = descriptor(true);
+    descriptor.setAutoFill(true);
+    descriptor.setVpsTableId("abc123");
+    descriptor.setVpsVersionId("removed");
+
+    gameMediaService.uploadAndImport(upload, descriptor, null);
+
+    verify(gameService, never()).vpsLink(5, "abc123", "removed");
+    assertThat(game.getExtTableId()).isEqualTo("abc123");
+  }
+
+  private static VpsTable vpsTable(String versionId) {
+    VpsTableVersion version = new VpsTableVersion();
+    version.setId(versionId);
+    VpsTable vpsTable = new VpsTable();
+    vpsTable.setTableFiles(new ArrayList<>(List.of(version)));
+    return vpsTable;
   }
 
   @Test
