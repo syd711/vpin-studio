@@ -282,6 +282,36 @@
                            <content>
                               <VBox spacing="14.0">
                                  <children>
+                                    <!-- VPX 10.9 with several backglass plugins only -->
+                                    <VBox fx:id="backglassPluginPane" managed="false" styleClass="sm-tile" visible="false">
+                                       <children>
+                                          <GridPane hgap="12.0" vgap="12.0">
+                                             <columnConstraints>
+                                                <ColumnConstraints hgrow="ALWAYS" />
+                                                <ColumnConstraints halignment="RIGHT" hgrow="NEVER" prefWidth="240.0" />
+                                             </columnConstraints>
+                                             <children>
+                                                <Label styleClass="sm-text" text="%backglass.plugin.label" />
+                                                <ComboBox fx:id="backglassPluginCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1">
+                                                   <tooltip>
+                                                      <Tooltip prefWidth="300.0" text="%backglass.plugin.tooltip" wrapText="true" />
+                                                   </tooltip>
+                                                </ComboBox>
+                                             </children>
+                                             <padding>
+                                                <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                                             </padding>
+                                          </GridPane>
+                                          <Label fx:id="backglassPluginWarning" managed="false" minHeight="-Infinity" styleClass="sm-text" visible="false" wrapText="true">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="18" styleClass="c-icon-warn" />
+                                             </graphic>
+                                             <padding>
+                                                <Insets bottom="14.0" left="16.0" right="16.0" />
+                                             </padding>
+                                          </Label>
+                                       </children>
+                                    </VBox>
                                     <Label fx:id="b2sPluginHint" managed="false" styleClass="sm-hint" text="%backglass.directb2s_sidebar.b2s_plugin_hint" visible="false" wrapText="true" />
                                     <!-- DMD windows, VPX 10.9 only -->
                                     <VBox fx:id="dmdWindowsTile" managed="false" styleClass="sm-tile" visible="false">

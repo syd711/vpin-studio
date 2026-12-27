@@ -29,6 +29,15 @@ public class UploadDescriptor {
   private boolean folderBasedImport;
   private boolean autoFill;
   private String subfolderName;
+  /**
+   * True if the subfolder name was not chosen for this table file, e.g. the VPS name: other versions of the table have the
+   * same one, so a new folder with a unique name is created if it already exists.
+   */
+  private boolean uniqueSubfolder;
+  /**
+   * The VPS table to link a new table with, null if the server should match it.
+   */
+  private String vpsTableId;
   private MultipartFile file;
   private String rom;
   private boolean async;
@@ -204,6 +213,22 @@ public class UploadDescriptor {
 
   public void setRom(String rom) {
     this.rom = rom;
+  }
+
+  public boolean isUniqueSubfolder() {
+    return uniqueSubfolder;
+  }
+
+  public void setUniqueSubfolder(boolean uniqueSubfolder) {
+    this.uniqueSubfolder = uniqueSubfolder;
+  }
+
+  public String getVpsTableId() {
+    return vpsTableId;
+  }
+
+  public void setVpsTableId(String vpsTableId) {
+    this.vpsTableId = vpsTableId;
   }
 
   public String getSubfolderName() {

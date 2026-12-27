@@ -228,7 +228,7 @@ public class BackglassPluginInstaller {
 
   /**
    * Deletes the plugin. If it is used, the B2S plugin of VPX is enabled again first, for all emulators that load the
-   * plugin from this folder.
+   * plugin from this folder. The tables it has been selected for use the plugin of their emulator again.
    *
    * @throws IllegalStateException if VPX is running
    */
@@ -242,9 +242,11 @@ public class BackglassPluginInstaller {
     for (GameEmulator e : emulatorService.getVpxGameEmulators()) {
       if (e.getId() != emulator.getId() && isVpx109(e) && folder.equals(findPluginFolder(e, plugin))) {
         disable(e, plugin);
+        vpxSettingsService.resetTableBackglassPlugin(e, plugin.id);
       }
     }
     disable(emulator, plugin);
+    vpxSettingsService.resetTableBackglassPlugin(emulator, plugin.id);
 
     // fails without deleting single files if one is locked
     File removed = new File(folder.getParentFile().getParentFile(), plugin.folder + ".studio-old");

@@ -599,7 +599,7 @@ public class TableValidationPopover {
         .filter(Objects::nonNull)
         .map(issue -> switch (issue) {
           case PAC -> Section.AltColor;
-          case B2SPRO, RES_FILE -> Section.Backglass;
+          case B2SPRO, BACKGLASS_PLUGIN_CONFLICT, BACKGLASS_PLUGIN_MISSING, RES_FILE -> Section.Backglass;
           case PINSOUND -> null;
           case NVOFFSET -> Section.Mame;
           case PUP_CUSTOMPOS_LOOP -> Section.PupPack;

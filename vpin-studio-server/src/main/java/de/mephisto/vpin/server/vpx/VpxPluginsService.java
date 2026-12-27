@@ -105,6 +105,9 @@ public class VpxPluginsService {
       if (VpxPlugins.isExternalBackglassPlugin(pluginId)) {
         vpxSettingsService.copyBackglassPluginSettings(emulator, others.isEmpty() ? VpxPlugins.B2S : others.getFirst(), pluginId);
       }
+      for (String replaced : others) {
+        vpxSettingsService.clearReplacedBackglassPlugin(emulator, replaced, pluginId);
+      }
     }
     else if (plugin.isEnabled() && !others.isEmpty() && VpxPlugins.isExternalBackglassPlugin(others.getFirst())) {
       // several have been enabled in VPX, the switch is completed here

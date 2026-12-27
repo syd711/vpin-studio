@@ -2,6 +2,7 @@ package de.mephisto.vpin.restclient.preferences;
 
 import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
+import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +14,8 @@ public class ServerSettings extends JsonSettings {
   private boolean keepVbsFiles = true;
   private boolean keepModificationDate = false;
   private boolean useSubfolders = false;
+  /** The default naming of the table folders created by uploads and by moving or copying tables */
+  private SubfolderNaming subfolderNaming = SubfolderNaming.TABLE_NAME;
   private boolean launchPopperOnExit = false;
   private boolean highscoreMonitorEnabled = false;
   private int volume = 0;
@@ -80,6 +83,14 @@ public class ServerSettings extends JsonSettings {
 
   public void setHighscoreMonitorEnabled(boolean highscoreMonitorEnabled) {
     this.highscoreMonitorEnabled = highscoreMonitorEnabled;
+  }
+
+  public SubfolderNaming getSubfolderNaming() {
+    return subfolderNaming;
+  }
+
+  public void setSubfolderNaming(SubfolderNaming subfolderNaming) {
+    this.subfolderNaming = subfolderNaming != null ? subfolderNaming : SubfolderNaming.TABLE_NAME;
   }
 
   public boolean isUseSubfolders() {

@@ -80,6 +80,7 @@
                               </RadioButton>
                               <RadioButton fx:id="tableDisplayNameRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.table_display_name" toggleGroup="$subfolderNamingGroup" />
                               <RadioButton fx:id="tableFilenameRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.table_filename" toggleGroup="$subfolderNamingGroup" />
+                              <RadioButton fx:id="vpsNameRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.vps_name" toggleGroup="$subfolderNamingGroup" />
                            </children>
                            <padding>
                               <Insets left="28.0" top="4.0" />

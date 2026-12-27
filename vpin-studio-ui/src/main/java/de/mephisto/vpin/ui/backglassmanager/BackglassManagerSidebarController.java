@@ -318,6 +318,15 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private CheckBox formNoFocus;
 
   @FXML
+  private Pane backglassPluginPane;
+
+  @FXML
+  private ComboBox<String> backglassPluginCombo;
+
+  @FXML
+  private Label backglassPluginWarning;
+
+  @FXML
   private Label b2sPluginHint;
 
   @FXML
@@ -413,6 +422,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private DirectB2S directb2s;
   private DirectB2SData tableData;
   private DirectB2STableSettings tableSettings;
+  private BackglassPluginSelector backglassPluginSelector;
   private int refreshingCounter;
   private String latestSelection;
 
@@ -928,6 +938,14 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
+    // reloads the table settings too
+    backglassPluginSelector = new BackglassPluginSelector(backglassPluginPane, backglassPluginCombo, backglassPluginWarning, gameId -> {
+      if (requestedSettingsGameId == gameId) {
+        refreshTableSettings(gameId);
+      }
+      BackglassManagerControllerUtils.notifyChange(-1, null, gameId);
+    });
+
     versionPane.managedProperty().bindBidirectional(versionPane.visibleProperty());
     directB2SCombo.managedProperty().bindBidirectional(directB2SCombo.visibleProperty());
     directB2SLabel.managedProperty().bindBidirectional(directB2SLabel.visibleProperty());
@@ -1414,6 +1432,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     boolean b2sPlugin = emulator != null && emulator.isB2SPluginEmulator();
     // corrected as soon as the settings of the table are loaded: the plugin may be disabled
     showB2SPluginSettings(b2sPlugin, b2sPlugin, true);
+    backglassPluginSelector.load(gameId, b2sPlugin);
     refreshNixie(b2sPlugin ? emulator.getId() : -1, gameId);
     refreshDmdWindows(b2sPlugin ? emulator.getId() : -1, gameId);
 

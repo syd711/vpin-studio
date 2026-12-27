@@ -15,6 +15,7 @@ import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.backglassmanager.BackglassManagerControllerUtils;
+import de.mephisto.vpin.ui.backglassmanager.BackglassPluginSelector;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.preferences.PreferenceType;
@@ -167,6 +168,15 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
   private Pane b2sSettings;
 
   @FXML
+  private Pane backglassPluginPane;
+
+  @FXML
+  private ComboBox<String> backglassPluginCombo;
+
+  @FXML
+  private Label backglassPluginWarning;
+
+  @FXML
   private Label b2sPluginHint;
 
   @FXML
@@ -257,6 +267,8 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
 
   @FXML
   private Button backglassManagerBtn;
+
+  private BackglassPluginSelector backglassPluginSelector;
 
   private Optional<GameRepresentation> game = Optional.empty();
 
@@ -391,6 +403,10 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
       // IndexOutOfBoundsException in SelectedItemsReadOnlyObservableList).
       Platform.runLater(() -> refreshView(this.game));
     });
+
+    // reloads this section too
+    backglassPluginSelector = new BackglassPluginSelector(backglassPluginPane, backglassPluginCombo, backglassPluginWarning,
+        gameId -> EventManager.getInstance().notifyTableChange(gameId, null));
 
     hideGrill.setItems(FXCollections.observableList(VISIBILITIES));
     hideGrill.valueProperty().addListener((observableValue, aBoolean, t1) -> {
@@ -723,6 +739,7 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
       this.tableSettings = client.getBackglassServiceClient().getTableSettings(game.get().getId());
       this.tableData = client.getBackglassServiceClient().getDirectB2SData(game.get().getId());
     }
+    backglassPluginSelector.load(game.orElse(null));
     this.refreshView(game);
   }
 

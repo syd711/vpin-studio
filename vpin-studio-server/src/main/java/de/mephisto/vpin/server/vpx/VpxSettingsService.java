@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.directb2s.TableBackglassPlugin;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.directb2s.B2SPluginSettings;
@@ -28,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -313,6 +315,14 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   }
 
   /**
+   * @return the state of the plugin for a table whose ini has a value for it. The value is ignored if it enables a
+   * backglass plugin that is not installed, e.g. because the ini comes from another emulator.
+   */
+  public boolean isTablePluginEnabled(@NonNull GameEmulator emulator, @NonNull String pluginId, boolean tableValue) {
+    return tableValue && (!VpxPlugins.isExternalBackglassPlugin(pluginId) || isPluginFolderInstalled(emulator, pluginId));
+  }
+
+  /**
    * @return true if one of the plugins folders VPX scans has the folder of the plugin
    */
   private boolean isPluginFolderInstalled(@NonNull GameEmulator emulator, @NonNull String pluginId) {
@@ -377,6 +387,58 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
    * the VPinballX.ini, which are not copied. A folder ini is changed once for all tables that read it.
    */
   void copyBackglassPluginSettings(@NonNull GameEmulator emulator, @NonNull String fromPluginId, @NonNull String toPluginId) {
+    int copied = updateTableInis(emulator,
+        ini -> B2SPluginSettings.copySettings(ini, getBackglassPluginSection(fromPluginId), getBackglassPluginSection(toPluginId)));
+    LOG.info("Copied the {} settings of {} table ini file(s) of \"{}\" to the {} plugin", fromPluginId, copied, emulator.getName(), toPluginId);
+  }
+
+  /**
+   * For a plugin that has been replaced in the VPinballX.ini, see
+   * {@link B2SPluginSettings#clearReplacedPlugin(File, String, String)}.
+   */
+  void clearReplacedBackglassPlugin(@NonNull GameEmulator emulator, @NonNull String replacedPluginId, @NonNull String pluginId) {
+    updateTableInis(emulator,
+        ini -> B2SPluginSettings.clearReplacedPlugin(ini, getBackglassPluginSection(replacedPluginId), getBackglassPluginSection(pluginId)));
+  }
+
+  /**
+   * The tables that use the plugin although it has been uninstalled use the one of the VPinballX.ini again.
+   */
+  void resetTableBackglassPlugin(@NonNull GameEmulator emulator, @NonNull String pluginId) {
+    int reset = updateTableInis(emulator, ini -> resetTableBackglassPlugin(ini, emulator, pluginId));
+    LOG.info("Reset the backglass plugin {} of {} table ini file(s) of \"{}\"", pluginId, reset, emulator.getName());
+  }
+
+  private boolean resetTableBackglassPlugin(@NonNull File ini, @NonNull GameEmulator emulator, @NonNull String pluginId) throws java.io.IOException {
+    String section = getBackglassPluginSection(pluginId);
+    if (!Boolean.TRUE.equals(B2SPluginSettings.getEnabled(ini, section))) {
+      return false;
+    }
+    return B2SPluginSettings.selectPlugin(ini, null, section, toSection(getUsedPlugin(id -> isPluginEnabled(emulator, id))));
+  }
+
+  /**
+   * A table ini that comes from another emulator may select a backglass plugin this emulator does not have: the one of the
+   * VPinballX.ini is used then.
+   *
+   * @return true if the ini was changed
+   */
+  public boolean resetMissingBackglassPlugin(@NonNull File ini, @NonNull GameEmulator emulator) throws java.io.IOException {
+    boolean changed = false;
+    for (String id : VpxPlugins.EXTERNAL_BACKGLASS_PLUGINS) {
+      if (!isPluginFolderInstalled(emulator, id)) {
+        changed |= resetTableBackglassPlugin(ini, emulator, id);
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * Updates the inis of all tables of the emulator. A folder ini is changed once for all tables that read it.
+   *
+   * @return the number of changed files
+   */
+  private int updateTableInis(@NonNull GameEmulator emulator, Game.@NonNull IniUpdate update) {
     Set<File> inis = new LinkedHashSet<>();
     for (Game game : frontendService.getGamesByEmulator(emulator.getId())) {
       File ini = game.getEffectiveIniFile();
@@ -384,18 +446,87 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
         inis.add(ini);
       }
     }
-    int copied = 0;
+    int changed = 0;
     for (File ini : inis) {
       try {
-        if (B2SPluginSettings.copySettings(ini, getBackglassPluginSection(fromPluginId), getBackglassPluginSection(toPluginId))) {
-          copied++;
+        if (update.apply(ini)) {
+          changed++;
         }
       }
       catch (Exception e) {
-        LOG.error("Failed to copy the backglass settings of {} to the {} plugin: {}", ini.getAbsolutePath(), toPluginId, e.getMessage(), e);
+        LOG.error("Failed to update the backglass plugin settings of {}: {}", ini.getAbsolutePath(), e.getMessage(), e);
       }
     }
-    LOG.info("Copied the {} settings of {} table ini file(s) of \"{}\" to the {} plugin", fromPluginId, copied, emulator.getName(), toPluginId);
+    return changed;
+  }
+
+  /**
+   * Which backglass plugin VPX uses for the table: the ini of the table overrides the VPinballX.ini.
+   */
+  @NonNull
+  public TableBackglassPlugin getTableBackglassPlugin(@NonNull Game game) {
+    TableBackglassPlugin result = new TableBackglassPlugin();
+    result.setGameId(game.getId());
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !emulator.isVpxEmulator() || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      return result;
+    }
+    result.setSupported(true);
+    result.setInstalledPlugins(VpxPlugins.BACKGLASS_PLUGINS.stream().filter(id -> isPluginFolderInstalled(emulator, id)).toList());
+    result.setDefaultPlugin(getUsedPlugin(id -> isPluginEnabled(emulator, id)));
+
+    boolean tableValues = false;
+    List<String> enabled = new java.util.ArrayList<>();
+    for (String id : VpxPlugins.BACKGLASS_PLUGINS) {
+      Boolean tableValue = VpxIni.parseBool(getTableIniValue(game, "Plugin." + id, "Enable"));
+      tableValues |= tableValue != null;
+      if (tableValue != null ? isTablePluginEnabled(emulator, id, tableValue) : isPluginEnabled(emulator, id)) {
+        enabled.add(id);
+      }
+      else if (Boolean.TRUE.equals(tableValue)) {
+        result.setMissingPlugin(id);
+      }
+    }
+    result.setSelectedPlugin(tableValues ? getUsedPlugin(enabled::contains) : null);
+    result.setConflict(enabled.size() > 1);
+    return result;
+  }
+
+  /**
+   * Selects the backglass plugin of a table in its ini, the other ones are disabled for the table. The settings of the
+   * table are copied to the plugin.
+   *
+   * @param pluginId an installed backglass plugin, null to use the one of the VPinballX.ini
+   * @throws IllegalArgumentException if the plugin is not installed
+   * @throws IllegalStateException    if VPX is running, it writes its settings when it exits
+   */
+  public void setTableBackglassPlugin(@NonNull Game game, @Nullable String pluginId) throws java.io.IOException {
+    TableBackglassPlugin current = getTableBackglassPlugin(game);
+    if (!current.isSupported() || (pluginId != null && !current.getInstalledPlugins().contains(pluginId))) {
+      throw new IllegalArgumentException("The backglass plugin \"" + pluginId + "\" is not installed for \"" + game.getGameDisplayName() + "\".");
+    }
+    if (isVpxRunning()) {
+      throw new IllegalStateException("VPX is running and overwrites its settings when it exits. Close it first.");
+    }
+    String former = current.getSelectedPlugin() != null ? current.getSelectedPlugin() : current.getDefaultPlugin();
+    String used = pluginId != null ? pluginId : current.getDefaultPlugin();
+    // only into the ini of this table, a folder ini is read by the other tables of the folder too
+    game.updateTableIni(ini -> B2SPluginSettings.selectPlugin(ini, pluginId, toSection(former), toSection(used)));
+    LOG.info("Set the backglass plugin of \"{}\" to {}", game.getGameDisplayName(), pluginId != null ? pluginId : "the default (" + used + ")");
+  }
+
+  /**
+   * @return the plugin that shows the backglass, {@link TableBackglassPlugin#NONE} if none is enabled
+   */
+  @NonNull
+  private static String getUsedPlugin(@NonNull Predicate<String> enabled) {
+    return VpxPlugins.BACKGLASS_PLUGINS.stream().anyMatch(enabled)
+        ? B2SPluginSettings.getSection(enabled).substring("Plugin.".length()) : TableBackglassPlugin.NONE;
+  }
+
+  @Nullable
+  private static String toSection(@NonNull String pluginId) {
+    return TableBackglassPlugin.NONE.equals(pluginId) ? null : getBackglassPluginSection(pluginId);
   }
 
   /** with the id as the plugin spells it */

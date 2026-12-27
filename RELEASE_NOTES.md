@@ -13,8 +13,18 @@
 - **B2SLegacy Plugin**: The [B2SLegacy plugin](https://github.com/vpinball/vpx-b2slegacy-plugin), which is not part of VPX 10.9
   anymore, can be installed, updated and used in the same way. It shows `.directb2s` backglasses like the B2S server, has
   no LED type setting and is kept when VPX is updated.
+- **Backglass Plugin per Table**: If several backglass plugins of VPX 10.9 are installed (B2S, B2S Pro, B2SLegacy), the one to use
+  can be selected for each table in the "Backglass" section of the tables and in the backglass manager. The other ones are
+  disabled for this table, its backglass settings are copied. The table validation reports tables with several enabled backglass
+  plugins.
 - **VPX 10.9 Plugins**: The "Plugins" tab of "Visual Pinball" is sorted by name and has filter pills to show a single plugin.
 - **Table Overview**: Right-click the table header to show or hide columns.
+- **Table Folder Naming**: Table uploads and "Move/Copy" share one default for the name of the table folder, which can be
+  changed in the dialogs and in the server settings of the preferences. The new option "VPS Name" uses the name of the VPS entry,
+  e.g. `Twister (Sega 1996)`. Tables without VPS entry use the name of the table file. The naming selected last for "Move/Copy"
+  has to be selected again once.
+- **Table Upload**: The guessed VPS entry of a new table can be changed before the upload. The table is linked with the selected
+  entry, only its version is matched automatically.
 - **Controller Setup**: The "True Fullscreen Enabled" warning names the emulators whose launch script has to be changed and
   ignores disabled emulators.
 - **Fixes**:
@@ -29,8 +39,10 @@
   - With VLC, the tutorials of the pause menu were shown in their original size instead of the size of the selected screen. The
     rotations 180 and 270 did not work, and rotated tutorials were moved out of the screen.
   - Highscore cards shown on a screen when a table starts were misplaced on scaled monitors and not visible if rotated.
-  - Tutorial videos shown as menu item of the pause menu often stayed black, because failed streams were not started again.
+  - Tutorial videos shown as menu item of the pause menu often stayed black, because JavaFX rejects valid videos at random.
     A tutorial that has been downloaded as media of the table is played from there.
+  - Video previews of the Studio, the maintenance screen and, without VLC, tutorials on a screen randomly failed to load on
+    Windows for the same reason. If only the Studio client is installed, the server has to be updated too.
 
 ---
 

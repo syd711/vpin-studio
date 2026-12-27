@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
 import de.mephisto.vpin.restclient.altsound.AltSound;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.directb2s.BackglassFileType;
+import de.mephisto.vpin.restclient.directb2s.TableBackglassPlugin;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
@@ -802,6 +803,18 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (hasBackglass && BackglassFileType.isB2SPro(backglass.getName()) && isBackglassPluginEnabled(game, emulator) && !isB2SProPluginEnabled(game, emulator)) {
             issues.add(Vpx109Issue.B2SPRO.name());
         }
+        if (hasBackglass) {
+            long backglassPlugins = VpxPlugins.BACKGLASS_PLUGINS.stream().filter(id -> isPluginEnabled(game, emulator, id)).count();
+            if (backglassPlugins > 1) {
+                issues.add(Vpx109Issue.BACKGLASS_PLUGIN_CONFLICT.name());
+            }
+            else if (backglassPlugins == 0) {
+                TableBackglassPlugin plugin = vpxSettingsService.getTableBackglassPlugin(game);
+                if (plugin != null && plugin.getMissingPlugin() != null) {
+                    issues.add(Vpx109Issue.BACKGLASS_PLUGIN_MISSING.withDetail(plugin.getMissingPlugin()));
+                }
+            }
+        }
         //the sound mode is stored in the registry only, the plugin has none
         if (Features.VPINMAME_OPTIONS && !StringUtils.isEmpty(game.getRom())
                 && vPinMameService.getSoundMode(game.getRomAlias(), game.getRom(), game.getScannedRom()) >= 2
@@ -901,7 +914,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             try {
                 Boolean enabled = VpxIni.parseBool(VpxIni.readValues(ini).getOrDefault("plugin." + pluginId.toLowerCase(), Map.of()).get("enable"));
                 if (enabled != null) {
-                    return enabled;
+                    return vpxSettingsService.isTablePluginEnabled(emulator, pluginId, enabled);
                 }
             }
             catch (Exception e) {

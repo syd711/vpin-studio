@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.directb2s.TableBackglassPlugin;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
@@ -29,13 +30,14 @@ public class VpxPluginsServiceTest {
   Path tempDir;
 
   private VpxPluginsService service;
+  private VpxSettingsService settingsService;
   private GameEmulator emulator;
   private final FrontendService frontendService = mock(FrontendService.class);
   private boolean vpxRunning;
 
   @BeforeEach
   void setUp() {
-    VpxSettingsService settingsService = new VpxSettingsService() {
+    settingsService = new VpxSettingsService() {
       @Override
       File appData() {
         return tempDir.resolve("appdata").toFile();
@@ -203,6 +205,107 @@ public class VpxPluginsServiceTest {
     Game game = mock(Game.class);
     when(game.getEffectiveIniFile()).thenReturn(tempDir.resolve(ini).toFile());
     return game;
+  }
+
+  private Game tableGame(String table) throws Exception {
+    write("tables/" + table + ".vpx", "");
+    Game game = new Game();
+    game.setGameFile(tempDir.resolve("tables/" + table + ".vpx").toFile());
+    game.setEmulator(emulator);
+    return game;
+  }
+
+  private String enabledByTable(String table) throws Exception {
+    Map<String, Map<String, String>> values = VpxIni.readValues(tempDir.resolve("tables/" + table + ".ini").toFile());
+    return VpxPlugins.BACKGLASS_PLUGINS.stream()
+        .map(id -> values.getOrDefault("plugin." + id.toLowerCase(), Map.of()).getOrDefault("enable", "-"))
+        .collect(java.util.stream.Collectors.joining());
+  }
+
+  @Test
+  void aTableUsesAnotherBackglassPlugin() throws Exception {
+    String ini = "appdata/VPinballX/10.9/VPinballX.ini";
+    write("vpx/plugins/b2s/plugin.cfg", "[configuration]\nid = \"B2S\"\n");
+    write("vpx/plugins/b2spro/plugin.cfg", "[configuration]\nid = \"B2SPro\"\n");
+    write(ini, "[Plugin.B2S]\nEnable = 1\n[Plugin.B2SPro]\nEnable = 0\n");
+    write("tables/a.ini", "[Plugin.B2S]\nDualMode = 2\n");
+    Game a = tableGame("a");
+    Game b = tableGame("b");
+    when(frontendService.getGamesByEmulator(anyInt())).thenReturn(java.util.List.of(a, b));
+
+    TableBackglassPlugin plugin = settingsService.getTableBackglassPlugin(a);
+    assertThat(plugin.hasChoice()).isTrue();
+    assertThat(plugin.getInstalledPlugins()).containsExactly("B2S", "B2SPro");
+    assertThat(plugin.getDefaultPlugin()).isEqualTo("B2S");
+    assertThat(plugin.getSelectedPlugin()).isNull();
+
+    // all plugins get a value, the settings are copied
+    settingsService.setTableBackglassPlugin(a, "B2SPro");
+    assertThat(enabledByTable("a")).isEqualTo("010");
+    assertThat(VpxIni.readValues(tempDir.resolve("tables/a.ini").toFile()).get("plugin.b2spro")).containsEntry("dualmode", "2");
+    assertThat(settingsService.getTableBackglassPlugin(a).getSelectedPlugin()).isEqualTo("B2SPro");
+    assertThat(settingsService.getTableBackglassPlugin(a).isConflict()).isFalse();
+
+    // without an ini
+    settingsService.setTableBackglassPlugin(b, null);
+    assertThat(tempDir.resolve("tables/b.ini")).doesNotExist();
+    settingsService.setTableBackglassPlugin(b, "B2S");
+    assertThat(enabledByTable("b")).isEqualTo("100");
+
+    // the selection survives a switch of the emulator in both directions
+    service.setPluginEnabled(emulator, "B2SPro", true);
+    assertThat(enabledByTable("a") + enabledByTable("b")).isEqualTo("010100");
+    service.setPluginEnabled(emulator, "B2S", true);
+    assertThat(enabledByTable("a") + enabledByTable("b")).isEqualTo("010100");
+
+    settingsService.setTableBackglassPlugin(b, null);
+    assertThat(enabledByTable("b")).isEqualTo("---");
+    assertThat(settingsService.getTableBackglassPlugin(b).getSelectedPlugin()).isNull();
+
+    assertThatThrownBy(() -> settingsService.setTableBackglassPlugin(b, "B2SLegacy")).isInstanceOf(IllegalArgumentException.class);
+    vpxRunning = true;
+    assertThatThrownBy(() -> settingsService.setTableBackglassPlugin(b, "B2SPro")).isInstanceOf(IllegalStateException.class);
+    assertThat(enabledByTable("b")).isEqualTo("---");
+  }
+
+  @Test
+  void severalBackglassPluginsOfATable() throws Exception {
+    write("vpx/plugins/b2s/plugin.cfg", "[configuration]\nid = \"B2S\"\n");
+    write("vpx/plugins/b2spro/plugin.cfg", "[configuration]\nid = \"B2SPro\"\n");
+    write("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.B2SPro]\nEnable = 1\n[Plugin.B2S]\nEnable = 0\n");
+    // enabled in VPX, which does not disable the other one
+    write("tables/a.ini", "[Plugin.B2S]\nEnable = 1\n");
+    write("tables/c.ini", "[Plugin.B2SPro]\nEnable = 1\n");
+    Game a = tableGame("a");
+    Game c = tableGame("c");
+    when(frontendService.getGamesByEmulator(anyInt())).thenReturn(java.util.List.of(c));
+    assertThat(settingsService.getTableBackglassPlugin(a).isConflict()).isTrue();
+    settingsService.setTableBackglassPlugin(a, "B2S");
+    assertThat(settingsService.getTableBackglassPlugin(a).isConflict()).isFalse();
+    assertThat(enabledByTable("a")).isEqualTo("100");
+
+    // was the plugin of the emulator anyway
+    service.setPluginEnabled(emulator, "B2S", true);
+    assertThat(enabledByTable("c")).isEqualTo("---");
+    assertThat(settingsService.getTableBackglassPlugin(c).isConflict()).isFalse();
+  }
+
+  @Test
+  void aTableIniWithABackglassPluginThatIsNotInstalled() throws Exception {
+    write("vpx/plugins/b2s/plugin.cfg", "[configuration]\nid = \"B2S\"\n");
+    write("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.B2S]\nEnable = 1\n");
+    write("tables/a.ini", "[Plugin.B2S]\nEnable = 0\n[Plugin.B2SPro]\nEnable = 1\nDualMode = 2\n");
+    Game a = tableGame("a");
+    TableBackglassPlugin plugin = settingsService.getTableBackglassPlugin(a);
+    assertThat(plugin.getMissingPlugin()).isEqualTo("B2SPro");
+    assertThat(plugin.getSelectedPlugin()).isEqualTo(TableBackglassPlugin.NONE);
+    assertThat(plugin.hasChoice()).isTrue();
+
+    assertThat(settingsService.resetMissingBackglassPlugin(tempDir.resolve("tables/a.ini").toFile(), emulator)).isTrue();
+    assertThat(enabledByTable("a")).isEqualTo("---");
+    assertThat(VpxIni.readValues(tempDir.resolve("tables/a.ini").toFile()).get("plugin.b2s")).containsEntry("dualmode", "2");
+    assertThat(settingsService.getTableBackglassPlugin(a).hasChoice()).isFalse();
+    assertThat(settingsService.resetMissingBackglassPlugin(tempDir.resolve("tables/a.ini").toFile(), emulator)).isFalse();
   }
 
   private java.util.List<String> enabledPlugins() throws Exception {

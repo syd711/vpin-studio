@@ -10,6 +10,7 @@ import de.mephisto.vpin.commons.fx.pausemenu.model.PauseMenuState;
 import de.mephisto.vpin.commons.fx.pausemenu.states.StateMananger;
 import de.mephisto.vpin.commons.utils.FXUtil;
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.media.HlsVideoStream;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.cards.CardResolution;
@@ -509,11 +510,14 @@ public class MenuController implements Initializable {
         showVideoPreview(activeSelection);
         PauseMenuItem item = activeSelection;
         FrontendMediaRepresentation media = frontendMedia;
-        JFXFuture.supplyAsync(() -> PauseMenuItemsFactory.resolveVideoUrl(item.getVideoUrl(), media))
-            .thenAcceptLater(videoUrl -> {
+        JFXFuture.supplyAsync(() -> {
+              String url = PauseMenuItemsFactory.resolveVideoUrl(item.getVideoUrl(), media);
+              return new String[]{url, HlsVideoStream.getPlayerUrl(url, 1)};
+            })
+            .thenAcceptLater(urls -> {
               //the item may have been left and selected again while the url was resolved
               if (activeSelection == item && StateMananger.getInstance().isRunning() && !isVideoActive()) {
-                playVideo(item, videoUrl, 1);
+                playVideo(item, urls[0], urls[1], 1);
               }
             })
             .onErrorLater(e -> LOG.error("Failed to play video {}: {}", item.getVideoUrl(), e.getMessage(), e));
@@ -530,11 +534,11 @@ public class MenuController implements Initializable {
   }
 
   /**
-   * JavaFX randomly fails with ERROR_MEDIA_INVALID when streaming valid videos from a remote server,
-   * so the video is started again as long as its menu item is selected.
+   * JavaFX randomly fails with ERROR_MEDIA_INVALID for valid mp4 videos, see {@link HlsVideoStream}. These are played as
+   * HLS stream then, or started again if this is not possible, as long as the menu item is selected.
    */
-  private void playVideo(@NonNull PauseMenuItem item, @NonNull String videoUrl, int attempt) {
-    MediaPlayer mediaPlayer = new MediaPlayer(new Media(videoUrl));
+  private void playVideo(@NonNull PauseMenuItem item, @NonNull String videoUrl, @NonNull String playerUrl, int attempt) {
+    MediaPlayer mediaPlayer = new MediaPlayer(new Media(playerUrl));
     mediaPlayer.setAutoPlay(true);
     mediaPlayer.setCycleCount(-1);
     mediaPlayer.setMute(false);
@@ -544,7 +548,7 @@ public class MenuController implements Initializable {
       }
     });
     mediaPlayer.setOnError(() -> {
-      LOG.warn("Pause menu video failed, attempt {}/{}: {}, URL: {}", attempt, MAX_VIDEO_ATTEMPTS, mediaPlayer.getError(), videoUrl);
+      LOG.warn("Pause menu video failed, attempt {}/{}: {}, URL: {}", attempt, MAX_VIDEO_ATTEMPTS, mediaPlayer.getError(), playerUrl);
       mediaPlayer.dispose();
       //the selection has changed or the menu has been closed in the meantime
       if (mediaView.getMediaPlayer() != mediaPlayer) {
@@ -552,11 +556,17 @@ public class MenuController implements Initializable {
       }
       mediaView.setMediaPlayer(null);
       if (attempt < MAX_VIDEO_ATTEMPTS && activeSelection == item && StateMananger.getInstance().isRunning()) {
-        playVideo(item, videoUrl, attempt + 1);
+        JFXFuture.supplyAsync(() -> HlsVideoStream.getPlayerUrl(videoUrl, attempt + 1))
+            .thenAcceptLater(url -> {
+              if (activeSelection == item && StateMananger.getInstance().isRunning() && !isVideoActive()) {
+                playVideo(item, videoUrl, url, attempt + 1);
+              }
+            })
+            .onErrorLater(e -> LOG.error("Failed to play video {}: {}", videoUrl, e.getMessage(), e));
       }
     });
     mediaView.setMediaPlayer(mediaPlayer);
-    LOG.info("Started streaming of {}", videoUrl);
+    LOG.info("Started streaming of {}", playerUrl);
   }
 
   private boolean isVideoActive() {

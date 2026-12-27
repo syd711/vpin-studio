@@ -1,11 +1,12 @@
 package de.mephisto.vpin.commons;
 
 import de.mephisto.vpin.commons.fx.pausemenu.model.FrontendScreenAsset;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.PropertiesStore;
+import de.mephisto.vpin.commons.utils.media.HlsVideoStream;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import org.jspecify.annotations.NonNull;
-import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
@@ -33,7 +34,10 @@ import java.util.List;
 public class StudioMediaPlayer {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+  private final static int MAX_ATTEMPTS = 20;
+
   private MediaPlayer jfxMediaPlayer;
+  private volatile boolean disposed = false;
   private SystemCommandExecutor executor;
   private Process vlcProcess;
 
@@ -147,34 +151,36 @@ public class StudioMediaPlayer {
 
   private Node renderJfxMediaPlayer(String mediaUrl) {
     MediaView mediaView = new MediaView();
-    renderJfxMediaPlayerWithAttempts(mediaView, mediaUrl, 0);
+    renderJfxMediaPlayerWithAttempts(mediaView, mediaUrl, 1);
     return mediaView;
   }
 
   private void renderJfxMediaPlayerWithAttempts(MediaView mediaView, String mediaUrl, int attempt) {
-    if (attempt == 100) {
-      return;
-    }
-    int attemptCount = attempt + 1;
-    Media media = new Media(mediaUrl);
-    jfxMediaPlayer = new MediaPlayer(media);
-    jfxMediaPlayer.setCycleCount(-1);
-    jfxMediaPlayer.setMute(false);
-    jfxMediaPlayer.setOnError(() -> {
-      LOG.warn("Pause Menu Media player error:{}/{}, URL: {}", jfxMediaPlayer.getError(), attemptCount, jfxMediaPlayer.getMedia().getSource());
-      jfxMediaPlayer.stop();
-      jfxMediaPlayer.dispose();
-      mediaView.setMediaPlayer(null);
-      renderJfxMediaPlayerWithAttempts(mediaView, mediaUrl, attemptCount);
-    });
-    mediaView.setMediaPlayer(jfxMediaPlayer);
-
-    Platform.runLater(() -> {
-      jfxMediaPlayer.play();
-    });
+    JFXFuture.supplyAsync(() -> HlsVideoStream.getPlayerUrl(mediaUrl, attempt))
+        .thenAcceptLater(playerUrl -> {
+          if (disposed) {
+            return;
+          }
+          MediaPlayer player = new MediaPlayer(new Media(playerUrl));
+          jfxMediaPlayer = player;
+          player.setCycleCount(-1);
+          player.setMute(false);
+          player.setAutoPlay(true);
+          player.setOnError(() -> {
+            LOG.warn("Media player error: {}, attempt {}/{}, URL: {}", player.getError(), attempt, MAX_ATTEMPTS, playerUrl);
+            player.dispose();
+            mediaView.setMediaPlayer(null);
+            if (!disposed && attempt < MAX_ATTEMPTS) {
+              renderJfxMediaPlayerWithAttempts(mediaView, mediaUrl, attempt + 1);
+            }
+          });
+          mediaView.setMediaPlayer(player);
+        })
+        .onErrorLater(e -> LOG.error("Failed to play video {}: {}", mediaUrl, e.getMessage(), e));
   }
 
   public void dispose() {
+    disposed = true;
     if (vlcProcess != null) {
       vlcProcess.destroy();
       vlcProcess.destroyForcibly();

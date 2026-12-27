@@ -266,19 +266,11 @@ public class VpsTable implements VPSEntity {
   }
 
   public String getDisplayName() {
-    String result = this.name;
-    if (this.manufacturer != null && this.manufacturer.trim().length() > 0) {
-      result = result + " (" + this.manufacturer;
-    }
-
+    String details = this.manufacturer != null ? this.manufacturer.trim() : "";
     if (this.year != null && this.year > 0) {
-      result = result + " " + this.year + ")";
+      details = (details + " " + this.year).trim();
     }
-    else {
-      result = result + ")";
-    }
-
-    return result;
+    return details.isEmpty() ? this.name : this.name + " (" + details + ")";
   }
 
   public void setName(String name) {

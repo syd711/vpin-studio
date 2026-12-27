@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.validation.AltColorIssue;
 import de.mephisto.vpin.restclient.validation.AltSoundIssue;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.restclient.validation.Vpx109Issue;
+import de.mephisto.vpin.ui.components.VpxPluginsSection;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
@@ -260,6 +261,9 @@ public class GameValidationTexts {
       texts.add(issue == null ? option : switch (issue) {
         case PAC -> Messages.get("validation.vpx109.pac");
         case B2SPRO -> Messages.get("validation.vpx109.b2spro");
+        case BACKGLASS_PLUGIN_CONFLICT -> Messages.get("validation.vpx109.backglass_plugin_conflict");
+        case BACKGLASS_PLUGIN_MISSING -> Messages.get("validation.vpx109.backglass_plugin_missing",
+            VpxPluginsSection.getBackglassPluginName(Vpx109Issue.getDetail(option)));
         case PINSOUND -> Messages.get("validation.vpx109.pinsound");
         case NVOFFSET -> Messages.get("validation.vpx109.nvoffset", Vpx109Issue.getDetail(option));
         case PUP_CUSTOMPOS_LOOP -> Messages.get("validation.vpx109.pup_custompos_loop", Vpx109Issue.getDetail(option));

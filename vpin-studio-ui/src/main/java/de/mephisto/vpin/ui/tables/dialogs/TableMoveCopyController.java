@@ -7,7 +7,9 @@ import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
+import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
+import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.ui.util.ProgressDialog;
@@ -44,10 +46,6 @@ import static de.mephisto.vpin.ui.Studio.client;
 public class TableMoveCopyController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  /**
-   * The last used subfolder naming pattern, so that it does not have to be selected again for every move/copy.
-   */
-  private static final String SUBFOLDER_NAMING = "tableMoveCopySubfolderNaming";
   /**
    * The last state of the "skip VPinMAME files" checkbox (VPX 10.8.1 targets only).
    */
@@ -127,6 +125,8 @@ public class TableMoveCopyController implements Initializable, DialogController 
   private RadioButton tableDisplayNameRadio;
   @FXML
   private RadioButton tableFilenameRadio;
+  @FXML
+  private RadioButton vpsNameRadio;
   @FXML
   private ToggleGroup subfolderNamingGroup;
 
@@ -386,6 +386,9 @@ public class TableMoveCopyController implements Initializable, DialogController 
     if (tableFilenameRadio.isSelected()) {
       return SubfolderNaming.TABLE_FILENAME;
     }
+    if (vpsNameRadio.isSelected()) {
+      return SubfolderNaming.VPS_NAME;
+    }
     return SubfolderNaming.TABLE_NAME;
   }
 
@@ -393,21 +396,16 @@ public class TableMoveCopyController implements Initializable, DialogController 
     switch (naming) {
       case TABLE_DISPLAY_NAME -> tableDisplayNameRadio.setSelected(true);
       case TABLE_FILENAME -> tableFilenameRadio.setSelected(true);
+      case VPS_NAME -> vpsNameRadio.setSelected(true);
       default -> tableNameRadio.setSelected(true);
     }
   }
 
-  private static SubfolderNaming loadSubfolderNaming() {
-    String value = LocalUISettings.getString(SUBFOLDER_NAMING);
-    if (!StringUtils.isEmpty(value)) {
-      try {
-        return SubfolderNaming.valueOf(value);
-      }
-      catch (IllegalArgumentException e) {
-        LOG.warn("Invalid stored subfolder naming \"{}\", using default.", value);
-      }
-    }
-    return SubfolderNaming.TABLE_NAME;
+  /**
+   * The default naming is shared with the table upload, see the server settings in the preferences.
+   */
+  private static ServerSettings loadServerSettings() {
+    return client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
   }
 
   @FXML
@@ -423,7 +421,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
     setSkipVPinMAMEVisible(false);
     setVisible(exportMediasBox, false);
     setCheckResult(null);
-    selectSubfolderNaming(loadSubfolderNaming());
+    selectSubfolderNaming(loadServerSettings().getSubfolderNaming());
     //only a selection of the user is stored, not the preselection for targets without media folder
     exportMediasCheckBox.setOnAction(e -> {
       if (checkResult == null || !checkResult.isMediaFolderMissing()) {
@@ -435,7 +433,9 @@ public class TableMoveCopyController implements Initializable, DialogController 
     skipVPinMAMECheckBox.selectedProperty().addListener((obs, oldValue, newValue) -> refreshSkippedAssets());
     subfolderNamingGroup.selectedToggleProperty().addListener((obs, oldValue, newValue) -> {
       if (newValue != null) {
-        LocalUISettings.saveProperty(SUBFOLDER_NAMING, getSelectedSubfolderNaming().name());
+        ServerSettings serverSettings = loadServerSettings();
+        serverSettings.setSubfolderNaming(getSelectedSubfolderNaming());
+        client.getPreferenceService().setJsonPreference(serverSettings);
       }
     });
     targetEmulatorCombo.valueProperty().addListener((obs, oldValue, newValue) -> onTargetEmulatorChange(newValue));

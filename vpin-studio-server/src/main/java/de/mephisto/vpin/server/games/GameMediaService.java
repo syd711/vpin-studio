@@ -362,15 +362,25 @@ public class GameMediaService extends MediaService {
       return false;
     }
     VpxTableInfoFile info = VpxTableInfoFile.read(gameFile);
-    if (info == null || StringUtils.isEmpty(info.getVpsId()) || vpsService.getTableById(info.getVpsId()) == null) {
+    if (info == null || !linkVpsTable(game, info.getVpsId())) {
       return false;
     }
-    if (!info.getVpsId().equals(game.getExtTableId())) {
-      gameService.vpsLink(game.getId(), info.getVpsId(), null);
-      game.setExtTableId(info.getVpsId());
+    LOG.info("Linked \"{}\" with VPS table {} of its information file.", game.getGameDisplayName(), info.getVpsId());
+    return true;
+  }
+
+  /**
+   * @return false if there is no such VPS table
+   */
+  private boolean linkVpsTable(@NonNull Game game, @Nullable String vpsTableId) {
+    if (StringUtils.isEmpty(vpsTableId) || vpsService.getTableById(vpsTableId) == null) {
+      return false;
+    }
+    if (!vpsTableId.equals(game.getExtTableId())) {
+      gameService.vpsLink(game.getId(), vpsTableId, null);
+      game.setExtTableId(vpsTableId);
       game.setExtTableVersionId(null);
     }
-    LOG.info("Linked \"{}\" with VPS table {} of its information file.", game.getGameDisplayName(), info.getVpsId());
     return true;
   }
 
@@ -894,6 +904,10 @@ public class GameMediaService extends MediaService {
         subFolderName = FilenameUtils.getBaseName(uploadDescriptor.getOriginalUploadFileName());
       }
       tablesFolder = new File(tablesFolder, subFolderName);
+      if (uploadDescriptor.isUniqueSubfolder()) {
+        // another version of the table would share its NVRAM, user files, ... otherwise
+        tablesFolder = FileUtils.uniqueFolder(tablesFolder);
+      }
     }
     else if (perTableArchive) {
       String subFolderName = analysis.getTableFolderName();
@@ -940,9 +954,10 @@ public class GameMediaService extends MediaService {
       if (game != null) {
         if (!uploadDescriptor.isBackupRestoreMode()) {
           if (uploadDescriptor.isAutoFill()) {
-            // the VPS id of the information file of the archive wins, the auto-match only adds the table version then
-            boolean linkedByInfo = perTableArchive && linkTableInfoVpsId(game);
-            autoMatch(game, !linkedByInfo, false);
+            // the VPS table of the upload dialog wins, then the VPS id of the information file of the archive: the
+            // auto-match only adds the table version for them
+            boolean linked = linkVpsTable(game, uploadDescriptor.getVpsTableId()) || (perTableArchive && linkTableInfoVpsId(game));
+            autoMatch(game, !linked, false);
           }
 
           TableDetails tableDetails = getTableDetails(game.getId());

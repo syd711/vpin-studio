@@ -63,6 +63,19 @@ public class FileUtils {
     return name;
   }
 
+  /**
+   * A valid folder name for the given text, e.g. "Star Wars: Episode I" becomes "Star Wars - Episode I".
+   */
+  @NonNull
+  public static String toFolderName(@Nullable String text) {
+    if (text == null) {
+      return "";
+    }
+    String name = text.replace(":", " - ").replaceAll("[\\\\/*?\"<>|\\p{Cntrl}]", "").replaceAll("\\s+", " ").trim();
+    // Windows drops trailing dots and spaces of folder names
+    return name.replaceAll("[. ]+$", "");
+  }
+
   public static boolean isFileBelowFolder(String folder, String file) {
     String path = folder;
     if (!path.endsWith("/")) {

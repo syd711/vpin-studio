@@ -151,7 +151,7 @@ public class FolderLookupService {
 
   private boolean isTablePluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator, @NonNull String pluginId) {
     Boolean enabled = VpxIni.parseBool(vpxSettingsService.getTableIniValue(game, "Plugin." + pluginId, "Enable"));
-    return enabled != null ? enabled : vpxSettingsService.isPluginEnabled(emulator, pluginId);
+    return enabled != null ? vpxSettingsService.isTablePluginEnabled(emulator, pluginId, enabled) : vpxSettingsService.isPluginEnabled(emulator, pluginId);
   }
 
   private boolean isAltSoundPluginUsed(@Nullable GameEmulator emulator) {

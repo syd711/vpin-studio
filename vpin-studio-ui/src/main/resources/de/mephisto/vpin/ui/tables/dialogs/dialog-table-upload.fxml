@@ -97,11 +97,24 @@
                                     </Label>
                                  </children>
                               </HBox>
-                              <Label fx:id="vpsMatchLabel" graphicTextGap="6.0" styleClass="sm-hint" text="–">
-                                 <graphic>
-                                    <FontIcon fx:id="vpsMatchIcon" iconLiteral="mdi2c-check" iconSize="16" styleClass="c-icon-ok" />
-                                 </graphic>
-                              </Label>
+                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                 <children>
+                                    <Label fx:id="vpsMatchLabel" graphicTextGap="6.0" styleClass="sm-hint" text="–">
+                                       <graphic>
+                                          <FontIcon fx:id="vpsMatchIcon" iconLiteral="mdi2c-check" iconSize="16" styleClass="c-icon-ok" />
+                                       </graphic>
+                                    </Label>
+                                    <TextField fx:id="vpsSearchField" promptText="%tables.table_upload.vps_match_search" HBox.hgrow="ALWAYS" />
+                                    <Button fx:id="vpsEditBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onVpsEdit" styleClass="sm-button, sm-button-small">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2p-pencil-outline" iconSize="16" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%tables.table_upload.vps_match_edit" />
+                                       </tooltip>
+                                    </Button>
+                                 </children>
+                              </HBox>
                            </children>
                         </VBox>
                         <VBox spacing="4.0" styleClass="vps-fact, vps-fact-last" GridPane.columnIndex="2">

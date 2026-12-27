@@ -123,8 +123,17 @@ public class VideoMediaPlayer extends AssetMediaPlayer {
     new Thread(() -> {
       try {
         Thread.currentThread().setName("Video Player for " + url);
-        Media media = new Media(url);
-        LOG.info("Streaming media: " + url);
+        String playerUrl = HlsVideoStream.getPlayerUrl(url, retryCount);
+        if (disposed) {
+          return;
+        }
+        if (retryCount == 2 && !url.contains("api/v1") && playerUrl.equals(url)) {
+          //no stream available, avoid the load of further attempts on remote servers
+          showError();
+          return;
+        }
+        Media media = new Media(playerUrl);
+        LOG.info("Streaming media: " + playerUrl);
         final MediaPlayer player = new MediaPlayer(media);
         mediaPlayer = player;
 
@@ -136,7 +145,9 @@ public class VideoMediaPlayer extends AssetMediaPlayer {
             return;
           }
 
-          if (retryCount > 20 || !url.contains("api/v1") || isNonRecoverable(player.getError())) { //TODO we do not want too much load on remote servers
+          //we do not want too much load on remote servers, so there is only a second attempt with the converted video
+          int maxAttempts = url.contains("api/v1") ? 20 : 1;
+          if (retryCount > maxAttempts || isNonRecoverable(player.getError())) {
             disposeMedia();
             setCenter(getErrorLabel());
           }
@@ -155,14 +166,26 @@ public class VideoMediaPlayer extends AssetMediaPlayer {
       }
       catch (Exception e) {
         LOG.error("Failed to play video: {}", e.getMessage());
-        Platform.runLater(() -> {
-          if (!disposed) {
-            disposeMedia();
-            setCenter(getErrorLabel());
-          }
-        });
+        showError();
       }
     }).start();
+  }
+
+  private void showError() {
+    Platform.runLater(() -> {
+      if (!disposed) {
+        disposeMedia();
+        setCenter(getErrorLabel());
+      }
+    });
+  }
+
+  /**
+   * The player itself is created asynchronously.
+   */
+  @Override
+  public boolean hasMediaPlayer() {
+    return !disposed;
   }
 
   private void installMediaView(VPinScreen screen, Media media) {

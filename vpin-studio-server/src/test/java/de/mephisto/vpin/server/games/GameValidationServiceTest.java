@@ -452,8 +452,9 @@ public class GameValidationServiceTest {
     assertEquals(List.of(AssetType.ALT_COLOR, AssetType.DIRECTB2S, AssetType.RES), service.getUnusedAssets(game));
 
     // the B2S Pro plugin replaces the B2S plugin
-    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2S")).thenReturn(false);
     when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2SPro")).thenReturn(true);
+    assertEquals(List.of("PAC", "BACKGLASS_PLUGIN_CONFLICT", "PINSOUND", "VPINSPA", "RES_FILE"), service.getVpx109Issues(game));
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2S")).thenReturn(false);
     assertEquals(List.of("PAC", "PINSOUND", "VPINSPA", "RES_FILE"), service.getVpx109Issues(game));
     assertEquals(List.of(AssetType.ALT_COLOR, AssetType.RES), service.getUnusedAssets(game));
     when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "B2SPro")).thenReturn(false);

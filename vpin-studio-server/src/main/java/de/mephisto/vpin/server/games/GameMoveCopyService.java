@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
+import de.mephisto.vpin.server.vps.VpsService;
 import de.mephisto.vpin.server.vpx.VpxPluginFolders;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
@@ -21,6 +22,7 @@ import de.mephisto.vpin.server.util.FileUpdateWriter;
 import de.mephisto.vpin.server.util.VPXFileScanner;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegSplitter;
 import de.mephisto.vpin.restclient.system.ScoringDBMapping;
+import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -175,6 +177,9 @@ public class GameMoveCopyService {
 
   @Autowired
   private EmulatorService emulatorService;
+
+  @Autowired
+  private VpsService vpsService;
 
   @Autowired
   private FrontendService frontendService;
@@ -486,6 +491,7 @@ public class GameMoveCopyService {
     updateTableIni(target, targetProfile, ini -> backglassService.migrateTableSettingsToPlugin(original, targetEmulator, ini));
     updateTableIni(target, targetProfile, ini -> migratePinMameSettings(original, targetEmulator, ini));
     if (EmulatorVersion.isVpx109CommandLine(targetEmulator.getEmulatorVersion())) {
+      updateTableIni(target, targetProfile, ini -> vpxSettingsService.resetMissingBackglassPlugin(ini, targetEmulator));
       removeLegacyWindowSettings(target, targetProfile, de.mephisto.vpin.server.vr.VRTableIniSwapper.getVRIniFile(
           new File(targetParent, FilenameUtils.getBaseName(target.getName()) + ".ini")));
     }
@@ -1104,11 +1110,20 @@ public class GameMoveCopyService {
    * Resolves the subfolder name a table is placed into when {@code createSubfolder} is enabled,
    * sanitizing it for use as a Windows folder name.
    */
-  private String resolveSubfolderName(Game original, SubfolderNaming subfolderNaming) {
+  String resolveSubfolderName(Game original, SubfolderNaming subfolderNaming) {
     String name;
     switch (subfolderNaming) {
       case TABLE_DISPLAY_NAME:
         name = original.getGameDisplayName();
+        break;
+      case VPS_NAME:
+        VpsTable vpsTable = StringUtils.isEmpty(original.getExtTableId()) ? null : vpsService.getTableById(original.getExtTableId());
+        String vpsName = vpsTable != null ? FileUtils.toFolderName(vpsTable.getDisplayName()) : "";
+        if (!vpsName.isEmpty()) {
+          return vpsName;
+        }
+        //not linked with VPS or the entry has been removed there
+        name = FilenameUtils.getBaseName(original.getGameFileName());
         break;
       case TABLE_FILENAME:
         name = FilenameUtils.getBaseName(original.getGameFileName());

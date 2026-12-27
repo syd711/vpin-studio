@@ -18,6 +18,10 @@ public enum Vpx109Issue {
   PUP_CUSTOMPOS_LOOP,
   /** the script uses VPinSPA.Controller, which the PinMAME plugin does not replace */
   VPINSPA,
+  /** several backglass plugins are enabled for the table, only one of them can show the backglass */
+  BACKGLASS_PLUGIN_CONFLICT,
+  /** the table ini enables a backglass plugin that is not installed and disables the other ones, detail: the plugin */
+  BACKGLASS_PLUGIN_MISSING,
   /** the B2S plugin does not read the screen res file of the table */
   RES_FILE;
 

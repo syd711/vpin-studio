@@ -35,6 +35,7 @@ public class BackglassPluginInstallerTest {
 
   private final Map<String, byte[]> downloads = new HashMap<>();
   private final GameEmulator emulator = mock(GameEmulator.class);
+  private final FrontendService frontendService = mock(FrontendService.class);
   private boolean vpxRunning;
   private BackglassPluginInstaller installer;
   private Path plugin;
@@ -52,7 +53,7 @@ public class BackglassPluginInstallerTest {
         return vpxRunning;
       }
     };
-    ReflectionTestUtils.setField(settingsService, "frontendService", mock(FrontendService.class));
+    ReflectionTestUtils.setField(settingsService, "frontendService", frontendService);
     VpxPluginsService pluginsService = new VpxPluginsService();
     ReflectionTestUtils.setField(pluginsService, "vpxSettingsService", settingsService);
     EmulatorService emulatorService = mock(EmulatorService.class);
@@ -174,8 +175,14 @@ public class BackglassPluginInstallerTest {
     assertThat(plugin).exists();
 
     vpxRunning = false;
+    write("tables/a.ini", "[Plugin.B2S]\nEnable = 0\n[Plugin.B2SPro]\nEnable = 1\n");
+    de.mephisto.vpin.server.games.Game game = mock(de.mephisto.vpin.server.games.Game.class);
+    when(game.getEffectiveIniFile()).thenReturn(tempDir.resolve("tables/a.ini").toFile());
+    when(frontendService.getGamesByEmulator(org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of(game));
     installer.uninstall(emulator, "B2SPro");
     assertThat(plugin).doesNotExist();
+    // the table does not depend on the removed plugin
+    assertThat(Files.readString(tempDir.resolve("tables/a.ini"))).isEqualTo("[Plugin.B2S]\n[Plugin.B2SPro]\n");
     assertThat(tempDir.resolve("vpx/plugins/b2s/plugin.cfg")).exists();
     assertThat(Files.readString(tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini"))).isEqualTo("[Plugin.B2S]\nEnable = 1\n[Plugin.B2SPro]\nEnable = 0\n");
     assertNoLeftovers();

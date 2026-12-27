@@ -1,6 +1,7 @@
 package de.mephisto.vpin.ui.tables.dialogs;
 
 import de.mephisto.vpin.commons.fx.DialogController;
+import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import javafx.event.ActionEvent;
@@ -19,6 +20,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.ResourceBundle;
 import java.util.Set;
+
+import static de.mephisto.vpin.ui.Studio.client;
 
 /**
  * Asks for the new name of a table folder, the same names as in the move/copy dialog are suggested.
@@ -53,6 +56,10 @@ public class TableFolderRenameController implements Initializable, DialogControl
       if (!StringUtils.isBlank(name)) {
         names.add(FileUtils.replaceWindowsChars(name).trim());
       }
+    }
+    VpsTable vpsTable = StringUtils.isEmpty(game.getExtTableId()) ? null : client.getVpsService().getTableById(game.getExtTableId());
+    if (vpsTable != null) {
+      names.add(FileUtils.toFolderName(vpsTable.getDisplayName()));
     }
     nameCombo.getItems().setAll(new ArrayList<>(names));
     nameCombo.setValue(folderName);

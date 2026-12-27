@@ -100,6 +100,60 @@ public class GameMediaServiceSubfolderTest {
     assertThat(importedFile()).isEqualTo(new File(tables, "My Twister/Twister.vpx")).exists();
   }
 
+  /**
+   * Other versions of a table have the same VPS name, they must not share the NVRAM, user files, ... of the table folder.
+   */
+  @Test
+  public void testImportWithUniqueSubfolder() throws Exception {
+    new File(tables, "My Twister").mkdirs();
+    UploadDescriptor descriptor = descriptor(true);
+    descriptor.setUniqueSubfolder(true);
+    gameMediaService.uploadAndImport(upload, descriptor, null);
+    assertThat(importedFile()).isEqualTo(new File(tables, "My Twister (1)/Twister.vpx")).exists();
+  }
+
+  @Test
+  public void testImportLinksSelectedVpsTable() throws Exception {
+    Game game = importedGame();
+    when(vpsService.getTableById("abc123")).thenReturn(new VpsTable());
+    UploadDescriptor descriptor = descriptor(true);
+    descriptor.setAutoFill(true);
+    descriptor.setVpsTableId("abc123");
+
+    gameMediaService.uploadAndImport(upload, descriptor, null);
+
+    verify(gameService).vpsLink(5, "abc123", null);
+    assertThat(game.getExtTableId()).isEqualTo("abc123");
+    // only the table version is matched
+    verify(vpsService).autoMatch(game, false);
+  }
+
+  @Test
+  public void testImportMatchesUnknownVpsTable() throws Exception {
+    Game game = importedGame();
+    UploadDescriptor descriptor = descriptor(true);
+    descriptor.setAutoFill(true);
+    descriptor.setVpsTableId("removed");
+
+    gameMediaService.uploadAndImport(upload, descriptor, null);
+
+    verify(gameService, never()).vpsLink(5, "removed", null);
+    verify(vpsService).autoMatch(game, true);
+  }
+
+  private Game importedGame() {
+    Game game = new Game();
+    game.setId(5);
+    game.setEmulator(emulator);
+    game.setGameDisplayName("Twister");
+    when(frontendService.importGame(any(File.class), anyBoolean(), anyInt(), anyInt())).thenReturn(5);
+    when(gameService.scanGame(5, true)).thenReturn(game);
+    TableDetails details = new TableDetails();
+    when(frontendService.getTableDetails(5)).thenReturn(details);
+    when(frontendService.autoFill(any(Game.class), any(TableDetails.class), anyBoolean())).thenReturn(details);
+    return game;
+  }
+
   @Test
   public void testImportSubfolderRequiredByEmulator() throws Exception {
     when(emulator.isPerTableFileStructure()).thenReturn(true);

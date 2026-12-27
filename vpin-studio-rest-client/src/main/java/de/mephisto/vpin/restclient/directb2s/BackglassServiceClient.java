@@ -232,6 +232,26 @@ public class BackglassServiceClient extends VPinStudioClientService {
     return getRestClient().get(API + "directb2s/tablesettings/" + gameId, DirectB2STableSettings.class);
   }
 
+  public TableBackglassPlugin getBackglassPlugin(int gameId) {
+    return getRestClient().get(API + "directb2s/backglassplugin/" + gameId, TableBackglassPlugin.class);
+  }
+
+  /**
+   * @param pluginId the backglass plugin the table uses, null for the one of the VPinballX.ini
+   */
+  public TableBackglassPlugin setBackglassPlugin(int gameId, @Nullable String pluginId) {
+    TableBackglassPlugin plugin = new TableBackglassPlugin();
+    plugin.setGameId(gameId);
+    plugin.setSelectedPlugin(pluginId);
+    try {
+      return getRestClient().post(API + "directb2s/backglassplugin/" + gameId, plugin, TableBackglassPlugin.class);
+    }
+    catch (RestClientResponseException e) {
+      LOG.error("Failed to set the backglass plugin: {}", e.getMessage(), e);
+      throw toException(e);
+    }
+  }
+
   public DirectB2ServerSettings saveServerSettings(DirectB2ServerSettings settings) throws Exception {
     try {
       return getRestClient().post(API + "directb2s/serversettings", settings, DirectB2ServerSettings.class);

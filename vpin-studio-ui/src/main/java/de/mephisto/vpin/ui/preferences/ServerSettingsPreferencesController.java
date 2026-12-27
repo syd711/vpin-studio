@@ -4,6 +4,7 @@ import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.Frontend;
+import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.ui.PreferencesController;
 import de.mephisto.vpin.ui.Studio;
@@ -17,6 +18,7 @@ import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,6 +55,9 @@ public class ServerSettingsPreferencesController implements Initializable {
 
   @FXML
   private CheckBox uploadTableBackups;
+
+  @FXML
+  private ComboBox<SubfolderNaming> subfolderNamingCombo;
 
   @FXML
   private CheckBox launchFrontendCheckbox;
@@ -207,6 +212,29 @@ public class ServerSettingsPreferencesController implements Initializable {
     uploadTableBackups.setSelected(serverSettings.isBackupTableOnOverwrite());
     uploadTableBackups.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
       serverSettings.setBackupTableOnOverwrite(t1);
+      client.getPreferenceService().setJsonPreference(serverSettings);
+    });
+
+    subfolderNamingCombo.setItems(FXCollections.observableArrayList(SubfolderNaming.values()));
+    subfolderNamingCombo.setConverter(new StringConverter<>() {
+      @Override
+      public String toString(SubfolderNaming naming) {
+        return naming == null ? "" : switch (naming) {
+          case TABLE_NAME -> Messages.get("tables.table_move_copy.table_name_asset_basename");
+          case TABLE_DISPLAY_NAME -> Messages.get("tables.table_move_copy.table_display_name");
+          case TABLE_FILENAME -> Messages.get("tables.table_move_copy.table_filename");
+          case VPS_NAME -> Messages.get("tables.table_move_copy.vps_name");
+        };
+      }
+
+      @Override
+      public SubfolderNaming fromString(String value) {
+        return null;
+      }
+    });
+    subfolderNamingCombo.setValue(serverSettings.getSubfolderNaming());
+    subfolderNamingCombo.valueProperty().addListener((observableValue, oldValue, newValue) -> {
+      serverSettings.setSubfolderNaming(newValue);
       client.getPreferenceService().setJsonPreference(serverSettings);
     });
 

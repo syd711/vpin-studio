@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SDetail;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SFrameType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2STableSettings;
+import de.mephisto.vpin.restclient.directb2s.TableBackglassPlugin;
 import de.mephisto.vpin.restclient.directb2s.DirectB2ServerSettings;
 import de.mephisto.vpin.restclient.directb2s.DirectB2sScreenRes;
 import de.mephisto.vpin.restclient.directb2s.ScoreViewDmdResult;
@@ -68,6 +69,9 @@ public class DirectB2SResource {
 
   @Autowired
   private BackglassService backglassService;
+
+  @Autowired
+  private de.mephisto.vpin.server.vpx.VpxSettingsService vpxSettingsService;
 
   @Autowired
   private FrontendService frontedService;
@@ -356,6 +360,31 @@ public class DirectB2SResource {
     finally {
       gameLifecycleService.notifyGameAssetsChanged(gameId, AssetType.DIRECTB2S, null);
     }
+  }
+
+  /**
+   * The backglass plugin of VPX 10.9 that is used for the table
+   */
+  @GetMapping("/backglassplugin/{gameId}")
+  public TableBackglassPlugin getBackglassPlugin(@PathVariable("gameId") int gameId) {
+    return vpxSettingsService.getTableBackglassPlugin(requireGame(gameId));
+  }
+
+  /**
+   * @param plugin only the selected plugin is used, null for the one of the VPinballX.ini
+   */
+  @PostMapping("/backglassplugin/{gameId}")
+  public TableBackglassPlugin setBackglassPlugin(@PathVariable("gameId") int gameId, @RequestBody TableBackglassPlugin plugin) {
+    Game game = requireGame(gameId);
+    try {
+      vpxSettingsService.setTableBackglassPlugin(game, plugin.getSelectedPlugin());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to set the backglass plugin of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage());
+    }
+    notifyBackglassChanged(gameId, null);
+    return vpxSettingsService.getTableBackglassPlugin(game);
   }
 
   @GetMapping("/serversettings")

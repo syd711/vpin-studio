@@ -289,6 +289,7 @@ class BackglassServiceDmdLayoutTest {
     assertThat(service.isScreenResIgnored(1, null)).isTrue();
 
     // the table ini wins
+    when(vpxSettingsService.isTablePluginEnabled(any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenAnswer(i -> i.getArgument(2));
     Game game = mock(Game.class);
     File ini = folder.resolve("table.ini").toFile();
     when(game.getEffectiveIniFile()).thenReturn(ini);

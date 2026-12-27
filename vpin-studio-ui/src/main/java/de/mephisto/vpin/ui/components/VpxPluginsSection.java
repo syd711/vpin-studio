@@ -49,7 +49,7 @@ import java.util.Map;
  * enabled state, the folder it reads (checked by the server), the search order and its other settings in the
  * VPinballX.ini.
  */
-class VpxPluginsSection {
+public class VpxPluginsSection {
   private static final String KEY = "components.vpx.plugins.";
 
   /** same label column in every tile */
@@ -463,8 +463,8 @@ class VpxPluginsSection {
     return checkBox;
   }
 
-  /** the name of a backglass plugin that is not part of VPX */
-  static String getBackglassPluginName(String pluginId) {
+  /** the name of a backglass plugin */
+  public static String getBackglassPluginName(String pluginId) {
     return VpxPlugins.B2S_PRO.equalsIgnoreCase(pluginId) ? "B2S Pro" : pluginId;
   }
 

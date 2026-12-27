@@ -12,7 +12,10 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -204,8 +207,8 @@ public class B2SPluginSettings {
   /**
    * Copies the settings of a table to the section of the backglass plugin that replaces the one used before. Values the
    * new section already has are kept. A disabled plugin (the table uses the B2S server) is copied too, but if the table
-   * enables the former plugin, that value is cleared: VPX would load both plugins for the table otherwise. Only the
-   * settings the new plugin supports are copied from or to B2SLegacy.
+   * enables the former plugin, that value is cleared: VPX would load both plugins for the table otherwise. It is kept if
+   * the table disables the new plugin, see {@link #selectPlugin(File, String, String, String)}. Only the settings the new plugin supports are copied from or to B2SLegacy.
    *
    * @param ini  a table ini
    * @param from the section of the former plugin
@@ -245,8 +248,62 @@ public class B2SPluginSettings {
     }
     boolean changed = !values.isEmpty() && VpxIni.setValues(ini, to, values);
     if (pluginEnabled) {
-      // blank: the value of the VPinballX.ini is used
-      changed |= VpxIni.setValues(ini, from, Map.of("Enable", ""));
+      changed |= clearReplacedPlugin(ini, from, to);
+    }
+    return changed;
+  }
+
+  /**
+   * If the table enables a plugin that is replaced by another one in the VPinballX.ini, VPX would load both for the
+   * table: the value of the table is cleared, so that the one of the VPinballX.ini is used. Nothing is changed if the
+   * table disables the new plugin, it has been selected for the table then.
+   *
+   * @return true if the file was changed
+   */
+  public static boolean clearReplacedPlugin(@NonNull File ini, @NonNull String replaced, @NonNull String replacement) throws IOException {
+    if (!Boolean.TRUE.equals(getEnabled(ini, replaced)) || Boolean.FALSE.equals(getEnabled(ini, replacement))) {
+      return false;
+    }
+    return VpxIni.setValues(ini, replaced, Map.of("Enable", ""));
+  }
+
+  /**
+   * @return whether the ini enables the plugin of the section, null if it has no value
+   */
+  @Nullable
+  public static Boolean getEnabled(@NonNull File ini, @NonNull String section) throws IOException {
+    return ini.isFile() ? VpxIni.parseBool(VpxIni.readValues(ini).getOrDefault(section.toLowerCase(Locale.ROOT), Map.of()).get("enable")) : null;
+  }
+
+  /**
+   * Selects the plugin that shows the backglass of a table. All backglass plugins get a value, also the ones that are not
+   * installed (yet): whatever is enabled in the VPinballX.ini later, VPX never loads two of them for the table.
+   *
+   * @param ini      a table ini, created if a plugin is selected
+   * @param pluginId one of {@link VpxPlugins#BACKGLASS_PLUGINS}, null to use the one of the VPinballX.ini
+   * @param from     the section of the plugin used before, null if there was none
+   * @param to       the section of the plugin used now, gets the settings of the former one; null if there is none
+   * @return true if the file was changed
+   */
+  public static boolean selectPlugin(@NonNull File ini, @Nullable String pluginId, @Nullable String from, @Nullable String to) throws IOException {
+    if (!ini.isFile()) {
+      if (pluginId == null) {
+        return false;
+      }
+      StringBuilder text = new StringBuilder();
+      for (String id : VpxPlugins.BACKGLASS_PLUGINS) {
+        text.append("[Plugin.").append(id).append("]\r\nEnable = ").append(id.equalsIgnoreCase(pluginId) ? "1" : "0").append("\r\n\r\n");
+      }
+      Files.writeString(ini.toPath(), text.toString(), StandardCharsets.UTF_8);
+      return true;
+    }
+
+    boolean changed = from != null && to != null && !from.equalsIgnoreCase(to) && copySettings(ini, from, to);
+    for (String id : VpxPlugins.BACKGLASS_PLUGINS) {
+      String section = "Plugin." + id;
+      changed |= pluginId == null
+          ? VpxIni.removeValues(ini, section, List.of("Enable"))
+          : VpxIni.setValues(ini, section, Map.of("Enable", id.equalsIgnoreCase(pluginId) ? "1" : "0"));
     }
     return changed;
   }

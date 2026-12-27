@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.connectors.vps.model.VpsTable;
+import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.server.directb2s.BackglassService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
@@ -53,6 +55,9 @@ public class GameMoveCopyServiceMigrationTest {
   @Mock
   private de.mephisto.vpin.server.puppack.PupPacksService pupPacksService;
 
+  @Mock
+  private de.mephisto.vpin.server.vps.VpsService vpsService;
+
   @InjectMocks
   private GameMoveCopyService service;
 
@@ -100,6 +105,23 @@ public class GameMoveCopyServiceMigrationTest {
     file.getParentFile().mkdirs();
     Files.writeString(file.toPath(), content);
     return file;
+  }
+
+  @Test
+  void resolveSubfolderName_vpsNameOrTableFilename() {
+    original.setGameFileName("Folder/TZ_v1.2.vpx");
+    assertThat(service.resolveSubfolderName(original, SubfolderNaming.VPS_NAME)).isEqualTo("TZ_v1.2");
+
+    //the entry does not exist anymore
+    original.setExtTableId("abc");
+    assertThat(service.resolveSubfolderName(original, SubfolderNaming.VPS_NAME)).isEqualTo("TZ_v1.2");
+
+    VpsTable vpsTable = new VpsTable();
+    vpsTable.setName("Twilight Zone: Special");
+    vpsTable.setManufacturer("Bally");
+    vpsTable.setYear(1993);
+    when(vpsService.getTableById("abc")).thenReturn(vpsTable);
+    assertThat(service.resolveSubfolderName(original, SubfolderNaming.VPS_NAME)).isEqualTo("Twilight Zone - Special (Bally 1993)");
   }
 
   @Test

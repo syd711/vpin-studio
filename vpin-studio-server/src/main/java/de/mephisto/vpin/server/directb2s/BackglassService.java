@@ -24,8 +24,6 @@ import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.server.vpx.VpxSettingsCheckService;
-import de.mephisto.vpin.server.vpx.VpxPluginFolders;
-import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.server.system.VidUtil;
 import de.mephisto.vpin.server.system.SystemService;
@@ -629,7 +627,8 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
     File tableIni = game != null ? game.getEffectiveIniFile() : null;
     if (tableIni != null && tableIni.isFile()) {
       try {
-        return VpxPluginFolders.isPluginEnabled(VpxIni.readValues(tableIni), pluginId, enabled);
+        Boolean tableValue = B2SPluginSettings.getEnabled(tableIni, "Plugin." + pluginId);
+        return tableValue != null ? vpxSettingsService.isTablePluginEnabled(emulator, pluginId, tableValue) : enabled;
       }
       catch (Exception e) {
         LOG.warn("Failed to read {}: {}", tableIni.getAbsolutePath(), e.getMessage());

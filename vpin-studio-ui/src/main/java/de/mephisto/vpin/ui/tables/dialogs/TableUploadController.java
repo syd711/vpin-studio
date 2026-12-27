@@ -12,11 +12,13 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.ui.Studio;
@@ -36,6 +38,8 @@ import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
@@ -184,6 +188,19 @@ public class TableUploadController implements Initializable, DialogController {
   @Nullable
   private VpsTable vpsMatchTable;
 
+  /**
+   * The VPS entry the user has selected instead of the guessed one, only used when adding a new table.
+   */
+  @Nullable
+  private VpsTable selectedVpsTable;
+
+  private AutoCompleteTextField vpsAutoComplete;
+
+  /**
+   * The subfolder name set by the dialog. It follows the default naming until the user changes it.
+   */
+  private String defaultSubfolderName = "";
+
   private ServerSettings serverSettings;
 
   @FXML
@@ -264,6 +281,12 @@ public class TableUploadController implements Initializable, DialogController {
   private Label vpsGuessedBadge;
 
   @FXML
+  private Button vpsEditBtn;
+
+  @FXML
+  private TextField vpsSearchField;
+
+  @FXML
   private Label replaceTargetLabel;
 
   @FXML
@@ -328,6 +351,8 @@ public class TableUploadController implements Initializable, DialogController {
       String subFolder = StringUtils.trimToEmpty(this.subfolderText.getText());
       boolean useSubFolder = isSubfolderUsed();
       boolean autoFill = this.autofillCheckbox.isSelected();
+      boolean vpsSubfolder = isVpsSubfolderName(subFolder);
+      String vpsTableId = getVpsTableIdToLink(useSubFolder && vpsSubfolder);
       int gameId = getGameId();
       List<String> enablePlugins = enablePluginsBox.isVisible() && enablePluginsCheckbox.isSelected() ? disabledPlugins : List.of();
 
@@ -341,6 +366,8 @@ public class TableUploadController implements Initializable, DialogController {
         UploadDescriptor uploadDescriptor = result.get();
         uploadDescriptor.setSubfolderName(subFolder);
         uploadDescriptor.setFolderBasedImport(useSubFolder);
+        uploadDescriptor.setUniqueSubfolder(vpsSubfolder);
+        uploadDescriptor.setVpsTableId(vpsTableId);
         uploadDescriptor.setAutoFill(autoFill);
         uploadDescriptor.setEnablePlugins(enablePlugins);
         uploadDescriptor.setImportMedias(!importMediasBox.isVisible() || importMediasCheckbox.isSelected());
@@ -448,6 +475,7 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   private void setSelection(boolean rescan) {
+    selectedVpsTable = null;
     this.readmeLabel.setText("–");
     this.readmeLabel.setVisible(true);
     this.readmeBtn.setVisible(false);
@@ -509,7 +537,7 @@ public class TableUploadController implements Initializable, DialogController {
               tableNameLabel.setText(uploaderAnalysis.getTableFileName(null));
 
               this.fileNameField.setText(this.selection.getAbsolutePath());
-              this.subfolderText.setText(FilenameUtils.getBaseName(uploaderAnalysis.getTableFileName(this.selection.getName())));
+              resetSubfolderName();
             }
 
             updateAnalysis();
@@ -539,7 +567,7 @@ public class TableUploadController implements Initializable, DialogController {
         refreshSubfolderOptions(emulatorType != null && emulatorType.isVpxEmulator());
         this.fileNameField.setText(this.selection.getAbsolutePath());
         this.tableNameLabel.setText(this.selection.getName());
-        this.subfolderText.setText(FilenameUtils.getBaseName(this.selection.getName()));
+        resetSubfolderName();
         this.uploadBtn.setDisable(false);
         updateAnalysis();
         updateVpsMatch();
@@ -605,6 +633,56 @@ public class TableUploadController implements Initializable, DialogController {
     boolean sharedFolders = applies && uploadType == UploadType.uploadAndImport && isPerTableEmulator() && !subfolderCheckbox.isSelected();
     subfolderHint.setText(Messages.get(sharedFolders ? "tables.table_upload.subfolder_shared_hint" : "tables.table_upload.subfolder_description"));
     updateTargetPath();
+  }
+
+  /**
+   * Drops a name entered for the previous selection.
+   */
+  private void resetSubfolderName() {
+    defaultSubfolderName = subfolderText.getText();
+    updateDefaultSubfolderName();
+  }
+
+  /**
+   * Applies the default naming (see {@link ServerSettings#getSubfolderNaming()}) unless the user has entered a name. A new
+   * table has no other names than the one of its file, so only the VPS name differs from it.
+   */
+  private void updateDefaultSubfolderName() {
+    String tableName = getUploadTableName();
+    if (tableName == null || !StringUtils.equals(subfolderText.getText(), defaultSubfolderName)) {
+      return;
+    }
+    String vpsName = isVpsNaming() && vpsMatchTable != null ? FileUtils.toFolderName(vpsMatchTable.getDisplayName()) : "";
+    subfolderText.setText(vpsName.isEmpty() ? tableName : vpsName);
+    defaultSubfolderName = subfolderText.getText();
+  }
+
+  private boolean isVpsNaming() {
+    return serverSettings.getSubfolderNaming() == SubfolderNaming.VPS_NAME;
+  }
+
+  /**
+   * Whether the subfolder is named after the VPS entry, other versions of the table would get the same folder then.
+   */
+  private boolean isVpsSubfolderName(@NonNull String name) {
+    return vpsMatchTable != null && !name.isEmpty() && name.equals(FileUtils.toFolderName(vpsMatchTable.getDisplayName()));
+  }
+
+  /**
+   * The VPS entry a new table has to be linked with: the one selected by the user or the one its folder is named after.
+   * Otherwise the server matches it, as it also knows the ROM and script of the table. The same applies to archives in the
+   * VPX 10.8.1 layout, their information file is more precise than the guess.
+   */
+  @Nullable
+  private String getVpsTableIdToLink(boolean vpsSubfolder) {
+    if (uploadType != UploadType.uploadAndImport || !autofillCheckbox.isSelected()) {
+      return null;
+    }
+    if (selectedVpsTable != null) {
+      return selectedVpsTable.getId();
+    }
+    boolean perTableArchive = uploaderAnalysis != null && uploaderAnalysis.isPerTableLayout();
+    return vpsSubfolder && vpsMatchTable != null && !perTableArchive ? vpsMatchTable.getId() : null;
   }
 
   private boolean isSubfolderUsed() {
@@ -714,7 +792,7 @@ public class TableUploadController implements Initializable, DialogController {
     List<String> names = new ArrayList<>();
     subfolderSuggestionsBtn.getItems().clear();
     for (String[] candidate : candidates) {
-      String name = toFolderName(candidate[0]);
+      String name = FileUtils.toFolderName(candidate[0]);
       if (name.isEmpty() || names.stream().anyMatch(n -> n.equalsIgnoreCase(name))) {
         continue;
       }
@@ -728,20 +806,15 @@ public class TableUploadController implements Initializable, DialogController {
       });
       subfolderSuggestionsBtn.getItems().add(item);
     }
-  }
 
-  /**
-   * A valid folder name for the given text, e.g. "Star Wars: Episode I" becomes "Star Wars - Episode I".
-   */
-  private static String toFolderName(@Nullable String text) {
-    if (text == null) {
-      return "";
-    }
-    String name = text.replace(":", " - ");
-    name = INVALID_FOLDER_CHARS.matcher(name).replaceAll("");
-    name = name.replaceAll("\\s+", " ").trim();
-    // Windows drops trailing dots and spaces of folder names
-    return StringUtils.stripEnd(name, ". ");
+    CheckMenuItem vpsNamingItem = new CheckMenuItem(Messages.get("tables.table_upload.subfolder_vps_default"));
+    vpsNamingItem.setSelected(isVpsNaming());
+    vpsNamingItem.setOnAction(e -> {
+      serverSettings.setSubfolderNaming(vpsNamingItem.isSelected() ? SubfolderNaming.VPS_NAME : SubfolderNaming.TABLE_FILENAME);
+      client.getPreferenceService().setJsonPreference(serverSettings);
+      resetSubfolderName();
+    });
+    subfolderSuggestionsBtn.getItems().addAll(new SeparatorMenuItem(), vpsNamingItem);
   }
 
   private boolean selectMatchingEmulator() {
@@ -1095,6 +1168,28 @@ public class TableUploadController implements Initializable, DialogController {
       return change;
     }));
     subfolderText.textProperty().addListener((obs, o, n) -> updateTargetPath());
+    vpsMatchLabel.managedProperty().bind(vpsMatchLabel.visibleProperty());
+    vpsSearchField.managedProperty().bind(vpsSearchField.visibleProperty());
+    vpsSearchField.setVisible(false);
+    vpsEditBtn.setVisible(false);
+    // the dialog would be closed otherwise
+    vpsSearchField.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+      if (e.getCode() == KeyCode.ESCAPE) {
+        e.consume();
+        setVpsSearchVisible(false);
+      }
+    });
+    vpsSearchField.focusedProperty().addListener((obs, o, focused) -> {
+      if (!focused) {
+        // later: a click on an entry of the suggestions must be handled first
+        Platform.runLater(() -> {
+          if (!vpsSearchField.isFocused()) {
+            setVpsSearchVisible(false);
+          }
+        });
+      }
+    });
+
     subfolderSuggestionsBtn.setOnShowing(e -> buildSubfolderSuggestions());
     keepNamesCheckbox.selectedProperty().addListener((obs, o, n) -> updateTargetPath());
     updateSubfolderControls();
@@ -1281,6 +1376,44 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   /**
+   * Replaces the VPS match by a search field to select another entry.
+   */
+  @FXML
+  private void onVpsEdit() {
+    if (vpsAutoComplete == null) {
+      vpsAutoComplete = new AutoCompleteTextField(vpsSearchField, this::onVpsTableSelected, new VpsTableAutoCompleteMatcher(client.getVpsService().getTables()));
+    }
+    vpsAutoComplete.setText(vpsMatchTable != null ? vpsMatchTable.getDisplayName() : "");
+    setVpsSearchVisible(true);
+    vpsSearchField.requestFocus();
+    vpsSearchField.selectAll();
+  }
+
+  private void onVpsTableSelected(@Nullable String vpsTableId) {
+    VpsTable vpsTable = client.getVpsService().getTableById(vpsTableId);
+    setVpsSearchVisible(false);
+    if (vpsTable != null) {
+      selectedVpsTable = vpsTable;
+      updateVpsMatch();
+    }
+  }
+
+  private void setVpsSearchVisible(boolean visible) {
+    vpsSearchField.setVisible(visible);
+    vpsMatchLabel.setVisible(!visible);
+    vpsEditBtn.setDisable(visible);
+  }
+
+  private void showVpsMatch(@NonNull VpsTable vpsTable) {
+    vpsMatchTable = vpsTable;
+    vpsMatchLabel.setText(vpsTable.getDisplayName());
+    vpsMatchLabel.getStyleClass().remove("sm-hint");
+    vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
+    vpsMatchLabel.setGraphic(vpsMatchIcon);
+    updateDefaultSubfolderName();
+  }
+
+  /**
    * Shows the VPS entry the uploaded table will most likely be matched with by the auto-fill. A replaced or cloned
    * table keeps the VPS mapping of the existing table (the server confirms it if it still fits), so that one is shown
    * instead of a guess.
@@ -1294,9 +1427,14 @@ public class TableUploadController implements Initializable, DialogController {
 
     boolean existingTable = game != null && (uploadType == UploadType.uploadAndReplace || uploadType == UploadType.uploadAndClone);
     // only toggle the visibility: the pill is taller than the caption, unmanaging it would make the facts row jump
-    vpsGuessedBadge.setVisible(!existingTable);
+    vpsGuessedBadge.setVisible(!existingTable && selectedVpsTable == null);
+
+    // the name of the previous match does not apply anymore
+    updateDefaultSubfolderName();
 
     String tableName = getUploadTableName();
+    setVpsSearchVisible(false);
+    vpsEditBtn.setVisible(tableName != null && !existingTable && autofillCheckbox.isSelected());
     if (tableName == null) {
       vpsMatchLabel.setText("–");
       return;
@@ -1307,6 +1445,10 @@ public class TableUploadController implements Initializable, DialogController {
     }
     if (!autofillCheckbox.isSelected()) {
       vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_disabled"));
+      return;
+    }
+    if (selectedVpsTable != null) {
+      showVpsMatch(selectedVpsTable);
       return;
     }
 
@@ -1324,11 +1466,7 @@ public class TableUploadController implements Initializable, DialogController {
             vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_none"));
             return;
           }
-          vpsMatchTable = vpsTable;
-          vpsMatchLabel.setText(vpsTable.getDisplayName());
-          vpsMatchLabel.getStyleClass().remove("sm-hint");
-          vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
-          vpsMatchLabel.setGraphic(vpsMatchIcon);
+          showVpsMatch(vpsTable);
         })
         .onErrorLater(e -> {
           LOG.warn("VPS lookup for upload failed: {}", e.getMessage(), e);
@@ -1354,11 +1492,7 @@ public class TableUploadController implements Initializable, DialogController {
             vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_unmapped"));
             return;
           }
-          vpsMatchTable = vpsTable;
-          vpsMatchLabel.setText(vpsTable.getDisplayName());
-          vpsMatchLabel.getStyleClass().remove("sm-hint");
-          vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
-          vpsMatchLabel.setGraphic(vpsMatchIcon);
+          showVpsMatch(vpsTable);
         })
         .onErrorLater(e -> {
           LOG.warn("VPS lookup of the existing table failed: {}", e.getMessage(), e);
