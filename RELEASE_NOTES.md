@@ -5,6 +5,9 @@
 Problems can be reported with a form in "Preferences → Help & Support", in the menu of the preferences button or with the
 "Report Problem…" button of error dialogs.
 
+
+  <img src="https://github.com/syd711/vpin-studio/blob/main/documentation/preferences/problem-report.png?raw=true" width="600" />
+
 - **Attachments**: The log files and information on the system and the selected table are attached automatically. The
   report can also be saved as zip file.
 - **Privacy**: Passwords, tokens and user names in paths are masked and databases are never sent. No account is required,
