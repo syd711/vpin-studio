@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
+import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayWindow;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.RendererPriority;
@@ -24,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,16 +77,25 @@ public class NixieLayoutService {
 
     if (game != null) {
       NixieLayout table = new NixieLayout();
-      File file = findTableLayout(game);
+      File file = VideoDisplays.findLayoutFile(game);
       if (file != null) {
         table.setCustom(true);
         table.setPath(file.getAbsolutePath());
         NixieLayoutFile.Values layoutValues = new NixieLayoutFile.Values();
         NixieLayoutFile.read(read(file), layoutValues);
         layoutValues.writeTo(table);
+        settings.setTableLayout(NixieLayoutFile.readTableLayout(read(file)));
+        settings.setTableLayoutCustom(settings.getTableLayout() != null);
+        settings.setTableLayoutEditable(settings.getTableLayout() != null);
       }
       else if (folder != null) {
         readFolder(folder, table);
+      }
+      settings.setLcdTable(VideoDisplays.isLcdTable(game));
+      settings.setOwnLayout(VideoDisplays.hasOwnLayout(game));
+      if (file == null) {
+        settings.setTableLayout(getSuggestedLayout(game));
+        settings.setTableLayoutEditable(true);
       }
       table.setRenderer(getTableRenderer(emulator, game, values));
       settings.setTable(table);
@@ -138,6 +149,7 @@ public class NixieLayoutService {
       if (file.isFile()) {
         Files.delete(file.toPath());
         LOG.info("Deleted {}", file.getAbsolutePath());
+        deletePictures(game, null);
       }
       saveTableRenderer(emulator, game, values, null, getTableRenderer(emulator, game, values));
       return;
@@ -153,11 +165,85 @@ public class NixieLayoutService {
     }
   }
 
+  //------------------------------------------- layout with a single display ------------------------------------------
+
+  @NonNull
+  private static NixieTableLayout getSuggestedLayout(@NonNull Game game) {
+    VideoDisplays.VideoDisplay display = VideoDisplays.getRomDisplay(game);
+    if (display == null) {
+      return NixieTableLayout.of(1920, 1080, NixieTableLayout.STYLE_LCD);
+    }
+    // the panels are video sources for Nixie too, so the styles of DMDs can't be used
+    return NixieTableLayout.of(display.width(), display.height(), display.panel() ? NixieTableLayout.STYLE_LCD : NixieTableLayout.STYLE_CRT);
+  }
+
+  /**
+   * Writes the layout file (.nix) of the table with a single display.
+   *
+   * @throws IllegalStateException if the existing file has more than that, it is never replaced
+   */
+  public void saveTableLayout(@NonNull GameEmulator emulator, @NonNull Game game, @NonNull NixieTableLayout layout) throws IOException {
+    checkSupported(emulator);
+    validate(layout);
+    File source = VideoDisplays.findLayoutFile(game);
+    String former = source != null ? read(source) : null;
+    if (former != null && NixieLayoutFile.readTableLayout(former) == null) {
+      throw new IllegalStateException("\"" + source.getName() + "\" has more than a single display and is not replaced.");
+    }
+    File file = getTableLayoutFile(game);
+    File picture = null;
+    if (layout.getBackgroundImageData() != null) {
+      String suffix = FilenameUtils.getExtension(layout.getBackgroundImage()).toLowerCase(Locale.ROOT);
+      if (!NixiePictures.SUFFIXES.contains(suffix)) {
+        throw new IllegalArgumentException("Unsupported background image \"" + layout.getBackgroundImage() + "\".");
+      }
+      byte[] data = Base64.getDecoder().decode(layout.getBackgroundImageData());
+      picture = new File(file.getParentFile(), file.getName() + "." + suffix);
+      Files.write(picture.toPath(), data);
+      layout.setBackgroundImage("./" + picture.getName());
+      layout.setBackgroundImageData(null);
+    }
+    else if (layout.getBackgroundImage() != null) {
+      // no other files than the current one
+      NixieTableLayout current = former != null ? NixieLayoutFile.readTableLayout(former) : null;
+      if (current == null || !layout.getBackgroundImage().equals(current.getBackgroundImage())) {
+        throw new IllegalArgumentException("The background image \"" + layout.getBackgroundImage() + "\" has not been uploaded.");
+      }
+      picture = new File(file.getParentFile(), NixieLayoutFile.fileName(layout.getBackgroundImage()));
+    }
+    write(file, NixieLayoutFile.writeTableLayout(layout, former));
+    deletePictures(game, picture);
+    LOG.info("Saved the display layout of \"{}\" to {}", game.getGameDisplayName(), file.getAbsolutePath());
+  }
+
+  private static void deletePictures(@NonNull Game game, @Nullable File used) throws IOException {
+    for (File picture : NixiePictures.find(game.getGameFile())) {
+      if (used == null || !picture.getName().equalsIgnoreCase(used.getName())) {
+        Files.delete(picture.toPath());
+      }
+    }
+  }
+
+  private static void validate(@NonNull NixieTableLayout layout) {
+    for (int size : new int[]{layout.getSourceWidth(), layout.getSourceHeight(), layout.getWidth(), layout.getHeight(), layout.getDisplayWidth(), layout.getDisplayHeight()}) {
+      if (size < 1 || size > NixieTableLayout.MAX_SIZE) {
+        throw new IllegalArgumentException("Invalid size " + size + ".");
+      }
+    }
+    if (layout.getDisplayX() < 0 || layout.getDisplayY() < 0 || layout.getDisplayX() + layout.getDisplayWidth() > layout.getWidth()
+        || layout.getDisplayY() + layout.getDisplayHeight() > layout.getHeight()) {
+      throw new IllegalArgumentException("The display is outside of the layout.");
+    }
+    if (!NixieTableLayout.SCREEN_STYLES.contains(layout.getStyle()) && !NixieSettings.DMD_STYLES.contains(layout.getStyle())) {
+      throw new IllegalArgumentException("Unknown display style \"" + layout.getStyle() + "\".");
+    }
+  }
+
   //------------------------------------------- layouts ---------------------------------------------------------------
 
   private void saveTableLayout(@NonNull Game game, @NonNull File folder, @NonNull NixieLayout layout) throws IOException {
     File file = getTableLayoutFile(game);
-    File source = findTableLayout(game);
+    File source = VideoDisplays.findLayoutFile(game);
     String text;
     if (source != null) {
       text = read(source);
@@ -242,17 +328,6 @@ public class NixieLayoutService {
     return new File(game.getGameFile().getParentFile(), FilenameUtils.getBaseName(game.getGameFile().getName()) + ".nix");
   }
 
-  @Nullable
-  private static File findTableLayout(@NonNull Game game) {
-    File file = getTableLayoutFile(game);
-    if (file.isFile()) {
-      return file;
-    }
-    File folder = game.getGameFile().getParentFile();
-    File folderFile = new File(folder, folder.getName() + ".nix");
-    return folderFile.isFile() ? folderFile : null;
-  }
-
   private static void readFolder(@NonNull File folder, @NonNull NixieLayout layout) throws IOException {
     NixieLayoutFile.Values values = new NixieLayoutFile.Values();
     for (File file : listLayouts(folder)) {
@@ -314,6 +389,21 @@ public class NixieLayoutService {
       return false;
     }
     saveTableRenderer(emulator, game, values, NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE);
+    return true;
+  }
+
+  /**
+   * Gives Nixie the highest priority on the ScoreView of the table, in the ini of the table.
+   *
+   * @return false if Nixie is drawn before B2S already
+   */
+  public boolean prioritizeNixie(@NonNull GameEmulator emulator, @NonNull Game game) throws IOException {
+    checkSupported(emulator);
+    Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
+    if (!VpxSettingsCheckService.checkScoreView(values, emulator, game).hasB2SBeforeNixie()) {
+      return false;
+    }
+    saveTableRenderer(emulator, game, values, NixieSettings.RENDERER_NIXIE, NixieSettings.RENDERER_B2S);
     return true;
   }
 

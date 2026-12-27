@@ -80,6 +80,7 @@ public class GameRepresentation {
 
   private boolean cardDisabled;
   private boolean backglassRandomized;
+  private boolean lcdTable;
   private boolean eventLogAvailable;
   private boolean ignoreUpdates;
 
@@ -215,6 +216,14 @@ public class GameRepresentation {
 
   public void setEventLogAvailable(boolean eventLogAvailable) {
     this.eventLogAvailable = eventLogAvailable;
+  }
+
+  public boolean isLcdTable() {
+    return lcdTable;
+  }
+
+  public void setLcdTable(boolean lcdTable) {
+    this.lcdTable = lcdTable;
   }
 
   public boolean isBackglassRandomized() {

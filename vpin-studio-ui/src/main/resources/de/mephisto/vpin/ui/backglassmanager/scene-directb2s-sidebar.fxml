@@ -94,6 +94,7 @@
                            <children>
                               <Button fx:id="validationUploadDmdBtn" mnemonicParsing="false" onAction="#onDMDUpload" styleClass="sm-alert-button" text="%backglass.sidebar.upload_dmd" />
                               <Button fx:id="validationPlaceDmdBtn" mnemonicParsing="false" onAction="#onPlaceScoreViewDmd" styleClass="sm-alert-button" text="%backglass.sidebar.place_dmd" />
+                              <Button fx:id="validationNixieBtn" mnemonicParsing="false" onAction="#onNixiePriority" styleClass="sm-alert-button" text="%backglass.nixie_priority.button" />
                               <Button fx:id="validationDmdPositionBtn" mnemonicParsing="false" onAction="#onDmdPosition" styleClass="sm-alert-button" text="%backglass.directb2s_admin.dmd_position" />
                               <Button fx:id="validationServerBtn" mnemonicParsing="false" onAction="#onB2SServer" styleClass="sm-alert-button" text="%backglass.sidebar.change_b2s_server" />
                               <Button mnemonicParsing="false" onAction="#onValidationSettings" styleClass="sm-alert-button">
@@ -414,6 +415,11 @@
                                                 <Label fx:id="nixieRendererLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" />
                                                 <Label styleClass="sm-hint" text="%backglass.nixie.style" GridPane.rowIndex="1" />
                                                 <Label fx:id="nixieStyleLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                                <CheckBox fx:id="lcdTableCheckbox" mnemonicParsing="false" onAction="#onLcdTable" styleClass="sm-text, sm-accent-checkbox" text="%backglass.nixie.lcd_table" GridPane.columnSpan="2" GridPane.rowIndex="2">
+                                                   <tooltip>
+                                                      <Tooltip prefWidth="400.0" text="%backglass.nixie.lcd_table.tooltip" wrapText="true" />
+                                                   </tooltip>
+                                                </CheckBox>
                                              </children>
                                              <padding>
                                                 <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />

@@ -118,6 +118,15 @@ public class DirectB2SModel extends BaseLoadingModel<DirectB2S, DirectB2SModel> 
     return backglassDetail != null ? backglassDetail.getGrillHeight() : 0;
   }
 
+  /** the Nixie plugin of VPX 10.9 should draw the ScoreView, but the backglass hides its layout */
+  public boolean isNixieLayoutHidden() {
+    return backglassDetail != null && backglassDetail.isB2sScoreView() && (backglassDetail.isNixieLayout() || backglassDetail.isLcdTable());
+  }
+
+  public boolean isNixieLayout() {
+    return backglassDetail != null && backglassDetail.isNixieLayout();
+  }
+
   public int getNbScores() {
     return backglassDetail != null ? backglassDetail.getNbScores() : 0;
   }

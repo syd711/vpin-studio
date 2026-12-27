@@ -23,6 +23,7 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
+import de.mephisto.vpin.server.vpx.VideoDisplays;
 import de.mephisto.vpin.server.vpx.VpxSettingsCheckService;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import de.mephisto.vpin.server.system.VidUtil;
@@ -494,6 +495,10 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
     if (emulator == null || !isB2SPluginUsed(detail.getEmulatorId(), game)) {
       return;
     }
+    if (game != null && isPluginEnabled(emulator, game, "Nixie")) {
+      detail.setLcdTable(VideoDisplays.isLcdTable(game));
+      detail.setNixieLayout(VideoDisplays.hasOwnLayout(game));
+    }
     VpxSettingsCheck.DisplayCheck scoreView = VpxSettingsCheckService.checkScoreView(vpxSettingsService.getCachedIniValues(emulator), emulator, game);
     String tableOutput = game != null ? getTableScoreViewOutput(game) : null;
     if (tableOutput != null ? !SCORE_VIEW_DISABLED.equals(tableOutput) : scoreView.isEnabled()) {
@@ -518,12 +523,17 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
 
   /**
    * Places a DMD on the DMD image of the backglass for the B2S plugin of VPX 10.9, like "Detect position" of the
-   * in-game editor of the plugin does. If no DMD area is found, a 4:1 area is centered on the image.
+   * in-game editor of the plugin does. If no DMD area is found, an area with the aspect
+   * ratio of the score display (usually 4:1) is centered on the image.
    * Nothing is changed if a DMD has been placed already, for .B2SPro files, for backglasses without DMD image and for
    * backglasses with score displays (games without DMD). The original file is kept as ".backup".
+   * Tables whose ScoreView is or should be drawn by the Nixie plugin are skipped too: tables with their own layout, and
+   * LCD tables if Nixie has the higher priority.
+   *
+   * @param game the table of the backglass, null if there is none
    */
   @NonNull
-  public ScoreViewDmdResult placeScoreViewDmd(int emuId, String filename) {
+  public ScoreViewDmdResult placeScoreViewDmd(int emuId, String filename, @Nullable Game game) {
     File b2sFile = getB2sFile(emuId, filename);
     if (b2sFile == null || !b2sFile.isFile()) {
       LOG.warn("Cannot place a DMD on {}, the file does not exist", filename);
@@ -541,14 +551,19 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
       if (!data.isDmdImageAvailable() || data.getDmdDisplays() > 0 || data.getNbScores() > 0) {
         return ScoreViewDmdResult.SKIPPED;
       }
+      if (game != null && isNixieScoreView(game)) {
+        LOG.info("Skipped {}, the score view of \"{}\" is drawn by the Nixie plugin", b2sFile.getAbsolutePath(), game.getGameDisplayName());
+        return ScoreViewDmdResult.SKIPPED;
+      }
+      float aspectRatio = VideoDisplays.getAspectRatio(game);
       BufferedImage image = readImage(b2sFile, emuId, filename, true);
       if (image == null) {
         LOG.warn("Cannot place a DMD on {}, the DMD image cannot be read", b2sFile.getAbsolutePath());
         return ScoreViewDmdResult.FAILED;
       }
-      Rectangle area = B2SDmdAreaDetector.detect(image, B2SDmdAreaDetector.DEFAULT_ASPECT_RATIO);
+      Rectangle area = B2SDmdAreaDetector.detect(image, aspectRatio);
       if (area == null) {
-        area = B2SDmdAreaDetector.centered(image.getWidth(), image.getHeight(), B2SDmdAreaDetector.DEFAULT_ASPECT_RATIO);
+        area = B2SDmdAreaDetector.centered(image.getWidth(), image.getHeight(), aspectRatio);
         LOG.info("No DMD area found on the DMD image of {}, centered on the image", b2sFile.getAbsolutePath());
       }
       new DirectB2SDataUpdater().addScoreViewDmdDisplay(b2sFile, area, true);
@@ -560,6 +575,32 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
       LOG.error("Failed to place the score view DMD of {}: {}", b2sFile.getAbsolutePath(), e.getMessage(), e);
       return ScoreViewDmdResult.FAILED;
     }
+  }
+
+  private boolean isNixieScoreView(@NonNull Game game) {
+    GameEmulator emulator = emulatorService.getGameEmulator(game.getEmulatorId());
+    if (emulator == null || !isPluginEnabled(emulator, game, "Nixie")) {
+      return false;
+    }
+    if (VideoDisplays.hasOwnLayout(game)) {
+      return true;
+    }
+    return VideoDisplays.isLcdTable(game)
+        && !VpxSettingsCheckService.checkScoreView(vpxSettingsService.getCachedIniValues(emulator), emulator, game).hasB2SBeforeNixie();
+  }
+
+  /**
+   * @return true if the table has a Nixie layout file (.nix) for the ScoreView, but the DMD image of its backglass is
+   * shown instead, because the backglass plugin has the higher priority
+   */
+  public boolean isNixieLayoutHidden(@NonNull Game game) {
+    GameEmulator emulator = emulatorService.getGameEmulator(game.getEmulatorId());
+    if (!isB2SPluginEmulator(emulator) || !isBackglassPluginEnabled(emulator, game) || !isPluginEnabled(emulator, game, "Nixie")
+        || !VideoDisplays.hasScoreViewLayout(game)) {
+      return false;
+    }
+    B2SDmdLayout layout = getDmdLayout(game);
+    return layout.isScoreViewEnabled() && layout.isB2sBeforeNixie() && layout.getDmdWidth() > 0;
   }
 
   /**
@@ -645,6 +686,7 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
     B2SDmdLayout layout = new B2SDmdLayout();
     layout.setGameId(game.getId());
     layout.setEmulatorId(game.getEmulatorId());
+    layout.setDisplayRatio(VideoDisplays.getAspectRatio(game));
 
     GameEmulator emulator = emulatorService.getGameEmulator(game.getEmulatorId());
     if (emulator != null) {

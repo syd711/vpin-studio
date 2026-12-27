@@ -5,7 +5,8 @@ package de.mephisto.vpin.restclient.directb2s;
  */
 public enum ScoreViewDmdResult {
   PLACED,
-  /** nothing to do: no DMD image, a DMD has been placed already, score displays (games without DMD) or a .B2SPro file */
+  /** nothing to do: no DMD image, a DMD has been placed already, score displays (games without DMD), a .B2SPro file or a table
+   * whose ScoreView is drawn by the Nixie plugin */
   SKIPPED,
   FAILED
 }

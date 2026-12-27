@@ -311,6 +311,20 @@ public class BackglassValidationServiceTest {
     d.setB2sScoreViewHidden(true);
     assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isTrue();
 
+    // right for LCD tables and tables with their own layout, but not if the backglass hides the layout
+    d.setLcdTable(true);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();
+    d.setLcdTable(false);
+    d.setNixieLayout(true);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();
+    d.setDmdDisplays(0);
+    d.setB2sScoreView(true);
+    d.setB2sScoreViewHidden(false);
+    assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isTrue();
+    d.setNixieLayout(false);
+    d.setB2sScoreView(false);
+    d.setB2sScoreViewHidden(true);
+
     // nothing placed: the plain DMD of Nixie is fine
     d.setDmdDisplays(0);
     assertThat(BackglassValidationService.isScoreViewDmdMissing(d)).isFalse();

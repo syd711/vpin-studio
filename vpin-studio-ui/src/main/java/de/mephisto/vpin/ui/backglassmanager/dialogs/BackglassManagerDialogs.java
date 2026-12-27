@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
+import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import javafx.stage.Stage;
 
 public class BackglassManagerDialogs {
@@ -18,6 +19,19 @@ public class BackglassManagerDialogs {
 
   public enum NixieChange {
     NONE, TABLE, ALL_TABLES
+  }
+
+  /**
+   * The layout file (.nix) of the table with a single display.
+   *
+   * @return true if it has been saved
+   */
+  static boolean openNixieTableLayout(Stage owner, int emulatorId, int gameId, NixieTableLayout layout) {
+    Stage stage = Dialogs.createStudioDialogStage(owner, NixieTableLayoutDialogController.class, "dialog-nixie-table-layout.fxml", Messages.get("backglass.nixie_layout.title"), null);
+    NixieTableLayoutDialogController controller = (NixieTableLayoutDialogController) stage.getUserData();
+    controller.setData(stage, emulatorId, gameId, layout);
+    stage.showAndWait();
+    return controller.isSaved();
   }
 
   /**

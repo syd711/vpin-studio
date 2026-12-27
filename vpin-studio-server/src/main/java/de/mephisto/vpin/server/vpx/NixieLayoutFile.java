@@ -1,13 +1,16 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
+import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -19,6 +22,10 @@ import java.util.function.UnaryOperator;
 final class NixieLayoutFile {
   private static final String DMD = "- DMD";
   private static final String SEGMENTS = "- SegDisplay";
+  private static final String SCREEN = "- Screen";
+  private static final String PICTURE = "- Picture";
+  private static final String SCORE_VIEW = "- ScoreView";
+  private static final String HEADER = "# Created by VPin Studio";
   private static final String AUTO = "Auto";
   private static final int NO_LEVEL = Integer.MAX_VALUE;
   static final String WHITE = "#FFFFFF";
@@ -48,6 +55,177 @@ final class NixieLayoutFile {
     private static String single(@NonNull Set<String> values) {
       return values.size() == 1 ? values.iterator().next() : null;
     }
+  }
+
+  /**
+   * @param scoreViews  the number of layouts for the ScoreView
+   * @param onlyScreens the ScoreView layouts have video screens, but no DMD or segment displays
+   * @param screenRatio width / height of the first video screen, 0 if unknown
+   */
+  record Summary(int scoreViews, boolean onlyScreens, float screenRatio) {
+    boolean isOwnLayout() {
+      return scoreViews == 1 || onlyScreens;
+    }
+  }
+
+  @NonNull
+  static Summary summarize(@NonNull String text) {
+    int scoreViews = 0;
+    boolean scoreView = false;
+    boolean screens = false;
+    boolean others = false;
+    float ratio = 0;
+    String visual = null;
+    for (Line line : parse(text)) {
+      if (line.level == 0) {
+        scoreView = SCORE_VIEW.equals(line.text);
+        scoreViews += scoreView ? 1 : 0;
+      }
+      if (line.level <= 2) {
+        visual = line.level == 2 && scoreView ? line.key : null;
+        screens |= SCREEN.equals(visual);
+        others |= isDisplay(visual);
+      }
+      else if (line.level == 3 && ratio == 0 && SCREEN.equals(visual) && "Size".equals(line.key)) {
+        int[] size = toInts(line.value, 2);
+        ratio = size != null && size[0] > 0 && size[1] > 0 ? (float) size[0] / size[1] : 0;
+      }
+    }
+    return new Summary(scoreViews, screens && !others, ratio);
+  }
+
+  /**
+   * @return the single display of the file, null if the file has anything that would be lost by
+   * {@link #writeTableLayout}: several layouts or displays, other windows, glass, tint, comments between the fields...
+   */
+  @Nullable
+  static NixieTableLayout readTableLayout(@NonNull String text) {
+    Map<String, String> fields = new LinkedHashMap<>();
+    String visual = null;
+    boolean section = false;
+    for (Line line : parse(text)) {
+      if (line.level == NO_LEVEL) {
+        if (section && !line.text.isEmpty()) {
+          return null;
+        }
+        continue;
+      }
+      if (line.level == 0) {
+        if (section || !SCORE_VIEW.equals(line.text)) {
+          return null;
+        }
+        section = true;
+        continue;
+      }
+      String key = line.key;
+      if (key == null) {
+        return null;
+      }
+      boolean known = switch (line.level) {
+        case 1 -> List.of("Width", "Height", "Visuals").contains(key) || ("Fit".equals(key) && "Contain".equals(line.value));
+        // the picture is drawn first
+        case 2 -> visual == null ? PICTURE.equals(key) || DMD.equals(key) || SCREEN.equals(key) : PICTURE.equals(visual) && (DMD.equals(key) || SCREEN.equals(key));
+        case 3 -> visual != null && ("Rect".equals(key) || (PICTURE.equals(visual) ? "Image" : "Style").equals(key) || (!PICTURE.equals(visual) && "Size".equals(key)));
+        default -> false;
+      };
+      if (!known) {
+        return null;
+      }
+      if (line.level == 2) {
+        visual = key;
+      }
+      if (fields.put((line.level == 3 ? visual : "") + key, line.value) != null) {
+        return null;
+      }
+    }
+    if (!DMD.equals(visual) && !SCREEN.equals(visual)) {
+      return null;
+    }
+    int[] size = toInts("[" + fields.get("Width") + "," + fields.get("Height") + "]", 2);
+    int[] source = toInts(fields.get(visual + "Size"), 2);
+    int[] rect = toInts(fields.get(visual + "Rect"), 4);
+    if (size == null || source == null || rect == null) {
+      return null;
+    }
+    NixieTableLayout layout = new NixieTableLayout();
+    layout.setWidth(size[0]);
+    layout.setHeight(size[1]);
+    layout.setSourceWidth(source[0]);
+    layout.setSourceHeight(source[1]);
+    layout.setDisplayX(rect[0]);
+    layout.setDisplayY(rect[1]);
+    layout.setDisplayWidth(rect[2]);
+    layout.setDisplayHeight(rect[3]);
+    layout.setStyle(fields.getOrDefault(visual + "Style", SCREEN.equals(visual) ? NixieTableLayout.STYLE_LCD : AUTO));
+    if (NixieTableLayout.SCREEN_STYLES.contains(layout.getStyle()) != SCREEN.equals(visual)) {
+      return null;
+    }
+    if (fields.containsKey(PICTURE)) {
+      int[] picture = toInts(fields.get(PICTURE + "Rect"), 4);
+      String image = fields.get(PICTURE + "Image");
+      if (image == null || picture == null || picture[0] != 0 || picture[1] != 0 || picture[2] != size[0] || picture[3] != size[1]) {
+        return null;
+      }
+      layout.setBackgroundImage(image);
+    }
+    return layout;
+  }
+
+  /**
+   * @param former the file that is replaced, the comments at its start are kept
+   */
+  @NonNull
+  static String writeTableLayout(@NonNull NixieTableLayout layout, @Nullable String former) {
+    boolean screen = NixieTableLayout.SCREEN_STYLES.contains(layout.getStyle());
+    List<String> lines = new ArrayList<>();
+    if (former != null) {
+      for (Line line : parse(former)) {
+        if (line.level != NO_LEVEL) {
+          break;
+        }
+        if (!line.text.isEmpty()) {
+          lines.add(line.text);
+        }
+      }
+    }
+    if (lines.isEmpty()) {
+      lines.add(HEADER);
+    }
+    lines.addAll(List.of("", SCORE_VIEW, "\tWidth: " + layout.getWidth(), "\tHeight: " + layout.getHeight(), "\tFit: Contain", "\tVisuals:"));
+    if (layout.getBackgroundImage() != null) {
+      lines.addAll(List.of("\t\t" + PICTURE + ":", "\t\t\tRect: [0,0," + layout.getWidth() + "," + layout.getHeight() + "]",
+          "\t\t\tImage: " + layout.getBackgroundImage()));
+    }
+    lines.addAll(List.of("\t\t" + (screen ? SCREEN : DMD) + ":",
+        "\t\t\tRect: [" + layout.getDisplayX() + "," + layout.getDisplayY() + "," + layout.getDisplayWidth() + "," + layout.getDisplayHeight() + "]",
+        "\t\t\tStyle: " + layout.getStyle(),
+        "\t\t\tSize: [" + layout.getSourceWidth() + "," + layout.getSourceHeight() + "]"));
+    return String.join("\r\n", lines) + "\r\n";
+  }
+
+  /** @return null if the text is no array of whole numbers with this length */
+  private static int @Nullable [] toInts(@Nullable String array, int length) {
+    if (array == null || !array.startsWith("[") || !array.endsWith("]")) {
+      return null;
+    }
+    String[] parts = array.substring(1, array.length() - 1).split(",");
+    if (parts.length != length) {
+      return null;
+    }
+    int[] result = new int[length];
+    for (int i = 0; i < length; i++) {
+      try {
+        float value = Float.parseFloat(parts[i].strip());
+        result[i] = (int) value;
+        if (result[i] != value) {
+          return null;
+        }
+      }
+      catch (NumberFormatException e) {
+        return null;
+      }
+    }
+    return result;
   }
 
   static void read(@NonNull String text, @NonNull Values values) {

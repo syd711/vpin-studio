@@ -125,6 +125,10 @@ public class B2SDmdPositionController extends BasePrevNextController {
   @FXML
   private ToggleButton ratioOff;
   @FXML
+  private ToggleButton ratio16x9;
+  @FXML
+  private ToggleButton ratio2;
+  @FXML
   private ToggleButton ratio3;
   @FXML
   private ToggleButton ratio4;
@@ -645,7 +649,7 @@ public class B2SDmdPositionController extends BasePrevNextController {
 
   private double getDetectionRatio() {
     DMDAspectRatio ratio = getAspectRatio();
-    return ratio.isKeepRatio() ? ratio.getValue() : DMDAspectRatio.ratio4x1.getValue();
+    return ratio.isKeepRatio() ? ratio.getValue() : layout.getDisplayRatio();
   }
 
   private void detect(boolean scoreView, double ratio, Consumer<@Nullable B2SDmdDisplay> consumer) {
@@ -838,12 +842,14 @@ public class B2SDmdPositionController extends BasePrevNextController {
     parentpane.setBottom(null);
 
     ratioOff.setUserData(DMDAspectRatio.ratioOff);
+    ratio16x9.setUserData(DMDAspectRatio.ratio16x9);
+    ratio2.setUserData(DMDAspectRatio.ratio2x1);
     ratio3.setUserData(DMDAspectRatio.ratio3x1);
     ratio4.setUserData(DMDAspectRatio.ratio4x1);
     ratio8.setUserData(DMDAspectRatio.ratio8x1);
-    ratioGroup.getToggles().addAll(ratioOff, ratio3, ratio4, ratio8);
+    ratioGroup.getToggles().addAll(ratioOff, ratio16x9, ratio2, ratio3, ratio4, ratio8);
     ratioOff.setSelected(true);
-    SegmentedToggles.keepSelected(ratioOff, ratio3, ratio4, ratio8);
+    SegmentedToggles.keepSelected(ratioOff, ratio16x9, ratio2, ratio3, ratio4, ratio8);
     ratioGroup.selectedToggleProperty().addListener((obs, o, toggle) -> {
       if (toggle != null && !updating) {
         dragBoxes.forEach(box -> box.setAspectRatio(getAspectRatio().getValue()));

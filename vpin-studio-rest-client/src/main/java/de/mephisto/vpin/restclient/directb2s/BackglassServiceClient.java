@@ -325,7 +325,8 @@ public class BackglassServiceClient extends VPinStudioClientService {
   }
 
   /**
-   * VPX 10.9: places the DMD on the DMD image of the backglass for the B2S plugin, the original file is kept as backup
+   * VPX 10.9: places the DMD on the DMD image of the backglass for the B2S plugin, the original file is kept as backup.
+   * Tables whose ScoreView is or should be drawn by the Nixie plugin are skipped.
    */
   public ScoreViewDmdResult placeScoreViewDmd(int emulatorId, String fileName) {
     Map<String, Object> params = new HashMap<>();

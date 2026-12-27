@@ -34,7 +34,18 @@ public class B2SDmdLayout {
   private boolean b2sBeforeNixie;
   private boolean tablePriorities;
 
+  /** width / height of the score display of the game, 4:1 if it is not known */
+  private double displayRatio = 4;
+
   private List<B2SDmdDisplay> displays = new ArrayList<>();
+
+  public double getDisplayRatio() {
+    return displayRatio;
+  }
+
+  public void setDisplayRatio(double displayRatio) {
+    this.displayRatio = displayRatio;
+  }
 
   public int getGameId() {
     return gameId;

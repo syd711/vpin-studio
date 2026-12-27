@@ -24,6 +24,57 @@ public class NixieSettings {
   /** null without a table */
   private NixieLayout table;
   private NixieLayout global;
+  /** the single display of the .nix file of the table, a suggestion if there is no file, null if it can't be edited */
+  private NixieTableLayout tableLayout;
+  /** the table has a .nix file with a single display */
+  private boolean tableLayoutCustom;
+  /** false if the .nix file of the table has several layouts or displays */
+  private boolean tableLayoutEditable;
+  /** marked as LCD table, or detected by its .nix file */
+  private boolean lcdTable;
+  /** the .nix file of the table has been made for its display, B2S should not draw the ScoreView */
+  private boolean ownLayout;
+
+  @Nullable
+  public NixieTableLayout getTableLayout() {
+    return tableLayout;
+  }
+
+  public void setTableLayout(NixieTableLayout tableLayout) {
+    this.tableLayout = tableLayout;
+  }
+
+  public boolean isTableLayoutCustom() {
+    return tableLayoutCustom;
+  }
+
+  public void setTableLayoutCustom(boolean tableLayoutCustom) {
+    this.tableLayoutCustom = tableLayoutCustom;
+  }
+
+  public boolean isTableLayoutEditable() {
+    return tableLayoutEditable;
+  }
+
+  public void setTableLayoutEditable(boolean tableLayoutEditable) {
+    this.tableLayoutEditable = tableLayoutEditable;
+  }
+
+  public boolean isLcdTable() {
+    return lcdTable;
+  }
+
+  public void setLcdTable(boolean lcdTable) {
+    this.lcdTable = lcdTable;
+  }
+
+  public boolean isOwnLayout() {
+    return ownLayout;
+  }
+
+  public void setOwnLayout(boolean ownLayout) {
+    this.ownLayout = ownLayout;
+  }
 
   public boolean isPluginEnabled() {
     return pluginEnabled;

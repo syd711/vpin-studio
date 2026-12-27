@@ -54,6 +54,12 @@
                         <Label fx:id="pathLabel" minHeight="-Infinity" styleClass="sm-small" text=" " textOverrun="LEADING_ELLIPSIS" />
                      </children>
                   </VBox>
+                  <HBox fx:id="layoutBox" alignment="CENTER_LEFT" spacing="12.0">
+                     <children>
+                        <Label fx:id="layoutLabel" maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="layoutBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onTableLayout" styleClass="sm-button" text="%backglass.nixie_layout.button" />
+                     </children>
+                  </HBox>
                   <GridPane fx:id="form" hgap="12.0" vgap="10.0">
                      <columnConstraints>
                         <ColumnConstraints minWidth="190.0" prefWidth="190.0" />

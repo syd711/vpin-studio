@@ -48,6 +48,12 @@ public class DirectB2SDetail {
   /** VPX 10.9 shows no score view on purpose: it is hidden for the table, or the DMD is placed on the backglass image */
   private boolean dmdImageUnused;
 
+  /** an LCD table: its score display is not a 4:1 DMD and usually drawn by the Nixie plugin */
+  private boolean lcdTable;
+
+  /** the table has a layout file (.nix) made for its display, the Nixie plugin should draw the ScoreView */
+  private boolean nixieLayout;
+
   /** the plugins of VPX 10.9 draw the DMD, but the table hides the score view and has no DMD on the backglass image */
   private boolean noVisibleDmd;
 
@@ -85,6 +91,22 @@ public class DirectB2SDetail {
 
   public void setNoVisibleDmd(boolean noVisibleDmd) {
     this.noVisibleDmd = noVisibleDmd;
+  }
+
+  public boolean isLcdTable() {
+    return lcdTable;
+  }
+
+  public void setLcdTable(boolean lcdTable) {
+    this.lcdTable = lcdTable;
+  }
+
+  public boolean isNixieLayout() {
+    return nixieLayout;
+  }
+
+  public void setNixieLayout(boolean nixieLayout) {
+    this.nixieLayout = nixieLayout;
   }
 
   public boolean isDmdImageUnused() {

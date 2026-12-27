@@ -430,6 +430,7 @@ public class VpaService implements InitializingBean {
       studioData.setComment(game.getComment());
       studioData.setCardsDisabled(game.isCardDisabled());
       studioData.setBackglassRandomized(game.isBackglassRandomized());
+      studioData.setLcdTable(game.isLcdTable());
       studioData.setIgnoredValidations(ValidationState.toIdString(game.getIgnoredValidations()));
       if (!zipStudioDetails(jobDescriptor, studioData, zipOut)) {
         return;

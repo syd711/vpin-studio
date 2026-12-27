@@ -145,6 +145,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   @FXML
   private Button validationPlaceDmdBtn;
   @FXML
+  private Button validationNixieBtn;
+  @FXML
   private Button validationDmdPositionBtn;
 
   @FXML
@@ -384,6 +386,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private Label nixieStyleLabel;
 
   @FXML
+  private CheckBox lcdTableCheckbox;
+
+  @FXML
   private Button nixieBtn;
 
   @FXML
@@ -578,6 +583,10 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
   private void placeScoreViewDmd(int emulatorId, int gameId, String selectedVersion, VpxSettingsCheck.@Nullable DisplayCheck scoreView) {
     boolean hidden = scoreView != null && !scoreView.hasB2SBeforeNixie();
     boolean tablePriorities = scoreView != null && scoreView.isTablePriorities();
+    if (nixieSettings != null && (nixieSettings.isOwnLayout() || (nixieSettings.isLcdTable() && hidden))) {
+      WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.sidebar.place_dmd"), Messages.get("backglass.place_dmd.nixie"));
+      return;
+    }
     String help1 = Messages.get("backglass.place_dmd.help1");
     if (scoreView != null && !scoreView.isEnabled()) {
       help1 += " " + Messages.get("backglass.place_dmd.scoreview_disabled");
@@ -622,7 +631,10 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
         })
         .thenAcceptLater(placeResult -> {
           boolean placed = placeResult == ScoreViewDmdResult.PLACED;
-          if (!placed && !alreadyPlaced) {
+          if (!alreadyPlaced && placeResult == ScoreViewDmdResult.SKIPPED) {
+            WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.sidebar.place_dmd"), Messages.get("backglass.place_dmd.nixie"));
+          }
+          else if (!placed && !alreadyPlaced) {
             WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("backglass.place_dmd.failed"));
           }
           else if (alreadyPlaced && !changePriority) {
@@ -954,6 +966,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     validationUploadDmdBtn.managedProperty().bindBidirectional(validationUploadDmdBtn.visibleProperty());
     validationServerBtn.managedProperty().bindBidirectional(validationServerBtn.visibleProperty());
     validationPlaceDmdBtn.managedProperty().bindBidirectional(validationPlaceDmdBtn.visibleProperty());
+    validationNixieBtn.managedProperty().bindBidirectional(validationNixieBtn.visibleProperty());
     validationDmdPositionBtn.managedProperty().bindBidirectional(validationDmdPositionBtn.visibleProperty());
     placeDmdBtn.managedProperty().bindBidirectional(placeDmdBtn.visibleProperty());
     placeDmdBtn.setVisible(false);
@@ -1549,6 +1562,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
     nixieStateLabel.setText("");
     nixieRendererLabel.setText("-");
     nixieStyleLabel.setText("-");
+    lcdTableCheckbox.setSelected(false);
+    lcdTableCheckbox.setDisable(true);
     if (emulatorId == -1) {
       return;
     }
@@ -1568,8 +1583,45 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
           nixieStyleLabel.setText(Messages.get("backglass.nixie.styles", layout.getDmdStyle() != null ? layout.getDmdStyle() : mixed,
               layout.getSegmentStyle() != null ? layout.getSegmentStyle() : mixed));
           nixieBtn.setDisable(false);
+          boolean marked = game != null && game.getId() == gameId && game.isLcdTable();
+          lcdTableCheckbox.setSelected(settings.isLcdTable());
+          // detected by its layout file: nothing to mark
+          lcdTableCheckbox.setDisable(settings.getTable() == null || (settings.isLcdTable() && !marked));
         })
         .onErrorLater(ex -> LOG.error("Failed to read the Nixie settings: {}", ex.getMessage()));
+  }
+
+  @FXML
+  private void onLcdTable() {
+    GameRepresentation targetGame = game;
+    if (targetGame == null) {
+      return;
+    }
+    boolean lcdTable = lcdTableCheckbox.isSelected();
+    JFXFuture
+        .supplyAsync(() -> {
+          // saving writes other fields too, so never save the outdated game of the sidebar
+          GameRepresentation current = client.getGameService().getGame(targetGame.getId());
+          current.setLcdTable(lcdTable);
+          return client.getGameService().saveGame(current);
+        })
+        // checks the backglass again
+        .thenAcceptLater(saved -> EventManager.getInstance().notifyTableChange(targetGame.getId(), null))
+        .onErrorLater(e -> {
+          if (game == targetGame) {
+            lcdTableCheckbox.setSelected(!lcdTable);
+          }
+          WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("backglass.sidebar.randomize.failed"), e.getMessage());
+        });
+  }
+
+  /** for this table only */
+  @FXML
+  private void onNixiePriority() {
+    GameRepresentation targetGame = game;
+    if (targetGame != null) {
+      NixiePriority.prioritize(stage, targetGame.getId(), () -> EventManager.getInstance().notifyTableChange(targetGame.getId(), targetGame.getRom()));
+    }
   }
 
   @FXML
@@ -1963,7 +2015,9 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       validationUploadDmdBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_FULLDMD
           || validationCode == BackglassValidationCode.CODE_WRONG_FULLDMD_RATIO);
       validationServerBtn.setVisible(validationCode == BackglassValidationCode.CODE_B2SPRO_UNSUPPORTED);
-      validationPlaceDmdBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_SCOREVIEW_DMD);
+      boolean noScoreViewDmd = validationCode == BackglassValidationCode.CODE_NO_SCOREVIEW_DMD;
+      validationPlaceDmdBtn.setVisible(noScoreViewDmd && !model.isNixieLayout());
+      validationNixieBtn.setVisible(noScoreViewDmd && model.isNixieLayoutHidden());
       validationDmdPositionBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_VISIBLE_DMD);
       validationError.setVisible(true);
     }

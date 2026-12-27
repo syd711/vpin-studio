@@ -36,6 +36,16 @@
 - **Freezy Updates**: Freezy can be installed and updated from a remote Studio client, not only on the cabinet.
 - **Ignored Component Versions**: Versions ignored in the "Updates" view stay in the release list, marked as "ignored", and can
   be offered as update again with "Show ignored versions again".
+- **LCD Tables**: Tables of VPX 10.9 with a video screen instead of a DMD (e.g. Stern SPIKE 2, Spooky Pinball) are detected by
+  their `.nix` file or can be marked as "LCD table" in the backglass manager. "Place DMD" and the backglass validation skip them
+  if the Nixie plugin draws the ScoreView. If the DMD image of the backglass hides the `.nix` layout of a table, the validation
+  offers "Let Nixie draw the ScoreView" for this table only, the same question is shown after the upload of a `.nix` file.
+- **Display Layout**: The "Score Display (Nixie)" dialog of the backglass manager can create and edit the `.nix` file of a table
+  with a single display: style, resolution, position, size and background image. Files with several layouts or displays are not
+  changed. The Jetsons, Domino's, Rob Zombie and Spider-Man Home Edition start with the resolution of their display, because
+  Nixie has no layout for them.
+- **DMD Position**: "Place DMD" and "Detect" use the shape of the display of the game instead of always 4:1, e.g. 2:1 for The
+  Jetsons and 4:3 for Pinball 2000. The dialog for VPX 10.9 has the additional ratios 16:9 and 2:1.
 - **Fixes**:
   - An update was shown for components that are newer than the latest release, e.g. for development builds of Freezy.
   - The disabled install button of the "Updates" view did not explain that most components can only be installed with the Studio

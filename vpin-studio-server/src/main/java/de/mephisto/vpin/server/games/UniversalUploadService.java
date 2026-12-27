@@ -245,7 +245,7 @@ public class UniversalUploadService {
     try {
       if (isVpx109(game.getEmulator())
           && backglassService.isPluginDmd(game) && game.getDirectB2SFile().isFile()) {
-        backglassService.placeScoreViewDmd(game.getEmulatorId(), BackglassNamingHelper.getRelativeBackglassFileName(game));
+        backglassService.placeScoreViewDmd(game.getEmulatorId(), BackglassNamingHelper.getRelativeBackglassFileName(game), game);
         gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.DIRECTB2S, null);
       }
     }

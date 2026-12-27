@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.directb2s.B2SDmdLayout;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SData;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SDataScore;
 import de.mephisto.vpin.restclient.directb2s.DirectB2SDetail;
+import de.mephisto.vpin.restclient.directb2s.ScoreViewDmdResult;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.server.VPinStudioException;
@@ -301,5 +302,78 @@ class BackglassServiceDmdLayoutTest {
     when(vpxSettingsService.isPluginEnabled(emulator, "B2S")).thenReturn(false);
     assertThat(service.isScreenResIgnored(1, null)).isFalse();
     assertThat(service.isScreenResIgnored(1, game)).isTrue();
+  }
+
+  /** a table next to the backglass, with a layout of the Nixie plugin or without */
+  private Game nixieTable(boolean layout, String b2s, String nixie) throws Exception {
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    when(vpxSettingsService.isPluginEnabled(emulator, "Nixie")).thenReturn(true);
+    when(vpxSettingsService.isPluginEnabled(emulator, "B2S")).thenReturn(true);
+    when(vpxSettingsService.getCachedIniValues(emulator))
+        .thenReturn(Map.of("scoreview", Map.of("scoreviewoutput", "1", "priority.nixie", nixie, "priority.b2s", b2s)));
+    if (layout) {
+      Files.writeString(folder.resolve("table.nix"), "- ScoreView\n\tWidth: 16\n\tHeight: 9\n\tVisuals:\n\t\t- Screen:\n\t\t\tRect: [0,0,16,9]\n\t\t\tSize: [16, 9]\n");
+    }
+    Game game = new Game();
+    game.setEmulator(emulator);
+    game.setGameFile(folder.resolve("table.vpx").toFile());
+    game.setGameFileName("table.vpx");
+    return game;
+  }
+
+  private void writeDmdImage(int width, int height) throws Exception {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", out);
+    Files.writeString(file.toPath(), "<DirectB2SData Version=\"1.27\"><Name Value=\"Test\"/><Images><DMDImage Value=\""
+        + Base64.getEncoder().encodeToString(out.toByteArray()) + "\"/></Images></DirectB2SData>", StandardCharsets.UTF_8);
+  }
+
+  @Test
+  void tablesOfTheNixiePluginAreNotPlaced() throws Exception {
+    writeDmdImage(400, 200);
+    String original = Files.readString(file.toPath());
+    // its own layout, whatever has the priority now
+    assertThat(service.placeScoreViewDmd(1, NAME, nixieTable(true, "30", "20"))).isEqualTo(ScoreViewDmdResult.SKIPPED);
+    Files.delete(folder.resolve("table.nix"));
+    // marked as LCD table, drawn by Nixie
+    Game lcd = nixieTable(false, "10", "20");
+    lcd.setLcdTable(true);
+    assertThat(service.placeScoreViewDmd(1, NAME, lcd)).isEqualTo(ScoreViewDmdResult.SKIPPED);
+    assertThat(Files.readString(file.toPath())).isEqualTo(original);
+    // drawn by B2S
+    lcd = nixieTable(false, "30", "20");
+    lcd.setLcdTable(true);
+    assertThat(service.placeScoreViewDmd(1, NAME, lcd)).isEqualTo(ScoreViewDmdResult.PLACED);
+  }
+
+  @Test
+  void aLayoutIsOnlyHiddenByAnImageOfTheBackglassPlugin() throws Exception {
+    Game game = nixieTable(true, "30", "20");
+    ReflectionTestUtils.setField(game, "emulator", emulator);
+    when(vpxSettingsService.getTableIniValue(any(), any(), any())).thenReturn(null);
+    DirectB2SDetail detail = new DirectB2SDetail();
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, new DirectB2SData(), emulator, game);
+    assertThat(detail.isB2sScoreView()).isTrue();
+    assertThat(detail.isNixieLayout()).isTrue();
+    assertThat(detail.isLcdTable()).isTrue();
+
+    // without Nixie, B2S is the only one that can draw it
+    when(vpxSettingsService.isPluginEnabled(emulator, "Nixie")).thenReturn(false);
+    detail = new DirectB2SDetail();
+    ReflectionTestUtils.invokeMethod(service, "setScoreViewState", detail, new DirectB2SData(), emulator, game);
+    assertThat(detail.isNixieLayout()).isFalse();
+    assertThat(service.isNixieLayoutHidden(game)).isFalse();
+    writeDmdImage(400, 200);
+    assertThat(service.placeScoreViewDmd(1, NAME, game)).isEqualTo(ScoreViewDmdResult.PLACED);
+  }
+
+  @Test
+  void theDmdIsPlacedWithTheShapeOfTheDisplay() throws Exception {
+    writeDmdImage(400, 400);
+    Game game = nixieTable(false, "30", "20");
+    game.setRom("jetsons_004");
+    assertThat(service.placeScoreViewDmd(1, NAME, game)).isEqualTo(ScoreViewDmdResult.PLACED);
+    B2SDmdDisplay display = service.getDirectB2SData(1, NAME).getDmdDisplayList().getFirst();
+    assertThat((double) display.getWidth() / display.getHeight()).isCloseTo(2d, org.assertj.core.api.Assertions.within(0.05));
   }
 }

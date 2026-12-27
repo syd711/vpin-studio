@@ -6,6 +6,15 @@ public class BackupDataStudio {
   private String ignoredValidations;
   private boolean cardsDisabled;
   private boolean backglassRandomized;
+  private boolean lcdTable;
+
+  public boolean isLcdTable() {
+    return lcdTable;
+  }
+
+  public void setLcdTable(boolean lcdTable) {
+    this.lcdTable = lcdTable;
+  }
 
   public boolean isBackglassRandomized() {
     return backglassRandomized;

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane fx:id="root" prefWidth="620.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.backglassmanager.dialogs.NixieTableLayoutDialogController">
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+   </top>
+   <center>
+      <VBox spacing="12.0">
+         <children>
+            <Label minHeight="-Infinity" styleClass="sm-hint" text="%backglass.nixie_layout.description" wrapText="true" />
+            <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+               <children>
+                  <GridPane hgap="12.0" vgap="10.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="190.0" prefWidth="190.0" />
+                        <ColumnConstraints hgrow="ALWAYS" />
+                     </columnConstraints>
+                     <children>
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.style" GridPane.rowIndex="0" />
+                        <ComboBox fx:id="styleCombo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
+                        <Label fx:id="styleHintLabel" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.source" GridPane.rowIndex="2" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                           <children>
+                              <Spinner fx:id="sourceWidthSpinner" prefWidth="110.0" />
+                              <Label styleClass="sm-hint" text="x" />
+                              <Spinner fx:id="sourceHeightSpinner" prefWidth="110.0" />
+                           </children>
+                        </HBox>
+                        <Label minHeight="-Infinity" styleClass="sm-hint" text="%backglass.nixie_layout.source_help" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.size" GridPane.rowIndex="4" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                           <children>
+                              <Spinner fx:id="widthSpinner" prefWidth="110.0" />
+                              <Label styleClass="sm-hint" text="x" />
+                              <Spinner fx:id="heightSpinner" prefWidth="110.0" />
+                           </children>
+                        </HBox>
+                        <Label minHeight="-Infinity" styleClass="sm-hint" text="%backglass.nixie_layout.size_help" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.position" GridPane.rowIndex="6" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                           <children>
+                              <Spinner fx:id="xSpinner" prefWidth="110.0" />
+                              <Label styleClass="sm-hint" text="/" />
+                              <Spinner fx:id="ySpinner" prefWidth="110.0" />
+                           </children>
+                        </HBox>
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.display_size" GridPane.rowIndex="7" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="7">
+                           <children>
+                              <Spinner fx:id="displayWidthSpinner" prefWidth="110.0" />
+                              <Label styleClass="sm-hint" text="x" />
+                              <Spinner fx:id="displayHeightSpinner" prefWidth="110.0" />
+                              <Button mnemonicParsing="false" onAction="#onFit" styleClass="sm-button" text="%backglass.nixie_layout.fit" />
+                           </children>
+                        </HBox>
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.image" GridPane.rowIndex="8" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="8">
+                           <children>
+                              <Label fx:id="imageLabel" maxWidth="1.7976931348623157E308" styleClass="sm-text" HBox.hgrow="ALWAYS" />
+                              <Button minWidth="-Infinity" mnemonicParsing="false" onAction="#onImage" styleClass="sm-button" text="%backglass.nixie_layout.select" />
+                              <Button fx:id="imageRemoveBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onImageRemove" styleClass="sm-button" text="%backglass.nixie_layout.remove" />
+                           </children>
+                        </HBox>
+                        <Label styleClass="sm-text" text="%backglass.nixie_layout.preview" GridPane.rowIndex="9" />
+                        <Pane fx:id="preview" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" GridPane.columnIndex="1" GridPane.rowIndex="9">
+                           <children>
+                              <Region fx:id="previewLayout" managed="false" styleClass="sm-inset" />
+                              <Region fx:id="previewDisplay" managed="false" styleClass="sm-tile, sm-tile-bordered" />
+                           </children>
+                        </Pane>
+                     </children>
+                  </GridPane>
+                  <Label fx:id="errorLabel" minHeight="-Infinity" styleClass="sm-text, c-text-danger" text=" " wrapText="true" />
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+               </padding>
+            </VBox>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%common.cancel" />
+            <Button fx:id="saveBtn" defaultButton="true" mnemonicParsing="false" onAction="#onSave" styleClass="submit-button" text="%common.save" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
+</BorderPane>

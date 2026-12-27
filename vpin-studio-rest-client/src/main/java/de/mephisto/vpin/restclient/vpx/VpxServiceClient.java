@@ -314,6 +314,41 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Writes the .nix file of the table with a single display.
+   *
+   * @throws IllegalStateException with the message of the server
+   */
+  public NixieSettings saveNixieTableLayout(int emulatorId, int gameId, NixieTableLayout layout) {
+    try {
+      return getRestClient().post(API + "vpx/nixie/" + emulatorId + "/tablelayout/" + gameId, layout, NixieSettings.class);
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
+   * @return true if the DMD image of the backglass hides the .nix layout of the table on the ScoreView
+   */
+  public boolean isNixieLayoutHidden(int gameId) {
+    return Boolean.TRUE.equals(getRestClient().get(API + "vpx/nixie/" + gameId + "/hidden", Boolean.class));
+  }
+
+  /**
+   * Lets the Nixie plugin draw the ScoreView of this table only, in the ini of the table.
+   *
+   * @throws IllegalStateException with the message of the server, e.g. because VPX is running
+   */
+  public boolean prioritizeNixie(int gameId) {
+    try {
+      return Boolean.TRUE.equals(getRestClient().post(API + "vpx/nixie/" + gameId + "/prioritize", new HashMap<>(), Boolean.class));
+    }
+    catch (RestClientResponseException e) {
+      throw toException(e);
+    }
+  }
+
+  /**
    * Removes the customized layouts, see {@link #saveNixieLayout(int, int, NixieLayout)}.
    */
   public NixieSettings resetNixieLayout(int emulatorId, int gameId) {

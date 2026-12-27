@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.server.vpx.NixiePictures;
 import de.mephisto.vpin.connectors.vps.matcher.VpsMatch;
 import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
@@ -647,6 +648,7 @@ public class GameMediaService extends MediaService {
               de.mephisto.vpin.restclient.util.FileUtils.renameToBaseName(sidecarFile, name);
             }
           }
+          NixiePictures.rename(game.getGameFile().getParentFile(), existingName, name);
 
           //media of the medias folder named after the table file, e.g. captured by the built-in frontend of VPX
           if (game.isVpxGame() && tableFolder != null) {
@@ -1070,6 +1072,7 @@ public class GameMediaService extends MediaService {
         game.setComment(backupDataStudio.getComment());
         game.setCardDisabled(backupDataStudio.isCardsDisabled());
         game.setBackglassRandomized(backupDataStudio.isBackglassRandomized());
+        game.setLcdTable(backupDataStudio.isLcdTable());
         game.setIgnoredValidations(ValidationState.toIds(backupDataStudio.getIgnoredValidations()));
         gameService.save(game);
         LOG.info("Restored VPin-Studio data for {}", game.getGameDisplayName());
@@ -1839,6 +1842,10 @@ public class GameMediaService extends MediaService {
         for (String suffix : GameMoveCopyService.TABLE_SIDECAR_SUFFIXES) {
           success &= step(game, "." + suffix + " file", () -> deleteFileUnlessShared(game, otherGames, "." + suffix + " file",
               g -> g.getGameFile() != null ? new File(g.getGameFile().getParentFile(), FilenameUtils.getBaseName(g.getGameFile().getName()) + "." + suffix) : null));
+        }
+        for (File picture : NixiePictures.find(game.getGameFile())) {
+          success &= step(game, "background image of the .nix file", () -> deleteFileUnlessShared(game, otherGames, "background image of the .nix file",
+              g -> g.getGameFile() != null ? NixiePictures.find(g.getGameFile()).stream().filter(picture::equals).findFirst().orElse(null) : null));
         }
       }
     }

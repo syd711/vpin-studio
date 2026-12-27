@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
 import de.mephisto.vpin.restclient.vpx.DmdWindows;
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
+import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.restclient.vpx.VpxFirstStart;
 import de.mephisto.vpin.restclient.vpx.VpxPauseKey;
@@ -29,6 +30,7 @@ import de.mephisto.vpin.server.resources.ResourceLoader;
 import de.mephisto.vpin.server.system.SystemService;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -90,6 +92,9 @@ public class VPXResource {
 
   @Autowired
   private NixieLayoutService nixieLayoutService;
+
+  @Autowired
+  private de.mephisto.vpin.server.directb2s.BackglassService backglassService;
 
   @Autowired
   private DmdWindowsService dmdWindowsService;
@@ -416,6 +421,46 @@ public class VPXResource {
     return getNixieSettings(emulatorId, gameId);
   }
 
+  /**
+   * Writes the .nix file of the table with a single display, see {@link NixieLayoutService#saveTableLayout}.
+   */
+  @PostMapping("/nixie/{emulatorId}/tablelayout/{gameId}")
+  public NixieSettings saveNixieTableLayout(@PathVariable("emulatorId") int emulatorId, @PathVariable("gameId") int gameId, @RequestBody NixieTableLayout layout) {
+    try {
+      nixieLayoutService.saveTableLayout(getVpxEmulator(emulatorId), requireEmulatorGame(emulatorId, gameId), layout);
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
+    return getNixieSettings(emulatorId, gameId);
+  }
+
+  /**
+   * @return true if the DMD image of the backglass hides the .nix layout of the table on the ScoreView
+   */
+  @GetMapping("/nixie/{gameId}/hidden")
+  public boolean isNixieLayoutHidden(@PathVariable("gameId") int gameId) {
+    Game game = gameService.getGame(gameId);
+    return game != null && game.isVpxGame() && backglassService.isNixieLayoutHidden(game);
+  }
+
+  /**
+   * Lets the Nixie plugin draw the ScoreView of this table, in the ini of the table.
+   */
+  @PostMapping("/nixie/{gameId}/prioritize")
+  public boolean prioritizeNixie(@PathVariable("gameId") int gameId) {
+    Game game = gameService.getGame(gameId);
+    if (game == null || game.getGameFile() == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No table with id " + gameId);
+    }
+    try {
+      return nixieLayoutService.prioritizeNixie(getVpxEmulator(game.getEmulatorId()), game);
+    }
+    catch (IOException | RuntimeException e) {
+      throw settingsError(e);
+    }
+  }
+
   @PostMapping("/nixie/{emulatorId}/reset")
   public NixieSettings resetNixieLayout(@PathVariable("emulatorId") int emulatorId, @RequestParam(value = "gameId", defaultValue = "-1") int gameId) {
     try {
@@ -498,6 +543,15 @@ public class VPXResource {
     }
     Game game = gameService.getGame(gameId);
     if (game == null || game.getEmulatorId() != emulatorId || game.getGameFile() == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No table with id " + gameId);
+    }
+    return game;
+  }
+
+  @NonNull
+  private Game requireEmulatorGame(int emulatorId, int gameId) {
+    Game game = getEmulatorGame(emulatorId, gameId);
+    if (game == null) {
       throw new ResponseStatusException(NOT_FOUND, "No table with id " + gameId);
     }
     return game;

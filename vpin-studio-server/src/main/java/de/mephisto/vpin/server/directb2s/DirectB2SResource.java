@@ -488,7 +488,7 @@ public class DirectB2SResource {
    */
   @PostMapping("/placeScoreViewDmd")
   public ScoreViewDmdResult placeScoreViewDmd(@JsonArg("emulatorId") int emulatorId, @JsonArg("fileName") String fileName) {
-    ScoreViewDmdResult result = backglassService.placeScoreViewDmd(emulatorId, fileName);
+    ScoreViewDmdResult result = backglassService.placeScoreViewDmd(emulatorId, fileName, gameService.getGameByDirectB2S(emulatorId, fileName));
     if (result == ScoreViewDmdResult.PLACED) {
       notifyScoreViewDmdPlaced(emulatorId, fileName);
     }

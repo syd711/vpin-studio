@@ -37,7 +37,8 @@ public class BackglassValidationTexts {
       }
       case CODE_NO_SCOREVIEW_DMD: {
         label = Messages.get("validation.backglass.no_scoreview_dmd.label");
-        text = Messages.get("validation.backglass.no_scoreview_dmd.text");
+        text = Messages.get(model.isNixieLayout() ? "validation.backglass.no_scoreview_dmd.text_nixie"
+            : model.isNixieLayoutHidden() ? "validation.backglass.no_scoreview_dmd.text_lcd" : "validation.backglass.no_scoreview_dmd.text");
         break;
       }
       case CODE_NO_VISIBLE_DMD: {

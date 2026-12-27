@@ -6,6 +6,7 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.vpx.NixieLayout;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
+import de.mephisto.vpin.ui.backglassmanager.NixiePriority;
 import de.mephisto.vpin.ui.util.PreferenceBindingUtil;
 import de.mephisto.vpin.ui.util.SegmentedToggles;
 import javafx.collections.FXCollections;
@@ -53,6 +54,12 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
   private Label stateLabel;
   @FXML
   private Label pathLabel;
+  @FXML
+  private HBox layoutBox;
+  @FXML
+  private Label layoutLabel;
+  @FXML
+  private Button layoutBtn;
   @FXML
   private HBox warningBox;
   @FXML
@@ -212,6 +219,11 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
     pathLabel.setText(path != null ? path : " ");
     pathLabel.setTooltip(path != null ? new Tooltip(path) : null);
 
+    layoutBox.setVisible(isTableScope());
+    layoutBtn.setDisable(!settings.isTableLayoutEditable());
+    layoutLabel.setText(Messages.get(!settings.isTableLayoutEditable() ? "backglass.nixie_layout.not_editable"
+        : settings.isTableLayoutCustom() ? "backglass.nixie_layout.custom" : "backglass.nixie_layout.none"));
+
     String warning = getWarning();
     warningLabel.setText(warning);
     warningBox.setVisible(warning != null);
@@ -267,14 +279,28 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
       markChanged(table);
       return client.getVpxService().getNixieSettings(emulatorId, gameId);
     }, updated -> {
-      settings = updated;
       (table ? tableChanges : globalChanges).clear();
-      if (settings.getTable() != null) {
-        tableChanges.forEach(change -> change.accept(settings.getTable()));
-      }
-      globalChanges.forEach(change -> change.accept(settings.getGlobal()));
-      refresh();
+      setSettings(updated);
     });
+  }
+
+  /** applies the unsaved changes to the reloaded settings */
+  private void setSettings(@NonNull NixieSettings updated) {
+    settings = updated;
+    if (settings.getTable() != null) {
+      tableChanges.forEach(change -> change.accept(settings.getTable()));
+    }
+    globalChanges.forEach(change -> change.accept(settings.getGlobal()));
+    refresh();
+  }
+
+  /** the layout is saved by its own dialog, the changes of this one are kept */
+  @FXML
+  private void onTableLayout() {
+    if (settings.getTableLayout() != null && BackglassManagerDialogs.openNixieTableLayout(stage, emulatorId, gameId, settings.getTableLayout())) {
+      markChanged(true);
+      NixiePriority.checkLayoutHidden(stage, gameId, () -> run(() -> client.getVpxService().getNixieSettings(emulatorId, gameId), this::setSettings));
+    }
   }
 
   @FXML

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.tables;
 
+import de.mephisto.vpin.ui.backglassmanager.NixiePriority;
 import de.mephisto.vpin.commons.fx.ConfirmationResult;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.FXResizeHelper;
@@ -357,7 +358,11 @@ public class TableDialogs {
           TableLayoutUploadProgressModel model = new TableLayoutUploadProgressModel(game.getId(), assetType,
               Messages.get("dialog.table_layout_upload", suffix), file);
           ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
-          if (resultModel.isSuccess() && finalizer != null) {
+          if (resultModel.isSuccess() && assetType == AssetType.NIX) {
+            // the DMD image of the backglass may hide the new layout
+            NixiePriority.checkLayoutHidden(stage, game.getId(), finalizer);
+          }
+          else if (resultModel.isSuccess() && finalizer != null) {
             finalizer.run();
           }
         }

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.server.vpx.NixiePictures;
 import de.mephisto.vpin.restclient.dmd.DMDBackupData;
 import de.mephisto.vpin.restclient.dmd.DMDPackage;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
@@ -302,7 +303,7 @@ public class GameMoveCopyService {
    *   <li>{@link MoveCopyDescriptor#getEnablePlugins()}: these plugins are enabled in the VPinballX.ini of the target
    *   first, nothing is moved or copied if that fails.</li>
    *   <li>For VPX 10.9 targets that draw the backglass with the B2S plugin, the DMD is placed on the copied backglass,
-   *   see {@link BackglassService#placeScoreViewDmd(int, String)}. The .res file is not copied then, see
+   *   see {@link BackglassService#placeScoreViewDmd(int, String, Game)}. The .res file is not copied then, see
    *   {@link #copyResFile(Game, Game, File)}.</li>
    * </ul>
    */
@@ -427,6 +428,7 @@ public class GameMoveCopyService {
     for (String suffix : TABLE_SIDECAR_SUFFIXES) {
       FileUtils.cloneFile(new File(sourceFile.getParentFile(), FilenameUtils.getBaseName(sourceFile.getName()) + "." + suffix), targetParent, target.getName());
     }
+    NixiePictures.copy(sourceFile, target);
     gameMediaService.cloneVRIniFile(original, target);
     //a table folder in the VPX 10.8.1 layout is copied with all its content below
     if (!perTableSource) {
@@ -557,7 +559,7 @@ public class GameMoveCopyService {
 
     //the original keeps its backglass unchanged, unless it is moved: then the unchanged file is kept as ".backup"
     if (backglassService.isPluginDmd(importedGame) && importedGame.getDirectB2SFile().isFile()) {
-      backglassService.placeScoreViewDmd(targetEmulator.getId(), BackglassNamingHelper.getRelativeBackglassFileName(importedGame));
+      backglassService.placeScoreViewDmd(targetEmulator.getId(), BackglassNamingHelper.getRelativeBackglassFileName(importedGame), gameService.getGame(importedGame.getId()));
     }
 
     //the game has been scanned before its backglasses were copied: the backglass cache has no entry for them yet and
@@ -743,6 +745,7 @@ public class GameMoveCopyService {
     for (String suffix : TABLE_SIDECAR_SUFFIXES) {
       FileUtils.cloneFile(new File(sourceFile.getParentFile(), FilenameUtils.getBaseName(sourceFile.getName()) + "." + suffix), cloneFile.getParentFile(), cloneFile.getName());
     }
+    NixiePictures.copy(sourceFile, cloneFile);
     if (original.isIniFallbackSupported()) {
       copyProfileIni(sourceFile, original.getIniProfile(), cloneFile.getParentFile(), cloneFile.getName());
     }
@@ -1993,13 +1996,15 @@ public class GameMoveCopyService {
   }
 
   /**
-   * Carries over the option to activate another backglass version after each game, all versions have been copied.
+   * Carries over the options to activate another backglass version after each game (all versions have been copied) and
+   * to handle the table as LCD table.
    */
   void copyBackglassRandomized(@NonNull Game original, int targetGameId) {
     try {
       Game target = gameService.getGame(targetGameId);
-      if (target != null && target.isBackglassRandomized() != original.isBackglassRandomized()) {
+      if (target != null && (target.isBackglassRandomized() != original.isBackglassRandomized() || target.isLcdTable() != original.isLcdTable())) {
         target.setBackglassRandomized(original.isBackglassRandomized());
+        target.setLcdTable(original.isLcdTable());
         gameService.save(target);
       }
     }

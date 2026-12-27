@@ -5,6 +5,7 @@ VPin Studio version **6.2.1** has been released. Please read the summary of the 
 - **B2S Pro**: The B2S Pro plugin for VPX 10.9 is supported now and can be installed with one click.
 - **B2SLegacy**: The old backglass plugin of VPX 10.9 can be installed with one click too.
 - **Backglass plugin per table**: If more than one is installed, choose in the "Backglass" section of a table if B2S, B2S Pro or B2SLegacy shows the backglass.
+- **LCD tables**: VPX 10.9 tables with an LCD screen (Spike 2, Spooky…) are recognized, and you can set up their score display layout.
 - **VPX plugins**: The plugin list is sorted by name and has filter buttons to jump to a plugin.
 - **Table overview**: Right-click the table header to show or hide columns.
 - **Table folders**: Uploaded and migrated tables can be put into folders with their VPS name. "Move/Copy" shows a preview of the target path.

@@ -166,7 +166,7 @@ public class DMDPositionService {
       DMDAspectRatio aspectRatio = DMDAspectRatio.ratioOff;
       if (forceAspectRatio) {
         double ratio = (double) mainZone.getWidth() / mainZone.getHeight();
-        for (DMDAspectRatio ar : DMDAspectRatio.values()) {
+        for (DMDAspectRatio ar : List.of(DMDAspectRatio.ratio3x1, DMDAspectRatio.ratio4x1, DMDAspectRatio.ratio8x1)) {
           // if existing dmd size ratio is close to a standard AR, activate the checkbox
           if (ar.isKeepRatio() && Math.abs(ratio - ar.getValue()) < 0.01) {
             aspectRatio = ar;

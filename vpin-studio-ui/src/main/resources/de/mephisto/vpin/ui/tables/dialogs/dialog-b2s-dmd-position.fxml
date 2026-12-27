@@ -303,6 +303,8 @@
                                           <HBox styleClass="sm-segmented">
                                              <children>
                                                 <ToggleButton fx:id="ratioOff" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="%tables.dmd_position.off" HBox.hgrow="ALWAYS" />
+                                                <ToggleButton fx:id="ratio16x9" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="16:9" HBox.hgrow="ALWAYS" />
+                                                <ToggleButton fx:id="ratio2" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="2:1" HBox.hgrow="ALWAYS" />
                                                 <ToggleButton fx:id="ratio3" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="3:1" HBox.hgrow="ALWAYS" />
                                                 <ToggleButton fx:id="ratio4" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="4:1" HBox.hgrow="ALWAYS" />
                                                 <ToggleButton fx:id="ratio8" maxWidth="1.7976931348623157E308" mnemonicParsing="false" text="8:1" HBox.hgrow="ALWAYS" />

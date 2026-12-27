@@ -88,6 +88,11 @@ public class GameDetails {
    */
   private Boolean backglassRandomized;
 
+  /**
+   * True if the user marked the table as LCD table, see VideoDisplays
+   */
+  private Boolean lcdTable;
+
   private Boolean ignoreUpdates = false;
 
   private Boolean foundControllerStop = true;
@@ -153,6 +158,14 @@ public class GameDetails {
 
   public void setFoundTableExit(Boolean foundTableExit) {
     this.foundTableExit = foundTableExit;
+  }
+
+  public Boolean getLcdTable() {
+    return lcdTable;
+  }
+
+  public void setLcdTable(Boolean lcdTable) {
+    this.lcdTable = lcdTable;
   }
 
   public Boolean getBackglassRandomized() {
