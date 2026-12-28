@@ -28,6 +28,7 @@ import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
+import de.mephisto.vpin.server.vpinmame.RomSetService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vps.VpsService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
@@ -657,5 +658,22 @@ public class GameValidationServiceTest {
     List<ValidationState> states = service.validate(game, true);
     assertEquals(List.of(CODE_VPX109_ASSETS_REMAINING), states.stream().map(ValidationState::getCode).toList());
     assertEquals(List.of("ROM", "PUP_PACK"), states.getFirst().getOptions());
+  }
+
+  @Test
+  void incompleteRom_isReportedWithTheMissingFiles() throws Exception {
+    Frontend frontend = new Frontend();
+    frontend.setIgnoredValidations(java.util.stream.IntStream.range(0, 2000).boxed().filter(code -> code != CODE_ROM_INVALID).toList());
+    setField("frontend", frontend);
+    Game game = serumGameOn("10.9.0");
+    when(vPinMameService.isValidRom(game)).thenReturn(true);
+    assertTrue(service.validate(game, true).isEmpty());
+
+    when(vPinMameService.checkRomFiles(game)).thenReturn(new RomSetService.RomCheck("afm_113b", false, List.of("afm_113"), List.of("afm_s2.l1")));
+    assertEquals(List.of("afm_113b", "parent", "afm_113"), service.validate(game, true).getFirst().getOptions());
+    when(vPinMameService.checkRomFiles(game)).thenReturn(new RomSetService.RomCheck("afm_113b", false, List.of(), List.of("afm_s2.l1")));
+    assertEquals(List.of("afm_113b", "files", "afm_s2.l1"), service.validate(game, true).getFirst().getOptions());
+    when(vPinMameService.checkRomFiles(game)).thenReturn(new RomSetService.RomCheck("afm_113b", true, List.of(), List.of()));
+    assertEquals(List.of("afm_113b", "damaged"), service.validate(game, true).getFirst().getOptions());
   }
 }

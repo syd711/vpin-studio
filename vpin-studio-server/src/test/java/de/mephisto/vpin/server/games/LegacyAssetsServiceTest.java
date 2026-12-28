@@ -172,7 +172,7 @@ public class LegacyAssetsServiceTest {
     write(new File(mame, "altsound/tz_94h/altsound.csv"), "csv");
     write(new File(mame, "altcolor/tz_94h/tz_94h.cRZ"), "serum");
     write(new File(mame, "altcolor/tz_94h/tz_94h.pac"), "pac");
-    when(vPinMameService.getParentRomFile(any())).thenReturn(parent);
+    when(vPinMameService.getParentRomFiles(any())).thenReturn(List.of(parent));
 
     assertThat(missing()).containsExactly("ROM", "NVRAM", "CFG", "SAMPLES", "ALT_SOUND", "ALT_COLOR");
     LegacyAsset rom = service.getMissingAssets(game).getFirst();

@@ -13,14 +13,17 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The information file of a table in the VPX 10.8.1 file layout (also used by VPX 10.9), see the "Zero install table
@@ -30,8 +33,9 @@ import java.util.List;
  * {"Info": {"Title": "Twister", "Authors": ["xxx"], "Manufacturer": "Sega", "Year": 1996, "VPSId": "...", "IPDBId": "..."}}
  * </pre>
  * "VPSVersionId" is an additional field of the Studio next to the "VPSId": the id of the VPS table version.
- * The "User" part belongs to the frontends: its tags, rating and favorite flag are only written in Standalone mode, see
- * {@link UserData}. The "VPX" part has the play counters of VPX 10.9 and is only read. The file is written for
+ * The "User" part belongs to the frontends: in Standalone mode it is the storage of the tags, rating and favorite flag, see
+ * {@link UserData}. The other frontends have their own database, their values are added to it, see {@link FrontendData}.
+ * The "VPX" part has the play counters of VPX 10.9 and is only read. The file is written for
  * tables of VPX 10.8.1+ emulators from their {@link TableDetails}, see {@link #write(File, File, TableDetails, String, String)}.
  */
 public class VpxTableInfoFile {
@@ -66,6 +70,25 @@ public class VpxTableInfoFile {
   }
 
   /**
+   * What a frontend with its own database knows about a table. VPX and other frontends change the "User" part too, so
+   * values are only added or updated, but never removed because the frontend does not have them: the user may have set
+   * them in VPX. Only what has been removed in the frontend is removed here too.
+   *
+   * @param tags        the tags to add
+   * @param removedTags the tags to remove
+   * @param rating      1 to 10, 0 if the rating has been removed, null to keep the existing one
+   * @param favorite    null to keep the existing flag
+   * @param description only written if there is no description yet
+   * @param plays       the number of plays, a higher existing value is kept
+   * @param playSeconds the play time, a higher existing value is kept
+   * @param lastPlayed  a later existing date is kept
+   */
+  public record FrontendData(@NonNull List<String> tags, @NonNull List<String> removedTags, @Nullable Integer rating,
+                             @Nullable Boolean favorite, @Nullable String description, int plays, int playSeconds,
+                             @Nullable Instant lastPlayed) {
+  }
+
+  /**
    * @return the information file next to the given table file, named after the table file first, after its folder
    * second, or null if there is none
    */
@@ -86,24 +109,69 @@ public class VpxTableInfoFile {
   }
 
   /**
-   * @return true if the information file is named after the table folder and the folder has several tables. The tables
-   * have the same VPS table then, but usually not the same version of it.
+   * @return true if the information file is named after the table folder and is also used by another table of it, i.e.
+   * one without an information file of its own. The tables usually have the same VPS table then, but not the same
+   * version of it.
    */
   public static boolean isShared(@NonNull File tableFile) {
     File infoFile = find(tableFile);
     if (infoFile == null || FilenameUtils.getBaseName(infoFile.getName()).equalsIgnoreCase(FilenameUtils.getBaseName(tableFile.getName()))) {
       return false;
     }
-    String[] tables = infoFile.getParentFile().list((dir, name) -> FilenameUtils.isExtension(name.toLowerCase(), "vpx", "vpt", "fpt"));
-    return tables != null && tables.length > 1;
+    return isUsedByOtherTable(tableFile);
   }
 
   /**
-   * @return the information file to write for the given table: the existing one, otherwise one named after the table
-   * folder, or after the table file when the table lies directly in the games folder
+   * @return true if the folder has another table without an information file of its own
+   */
+  private static boolean isUsedByOtherTable(@NonNull File tableFile) {
+    File folder = tableFile.getAbsoluteFile().getParentFile();
+    String[] tables = folder.list((dir, name) -> FilenameUtils.isExtension(name.toLowerCase(), "vpx", "vpt", "fpt"));
+    return tables != null && Arrays.stream(tables)
+        .filter(name -> !name.equalsIgnoreCase(tableFile.getName()))
+        .anyMatch(name -> !getOwnFile(new File(folder, name)).isFile());
+  }
+
+  /**
+   * @return the information file named after the table file, whether it exists or not
+   */
+  @NonNull
+  private static File getOwnFile(@NonNull File tableFile) {
+    return FolderLookupService.findIgnoreCase(tableFile.getAbsoluteFile().getParentFile(), FilenameUtils.getBaseName(tableFile.getName()) + "." + SUFFIX);
+  }
+
+  /**
+   * Must be called for a table that is copied into a folder with other tables: if the information file of the folder
+   * belongs to one of them, the table gets its own one, otherwise it would replace the values of the other table.
+   *
+   * @param source the information file to copy, null to create an empty one
+   * @return true if the file has been created
+   */
+  public static boolean createOwnFile(@NonNull File tableFile, @Nullable File source) throws IOException {
+    if (!isShared(tableFile)) {
+      return false;
+    }
+    File ownFile = getOwnFile(tableFile);
+    if (source != null) {
+      Files.copy(source.toPath(), ownFile.toPath());
+    }
+    else {
+      Files.writeString(ownFile.toPath(), "{}", StandardCharsets.UTF_8);
+    }
+    LOG.info("Created table information file \"{}\", the one of the folder belongs to another table", ownFile.getAbsolutePath());
+    return true;
+  }
+
+  /**
+   * @return the information file to write for the given table: the existing one unless it is shared with another table,
+   * see {@link #isShared(File)}. Otherwise one named after the table folder, or after the table file when the table lies
+   * directly in the games folder or the file of the folder is shared.
    */
   @NonNull
   public static File resolveTarget(@NonNull File tableFile, @Nullable File gamesFolder) {
+    if (isShared(tableFile)) {
+      return getOwnFile(tableFile);
+    }
     File existing = find(tableFile);
     if (existing != null) {
       return existing;
@@ -122,7 +190,7 @@ public class VpxTableInfoFile {
   @Nullable
   public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId,
                            @Nullable String vpsVersionId) throws Exception {
-    return write(tableFile, gamesFolder, tableDetails, vpsId, vpsVersionId, null);
+    return write(tableFile, gamesFolder, tableDetails, vpsId, vpsVersionId, (UserData) null);
   }
 
   /**
@@ -135,22 +203,48 @@ public class VpxTableInfoFile {
   @Nullable
   public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId,
                            @Nullable String vpsVersionId, @Nullable UserData userData) throws Exception {
+    return writeFile(tableFile, gamesFolder, tableDetails, vpsId, vpsVersionId, root -> {
+      if (userData != null) {
+        putUserData(root, userData);
+      }
+    });
+  }
+
+  /**
+   * See {@link #write(File, File, TableDetails, String, String)}, for frontends with their own database.
+   */
+  @Nullable
+  public static File write(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId,
+                           @Nullable String vpsVersionId, @NonNull FrontendData frontendData) throws Exception {
+    return writeFile(tableFile, gamesFolder, tableDetails, vpsId, vpsVersionId, root -> mergeFrontendData(root, frontendData));
+  }
+
+  @Nullable
+  private static File writeFile(@NonNull File tableFile, @Nullable File gamesFolder, @NonNull TableDetails tableDetails, @Nullable String vpsId,
+                            @Nullable String vpsVersionId, @NonNull Consumer<ObjectNode> update) throws Exception {
+    boolean shared = isShared(tableFile);
     File infoFile = resolveTarget(tableFile, gamesFolder);
+    //the first file of its own starts with the values the table had so far: the ones of the shared file
+    File sourceFile = shared ? find(tableFile) : infoFile;
 
     ObjectNode root = null;
-    if (infoFile.isFile()) {
+    if (sourceFile != null && sourceFile.isFile()) {
       try {
-        JsonNode existing = MAPPER.readTree(infoFile);
+        JsonNode existing = MAPPER.readTree(sourceFile);
         if (existing != null && existing.isObject()) {
           root = (ObjectNode) existing;
         }
       }
       catch (Exception e) {
-        LOG.warn("Failed to read table information file \"{}\", it is recreated: {}", infoFile.getAbsolutePath(), e.getMessage());
+        LOG.warn("Failed to read table information file \"{}\", it is recreated: {}", sourceFile.getAbsolutePath(), e.getMessage());
       }
     }
     if (root == null) {
       root = MAPPER.createObjectNode();
+    }
+    if (shared && root.get("Info") instanceof ObjectNode sharedInfo) {
+      //unknown which of the tables it belongs to
+      sharedInfo.remove("VPSVersionId");
     }
     ObjectNode original = root.deepCopy();
 
@@ -175,9 +269,7 @@ public class VpxTableInfoFile {
       info.put("VPSId", vpsId.trim());
     }
     putIfNotEmpty(info, "IPDBId", tableDetails.getIPDBNum());
-    if (userData != null) {
-      putUserData(root, userData);
-    }
+    update.accept(root);
 
     if (infoFile.isFile() && root.equals(original)) {
       return null;
@@ -232,6 +324,60 @@ public class VpxTableInfoFile {
     }
     if (!user.isEmpty()) {
       root.set("User", user);
+    }
+  }
+
+  private static void mergeFrontendData(@NonNull ObjectNode root, @NonNull FrontendData data) {
+    if (root.get("Info") instanceof ObjectNode info && StringUtils.isBlank(getString(info, "Description"))) {
+      putIfNotEmpty(info, "Description", data.description());
+    }
+
+    List<String> tags = new ArrayList<>();
+    readTags(root).stream().filter(tag -> data.removedTags().stream().noneMatch(tag::equalsIgnoreCase)).forEach(tags::add);
+    data.tags().stream().filter(tag -> tags.stream().noneMatch(tag::equalsIgnoreCase)).forEach(tags::add);
+    putUserData(root, new UserData(tags.equals(readTags(root)) ? null : tags, data.rating(), data.favorite()));
+
+    ObjectNode user = root.get("User") instanceof ObjectNode node ? node : MAPPER.createObjectNode();
+    if (data.plays() > getInt(user, "StartCount")) {
+      user.put("StartCount", data.plays());
+    }
+    if (data.playSeconds() > getInt(user, "RunTime")) {
+      user.put("RunTime", data.playSeconds());
+    }
+    if (data.lastPlayed() != null) {
+      Instant lastPlayed = data.lastPlayed().truncatedTo(ChronoUnit.SECONDS);
+      Instant existing = parseInstant(getString(user, "LastRun"));
+      if (existing == null || lastPlayed.isAfter(existing)) {
+        user.put("LastRun", lastPlayed.toString());
+      }
+    }
+    if (!user.isEmpty()) {
+      root.set("User", user);
+    }
+  }
+
+  @NonNull
+  private static List<String> readTags(@NonNull JsonNode root) {
+    List<String> tags = new ArrayList<>();
+    for (JsonNode tag : root.path("User").path("Tags")) {
+      if (tag.isString() && !StringUtils.isBlank(tag.asString())) {
+        tags.add(tag.asString().trim());
+      }
+    }
+    return tags;
+  }
+
+  @Nullable
+  private static Instant parseInstant(@Nullable String date) {
+    if (date == null) {
+      return null;
+    }
+    try {
+      return Instant.parse(date);
+    }
+    catch (DateTimeParseException e) {
+      LOG.debug("Invalid last run date \"{}\"", date);
+      return null;
     }
   }
 
@@ -336,11 +482,7 @@ public class VpxTableInfoFile {
       result.authors.add(authors.asString().trim());
     }
 
-    for (JsonNode tag : root.path("User").path("Tags")) {
-      if (tag.isString() && !StringUtils.isBlank(tag.asString())) {
-        result.tags.add(tag.asString().trim());
-      }
-    }
+    result.tags.addAll(readTags(root));
     result.rating = Math.min(getInt(root.path("User"), "Rating"), 10);
     // VPX writes a boolean, other frontends 1 and 0
     JsonNode favorite = root.path("User").path("Favorite");
@@ -349,15 +491,7 @@ public class VpxTableInfoFile {
     JsonNode vpx = root.path("VPX");
     result.runCount = getInt(vpx, "RunCount");
     result.runTime = getInt(vpx, "RunTime");
-    String lastRun = getString(vpx, "LastRun");
-    if (lastRun != null) {
-      try {
-        result.lastRun = Instant.parse(lastRun);
-      }
-      catch (DateTimeParseException e) {
-        LOG.debug("Invalid last run date \"{}\"", lastRun);
-      }
-    }
+    result.lastRun = parseInstant(getString(vpx, "LastRun"));
     return result;
   }
 

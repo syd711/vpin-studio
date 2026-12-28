@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.vpinmame;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.vpinmame.PinMamePluginInfo;
+import de.mephisto.vpin.restclient.vpinmame.RomRepairResult;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -24,6 +25,7 @@ import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
 
@@ -55,6 +57,9 @@ public class VPinMameResource {
 
   @Autowired
   private VPinMameRomAliasService vPinMameRomAliasService;
+
+  @Autowired
+  private RomSetService romSetService;
 
   @GetMapping("/dmddevice.ini") 
   public File getDmdDeviceIni(@RequestParam(value = "emulatorId", defaultValue = "0") int emulatorId) {
@@ -101,6 +106,30 @@ public class VPinMameResource {
       info.setAliasFile(aliasFile != null ? aliasFile.getAbsolutePath() : null);
     }
     return info;
+  }
+
+  /**
+   * Searches the missing files of the ROM of the table in all ROM folders and copies them.
+   */
+  @PostMapping("/rom/repair/{gameId}")
+  public RomRepairResult repairRom(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    if (game.getRom() == null || game.getEmulator() == null) {
+      throw new ResponseStatusException(NOT_FOUND, "Table " + gameId + " has no ROM");
+    }
+    try {
+      RomRepairResult result = romSetService.repair(game, gameService.getKnownGames(-1));
+      if (RomRepairResult.Status.REPAIRED.equals(result.getStatus())) {
+        for (GameEmulator vpxGameEmulator : emulatorService.getVpxGameEmulators()) {
+          gameCachingService.invalidateByRom(vpxGameEmulator.getId(), game.getRom());
+        }
+      }
+      return result;
+    }
+    catch (IOException e) {
+      LOG.error("Failed to repair ROM \"{}\": {}", game.getRom(), e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to copy the ROM files: " + e.getMessage());
+    }
   }
 
   @DeleteMapping("/soundmode/{gameId}")

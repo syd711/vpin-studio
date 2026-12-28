@@ -170,9 +170,10 @@ public class VpaService implements InitializingBean {
         return;
       }
       //a split clone ROM does not start without its parent, after the ROM: the first one in the archive is the ROM of the table
-      File parentRom = vPinMameService.getParentRomFile(romFile);
-      if (parentRom != null && !zipFile(jobDescriptor, parentRom, MAME_FOLDER + "/roms/" + parentRom.getName(), zipOut)) {
-        return;
+      for (File parentRom : vPinMameService.getParentRomFiles(romFile)) {
+        if (!zipFile(jobDescriptor, parentRom, MAME_FOLDER + "/roms/" + parentRom.getName(), zipOut)) {
+          return;
+        }
       }
     }
 

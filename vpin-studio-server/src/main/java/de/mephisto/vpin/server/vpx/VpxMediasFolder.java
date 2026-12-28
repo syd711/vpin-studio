@@ -63,7 +63,18 @@ public class VpxMediasFolder {
       ranks.put(screen, rank);
       result.computeIfAbsent(screen, key -> new ArrayList<>()).add(file);
     }
+    // the media of other tools is only used without media of the VPX type
+    for (List<File> screenFiles : result.values()) {
+      if (screenFiles.stream().anyMatch(f -> !isForeignType(f))) {
+        screenFiles.removeIf(VpxMediasFolder::isForeignType);
+      }
+    }
     return result;
+  }
+
+  private static boolean isForeignType(@NonNull File file) {
+    VpxMediaFiles.MediaFile media = VpxMediaFiles.parse(file.getName());
+    return media != null && VpxMediaFiles.isForeignType(media.type());
   }
 
   /**

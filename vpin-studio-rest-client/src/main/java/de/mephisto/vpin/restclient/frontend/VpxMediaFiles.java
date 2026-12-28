@@ -29,6 +29,12 @@ public class VpxMediaFiles {
   public static final String TYPE_DMD = "DMD";
   public static final String TYPE_FULL_DMD = "FullDMD";
 
+  /**
+   * The names vpx_migrator uses for the "(GameInfo)" and "(GameHelp)" media. They are only read, VPX does not know them.
+   */
+  public static final String TYPE_FLYER = "Flyer";
+  public static final String TYPE_HELP = "Help";
+
   private static final Pattern FILE_PATTERN = Pattern.compile("\\(([^)]+)\\)\\s*(.*)");
 
   /**
@@ -55,6 +61,8 @@ public class VpxMediaFiles {
     SCREENS.put("wheel", VPinScreen.Wheel);
     SCREENS.put("gamehelp", VPinScreen.GameHelp);
     SCREENS.put("gameinfo", VPinScreen.GameInfo);
+    SCREENS.put("help", VPinScreen.GameHelp);
+    SCREENS.put("flyer", VPinScreen.GameInfo);
     SCREENS.put("loading", VPinScreen.Loading);
     SCREENS.put("logo", VPinScreen.Logo);
     SCREENS.put("audio", VPinScreen.Audio);
@@ -99,14 +107,21 @@ public class VpxMediaFiles {
    * @param screen   the screen in Standalone mode
    * @param fileName the name of a media file of this screen
    * @return false for the "(DMD)" and "(FullDMD)" media of the DMD screen: the Studio still lists it, but VPX 10.9 only
-   * shows "(ScoreView)" media there
+   * shows "(ScoreView)" media there. The same applies to "(Flyer)" and "(Help)" media.
    */
   public static boolean isShownByVpx(@NonNull VPinScreen screen, @NonNull String fileName) {
-    if (!VPinScreen.DMD.equals(screen)) {
-      return true;
-    }
     MediaFile file = parse(fileName);
+    if (!VPinScreen.DMD.equals(screen)) {
+      return file == null || !isForeignType(file.type());
+    }
     return file != null && TYPE_SCORE_VIEW.equalsIgnoreCase(file.type());
+  }
+
+  /**
+   * @return true for the media types of other tools, see {@link #TYPE_FLYER} and {@link #TYPE_HELP}
+   */
+  public static boolean isForeignType(@NonNull String type) {
+    return TYPE_FLYER.equalsIgnoreCase(type) || TYPE_HELP.equalsIgnoreCase(type);
   }
 
   /**

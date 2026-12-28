@@ -113,6 +113,13 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Searches the games folder of a VPX emulator for damaged tables and leftover files. Nothing is changed.
+   */
+  public TablesFolderCheck getTablesFolderCheck(int emulatorId) {
+    return getRestClient().get(API + "vpx/tablesfolder/" + emulatorId, TablesFolderCheck.class);
+  }
+
+  /**
    * The plugins configured in the VPinballX.ini of a VPX emulator (VPX 10.9).
    */
   public VpxPlugins getPlugins(int emulatorId) {

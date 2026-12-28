@@ -377,6 +377,16 @@ public class GameMoveCopyService {
     org.apache.commons.io.FileUtils.copyFile(sourceFile, target);
     LOG.info("Copied \"{}\" to \"{}\"", sourceFile.getAbsolutePath(), target.getAbsolutePath());
 
+    //before the table is registered: the information file of an existing folder may belong to another table of it
+    if (overwriteExistingFolder) {
+      try {
+        VpxTableInfoFile.createOwnFile(target, VpxTableInfoFile.find(sourceFile));
+      }
+      catch (IOException e) {
+        LOG.error("Failed to create the table information file of \"{}\": {}", target.getAbsolutePath(), e.getMessage(), e);
+      }
+    }
+
     //must exist before the table is scanned, otherwise the ROM of the copy is the alias name
     copyRomAlias(original, targetEmulator, target.getParentFile(), perTableTarget && !skipPinMAME);
 
@@ -463,7 +473,11 @@ public class GameMoveCopyService {
     if (perTableSource && targetSubFolder != null) {
       List<File> handledFiles = new ArrayList<>(copiedBackglasses);
       handledFiles.add(original.getResFile()); //see copyResFile(..)
-      copyRemainingTableFiles(sourceFile, targetSubFolder, skipPinMAME, handledFiles, overwriteExistingFolder);
+      File sourceInfo = VpxTableInfoFile.find(sourceFile);
+      if (sourceInfo != null) {
+        handledFiles.add(sourceInfo); //see copyTableInfoFile(..), it has been updated since
+      }
+      copyRemainingTableFiles(sourceFile, target, skipPinMAME, handledFiles, overwriteExistingFolder);
     }
     //scripts loaded with ExecuteGlobal GetTextFile(..) that the target installation does not have
     copyIncludedScripts(original, importedGame, targetEmulator);
@@ -482,7 +496,7 @@ public class GameMoveCopyService {
     //after the table ini is complete, it can disable the B2S plugin
     boolean resSkipped = !copyResFile(original, importedGame, target);
     if (descriptor.isExportMediasFolder() && perTableTarget && targetSubFolder != null) {
-      boolean exported = exportMediasFolder(original, targetSubFolder);
+      boolean exported = exportMediasFolder(original, target);
       //with a media folder of the target, mediaCopied=false means a failed copy or media shared with the moved table,
       //the original must be kept then
       if (exported && !hasMediaFolder(targetEmulator)) {
@@ -498,6 +512,8 @@ public class GameMoveCopyService {
     if (StringUtils.isNotEmpty(original.getExtTableId())) {
       gameService.vpsLink(importedGame.getId(), original.getExtTableId(), original.getExtTableVersionId());
     }
+    //the statistics and the favorite flag, before the original is deleted
+    frontendService.writeTableInfoFileOfCopy(importedGame.getId(), original.getId());
     cardTemplatesService.copyAssignments(original, gameService.getGame(importedGame.getId()));
     copyBackglassRandomized(original, importedGame.getId());
 
@@ -717,7 +733,7 @@ public class GameMoveCopyService {
           LOG.error("Failed to copy \"{}\" to \"{}\": {}", file.getAbsolutePath(), targetFolder.getAbsolutePath(), e.getMessage(), e);
         }
       }
-      copyRemainingTableFiles(sourceFile, targetFolder, false, skipped, false);
+      copyRemainingTableFiles(sourceFile, target, false, skipped, false);
     }
     else {
       if (original.isIniFallbackSupported()) {
@@ -818,8 +834,7 @@ public class GameMoveCopyService {
           LOG.info("Copied ROM \"{}\" to \"{}\"", sourceRom.getAbsolutePath(), targetRom.getAbsolutePath());
 
           //a split clone ROM does not start without its parent, which must be next to it in pinmame/roms
-          File parentRom = vPinMameService.getParentRomFile(sourceRom);
-          if (parentRom != null) {
+          for (File parentRom : vPinMameService.getParentRomFiles(sourceRom)) {
             copyAssetFile(parentRom, new File(targetRomFolder, parentRom.getName()), "parent ROM", false);
           }
         }
@@ -1464,8 +1479,7 @@ public class GameMoveCopyService {
         }
 
         copyAssetFile(sourceRom, new File(targetRomFolder, sourceRom.getName()), "alternate ROM", false);
-        File parentRom = vPinMameService.getParentRomFile(sourceRom);
-        if (parentRom != null) {
+        for (File parentRom : vPinMameService.getParentRomFiles(sourceRom)) {
           copyAssetFile(parentRom, new File(targetRomFolder, parentRom.getName()), "parent ROM", false);
         }
         //PinMAME saves under the name the script runs, an alias name too
@@ -2069,8 +2083,15 @@ public class GameMoveCopyService {
     }
   }
 
-  private void copyRemainingTableFiles(File sourceFile, File targetFolder, boolean skipPinMAME, List<File> alreadyCopied, boolean overwrite) {
+  /**
+   * Files named after the source folder are named after the target folder, or after the table file if the target folder
+   * holds other tables too: these use the files named after the folder.
+   */
+  static void copyRemainingTableFiles(File sourceFile, File targetFile, boolean skipPinMAME, List<File> alreadyCopied, boolean overwrite) {
     File sourceFolder = sourceFile.getParentFile();
+    File targetFolder = targetFile.getParentFile();
+    boolean sharedTarget = MediasFolderService.hasOtherTables(targetFile);
+    String targetFolderName = MediasFolderService.getMediaName(targetFile);
     File[] entries = sourceFolder != null ? sourceFolder.listFiles() : null;
     if (entries == null || sourceFolder.getAbsoluteFile().equals(targetFolder.getAbsoluteFile())) {
       return;
@@ -2083,8 +2104,8 @@ public class GameMoveCopyService {
           if (name.equalsIgnoreCase("cache") || (skipPinMAME && name.equalsIgnoreCase(FolderLookupService.PINMAME_FOLDER))) {
             continue;
           }
-          if (name.equalsIgnoreCase(MEDIAS_FOLDER) && !sourceFolder.getName().equals(targetFolder.getName())) {
-            count += copyMediasFolder(entry, new File(targetFolder, name), sourceFolder.getName(), targetFolder.getName());
+          if (name.equalsIgnoreCase(MEDIAS_FOLDER) && !sourceFolder.getName().equals(targetFolderName)) {
+            count += copyMediasFolder(entry, new File(targetFolder, name), sourceFolder.getName(), targetFolderName);
             continue;
           }
           count += copyFolder(entry, new File(targetFolder, name), overwrite);
@@ -2094,12 +2115,15 @@ public class GameMoveCopyService {
           continue;
         }
         String targetName = name;
-        if (FilenameUtils.getBaseName(name).equalsIgnoreCase(sourceFolder.getName()) && !sourceFolder.getName().equals(targetFolder.getName())) {
+        boolean folderFile = FilenameUtils.getBaseName(name).equalsIgnoreCase(sourceFolder.getName())
+            && !sourceFolder.getName().equals(targetFolderName);
+        if (folderFile) {
           String suffix = FilenameUtils.getExtension(name);
-          targetName = targetFolder.getName() + (suffix.isEmpty() ? "" : "." + suffix);
+          targetName = targetFolderName + (suffix.isEmpty() ? "" : "." + suffix);
         }
         File target = new File(targetFolder, targetName);
-        if (overwrite || !target.exists()) {
+        //the file named after the table wins over the one of the folder and has been copied already
+        if ((overwrite && !(sharedTarget && folderFile)) || !target.exists()) {
           org.apache.commons.io.FileUtils.copyFile(entry, target);
           count++;
         }
@@ -2188,13 +2212,13 @@ public class GameMoveCopyService {
    *
    * @return true if all frontend media of the table has been copied
    */
-  boolean exportMediasFolder(Game original, File targetFolder) {
+  boolean exportMediasFolder(Game original, File target) {
     if (frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
       return false;
     }
     try {
       FrontendMedia media = frontendService.getGameMedia(original);
-      return media != null && exportMedias(media, new File(targetFolder, MEDIAS_FOLDER), targetFolder.getName());
+      return media != null && exportMedias(media, new File(target.getParentFile(), MEDIAS_FOLDER), MediasFolderService.getMediaName(target));
     }
     catch (Exception e) {
       LOG.error("Failed to export the media of \"{}\" into the medias folder: {}", original.getGameDisplayName(), e.getMessage(), e);

@@ -1058,7 +1058,7 @@ public class FolderLookupServiceTest {
     File existing = tempDir.resolve("Tables/Twister/pinmame/roms/twst_405.zip").toFile();
     existing.getParentFile().mkdirs();
     existing.createNewFile();
-    org.mockito.Mockito.when(vPinMameService.getParentRomFile(sharedRom)).thenReturn(parentRom);
+    org.mockito.Mockito.when(vPinMameService.getParentRomFiles(sharedRom)).thenReturn(java.util.List.of(parentRom));
 
     assertThat(folderLookupService.copySharedRomToTableFolder(game)).isNull();
     assertThat(new File(existing.getParentFile(), "twst_404.zip")).exists();

@@ -876,6 +876,16 @@ public abstract class BaseConnector implements FrontendConnector {
   }
 
   @Override
+  public TableAlxEntry getGameStats(int gameId) {
+    return getGameStat(gameId);
+  }
+
+  @Override
+  public boolean isFavorite(int gameId) {
+    return gameFavs.contains(gameId);
+  }
+
+  @Override
   public OffsetDateTime getStartDate() {
     return null;
   }

@@ -5,7 +5,9 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
+import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
+import de.mephisto.vpin.restclient.vpx.TablesFolderCheck;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins.Plugin;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
@@ -56,6 +58,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.ArrayList;
 import java.util.Comparator;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -82,6 +85,9 @@ public class VpxSettingsCheckController {
   private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsCheckController.class);
 
   private static final String KEY = "components.vpx.check.";
+
+  /** the rows shown per finding of the tables folder check */
+  private static final int MAX_FOLDER_ROWS = 200;
 
   /** the views in the order of their tabs */
   enum View {
@@ -155,6 +161,10 @@ public class VpxSettingsCheckController {
 
   /** the backglass plugins of the current emulator that are not part of VPX, empty until they are loaded */
   private List<BackglassPluginStatus> backglassPlugins = List.of();
+
+  /** the last check of the tables folder of the current emulator, only runs if the user starts it */
+  @Nullable
+  private TablesFolderCheck tablesFolderCheck;
 
   /** true if the check of the current emulator is shown, it stays visible while it is loaded again */
   private boolean loaded;
@@ -241,6 +251,7 @@ public class VpxSettingsCheckController {
     if (emulator == null || this.emulator == null || emulator.getId() != this.emulator.getId()) {
       loaded = false;
       backglassPlugins = List.of();
+      tablesFolderCheck = null;
     }
     this.emulator = emulator;
     refresh();
@@ -504,6 +515,8 @@ public class VpxSettingsCheckController {
     views.put(View.SETTINGS, check.getFindings().stream().anyMatch(f -> f.getCode() == Code.LAUNCH_OPTION_UNRESOLVED));
     if (!check.isPluginsSupported()) {
       addToView(View.SETTINGS, findingRow(Severity.INFO, Messages.get(KEY + "no_plugins")));
+      addToView(View.TABLES, tablesFolderSection());
+      views.put(View.TABLES, false);
       notifyViews(views);
       return;
     }
@@ -537,6 +550,7 @@ public class VpxSettingsCheckController {
     }
     if (check.getTables() != null) {
       addToView(View.TABLES, tablesSection(check.getTables()));
+      addToView(View.TABLES, tablesFolderSection());
       views.put(View.TABLES, !check.getTables().getFindings().isEmpty());
     }
     notifyViews(views);
@@ -1143,8 +1157,14 @@ public class VpxSettingsCheckController {
   /**
    * A collapsible finding: header with chevron, title and count, the explanation and the table names below.
    */
-  private Node tableFinding(VpxSettingsCheck.TableFinding finding) {
+  private static Node tableFinding(VpxSettingsCheck.TableFinding finding) {
     String code = finding.getCode().name().toLowerCase(Locale.ROOT);
+    int count = finding.getGameIds().size();
+    return collapsibleFinding(Severity.WARN, Messages.get(KEY + "table_finding." + code), Messages.get(KEY + "finding." + code, count),
+        count, finding.getGameNames().stream().map(name -> (Node) text(name)).toList());
+  }
+
+  private static Node collapsibleFinding(Severity severity, String titleText, String explanation, int count, List<Node> rows) {
     VBox box = new VBox(8);
     box.getStyleClass().add("sm-inset");
     box.setPadding(new Insets(10, 12, 10, 12));
@@ -1152,15 +1172,13 @@ public class VpxSettingsCheckController {
     FontIcon chevron = new FontIcon("mdi2c-chevron-right");
     chevron.setIconSize(18);
     chevron.getStyleClass().add("c-icon-muted");
-    FontIcon warn = new FontIcon("mdi2a-alert-outline");
-    warn.setIconSize(16);
-    warn.getStyleClass().add("c-icon-warn");
-    Label title = text(Messages.get(KEY + "table_finding." + code));
+    Label title = text(titleText);
     // a wrapping label in the graphic makes the button as high as the label at its minimum width
     title.setWrapText(false);
     Region spacer = new Region();
     HBox.setHgrow(spacer, Priority.ALWAYS);
-    HBox graphic = new HBox(8, chevron, warn, title, spacer, pill(String.valueOf(finding.getGameIds().size()), "sm-pill-warn"));
+    HBox graphic = new HBox(8, chevron, severityIcon(severity), title, spacer,
+        pill(String.valueOf(count), severity == Severity.WARN ? "sm-pill-warn" : "sm-pill-unknown"));
     graphic.setAlignment(Pos.CENTER_LEFT);
     Button toggle = new Button();
     toggle.getStyleClass().add("sm-section-header");
@@ -1169,11 +1187,9 @@ public class VpxSettingsCheckController {
     toggle.setMnemonicParsing(false);
 
     VBox details = new VBox(6);
-    details.getChildren().add(hint(Messages.get(KEY + "finding." + code, finding.getGameIds().size())));
+    details.getChildren().add(hint(explanation));
     VBox names = new VBox(2);
-    for (String gameName : finding.getGameNames()) {
-      names.getChildren().add(text(gameName));
-    }
+    names.getChildren().addAll(rows);
     names.setPadding(new Insets(0, 0, 0, 26));
     details.getChildren().add(names);
     details.managedProperty().bind(details.visibleProperty());
@@ -1185,6 +1201,109 @@ public class VpxSettingsCheckController {
     });
     box.getChildren().addAll(toggle, details);
     return box;
+  }
+
+  /**
+   * The search for damaged tables and leftover files. It reads the whole games folder, so it only runs on demand.
+   */
+  private Node tablesFolderSection() {
+    VBox box = new VBox(10);
+    Label title = new Label(Messages.get(KEY + "tables_folder"));
+    title.getStyleClass().add("sm-title");
+    box.getChildren().addAll(title, hint(Messages.get(KEY + "tables_folder.hint")));
+
+    FontIcon icon = new FontIcon("mdi2f-folder-search-outline");
+    icon.setIconSize(16);
+    icon.getStyleClass().add("c-icon-white");
+    Button checkBtn = new Button(Messages.get(KEY + "tables_folder.check"), icon);
+    checkBtn.getStyleClass().add("sm-button");
+    checkBtn.setMnemonicParsing(false);
+    ProgressIndicator spinner = new ProgressIndicator();
+    spinner.setPrefSize(18, 18);
+    spinner.setVisible(false);
+    HBox tools = new HBox(10, checkBtn, spinner);
+    tools.setAlignment(Pos.CENTER_LEFT);
+    VBox results = new VBox(10);
+    box.getChildren().addAll(tools, results);
+    showTablesFolderCheck(results);
+
+    checkBtn.setOnAction(e -> {
+      GameEmulatorRepresentation target = emulator;
+      if (target == null) {
+        return;
+      }
+      checkBtn.setDisable(true);
+      spinner.setVisible(true);
+      JFXFuture.supplyAsync(() -> client.getVpxService().getTablesFolderCheck(target.getId()))
+          .thenAcceptLater(result -> {
+            checkBtn.setDisable(false);
+            spinner.setVisible(false);
+            // another emulator may have been selected in the meantime
+            if (emulator != null && emulator.getId() == target.getId()) {
+              tablesFolderCheck = result;
+              showTablesFolderCheck(results);
+            }
+          })
+          .onErrorLater(ex -> {
+            LOG.error("Check of the tables folder failed: {}", ex.getMessage(), ex);
+            checkBtn.setDisable(false);
+            spinner.setVisible(false);
+            results.getChildren().setAll(findingRow(Severity.WARN, Messages.get(KEY + "failed", ex.getMessage())));
+          });
+    });
+    return box;
+  }
+
+  private void showTablesFolderCheck(VBox results) {
+    results.getChildren().clear();
+    TablesFolderCheck result = tablesFolderCheck;
+    if (result == null) {
+      return;
+    }
+    if (result.getEntries().isEmpty()) {
+      results.getChildren().add(findingRow(Severity.OK, Messages.get(KEY + "tables_folder.ok", result.getTables())));
+      return;
+    }
+    for (TablesFolderCheck.Type type : TablesFolderCheck.Type.values()) {
+      List<TablesFolderCheck.Entry> entries = result.getEntries().stream().filter(e -> e.getType() == type).toList();
+      if (entries.isEmpty()) {
+        continue;
+      }
+      String key = KEY + "tables_folder." + type.name().toLowerCase(Locale.ROOT);
+      List<Node> rows = new ArrayList<>(entries.stream().limit(MAX_FOLDER_ROWS).map(entry -> tablesFolderRow(result, entry)).toList());
+      if (entries.size() > MAX_FOLDER_ROWS) {
+        rows.add(hint(Messages.get(KEY + "tables_folder.more", entries.size() - MAX_FOLDER_ROWS)));
+      }
+      results.getChildren().add(collapsibleFinding(type == TablesFolderCheck.Type.DAMAGED_TABLE ? Severity.WARN : Severity.INFO,
+          Messages.get(key), Messages.get(key + ".hint"), entries.size(), rows));
+    }
+  }
+
+  private static Node tablesFolderRow(TablesFolderCheck check, TablesFolderCheck.Entry entry) {
+    VBox paths = new VBox(2);
+    HBox.setHgrow(paths, Priority.ALWAYS);
+    paths.setMinWidth(0);
+    entry.getPaths().forEach(p -> paths.getChildren().add(path(p)));
+    HBox row = new HBox(8, paths);
+    row.setAlignment(Pos.CENTER_LEFT);
+    if (entry.getType() == TablesFolderCheck.Type.FOLDER_WITHOUT_TABLE) {
+      row.getChildren().add(fixedWidth(hint(Messages.get(KEY + "tables_folder.content", entry.getFiles(), FileUtils.readableFileSize(entry.getSize())))));
+    }
+    else if (entry.getType() != TablesFolderCheck.Type.EMPTY_FOLDER) {
+      row.getChildren().add(fixedWidth(hint(FileUtils.readableFileSize(entry.getSize()))));
+    }
+    if (SystemUtil.isFolderActionSupported()) {
+      File file = new File(check.getFolder(), entry.getPaths().getFirst());
+      boolean folder = entry.getType() == TablesFolderCheck.Type.FOLDER_WITHOUT_TABLE || entry.getType() == TablesFolderCheck.Type.EMPTY_FOLDER;
+      row.getChildren().add(folderButton(folder ? file : file.getParentFile()));
+    }
+    return row;
+  }
+
+  private static Label fixedWidth(Label label) {
+    label.setWrapText(false);
+    label.setMinWidth(Region.USE_PREF_SIZE);
+    return label;
   }
 
   //------------------------------------------- texts ----------------------------------------------------------------

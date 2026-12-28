@@ -227,6 +227,15 @@ public class VPXFileScannerTest {
   }
 
   @Test
+  public void testNvOffsetIgnoresComments() {
+    ScanResult result = new ScanResult();
+    VPXFileScanner.scanLines(new File("Table.vpx"), new File("scripts"), result, "With Controller\r\n    ' NVOffset (2)\r\n'NVOffset (3)\r\nEnd With");
+    assertEquals(0, result.getNvOffset());
+    VPXFileScanner.scanLines(new File("Table.vpx"), new File("scripts"), result, "    NVOffset (2) ' comment");
+    assertEquals(2, result.getNvOffset());
+  }
+
+  @Test
   public void testScriptsKeepsAllIncludes() {
     String script = """
         ExecuteGlobal GetTextFile("controller.vbs")

@@ -1006,20 +1006,18 @@ public class FolderLookupService {
    * A split clone ROM does not start without its parent, which must be next to it.
    */
   private void copySharedParentRom(@NonNull Game game, @NonNull File sharedRom, @NonNull File romFolder) {
-    File parentRom = vPinMameService.getParentRomFile(sharedRom);
-    if (parentRom == null) {
-      return;
-    }
-    File parentTarget = new File(romFolder, parentRom.getName());
-    if (parentTarget.exists()) {
-      return;
-    }
-    try {
-      org.apache.commons.io.FileUtils.copyFile(parentRom, parentTarget);
-      LOG.info("Copied parent ROM \"{}\" next to table \"{}\": {}", parentRom.getAbsolutePath(), game.getGameDisplayName(), parentTarget.getAbsolutePath());
-    }
-    catch (Exception e) {
-      LOG.error("Failed to copy parent ROM \"{}\" to \"{}\": {}", parentRom.getAbsolutePath(), parentTarget.getAbsolutePath(), e.getMessage(), e);
+    for (File parentRom : vPinMameService.getParentRomFiles(sharedRom)) {
+      File parentTarget = new File(romFolder, parentRom.getName());
+      if (parentTarget.exists()) {
+        continue;
+      }
+      try {
+        org.apache.commons.io.FileUtils.copyFile(parentRom, parentTarget);
+        LOG.info("Copied parent ROM \"{}\" next to table \"{}\": {}", parentRom.getAbsolutePath(), game.getGameDisplayName(), parentTarget.getAbsolutePath());
+      }
+      catch (Exception e) {
+        LOG.error("Failed to copy parent ROM \"{}\" to \"{}\": {}", parentRom.getAbsolutePath(), parentTarget.getAbsolutePath(), e.getMessage(), e);
+      }
     }
   }
 
@@ -1400,7 +1398,7 @@ public class FolderLookupService {
    * @return the existing file, or the file with the given name if there is none
    */
   @NonNull
-  static File findIgnoreCase(@NonNull File folder, @NonNull String name) {
+  public static File findIgnoreCase(@NonNull File folder, @NonNull String name) {
     File file = new File(folder, name);
     if (!file.exists()) {
       File[] matches = folder.listFiles((dir, candidate) -> candidate.equalsIgnoreCase(name));

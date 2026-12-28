@@ -1,5 +1,25 @@
 ## Release Notes 6.3.1
 
+- **.info Files**: The `.info` file of VPX 10.9 tables also gets the rating, favorite flag, tags, notes and play statistics of
+  PinUP Popper, PinballX and PinballY when the table is saved, moved or copied. The frontend of VPX 10.9 shows the rating,
+  favorites, tags and description. Values that were set there are kept, except the rating if the table has another one in
+  the frontend.
+- **ROM Check**: The table validation reports ROMs with missing files, e.g. because the parent ROM does not exist, and names the
+  missing ROM or files. This also works for the ROMs in the table folders and on Linux. "Find ROM Files" in the popover of
+  the status icon searches the ROM folders of all tables for the missing files and copies them. A complete ROM with another
+  name is found too, e.g. `sc_18.zip` for `sc_18n11`.
+- **Tables Folder Check**: "Check Tables Folder" in the "Tables" tab of "System Manager → Visual Pinball" lists damaged tables,
+  tables that exist in several folders, folders without a table and leftover backglasses, media and other files. Nothing is
+  changed or deleted.
+- **Media of vpx_migrator**: The `(Flyer)` and `(Help)` files of `medias` folders created with vpx_migrator are recognized as game
+  info and game help media.
+
+- **Fixes**:
+  - Copying a table into an existing folder with other tables replaced the `.info` file and other files named after the folder.
+    The copied table gets its own files now, and its media in the `medias` folder is named after the table file.
+  - Tables whose script has been changed outside VPin Studio, e.g. with the VPX editor, are scanned again on the next reload.
+    Before, validations like the VPX 10.9 warning for the NVOffset were still shown after the line had been commented out.
+
 ---
 
 

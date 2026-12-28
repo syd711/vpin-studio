@@ -81,6 +81,13 @@ public class GameDetails {
 
   private int nvOffset = 0;
 
+  /**
+   * The state of the table file and its script override at the last scan, see GameCachingService#getScannedFiles, null if
+   * the table has not been scanned since this is stored
+   */
+  @Column(length = 1024)
+  private String scannedFiles;
+
   private Boolean cardsDisabled = false;
 
   /**
@@ -364,6 +371,15 @@ public class GameDetails {
 
   public void setRomName(@Nullable String romName) {
     this.romName = romName;
+  }
+
+  @Nullable
+  public String getScannedFiles() {
+    return scannedFiles;
+  }
+
+  public void setScannedFiles(@Nullable String scannedFiles) {
+    this.scannedFiles = scannedFiles;
   }
 
   public int getNvOffset() {

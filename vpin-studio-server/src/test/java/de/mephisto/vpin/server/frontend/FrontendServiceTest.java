@@ -91,4 +91,20 @@ public class FrontendServiceTest extends AbstractVPinServerTest {
         assertNotNull(connector.getEmulatorStartupScript("Future Pinball"));
     }
 
+    @Test
+    public void testFavorite() {
+        int gameId = connector.getGameByFilename(1, EM_TABLE_NAME).getId();
+        int playlistId = 987654;
+        assertFalse(connector.isFavorite(gameId));
+        try {
+            connector.addToPlaylist(playlistId, gameId, 0);
+            assertFalse(connector.isFavorite(gameId));
+            connector.updatePlaylistGame(playlistId, gameId, 2);
+            assertTrue(connector.isFavorite(gameId));
+        }
+        finally {
+            connector.deleteFromPlaylist(playlistId, gameId);
+        }
+        assertFalse(connector.isFavorite(gameId));
+    }
 }

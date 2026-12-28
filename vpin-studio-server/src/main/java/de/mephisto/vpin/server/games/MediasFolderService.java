@@ -147,8 +147,21 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
    */
   @NonNull
   static String getMediaName(@NonNull Game game) {
-    File[] tables = game.getGameFolder().listFiles(f -> f.isFile() && FilenameUtils.isExtension(f.getName().toLowerCase(Locale.ROOT), "vpx", "vpt"));
-    return tables != null && tables.length > 1 ? StandaloneMediaAccessStrategy.getTableFileName(game) : game.getGameFolder().getName();
+    return getMediaName(game.getGameFile());
+  }
+
+  @NonNull
+  static String getMediaName(@NonNull File tableFile) {
+    return hasOtherTables(tableFile) ? FilenameUtils.getBaseName(tableFile.getName()) : tableFile.getParentFile().getName();
+  }
+
+  /**
+   * @return true if the folder of the table holds other tables too: files named after the folder do not belong to it alone
+   */
+  static boolean hasOtherTables(@NonNull File tableFile) {
+    File[] tables = tableFile.getParentFile().listFiles(f -> f.isFile() && !f.getName().equalsIgnoreCase(tableFile.getName())
+        && FilenameUtils.isExtension(f.getName().toLowerCase(Locale.ROOT), "vpx", "vpt"));
+    return tables != null && tables.length > 0;
   }
 
   /**

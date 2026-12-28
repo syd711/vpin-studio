@@ -81,6 +81,10 @@ public class VPinMameService implements InitializingBean {
   @Autowired
   private ComponentRepository componentRepository;
 
+  @Lazy
+  @Autowired
+  private RomSetService romSetService;
+
   private File mameFolder;
 
 
@@ -403,6 +407,21 @@ public class VPinMameService implements InitializingBean {
   }
 
   /**
+   * @return the files the ROM of the table does not have, null if the ROM is complete, missing or unknown,
+   * see {@link RomSetService}
+   */
+  public RomSetService.@Nullable RomCheck checkRomFiles(@NonNull Game game) {
+    return romSetService != null ? romSetService.check(game) : null;
+  }
+
+  /**
+   * Forgets the result of the last ROM validation, e.g. because the files of the ROM have been completed.
+   */
+  public void clearValidation(@NonNull String rom) {
+    romValidationCache.keySet().removeIf(rom::equalsIgnoreCase);
+  }
+
+  /**
    * PinMAME only verifies the ROMs of the shared VPinMAME folder (see {@link #validateRoms(File)}), so its result does not
    * apply to a table with an own file, e.g. in the pinmame/roms folder next to it.
    */
@@ -434,8 +453,8 @@ public class VPinMameService implements InitializingBean {
   }
 
   /**
-   * The clones of PinMAME with their parent ROM, both lowercase, from {@code PinMAME.exe -listclones}. Loaded once,
-   * empty if there is no PinMAME.exe in the VPinMAME folder.
+   * The clones of PinMAME with their parent ROM, both lowercase: the list of {@link RomSets}, completed by
+   * {@code PinMAME.exe -listclones} if there is a PinMAME.exe in the VPinMAME folder. Loaded once.
    */
   @NonNull
   public Map<String, String> getCloneParents() {
@@ -454,11 +473,11 @@ public class VPinMameService implements InitializingBean {
 
   @NonNull
   private Map<String, String> loadCloneParents() {
+    Map<String, String> result = new HashMap<>(RomSets.getParents());
     File folder = getMameFolder();
     if (folder == null || getMameExe(folder) == null) {
-      return Map.of();
+      return Collections.unmodifiableMap(result);
     }
-    Map<String, String> result = new HashMap<>();
     for (Map.Entry<String, String> entry : getClones(folder).entrySet()) {
       String clone = entry.getKey().trim().toLowerCase(Locale.ROOT);
       String parent = entry.getValue().trim().toLowerCase(Locale.ROOT);
@@ -473,16 +492,31 @@ public class VPinMameService implements InitializingBean {
   }
 
   /**
-   * The parent ROM zip a split clone ROM needs next to it, see {@link ParentRomResolver}.
+   * The ROM zips a split clone ROM needs next to it: its parent, the parent of the parent, e.g. the base set of the
+   * system. See {@link ParentRomResolver} for the ROMs PinMAME does not know.
    *
-   * @return the parent zip in the folder of the given ROM, null if there is none
+   * @return the existing zips in the folder of the given ROM
    */
-  @Nullable
-  public File getParentRomFile(@Nullable File romFile) {
+  @NonNull
+  public List<File> getParentRomFiles(@Nullable File romFile) {
     if (romFile == null || !romFile.isFile()) {
-      return null;
+      return List.of();
     }
-    return ParentRomResolver.findParentRom(romFile, getCloneParents());
+    Map<String, String> parents = getCloneParents();
+    Set<File> result = new LinkedHashSet<>();
+    File parent = ParentRomResolver.findParentRom(romFile, parents);
+    if (parent != null) {
+      result.add(parent);
+    }
+    String name = parents.get(FilenameUtils.getBaseName(romFile.getName()).toLowerCase(Locale.ROOT));
+    for (int i = 0; i < 8 && name != null; i++) {
+      File file = ParentRomResolver.findZip(romFile.getAbsoluteFile().getParentFile(), name);
+      if (file != null && !file.getName().equalsIgnoreCase(romFile.getName()) && result.stream().noneMatch(f -> f.getName().equalsIgnoreCase(file.getName()))) {
+        result.add(file);
+      }
+      name = parents.get(name);
+    }
+    return new ArrayList<>(result);
   }
 
   private Map<String, String> listroms(@NonNull File mameFolder, String option) {

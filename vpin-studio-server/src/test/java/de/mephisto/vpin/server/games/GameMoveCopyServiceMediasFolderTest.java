@@ -119,4 +119,46 @@ public class GameMoveCopyServiceMediasFolderTest {
 
     assertThat(GameMoveCopyService.exportMedias(media, target, "MM")).isFalse();
   }
+
+  @Test
+  void copyRemainingTableFiles_keepsTheFilesOfOtherTablesInTheTargetFolder() throws IOException {
+    File source = file(tablesFolder, "Source/MM v2.vpx", "table");
+    file(source.getParentFile(), "Source.ini", "second");
+    file(source.getParentFile(), "rules.txt", "new rules");
+    file(source.getParentFile(), "medias/(Wheel) Source.png", "second");
+    File target = file(tablesFolder, "MM/MM v2.vpx", "table");
+    File folder = target.getParentFile();
+    file(folder, "MM v1.vpx", "table");
+    file(folder, "MM.ini", "first");
+    file(folder, "rules.txt", "old rules");
+    file(folder, "medias/(Wheel) MM.png", "first");
+
+    GameMoveCopyService.copyRemainingTableFiles(source, target, false, java.util.List.of(), true);
+
+    assertThat(new File(folder, "MM.ini")).hasContent("first");
+    assertThat(new File(folder, "MM v2.ini")).hasContent("second");
+    assertThat(new File(folder, "rules.txt")).hasContent("new rules");
+    assertThat(new File(folder, "medias/(Wheel) MM.png")).hasContent("first");
+    assertThat(new File(folder, "medias/(Wheel) MM v2.png")).hasContent("second");
+  }
+
+  @Test
+  void copyRemainingTableFiles_namesTheFilesAfterTheFolderOfASingleTable() throws IOException {
+    File source = file(tablesFolder, "Source/MM.vpx", "table");
+    file(source.getParentFile(), "Source.ini", "new");
+    File target = file(tablesFolder, "Target/MM.vpx", "table");
+    file(target.getParentFile(), "Target.ini", "old");
+
+    GameMoveCopyService.copyRemainingTableFiles(source, target, false, java.util.List.of(), true);
+
+    assertThat(new File(target.getParentFile(), "Target.ini")).hasContent("new");
+  }
+
+  @Test
+  void mediaName_isTheTableFileInAFolderWithSeveralTables() throws IOException {
+    File table = file(tablesFolder, "MM/MM v1.vpx", "table");
+    assertThat(MediasFolderService.getMediaName(table)).isEqualTo("MM");
+    file(tablesFolder, "MM/MM v2.vpx", "table");
+    assertThat(MediasFolderService.getMediaName(table)).isEqualTo("MM v1");
+  }
 }

@@ -16,8 +16,8 @@ import java.util.Map;
  * <p>
  * Resolution order (port of the vpx109-migrator):
  * <ol>
- *   <li>the clone list of {@code PinMAME.exe -listclones}, when available</li>
- *   <li>a heuristic for installations without PinMAME.exe: the longest name prefix that exists as zip in the same
+ *   <li>the clone list, see {@link VPinMameService#getCloneParents()}</li>
+ *   <li>a heuristic for ROMs that are not on the list: the longest name prefix that exists as zip in the same
  *   folder, if the clone zip is small (under 2 MB) and the parent more than twice as large</li>
  * </ol>
  */
@@ -31,8 +31,7 @@ public class ParentRomResolver {
 
   /**
    * @param romFile     the ROM zip of the table
-   * @param cloneParents clone name to parent name (lowercase), see {@link VPinMameService#getCloneParents()}, empty if
-   *                    PinMAME.exe is not available
+   * @param cloneParents clone name to parent name (lowercase), see {@link VPinMameService#getCloneParents()}
    * @return the zip of the parent in the folder of the given ROM, null if the ROM is no clone or its parent is missing
    */
   @Nullable
@@ -67,7 +66,7 @@ public class ParentRomResolver {
   }
 
   @Nullable
-  private static File findZip(@NonNull File folder, @NonNull String rom) {
+  static File findZip(@NonNull File folder, @NonNull String rom) {
     File exact = new File(folder, rom + ".zip");
     if (exact.isFile()) {
       return exact;

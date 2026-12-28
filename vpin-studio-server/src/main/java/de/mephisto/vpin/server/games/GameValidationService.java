@@ -37,6 +37,7 @@ import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegService;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
+import de.mephisto.vpin.server.vpinmame.RomSetService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -171,7 +172,14 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         }
 
         if (isVPX && isValidationEnabled(game, CODE_ROM_INVALID)) {
-            if (!StringUtils.isEmpty(game.getRom()) && !vPinMameService.isValidRom(game)) {
+            RomSetService.RomCheck romCheck = !StringUtils.isEmpty(game.getRom()) ? vPinMameService.checkRomFiles(game) : null;
+            if (romCheck != null) {
+                result.add(ValidationStateFactory.create(GameValidationCode.CODE_ROM_INVALID, getRomOptions(romCheck)));
+                if (findFirst) {
+                    return result;
+                }
+            }
+            else if (!StringUtils.isEmpty(game.getRom()) && !vPinMameService.isValidRom(game)) {
                 result.add(ValidationStateFactory.create(GameValidationCode.CODE_ROM_INVALID));
                 if (findFirst) {
                     return result;
@@ -881,6 +889,17 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             result.add(AssetType.POV);
         }
         return result;
+    }
+
+    /**
+     * @return the name of the ROM, the reason (damaged, parent or files), the names of the missing files or ROMs
+     */
+    static List<String> getRomOptions(RomSetService.@NonNull RomCheck check) {
+        List<String> options = new ArrayList<>();
+        options.add(check.rom());
+        options.add(check.damaged() ? "damaged" : !check.missingParents().isEmpty() ? "parent" : "files");
+        options.addAll(!check.missingParents().isEmpty() ? check.missingParents() : check.missingFiles());
+        return options;
     }
 
     /**

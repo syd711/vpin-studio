@@ -55,6 +55,10 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -568,15 +572,68 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
   }
 
   /**
-   * Scans the table files of the games that have no {@link GameDetails} yet, in parallel. The file scan is the
+   * The modification date and size of the files the scan result depends on: the table file and the .vbs file VPX runs
+   * instead of its script.
+   *
+   * @return null if the game is no VPX table or the file does not exist, e.g. because the drive is not available
+   */
+  @Nullable
+  static String getScannedFiles(@NonNull Game game) {
+    File gameFile = game.isVpxGame() ? game.getGameFile() : null;
+    if (gameFile == null || !gameFile.isFile()) {
+      return null;
+    }
+    String state = gameFile.lastModified() + ":" + gameFile.length();
+    File vbsFile = game.getEffectiveVBSFile();
+    if (vbsFile != null && vbsFile.isFile()) {
+      state += "|" + vbsFile.lastModified() + ":" + vbsFile.length();
+    }
+    return state;
+  }
+
+  /**
+   * True if the script may have been changed outside the Studio since the last scan, e.g. with the editor of VPX.
+   */
+  static boolean isScriptChanged(@NonNull Game game, @NonNull GameDetails gameDetails) {
+    String current = getScannedFiles(game);
+    if (current == null) {
+      return false;
+    }
+    boolean changed;
+    if (gameDetails.getScannedFiles() != null) {
+      changed = !current.equals(gameDetails.getScannedFiles());
+    }
+    else {
+      //scanned by an older version: every save of the details sets the date, so an outdated NVOffset is not found by it
+      changed = gameDetails.getNvOffset() > 0
+          || (gameDetails.getUpdatedAt() != null && game.getGameFile().lastModified() > gameDetails.getUpdatedAt().toEpochMilli());
+    }
+    if (!changed) {
+      return false;
+    }
+
+    //the scan of a locked file has no result and would overwrite the ROM
+    try (InputStream in = new FileInputStream(game.getGameFile())) {
+      in.read();
+    }
+    catch (IOException e) {
+      LOG.info("\"{}\" has been changed, but can not be scanned yet: {}", game.getGameDisplayName(), e.getMessage());
+      return false;
+    }
+    LOG.info("The script of \"{}\" may have been changed since the last scan, scanning it again.", game.getGameDisplayName());
+    return true;
+  }
+
+  /**
+   * Scans the table files of the games that have no {@link GameDetails} yet or whose script has been changed, in parallel. The file scan is the
    * expensive part of the initial table scan and does not use any database, so it is safe to run concurrently.
    * A game that is missing in the result (e.g. a failed scan) is scanned again by {@link #applyGameDetails}.
    */
   private Map<Integer, ScanResult> preScanNewGames(@NonNull List<Game> games, @NonNull Map<Integer, GameDetails> resolvedMap,
                                                    @NonNull AtomicInteger progress) {
     List<Game> newGames = games.stream()
-        .filter(game -> !resolvedMap.containsKey(game.getId()))
         .filter(game -> game.isVpxGame() || game.isFpGame())
+        .filter(game -> !resolvedMap.containsKey(game.getId()) || isScriptChanged(game, resolvedMap.get(game.getId())))
         .toList();
     if (newGames.size() < 2 || VPXFileScanner.MAX_PARALLEL_SCANS < 2) {
       return Collections.emptyMap();
@@ -602,7 +659,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
         });
       }
     } //close() waits for all scans
-    LOG.info("Pre-scan of {} new games took {}ms ({} threads).", newGames.size(), System.currentTimeMillis() - start, VPXFileScanner.MAX_PARALLEL_SCANS);
+    LOG.info("Pre-scan of {} new or changed games took {}ms ({} threads).", newGames.size(), System.currentTimeMillis() - start, VPXFileScanner.MAX_PARALLEL_SCANS);
     return results;
   }
 
@@ -683,7 +740,7 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
     boolean newGame = (gameDetails == null);
 
     TableDetails tableDetails = null;
-    if (gameDetails == null || forceScan) {
+    if (gameDetails == null || forceScan || isScriptChanged(game, gameDetails)) {
       if (gameDetails == null) {
         gameDetails = new GameDetails();
         gameDetails.setCreatedAt(Instant.now());
@@ -694,6 +751,8 @@ public class GameCachingService implements InitializingBean, PreferenceChangedLi
       tableDetails = frontendService.getTableDetails(game.getId());
 
       if (game.isVpxGame() || game.isFpGame()) {
+        //read before the scan, so a change during the scan is noticed the next time
+        gameDetails.setScannedFiles(getScannedFiles(game));
         ScanResult scanResult = preScanned != null ? preScanned : romService.scanGameFile(game);
         String scannedRomName = scanResult.getRom();
         String scannedTableName = scanResult.getTableName();

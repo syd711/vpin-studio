@@ -54,6 +54,7 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
    * The media types per screen. The first one is written, all of them are read. VPX 10.9 has a single score window and
    * shows only "(ScoreView)" media there, so the DMD screen is the score view: it also reads the "(DMD)" and "(FullDMD)"
    * types of the 10.8.1 layout, which VPX ignores. There is no FullDMD screen, see {@link #getMediaScreen(VPinScreen)}.
+   * "(Help)" and "(Flyer)" are the names of vpx_migrator, VPX ignores them too.
    */
   static final Map<VPinScreen, String[]> MEDIA_TYPES = new LinkedHashMap<>();
 
@@ -64,8 +65,8 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
     MEDIA_TYPES.put(VPinScreen.Topper, new String[]{"Topper"});
     MEDIA_TYPES.put(VPinScreen.Other2, new String[]{"Other"});
     MEDIA_TYPES.put(VPinScreen.Wheel, new String[]{"Wheel"});
-    MEDIA_TYPES.put(VPinScreen.GameHelp, new String[]{"GameHelp"});
-    MEDIA_TYPES.put(VPinScreen.GameInfo, new String[]{"GameInfo"});
+    MEDIA_TYPES.put(VPinScreen.GameHelp, new String[]{"GameHelp", VpxMediaFiles.TYPE_HELP});
+    MEDIA_TYPES.put(VPinScreen.GameInfo, new String[]{"GameInfo", VpxMediaFiles.TYPE_FLYER});
     MEDIA_TYPES.put(VPinScreen.Loading, new String[]{"Loading"});
     MEDIA_TYPES.put(VPinScreen.Logo, new String[]{"Logo"});
     MEDIA_TYPES.put(VPinScreen.Audio, new String[]{"Audio"});
@@ -161,7 +162,7 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
   }
 
   /**
-   * The "(DMD)" and "(FullDMD)" files are listed, but VPX does not show them.
+   * The "(DMD)", "(FullDMD)", "(Help)" and "(Flyer)" files are listed, but VPX does not show them.
    */
   @Override
   public boolean isMediaMissing(@NonNull Game game, @NonNull VPinScreen screen, @Nullable String mediaSearchTerm) {

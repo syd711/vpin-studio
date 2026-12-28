@@ -29,10 +29,13 @@ import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vps.VpsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -272,6 +275,50 @@ public class GameCachingServiceTest {
 
     assertEquals("New Name", service.getGame(1).getGameDisplayName());
     assertEquals(1, service.getKnownGames(EMU_ID).size());
+  }
+
+  @Test
+  void scriptChangedOutsideTheStudio_isScannedAgain(@TempDir File folder) throws Exception {
+    File gameFile = new File(folder, "Table.vpx");
+    Files.writeString(gameFile.toPath(), "NVOffset (2)");
+    setUpFrontend();
+    emulator.setType(EmulatorType.VisualPinball);
+    GameDetails details = details(1);
+    details.setNvOffset(2);
+    when(gameDetailsRepositoryService.findByPupId(1)).thenReturn(details);
+    when(frontendService.getOriginalGame(1)).thenAnswer(i -> {
+      Game game = game(1, "Table", "spidermn");
+      game.setEmulator(emulator);
+      game.setGameFile(gameFile);
+      game.setGameFileName(gameFile.getName());
+      return game;
+    });
+    lenient().when(systemService.getScoringDatabase()).thenReturn(new ScoringDB());
+    ScanResult scan = new ScanResult();
+    scan.setNvOffset(2);
+    when(romService.scanGameFile(any())).thenReturn(scan);
+
+    //scanned by an older version, the NVOffset is checked once
+    assertEquals(2, service.getGame(1).getNvOffset());
+    assertEquals(2, service.invalidate(1).getNvOffset());
+    verify(romService, times(1)).scanGameFile(any());
+
+    Files.writeString(gameFile.toPath(), "' NVOffset (2)");
+    scan.setNvOffset(0);
+    assertEquals(0, service.invalidate(1).getNvOffset());
+    verify(romService, times(2)).scanGameFile(any());
+
+    //a new script override is noticed too
+    Files.writeString(new File(folder, "Table.vbs").toPath(), "NVOffset (3)");
+    scan.setNvOffset(3);
+    assertEquals(3, service.invalidate(1).getNvOffset());
+    assertEquals(3, service.invalidate(1).getNvOffset());
+    verify(romService, times(3)).scanGameFile(any());
+
+    //an unavailable drive keeps the last result
+    assertTrue(gameFile.delete());
+    assertEquals(3, service.invalidate(1).getNvOffset());
+    verify(romService, times(3)).scanGameFile(any());
   }
 
   @Test

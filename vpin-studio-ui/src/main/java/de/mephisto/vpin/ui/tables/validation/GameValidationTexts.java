@@ -35,6 +35,24 @@ public class GameValidationTexts {
     return getValidationResult(game, state);
   }
 
+  /**
+   * The options are the ROM, the reason and the names of the missing ROMs or files. There are none if only the ROM
+   * check of VPinMAME failed.
+   */
+  private static String getRomInvalidText(ValidationState state) {
+    List<String> options = state.getOptions();
+    if (options == null || options.size() < 2) {
+      return Messages.get("validation.game.rom_invalid.text");
+    }
+    List<String> names = options.subList(2, options.size());
+    String list = "\"" + String.join("\", \"", names.subList(0, Math.min(names.size(), 5))) + "\"" + (names.size() > 5 ? ", …" : "");
+    return switch (options.get(1)) {
+      case "damaged" -> Messages.get("validation.game.rom_invalid.damaged", options.getFirst());
+      case "parent" -> Messages.get("validation.game.rom_invalid.parent", options.getFirst(), list);
+      default -> Messages.get("validation.game.rom_invalid.files", options.getFirst(), list);
+    };
+  }
+
   @NonNull
   public static LocalizedValidation getValidationResult(@NonNull GameRepresentation game, ValidationState state) {
     Frontend frontend = Studio.client.getFrontendService().getFrontendCached();
@@ -60,7 +78,7 @@ public class GameValidationTexts {
       }
       case CODE_ROM_INVALID: {
         label = Messages.get("validation.game.rom_invalid.label");
-        text = Messages.get("validation.game.rom_invalid.text");
+        text = getRomInvalidText(state);
         break;
       }
       case CODE_SCREEN_SIZE_ISSUE: {

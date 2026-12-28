@@ -1308,6 +1308,24 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
     }
   }
 
+  @Override
+  public boolean isFavorite(int gameId) {
+    Connection connect = this.connect();
+    try (PreparedStatement statement = Objects.requireNonNull(connect).prepareStatement("SELECT 1 FROM PlayListDetails WHERE GameID = ? AND " + IS_FAV + " > 0 LIMIT 1")) {
+      statement.setInt(1, gameId);
+      try (ResultSet rs = statement.executeQuery()) {
+        return rs.next();
+      }
+    }
+    catch (SQLException e) {
+      LOG.error("Failed to read the favorite flag of game {}: {}", gameId, e.getMessage(), e);
+      return false;
+    }
+    finally {
+      this.disconnect(connect);
+    }
+  }
+
   public void updatePlaylistGame(int playlistId, int gameId, int favMode) {
     Connection connect = this.connect();
     String sql = "UPDATE PlayListDetails SET " + IS_FAV + " = " + favMode + " WHERE GameID=" + gameId + " AND PlayListID=" + playlistId + ";";

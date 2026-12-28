@@ -10,12 +10,14 @@ import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.frontend.*;
 import de.mephisto.vpin.restclient.preferences.AutoFillSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
+import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.*;
 import de.mephisto.vpin.server.mame.MameService;
 import de.mephisto.vpin.server.vpx.VpxMediasFolder;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
+import de.mephisto.vpin.server.frontend.standalone.StandaloneConnector;
 import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
 import de.mephisto.vpin.server.playlists.Playlist;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
@@ -131,9 +133,14 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   }
 
   public void saveTableDetails(int id, TableDetails tableDetails) {
+    //tags and ratings are only removed from the information file if they have been removed here
+    TableDetails oldTableDetails = isTableInfoFileSupported(id) ? getFrontendConnector().getTableDetails(id) : null;
+    List<String> oldTags = oldTableDetails != null ? TaggingUtil.getTags(oldTableDetails.getTags()) : List.of();
+    boolean wasRated = oldTableDetails != null && oldTableDetails.getGameRating() != null && oldTableDetails.getGameRating() > 0;
+
     TableDetails newTableDetails = getFrontendConnector().saveTableDetails(id, tableDetails);
     gameLifecycleService.notifyGameDataChanged(id, tableDetails, newTableDetails);
-    writeTableInfoFile(id, newTableDetails != null ? newTableDetails : tableDetails);
+    writeTableInfoFile(id, newTableDetails != null ? newTableDetails : tableDetails, new InfoFileChanges(false, oldTags, wasRated, false, id));
   }
 
   public void updateTableFileUpdated(int id) {
@@ -142,7 +149,7 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
   public void vpsLink(int gameId, String extTableId, String extTableVersionId) {
     getFrontendConnector().vpsLink(gameId, extTableId, extTableVersionId);
-    writeTableInfoFile(gameId, null, true);
+    writeTableInfoFile(gameId, null, new InfoFileChanges(true, List.of(), false, false, gameId));
   }
 
   /**
@@ -205,13 +212,64 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
    * @param tableDetails the current table details, null to read them from the frontend
    */
   public void writeTableInfoFile(int gameId, @Nullable TableDetails tableDetails) {
-    writeTableInfoFile(gameId, tableDetails, false);
+    writeTableInfoFile(gameId, tableDetails, new InfoFileChanges(false, List.of(), false, false, gameId));
   }
 
   /**
-   * @param linkChanged true to also remove the VPS version of the file if the table is linked without a version
+   * Like {@link #writeTableInfoFile(int, TableDetails)} for a table that has been copied from another emulator: the play
+   * statistics and the favorite flag are the ones of the original, the frontend has none for the new entry.
    */
-  private void writeTableInfoFile(int gameId, @Nullable TableDetails tableDetails, boolean linkChanged) {
+  public void writeTableInfoFileOfCopy(int gameId, int originalGameId) {
+    writeTableInfoFile(gameId, null, new InfoFileChanges(false, List.of(), false, false, originalGameId));
+  }
+
+  private boolean isTableInfoFileSupported(int gameId) {
+    if (getFrontendType() == FrontendType.Standalone) {
+      return false;
+    }
+    Game game = getOriginalGame(gameId);
+    return game != null && game.isVpxGame() && game.getEmulator() != null && game.getEmulator().isPerTableFileStructureSupported();
+  }
+
+  /**
+   * @param linkChanged     true to also remove the VPS version of the file if the table is linked without a version
+   * @param oldTags         the tags before the change, the ones the table has no longer are removed from the file
+   * @param wasRated        true if the table had a rating before the change
+   * @param favoriteChanged true to also remove the favorite flag of the file
+   * @param statsGameId     the game with the play statistics and the favorite flag
+   */
+  private record InfoFileChanges(boolean linkChanged, @NonNull List<String> oldTags, boolean wasRated, boolean favoriteChanged, int statsGameId) {
+  }
+
+  /**
+   * @return the values of the frontend database for the information file, null in Standalone mode: the file is the
+   * database there
+   */
+  private VpxTableInfoFile.@Nullable FrontendData getInfoFileData(@NonNull File tableFile, @NonNull TableDetails tableDetails, @NonNull InfoFileChanges changes) {
+    if (getFrontendType() == FrontendType.Standalone) {
+      return null;
+    }
+    List<String> tags = TaggingUtil.getTags(tableDetails.getTags());
+    List<String> removedTags = changes.oldTags().stream().filter(old -> tags.stream().noneMatch(old::equalsIgnoreCase)).toList();
+
+    Integer stars = tableDetails.getGameRating();
+    Integer rating = null;
+    if (stars != null && stars > 0) {
+      VpxTableInfoFile info = VpxTableInfoFile.read(tableFile);
+      rating = StandaloneConnector.toInfoRating(stars, info != null ? info.getRating() : 0);
+    }
+    else if (changes.wasRated()) {
+      rating = 0;
+    }
+
+    boolean favorite = getFrontendConnector().isFavorite(changes.statsGameId());
+    TableAlxEntry stats = getFrontendConnector().getGameStats(changes.statsGameId());
+    return new VpxTableInfoFile.FrontendData(tags, removedTags, rating, favorite || changes.favoriteChanged() ? favorite : null,
+        tableDetails.getNotes(), stats != null ? stats.getNumberOfPlays() : 0, stats != null ? stats.getTimePlayedSecs() : 0,
+        stats != null && stats.getLastPlayed() != null ? stats.getLastPlayed().toInstant() : null);
+  }
+
+  private void writeTableInfoFile(int gameId, @Nullable TableDetails tableDetails, @NonNull InfoFileChanges changes) {
     try {
       Game game = getOriginalGame(gameId);
       if (game == null || !game.isVpxGame() || !game.getEmulator().isPerTableFileStructureSupported()) {
@@ -231,8 +289,14 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
       boolean linked = gameDetails != null && !StringUtils.isEmpty(gameDetails.getExtTableId());
       String vpsId = linked ? gameDetails.getExtTableId() : game.getExtTableId();
       String vpsVersionId = StringUtils.trimToNull(linked ? gameDetails.getExtTableVersionId() : game.getExtTableVersionId());
-      VpxTableInfoFile.write(tableFile, game.getEmulator().getGamesFolder(), tableDetails, vpsId,
-          linkChanged ? StringUtils.defaultString(vpsVersionId) : vpsVersionId);
+      String versionId = changes.linkChanged() ? StringUtils.defaultString(vpsVersionId) : vpsVersionId;
+      VpxTableInfoFile.FrontendData frontendData = getInfoFileData(tableFile, tableDetails, changes);
+      if (frontendData != null) {
+        VpxTableInfoFile.write(tableFile, game.getEmulator().getGamesFolder(), tableDetails, vpsId, versionId, frontendData);
+      }
+      else {
+        VpxTableInfoFile.write(tableFile, game.getEmulator().getGamesFolder(), tableDetails, vpsId, versionId);
+      }
     }
     catch (Exception e) {
       LOG.warn("Failed to write the table information file of game {}: {}", gameId, e.getMessage(), e);
@@ -654,11 +718,26 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   }
 
   public void addToPlaylist(int playlistId, int gameId, int favMode) {
-    getFrontendConnector().addToPlaylist(playlistId, gameId, favMode);
+    updateFavorite(gameId, () -> getFrontendConnector().addToPlaylist(playlistId, gameId, favMode));
   }
 
   public void updatePlaylistGame(int playlistId, int gameId, int favMode) {
-    getFrontendConnector().updatePlaylistGame(playlistId, gameId, favMode);
+    updateFavorite(gameId, () -> getFrontendConnector().updatePlaylistGame(playlistId, gameId, favMode));
+  }
+
+  /**
+   * Updates the information file of the table if the change of the playlist changes its favorite flag.
+   */
+  private void updateFavorite(int gameId, @NonNull Runnable change) {
+    if (!isTableInfoFileSupported(gameId)) {
+      change.run();
+      return;
+    }
+    boolean favorite = getFrontendConnector().isFavorite(gameId);
+    change.run();
+    if (favorite != getFrontendConnector().isFavorite(gameId)) {
+      writeTableInfoFile(gameId, null, new InfoFileChanges(false, List.of(), false, true, gameId));
+    }
   }
 
   public void deleteFromPlaylists(int gameId) {
@@ -666,7 +745,7 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
   }
 
   public void deleteFromPlaylist(int playlistId, int gameId) {
-    getFrontendConnector().deleteFromPlaylist(playlistId, gameId);
+    updateFavorite(gameId, () -> getFrontendConnector().deleteFromPlaylist(playlistId, gameId));
   }
 
   //--------------------------

@@ -2,6 +2,10 @@ Hi there!
 
 VPin Studio version **6.3.1** has been released. Please read the summary of the release notes below.
 
+- **VPX 10.9 frontend**: Your ratings, favorites, tags and notes from Popper, PinballX or PinballY are now added to the `.info` file of your VPX 10.9 tables.
+- **ROM check**: The Studio now tells you which files of a ROM are missing, and can find and copy them for you.
+- **Clean up your tables folder**: A new check lists damaged tables, duplicates and leftover files. Nothing is deleted.
+- **Fix**: Copying a table into a folder with other tables no longer replaces their files.
 
 Full release notes and download:
 https://github.com/syd711/vpin-studio/releases/tag/6.3.1

@@ -14,6 +14,7 @@ import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import de.mephisto.vpin.restclient.vpx.TableInfo;
 import de.mephisto.vpin.restclient.vpx.VpxFirstStart;
 import de.mephisto.vpin.restclient.vpx.VpxPauseKey;
+import de.mephisto.vpin.restclient.vpx.TablesFolderCheck;
 import de.mephisto.vpin.restclient.vpx.VpxPauseMenuCheck;
 import de.mephisto.vpin.restclient.vpx.VpxPluginSettings;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
@@ -80,6 +81,9 @@ public class VPXResource {
 
   @Autowired
   private VpxSettingsCheckService vpxSettingsCheckService;
+
+  @Autowired
+  private TablesFolderCheckService tablesFolderCheckService;
 
   @Autowired
   private VpxPluginsService vpxPluginsService;
@@ -175,6 +179,18 @@ public class VPXResource {
       throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
     }
     return vpxSettingsCheckService.check(emulator, gameService.getKnownGames(emulatorId));
+  }
+
+  /**
+   * Read-only check of the games folder of a VPX emulator: damaged tables and leftover folders and files.
+   */
+  @GetMapping("/tablesfolder/{emulatorId}")
+  public TablesFolderCheck tablesFolderCheck(@PathVariable("emulatorId") int emulatorId) {
+    GameEmulator emulator = emulatorService.getGameEmulator(emulatorId);
+    if (emulator == null || !emulator.isVpxEmulator() || emulator.getGamesFolder() == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No VPX emulator with id " + emulatorId);
+    }
+    return tablesFolderCheckService.check(emulator.getGamesFolder(), gameService.getKnownGames(emulatorId));
   }
 
   /**

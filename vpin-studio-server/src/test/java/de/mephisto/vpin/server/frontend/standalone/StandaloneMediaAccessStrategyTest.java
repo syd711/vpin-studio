@@ -93,6 +93,18 @@ public class StandaloneMediaAccessStrategyTest {
   }
 
   @Test
+  void flyerAndHelp_areListedButNotShownByVpx() throws IOException {
+    File flyer = media("(Flyer) " + TABLE + ".png");
+    assertThat(defaultFile(game, VPinScreen.GameInfo)).isEqualTo(flyer);
+    assertThat(strategy.isMediaMissing(game, VPinScreen.GameInfo, null)).isTrue();
+
+    File info = media("(GameInfo) " + TABLE + ".png");
+    assertThat(defaultFile(game, VPinScreen.GameInfo)).isEqualTo(info);
+    assertThat(strategy.isMediaMissing(game, VPinScreen.GameInfo, null)).isFalse();
+    assertThat(defaultFile(game, VPinScreen.GameHelp)).isNull();
+  }
+
+  @Test
   void isMediaMissing_legacyDmdIsNotShown() throws IOException {
     media("(FullDMD) " + TABLE + ".mp4");
     assertThat(strategy.isMediaMissing(game, VPinScreen.DMD, null)).isTrue();

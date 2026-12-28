@@ -209,6 +209,20 @@ public interface FrontendConnector {
   @NonNull
   List<TableAlxEntry> getAlxData(int gameId);
 
+  /**
+   * @return the play statistics of the game, null if it has none. Unlike {@link #getAlxData(int)} they may come from a
+   * cache, so this can be called for many games.
+   */
+  @Nullable
+  default TableAlxEntry getGameStats(int gameId) {
+    return getAlxData(gameId).stream().findFirst().orElse(null);
+  }
+
+  /**
+   * @return true if the game is a (local or global) favorite of the frontend
+   */
+  boolean isFavorite(int gameId);
+
   boolean updateNumberOfPlaysForGame(int gameId, long value);
 
   boolean updateSecondsPlayedForGame(int gameId, long seconds);

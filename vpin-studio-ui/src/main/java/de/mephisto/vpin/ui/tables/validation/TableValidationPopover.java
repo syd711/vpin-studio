@@ -505,10 +505,12 @@ public class TableValidationPopover {
         addTableData(actions);
       }
       case CODE_ROM_NOT_EXISTS -> {
+        addRomRepair(actions);
         addSection(actions, Section.ScriptDetails);
         addSection(actions, Section.Mame);
       }
       case CODE_ROM_INVALID -> {
+        addRomRepair(actions);
         addSection(actions, Section.Mame);
         addPreferences(actions, "mame", "preferences.nav.mame");
       }
@@ -677,6 +679,37 @@ public class TableValidationPopover {
       hide();
       TableDialogs.openTableDataDialog(overviewController, game);
     }));
+  }
+
+  private void addRomRepair(List<Button> actions) {
+    Button button = createButton(Messages.get("validation.action.find_rom_files"), "mdi2f-file-search-outline", this::repairRom);
+    button.setTooltip(new Tooltip(Messages.get("validation.action.find_rom_files_tooltip")));
+    actions.add(button);
+  }
+
+  /**
+   * Searches the missing files in the other ROM folders, e.g. the parent ROM or the same ROM with another name.
+   */
+  private void repairRom() {
+    hide();
+    JFXFuture.supplyAsync(() -> client.getMameService().repairRom(game.getId()))
+        .thenAcceptLater(result -> {
+          switch (result.getStatus()) {
+            case REPAIRED -> {
+              EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+              WidgetFactory.showInformation(Studio.stage, Messages.get("msg.rom_repaired", result.getRom()),
+                  Messages.get("msg.rom_repaired_files"), String.join("\n", result.getSources()));
+            }
+            case COMPLETE -> WidgetFactory.showInformation(Studio.stage, Messages.get("msg.rom_complete", result.getRom()), null);
+            case UNKNOWN_ROM -> WidgetFactory.showInformation(Studio.stage, Messages.get("msg.rom_unknown", result.getRom()), null);
+            case NOT_FOUND -> WidgetFactory.showInformation(Studio.stage, Messages.get("msg.rom_not_found", result.getRom()),
+                Messages.get("msg.rom_not_found_hint"));
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to repair the ROM of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.rom_repair_failed", e.getMessage()));
+        });
   }
 
   private void addScriptEditor(List<Button> actions) {

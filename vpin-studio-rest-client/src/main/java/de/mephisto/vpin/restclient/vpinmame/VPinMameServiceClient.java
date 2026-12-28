@@ -19,6 +19,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
+import java.util.HashMap;
 
 /*********************************************************************************************************************
  * Mame
@@ -36,6 +37,13 @@ public class VPinMameServiceClient extends VPinStudioClientService {
 
   public PinMamePluginInfo getPluginInfo(int gameId) {
     return getRestClient().get(API + "mame/plugin/" + gameId, PinMamePluginInfo.class);
+  }
+
+  /**
+   * Searches the missing files of the ROM of the table in the other ROM folders and copies them.
+   */
+  public RomRepairResult repairRom(int gameId) {
+    return getRestClient().post(API + "mame/rom/repair/" + gameId, new HashMap<>(), RomRepairResult.class);
   }
 
   /**

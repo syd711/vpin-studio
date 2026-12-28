@@ -489,7 +489,7 @@ public class StandaloneConnector extends BaseConnector {
    * not be changed when the stars are the same
    */
   @Nullable
-  static Integer toInfoRating(@Nullable Integer stars, int infoRating) {
+  public static Integer toInfoRating(@Nullable Integer stars, int infoRating) {
     if (stars == null || stars == toStars(infoRating)) {
       return null;
     }

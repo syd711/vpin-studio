@@ -232,8 +232,7 @@ public class LegacyAssetsService {
         Map<File, File> copies = new LinkedHashMap<>();
         copies.put(source, new File(romFolder, source.getName()));
         // a split clone ROM does not start without its parent
-        File parent = vPinMameService.getParentRomFile(source);
-        if (parent != null) {
+        for (File parent : vPinMameService.getParentRomFiles(source)) {
           copies.put(parent, new File(romFolder, parent.getName()));
         }
         addFiles(LegacyAssetType.ROM, null, copies, result);

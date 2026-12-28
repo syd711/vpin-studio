@@ -82,4 +82,16 @@ public class VpxMediasFolderTest {
     media("(Custom) Twister (Sega 1996).png");
     assertThat(VpxMediasFolder.findMedias(table)).isEmpty();
   }
+
+  @Test
+  void flyerAndHelpOfOtherToolsAreOnlyUsedWithoutTheVpxTypes() throws IOException {
+    File flyer = media("(Flyer) Twister (Sega 1996).png");
+    File help = media("(Help) Twister (Sega 1996).jpg");
+    assertThat(find(VPinScreen.GameInfo)).containsExactly(flyer);
+    assertThat(find(VPinScreen.GameHelp)).containsExactly(help);
+
+    File info = media("(GameInfo) Twister (Sega 1996).png");
+    assertThat(find(VPinScreen.GameInfo)).containsExactly(info);
+    assertThat(find(VPinScreen.GameHelp)).containsExactly(help);
+  }
 }
