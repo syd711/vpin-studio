@@ -1,0 +1,304 @@
+name: Bug Reports
+
+# Runs /bug-reports (.claude/skills/bug-reports) for the oldest new report of the "Report a Problem" dialog and opens a pull
+# request: with the fix if the cause is clear, otherwise a draft without changes that describes the problem, the suggested
+# next steps or the open questions. One report per run. Nothing is merged automatically.
+#
+# Everybody can send reports and this repository is public, including the logs and artifacts of this workflow:
+#
+#   * select   asks VPin Mania for the oldest new report. Claude is not started if there is none.
+#   * analyze  Claude reads the report (untrusted). It has no shell, no web access, no GitHub token and no report key.
+#   * verify   compiles the fix. It runs changed code, so it has no secrets and writes no cache.
+#   * publish  creates the pull request and sets the status of the report, without running anything of the fix.
+#
+# A failed analysis opens an issue and is not tried again while this issue is open: close it to retry.
+#
+# Repository secrets:
+#   VPIN_BUG_REPORTS_KEY     BUG_REPORTS_KEY of the live .env of VPin Mania
+#   CLAUDE_CODE_OAUTH_TOKEN  created by "claude setup-token" (or use ANTHROPIC_API_KEY in the step "Analyze the report")
+# "Settings > Actions > General > Allow GitHub Actions to create and approve pull requests" has to be enabled.
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+    inputs:
+      report:
+        description: "Report number, e.g. BR-12, also if it has already been analyzed. Empty: the oldest new report"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# an analysis can take longer than the interval
+concurrency:
+  group: bug-reports
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  select:
+    # not in forks
+    if: github.repository == 'syd711/vpin-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      id: ${{ steps.select.outputs.id }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            .claude
+
+      - name: Select the report
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VPIN_BUG_REPORTS_KEY: ${{ secrets.VPIN_BUG_REPORTS_KEY }}
+          REPORT: ${{ inputs.report }}
+        run: |
+          set -euo pipefail
+          # reports with a branch (the status could not be updated) or an open issue about a failed analysis
+          gh api --paginate "repos/$GH_REPO/git/matching-refs/heads/bug-report/" --jq '.[].ref' > "$RUNNER_TEMP/handled.txt"
+          gh issue list --state open --limit 1000 --json title \
+            --jq '.[].title | select(startswith("Bug report analysis failed: "))' >> "$RUNNER_TEMP/handled.txt"
+          ID=$(python3 -I .github/bug-reports/bug_report_ci.py select "$RUNNER_TEMP/handled.txt" "$REPORT")
+          echo "Report: ${ID:-none}"
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+  analyze:
+    needs: select
+    if: needs.select.outputs.id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      ID: ${{ needs.select.outputs.id }}
+    outputs:
+      fix: ${{ steps.result.outputs.fix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # the output names files of the report
+      - name: Download the report
+        env:
+          VPIN_BUG_REPORTS_KEY: ${{ secrets.VPIN_BUG_REPORTS_KEY }}
+        run: |
+          set -euo pipefail
+          python3 -I .claude/skills/bug-reports/bug_reports.py fetch "$ID" > /dev/null
+          python3 -I .claude/skills/bug-reports/bug_reports.py errors "$ID" > "$HOME/.vpin-bug-reports/errors.txt"
+
+      # Claude has no shell: the sources of the reported version replace "git show"
+      - name: Prepare the sources of the reported version
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -I .github/bug-reports/bug_report_ci.py version "$ID")
+          if [ -n "$VERSION" ] && git fetch --quiet --depth 1 origin "refs/tags/$VERSION:refs/tags/$VERSION"; then
+            mkdir -p "$HOME/.vpin-bug-reports/source/$VERSION"
+            git ls-tree -d --name-only "$VERSION" | grep -E '^(vpin-|vps-bot)' \
+              | xargs git archive "$VERSION" -- | tar -x -C "$HOME/.vpin-bug-reports/source/$VERSION"
+          else
+            echo "No release tag for the reported version, the current sources are used."
+          fi
+
+      - name: List the pull requests of other reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh pr list --state all --limit 100 --search "head:bug-report/" --json number,title,state,headRefName \
+            > "$HOME/.vpin-bug-reports/pull-requests.json"
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      # --restricted: file tools only in the repository and the report folder, no project settings and hooks.
+      # The answer goes to a file, the log is public.
+      - name: Analyze the report
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "The secret CLAUDE_CODE_OAUTH_TOKEN is missing."; exit 1; fi
+          claude -p "/bug-reports workflow BR-$ID" \
+            --restricted --strict-mcp-config --no-session-persistence \
+            --model opus \
+            --permission-mode acceptEdits \
+            --add-dir "$HOME/.vpin-bug-reports" \
+            --output-format json --json-schema "$(cat .github/bug-reports/result-schema.json)" \
+            --tools "Read,Grep,Glob,Edit,Write" \
+            > "$RUNNER_TEMP/claude.json" 2> "$RUNNER_TEMP/claude.err" \
+            || echo "Claude Code failed with exit code $?, reproduce it locally with /bug-reports BR-$ID"
+
+      - name: Create the result
+        id: result
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/result"
+          git add -A
+          git diff --cached --binary > "$RUNNER_TEMP/result/fix.patch"
+          python3 -I .github/bug-reports/bug_report_ci.py result "$ID" "$RUNNER_TEMP/claude.json" \
+            "$RUNNER_TEMP/result/fix.patch" "$RUNNER_TEMP/result"
+          python3 -I .github/bug-reports/bug_report_ci.py check-paths
+          if [ -s "$RUNNER_TEMP/result/fix.patch" ]; then echo "fix=true" >> "$GITHUB_OUTPUT"; fi
+
+      # only the content of the pull request, never the report: artifacts are public
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bug-report-result
+          path: ${{ runner.temp }}/result
+          retention-days: 1
+
+  verify:
+    needs: [select, analyze]
+    if: needs.analyze.outputs.fix == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v6
+        with:
+          repository: syd711/java-pinmame-nvmaps
+          path: ./java-pinmame-nvmaps
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-package: 'jdk+fx'
+          java-version: '25'
+
+      # restore only: the cache is shared with the release build
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: bug-report-result
+          path: ${{ runner.temp }}/result
+
+      - name: Compile the fix
+        run: |
+          set -euo pipefail
+          cp .github/maven-settings.xml ~/.m2/settings.xml
+          mvn -B -q -f java-pinmame-nvmaps/pom.xml install -DskipTests
+          git apply "$RUNNER_TEMP/result/fix.patch"
+          # without the JRE download of the UI module
+          mvn -B -Plinux test-compile -Ddownload.plugin.skip=true -Dmaven.antrun.skip=true
+
+  publish:
+    needs: [select, analyze, verify]
+    if: ${{ !cancelled() && needs.select.outputs.id != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ID: ${{ needs.select.outputs.id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - if: needs.analyze.result == 'success'
+        uses: actions/checkout@v6
+
+      - if: needs.analyze.result == 'success'
+        uses: actions/download-artifact@v7
+        with:
+          name: bug-report-result
+          path: ${{ runner.temp }}/result
+
+      - name: Create the pull request
+        id: pr
+        if: needs.analyze.result == 'success'
+        env:
+          FIX: ${{ needs.analyze.outputs.fix }}
+          COMPILED: ${{ needs.verify.result }}
+        run: |
+          set -euo pipefail
+          RESULT="$RUNNER_TEMP/result"
+          BRANCH="bug-report/BR-$ID"
+          TITLE=$(cat "$RESULT/title.txt")
+          DRAFT=(--draft)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          if [ "$FIX" = "true" ]; then
+            git apply --index "$RESULT/fix.patch"
+            python3 -I .github/bug-reports/bug_report_ci.py check-paths
+            if [ "$COMPILED" = "success" ]; then
+              DRAFT=()
+              NOTE="Contains a fix. It compiles, but no tests were run and it was not tried in the app."
+            else
+              NOTE="Contains a fix that **does not compile** (or could not be checked), see the [workflow run]($RUN_URL)."
+            fi
+          else
+            NOTE="Contains no changes, only the analysis. Close it when it is done."
+          fi
+          git commit --quiet --allow-empty -m "$TITLE" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+          git push --quiet --force origin "$BRANCH"
+          {
+            echo "> Report BR-$ID, status \`$(cat "$RESULT/status.txt")\`. $NOTE"
+            echo
+            cat "$RESULT/body.md"
+            echo
+            echo
+            echo "Log files and contact of the report: \`/bug-reports BR-$ID\`"
+            echo
+            echo "🤖 Generated with [Claude Code](https://claude.com/claude-code) by the [workflow run]($RUN_URL)"
+          } > "$RUNNER_TEMP/body.md"
+          URL=$(gh pr list --state open --head "$BRANCH" --json url --jq '.[0].url // ""')
+          if [ -n "$URL" ]; then
+            gh pr edit "$URL" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            URL=$(gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" "${DRAFT[@]}") \
+              || { git push --quiet origin --delete "$BRANCH"; exit 1; } # otherwise the report counts as handled
+          fi
+          echo "$URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Set the status of the report
+        if: steps.pr.outputs.url != ''
+        env:
+          VPIN_BUG_REPORTS_KEY: ${{ secrets.VPIN_BUG_REPORTS_KEY }}
+          URL: ${{ steps.pr.outputs.url }}
+        run: |
+          set -euo pipefail
+          { echo "$URL"; echo; cat "$RUNNER_TEMP/result/body.md"; } > "$RUNNER_TEMP/notes.md"
+          python3 -I .claude/skills/bug-reports/bug_reports.py update "$ID" "$(cat "$RUNNER_TEMP/result/status.txt")" "$RUNNER_TEMP/notes.md"
+
+      - name: Report the failed analysis
+        if: ${{ !cancelled() && steps.pr.outputs.url == '' }}
+        run: |
+          set -euo pipefail
+          # the select job looks for exactly this title
+          TITLE="Bug report analysis failed: BR-$ID"
+          if [ -z "$(gh issue list --state open --limit 1000 --json title --jq ".[].title | select(. == \"$TITLE\")")" ]; then
+            gh issue create --title "$TITLE" --body "The automatic analysis of the bug report BR-$ID failed: $RUN_URL
+
+          It is not tried again while this issue is open. Close the issue to retry, or run \`/bug-reports BR-$ID\` locally."
+          fi

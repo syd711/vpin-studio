@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {"type": "string", "enum": ["confirmed", "fixed", "question", "analyzed", "rejected"]},
+    "title": {"type": "string", "description": "Public title of the pull request: the problem in a few words, without the report number"},
+    "body": {"type": "string", "description": "Public text of the pull request in GitHub markdown, see 'GitHub workflow' of the skill"}
+  },
+  "required": ["status", "title", "body"],
+  "additionalProperties": false
+}
