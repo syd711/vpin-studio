@@ -19,6 +19,8 @@
     The copied table gets its own files now, and its media in the `medias` folder is named after the table file.
   - Tables whose script has been changed outside VPin Studio, e.g. with the VPX editor, are scanned again on the next reload.
     Before, validations like the VPX 10.9 warning for the NVOffset were still shown after the line had been commented out.
+  - Switching to another table in the "Table Data" dialog could keep the ROM name of the previous table in the "Score Data" tab or
+    clear it, and the wrong value was saved.
 
 ---
 
