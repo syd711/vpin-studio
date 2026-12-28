@@ -65,6 +65,8 @@ public class BugReportDialogController implements Initializable, DialogControlle
   private GameRepresentation game;
   @Nullable
   private String errorText;
+  @Nullable
+  private String reportNumber;
 
   @FXML
   private void onSend() {
@@ -76,8 +78,9 @@ public class BugReportDialogController implements Initializable, DialogControlle
       WidgetFactory.showAlert(stage, model.getError(), Messages.get("dialog.bug_report.error_help"));
       return;
     }
+    // the confirmation is shown by BugReportDialog: a dialog opened here, after the close, would never be painted
+    reportNumber = model.getReportNumber();
     stage.close();
-    BugReportSentDialogController.open(model.getReportNumber(), StringUtils.trimToNull(contactField.getText()));
   }
 
   @FXML
@@ -120,7 +123,7 @@ public class BugReportDialogController implements Initializable, DialogControlle
    * Kept for the next report (also if this one is cancelled), an emptied field removes it.
    */
   private void saveContact() {
-    LocalUISettings.saveProperty(LocalUISettings.BUG_REPORT_CONTACT, StringUtils.trimToNull(contactField.getText()));
+    LocalUISettings.saveProperty(LocalUISettings.BUG_REPORT_CONTACT, getContact());
   }
 
   @NonNull
@@ -129,13 +132,26 @@ public class BugReportDialogController implements Initializable, DialogControlle
     report.setTitle(titleField.getText().trim());
     report.setDescription(descriptionText.getText().trim());
     report.setSteps(StringUtils.trimToNull(stepsText.getText()));
-    report.setContact(StringUtils.trimToNull(contactField.getText()));
+    report.setContact(getContact());
     report.setTableName(game != null ? game.getGameDisplayName() : null);
     report.setStudioVersion(Studio.getVersion());
     report.setOperatingSystem(System.getProperty("os.name") + " " + System.getProperty("os.version"));
     // sent as form data too, not only within the redacted zip file
     report.setErrorText(errorText != null ? new LogRedactor(List.of()).redact(errorText) : null);
     return report;
+  }
+
+  /**
+   * @return the number of the sent report, null if the dialog was closed without sending one
+   */
+  @Nullable
+  String getReportNumber() {
+    return reportNumber;
+  }
+
+  @Nullable
+  String getContact() {
+    return StringUtils.trimToNull(contactField.getText());
   }
 
   private int getGameId() {

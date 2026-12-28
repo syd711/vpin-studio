@@ -10,6 +10,7 @@ name: Bug Reports
 #   * analyze  Claude reads the report (untrusted). It has no shell, no web access, no GitHub token and no report key.
 #   * verify   compiles the fix. It runs changed code, so it has no secrets and writes no cache.
 #   * publish  creates the pull request and sets the status of the report, without running anything of the fix.
+#   * cleanup  deletes old runs of this workflow, most of the hourly runs find no report.
 #
 # A failed analysis opens an issue and is not tried again while this issue is open: close it to retry.
 #
@@ -302,3 +303,23 @@ jobs:
 
           It is not tried again while this issue is open. Close the issue to retry, or run \`/bug-reports BR-$ID\` locally."
           fi
+
+  # same retention as in workflow.yml, but only for the runs of this workflow
+  cleanup:
+    name: Delete Old Workflow Runs
+    needs: [select, analyze, verify, publish]
+    # also if there was no report or a job failed, but not in forks
+    if: ${{ !cancelled() && github.repository == 'syd711/vpin-studio' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Delete old workflow runs
+        uses: Mattraks/delete-workflow-runs@v2
+        with:
+          token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          delete_workflow_pattern: bug-reports.yml
+          retain_days: 1
+          keep_minimum_runs: 2

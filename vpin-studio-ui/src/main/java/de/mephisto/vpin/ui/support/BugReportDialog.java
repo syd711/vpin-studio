@@ -48,6 +48,12 @@ public class BugReportDialog {
     open = true;
     try {
       stage.showAndWait();
+
+      // only after the event loop of the closed dialog has ended: JavaFX holds back all pulses and runLater calls while
+      // a loop is leaving, so a dialog opened by the controller after stage.close() stays invisible and blocks the UI
+      if (controller.getReportNumber() != null) {
+        BugReportSentDialogController.open(controller.getReportNumber(), controller.getContact());
+      }
     }
     finally {
       open = false;
