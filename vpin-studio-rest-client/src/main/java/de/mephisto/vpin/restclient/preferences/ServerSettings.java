@@ -34,7 +34,7 @@ public class ServerSettings extends JsonSettings {
   /** For alphanumeric DMD, turn off backglass scores rendering */
   private boolean disableBackglassScore = true;
 
-  /** The emulators whose frontend media is also copied into the medias folder next to the tables (VPX 10.8.1 layout) */
+  /** Only read to migrate the value of older versions, see {@link MediasFolderSettings} */
   private List<Integer> mediasFolderEmulatorIds = new ArrayList<>();
 
   public List<Integer> getMediasFolderEmulatorIds() {

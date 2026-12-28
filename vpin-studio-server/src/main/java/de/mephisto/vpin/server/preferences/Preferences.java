@@ -121,6 +121,16 @@ public class Preferences {
     this.mcpSettings = mcpSettings;
   }
 
+  private String mediasFolderSettings;
+
+  public String getMediasFolderSettings() {
+    return mediasFolderSettings;
+  }
+
+  public void setMediasFolderSettings(String mediasFolderSettings) {
+    this.mediasFolderSettings = mediasFolderSettings;
+  }
+
   private String iScoredResetState;
 
   public String getIScoredResetState() {

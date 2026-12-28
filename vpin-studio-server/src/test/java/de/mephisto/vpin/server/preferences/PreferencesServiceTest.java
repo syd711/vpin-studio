@@ -1,6 +1,8 @@
 package de.mephisto.vpin.server.preferences;
 
 import de.mephisto.vpin.restclient.PreferenceNames;
+import de.mephisto.vpin.restclient.preferences.MediasFolderSettings;
+import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.vpu.VPUSettings;
 import de.mephisto.vpin.server.util.SecretCipher;
 import de.mephisto.vpin.server.AbstractVPinServerTest;
@@ -10,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -93,6 +96,41 @@ public class PreferencesServiceTest extends AbstractVPinServerTest {
     long value = preferencesService.getPreferenceValueLong(PreferenceNames.IDLE_TIMEOUT, 42L);
     // should return existing value or the default
     assertTrue(value >= 0 || value == 42L);
+  }
+
+  @Test
+  public void testMediasFolderSettingsAreMigratedOnceAndKeptByServerSettings() throws Exception {
+    Object originalServerSettings = preferencesService.getPreferenceValue(PreferenceNames.SERVER_SETTINGS);
+    Object originalSettings = preferencesService.getPreferenceValue(PreferenceNames.MEDIAS_FOLDER_SETTINGS);
+    try {
+      ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
+      serverSettings.setMediasFolderEmulatorIds(List.of(1, 7));
+      preferencesService.savePreference(serverSettings, true);
+      preferencesService.savePreference(PreferenceNames.MEDIAS_FOLDER_SETTINGS, null, true);
+
+      preferencesService.migrateMediasFolderSettings();
+      assertEquals(List.of(1, 7), getMediasFolderEmulatorIds());
+
+      // outdated server settings of another client
+      serverSettings.setMediasFolderEmulatorIds(List.of());
+      preferencesService.savePreference(serverSettings, true);
+      assertEquals(List.of(1, 7), getMediasFolderEmulatorIds());
+
+      // disabled for all emulators, not migrated again
+      serverSettings.setMediasFolderEmulatorIds(List.of(1, 7));
+      preferencesService.savePreference(serverSettings, true);
+      preferencesService.savePreference(new MediasFolderSettings(), true);
+      preferencesService.migrateMediasFolderSettings();
+      assertEquals(List.of(), getMediasFolderEmulatorIds());
+    }
+    finally {
+      preferencesService.savePreference(PreferenceNames.SERVER_SETTINGS, originalServerSettings, true);
+      preferencesService.savePreference(PreferenceNames.MEDIAS_FOLDER_SETTINGS, originalSettings, true);
+    }
+  }
+
+  private List<Integer> getMediasFolderEmulatorIds() {
+    return preferencesService.getJsonPreference(PreferenceNames.MEDIAS_FOLDER_SETTINGS, MediasFolderSettings.class).getEmulatorIds();
   }
 
   @Test

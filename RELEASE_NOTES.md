@@ -21,6 +21,8 @@
     Before, validations like the VPX 10.9 warning for the NVOffset were still shown after the line had been commented out.
   - Switching to another table in the "Table Data" dialog could keep the ROM name of the previous table in the "Score Data" tab or
     clear it, and the wrong value was saved.
+  - The emulator option "Also copy the media into the medias folder of the tables" could be lost if several Studio clients were
+    used, or if another view was opened before saving. It is saved immediately now.
 
 ---
 
