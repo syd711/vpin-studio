@@ -258,7 +258,8 @@ public class RecordingProgressDialogController implements Initializable, DialogC
       //recorderController.doReload();
       progressBar.setProgress(1);
 
-      stage.close();
+      // closed later: a dialog opened directly after stage.close() would never be painted and block the UI
+      Platform.runLater(stage::close);
       if (game != null) {
         refreshRecordedTable(game.getId());
       }

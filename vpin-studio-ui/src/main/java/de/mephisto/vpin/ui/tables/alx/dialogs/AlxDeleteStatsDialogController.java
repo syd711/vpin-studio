@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.ProgressModel;
 import org.jspecify.annotations.Nullable;
+import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
@@ -73,7 +74,8 @@ public class AlxDeleteStatsDialogController implements Initializable, DialogCont
       model = new AlxDeleteStatsProgressModel(Messages.get("dialog.deleting_table_statistics"), emulatorIds, deleteTime, deletePlays);
     }
 
-    stage.close();
+    // closed later: a dialog opened directly after stage.close() would never be painted and block the UI
+    Platform.runLater(stage::close);
     // blocks until the deletion is finished, so that the caller can refresh its view afterwards
     ProgressDialog.createProgressDialog(model);
   }
