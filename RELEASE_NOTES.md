@@ -13,6 +13,7 @@
   changed or deleted.
 - **Media of vpx_migrator**: The `(Flyer)` and `(Help)` files of `medias` folders created with vpx_migrator are recognized as game
   info and game help media.
+- **VPX 10.9 Plugins**: The "Table folders only" status in the "Plugins" tab of "Visual Pinball" has a tooltip that explains it.
 
 - **Fixes**:
   - Copying a table into an existing folder with other tables replaced the `.info` file and other files named after the folder.
