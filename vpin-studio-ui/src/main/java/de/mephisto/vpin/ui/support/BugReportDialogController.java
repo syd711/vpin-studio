@@ -112,11 +112,12 @@ public class BugReportDialogController implements Initializable, DialogControlle
   @FXML
   @Override
   public void onDialogCancel() {
+    saveContact();
     stage.close();
   }
 
   /**
-   * Kept for the next report, an emptied field removes it.
+   * Kept for the next report (also if this one is cancelled), an emptied field removes it.
    */
   private void saveContact() {
     LocalUISettings.saveProperty(LocalUISettings.BUG_REPORT_CONTACT, StringUtils.trimToNull(contactField.getText()));

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui.support;
 
+import de.mephisto.vpin.commons.utils.FXResizeHelper;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
@@ -39,6 +40,11 @@ public class BugReportDialog {
     Stage stage = Dialogs.createStudioDialogStage(Studio.stage, BugReportDialogController.class, "dialog-bug-report.fxml", Messages.get("dialog.bug_report.title"), null);
     BugReportDialogController controller = (BugReportDialogController) stage.getUserData();
     controller.setData(stage, title, errorText, errorText != null ? getSelectedTable() : null);
+
+    FXResizeHelper.install(stage, 30, 6);
+    stage.setMinWidth(640);
+    stage.setMinHeight(480);
+
     open = true;
     try {
       stage.showAndWait();

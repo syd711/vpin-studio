@@ -19,11 +19,11 @@
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
    <center>
-      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
+      <ScrollPane fitToHeight="true" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
          <content>
-            <VBox spacing="14.0">
+            <VBox minHeight="-Infinity" spacing="14.0">
                <children>
-                  <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+                  <VBox spacing="12.0" styleClass="sm-tile, sm-tile-bordered" VBox.vgrow="ALWAYS">
                      <children>
                         <HBox alignment="CENTER_LEFT" spacing="10.0">
                            <children>
@@ -37,16 +37,16 @@
                               <TextField fx:id="titleField" promptText="%dialog.bug_report.field_title_prompt" />
                            </children>
                         </VBox>
-                        <VBox spacing="6.0">
+                        <VBox spacing="6.0" VBox.vgrow="ALWAYS">
                            <children>
                               <Label styleClass="sm-small" text="%dialog.bug_report.field_description" />
-                              <TextArea fx:id="descriptionText" prefRowCount="5" promptText="%dialog.bug_report.field_description_prompt" wrapText="true" />
+                              <TextArea fx:id="descriptionText" prefRowCount="5" promptText="%dialog.bug_report.field_description_prompt" wrapText="true" VBox.vgrow="ALWAYS" />
                            </children>
                         </VBox>
-                        <VBox spacing="6.0">
+                        <VBox spacing="6.0" VBox.vgrow="ALWAYS">
                            <children>
                               <Label styleClass="sm-small" text="%dialog.bug_report.field_steps" />
-                              <TextArea fx:id="stepsText" prefRowCount="4" promptText="%dialog.bug_report.field_steps_prompt" wrapText="true" />
+                              <TextArea fx:id="stepsText" prefRowCount="4" promptText="%dialog.bug_report.field_steps_prompt" wrapText="true" VBox.vgrow="ALWAYS" />
                            </children>
                         </VBox>
                         <VBox spacing="6.0">
@@ -107,7 +107,7 @@
       <VBox>
          <children>
             <!-- not part of the scrolled content: the send button is disabled without it -->
-            <CheckBox fx:id="consentCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%dialog.bug_report.consent">
+            <CheckBox fx:id="consentCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%dialog.bug_report.consent" wrapText="true">
                <VBox.margin>
                   <Insets bottom="12.0" left="18.0" right="16.0" top="4.0" />
                </VBox.margin>
