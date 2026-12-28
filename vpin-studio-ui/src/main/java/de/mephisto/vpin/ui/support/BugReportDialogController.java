@@ -77,7 +77,7 @@ public class BugReportDialogController implements Initializable, DialogControlle
       return;
     }
     stage.close();
-    WidgetFactory.showInformation(Studio.stage, Messages.get("dialog.bug_report.sent", model.getReportNumber()), Messages.get("dialog.bug_report.sent_help"));
+    BugReportSentDialogController.open(model.getReportNumber(), StringUtils.trimToNull(contactField.getText()));
   }
 
   @FXML

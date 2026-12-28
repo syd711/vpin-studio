@@ -719,6 +719,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
 - Two `sm-tile, sm-tile-bordered` cards (Problem, What Is Sent) with `sm-small` labels above the inputs. The consent check box
   sits above the `sm-footer`, outside of the scrolled content, because "Send Report" is disabled without it.
 - Alerts get a "Report Problem…" `default-button` next to OK only if an error was logged right before (`RecentErrorAppender`).
+- Confirmation (`dialog-bug-report-sent.fxml`): 36px `c-icon-ok` check with the thanks (`sm-title`) and the report number, below
+  "What Happens Next" as stacked `InfoTile`s (analysis, questions depending on the contact, solution), one `submit-button` Close.
 
 ### Release notes (`dialog-update-info.fxml`, `UpdateInfoDialogController`, `ui/releasenotes`)
 - Left: `release-notes-nav` column (`-c-panel`, `-c-selected` divider) with an upper-cased `sm-caption` and the

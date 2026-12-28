@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import de.mephisto.vpin.ui.util.tiles.InfoTile?>
+<?import de.mephisto.vpin.ui.util.tiles.InfoTileRow?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" prefWidth="560.0" styleClass="base-component" stylesheets="@../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.support.BugReportSentDialogController">
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-header.fxml" />
+   </top>
+   <center>
+      <VBox spacing="14.0">
+         <children>
+            <HBox alignment="CENTER_LEFT" spacing="14.0">
+               <children>
+                  <FontIcon iconLiteral="mdi2c-check-circle-outline" iconSize="36" styleClass="c-icon-ok" />
+                  <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="sm-title" text="%dialog.bug_report.sent_thanks" wrapText="true" />
+                        <Label fx:id="sentLabel" styleClass="sm-text" wrapText="true" />
+                     </children>
+                  </VBox>
+               </children>
+            </HBox>
+            <VBox spacing="8.0">
+               <children>
+                  <Label styleClass="sm-title" text="%dialog.bug_report.sent_next" />
+                  <InfoTileRow columns="1" spacing="8.0">
+                     <children>
+                        <InfoTile icon="mdi2m-magnify" title="%dialog.bug_report.sent_analysis_title" text="%dialog.bug_report.sent_analysis" />
+                        <InfoTile fx:id="questionsTile" icon="mdi2m-message-question-outline" title="%dialog.bug_report.sent_questions_title" />
+                        <InfoTile icon="mdi2p-package-up" title="%dialog.bug_report.sent_fix_title" text="%dialog.bug_report.sent_fix" />
+                     </children>
+                  </InfoTileRow>
+               </children>
+            </VBox>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </VBox>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_RIGHT" styleClass="sm-footer">
+         <children>
+            <Button cancelButton="true" defaultButton="true" mnemonicParsing="false" onAction="#onDialogCancel" styleClass="submit-button" text="%common.close" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
+</BorderPane>
