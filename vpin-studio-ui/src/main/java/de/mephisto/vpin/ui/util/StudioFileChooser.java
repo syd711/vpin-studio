@@ -53,6 +53,14 @@ public class StudioFileChooser {
     return null;
   }
 
+  public File showSaveDialog(Stage stage) {
+    File file = fileChooser.showSaveDialog(stage);
+    if (file != null) {
+      LocalUISettings.saveLastFolderLocation(file.getParentFile());
+    }
+    return file;
+  }
+
   public List<File> showOpenMultipleDialog(Stage stage) {
     return fileChooser.showOpenMultipleDialog(stage);
   }

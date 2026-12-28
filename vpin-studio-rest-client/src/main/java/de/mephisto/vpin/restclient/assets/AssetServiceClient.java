@@ -161,6 +161,16 @@ public class AssetServiceClient extends VPinStudioClientService {
     }
   }
 
+  /**
+   * The stored avatar image without the frame of {@link #getAvatar(boolean)}, never cached.
+   *
+   * @return null if no avatar has been uploaded or if the server is too old to support this
+   */
+  @Nullable
+  public byte[] getOriginalAvatar() {
+    return getRestClient().readBinary(API + "assets/avatar/original");
+  }
+
   @Nullable
   public ByteArrayInputStream getAsset(AssetType assetType, String uuid) {
     if (assetType.equals(AssetType.AVATAR) && client.getImageCache().containsKey(uuid)) {

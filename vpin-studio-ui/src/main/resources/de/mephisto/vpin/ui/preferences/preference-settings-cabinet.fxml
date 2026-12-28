@@ -67,6 +67,14 @@
                                           <Insets left="24.0" />
                                        </HBox.margin>
                                     </Button>
+                                    <Button fx:id="avatarDownloadBtn" disable="true" mnemonicParsing="false" onAction="#onAvatarDownload" text="%common.download" styleClass="sm-button">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-download" iconSize="18" />
+                                       </graphic>
+                                       <HBox.margin>
+                                          <Insets left="6.0" />
+                                       </HBox.margin>
+                                    </Button>
                                  </children>
                               </HBox>
                            </top>
@@ -80,6 +88,18 @@
                                  </BorderPane.margin>
                               </BorderPane>
                            </left>
+                           <center>
+                              <VBox fx:id="avatarDetails" alignment="CENTER_LEFT" spacing="6.0" visible="false">
+                                 <children>
+                                    <Label fx:id="avatarResolutionLabel" styleClass="sm-text" />
+                                    <Label fx:id="avatarTypeLabel" styleClass="sm-text" />
+                                    <Label fx:id="avatarSizeLabel" styleClass="sm-text" />
+                                 </children>
+                                 <BorderPane.margin>
+                                    <Insets left="24.0" />
+                                 </BorderPane.margin>
+                              </VBox>
+                           </center>
                         </BorderPane>
                      </children>
                      <padding>

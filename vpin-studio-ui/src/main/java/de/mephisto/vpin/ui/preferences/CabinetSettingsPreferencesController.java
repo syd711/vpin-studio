@@ -3,11 +3,13 @@ package de.mephisto.vpin.ui.preferences;
 import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.fx.ServerFX;
 import de.mephisto.vpin.commons.fx.UIDefaults;
+import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.connectors.mania.model.Cabinet;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
+import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.PreferenceBindingUtil;
@@ -21,6 +23,7 @@ import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -29,6 +32,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.Optional;
 import java.util.ResourceBundle;
 
@@ -40,6 +44,21 @@ public class CabinetSettingsPreferencesController implements Initializable {
 
   @FXML
   private BorderPane avatarBorderPane;
+
+  @FXML
+  private Button avatarDownloadBtn;
+
+  @FXML
+  private VBox avatarDetails;
+
+  @FXML
+  private Label avatarResolutionLabel;
+
+  @FXML
+  private Label avatarTypeLabel;
+
+  @FXML
+  private Label avatarSizeLabel;
 
   @FXML
   private TextField vpinNameText;
@@ -58,7 +77,8 @@ public class CabinetSettingsPreferencesController implements Initializable {
 
   public static Debouncer debouncer = new Debouncer();
   private Cabinet cabinet;
-
+  private byte[] originalAvatar;
+  private AvatarImageInfo originalAvatarInfo;
 
   @FXML
   private void onShutdown() {
@@ -80,6 +100,31 @@ public class CabinetSettingsPreferencesController implements Initializable {
     if (selection != null) {
       ProgressDialog.createProgressDialog(new AvatarUploadProgressModel(selection));
       refreshAvatar(true);
+    }
+  }
+
+  @FXML
+  private void onAvatarDownload() {
+    if (originalAvatar == null || originalAvatarInfo == null) {
+      return;
+    }
+    byte[] data = originalAvatar;
+    String extension = originalAvatarInfo.fileExtension();
+
+    StudioFileChooser fileChooser = new StudioFileChooser();
+    fileChooser.setTitle(Messages.get("pref.settings_cabinet.avatar_download"));
+    fileChooser.setInitialFileName("avatar." + extension);
+    fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(Messages.get("dialog.filter_image"), "*." + extension));
+
+    File target = fileChooser.showSaveDialog(stage);
+    if (target != null) {
+      try {
+        Files.write(target.toPath(), data);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to save avatar to {}: {}", target.getAbsolutePath(), e.getMessage(), e);
+        WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("pref.settings_cabinet.avatar_download_failed", e.getMessage()));
+      }
     }
   }
 
@@ -150,5 +195,27 @@ public class CabinetSettingsPreferencesController implements Initializable {
     avatarBorderPane.setCenter(null);
     avatarBorderPane.setCenter(avatar);
     NavigationController.refreshAvatar();
+    refreshAvatarDetails();
+  }
+
+  private void refreshAvatarDetails() {
+    showAvatarDetails(null, null);
+    JFXFuture.supplyAsync(() -> client.getAssetService().getOriginalAvatar())
+        .thenAcceptLater(data -> showAvatarDetails(data, AvatarImageInfo.read(data)));
+  }
+
+  /**
+   * Without details there is no uploaded avatar, or the server is too old to deliver it.
+   */
+  private void showAvatarDetails(byte[] data, AvatarImageInfo info) {
+    originalAvatar = data;
+    originalAvatarInfo = info;
+    avatarDownloadBtn.setDisable(info == null);
+    avatarDetails.setVisible(info != null);
+    if (info != null) {
+      avatarResolutionLabel.setText(Messages.get("pref.settings_cabinet.avatar_resolution", String.valueOf(info.width()), String.valueOf(info.height())));
+      avatarTypeLabel.setText(Messages.get("pref.settings_cabinet.avatar_type", info.format()));
+      avatarSizeLabel.setText(Messages.get("pref.settings_cabinet.avatar_size", FileUtils.readableFileSize(info.size())));
+    }
   }
 }

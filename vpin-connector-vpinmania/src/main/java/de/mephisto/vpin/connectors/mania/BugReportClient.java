@@ -9,13 +9,14 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.File;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
@@ -48,10 +49,6 @@ public class BugReportClient extends VPinManiaClientService {
    * @throws org.springframework.web.client.RestClientException if the report was not accepted
    */
   public String submit(BugReport report, File zipFile) {
-    SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-    requestFactory.setConnectTimeout(Duration.ofMillis(RestClient.TIMEOUT));
-    requestFactory.setReadTimeout(Duration.ofMillis(UPLOAD_TIMEOUT));
-
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.MULTIPART_FORM_DATA);
     MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
@@ -61,9 +58,20 @@ public class BugReportClient extends VPinManiaClientService {
     form.add("report", new HttpEntity<>(JsonMapper.builder().build().writeValueAsString(report), jsonHeaders));
     form.add("file", new FileSystemResource(zipFile));
 
-    // buffered, so that a Content-Length is sent: the live server loses the body of chunked requests
-    RestTemplate restTemplate = new RestTemplate(new BufferingClientHttpRequestFactory(requestFactory));
-    Map<?, ?> result = restTemplate.postForObject(getRestClient().getBaseUrl() + API + "bugreports", new HttpEntity<>(form, headers), Map.class);
+    Map<?, ?> result;
+    // An own HTTP client, so that the upload always uses a new connection: the one of the status request is idle while the
+    // zip file is created. The live server closes it after 5 seconds, just when it may be reused, and uploads are not retried
+    // ("Unexpected end of file from server").
+    try (HttpClient httpClient = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
+        .connectTimeout(Duration.ofMillis(RestClient.TIMEOUT))
+        .build()) {
+      JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+      requestFactory.setReadTimeout(Duration.ofMillis(UPLOAD_TIMEOUT));
+      // buffered, so that a Content-Length is sent: the live server loses the body of chunked requests
+      RestTemplate restTemplate = new RestTemplate(new BufferingClientHttpRequestFactory(requestFactory));
+      result = restTemplate.postForObject(getRestClient().getBaseUrl() + API + "bugreports", new HttpEntity<>(form, headers), Map.class);
+    }
     if (result == null || result.get("number") == null) {
       throw new IllegalStateException("The bug report was not confirmed by VPin Mania.");
     }

@@ -49,4 +49,39 @@ public class BugReportClientTest {
       Files.deleteIfExists(file.toPath());
     }
   }
+
+  /**
+   * The live server closes idle connections after 5 seconds, so the upload must not reuse the one of the status request.
+   */
+  @Test
+  public void testSubmitUsesNewConnection() throws Exception {
+    AtomicReference<InetSocketAddress> statusConnection = new AtomicReference<>();
+    AtomicReference<InetSocketAddress> uploadConnection = new AtomicReference<>();
+    HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext("/api/bugreports", exchange -> {
+      boolean status = exchange.getRequestURI().getPath().endsWith("/status");
+      (status ? statusConnection : uploadConnection).set(exchange.getRemoteAddress());
+      exchange.getRequestBody().readAllBytes();
+      byte[] response = (status ? "{\"enabled\":true,\"maxFileSize\":1000}" : "{\"number\":\"BR-12\"}").getBytes(StandardCharsets.UTF_8);
+      exchange.getResponseHeaders().add("Content-Type", "application/json");
+      exchange.sendResponseHeaders(200, response.length);
+      exchange.getResponseBody().write(response);
+      exchange.close();
+    });
+    server.start();
+    File file = File.createTempFile("bug-report", ".zip");
+    try {
+      Files.writeString(file.toPath(), "zip content");
+      String host = "http://" + server.getAddress().getHostString() + ":" + server.getAddress().getPort() + "/";
+      BugReportClient client = new VPinManiaClient(host, null).getBugReportClient();
+      assertTrue(client.getStatus().isEnabled());
+      assertEquals("BR-12", client.submit(new BugReport(), file));
+      assertNotNull(statusConnection.get());
+      assertNotEquals(statusConnection.get(), uploadConnection.get());
+    }
+    finally {
+      server.stop(0);
+      Files.deleteIfExists(file.toPath());
+    }
+  }
 }

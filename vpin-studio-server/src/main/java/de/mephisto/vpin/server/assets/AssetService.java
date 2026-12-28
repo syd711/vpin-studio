@@ -326,4 +326,16 @@ public class AssetService {
     return clipped;
   }
 
+  /**
+   * The stored avatar image of the cabinet without the frame that {@link #getAvatar()} draws around it.
+   */
+  @Nullable
+  public byte[] getOriginalAvatar() {
+    Asset avatar = (Asset) preferencesService.getPreferenceValue(PreferenceNames.AVATAR);
+    if (avatar == null || avatar.getData() == null || avatar.getData().length == 0) {
+      return null;
+    }
+    return avatar.getData();
+  }
+
 }

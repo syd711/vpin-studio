@@ -83,6 +83,8 @@ Backups are for private use only.
 - **Freezy Updates**: Freezy can be installed and updated from a remote Studio client, not only on the cabinet.
 - **Ignored Component Versions**: Versions ignored in the "Updates" view stay in the release list, marked as "ignored", and can
   be offered as update again with "Show ignored versions again".
+- **Cabinet Avatar**: The "Cabinet" preferences show the resolution, type and size of the avatar image, and it can be
+  downloaded. Large images are scaled down when they are uploaded, the download is the scaled version.
 - **Controller Setup**: The "True Fullscreen Enabled" warning names the emulators whose launch script has to be changed and
   ignores disabled emulators.
 

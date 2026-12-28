@@ -80,6 +80,20 @@ public class AssetsResource {
     throw new ResponseStatusException(NOT_FOUND, "Not avatar asset found");
   }
 
+  @GetMapping("/avatar/original")
+  public ResponseEntity<byte[]> getOriginalAvatar() {
+    byte[] data = assetService.getOriginalAvatar();
+    if (data == null) {
+      throw new ResponseStatusException(NOT_FOUND, "No avatar has been uploaded");
+    }
+    // the stored mime type only follows the name of the uploaded file, so it is not used here
+    return ResponseEntity.ok()
+        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+        .contentLength(data.length)
+        .cacheControl(CacheControl.noStore())
+        .body(data);
+  }
+
   @GetMapping("/data/{uuid}")
   public ResponseEntity<byte[]> get(@PathVariable("uuid") String uuid) {
     Asset asset = assetService.getByUuid(uuid);
