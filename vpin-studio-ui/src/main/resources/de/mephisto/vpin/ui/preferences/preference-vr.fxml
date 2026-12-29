@@ -7,6 +7,7 @@
 <?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -61,6 +62,39 @@
                   </VBox>
                   <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
+                        <Label styleClass="preference-subtitle" text="%pref.vr.profiles" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.vr.profiles_description" wrapText="true" />
+                        <HBox alignment="CENTER_LEFT" spacing="6.0">
+                           <children>
+                              <Label styleClass="sm-text" text="%pref.vr.active_profile" />
+                              <ComboBox fx:id="profileCombo" prefHeight="30.0" prefWidth="284.0" />
+                              <Button mnemonicParsing="false" onAction="#onProfileCreate" styleClass="sm-button" text="%pref.vr.profile_new">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2p-plus" iconSize="18" />
+                                 </graphic>
+                              </Button>
+                              <Button fx:id="profileRenameBtn" mnemonicParsing="false" onAction="#onProfileRename" styleClass="sm-button" text="%pref.vr.profile_rename">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-rename-box" iconSize="18" />
+                                 </graphic>
+                              </Button>
+                              <Button fx:id="profileDeleteBtn" mnemonicParsing="false" onAction="#onProfileDelete" styleClass="sm-danger-button, sm-button-icon">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-delete-outline" iconSize="18" />
+                                 </graphic>
+                              </Button>
+                           </children>
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </HBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="6.0" styleClass="sm-tile">
+                     <children>
                         <Label styleClass="preference-subtitle" text="%pref.vr.vr_mode_files" wrapText="true" />
                         <Label styleClass="preference-description" text="%pref.vr.choose_which_files_should_be_replaced_when_the" wrapText="true" />
                         <Label styleClass="preference-description" text="%pref.vr.the_files_are_located_in_the_installation_folder_and_will_be_copied" wrapText="true" />
@@ -91,6 +125,14 @@
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
                                        </graphic>
                                     </Button>
+                                    <Button fx:id="useDmdBtn" mnemonicParsing="false" onAction="#onUseCurrentDmdDeviceIni" text="%pref.vr.use_current" styleClass="sm-button">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-copy" iconSize="18" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%pref.vr.use_current_tooltip" />
+                                       </tooltip>
+                                    </Button>
                                     <Button fx:id="editBtn" mnemonicParsing="false" onAction="#onEditDmdDeviceIni" text="%competitions.competitions_discord.edit" styleClass="sm-button">
                                        <graphic>
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2l-lead-pencil" iconSize="18" />
@@ -105,6 +147,14 @@
                                        <graphic>
                                           <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-upload" iconSize="18" />
                                        </graphic>
+                                    </Button>
+                                    <Button fx:id="useVpxBtn" mnemonicParsing="false" onAction="#onUseCurrentVPinballXIni" text="%pref.vr.use_current" styleClass="sm-button">
+                                       <graphic>
+                                          <FontIcon styleClass="c-icon-white" iconLiteral="mdi2c-content-copy" iconSize="18" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%pref.vr.use_current_tooltip" />
+                                       </tooltip>
                                     </Button>
                                     <Button fx:id="editBtn1" mnemonicParsing="false" onAction="#onEditVPinballXIni" text="%competitions.competitions_discord.edit" styleClass="sm-button">
                                        <graphic>

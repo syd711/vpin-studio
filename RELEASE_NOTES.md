@@ -1,3 +1,19 @@
+## Release Notes 6.4.1
+
+### VR Profiles
+
+- **VR Profiles**: Several sets of VR files can be created in "Preferences → VR", e.g. for another player height or for tables that
+  need a lower quality. The active profile can be switched there and next to the "VR Mode" button in the toolbar. A table can
+  have its own VR `.ini` file for every profile.
+- **Use Current Settings**: "Use Current" saves the current `VPinballX.ini` or `DMDDevice.ini` of an emulator as its VR version,
+  without a file upload. For VPX 10.9, only the VR and graphics settings are saved.
+- **VPX 10.9 VR Settings**: VR and graphics settings you change while the VR mode is on are saved in the VR profile. They no
+  longer change the desktop settings when the VR mode is turned off.
+- **VR .ini Files**: VPX 10.9 reads the VR `.ini` file of a table itself now, the `.ini` files of the table are not renamed
+  anymore while it is played in VR.
+
+---
+
 ## Release Notes 6.4.0
 
 ### Table Checks

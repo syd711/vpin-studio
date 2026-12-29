@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BinaryOperator;
 import java.util.function.Predicate;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -75,6 +76,10 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
       }
       String profile = VpxIni.readValues(ini).getOrDefault("global", Map.of()).get("profilename");
       profile = profile != null && !profile.trim().isEmpty() ? profile.trim() : null;
+      BinaryOperator<String> resolver = desktopProfileResolver;
+      if (profile != null && resolver != null) {
+        profile = resolver.apply(key, profile);
+      }
       profileCache.put(key, new CachedProfile(lastModified, profile));
       return profile;
     }
@@ -83,6 +88,19 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
       return null;
     }
   }
+
+  /**
+   * The VR mode sets the profile for the VR ini of the table that is played, which is not the ini of the table.
+   *
+   * @param resolver gets the path of the VPinballX.ini and its profile, returns the profile without VR
+   */
+  public void setDesktopProfileResolver(@NonNull BinaryOperator<String> resolver) {
+    desktopProfileResolver = resolver;
+    profileCache.clear();
+  }
+
+  @Nullable
+  private volatile BinaryOperator<String> desktopProfileResolver;
 
   private final Map<String, CachedFolders> folderCache = new ConcurrentHashMap<>();
 

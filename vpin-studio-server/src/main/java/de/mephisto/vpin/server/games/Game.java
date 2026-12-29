@@ -22,6 +22,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public class Game {
 
@@ -918,12 +919,32 @@ public class Game {
   }
 
   /**
-   * The VR variant of the table ini, swapped in place of the table ini when the table is launched in VR mode.
+   * The VR variant of the table ini for the active VR profile, used instead of the table ini in VR mode.
    */
   @NonNull
   @JsonIgnore
   public File getVRIniFile() {
-    return VRTableIniSwapper.getVRIniFile(getIniFile());
+    Supplier<String> supplier = vrProfileSupplier;
+    return VRTableIniSwapper.getVRIniFile(getIniFile(), VRTableIniSwapper.getSuffix(supplier != null ? supplier.get() : null));
+  }
+
+  /**
+   * @return the existing VR inis of the table, of all VR profiles
+   */
+  @NonNull
+  @JsonIgnore
+  public List<File> getVRIniFiles() {
+    return VRTableIniSwapper.findVRIniFiles(getIniFile());
+  }
+
+  /**
+   * The id of the active VR profile, set by the VRService.
+   */
+  @Nullable
+  private static volatile Supplier<String> vrProfileSupplier;
+
+  public static void setVRProfileSupplier(@Nullable Supplier<String> supplier) {
+    vrProfileSupplier = supplier;
   }
 
   @NonNull

@@ -625,7 +625,7 @@ public class UploaderAnalysis {
   /**
    * VPX reads the ini and the script override of a table named after the table file, otherwise named after its folder
    * ({@code PinTable::GetCompanionFileName}). Only that one is installed as the ini / script of the table, the VR ini
-   * ({@code .vr.ini}) too. If an ini has none of these names (e.g. "Table.ini" for "Table v1.1.vpx"), the first one is
+   * ({@code .vr.ini}, {@code .vr-<profile>.ini}) too. If an ini has none of these names (e.g. "Table.ini" for "Table v1.1.vpx"), the first one is
    * taken as before; a script with another name is never the script of the table (it is a helper script).
    *
    * @param fileNames the files next to the table file
@@ -639,7 +639,7 @@ public class UploaderAnalysis {
     List<String> result = new ArrayList<>();
     List<String> others = new ArrayList<>();
     for (String fileName : fileNames) {
-      if (fileName.toLowerCase().endsWith(".vr.ini")) {
+      if (fileName.toLowerCase().matches(".*\\.vr(-[a-z0-9-]+)?\\.ini")) {
         result.add(fileName);
       }
       else {

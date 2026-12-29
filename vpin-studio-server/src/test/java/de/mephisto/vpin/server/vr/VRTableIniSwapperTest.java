@@ -204,4 +204,17 @@ public class VRTableIniSwapperTest {
   private static String read(File file) throws IOException {
     return Files.readString(file.toPath(), StandardCharsets.UTF_8);
   }
+
+  @Test
+  void findsTheVRInisOfAllProfiles(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws java.io.IOException {
+    for (String name : new String[]{"Table.ini", "Table.vr.ini", "Table.vr-wife.ini", "Table_cab.ini", "Table 2.vr.ini", "Table.vr.ini.desktop"}) {
+      java.nio.file.Files.createFile(dir.resolve(name));
+    }
+
+    java.util.List<String> names = VRTableIniSwapper.findVRIniFiles(dir.resolve("Table.ini").toFile()).stream().map(java.io.File::getName).sorted().toList();
+
+    org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of("Table.vr-wife.ini", "Table.vr.ini"), names);
+    org.junit.jupiter.api.Assertions.assertEquals(".vr-wife.ini", VRTableIniSwapper.findSuffix("Table.vr-wife.ini"));
+    org.junit.jupiter.api.Assertions.assertNull(VRTableIniSwapper.findSuffix("Table.ini"));
+  }
 }

@@ -48,6 +48,11 @@
                               <FontIcon styleClass="c-icon-icon-inactive" iconLiteral="mdi2c-circle-slice-8" iconSize="18" />
                            </graphic>
                         </ToggleButton>
+                        <MenuButton fx:id="vrProfileBtn" mnemonicParsing="false" styleClass="sm-button" visible="false">
+                           <tooltip>
+                              <Tooltip text="%toolbar.vr_profile" />
+                           </tooltip>
+                        </MenuButton>
                         <ToggleButton fx:id="maintenanceBtn" mnemonicParsing="false" styleClass="sm-button" onAction="#onMaintenance" text="%toolbar.maintenance_mode">
                            <HBox.margin>
                               <Insets />

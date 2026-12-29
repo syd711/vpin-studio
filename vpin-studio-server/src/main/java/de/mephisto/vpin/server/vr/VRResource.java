@@ -1,7 +1,9 @@
 package de.mephisto.vpin.server.vr;
 
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
+import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.vr.VRFilesInfo;
+import de.mephisto.vpin.restclient.vr.VRProfile;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.util.UploadUtil;
@@ -13,6 +15,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.function.Supplier;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -41,6 +45,58 @@ public class VRResource {
     catch (IllegalStateException e) {
       LOG.warn("VR mode not switched: {}", e.getMessage());
       throw new ResponseStatusException(CONFLICT, e.getMessage());
+    }
+  }
+
+  @PostMapping("profiles")
+  public VRSettings createProfile(@RequestBody VRProfile profile) {
+    return changeProfiles(() -> vrService.createProfile(profile.getName()));
+  }
+
+  @PutMapping("profiles/{id}")
+  public VRSettings renameProfile(@PathVariable("id") String id, @RequestBody VRProfile profile) {
+    return changeProfiles(() -> vrService.renameProfile(id, profile.getName()));
+  }
+
+  @PutMapping("profiles/{id}/active")
+  public VRSettings activateProfile(@PathVariable("id") String id) {
+    return changeProfiles(() -> vrService.activateProfile(id));
+  }
+
+  @PostMapping("profiles/{id}/delete")
+  public VRSettings deleteProfile(@PathVariable("id") String id) {
+    return changeProfiles(() -> vrService.deleteProfile(id));
+  }
+
+  private static VRSettings changeProfiles(Supplier<VRSettings> change) {
+    try {
+      return change.get();
+    }
+    catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(BAD_REQUEST, e.getMessage());
+    }
+    catch (IllegalStateException e) {
+      LOG.warn("VR profiles not changed: {}", e.getMessage());
+      throw new ResponseStatusException(CONFLICT, e.getMessage());
+    }
+  }
+
+  @PutMapping("files/{emulatorId}/current/{file}")
+  public boolean useCurrentFile(@PathVariable("emulatorId") int emulatorId, @PathVariable("file") String file) {
+    try {
+      vrService.useCurrentFile(emulatorId, "vpinballx".equals(file));
+      return true;
+    }
+    catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(BAD_REQUEST, e.getMessage());
+    }
+    catch (IllegalStateException e) {
+      LOG.warn("Current file not used for VR: {}", e.getMessage());
+      throw new ResponseStatusException(CONFLICT, e.getMessage());
+    }
+    catch (IOException e) {
+      LOG.error("Failed to use the current file for VR: {}", e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to save the VR file: " + e.getMessage());
     }
   }
 

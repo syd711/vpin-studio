@@ -712,9 +712,9 @@ public class UniversalUploadService {
         gameAssetFile = new File(gameAssetFile.getParentFile(), FilenameUtils.getBaseName(gameAssetFile.getName()) + fileType.getSuffix());
       }
     }
-    else if (AssetType.INI.equals(assetType) && sourceFileName != null && sourceFileName.toLowerCase().endsWith(VRTableIniSwapper.VR_INI_SUFFIX)) {
+    else if (AssetType.INI.equals(assetType) && VRTableIniSwapper.findSuffix(sourceFileName) != null) {
       // the VR ini of the table, e.g. from a backup, must not replace the table ini
-      gameAssetFile = game.getVRIniFile();
+      gameAssetFile = VRTableIniSwapper.getVRIniFile(game.getIniFile(), VRTableIniSwapper.findSuffix(sourceFileName));
     }
     else if (AssetType.INI.equals(assetType) && !backupRestore && game.getTableIniFile().isFile()) {
       // VPX would keep using an existing profile ini instead of the uploaded one; backups restore profile inis apart
@@ -967,7 +967,7 @@ public class UniversalUploadService {
     }
 
     if (isVpx109(game.getEmulator())) {
-      GameMoveCopyService.removeLegacyWindowSettings(game.getGameFile(), game.getIniProfile(), game.getVRIniFile());
+      GameMoveCopyService.removeLegacyWindowSettings(game.getGameFile(), game.getIniProfile(), game.getVRIniFiles());
     }
 
     if (restoreSettings.isRegistryData() && isVpx109(game.getEmulator())) {

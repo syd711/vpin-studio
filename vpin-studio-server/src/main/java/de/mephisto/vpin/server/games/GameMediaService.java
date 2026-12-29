@@ -615,8 +615,9 @@ public class GameMediaService extends MediaService {
           }
 
           //renameToBaseName() would turn "<table>.vr.ini" into "<name>.ini"
-          if (game.getVRIniFile().exists()) {
-            de.mephisto.vpin.restclient.util.FileUtils.rename(game.getVRIniFile(), VRTableIniSwapper.getVRIniFile(new File(game.getGameFolder(), name + ".ini")));
+          for (File vrIniFile : game.getVRIniFiles()) {
+            de.mephisto.vpin.restclient.util.FileUtils.rename(vrIniFile, VRTableIniSwapper.getVRIniFile(
+                new File(game.getGameFolder(), name + ".ini"), VRTableIniSwapper.findSuffix(vrIniFile.getName())));
           }
 
           if (game.getBAMCfgFile().exists()) {
@@ -1277,14 +1278,13 @@ public class GameMediaService extends MediaService {
   }
 
   /**
-   * Copies the VR ini of the original table next to the given target table file.
+   * Copies the VR inis of the original table (of all VR profiles) next to the given target table file.
    * FileUtils.cloneFile() can't be used, it would turn "&lt;table&gt;.vr.ini" into "&lt;target&gt;.ini".
    */
   public void cloneVRIniFile(Game original, File targetGameFile) throws IOException {
-    File vrIniFile = original.getVRIniFile();
-    if (vrIniFile.exists()) {
-      File targetIniFile = new File(targetGameFile.getParentFile(), FilenameUtils.getBaseName(targetGameFile.getName()) + ".ini");
-      File clone = VRTableIniSwapper.getVRIniFile(targetIniFile);
+    File targetIniFile = new File(targetGameFile.getParentFile(), FilenameUtils.getBaseName(targetGameFile.getName()) + ".ini");
+    for (File vrIniFile : original.getVRIniFiles()) {
+      File clone = VRTableIniSwapper.getVRIniFile(targetIniFile, VRTableIniSwapper.findSuffix(vrIniFile.getName()));
       org.apache.commons.io.FileUtils.copyFile(vrIniFile, clone);
       LOG.info("Cloned VR ini {} → {}", vrIniFile.getAbsolutePath(), clone.getAbsolutePath());
     }
@@ -1915,7 +1915,10 @@ public class GameMediaService extends MediaService {
 
     if (descriptor.isDeleteIni()) {
       deleteFileStep(result, DeleteOption.INI, game, otherGames, "ini file", Game::getIniFile);
-      deleteFileStep(result, DeleteOption.INI, game, otherGames, "VR ini file", Game::getVRIniFile);
+      for (File vrIniFile : game.getVRIniFiles()) {
+        String suffix = VRTableIniSwapper.findSuffix(vrIniFile.getName());
+        deleteFileStep(result, DeleteOption.INI, game, otherGames, "VR ini file", g -> VRTableIniSwapper.getVRIniFile(g.getIniFile(), suffix));
+      }
     }
 
     if (descriptor.isDeleteBAMCfg()) {

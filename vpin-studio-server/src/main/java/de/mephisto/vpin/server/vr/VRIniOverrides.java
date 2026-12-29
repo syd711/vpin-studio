@@ -26,16 +26,16 @@ import java.util.TreeMap;
  * <p>
  * Only {@code [PlayerVR] AskToTurnOn} and the values of the optional VR ini (resources/vr/&lt;emulatorId&gt;/) are set.
  * The replaced values are recorded in a journal and restored afterwards, everything else VPX or the Studio changed in the
- * meantime is kept. Overridden values that were changed during the VR session are written back to the VR ini.
+ * meantime is kept. Overridden values and other VR and graphics settings (see {@link VRIniSettings}) that were changed
+ * during the VR session are written back to the VR ini.
  */
 public class VRIniOverrides {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  static final String VR_SECTION = "PlayerVR";
-  /**
-   * 0: always use VR, VPX asks to retry if there is no headset, 1: use VR if a headset is found, 2: never (default)
-   */
-  static final String VR_KEY = "AskToTurnOn";
+  static final String VR_SECTION = VRIniSettings.VR_SECTION;
+  static final String VR_KEY = VRIniSettings.VR_KEY;
+  private static final String PROFILE_SECTION = "Global";
+  private static final String PROFILE_KEY = "ProfileName";
   private static final String VR_ON = "0";
   private static final String VR_AUTODETECT = "1";
 
@@ -51,10 +51,12 @@ public class VRIniOverrides {
   }
 
   /**
-   * @param source         the VR ini, null if there is none
-   * @param sourceModified the last modified date of the VR ini when its values were applied
+   * @param source         the VR ini, it may not exist (yet), null if there is none
+   * @param sourceModified the last modified date of the VR ini when its values were applied, 0 if it did not exist
+   * @param desktop        the VR and graphics settings of the desktop, null in entries of older versions
    */
-  public record Entry(String ini, @Nullable String source, long sourceModified, List<IniValue> overrides) {
+  public record Entry(String ini, @Nullable String source, long sourceModified, List<IniValue> overrides,
+                      @Nullable Map<String, Map<String, String>> desktop) {
   }
 
   private final File journalFile;
@@ -66,11 +68,12 @@ public class VRIniOverrides {
   /**
    * Sets the VR values, the ones of an older version of the VR ini are reverted before.
    *
-   * @param source the VR ini, null if there is none
+   * @param source the VR ini, null if there is none. If it does not exist, it is created for the settings changed in VR.
    * @return true if the VR values are set afterwards
    */
   public synchronized boolean apply(@NonNull File ini, @Nullable File source) {
-    File vrIni = source != null && source.isFile() ? source.getAbsoluteFile() : null;
+    File vrIni = source != null ? source.getAbsoluteFile() : null;
+    boolean vrIniExists = vrIni != null && vrIni.isFile();
     if (!ini.isFile()) {
       LOG.warn("[VR ini values] VR can not be enabled, {} does not exist. Start VPX once to create it.", ini.getAbsolutePath());
       return false;
@@ -86,13 +89,14 @@ public class VRIniOverrides {
     }
 
     try {
-      List<IniValue> overrides = createOverrides(VpxIni.readSections(ini), vrIni != null ? VpxIni.readSections(vrIni) : Map.of());
+      Map<String, Map<String, String>> desktop = VpxIni.readSections(ini);
+      List<IniValue> overrides = createOverrides(desktop, vrIniExists ? VpxIni.readSections(vrIni) : Map.of());
       //written first, so that the values can be restored after a crash
       List<Entry> entries = readJournal();
-      entries.add(new Entry(ini.getAbsolutePath(), vrIni != null ? vrIni.getPath() : null, vrIni != null ? vrIni.lastModified() : 0, overrides));
+      entries.add(new Entry(ini.getAbsolutePath(), vrIni != null ? vrIni.getPath() : null, vrIniExists ? vrIni.lastModified() : 0, overrides, VRIniSettings.collect(desktop)));
       writeJournal(entries);
       setValues(ini, overrides, true);
-      LOG.info("[VR ini values] Set {} VR value(s) in {}{}", overrides.size(), ini.getAbsolutePath(), vrIni != null ? " from " + vrIni : "");
+      LOG.info("[VR ini values] Set {} VR value(s) in {}{}", overrides.size(), ini.getAbsolutePath(), vrIniExists ? " from " + vrIni : "");
       return true;
     }
     catch (Exception e) {
@@ -114,7 +118,13 @@ public class VRIniOverrides {
     }
     try {
       if (ini.isFile()) {
-        saveChanges(entry, VpxIni.readSections(ini));
+        Map<String, Map<String, String>> current = VpxIni.readSections(ini);
+        List<IniValue> changes = findChanges(entry, current);
+        saveChanges(entry, current);
+        //without a VR ini to save them, the changes stay in the VPinballX.ini
+        if (!changes.isEmpty() && saveNewValues(entry, changes)) {
+          setValues(ini, changes, false);
+        }
         setValues(ini, entry.overrides(), false);
         LOG.info("[VR ini values] Restored {} desktop value(s) in {}", entry.overrides().size(), ini.getAbsolutePath());
       }
@@ -145,7 +155,196 @@ public class VRIniOverrides {
   @Nullable
   public synchronized File getActiveSource(@NonNull File ini) {
     Entry entry = find(ini);
-    return entry != null && entry.source() != null ? new File(entry.source()) : null;
+    return entry != null && entry.source() != null && entry.sourceModified() > 0 ? new File(entry.source()) : null;
+  }
+
+  /**
+   * @return true if there are VR values that could not be reverted
+   */
+  public synchronized boolean hasActive() {
+    return !readJournal().isEmpty();
+  }
+
+  /**
+   * With a profile name, VPX reads the ini {@code <table><profile>.ini} of a table instead of {@code <table>.ini}, so the
+   * VR ini of a table is used without renaming files.
+   *
+   * @param profile the profile name for the table that is started next, null for the one of the desktop
+   * @return true if VPX uses the given profile
+   */
+  public synchronized boolean setTableProfile(@NonNull File ini, @Nullable String profile) {
+    Entry entry = find(ini);
+    if (entry == null || !ini.isFile()) {
+      return false;
+    }
+    try {
+      IniValue override = entry.overrides().stream().filter(VRIniOverrides::isProfileName).findFirst().orElse(null);
+      if (profile == null && override == null) {
+        return true;
+      }
+      String current = getValue(VpxIni.readSections(ini), PROFILE_SECTION, PROFILE_KEY);
+      String original = override != null ? override.original() : current;
+      IniValue updated = new IniValue(PROFILE_SECTION, PROFILE_KEY, original, profile);
+
+      List<IniValue> overrides = new ArrayList<>(entry.overrides());
+      overrides.removeIf(VRIniOverrides::isProfileName);
+      if (profile != null) {
+        overrides.add(updated);
+        replace(entry, overrides);
+        setValues(ini, List.of(updated), true);
+      }
+      else {
+        setValues(ini, List.of(updated), false);
+        replace(entry, overrides);
+      }
+      LOG.info("[VR ini values] Set the profile \"{}\" in {}", profile != null ? profile : original, ini.getAbsolutePath());
+      return true;
+    }
+    catch (Exception e) {
+      LOG.error("[VR ini values] Failed to set the profile in {}: {}", ini.getAbsolutePath(), e.getMessage(), e);
+      return false;
+    }
+  }
+
+  /**
+   * @return the profile name of the desktop, empty string or null if there is none
+   */
+  @Nullable
+  public synchronized String getDesktopProfile(@NonNull File ini, @Nullable String current) {
+    Entry entry = find(ini);
+    if (entry != null) {
+      for (IniValue override : entry.overrides()) {
+        if (isProfileName(override) && override.applied().equals(current)) {
+          return override.original() == null || override.original().isBlank() ? null : override.original().trim();
+        }
+      }
+    }
+    return current;
+  }
+
+  /**
+   * The current VR settings, to be saved as VR ini: while the VR values are set the ones that are different from the
+   * desktop, otherwise all VR and graphics settings that have a value.
+   */
+  @NonNull
+  public synchronized Map<String, Map<String, String>> getCurrentSettings(@NonNull File ini) throws IOException {
+    Map<String, Map<String, String>> current = VpxIni.readSections(ini);
+    Entry entry = find(ini);
+    if (entry == null) {
+      Map<String, Map<String, String>> result = VRIniSettings.collect(current);
+      if (VR_AUTODETECT.equals(getValue(current, VR_SECTION, VR_KEY))) {
+        result.computeIfAbsent(VR_SECTION, s -> new LinkedHashMap<>()).put(VR_KEY, VR_AUTODETECT);
+      }
+      return result;
+    }
+    Map<String, Map<String, String>> result = new LinkedHashMap<>();
+    for (IniValue override : entry.overrides()) {
+      String value = getValue(current, override.section(), override.key());
+      boolean vrOn = VR_KEY.equalsIgnoreCase(override.key()) && !VR_AUTODETECT.equals(value);
+      if (value != null && !value.isEmpty() && !isProfileName(override) && !vrOn) {
+        result.computeIfAbsent(override.section(), s -> new LinkedHashMap<>()).put(override.key(), value);
+      }
+    }
+    for (IniValue change : findChanges(entry, current)) {
+      result.computeIfAbsent(change.section(), s -> new LinkedHashMap<>()).put(change.key(), change.applied());
+    }
+    return result;
+  }
+
+  /**
+   * Replaces the VR and graphics settings of the VR ini, its other settings are kept.
+   */
+  public static void writeSettings(@NonNull File vrIni, @NonNull Map<String, Map<String, String>> settings) throws IOException {
+    if (vrIni.isFile()) {
+      for (Map.Entry<String, Map<String, String>> section : VpxIni.readSections(vrIni).entrySet()) {
+        List<String> obsolete = section.getValue().keySet().stream()
+            .filter(key -> VRIniSettings.isVRSetting(section.getKey(), key) && getValue(settings, section.getKey(), key) == null)
+            .toList();
+        if (!obsolete.isEmpty()) {
+          VpxIni.removeValues(vrIni, section.getKey(), obsolete);
+        }
+      }
+      for (Map.Entry<String, Map<String, String>> section : settings.entrySet()) {
+        VpxIni.setValues(vrIni, section.getKey(), section.getValue());
+      }
+      return;
+    }
+    StringBuilder text = new StringBuilder();
+    settings.forEach((section, values) -> {
+      text.append(text.isEmpty() ? "" : "\r\n").append("[").append(section).append("]\r\n");
+      values.forEach((key, value) -> text.append(key).append(" = ").append(value).append("\r\n"));
+    });
+    FileUtils.writeStringToFile(vrIni, text.toString(), StandardCharsets.UTF_8);
+  }
+
+  /**
+   * For the VPinballX.ini of VPX 10.8, which is replaced: VR must be enabled in the VR version, autodetect is kept.
+   */
+  public static void enableVR(@NonNull File vrIni) throws IOException {
+    if (!VR_AUTODETECT.equals(getValue(VpxIni.readSections(vrIni), VR_SECTION, VR_KEY))) {
+      VpxIni.setValues(vrIni, VR_SECTION, Map.of(VR_KEY, VR_ON));
+    }
+  }
+
+  private static boolean isProfileName(@NonNull IniValue value) {
+    return PROFILE_SECTION.equalsIgnoreCase(value.section()) && PROFILE_KEY.equalsIgnoreCase(value.key());
+  }
+
+  /**
+   * The VR and graphics settings that were changed since the VR values were set, without the overridden ones.
+   */
+  @NonNull
+  private static List<IniValue> findChanges(@NonNull Entry entry, @NonNull Map<String, Map<String, String>> current) {
+    List<IniValue> result = new ArrayList<>();
+    if (entry.desktop() == null) {
+      return result;
+    }
+    VRIniSettings.collect(current).forEach((section, values) -> values.forEach((key, value) -> {
+      String original = getValue(entry.desktop(), section, key);
+      boolean overridden = entry.overrides().stream().anyMatch(o -> o.section().equalsIgnoreCase(section) && o.key().equalsIgnoreCase(key));
+      if (!overridden && !VRIniSettings.isSameValue(value, original)) {
+        result.add(new IniValue(section, key, original, value));
+      }
+    }));
+    return result;
+  }
+
+  /**
+   * @return true if the settings are saved in the VR ini, so that the desktop values can be restored
+   */
+  private static boolean saveNewValues(@NonNull Entry entry, @NonNull List<IniValue> changes) {
+    if (entry.source() == null) {
+      return false;
+    }
+    File source = new File(entry.source());
+    if (!source.isFile() && entry.sourceModified() > 0) {
+      //deleted by the user in the meantime
+      return false;
+    }
+    try {
+      Map<String, Map<String, String>> values = new LinkedHashMap<>();
+      changes.forEach(c -> values.computeIfAbsent(c.section(), s -> new LinkedHashMap<>()).put(c.key(), c.applied()));
+      if (source.isFile()) {
+        for (Map.Entry<String, Map<String, String>> section : values.entrySet()) {
+          VpxIni.setValues(source, section.getKey(), section.getValue());
+        }
+      }
+      else {
+        writeSettings(source, values);
+      }
+      LOG.info("[VR ini values] Saved {} setting(s) changed in VR in {}", changes.size(), source.getAbsolutePath());
+      return true;
+    }
+    catch (Exception e) {
+      LOG.error("[VR ini values] Failed to save the settings changed in VR in {}: {}", source.getAbsolutePath(), e.getMessage(), e);
+      return false;
+    }
+  }
+
+  private void replace(@NonNull Entry entry, @NonNull List<IniValue> overrides) throws IOException {
+    List<Entry> entries = readJournal();
+    entries.replaceAll(e -> e.ini().equals(entry.ini()) ? new Entry(e.ini(), e.source(), e.sourceModified(), overrides, e.desktop()) : e);
+    writeJournal(entries);
   }
 
   @NonNull
@@ -157,7 +356,8 @@ public class VRIniOverrides {
 
     vr.forEach((section, values) -> values.forEach((key, value) -> {
       //VPX writes all settings, the ones without a value are not set
-      if (value.isEmpty() || IGNORED_SECTIONS.contains(section.toLowerCase()) || (VR_SECTION.equalsIgnoreCase(section) && VR_KEY.equalsIgnoreCase(key))) {
+      //the profile name is set per table, see setTableProfile()
+      if (value.isEmpty() || (PROFILE_SECTION.equalsIgnoreCase(section) && PROFILE_KEY.equalsIgnoreCase(key)) || IGNORED_SECTIONS.contains(section.toLowerCase()) || (VR_SECTION.equalsIgnoreCase(section) && VR_KEY.equalsIgnoreCase(key))) {
         return;
       }
       String original = getValue(desktop, section, key);
@@ -228,7 +428,7 @@ public class VRIniOverrides {
     if (source == null) {
       return entry.source() == null;
     }
-    return source.getPath().equalsIgnoreCase(entry.source()) && source.lastModified() == entry.sourceModified();
+    return source.getPath().equalsIgnoreCase(entry.source()) && (source.isFile() ? source.lastModified() : 0) == entry.sourceModified();
   }
 
   private static boolean isSame(@NonNull Entry entry, @NonNull File ini) {

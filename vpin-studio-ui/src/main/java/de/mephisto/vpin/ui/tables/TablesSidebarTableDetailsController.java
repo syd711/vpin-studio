@@ -601,6 +601,9 @@ public class TablesSidebarTableDetailsController implements Initializable {
       this.povFileEditBtn.setDisable(game.getPovPath() == null);
       VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
       setVrIniRowVisible(vrSettings.isEnabled());
+      String vrProfile = vrSettings.getActiveProfileName();
+      vrIniFileTitleLabel.setText(vrProfile != null ? Messages.get("tables.tables_sidebar_tabledata.vr_ini_file_profile", vrProfile)
+          : Messages.get("tables.tables_sidebar_tabledata.vr_ini_file"));
       //while the VR ini is active, it is located at the table ini path
       boolean vrIniActive = vrSettings.isEnabled() && client.getVRService().isTableVRIniActive(game.getId());
       String vrIniPath = vrIniActive ? game.getIniPath() : game.getVrIniPath();

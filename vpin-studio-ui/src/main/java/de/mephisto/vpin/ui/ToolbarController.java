@@ -12,6 +12,7 @@ import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.hooks.HookCommand;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
+import de.mephisto.vpin.restclient.vr.VRProfile;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.ui.dropins.DropInManager;
@@ -107,6 +108,9 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
   private ToggleButton vrModeButton;
 
   @FXML
+  private MenuButton vrProfileBtn;
+
+  @FXML
   private SplitMenuButton preferencesBtn;
 
   @FXML
@@ -170,6 +174,41 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
     else {
       ThemeColors.setIconColor(fontIcon, ThemeColors.ICON_DISABLED);
     }
+    refreshVrProfiles(vrSettings);
+  }
+
+  /**
+   * Only shown if there are more profiles than the default one.
+   */
+  private void refreshVrProfiles(VRSettings vrSettings) {
+    vrProfileBtn.setVisible(vrSettings.isEnabled() && !vrSettings.getProfiles().isEmpty());
+    String activeName = vrSettings.getActiveProfileName();
+    vrProfileBtn.setText(activeName != null ? activeName : Messages.get("pref.vr.profile_default"));
+
+    List<VRProfile> profiles = new ArrayList<>(List.of(new VRProfile(VRProfile.DEFAULT_ID, Messages.get("pref.vr.profile_default"))));
+    profiles.addAll(vrSettings.getProfiles());
+    List<MenuItem> items = new ArrayList<>();
+    for (VRProfile profile : profiles) {
+      CheckMenuItem item = new CheckMenuItem(profile.getName());
+      item.setMnemonicParsing(false);
+      item.setSelected(profile.getId().equals(vrSettings.getActiveProfileId()));
+      item.setOnAction(e -> onVrProfile(profile));
+      items.add(item);
+    }
+    vrProfileBtn.getItems().setAll(items);
+  }
+
+  private void onVrProfile(VRProfile profile) {
+    try {
+      client.getVRService().activateProfile(profile.getId());
+    }
+    catch (Exception e) {
+      LOG.error("Failed to switch the VR profile: {}", e.getMessage(), e);
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+    }
+    refreshVrState();
+    //the VR .ini files of the tables depend on the profile
+    EventManager.getInstance().notifyTablesChanged();
   }
 
   @FXML
@@ -372,6 +411,7 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
     dropInsBtn.managedProperty().bindBidirectional(dropInsBtn.visibleProperty());
     vrModeButton.managedProperty().bindBidirectional(vrModeButton.visibleProperty());
     vrModeButton.setVisible(false);
+    vrProfileBtn.managedProperty().bind(vrProfileBtn.visibleProperty());
     WidgetFactory.bindIconSizesToFontSize(toolbarHBox);
 
     // system mute/volume is controlled server-side via a Windows-only audio API

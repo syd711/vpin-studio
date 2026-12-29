@@ -473,6 +473,7 @@ public class GameMoveCopyService {
     if (perTableSource && targetSubFolder != null) {
       List<File> handledFiles = new ArrayList<>(copiedBackglasses);
       handledFiles.add(original.getResFile()); //see copyResFile(..)
+      handledFiles.addAll(original.getVRIniFiles()); //see cloneVRIniFile(..), they are named after the target table
       File sourceInfo = VpxTableInfoFile.find(sourceFile);
       if (sourceInfo != null) {
         handledFiles.add(sourceInfo); //see copyTableInfoFile(..), it has been updated since
@@ -489,7 +490,7 @@ public class GameMoveCopyService {
     updateTableIni(target, targetProfile, ini -> migratePinMameSettings(original, targetEmulator, ini));
     if (EmulatorVersion.isVpx109CommandLine(targetEmulator.getEmulatorVersion())) {
       updateTableIni(target, targetProfile, ini -> vpxSettingsService.resetMissingBackglassPlugin(ini, targetEmulator));
-      removeLegacyWindowSettings(target, targetProfile, de.mephisto.vpin.server.vr.VRTableIniSwapper.getVRIniFile(
+      removeLegacyWindowSettings(target, targetProfile, de.mephisto.vpin.server.vr.VRTableIniSwapper.findVRIniFiles(
           new File(targetParent, FilenameUtils.getBaseName(target.getName()) + ".ini")));
     }
 
@@ -720,6 +721,7 @@ public class GameMoveCopyService {
       List<File> skipped = new ArrayList<>(List.of(original.getVBSFile(), original.getResFile(),
           WovpPatchService.getBackupFile(sourceFile), WovpPatchService.getScriptBackupFile(original.getVBSFile()),
           new File(sourceFile.getParentFile(), sourceFile.getParentFile().getName() + ".vbs")));
+      skipped.addAll(original.getVRIniFiles()); // copied with the table already
       // files named after the table keep its name, also if the folder of the original has the same name
       File[] tableFiles = sourceFile.getParentFile().listFiles(file -> file.isFile() && !skipped.contains(file)
           && !FilenameUtils.isExtension(file.getName().toLowerCase(), "vpx")
@@ -1852,15 +1854,13 @@ public class GameMoveCopyService {
    * A table ini of VPX 10.8.x may set the display of a window by its index, VPX 10.9 then shows it on the primary display,
    * see {@link de.mephisto.vpin.server.vpx.VpxTableIniWindows}.
    */
-  static void removeLegacyWindowSettings(@NonNull File gameFile, @Nullable String profile, @Nullable File vrIni) {
+  static void removeLegacyWindowSettings(@NonNull File gameFile, @Nullable String profile, @NonNull List<File> vrInis) {
     // the profile ini and the plain table ini, a folder ini is copied to the table ini first (it is shared)
     updateTableIni(gameFile, profile, GameMoveCopyService::removeLegacyDisplayKeys);
     if (profile != null && !profile.isEmpty()) {
       updateTableIni(gameFile, null, GameMoveCopyService::removeLegacyDisplayKeys);
     }
-    if (vrIni != null) {
-      removeLegacyDisplayKeys(vrIni);
-    }
+    vrInis.forEach(GameMoveCopyService::removeLegacyDisplayKeys);
   }
 
   static boolean removeLegacyDisplayKeys(@NonNull File ini) {

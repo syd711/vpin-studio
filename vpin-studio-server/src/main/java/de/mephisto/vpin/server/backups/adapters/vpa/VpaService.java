@@ -213,12 +213,26 @@ public class VpaService implements InitializingBean {
     //the ini VPX uses without a profile, also a <folder>.ini; it is restored as the ini of the table. A profile ini is
     //packed apart, see PROFILE_INI_FOLDER
     File iniFile = Game.findEffectiveIniFile(game.getGameFile());
-    File vrIniFile = game.getVRIniFile();
+    //the VR ini of the default VR profile, the ones of the other profiles are packed with the profile ini
+    File defaultVrIni = VRTableIniSwapper.getVRIniFile(game.getIniFile());
+    File vrIniFile = defaultVrIni;
+    Map<String, File> profileVrInis = new LinkedHashMap<>();
+    for (File file : game.getVRIniFiles()) {
+      if (!file.getName().equalsIgnoreCase(defaultVrIni.getName())) {
+        profileVrInis.put(file.getName(), file);
+      }
+    }
     File profileIni = game.getEffectiveIniFile();
     String profileIniName = profileIni.getName();
     File swappedIni = vrService.getSwappedTableIni(game);
     if (swappedIni != null) {
-      vrIniFile = swappedIni;
+      File swappedVrIni = vrService.getSwappedVRIni(game);
+      if (swappedVrIni == null || swappedVrIni.getName().equalsIgnoreCase(defaultVrIni.getName())) {
+        vrIniFile = swappedIni;
+      }
+      else {
+        profileVrInis.put(swappedVrIni.getName(), swappedIni);
+      }
       File parkedIni = VRTableIniSwapper.getParkedDesktopIniFile(swappedIni);
       if (swappedIni.getAbsoluteFile().equals(game.getIniFile().getAbsoluteFile())) {
         iniFile = parkedIni;
@@ -246,8 +260,15 @@ public class VpaService implements InitializingBean {
 
     if (backupSettings.isIni() && vrIniFile.exists()) {
       packageInfo.setVrIni(BackupFileInfoFactory.create(vrIniFile));
-      if (!zipFile(jobDescriptor, vrIniFile, game.getVRIniFile().getName(), zipOut)) {
+      if (!zipFile(jobDescriptor, vrIniFile, defaultVrIni.getName(), zipOut)) {
         return;
+      }
+    }
+    if (backupSettings.isIni()) {
+      for (Map.Entry<String, File> entry : profileVrInis.entrySet()) {
+        if (!zipFile(jobDescriptor, entry.getValue(), PROFILE_INI_FOLDER + "/" + entry.getKey(), zipOut)) {
+          return;
+        }
       }
     }
 

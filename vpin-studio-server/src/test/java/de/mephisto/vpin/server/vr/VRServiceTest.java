@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vr;
 
+import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
@@ -7,6 +8,7 @@ import de.mephisto.vpin.restclient.vr.VRFilesInfo;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.emulators.EmulatorDetailsService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.vpx.VPXService;
@@ -57,6 +59,12 @@ public class VRServiceTest {
 
   @Mock
   private DMDDeviceIniService dmdDeviceIniService;
+
+  @Mock
+  private de.mephisto.vpin.server.frontend.FrontendStatusService frontendStatusService;
+
+  @Mock
+  private de.mephisto.vpin.server.vpx.VPXCommandLineService vpxCommandLineService;
 
   @InjectMocks
   private VRService vrService;
@@ -318,6 +326,158 @@ public class VRServiceTest {
     assertEquals("VPinballX_GL64.exe", vrService.findExeWithoutVR(emulator));
   }
 
+  @Test
+  void useCurrentFile_ofVpx109_savesTheChangesOfTheVRSession() throws Exception {
+    enableFeature();
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7482");
+    write(vpxIni, "[Player]\nMSAASamples = 4\nMaxFramerate = 60\n[PlayerVR]\nAskToTurnOn = 2\n");
+    vrService.toggleVRMode();
+    write(vpxIni, read(vpxIni).replace("MSAASamples = 4", "MSAASamples = 1"));
+
+    vrService.useCurrentFile(1, true);
+
+    File vrIni = new File(vrService.getVRResourcesFolder(1), "VPinballX.ini");
+    assertEquals("[Player]\r\nMSAASamples = 1\r\n", read(vrIni));
+    assertTrue(read(vpxIni).contains("MSAASamples = 1"));
+    assertTrue(read(vpxIni).contains("AskToTurnOn = 0"));
+    vrService.toggleVRMode();
+    assertEquals("[Player]\nMSAASamples = 4\nMaxFramerate = 60\n[PlayerVR]\nAskToTurnOn = 2\n", read(vpxIni));
+  }
+
+  @Test
+  void useCurrentFile_ofVpx108_copiesTheFileAndEnablesVR() throws Exception {
+    enableFeature();
+    when(emulator.getEmulatorVersion()).thenReturn("10.8.0.2051");
+    write(vpxIni, "[Player]\nBGSet = 1\n[PlayerVR]\nAskToTurnOn = 2\n");
+    write(dmdDeviceIni, "dmd");
+
+    vrService.useCurrentFile(1, true);
+    vrService.useCurrentFile(1, false);
+
+    assertEquals("[Player]\nBGSet = 1\n[PlayerVR]\nAskToTurnOn = 0\n", read(new File(vrService.getVRResourcesFolder(1), "VPinballX.ini")));
+    assertEquals("dmd", read(new File(vrService.getVRResourcesFolder(1), "DmdDevice.ini")));
+    assertTrue(read(vpxIni).contains("AskToTurnOn = 2"));
+  }
+
+  @Test
+  void useCurrentFile_refusedWhileVpxIsRunning() throws Exception {
+    write(vpxIni, "[Player]\nMSAASamples = 4\n");
+    when(vpxSettingsService.isVpxRunning()).thenReturn(true);
+    assertThrows(IllegalStateException.class, () -> vrService.useCurrentFile(1, true));
+  }
+
+  // ---- profiles ----
+
+  @Test
+  void profiles_haveTheirOwnFiles() throws Exception {
+    enableFeature();
+    write(dmdDeviceIni, "desktop");
+    write(new File(vrService.getVRResourcesFolder(1), "DmdDevice.ini"), "default");
+    vrService.toggleVRMode();
+
+    vrService.createProfile("Größe 2");
+    String id = stored.getActiveProfileId();
+    assertEquals("gro-e-2", id);
+    assertEquals("Größe 2", vrService.getActiveProfileName());
+    assertEquals("default", read(dmdDeviceIni));
+    write(dmdDeviceIni, "changed");
+
+    vrService.activateProfile("default");
+    assertEquals("default", read(dmdDeviceIni));
+    vrService.activateProfile(id);
+    assertEquals("changed", read(dmdDeviceIni));
+
+    vrService.renameProfile(id, "Wife");
+    assertEquals(id, stored.getActiveProfileId());
+    assertEquals("Wife", stored.getActiveProfileName());
+
+    vrService.deleteProfile(id);
+    assertEquals("default", stored.getActiveProfileId());
+    assertTrue(stored.getProfiles().isEmpty());
+    assertFalse(new File(vrFolder, "1/profiles/" + id).exists());
+    assertEquals("default", read(dmdDeviceIni));
+
+    vrService.toggleVRMode();
+    assertEquals("desktop", read(dmdDeviceIni));
+  }
+
+  @Test
+  void profiles_invalidNamesAndRunningVpx() {
+    enableFeature();
+    vrService.createProfile("Wife");
+    assertThrows(IllegalArgumentException.class, () -> vrService.createProfile(" "));
+    assertThrows(IllegalArgumentException.class, () -> vrService.createProfile("wife"));
+    assertThrows(IllegalArgumentException.class, () -> vrService.activateProfile("../x"));
+    assertThrows(IllegalArgumentException.class, () -> vrService.deleteProfile("default"));
+    vrService.createProfile("Default");
+    assertEquals("default-2", stored.getActiveProfileId());
+
+    when(vpxSettingsService.isVpxRunning()).thenReturn(true);
+    assertThrows(IllegalStateException.class, () -> vrService.activateProfile("wife"));
+    assertEquals("default-2", vrService.getActiveProfileId());
+  }
+
+  @Test
+  void preferenceChanged_ignoresProfilesOfSavedSettings() throws Exception {
+    enableFeature();
+    vrService.createProfile("Wife");
+    stored = new VRSettings();
+    stored.setEnabled(true);
+
+    vrService.preferenceChanged(PreferenceNames.VR_SETTINGS, null, null);
+
+    assertEquals("wife", stored.getActiveProfileId());
+    assertEquals(1, stored.getProfiles().size());
+  }
+
+  // ---- table inis of VPX 10.9 ----
+
+  @Test
+  void tableLaunching_vpx109ReadsTheVRIniByItsProfileName() throws Exception {
+    enableFeature();
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7482");
+    write(vpxIni, "[PlayerVR]\nAskToTurnOn = 2\n");
+    vrService.toggleVRMode();
+    File tableIni = tempDir.resolve("Table.ini").toFile();
+    File vrIni = tempDir.resolve("Table.vr.ini").toFile();
+    write(tableIni, "desktop");
+    write(vrIni, "vr");
+    Game game = mock(Game.class);
+    when(game.isVpxGame()).thenReturn(true);
+    when(game.getEmulatorId()).thenReturn(1);
+    when(game.getIniFile()).thenReturn(tableIni);
+    when(game.getTableIniFile()).thenReturn(tableIni);
+    when(game.getVRIniFile()).thenAnswer(i -> VRTableIniSwapper.getVRIniFile(tableIni, VRTableIniSwapper.getSuffix(vrService.getActiveProfileId())));
+
+    vrService.tableLaunching(game);
+    assertTrue(read(vpxIni).contains("ProfileName = .vr\n"));
+    assertEquals("desktop", read(tableIni));
+    assertEquals("vr", read(vrIni));
+
+    //without its own VR ini, a profile uses the one of the default profile
+    vrService.createProfile("Wife");
+    assertFalse(read(vpxIni).contains("ProfileName"));
+    vrService.tableLaunching(game);
+    assertTrue(read(vpxIni).contains("ProfileName = .vr\n"));
+    assertTrue(vrService.createTableVRIni(game));
+    assertEquals("vr", read(tempDir.resolve("Table.vr-wife.ini").toFile()));
+    vrService.tableLaunching(game);
+    assertTrue(read(vpxIni).contains("ProfileName = .vr-wife\n"));
+
+    //the previous VPX has not exited yet: the VPinballX.ini can not be changed
+    when(vpxSettingsService.isVpxRunning()).thenReturn(true);
+    vrService.tableLaunching(game);
+    assertEquals("vr", read(tableIni));
+    assertFalse(tempDir.resolve("Table.vr-wife.ini").toFile().exists());
+    assertTrue(vrService.restoreTableIni(game));
+    assertEquals("desktop", read(tableIni));
+    when(vpxSettingsService.isVpxRunning()).thenReturn(false);
+
+    vrService.toggleVRMode();
+    assertTrue(read(vpxIni).contains("AskToTurnOn = 2"));
+    assertFalse(read(vpxIni).contains("ProfileName"));
+  }
+
   // ---- preferences ----
 
   @Test
@@ -478,10 +638,12 @@ public class VRServiceTest {
   }
 
   private static VRSettings copy(VRSettings settings) {
-    VRSettings copy = new VRSettings();
-    copy.setEnabled(settings.isEnabled());
-    copy.setVrEnabled(settings.isVrEnabled());
-    return copy;
+    try {
+      return JsonSettings.objectMapper.readValue(JsonSettings.objectMapper.writeValueAsString(settings), VRSettings.class);
+    }
+    catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   private static GameEmulatorScript script(String content) {

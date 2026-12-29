@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.vr;
 
+import de.mephisto.vpin.restclient.vr.VRProfile;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
@@ -14,10 +15,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Swaps the table specific .ini file of a VPX table with its VR variant while the table is played in VR mode.
+ * VPX 10.9 reads the VR variant itself, see {@link VRIniOverrides#setTableProfile}, the files are only swapped if its
+ * VPinballX.ini can't be changed.
  * <p>
  * At rest:       &lt;table&gt;.ini = desktop ini, &lt;table&gt;.vr.ini = VR ini
  * While swapped: &lt;table&gt;.ini = VR ini,      &lt;table&gt;.ini.desktop = parked desktop ini (only if one existed)
@@ -34,6 +40,7 @@ public class VRTableIniSwapper {
   public static final String VR_INI_SUFFIX = ".vr.ini";
   public static final String DESKTOP_INI_SUFFIX = ".desktop";
   private static final String JOURNAL_SEPARATOR = "\t";
+  private static final Pattern VR_INI_NAME = Pattern.compile("\\.vr(-[a-z0-9-]+)?\\.ini$", Pattern.CASE_INSENSITIVE);
 
   private final File journalFile;
 
@@ -43,7 +50,45 @@ public class VRTableIniSwapper {
 
   @NonNull
   public static File getVRIniFile(@NonNull File iniFile) {
-    return new File(iniFile.getParentFile(), FilenameUtils.getBaseName(iniFile.getName()) + VR_INI_SUFFIX);
+    return getVRIniFile(iniFile, VR_INI_SUFFIX);
+  }
+
+  /**
+   * @param suffix the suffix of a VR profile, see {@link #getSuffix(String)}
+   */
+  @NonNull
+  public static File getVRIniFile(@NonNull File iniFile, @NonNull String suffix) {
+    return new File(iniFile.getParentFile(), FilenameUtils.getBaseName(iniFile.getName()) + suffix);
+  }
+
+  /**
+   * @return the suffix of the VR inis of a VR profile: ".vr.ini" for the default profile, ".vr-&lt;id&gt;.ini" for the others
+   */
+  @NonNull
+  public static String getSuffix(@Nullable String profileId) {
+    return profileId == null || VRProfile.DEFAULT_ID.equals(profileId) ? VR_INI_SUFFIX : ".vr-" + profileId + ".ini";
+  }
+
+  /**
+   * @return the suffix if the file is a VR ini of any profile, null otherwise
+   */
+  @Nullable
+  public static String findSuffix(@Nullable String fileName) {
+    Matcher matcher = fileName != null ? VR_INI_NAME.matcher(fileName) : null;
+    return matcher != null && matcher.find() ? matcher.group().toLowerCase(Locale.ROOT) : null;
+  }
+
+  /**
+   * @return the existing VR inis of all profiles for the given table ini
+   */
+  @NonNull
+  public static List<File> findVRIniFiles(@NonNull File iniFile) {
+    String baseName = FilenameUtils.getBaseName(iniFile.getName());
+    File[] files = iniFile.getAbsoluteFile().getParentFile().listFiles(f -> {
+      String suffix = findSuffix(f.getName());
+      return suffix != null && f.isFile() && f.getName().substring(0, f.getName().length() - suffix.length()).equalsIgnoreCase(baseName);
+    });
+    return files != null ? List.of(files) : List.of();
   }
 
   @NonNull

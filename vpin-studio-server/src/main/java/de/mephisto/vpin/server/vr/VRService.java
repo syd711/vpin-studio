@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.games.GameStatus;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.vr.VRFilesInfo;
+import de.mephisto.vpin.restclient.vr.VRProfile;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.emulators.EmulatorDetailsService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -28,6 +29,7 @@ import de.mephisto.vpin.server.vpx.VPXCommandLineService;
 import de.mephisto.vpin.server.vpx.VPXService;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -38,10 +40,13 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -69,6 +74,10 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   private final static Pattern DX9_EXE = Pattern.compile("vpinballx(64|32)?\\.exe");
 
   private final static long VPX_EXIT_POLL_MS = 3000;
+
+  private final static String PROFILES_FOLDER = "profiles";
+
+  private final static int MAX_PROFILE_NAME_LENGTH = 40;
 
   /**
    * Holds the VR files of the emulators (one subfolder per emulator id) and the swap journals.
@@ -136,6 +145,243 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     return settings != null && settings.isEnabled();
   }
 
+  //-------------------- Profiles -------------------------------------------------------------------------------------
+
+  @NonNull
+  public String getActiveProfileId() {
+    VRSettings settings = vrSettings;
+    return settings != null ? settings.getActiveProfileId() : VRProfile.DEFAULT_ID;
+  }
+
+  /**
+   * @return the name of the active profile, null for the default profile
+   */
+  @Nullable
+  public String getActiveProfileName() {
+    VRSettings settings = vrSettings;
+    return settings != null ? settings.getActiveProfileName() : null;
+  }
+
+  /**
+   * Creates a profile with a copy of the VR files of the active one and activates it.
+   *
+   * @throws IllegalArgumentException if the name is empty or used already
+   * @throws IllegalStateException    if VPX is running, nothing is changed then
+   */
+  @NonNull
+  public VRSettings createProfile(@Nullable String name) {
+    synchronized (toggleLock) {
+      String profileName = checkProfileName(name, null);
+      String id = createProfileId(profileName);
+      switchProfile(id, settings -> {
+        copyProfileFiles(settings.getActiveProfileId(), id);
+        settings.getProfiles().add(new VRProfile(id, profileName));
+      });
+      LOG.info("Created VR profile \"{}\" ({})", profileName, id);
+      return vrSettings;
+    }
+  }
+
+  @NonNull
+  public VRSettings renameProfile(@NonNull String id, @Nullable String name) {
+    synchronized (toggleLock) {
+      String profileName = checkProfileName(name, id);
+      VRSettings settings = loadSettings();
+      findProfile(settings, id).setName(profileName);
+      saveSettings(settings);
+      return settings;
+    }
+  }
+
+  /**
+   * Uses the files of another profile, right away if the VR mode is active.
+   *
+   * @throws IllegalStateException if VPX is running, nothing is changed then
+   */
+  @NonNull
+  public VRSettings activateProfile(@NonNull String id) {
+    synchronized (toggleLock) {
+      if (!VRProfile.DEFAULT_ID.equals(id)) {
+        findProfile(vrSettings, id);
+      }
+      if (!id.equals(getActiveProfileId())) {
+        switchProfile(id, settings -> {
+        });
+      }
+      return vrSettings;
+    }
+  }
+
+  /**
+   * Deletes the profile and its config files. The VR inis next to the tables are kept, they are used again if a profile
+   * with the same name is created.
+   */
+  @NonNull
+  public VRSettings deleteProfile(@NonNull String id) {
+    synchronized (toggleLock) {
+      VRProfile profile = findProfile(vrSettings, id);
+      if (id.equals(getActiveProfileId())) {
+        activateProfile(VRProfile.DEFAULT_ID);
+      }
+      VRSettings settings = loadSettings();
+      settings.getProfiles().removeIf(p -> p.getId().equals(id));
+      saveSettings(settings);
+      for (File emulatorFolder : getEmulatorFolders()) {
+        File folder = getProfileFolder(emulatorFolder, id);
+        if (folder.isDirectory() && !FileUtils.deleteQuietly(folder)) {
+          LOG.warn("Failed to delete the VR profile folder {}", folder.getAbsolutePath());
+        }
+      }
+      LOG.info("Deleted VR profile \"{}\" ({})", profile.getName(), id);
+      return settings;
+    }
+  }
+
+  /**
+   * The caller must hold the toggle lock.
+   *
+   * @param update called when the files of the old profile are not in use anymore, with the settings that are saved
+   */
+  private void switchProfile(@NonNull String id, @NonNull ProfileUpdate update) {
+    if (isVpxRunning()) {
+      throw new IllegalStateException("VPX is running and overwrites its settings when it exits. Close it first.");
+    }
+    boolean active = isVRModeActive();
+    try {
+      if (active) {
+        restoreFiles();
+        if (iniOverrides.hasActive() || !fileSwapper.getActiveSwaps().isEmpty()) {
+          throw new IllegalStateException("The files of the active VR profile could not be saved, see the server log for details.");
+        }
+      }
+      //the VR inis of the tables are resolved by the profile
+      tableIniSwapper.restoreAll();
+
+      VRSettings settings = loadSettings();
+      update.apply(settings);
+      settings.setActiveProfileId(id);
+      saveSettings(settings);
+      LOG.info("Activated VR profile \"{}\"", id);
+    }
+    catch (IOException e) {
+      LOG.error("Failed to switch to the VR profile \"{}\": {}", id, e.getMessage(), e);
+      throw new IllegalStateException("Failed to copy the files of the VR profile: " + e.getMessage(), e);
+    }
+    finally {
+      if (active) {
+        forEachVpxEmulator(gameEmulator -> toggleVRFiles(gameEmulator, true));
+      }
+    }
+  }
+
+  @FunctionalInterface
+  private interface ProfileUpdate {
+    void apply(@NonNull VRSettings settings) throws IOException;
+  }
+
+  private void restoreFiles() {
+    forEachVpxEmulator(gameEmulator -> toggleVRFiles(gameEmulator, false));
+    //swaps of config files the emulators do not resolve anymore
+    fileSwapper.restoreAll();
+    iniOverrides.revertAll();
+  }
+
+  /**
+   * @return a copy, so that other threads never see incomplete changes
+   */
+  @NonNull
+  private VRSettings loadSettings() {
+    VRSettings settings = preferencesService.getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+    VRSettings current = vrSettings;
+    if (current != null) {
+      settings.setVrEnabled(current.isVrEnabled());
+      settings.setActiveProfileId(current.getActiveProfileId());
+      settings.setProfiles(copyProfiles(current));
+    }
+    return settings;
+  }
+
+  private void saveSettings(@NonNull VRSettings settings) {
+    //set before saving, so that preferenceChanged() keeps the new values
+    vrSettings = settings;
+    try {
+      preferencesService.savePreference(settings, true);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to save VR settings: {}", e.getMessage(), e);
+    }
+  }
+
+  @NonNull
+  private static List<VRProfile> copyProfiles(@NonNull VRSettings settings) {
+    return new ArrayList<>(settings.getProfiles().stream().map(p -> new VRProfile(p.getId(), p.getName())).toList());
+  }
+
+  @NonNull
+  private static VRProfile findProfile(@NonNull VRSettings settings, @NonNull String id) {
+    return settings.getProfiles().stream().filter(p -> p.getId().equals(id)).findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("There is no VR profile \"" + id + "\"."));
+  }
+
+  @NonNull
+  private String checkProfileName(@Nullable String name, @Nullable String ownId) {
+    String result = name != null ? name.trim() : "";
+    if (result.isEmpty() || result.length() > MAX_PROFILE_NAME_LENGTH) {
+      throw new IllegalArgumentException("The name of a VR profile must have 1 to " + MAX_PROFILE_NAME_LENGTH + " characters.");
+    }
+    if (vrSettings.getProfiles().stream().anyMatch(p -> !p.getId().equals(ownId) && result.equalsIgnoreCase(p.getName()))) {
+      throw new IllegalArgumentException("There is already a VR profile \"" + result + "\".");
+    }
+    return result;
+  }
+
+  /**
+   * The id is part of folder names and of the names of the table VR inis.
+   */
+  @NonNull
+  private String createProfileId(@NonNull String name) {
+    String base = Normalizer.normalize(name, Normalizer.Form.NFD).toLowerCase(Locale.ROOT)
+        .replaceAll("\\p{M}", "").replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+    if (base.isEmpty()) {
+      base = "profile";
+    }
+    String id = base;
+    for (int i = 2; isProfileIdUsed(id); i++) {
+      id = base + "-" + i;
+    }
+    return id;
+  }
+
+  private boolean isProfileIdUsed(@NonNull String id) {
+    return VRProfile.DEFAULT_ID.equals(id) || vrSettings.getProfiles().stream().anyMatch(p -> p.getId().equals(id));
+  }
+
+  /**
+   * The default profile uses the folder of the emulator itself, like the versions without profiles.
+   */
+  @NonNull
+  private static File getProfileFolder(@NonNull File emulatorFolder, @NonNull String profileId) {
+    return VRProfile.DEFAULT_ID.equals(profileId) ? emulatorFolder : new File(new File(emulatorFolder, PROFILES_FOLDER), profileId);
+  }
+
+  @NonNull
+  private List<File> getEmulatorFolders() {
+    File[] folders = vrFolder.listFiles(f -> f.isDirectory() && f.getName().matches("\\d+"));
+    return folders != null ? List.of(folders) : List.of();
+  }
+
+  private void copyProfileFiles(@NonNull String fromId, @NonNull String toId) throws IOException {
+    for (File emulatorFolder : getEmulatorFolders()) {
+      File target = getProfileFolder(emulatorFolder, toId);
+      //left behind if it could not be deleted with a profile of the same name
+      FileUtils.deleteDirectory(target);
+      File[] files = getProfileFolder(emulatorFolder, fromId).listFiles(f -> f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".ini"));
+      for (File file : files != null ? files : new File[0]) {
+        FileUtils.copyFile(file, new File(target, file.getName()));
+      }
+    }
+  }
+
   /**
    * VPX writes its VPinballX.ini when it exits, so the files must not be switched before.
    */
@@ -168,16 +414,9 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
    */
   private void applyVRMode(boolean enable) {
     LOG.info("Switching VR mode {}", enable ? "on" : "off");
-    VRSettings settings = preferencesService.getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+    VRSettings settings = loadSettings();
     settings.setVrEnabled(enable);
-    //set before saving, so that preferenceChanged() keeps the new value
-    vrSettings = settings;
-    try {
-      preferencesService.savePreference(settings, true);
-    }
-    catch (Exception e) {
-      LOG.error("Failed to save VR settings: {}", e.getMessage(), e);
-    }
+    saveSettings(settings);
 
     forEachVpxEmulator(gameEmulator -> {
       LOG.info("Toggling VR mode {} for emulator \"{}\"", enable ? "on" : "off", gameEmulator.getName());
@@ -185,13 +424,15 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     });
     //the launch script decides about the VPX version and the location of its settings
     emulatorService.clearCache();
-    forEachVpxEmulator(gameEmulator -> toggleVRFiles(gameEmulator, enable));
+    if (enable) {
+      forEachVpxEmulator(gameEmulator -> toggleVRFiles(gameEmulator, true));
+    }
+    else {
+      restoreFiles();
+    }
     emulatorService.clearCache();
 
     if (!enable) {
-      //swaps of config files the emulators do not resolve anymore
-      fileSwapper.restoreAll();
-      iniOverrides.revertAll();
       //table ini files are swapped on table launch, leaving VR must not leave any of them behind
       tableIniSwapper.restoreAll();
     }
@@ -310,8 +551,11 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     return isBuildWithoutVR(exeName, version != null ? version : gameEmulator.getEmulatorVersion()) ? exe.getName() : null;
   }
 
+  /**
+   * @return the folder with the VR files of the active profile
+   */
   public File getVRResourcesFolder(int emulatorId) {
-    File resources = new File(vrFolder, String.valueOf(emulatorId));
+    File resources = getProfileFolder(new File(vrFolder, String.valueOf(emulatorId)), getActiveProfileId());
     resources.mkdirs();
     return resources;
   }
@@ -403,12 +647,14 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       //by an older version or for an older VPX using the same file
       return;
     }
-    //emulators can share the file, the first VR version is used
-    File source = emulatorService.getGameEmulators().stream()
+    //emulators can share the file, the first VR version is used. If there is none, it is created for the settings that
+    //are changed in VR.
+    List<File> sources = emulatorService.getGameEmulators().stream()
         .filter(GameEmulator::isVpxEmulator)
         .map(e -> findVRSourceFile(e, ini))
-        .filter(f -> f != null && f.isFile())
-        .findFirst().orElse(null);
+        .filter(Objects::nonNull)
+        .toList();
+    File source = sources.stream().filter(File::isFile).findFirst().orElse(sources.isEmpty() ? null : sources.getFirst());
     iniOverrides.apply(ini, source);
   }
 
@@ -434,6 +680,50 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       }
     }
     return null;
+  }
+
+  /**
+   * Makes the current config file of the emulator the VR version of the active profile. For VPX 10.9, only the VR and
+   * graphics settings of the VPinballX.ini are taken over, see {@link VRIniSettings}.
+   *
+   * @param vpxIni true for the VPinballX.ini, false for the DMDDevice.ini
+   * @throws IllegalStateException if VPX is running or the file does not exist, nothing is changed then
+   */
+  public void useCurrentFile(int emulatorId, boolean vpxIni) throws IOException {
+    synchronized (toggleLock) {
+      GameEmulator gameEmulator = emulatorService.getGameEmulator(emulatorId);
+      if (gameEmulator == null || !gameEmulator.isVpxEmulator()) {
+        throw new IllegalArgumentException("There is no VPX emulator " + emulatorId + ".");
+      }
+      if (isVpxRunning()) {
+        throw new IllegalStateException("VPX is running and saves its settings when it exits. Close it first.");
+      }
+      File activeFile = vpxIni ? vpxService.getVPXFile(gameEmulator) : dmdDeviceIniService.getDmdDeviceIniFile(gameEmulator);
+      if (activeFile == null || !activeFile.isFile()) {
+        throw new IllegalStateException("The file " + (activeFile != null ? activeFile.getAbsolutePath() : vpxIni ? "VPinballX.ini" : "DMDDevice.ini") + " does not exist.");
+      }
+
+      File vrFile = getVRSourceFile(emulatorId, activeFile);
+      if (isIniOverridden(gameEmulator, activeFile) && !fileSwapper.isSwapped(activeFile)) {
+        Map<String, Map<String, String>> settings = iniOverrides.getCurrentSettings(activeFile);
+        if (settings.isEmpty()) {
+          throw new IllegalStateException("The VPinballX.ini has no VR or graphics settings that are changed for VR.");
+        }
+        //the values of the desktop must be in place when the new ones are set
+        if (!iniOverrides.revert(activeFile)) {
+          throw new IllegalStateException("The desktop settings could not be restored, see the server log for details.");
+        }
+        VRIniOverrides.writeSettings(vrFile, settings);
+      }
+      else {
+        FileUtils.copyFile(activeFile, vrFile);
+        if (vpxIni) {
+          VRIniOverrides.enableVR(vrFile);
+        }
+      }
+      LOG.info("Saved the current {} as VR version {}", activeFile.getAbsolutePath(), vrFile.getAbsolutePath());
+      vrFileUploaded(emulatorId, vrFile);
+    }
   }
 
   /**
@@ -633,10 +923,15 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       VRSettings incoming = preferencesService.getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
       VRSettings current = vrSettings;
       boolean vrEnabled = current != null && current.isVrEnabled();
-      if (incoming.isVrEnabled() != vrEnabled) {
+      boolean profilesChanged = current != null && (!current.getActiveProfileId().equals(incoming.getActiveProfileId()) || !isSameProfiles(current, incoming));
+      if (incoming.isVrEnabled() != vrEnabled || profilesChanged) {
         //e.g. a client saved settings it loaded before the last toggle
-        LOG.info("Ignored the VR mode value of the saved VR settings, the VR mode is only switched by the VR toggle.");
+        LOG.info("Ignored the VR mode and the profiles of the saved VR settings, they are only changed by the VR service.");
         incoming.setVrEnabled(vrEnabled);
+        if (current != null) {
+          incoming.setActiveProfileId(current.getActiveProfileId());
+          incoming.setProfiles(copyProfiles(current));
+        }
         preferencesService.savePreference(incoming, true);
       }
       vrSettings = incoming;
@@ -649,6 +944,11 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     }
   }
 
+  private static boolean isSameProfiles(@NonNull VRSettings a, @NonNull VRSettings b) {
+    return a.getProfiles().stream().map(p -> p.getId() + "=" + p.getName()).toList()
+        .equals(b.getProfiles().stream().map(p -> p.getId() + "=" + p.getName()).toList());
+  }
+
   //-------------------- Table VR ini ---------------------------------------------------------------------------------
 
   /**
@@ -657,7 +957,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
    */
   @NonNull
   private File getSwappableIniFile(@NonNull Game game) {
-    File swappedIni = tableIniSwapper.findSwappedIni(game.getVRIniFile());
+    File swappedIni = getSwappedTableIni(game);
     return swappedIni != null ? swappedIni : game.getTableIniFile();
   }
 
@@ -666,7 +966,39 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
    */
   @Nullable
   public File getSwappedTableIni(@NonNull Game game) {
-    return tableIniSwapper.findSwappedIni(game.getVRIniFile());
+    File vrIniFile = getSwappedVRIni(game);
+    return vrIniFile != null ? tableIniSwapper.findSwappedIni(vrIniFile) : null;
+  }
+
+  /**
+   * @return the VR ini that is currently in place of the table ini (so the file itself does not exist), null if there is none
+   */
+  @Nullable
+  public File getSwappedVRIni(@NonNull Game game) {
+    for (File vrIniFile : getVRIniCandidates(game)) {
+      if (tableIniSwapper.findSwappedIni(vrIniFile) != null) {
+        return vrIniFile;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The VR ini of the active profile, followed by the one of the default profile, which is used if there is no other.
+   */
+  @NonNull
+  private static List<File> getVRIniCandidates(@NonNull Game game) {
+    File vrIniFile = game.getVRIniFile();
+    File defaultIniFile = VRTableIniSwapper.getVRIniFile(game.getIniFile());
+    return vrIniFile.equals(defaultIniFile) ? List.of(vrIniFile) : List.of(vrIniFile, defaultIniFile);
+  }
+
+  /**
+   * @return true if VPX 10.9 reads and writes the VR ini of the table right now
+   */
+  private boolean isTableRunningInVR(@NonNull Game game) {
+    GameStatus status = isVRModeActive() ? frontendStatusService.getGameStatus() : null;
+    return status != null && status.isActive() && status.getGameId() == game.getId();
   }
 
   /**
@@ -675,7 +1007,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   public boolean createTableVRIni(@NonNull Game game) {
     File iniFile = getSwappableIniFile(game);
     File vrIniFile = game.getVRIniFile();
-    if (tableIniSwapper.isSwapped(iniFile)) {
+    if (tableIniSwapper.isSwapped(iniFile) || isTableRunningInVR(game)) {
       LOG.warn("Cannot create VR ini {}, the VR ini is currently in use.", vrIniFile.getAbsolutePath());
       return false;
     }
@@ -686,7 +1018,8 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
 
     try {
       //the VR ini replaces all settings of the table, also the ones of a folder ini
-      File sourceFile = game.getEffectiveIniFile();
+      File defaultVrIni = VRTableIniSwapper.getVRIniFile(game.getIniFile());
+      File sourceFile = defaultVrIni.isFile() ? defaultVrIni : game.getEffectiveIniFile();
       if (sourceFile.exists()) {
         FileUtils.copyFile(sourceFile, vrIniFile);
         LOG.info("Created VR ini {} → {}", sourceFile.getAbsolutePath(), vrIniFile.getAbsolutePath());
@@ -745,14 +1078,14 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     }
     else {
       LOG.info("Switching to the VR ini for \"{}\"", game.getGameDisplayName());
-      tableIniSwapper.swapIn(iniFile, game.getVRIniFile());
+      tableIniSwapper.swapIn(iniFile, findVRIni(game));
     }
     return tableIniSwapper.isSwapped(iniFile);
   }
 
   public boolean deleteTableVRIni(@NonNull Game game) {
     File vrIniFile = game.getVRIniFile();
-    if (tableIniSwapper.isSwapped(getSwappableIniFile(game))) {
+    if (tableIniSwapper.isSwapped(getSwappableIniFile(game)) || isTableRunningInVR(game)) {
       LOG.warn("Cannot delete VR ini {}, the VR ini is currently in use.", vrIniFile.getAbsolutePath());
       return false;
     }
@@ -766,7 +1099,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
   //-------------------- TableStatusChangeListener ---------------------------------------------------------------------
 
   /**
-   * Puts the VR ini of the table in place. This runs synchronously before the emulator is started.
+   * Makes VPX use the VR ini of the table. This runs synchronously before the emulator is started.
    */
   @Override
   public void tableLaunching(@NonNull Game game) {
@@ -778,7 +1111,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
       return;
     }
 
-    prepareLaunch(game);
+    File vpxIni = prepareLaunch(game);
 
     //swaps of tables that never received an exit event, e.g. after a launch from the Studio
     File iniFile = getSwappableIniFile(game);
@@ -789,29 +1122,60 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     }
 
     LOG.info("VR mode is active, preparing VR ini for \"{}\"", game.getGameDisplayName());
-    tableIniSwapper.swapIn(iniFile, game.getVRIniFile());
+    File vrIni = findVRIni(game);
+    //the profile of the desktop if there is no VR ini, or if it is in place of the table ini already
+    boolean useProfile = vrIni.isFile() && !tableIniSwapper.isSwapped(iniFile);
+    if (vpxIni != null && iniOverrides.setTableProfile(vpxIni, useProfile ? getProfileName(vrIni) : null) && useProfile) {
+      LOG.info("VPX reads the VR ini {}", vrIni.getAbsolutePath());
+      return;
+    }
+    tableIniSwapper.swapIn(iniFile, vrIni);
+  }
+
+  @NonNull
+  private static File findVRIni(@NonNull Game game) {
+    List<File> candidates = getVRIniCandidates(game);
+    return candidates.stream().filter(File::isFile).findFirst().orElse(candidates.getFirst());
+  }
+
+  /**
+   * @return the value of {@code [Global] ProfileName} that makes VPX 10.9 read the given VR ini, e.g. ".vr" for "Table.vr.ini"
+   */
+  @NonNull
+  private static String getProfileName(@NonNull File vrIni) {
+    return FilenameUtils.removeExtension(Objects.requireNonNull(VRTableIniSwapper.findSuffix(vrIni.getName())));
   }
 
   /**
    * VPX may have created its ini in the meantime, or the VR version has been edited. A table can also have its own
    * executable, which may not support VR.
+   *
+   * @return the VPinballX.ini with the VR values if VPX 10.9 is started, null if the files must be swapped
    */
-  private void prepareLaunch(@NonNull Game game) {
+  @Nullable
+  private File prepareLaunch(@NonNull Game game) {
+    File preparedIni = null;
     try {
       GameEmulator gameEmulator = emulatorService.getGameEmulator(game.getEmulatorId());
       if (gameEmulator == null) {
-        return;
+        return null;
       }
       File ini = vpxService.getVPXFile(gameEmulator);
       if (ini != null && isIniOverridden(gameEmulator, ini) && !isVpxRunning()) {
         synchronized (toggleLock) {
           if (isVRModeActive()) {
             applyIniOverrides(ini);
+            preparedIni = iniOverrides.isApplied(ini) ? ini : null;
           }
         }
       }
 
       File exe = vpxCommandLineService.getLaunchExe(game, null);
+      String exeVersion = exe != null ? EmulatorVersion.resolveExe(exe) : null;
+      if (exeVersion != null && !EmulatorVersion.isVpx109CommandLine(exeVersion)) {
+        //an older version for this table only, it does not know the profiles
+        preparedIni = null;
+      }
       if (exe != null && isBuildWithoutVR(exe.getName(), gameEmulator.getEmulatorVersion())) {
         LOG.warn("\"{}\" is started with {}, which does not support VR. Only the BGFX build of VPX 10.9 does.", game.getGameDisplayName(), exe.getName());
         Locale locale = ServerMessages.resolveLocalLocale();
@@ -822,6 +1186,7 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     catch (Exception e) {
       LOG.error("Failed to prepare the VR launch of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
     }
+    return preparedIni;
   }
 
   @Override
@@ -915,6 +1280,9 @@ public class VRService implements InitializingBean, PreferenceChangedListener, T
     tableIniSwapper = new VRTableIniSwapper(new File(vrFolder, TABLE_INI_SWAP_JOURNAL));
     fileSwapper = new VRFileSwapper(new File(vrFolder, FILE_SWAP_JOURNAL));
     iniOverrides = new VRIniOverrides(new File(vrFolder, INI_OVERRIDES_JOURNAL));
+
+    Game.setVRProfileSupplier(this::getActiveProfileId);
+    vpxSettingsService.setDesktopProfileResolver((ini, profile) -> iniOverrides.getDesktopProfile(new File(ini), profile));
 
     //no table can be running yet, so leftovers of a crash or server restart are restored
     tableIniSwapper.restoreAll();

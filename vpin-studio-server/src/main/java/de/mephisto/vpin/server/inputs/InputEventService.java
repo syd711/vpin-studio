@@ -439,8 +439,10 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
         return;
       }
       String message;
+      String profileName = vrService.getActiveProfileName();
       try {
-        message = vrService.toggleVRMode() ? "vr.notification.on" : "vr.notification.off";
+        String on = profileName != null ? "vr.notification.on_profile" : "vr.notification.on";
+        message = vrService.toggleVRMode() ? on : "vr.notification.off";
       }
       catch (IllegalStateException e) {
         LOG.warn("VR mode not switched: {}", e.getMessage());
@@ -450,7 +452,7 @@ public class InputEventService implements TableStatusChangeListener, FrontendSta
       Locale locale = ServerMessages.resolveLocalLocale();
       notificationService.showNotificationNow(NotificationFactory.createNotification(null,
           ServerMessages.get("vr.notification.title", locale),
-          ServerMessages.get(message, locale)));
+          "vr.notification.on_profile".equals(message) ? ServerMessages.get(message, locale, profileName) : ServerMessages.get(message, locale)));
     }, "VR Toggle").start();
   }
 

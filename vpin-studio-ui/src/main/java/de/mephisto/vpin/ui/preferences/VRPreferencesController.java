@@ -6,12 +6,15 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.vr.VRFilesInfo;
+import de.mephisto.vpin.restclient.vr.VRProfile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.ToolbarController;
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.preferences.dialogs.PreferencesDialogs;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.StudioFileChooser;
@@ -23,6 +26,8 @@ import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.stage.FileChooser;
+import javafx.util.StringConverter;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -59,6 +64,26 @@ public class VRPreferencesController implements Initializable {
 
   @FXML
   private Button editBtn1;
+
+  @FXML
+  private Button useDmdBtn;
+
+  @FXML
+  private Button useVpxBtn;
+
+  @FXML
+  private ComboBox<VRProfile> profileCombo;
+
+  @FXML
+  private Button profileRenameBtn;
+
+  @FXML
+  private Button profileDeleteBtn;
+
+  /**
+   * True while the combo box is updated, no profile is activated then.
+   */
+  private boolean refreshingProfiles;
 
   @FXML
   private Label sharedFilesHint;
@@ -125,6 +150,104 @@ public class VRPreferencesController implements Initializable {
     }
   }
 
+  @FXML
+  private void onUseCurrentDmdDeviceIni() {
+    useCurrentFile(false, vrFiles != null && vrFiles.isDmdDeviceIniVrAvailable(), "DMDDevice.ini");
+  }
+
+  @FXML
+  private void onUseCurrentVPinballXIni() {
+    useCurrentFile(true, vrFiles != null && vrFiles.isvPinballXIniVrAvailable(), "VPinballX.ini");
+  }
+
+  private void useCurrentFile(boolean vpxIni, boolean replace, String fileName) {
+    GameEmulatorRepresentation emulator = emulatorCombo.getValue();
+    if (emulator == null) {
+      return;
+    }
+    if (replace) {
+      Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("pref.vr.use_current_confirm", fileName, getProfileName(profileCombo.getValue())));
+      if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+        return;
+      }
+    }
+    try {
+      client.getVRService().useCurrentFile(emulator.getId(), vpxIni);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to use the current {} for VR: {}", fileName, e.getMessage(), e);
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+    }
+    refreshFiles(emulator);
+  }
+
+  //-------------------- Profiles -------------------------------------------------------------------------------------
+
+  @FXML
+  private void onProfileCreate() {
+    String name = WidgetFactory.showInputDialog(Studio.stage, Messages.get("pref.vr.profile_new_title"), Messages.get("pref.vr.profile_name"),
+        Messages.get("pref.vr.profile_new_description", getProfileName(profileCombo.getValue())), null, "");
+    if (!StringUtils.isBlank(name)) {
+      changeProfiles(() -> client.getVRService().createProfile(name));
+    }
+  }
+
+  @FXML
+  private void onProfileRename() {
+    VRProfile profile = profileCombo.getValue();
+    String name = WidgetFactory.showInputDialog(Studio.stage, Messages.get("pref.vr.profile_rename_title"), Messages.get("pref.vr.profile_name"), null, null, profile.getName());
+    if (!StringUtils.isBlank(name) && !name.trim().equals(profile.getName())) {
+      changeProfiles(() -> client.getVRService().renameProfile(profile.getId(), name));
+    }
+  }
+
+  @FXML
+  private void onProfileDelete() {
+    VRProfile profile = profileCombo.getValue();
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("pref.vr.profile_delete_confirm", profile.getName()), Messages.get("pref.vr.profile_delete_hint"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      changeProfiles(() -> client.getVRService().deleteProfile(profile.getId()));
+    }
+  }
+
+  private void changeProfiles(Runnable change) {
+    try {
+      change.run();
+    }
+    catch (Exception e) {
+      LOG.error("Failed to change the VR profiles: {}", e.getMessage(), e);
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+    }
+    refreshProfiles();
+    refreshFiles(emulatorCombo.getValue());
+    ToolbarController.INSTANCE.preferencesChanged(PreferenceNames.VR_SETTINGS, null);
+    //the VR .ini files of the tables depend on the profile
+    EventManager.getInstance().notifyTablesChanged();
+  }
+
+  private void refreshProfiles() {
+    client.getPreferenceService().clearCache(PreferenceNames.VR_SETTINGS);
+    VRSettings settings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
+    List<VRProfile> profiles = new ArrayList<>(List.of(new VRProfile(VRProfile.DEFAULT_ID, null)));
+    profiles.addAll(settings.getProfiles());
+
+    refreshingProfiles = true;
+    try {
+      profileCombo.setItems(FXCollections.observableList(profiles));
+      profileCombo.setValue(profiles.stream().filter(p -> p.getId().equals(settings.getActiveProfileId())).findFirst().orElse(profiles.getFirst()));
+    }
+    finally {
+      refreshingProfiles = false;
+    }
+    boolean defaultProfile = VRProfile.DEFAULT_ID.equals(profileCombo.getValue().getId());
+    profileRenameBtn.setDisable(defaultProfile);
+    profileDeleteBtn.setDisable(defaultProfile);
+  }
+
+  private static String getProfileName(VRProfile profile) {
+    return profile != null && profile.getName() != null ? profile.getName() : Messages.get("pref.vr.profile_default");
+  }
+
   /**
    * Edits the current VR version: the file in the resources folder, or the runtime file while the VR mode is active.
    */
@@ -158,6 +281,25 @@ public class VRPreferencesController implements Initializable {
         VRSettings current = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
         current.setEnabled(newValue);
         client.getPreferenceService().setJsonPreference(current);
+      }
+    });
+
+    profileCombo.setConverter(new StringConverter<>() {
+      @Override
+      public String toString(VRProfile profile) {
+        return getProfileName(profile);
+      }
+
+      @Override
+      public VRProfile fromString(String string) {
+        return null;
+      }
+    });
+    refreshProfiles();
+    profileCombo.valueProperty().addListener((observable, oldValue, newValue) -> {
+      if (!refreshingProfiles && newValue != null) {
+        //not inside of the selection event, the items are set again
+        Platform.runLater(() -> changeProfiles(() -> client.getVRService().activateProfile(newValue.getId())));
       }
     });
 
@@ -211,6 +353,8 @@ public class VRPreferencesController implements Initializable {
     sharedFilesHint.setVisible(!hints.isEmpty());
 
     editBtn.setDisable(vrFiles == null || vrFiles.getDmdDeviceIniVrEditPath() == null);
+    useDmdBtn.setDisable(vrFiles == null || vrFiles.getDmdDeviceIniFile() == null);
+    useVpxBtn.setDisable(vrFiles == null || vrFiles.getvPinballXIniFile() == null);
     editBtn1.setDisable(vrFiles == null || vrFiles.getvPinballXIniVrEditPath() == null);
   }
 

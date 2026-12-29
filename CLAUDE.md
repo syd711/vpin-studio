@@ -434,6 +434,19 @@ kept on purpose — changing them needs a deliberate rule migration.
 Spring tests (e.g. `AchievementsServiceIntegrationTest`) modify `testsystem/vpin-studio.db` and
 `testsystem/vPinball/PinUPSystem/PUPDatabase.db` — restore with `git checkout -- testsystem/`.
 
+## VR mode
+
+`server/vr/` (`VRService`), user docs: wiki page `VR-Support`.
+
+- **Profiles:** `VRSettings.profiles` / `activeProfileId` are owned by the server like `vrEnabled`, saved settings of clients can't
+  change them. Files: default profile `resources/vr/<emulatorId>/`, others `…/profiles/<id>/`; table inis `<table>.vr.ini` and
+  `<table>.vr-<id>.ini`. Use `Game#getVRIniFiles` for file operations (all profiles), `getVRIniFile` is the active profile only.
+- **VPX 10.9:** the `VPinballX.ini` is never replaced. `VRIniOverrides` sets single values and moves changed VR and graphics
+  settings (`VRIniSettings`) to the VR file. The VR ini of a table is selected per launch with `[Global] ProfileName`
+  (`.vr` / `.vr-<id>`); `VpxSettingsService#getProfileName` still returns the profile of the desktop.
+- **VPX 10.8** (and as fallback while VPX is still running): files are swapped (`VRFileSwapper`, `VRTableIniSwapper`).
+- Settings without a value must stay unset: VPX has other defaults in VR than on the desktop.
+
 ## Bug reports
 
 "Report a Problem" (Help & Support, and `WidgetFactory.showAlert` if an error was logged within the last 10 s, see

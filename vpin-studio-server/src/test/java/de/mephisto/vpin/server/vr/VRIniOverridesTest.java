@@ -117,6 +117,100 @@ public class VRIniOverridesTest {
     assertFalse(journal.exists());
   }
 
+  @Test
+  void movesGraphicsSettingsChangedInVRToTheVRIni() throws IOException {
+    write(ini, "[Player]\nMaxFramerate = 60\nMusicVolume = 50\n\n[PlayerVR]\nAskToTurnOn = 2\n");
+    write(source, "[Player]\nMSAASamples = 2\n");
+    overrides.apply(ini, source);
+
+    //VPX writes numbers in its own format
+    write(ini, "[Player]\nMaxFramerate = 60.000000\nMusicVolume = 70\nMSAASamples = 2\nSharpen = 2\n\n[PlayerVR]\nAskToTurnOn = 0\nRoomOffsetZ = 12.5\n");
+    overrides.revert(ini);
+
+    assertEquals("[Player]\nMaxFramerate = 60.000000\nMusicVolume = 70\n\n[PlayerVR]\nAskToTurnOn = 2\n", read(ini));
+    String vr = read(source);
+    assertTrue(vr.contains("MSAASamples = 2"));
+    assertTrue(vr.contains("Sharpen = 2"));
+    assertTrue(vr.contains("RoomOffsetZ = 12.5"));
+    assertFalse(vr.contains("MaxFramerate"));
+    assertFalse(vr.contains("MusicVolume"));
+    assertFalse(vr.contains("AskToTurnOn"));
+  }
+
+  @Test
+  void restoresTheDesktopValueOfAChangedSetting() throws IOException {
+    write(ini, "[Player]\nMaxFramerate = 60\n");
+    //there is no VR ini yet
+    overrides.apply(ini, source);
+    assertNull(overrides.getActiveSource(ini));
+    assertFalse(source.exists());
+    write(ini, read(ini).replace("MaxFramerate = 60", "MaxFramerate = 0"));
+
+    overrides.revert(ini);
+
+    assertTrue(read(ini).contains("MaxFramerate = 60"));
+    assertEquals("[Player]\r\nMaxFramerate = 0\r\n", read(source));
+  }
+
+  @Test
+  void keepsChangesOfTheDesktopWithoutAVRIni() throws IOException {
+    overrides.apply(ini, null);
+    write(ini, read(ini) + "RoomYaw = 5\n");
+
+    overrides.revert(ini);
+
+    assertTrue(read(ini).contains("RoomYaw = 5"));
+  }
+
+  @Test
+  void setTableProfile_keepsTheProfileOfTheDesktop() throws IOException {
+    String text = "[Global]\nProfileName = _cab\n\n[PlayerVR]\nAskToTurnOn = 2\n";
+    write(ini, text);
+    assertFalse(overrides.setTableProfile(ini, ".vr"));
+    overrides.apply(ini, source);
+
+    assertTrue(overrides.setTableProfile(ini, ".vr"));
+    assertTrue(overrides.setTableProfile(ini, ".vr-wife"));
+    assertTrue(read(ini).contains("ProfileName = .vr-wife"));
+    assertEquals("_cab", overrides.getDesktopProfile(ini, ".vr-wife"));
+    assertEquals("_other", overrides.getDesktopProfile(ini, "_other"));
+
+    //a table without a VR ini
+    assertTrue(overrides.setTableProfile(ini, null));
+    assertTrue(read(ini).contains("ProfileName = _cab"));
+
+    overrides.setTableProfile(ini, ".vr");
+    overrides.revert(ini);
+    assertEquals(text, read(ini));
+    assertFalse(source.exists());
+  }
+
+  @Test
+  void setTableProfile_removesTheKeyAgain() throws IOException {
+    overrides.apply(ini, null);
+    overrides.setTableProfile(ini, ".vr");
+    assertNull(overrides.getDesktopProfile(ini, ".vr"));
+    overrides.revert(ini);
+    assertFalse(read(ini).contains("ProfileName"));
+  }
+
+  @Test
+  void getCurrentSettings_onlyHasVRAndGraphicsSettingsWithAValue() throws IOException {
+    write(ini, "[Player]\nFXAA =\nMSAASamples = 2\nMusicVolume = 50\nPlayfieldWidth = 3840\n\n[PlayerVR]\nAskToTurnOn = 0\nSeatedTilt = 3\n\n[Plugin.PUP]\nEnable = 1\n");
+
+    assertEquals(java.util.Map.of("Player", java.util.Map.of("MSAASamples", "2"), "PlayerVR", java.util.Map.of("SeatedTilt", "3")),
+        overrides.getCurrentSettings(ini));
+  }
+
+  @Test
+  void writeSettings_replacesVRSettingsOnly() throws IOException {
+    write(source, "[Player]\nMSAASamples = 2\nFXAA = 1\n\n[Plugin.PUP]\nEnable = 0\n");
+
+    VRIniOverrides.writeSettings(source, java.util.Map.of("Player", java.util.Map.of("MSAASamples", "4")));
+
+    assertEquals("[Player]\nMSAASamples = 4\n\n[Plugin.PUP]\nEnable = 0\n", read(source));
+  }
+
   private static void write(File file, String text) throws IOException {
     Files.writeString(file.toPath(), text);
   }
