@@ -11,6 +11,8 @@
 - **Tables Folder Check**: "Check Tables Folder" in the "Tables" tab of "System Manager → Visual Pinball" lists damaged tables,
   tables that exist in several folders, folders without a table and leftover backglasses, media and other files. Nothing is
   changed or deleted.
+- **Table Issues**: The issues in the "Tables" tab of "System Manager → Visual Pinball" are shown expanded. Issues you collapse stay
+  collapsed when the tab is refreshed.
 - **Media of vpx_migrator**: The `(Flyer)` and `(Help)` files of `medias` folders created with vpx_migrator are recognized as game
   info and game help media.
 
@@ -21,6 +23,7 @@
     Before, validations like the VPX 10.9 warning for the NVOffset were still shown after the line had been commented out.
   - Switching to another table in the "Table Data" dialog could keep the ROM name of the previous table in the "Score Data" tab or
     clear it, and the wrong value was saved.
+  - The play button could be enabled with the launch options of the previously selected table after the selection had changed.
 
 ---
 

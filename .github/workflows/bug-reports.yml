@@ -1,8 +1,8 @@
 name: Bug Reports
 
 # Runs /bug-reports (.claude/skills/bug-reports) for the oldest new report of the "Report a Problem" dialog and opens a pull
-# request: with the fix if the cause is clear, otherwise a draft without changes that describes the problem, the suggested
-# next steps or the open questions. One report per run. Nothing is merged automatically.
+# request: with the change if it is a small bug or a minor feature request and the confidence is high, otherwise a draft without
+# changes that describes the problem, the suggested next steps or the open questions. One report per run. Nothing is merged automatically.
 #
 # Everybody can send reports and this repository is public, including the logs and artifacts of this workflow:
 #
@@ -253,9 +253,9 @@ jobs:
             python3 -I .github/bug-reports/bug_report_ci.py check-paths
             if [ "$COMPILED" = "success" ]; then
               DRAFT=()
-              NOTE="Contains a fix. It compiles, but no tests were run and it was not tried in the app."
+              NOTE="Contains a code change. It compiles, but no tests were run and it was not tried in the app."
             else
-              NOTE="Contains a fix that **does not compile** (or could not be checked), see the [workflow run]($RUN_URL)."
+              NOTE="Contains a code change that **does not compile** (or could not be checked), see the [workflow run]($RUN_URL)."
             fi
           else
             NOTE="Contains no changes, only the analysis. Close it when it is done."

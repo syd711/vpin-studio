@@ -63,6 +63,7 @@ import java.util.Comparator;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.ui.events.EventManager;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -165,6 +166,9 @@ public class VpxSettingsCheckController {
   /** the last check of the tables folder of the current emulator, only runs if the user starts it */
   @Nullable
   private TablesFolderCheck tablesFolderCheck;
+
+  /** the findings of the tables view the user opened or closed, by finding code, kept over a refresh */
+  private final Map<String, Boolean> expandedFindings = new HashMap<>();
 
   /** true if the check of the current emulator is shown, it stays visible while it is loaded again */
   private boolean loaded;
@@ -1155,21 +1159,29 @@ public class VpxSettingsCheckController {
   }
 
   /**
-   * A collapsible finding: header with chevron, title and count, the explanation and the table names below.
+   * A finding of the tables with the table names, open until the user closes it.
    */
-  private static Node tableFinding(VpxSettingsCheck.TableFinding finding) {
+  private Node tableFinding(VpxSettingsCheck.TableFinding finding) {
     String code = finding.getCode().name().toLowerCase(Locale.ROOT);
     int count = finding.getGameIds().size();
-    return collapsibleFinding(Severity.WARN, Messages.get(KEY + "table_finding." + code), Messages.get(KEY + "finding." + code, count),
+    return collapsibleFinding(code, true, Severity.WARN, Messages.get(KEY + "table_finding." + code), Messages.get(KEY + "finding." + code, count),
         count, finding.getGameNames().stream().map(name -> (Node) text(name)).toList());
   }
 
-  private static Node collapsibleFinding(Severity severity, String titleText, String explanation, int count, List<Node> rows) {
+  /**
+   * A collapsible finding: header with chevron, title and count, the explanation and the rows below.
+   *
+   * @param id                the key the open state is remembered with
+   * @param expandedByDefault the state until the user opens or closes the finding
+   */
+  private Node collapsibleFinding(String id, boolean expandedByDefault, Severity severity, String titleText, String explanation,
+                                  int count, List<Node> rows) {
+    boolean expanded = expandedFindings.getOrDefault(id, expandedByDefault);
     VBox box = new VBox(8);
     box.getStyleClass().add("sm-inset");
     box.setPadding(new Insets(10, 12, 10, 12));
 
-    FontIcon chevron = new FontIcon("mdi2c-chevron-right");
+    FontIcon chevron = new FontIcon(expanded ? "mdi2c-chevron-down" : "mdi2c-chevron-right");
     chevron.setIconSize(18);
     chevron.getStyleClass().add("c-icon-muted");
     Label title = text(titleText);
@@ -1193,10 +1205,11 @@ public class VpxSettingsCheckController {
     names.setPadding(new Insets(0, 0, 0, 26));
     details.getChildren().add(names);
     details.managedProperty().bind(details.visibleProperty());
-    details.setVisible(false);
+    details.setVisible(expanded);
 
     toggle.setOnAction(e -> {
       details.setVisible(!details.isVisible());
+      expandedFindings.put(id, details.isVisible());
       chevron.setIconLiteral(details.isVisible() ? "mdi2c-chevron-down" : "mdi2c-chevron-right");
     });
     box.getChildren().addAll(toggle, details);
@@ -1274,8 +1287,8 @@ public class VpxSettingsCheckController {
       if (entries.size() > MAX_FOLDER_ROWS) {
         rows.add(hint(Messages.get(KEY + "tables_folder.more", entries.size() - MAX_FOLDER_ROWS)));
       }
-      results.getChildren().add(collapsibleFinding(type == TablesFolderCheck.Type.DAMAGED_TABLE ? Severity.WARN : Severity.INFO,
-          Messages.get(key), Messages.get(key + ".hint"), entries.size(), rows));
+      results.getChildren().add(collapsibleFinding(key, false,
+          type == TablesFolderCheck.Type.DAMAGED_TABLE ? Severity.WARN : Severity.INFO, Messages.get(key), Messages.get(key + ".hint"), entries.size(), rows));
     }
   }
 
