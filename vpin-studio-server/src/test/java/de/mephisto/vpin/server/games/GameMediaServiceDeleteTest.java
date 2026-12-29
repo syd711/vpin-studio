@@ -1,11 +1,14 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.dmd.DMDPackage;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteFailure;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteResult;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
 import de.mephisto.vpin.server.assets.AssetRepository;
@@ -433,6 +436,70 @@ public class GameMediaServiceDeleteTest {
     assertThat(tableFolder).doesNotExist();
     verify(frontendService).deleteGame(1);
     verify(gameLifecycleService).notifyGameDeleted(1);
+  }
+
+  @Test
+  void failingSteps_areReportedWithTheirFiles() throws IOException {
+    File romZip = touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    File altSound = touch(tableFolder, "pinmame/altsound/" + ROM + "/altsound.csv").getParentFile();
+    doReturn(false).when(vPinMameService).deleteRom(any());
+    when(altSoundService.getAltSoundFolder(any())).thenReturn(altSound);
+    when(altSoundService.delete(any())).thenReturn(false);
+    doReturn(false).when(dmdDeviceIniService).deleteEntry(any());
+
+    DeleteDescriptor descriptor = tableFilesOnly();
+    descriptor.setDeleteRom(true);
+    descriptor.setDeleteAltSound(true);
+    descriptor.setDeleteDMDDeviceIni(true);
+    DeleteResult result = service.deleteGames(descriptor);
+
+    assertThat(result.isSuccess()).isFalse();
+    assertThat(result.getFailures()).extracting(DeleteFailure::getOption)
+        .containsExactlyInAnyOrder(DeleteOption.ROM, DeleteOption.ALT_SOUND, DeleteOption.DMD_DEVICE_INI);
+    assertThat(filesOf(result, DeleteOption.ROM)).containsExactly(romZip.getAbsolutePath());
+    assertThat(filesOf(result, DeleteOption.ALT_SOUND)).containsExactly(altSound.getAbsolutePath());
+    assertThat(filesOf(result, DeleteOption.DMD_DEVICE_INI)).isEmpty();
+  }
+
+  @Test
+  void missingDmdFolder_isNotReported() {
+    when(dmdService.getDMDPackage(any())).thenReturn(new DMDPackage());
+    DeleteDescriptor descriptor = tableFilesOnly();
+    descriptor.setDeleteDMDs(true);
+
+    assertThat(service.deleteGames(descriptor).isSuccess()).isTrue();
+    verify(dmdService, never()).delete(any());
+  }
+
+  @Test
+  void failingFile_isNotReportedIfTheTableFolderIsDeletedAfterwards() throws IOException {
+    touch(tableFolder, "pinmame/roms/" + ROM + ".zip");
+    doReturn(false).when(vPinMameService).deleteRom(any());
+
+    assertThat(service.deleteGames(everything()).getFailures()).isEmpty();
+    assertThat(tableFolder).doesNotExist();
+  }
+
+  @Test
+  void failingFrontendEntryAndMedia_areReportedSeparately() throws IOException {
+    DeleteResult result = new DeleteResult();
+    File media = touch(tempDir.toFile(), "media/wheel.png");
+    result.addFailure(DeleteOption.FRONTEND, List.of());
+    result.addFailure(DeleteOption.FRONTEND, List.of(media));
+    result.addFailure(DeleteOption.FRONTEND, List.of(media));
+
+    assertThat(result.getFailures()).extracting(DeleteFailure::getFiles)
+        .containsExactly(List.of(), List.of(media.getAbsolutePath()));
+
+    // the result is sent to the client as JSON
+    tools.jackson.databind.json.JsonMapper mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+    DeleteResult read = mapper.readValue(mapper.writeValueAsString(result), DeleteResult.class);
+    assertThat(read.isSuccess()).isFalse();
+    assertThat(filesOf(read, DeleteOption.FRONTEND)).isEmpty();
+  }
+
+  private static List<String> filesOf(DeleteResult result, DeleteOption option) {
+    return result.getFailures().stream().filter(f -> f.getOption() == option).findFirst().orElseThrow().getFiles();
   }
 
   @Test

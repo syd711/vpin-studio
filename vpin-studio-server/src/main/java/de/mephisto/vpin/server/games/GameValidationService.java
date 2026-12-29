@@ -1001,6 +1001,13 @@ public class GameValidationService implements InitializingBean, PreferenceChange
                 }
             }
 
+            if (isValidationEnabled(game, CODE_ALT_SOUND_INVALID_ROWS)) {
+                List<String> options = altSoundService.getInvalidRowOptions(game);
+                if (!options.isEmpty()) {
+                    result.add(ValidationStateFactory.create(CODE_ALT_SOUND_INVALID_ROWS, options));
+                }
+            }
+
             if (isValidationEnabled(game, CODE_ALT_SOUND_FILE_MISSING)) {
                 AltSound altSound = altSoundService.getAltSound(game);
                 if (altSound != null && altSound.isMissingAudioFiles()) {

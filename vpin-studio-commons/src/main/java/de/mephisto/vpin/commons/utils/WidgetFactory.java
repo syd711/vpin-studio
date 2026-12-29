@@ -1089,10 +1089,18 @@ public class WidgetFactory {
   }
 
   public static void showAlert(Stage owner, String msg, String help1, String help2) {
+    showAlertWithDetails(owner, msg, help1, help2, null);
+  }
+
+  /**
+   * @param details a longer text like a list of files, shown in a scrollable text area below the message
+   */
+  public static void showAlertWithDetails(Stage owner, String msg, String help1, String help2, String details) {
     Stage stage = createDialogStage("defaultModal", ConfirmationDialogController.class, owner, Messages.get("common.information"), "dialog-alert.fxml");
     ConfirmationDialogController controller = (ConfirmationDialogController) stage.getUserData();
     controller.hideCancel();
     controller.initDialog(stage, msg, help1, help2);
+    controller.setDetails(details);
     if (alertReporter != null) {
       controller.setReportAction(alertReporter.getReportAction(msg));
     }

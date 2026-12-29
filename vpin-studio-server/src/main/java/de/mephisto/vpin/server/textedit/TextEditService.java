@@ -12,6 +12,7 @@ import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -19,6 +20,7 @@ import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.VPXService;
 import de.mephisto.vpin.server.vpx.VPXUtil;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -27,10 +29,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -46,6 +54,13 @@ import static org.springframework.http.HttpStatus.*;
 public class TextEditService {
   private final static Logger LOG = LoggerFactory.getLogger(TextEditService.class);
 
+  private static final ObjectMapper JSON = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
+
+  /**
+   * Shown for tables without an information file, it is only created when the user saves it
+   */
+  static final String EMPTY_TABLE_INFO = "{\n  \"Info\" : {\n  }\n}";
+
   @Autowired
   private FrontendService frontendService;
 
@@ -54,6 +69,9 @@ public class TextEditService {
 
   @Autowired
   private GameService gameService;
+
+  @Autowired
+  private GameCachingService gameCachingService;
 
   @Autowired
   private VPinMameService vPinMameService;
@@ -107,6 +125,19 @@ public class TextEditService {
           textEditorFile.setContent("");
           textEditorFile.setPath(aliasFile.getAbsolutePath());
           textEditorFile.setVersion(TextFileContent.version(aliasFile));
+          return textEditorFile;
+        }
+        case TableInfo: {
+          Game game = getGame(textEditorFile);
+          File infoFile = getTableInfoFile(game);
+          if (infoFile.isFile()) {
+            return load(textEditorFile, infoFile);
+          }
+          // the file of the folder belongs to another table too: this one gets its own, starting with the same values
+          File shared = VpxTableInfoFile.find(game.getGameFile());
+          textEditorFile.setContent(shared != null ? TextFileContent.read(shared).normalizedText() : EMPTY_TABLE_INFO);
+          textEditorFile.setPath(infoFile.getAbsolutePath());
+          textEditorFile.setVersion(TextFileContent.version(infoFile));
           return textEditorFile;
         }
         case VBScript: {
@@ -184,6 +215,20 @@ public class TextEditService {
           VPinMameRomAliasService.writePluginAliasFile(aliasFile, textEditorFile.getContent());
           textEditorFile.setForce(false);
           return load(textEditorFile, aliasFile);
+        }
+        case TableInfo: {
+          Game game = getGame(textEditorFile);
+          File infoFile = getTableInfoFile(game);
+          checkTableInfo(textEditorFile.getContent());
+          checkVersion(textEditorFile, infoFile);
+          // JSON is always UTF-8
+          String lineSeparator = infoFile.isFile() ? TextFileContent.read(infoFile).lineSeparator() : System.lineSeparator();
+          String json = TextFileContent.withLineSeparator(textEditorFile.getContent(), lineSeparator);
+          TextFileContent.writeBytes(infoFile, json.getBytes(StandardCharsets.UTF_8), true);
+          LOG.info("Written {}", infoFile.getAbsolutePath());
+          textEditorFile.setForce(false);
+          gameCachingService.invalidate(game.getId());
+          return load(textEditorFile, infoFile);
         }
         case VBScript: {
           ServerSettings serverSettings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
@@ -328,6 +373,35 @@ public class TextEditService {
     }
     boolean copy = vbsFile.equals(game.getVBSFile()) && !VPXUtil.isScriptOverride(game.getGameFile(), vbsFile);
     return copy ? null : vbsFile;
+  }
+
+  /**
+   * @return the information file the Studio writes for the table, it may not exist
+   */
+  private static File getTableInfoFile(Game game) {
+    if (!game.isVpxGame()) {
+      throw new ResponseStatusException(BAD_REQUEST, "\"" + game.getGameFileName() + "\" is no VPX table.");
+    }
+    GameEmulator emulator = game.getEmulator();
+    return VpxTableInfoFile.resolveTarget(game.getGameFile(), emulator != null ? emulator.getGamesFolder() : null);
+  }
+
+  /**
+   * An information file that can't be read is ignored by VPX and replaced by the next change of the table, so it must
+   * not be saved.
+   */
+  private static void checkTableInfo(String content) {
+    JsonNode root;
+    try {
+      root = JSON.readTree(content);
+    }
+    catch (JacksonException e) {
+      String line = e.getLocation() != null && e.getLocation().getLineNr() > 0 ? " in line " + e.getLocation().getLineNr() : "";
+      throw new ResponseStatusException(BAD_REQUEST, "Invalid JSON" + line + ": " + e.getOriginalMessage());
+    }
+    if (!root.isObject() || (root.has("Info") && !root.get("Info").isObject())) {
+      throw new ResponseStatusException(BAD_REQUEST, "The file must be a JSON object, and its \"Info\" entry too.");
+    }
   }
 
   private File getPluginAliasFile(TextEditorFile textEditorFile) {

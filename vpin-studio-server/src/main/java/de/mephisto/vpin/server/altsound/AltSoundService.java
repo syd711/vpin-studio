@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.jobs.JobDescriptorFactory;
 import de.mephisto.vpin.restclient.util.PackageUtil;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.util.FileUtils;
+import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
 import de.mephisto.vpin.server.converter.AudioExtractor;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -34,6 +35,7 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +70,14 @@ public class AltSoundService implements InitializingBean {
   private static final List<String> PLAYABLE_FORMATS = Arrays.asList("mp3", "wav", "aif", "aiff", "m4a", "aac");
 
   private final Map<String, AltSound> altSoundFolder2AltSound = new ConcurrentHashMap<>();
+
+  private final Map<File, CsvCheck> csvChecks = new ConcurrentHashMap<>();
+
+  /**
+   * The check of a CSV file, valid as long as the file is not changed.
+   */
+  private record CsvCheck(long lastModified, long length, AltSoundCsvValidator.@Nullable Result result) {
+  }
 
   public boolean isAltSoundAvailable(@NonNull Game game) {
     File altSoundFolder = getAltSoundFolder(game);
@@ -122,6 +132,7 @@ public class AltSoundService implements InitializingBean {
         return clearCache();
       }
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_SOUND, game.getRom());
+      return false;
     }
     return true;
   }
@@ -139,6 +150,71 @@ public class AltSoundService implements InitializingBean {
       }
     }
     return null;
+  }
+
+  /**
+   * Checks the lines of the CSV file of the package.
+   *
+   * @return the options of the validation {@link GameValidationCode#CODE_ALT_SOUND_INVALID_ROWS}, empty if all lines are valid
+   */
+  @NonNull
+  public List<String> getInvalidRowOptions(@NonNull Game game) {
+    File folder = getAltSoundFolder(game);
+    if (folder == null) {
+      return List.of();
+    }
+    try {
+      File csv = AltSoundCsvValidator.getCsvFile(folder);
+      if (csv == null) {
+        return List.of();
+      }
+      CsvCheck check = csvChecks.get(csv);
+      if (check == null || check.lastModified() != csv.lastModified() || check.length() != csv.length()) {
+        check = new CsvCheck(csv.lastModified(), csv.length(), AltSoundCsvValidator.validate(csv));
+        csvChecks.put(csv, check);
+      }
+      AltSoundCsvValidator.Result result = check.result();
+      return result == null ? List.of()
+          : List.of(result.issue().name(), result.fileName(), String.valueOf(result.line()), StringUtils.abbreviate(result.content(), 120), String.valueOf(result.count()));
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to check the ALT sound CSV file of {}: {}", folder.getAbsolutePath(), e.getMessage());
+      return List.of();
+    }
+  }
+
+  /**
+   * Removes the lines of the CSV file that VPX can not read. The original file is kept as .bak file.
+   */
+  public void removeInvalidRows(@NonNull Game game) throws IOException {
+    File folder = getAltSoundFolder(game);
+    File csv = folder != null ? AltSoundCsvValidator.getCsvFile(folder) : null;
+    if (csv == null || AltSoundCsvValidator.validate(csv) == null) {
+      return;
+    }
+    byte[] content = AltSoundCsvValidator.removeInvalidLines(csv);
+    if (content == null) {
+      throw new IOException(ServerMessages.msg("altsound.error.no_valid_lines", csv.getName()));
+    }
+
+    // an existing backup is the original of the package, which can be another version of the file
+    File backup = new File(folder, csv.getName() + ".bak");
+    if (!backup.exists() || Files.mismatch(csv.toPath(), backup.toPath()) != -1) {
+      backup = FileUtils.uniqueFile(backup);
+      Files.copy(csv.toPath(), backup.toPath());
+    }
+    File temp = new File(folder, csv.getName() + ".tmp");
+    try {
+      Files.write(temp.toPath(), content);
+      Files.move(temp.toPath(), csv.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    }
+    finally {
+      Files.deleteIfExists(temp.toPath());
+    }
+    LOG.info("Removed the invalid lines of \"{}\", the original is \"{}\"", csv.getAbsolutePath(), backup.getName());
+    csvChecks.remove(csv);
+    createAltSound(folder);
+    gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_SOUND, game.getRom());
   }
 
   public boolean save(@NonNull Game game, @NonNull AltSound altSound) throws Exception {

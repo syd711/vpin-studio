@@ -105,11 +105,11 @@ class AltSoundCsvFile {
     return trailingComments;
   }
 
-  private static boolean isComment(@NonNull String line) {
+  static boolean isComment(@NonNull String line) {
     return StringUtils.stripStart(line, " \t\"").startsWith("#");
   }
 
-  private static boolean isHeader(@NonNull String line) {
+  static boolean isHeader(@NonNull String line) {
     return StringUtils.startsWithIgnoreCase(StringUtils.stripStart(line, " \t\"#"), "ID");
   }
 

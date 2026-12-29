@@ -5,6 +5,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
 import javafx.stage.Stage;
 
 import java.util.Optional;
@@ -32,6 +33,10 @@ public class ConfirmationDialogController implements DialogController {
   /** only part of the dialog-alert.fxml */
   @FXML
   private Button reportButton;
+
+  /** only part of the dialog-alert.fxml */
+  @FXML
+  private TextArea detailsText;
 
   private Runnable reportAction;
 
@@ -107,6 +112,15 @@ public class ConfirmationDialogController implements DialogController {
     this.reportButton.setManaged(action != null);
     // hidden in alerts, would leave a gap between the buttons
     this.cancelButton.setManaged(action == null);
+  }
+
+  /**
+   * @param details shown in a scrollable text area that allows copying, null hides it
+   */
+  public void setDetails(String details) {
+    this.detailsText.setText(details);
+    this.detailsText.setVisible(details != null);
+    this.detailsText.setManaged(details != null);
   }
 
   public Optional<ButtonType> getResult() {

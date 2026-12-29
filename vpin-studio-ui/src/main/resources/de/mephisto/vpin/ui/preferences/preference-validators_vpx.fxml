@@ -109,6 +109,8 @@
                      <children>
                         <Label styleClass="preference-subtitle" text="%pref.validators_vpx.additional_media_validators" wrapText="true" />
                         <Label styleClass="preference-description" text="%pref.validators_vpx.several_validators_checking_the_integrity_of_the_media" wrapText="true" />
+                        <CheckBox fx:id="pref_54" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.alt_sound_invalid_rows" />
+                        <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_vpx_can_read_the_alt_sound_csv" wrapText="true" />
                         <CheckBox fx:id="pref_51" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.alt_sound_files_missing_expensive" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_audio_files_for_alt_sound_packages" wrapText="true" />
                         <VBox fx:id="pupPackValidator">

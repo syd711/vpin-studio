@@ -6,6 +6,9 @@
   missing ROM or files. This also works for the ROMs in the table folders and on Linux. "Find ROM Files" in the popover of
   the status icon searches the ROM folders of all tables for the missing files and copies them. A complete ROM with another
   name is found too, e.g. `sc_18.zip` for `sc_18n11`.
+- **ALT Sound Check**: The table validation reports ALT sound packages with invalid lines in the `g-sound.csv` or `altsound.csv`
+  and names the first one. VPX and VPinMAME can crash because of them, skip samples or play no sound of the package.
+  "Remove Invalid Lines" in the popover of the status icon fixes the file and keeps the original as backup.
 - **Tables Folder Check**: "Check Tables Folder" in the "Tables" tab of "System Manager → Visual Pinball" lists damaged tables,
   tables that exist in several folders, folders without a table and leftover backglasses, media and other files. Nothing is
   changed or deleted.
@@ -26,6 +29,8 @@
   PinUP Popper, PinballX and PinballY when the table is saved, moved or copied. The frontend of VPX 10.9 shows the rating,
   favorites, tags and description. Values that were set there are kept, except the rating if the table has another one in
   the frontend.
+- **Edit .info and .ini Files**: The `.info` and `.ini` files of VPX 10.9 tables can be edited with "Edit .info File…" and "Edit .ini
+  File…" in the "Maintenance" context menu of the tables. A missing `.info` file is created when it is saved.
 - **Media of vpx_migrator**: The `(Flyer)` and `(Help)` files of `medias` folders created with vpx_migrator are recognized as game
   info and game help media.
 - **PinVol (Ltek) (experimental)**: The extended [PinVol](https://github.com/Ltek/PinVol) of Ltek can be installed in "Preferences →
@@ -36,6 +41,10 @@
 - **VPX 10.9 Plugins**: The "Table folders only" status in the "Plugins" tab of "Visual Pinball" has a tooltip that explains it.
 - **Table Overview**: The new button next to the emulator selection opens the selected VPX emulator in "System Manager → Visual
   Pinball".
+- **Delete Tables**: If not everything of a table could be deleted, the message lists the remaining parts with the paths of their
+  files.
+- **Display Windows**: "Size and position…" in the "Display Windows" tab of "Visual Pinball" is a button now. It selects the
+  window in the "Screens" view and only shows the screens of VPX there.
 
 ### Fixes
 
@@ -44,8 +53,13 @@
   server still reads `.res` files.
 - **Colorizations**: VPX 10.9 tables with a `.pal` colorization the VNI plugin can load were still marked because of an
   additional `.pac` file or another `.pal` file in the shared `altcolor` folder.
+- **Colorizations and ALT Sound**: The folder buttons of the ALT color and ALT sound sections opened the shared `altcolor` and
+  `altsound` folders of VPinMAME for VPX 10.9 tables. They open the folder next to the table now.
+- **Delete Tables**: "Not everything could be deleted" was shown for tables without a colorization or DMD folder if these options
+  were selected. ALT sound, ALT color and highscore files that could not be deleted were not reported.
 - **Emulator Options**: The emulator option "Also copy the media into the medias folder of the tables" could be lost if
   several Studio clients were used, or if another view was opened before saving. It is saved immediately now.
+- **Filters**: The filter button above the tables was not highlighted while a filter was set, e.g. a saved one after a restart.
 - **Move/Copy**: Copying a table into an existing folder with other tables replaced the `.info` file and other files
   named after the folder. The copied table gets its own files now, and its media in the `medias` folder is named after
   the table file.

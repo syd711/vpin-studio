@@ -202,6 +202,11 @@ public class AltColorServiceFoldersTest {
   }
 
   @Test
+  void deleteWithoutColorizationIsNoFailure() {
+    assertThat(altColorService.delete(game)).isTrue();
+  }
+
+  @Test
   void cloneCopiesBothFoldersAndTheBackups() throws Exception {
     create(serumFolder, "twst_405.cRZ");
     create(vniFolder, "pin2dmd.pal");

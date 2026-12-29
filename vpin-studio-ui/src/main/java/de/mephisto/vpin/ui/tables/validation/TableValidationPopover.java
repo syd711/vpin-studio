@@ -544,6 +544,12 @@ public class TableValidationPopover {
         addSection(actions, Section.AltSound);
       }
       case CODE_ALT_SOUND_FILE_MISSING, CODE_ALT_SOUND_VPX109_UNUSED -> addSection(actions, Section.AltSound);
+      case CODE_ALT_SOUND_INVALID_ROWS -> {
+        Button button = createButton(Messages.get("validation.action.remove_invalid_rows"), "mdi2a-auto-fix", this::removeInvalidAltSoundRows);
+        button.setTooltip(new Tooltip(Messages.get("validation.action.remove_invalid_rows_tooltip")));
+        actions.add(button);
+        addSection(actions, Section.AltSound);
+      }
       case CODE_FORCE_STEREO -> addSection(actions, Section.Mame);
       case CODE_PUP_PACK_FILE_MISSING -> addSection(actions, Section.PupPack);
       case CODE_MUSIC_FILE_MISSING -> {
@@ -642,6 +648,23 @@ public class TableValidationPopover {
         .onErrorLater(e -> {
           LOG.error("Failed to convert the .pac file of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.pac_conversion_failed", e.getMessage()));
+        });
+  }
+
+  private void removeInvalidAltSoundRows() {
+    hide();
+    JFXFuture.supplyAsync(() -> client.getAltSoundService().removeInvalidRows(game.getId()))
+        .thenAcceptLater(result -> {
+          if (!StringUtils.isEmpty(result.getError())) {
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.remove_invalid_rows_failed", result.getError()));
+            return;
+          }
+          EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+          WidgetFactory.showInformation(Studio.stage, Messages.get("msg.invalid_rows_removed", game.getGameDisplayName()), null);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to remove the invalid ALT sound lines of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.remove_invalid_rows_failed", e.getMessage()));
         });
   }
 
@@ -817,6 +840,7 @@ public class TableValidationPopover {
       case CODE_ALT_SOUND_NOT_ENABLED -> "alt_sound_not_enabled";
       case CODE_ALT_SOUND_FILE_MISSING -> "alt_sound_file_missing";
       case CODE_ALT_SOUND_VPX109_UNUSED -> "alt_sound_vpx109_unused";
+      case CODE_ALT_SOUND_INVALID_ROWS -> "alt_sound_invalid_rows";
       case CODE_FORCE_STEREO -> "force_stereo";
       case CODE_PUP_PACK_FILE_MISSING -> "pup_pack_file_missing";
       case CODE_MUSIC_FILE_MISSING -> "music_file_missing";

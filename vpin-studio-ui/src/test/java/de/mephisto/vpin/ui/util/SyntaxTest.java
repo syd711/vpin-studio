@@ -59,9 +59,16 @@ public class SyntaxTest {
   }
 
   @Test
+  void json_keysAndValues() {
+    assertEquals(List.of("\"Title\":syn-key", "\"a \\\"b\\\": c\":syn-string", "\"Year\":syn-key", "1996:syn-number", "\"Favorite\":syn-key", "true:syn-keyword"),
+        tokens(Syntax.JSON, "{\"Title\" : \"a \\\"b\\\": c\", \"Year\": 1996, \"Favorite\": true}"));
+  }
+
+  @Test
   void syntaxIsChosenByTypeAndExtension() {
     assertEquals(Syntax.VBS, Syntax.forFile(new TextEditorFile(TextEditorFileTypes.VBScript)));
     assertEquals(Syntax.INI, Syntax.forFile(new TextEditorFile(TextEditorFileTypes.VPinballXIni)));
+    assertEquals(Syntax.JSON, Syntax.forFile(new TextEditorFile(TextEditorFileTypes.TableInfo)));
     TextEditorFile pov = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
     pov.setPath("C:\\Tables\\Table.pov");
     assertEquals(Syntax.XML, Syntax.forFile(pov));

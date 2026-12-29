@@ -39,6 +39,8 @@ public interface GameValidationCode {
   int CODE_FORCE_STEREO = 52;
   /** the AltSound plugin of VPX 10.9 does not play the installed pack, options: {@link AltSoundIssue}, folder */
   int CODE_ALT_SOUND_VPX109_UNUSED = 53;
+  /** VPX can not read lines of the altsound.csv or g-sound.csv, options: {@link AltSoundRowIssue}, file, line, content, count */
+  int CODE_ALT_SOUND_INVALID_ROWS = 54;
 
   int CODE_PUP_PACK_FILE_MISSING = 60;
   int CODE_MUSIC_FILE_MISSING = 61;
@@ -96,6 +98,7 @@ public interface GameValidationCode {
           case CODE_ALT_SOUND_NOT_ENABLED -> "ALT sound not enabled";
           case CODE_ALT_SOUND_FILE_MISSING -> "ALT sound files are missing in the installation";
           case CODE_ALT_SOUND_VPX109_UNUSED -> "ALT sound is not played by VPX 10.9";
+          case CODE_ALT_SOUND_INVALID_ROWS -> "ALT sound CSV file has invalid lines";
           case CODE_FORCE_STEREO -> "Force Stereo not enabled";
           case CODE_PUP_PACK_FILE_MISSING -> "PUP pack media file missing";
           case CODE_MUSIC_FILE_MISSING -> "Music file missing";

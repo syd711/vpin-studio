@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteResult;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
@@ -191,11 +192,12 @@ public class GamesServiceClient extends VPinStudioClientService {
   }
 
   /**
-   * @return true if every selected part of the table has been deleted
+   * @return the parts of the table that could not be deleted
    */
-  public boolean deleteGame(@NonNull DeleteDescriptor descriptor, @NonNull GameRepresentation game) {
+  @NonNull
+  public DeleteResult deleteGame(@NonNull DeleteDescriptor descriptor, @NonNull GameRepresentation game) {
     try {
-      Boolean result = getRestClient().post(API + "games/delete", descriptor, Boolean.class);
+      DeleteResult result = getRestClient().post(API + "games/delete", descriptor, DeleteResult.class);
       //the game is gone once its frontend entry has been removed, otherwise it stays in the list (e.g. without table file)
       if (descriptor.isDeleteFromFrontend()) {
         this.allGames.computeIfPresent(game.getEmulatorId(), (emulatorId, games) -> {
@@ -207,12 +209,16 @@ public class GamesServiceClient extends VPinStudioClientService {
       else if (descriptor.isDeleteTable()) {
         clearCache(game.getEmulatorId());
       }
-      return Boolean.TRUE.equals(result);
+      if (result != null) {
+        return result;
+      }
     }
     catch (Exception e) {
       LOG.error("Failed to delete games " + descriptor.getGameIds() + ": " + e.getMessage(), e);
-      return false;
     }
+    DeleteResult failed = new DeleteResult();
+    failed.addFailure(null, List.of());
+    return failed;
   }
 
   /**

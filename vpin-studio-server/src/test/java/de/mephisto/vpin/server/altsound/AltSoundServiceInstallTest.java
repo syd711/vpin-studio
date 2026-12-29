@@ -15,10 +15,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -60,6 +64,41 @@ public class AltSoundServiceInstallTest {
     // the VPinMAME options belong to the ROM, not to the alias
     verify(options).setSoundMode(1);
     verify(vPinMameService).saveOptions(any());
+  }
+
+  @Test
+  void removeInvalidRows_keepsTheOriginal() throws Exception {
+    Game game = mock(Game.class);
+    when(game.getRom()).thenReturn("taf_l7");
+    when(folderLookupService.getAltSoundFolder(game, "taf_l7")).thenReturn(tempDir.toFile());
+    Path csv = tempDir.resolve("g-sound.csv");
+    // the line ends and a character that is not UTF-8 must not change
+    byte[] original = "ID,TYPE,GAIN,,FNAME\r\n# \u00e9\n0x1,music,50,1,\u00e9.ogg\r\ndrain,OGG,50,1,b.ogg\nquick,sfx,50,1,c.ogg".getBytes(StandardCharsets.ISO_8859_1);
+    Files.write(csv, original);
+    Files.writeString(tempDir.resolve("g-sound.csv.bak"), "older version");
+    assertEquals("2", altSoundService.getInvalidRowOptions(game).getLast());
+
+    altSoundService.removeInvalidRows(game);
+
+    assertEquals("ID,TYPE,GAIN,,FNAME\r\n# \u00e9\n0x1,music,50,1,\u00e9.ogg\r\n", Files.readString(csv, StandardCharsets.ISO_8859_1));
+    assertEquals("older version", Files.readString(tempDir.resolve("g-sound.csv.bak")));
+    assertArrayEquals(original, Files.readAllBytes(tempDir.resolve("g-sound.csv (1).bak")));
+    assertTrue(altSoundService.getInvalidRowOptions(game).isEmpty());
+    assertFalse(Files.exists(tempDir.resolve("g-sound.csv.tmp")));
+  }
+
+  @Test
+  void removeInvalidRows_failsWithoutValidLine() throws Exception {
+    Game game = mock(Game.class);
+    when(game.getRom()).thenReturn("taf_l7");
+    when(folderLookupService.getAltSoundFolder(game, "taf_l7")).thenReturn(tempDir.toFile());
+    Path csv = tempDir.resolve("altsound.csv");
+    Files.writeString(csv, "ID,CHANNEL,DUCK,GAIN,LOOP,STOP,NAME,FNAME\nx,y\n");
+
+    assertThrows(IOException.class, () -> altSoundService.removeInvalidRows(game));
+
+    assertEquals("ID,CHANNEL,DUCK,GAIN,LOOP,STOP,NAME,FNAME\nx,y\n", Files.readString(csv));
+    assertFalse(Files.exists(tempDir.resolve("altsound.csv.bak")));
   }
 
   @Test

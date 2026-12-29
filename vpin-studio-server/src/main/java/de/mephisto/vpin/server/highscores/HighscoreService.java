@@ -258,13 +258,24 @@ public class HighscoreService implements InitializingBean {
         .anyMatch(other -> nvRamFile.equals(highscoreResolver.getNvRamFile(other)));
   }
 
-  public void deleteHighscore(Game game) {
-    resetHighscore(game);
+  /**
+   * @return the highscore files that could not be deleted
+   */
+  @NonNull
+  public List<File> deleteHighscore(Game game) {
+    List<File> failed = new ArrayList<>();
+    //the other types are reset to a score of 0 or deleted below, a missing entry is no failure
+    boolean ramFile = HighscoreType.NVRam.equals(game.getHighscoreType()) || HighscoreType.FPRam.equals(game.getHighscoreType());
+    File highscoreRamFile = ramFile ? getHighscoreFile(game) : null;
+    if (!resetHighscore(game) && highscoreRamFile != null && highscoreRamFile.exists()) {
+      failed.add(highscoreRamFile);
+    }
 
     File highscoreTextFile = folderLookupService.getHighscoreTextFile(game);
     if (highscoreTextFile != null && highscoreTextFile.exists()) {
       if (!SystemUtil.deleteFileOrFolder(highscoreTextFile)) {
         LOG.error("Failed to delete highscore text file {}", highscoreTextFile.getAbsolutePath());
+        failed.add(highscoreTextFile);
       }
     }
 
@@ -272,8 +283,10 @@ public class HighscoreService implements InitializingBean {
     if (highscoreIniFile != null && highscoreIniFile.exists()) {
       if (!SystemUtil.deleteFileOrFolder(highscoreIniFile)) {
         LOG.error("Failed to delete ini file {}", highscoreIniFile.getAbsolutePath());
+        failed.add(highscoreIniFile);
       }
     }
+    return failed;
   }
 
     @NonNull

@@ -18,6 +18,7 @@ import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteOption;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteResult;
 import de.mephisto.vpin.commons.utils.CommonImageUtil;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
@@ -90,18 +91,21 @@ import java.util.stream.Stream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import de.mephisto.vpin.server.puppack.PupPack;
 import java.util.stream.Collectors;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.Locale;
 import java.time.OffsetDateTime;
 
@@ -1559,9 +1563,20 @@ public class GameMediaService extends MediaService {
     return false;
   }
 
+  /**
+   * @return true if every selected part has been deleted, see {@link #deleteGames(DeleteDescriptor)}
+   */
   public boolean deleteGame(@NonNull DeleteDescriptor descriptor) {
+    return deleteGames(descriptor).isSuccess();
+  }
+
+  /**
+   * @return the parts of the tables that could not be deleted
+   */
+  @NonNull
+  public DeleteResult deleteGames(@NonNull DeleteDescriptor descriptor) {
     LOG.info("************* Game Deletion ************");
-    boolean success = true;
+    DeleteResult result = new DeleteResult();
 
     //the tables deleted together with this request, their ROM files must not be kept because of each other
     Set<Integer> deletedTogether = new HashSet<>(descriptor.getGameIds());
@@ -1579,7 +1594,7 @@ public class GameMediaService extends MediaService {
         Game game = gameService.getGame(gameId);
         if (game == null) {
           LOG.warn("Game {} not found, its deletion has been skipped", gameId);
-          success = false;
+          result.addFailure(null, List.of());
           continue;
         }
 
@@ -1591,26 +1606,41 @@ public class GameMediaService extends MediaService {
           File tableFolder = game.getGameFile().getParentFile();
           tableFolders.computeIfAbsent(tableFolder, f -> new TableFolderDeletion(emulator)).add(gameDescriptor);
         }
-        success &= deleteGameData(gameDescriptor, game, otherGames);
+        deleteGameData(result, gameDescriptor, game, otherGames);
       }
       catch (Exception e) {
         LOG.error("Deletion of game {} failed: {}", gameId, e.getMessage(), e);
-        success = false;
+        result.addFailure(null, List.of());
       }
     }
 
     for (Map.Entry<File, TableFolderDeletion> entry : tableFolders.entrySet()) {
       try {
-        success &= deleteTableFolder(entry.getKey(), entry.getValue(), otherGames);
+        if (!deleteTableFolder(entry.getKey(), entry.getValue(), otherGames)) {
+          addTableFolderFailure(result, entry.getKey());
+        }
       }
       catch (Exception e) {
         LOG.error("Deletion of table folder \"{}\" failed: {}", entry.getKey(), e.getMessage(), e);
-        success = false;
+        addTableFolderFailure(result, entry.getKey());
       }
     }
 
+    result.removeDeletedFiles();
     LOG.info("*********** /Game Deletion End **********");
-    return success;
+    return result;
+  }
+
+  /**
+   * The folder can't be deleted as long as one of its files is locked, so it is only reported if no file in it is.
+   */
+  private static void addTableFolderFailure(@NonNull DeleteResult result, @NonNull File tableFolder) {
+    boolean fileReported = result.getFailures().stream()
+        .flatMap(f -> f.getFiles().stream())
+        .anyMatch(f -> FileUtils.isStrictlyBelow(tableFolder, new File(f)));
+    if (!fileReported) {
+      result.addFailure(DeleteOption.GAME_FILE, List.of(tableFolder));
+    }
   }
 
   /**
@@ -1821,46 +1851,45 @@ public class GameMediaService extends MediaService {
   }
 
   /**
-   * Every step runs on its own, a step that fails does not skip the steps after it.
-   *
-   * @return true if all steps succeeded
+   * Every step runs on its own, a step that fails is added to the result and does not skip the steps after it.
    */
-  private boolean deleteGameData(@NonNull DeleteDescriptor descriptor, @NonNull Game game, @NonNull List<Game> otherGames) {
-    boolean success = true;
-
+  private void deleteGameData(@NonNull DeleteResult result, @NonNull DeleteDescriptor descriptor, @NonNull Game game, @NonNull List<Game> otherGames) {
     //a swapped VR ini would leave the parked desktop ini behind
     vrService.restoreTableIni(game);
 
     if (descriptor.isDeleteHighscores()) {
       //the highscore (e.g. nvram) is ROM based and resetting it would reset the highscore of every table using it
-      success &= step(game, "highscores", () -> {
+      List<File> failed = new ArrayList<>();
+      step(result, DeleteOption.HIGHSCORES, game, "highscores", () -> {
         if (!isShared(game, otherGames, "highscore", g -> highscoreService.getHighscoreFile(g))) {
-          highscoreService.deleteHighscore(game);
+          failed.addAll(highscoreService.deleteHighscore(game));
         }
-        return true;
-      });
+        return failed.isEmpty();
+      }, () -> failed);
     }
 
     if (descriptor.isDeleteTable()) {
-      success &= step(game, "table file", () -> isShared(game, otherGames, "table file", Game::getGameFile) || deleteTableFile(game));
+      step(result, DeleteOption.GAME_FILE, game, "table file", () -> isShared(game, otherGames, "table file", Game::getGameFile) || deleteTableFile(game),
+          () -> filesOf(game.getGameFile()));
       //the information file of the VPX 10.8.1 layout, one named after the table folder may belong to other tables too
       if (game.isVpxGame()) {
-        success &= step(game, "table information file", () -> deleteFileUnlessShared(game, otherGames, "table information file",
-            g -> g.isVpxGame() && g.getGameFile() != null ? VpxTableInfoFile.find(g.getGameFile()) : null));
+        deleteFileStep(result, DeleteOption.GAME_FILE, game, otherGames, "table information file",
+            g -> g.isVpxGame() && g.getGameFile() != null ? VpxTableInfoFile.find(g.getGameFile()) : null);
         //Nixie and ScoreView plugin layouts of VPX 10.8.1+, named after the table file
         for (String suffix : GameMoveCopyService.TABLE_SIDECAR_SUFFIXES) {
-          success &= step(game, "." + suffix + " file", () -> deleteFileUnlessShared(game, otherGames, "." + suffix + " file",
-              g -> g.getGameFile() != null ? new File(g.getGameFile().getParentFile(), FilenameUtils.getBaseName(g.getGameFile().getName()) + "." + suffix) : null));
+          deleteFileStep(result, DeleteOption.GAME_FILE, game, otherGames, "." + suffix + " file",
+              g -> g.getGameFile() != null ? new File(g.getGameFile().getParentFile(), FilenameUtils.getBaseName(g.getGameFile().getName()) + "." + suffix) : null);
         }
         for (File picture : NixiePictures.find(game.getGameFile())) {
-          success &= step(game, "background image of the .nix file", () -> deleteFileUnlessShared(game, otherGames, "background image of the .nix file",
-              g -> g.getGameFile() != null ? NixiePictures.find(g.getGameFile()).stream().filter(picture::equals).findFirst().orElse(null) : null));
+          deleteFileStep(result, DeleteOption.GAME_FILE, game, otherGames, "background image of the .nix file",
+              g -> g.getGameFile() != null ? NixiePictures.find(g.getGameFile()).stream().filter(picture::equals).findFirst().orElse(null) : null);
         }
       }
     }
 
     if (descriptor.isDeleteDirectB2s()) {
-      success &= step(game, "default pictures", () -> defaultPictureService.deleteAllPictures(game));
+      step(result, DeleteOption.DIRECTB2S, game, "default pictures", () -> defaultPictureService.deleteAllPictures(game),
+          () -> filesOf(defaultPictureService.getRawDefaultPicture(game), defaultPictureService.getDefaultPreview(game), defaultPictureService.getDMDPicture(game)));
       if (!isShared(game, otherGames, "directb2s file", Game::getDirectB2SFile)) {
         // all versions of all backglass types, else the remaining ones show up as orphans in the backglass manager
         de.mephisto.vpin.restclient.directb2s.DirectB2S b2s = backglassService.getDirectB2SAndVersions(game);
@@ -1868,30 +1897,33 @@ public class GameMediaService extends MediaService {
           File backglassFolder = game.getDirectB2SFile().getParentFile();
           for (String version : b2s.getVersions()) {
             File versionFile = new File(backglassFolder, FilenameUtils.getName(version));
-            success &= step(game, "backglass file", () -> deleteBackglassFile(versionFile));
+            step(result, DeleteOption.DIRECTB2S, game, "backglass file", () -> deleteBackglassFile(versionFile),
+                () -> filesOf(versionFile, DirectB2SDataUpdater.getBackupFile(versionFile)));
           }
           backglassService.removeDirectB2SAndVersions(game.getEmulatorId(), b2s.getFileName());
         }
         else {
           for (File sibling : BackglassNamingHelper.getSiblingBackglassFiles(game.getDirectB2SFile())) {
-            success &= step(game, "backglass file", () -> deleteBackglassFile(sibling));
+            step(result, DeleteOption.DIRECTB2S, game, "backglass file", () -> deleteBackglassFile(sibling),
+                () -> filesOf(sibling, DirectB2SDataUpdater.getBackupFile(sibling)));
           }
-          success &= step(game, "directb2s file", () -> deleteBackglassFile(game.getDirectB2SFile()));
+          step(result, DeleteOption.DIRECTB2S, game, "directb2s file", () -> deleteBackglassFile(game.getDirectB2SFile()),
+              () -> filesOf(game.getDirectB2SFile(), DirectB2SDataUpdater.getBackupFile(game.getDirectB2SFile())));
         }
       }
     }
 
     if (descriptor.isDeleteIni()) {
-      success &= step(game, "ini file", () -> deleteFileUnlessShared(game, otherGames, "ini file", Game::getIniFile));
-      success &= step(game, "VR ini file", () -> deleteFileUnlessShared(game, otherGames, "VR ini file", Game::getVRIniFile));
+      deleteFileStep(result, DeleteOption.INI, game, otherGames, "ini file", Game::getIniFile);
+      deleteFileStep(result, DeleteOption.INI, game, otherGames, "VR ini file", Game::getVRIniFile);
     }
 
     if (descriptor.isDeleteBAMCfg()) {
-      success &= step(game, "BAM cfg file", () -> deleteFileUnlessShared(game, otherGames, "BAM cfg file", Game::getBAMCfgFile));
+      deleteFileStep(result, DeleteOption.BAM_CFG, game, otherGames, "BAM cfg file", Game::getBAMCfgFile);
     }
 
     if (descriptor.isDeleteRes()) {
-      success &= step(game, "res file", () -> {
+      step(result, DeleteOption.RES, game, "res file", () -> {
         // the frame of the .res file goes with it, unless another .res file uses it too
         File frame = game.getResFile().exists() && !isShared(game, otherGames, "res file", Game::getResFile) ?
             ScreenResFrame.getFrameToDelete(game.getResFile()) : null;
@@ -1900,30 +1932,33 @@ public class GameMediaService extends MediaService {
           ScreenResFrame.deleteFrame(frame);
         }
         return deleted;
-      });
+      }, () -> filesOf(game.getResFile()));
     }
 
     if (descriptor.isDeleteVbs()) {
-      success &= step(game, "vbs file", () -> deleteFileUnlessShared(game, otherGames, "vbs file", Game::getVBSFile));
+      deleteFileStep(result, DeleteOption.VBS, game, otherGames, "vbs file", Game::getVBSFile);
     }
 
     if (descriptor.isDeletePov()) {
-      success &= step(game, "pov file", () -> deleteFileUnlessShared(game, otherGames, "pov file", Game::getPOVFile));
+      deleteFileStep(result, DeleteOption.POV, game, otherGames, "pov file", Game::getPOVFile);
     }
 
     if (descriptor.isDeletePupPack()) {
-      success &= step(game, "PUP pack", () -> {
+      step(result, DeleteOption.PUP_PACK, game, "PUP pack", () -> {
         //VPX 10.8.1 and newer prefer the PUP pack next to the table over the one of the PinUP Player installation
         File tablePupPack = folderLookupService.getTablePupPackFolder(game);
         if (tablePupPack != null) {
           return isShared(game, otherGames, "PUP pack", g -> folderLookupService.getTablePupPackFolder(g)) || SystemUtil.deleteFileOrFolder(tablePupPack);
         }
         return isShared(game, otherGames, "PUP pack", this::getPupPackFolder) || pupPacksService.delete(game);
+      }, () -> {
+        File tablePupPack = folderLookupService.getTablePupPackFolder(game);
+        return filesOf(tablePupPack != null ? tablePupPack : getPupPackFolder(game));
       });
     }
 
     if (descriptor.isDeletePinVol()) {
-      success &= step(game, "PinVol", () -> {
+      step(result, DeleteOption.PINVOL, game, "PinVol", () -> {
         if (!isShared(game, otherGames, "PinVol entry", g -> PinVolService.getKey(g, g.getGameFileName()))) {
           pinVolService.delete(game);
         }
@@ -1932,42 +1967,45 @@ public class GameMediaService extends MediaService {
     }
 
     if (descriptor.isDeleteDMDs()) {
-      success &= step(game, "DMD package", () -> {
+      step(result, DeleteOption.DMD, game, "DMD package", () -> {
         DMDPackage dmdPackage = dmdService.getDMDPackage(game);
-        return dmdPackage == null || isShared(game, otherGames, "DMD package", g -> dmdService.getDmdFolder(g)) || dmdService.delete(game);
-      });
+        //not valid: the script names a DMD folder, but there are no files
+        return dmdPackage == null || !dmdPackage.isValid() || isShared(game, otherGames, "DMD package", g -> dmdService.getDmdFolder(g)) || dmdService.delete(game);
+      }, () -> filesOf(dmdService.getDmdFolder(game)));
     }
 
     if (descriptor.isDeleteAlias() && game.isVpxGame()) {
-      success &= step(game, "ROM alias", () -> isShared(game, otherGames, "ROM alias", GameMediaService::getRomAliasKey)
+      step(result, DeleteOption.ALIAS, game, "ROM alias", () -> isShared(game, otherGames, "ROM alias", GameMediaService::getRomAliasKey)
           || VPinMameRomAliasService.deleteAlias(emulatorService.getGameEmulator(game.getEmulatorId()), game.getGameFolder(), game.getRomAlias()));
     }
 
     if (descriptor.isDeleteAltSound()) {
-      success &= step(game, "ALTSound", () -> isShared(game, otherGames, "ALTSound", g -> altSoundService.getAltSoundFolder(g)) || altSoundService.delete(game));
+      step(result, DeleteOption.ALT_SOUND, game, "ALTSound", () -> isShared(game, otherGames, "ALTSound", g -> altSoundService.getAltSoundFolder(g)) || altSoundService.delete(game),
+          () -> filesOf(altSoundService.getAltSoundFolder(game)));
     }
 
     if (descriptor.isDeleteAltColor()) {
-      success &= step(game, "ALT color", () -> isShared(game, otherGames, "ALT color", g -> altColorService.getAltColorFolder(g)) || altColorService.delete(game));
+      step(result, DeleteOption.ALT_COLOR, game, "ALT color", () -> isShared(game, otherGames, "ALT color", g -> altColorService.getAltColorFolder(g)) || altColorService.delete(game),
+          () -> altColorService.getAltColorFolders(game).stream().flatMap(folder -> filesOf(folder.listFiles(File::isFile)).stream()).toList());
     }
 
     if (descriptor.isDeleteB2STableSettings()) {
       //Only relevant for tables that are located in a separate folder
-      success &= step(game, "B2STableSettings file", () -> {
+      step(result, DeleteOption.B2S_TABLE_SETTINGS, game, "B2STableSettings file", () -> {
         File b2STableSettingsFile = game.getB2STableSettingsFile();
         return b2STableSettingsFile == null || !b2STableSettingsFile.exists()
             || isShared(game, otherGames, "B2STableSettings file", Game::getB2STableSettingsFile)
             || SystemUtil.deleteFileOrFolder(b2STableSettingsFile);
-      });
+      }, () -> filesOf(game.getB2STableSettingsFile()));
 
       //Delete the regular entry, it is stored by ROM name
-      success &= step(game, "B2STableSettings entry", () -> isShared(game, otherGames, "B2STableSettings entry", Game::getRom)
+      step(result, DeleteOption.B2S_TABLE_SETTINGS, game, "B2STableSettings entry", () -> isShared(game, otherGames, "B2STableSettings entry", Game::getRom)
           || backglassService.deleteB2STableSettings(game));
     }
 
     if (descriptor.isDeleteDMDDeviceIni()) {
       //the entry is stored by ROM name, table name or DMD name
-      success &= step(game, "DMDDevice.ini entry", () -> isShared(game, otherGames, "DMDDevice.ini entry", Game::getRom)
+      step(result, DeleteOption.DMD_DEVICE_INI, game, "DMDDevice.ini entry", () -> isShared(game, otherGames, "DMDDevice.ini entry", Game::getRom)
           || isShared(game, otherGames, "DMDDevice.ini entry", Game::getTableName)
           || isShared(game, otherGames, "DMDDevice.ini entry", g -> dmdDeviceIniService.getStoreName(g))
           || dmdDeviceIniService.deleteEntry(game));
@@ -1975,20 +2013,22 @@ public class GameMediaService extends MediaService {
 
     //cfg files belong to MAME
     if (descriptor.isDeleteCfg() && game.isVpxGame()) {
-      success &= step(game, "MAME cfg file", () -> isShared(game, otherGames, "MAME cfg file", g -> folderLookupService.getCfgFile(g)) || vPinMameService.deleteCfg(game));
+      step(result, DeleteOption.MAME_CFG, game, "MAME cfg file", () -> isShared(game, otherGames, "MAME cfg file", g -> folderLookupService.getCfgFile(g)) || vPinMameService.deleteCfg(game),
+          () -> filesOf(folderLookupService.getCfgFile(game)));
 
       if (!StringUtils.isEmpty(game.getRom())) {
         //the options are stored globally by ROM name
-        success &= step(game, "MAME options", () -> isShared(game, otherGames, "MAME options", Game::getRom) || vPinMameService.deleteOptions(game.getRom()));
+        step(result, DeleteOption.MAME_CFG, game, "MAME options", () -> isShared(game, otherGames, "MAME options", Game::getRom) || vPinMameService.deleteOptions(game.getRom()));
       }
     }
 
     if (descriptor.isDeleteRom() && !StringUtils.isEmpty(game.getRom())) {
-      success &= step(game, "ROM", () -> isShared(game, otherGames, "ROM", g -> folderLookupService.getRomFile(g)) || vPinMameService.deleteRom(game));
+      step(result, DeleteOption.ROM, game, "ROM", () -> isShared(game, otherGames, "ROM", g -> folderLookupService.getRomFile(g)) || vPinMameService.deleteRom(game),
+          () -> filesOf(folderLookupService.getRomFile(game)));
     }
 
     if (descriptor.isDeleteMusic() && game.isVpxGame()) {
-      success &= step(game, "music", () -> {
+      step(result, DeleteOption.MUSIC, game, "music", () -> {
         Set<String> usedByOthers = getMusicFilesUsedByOthers(game, otherGames);
         return musicService.delete(game, f -> {
           if (usedByOthers.contains(resourceKey(f))) {
@@ -1997,24 +2037,29 @@ public class GameMediaService extends MediaService {
           }
           return false;
         });
+      }, () -> {
+        Set<String> usedByOthers = getMusicFilesUsedByOthers(game, otherGames);
+        return musicService.getMp3Files(game).stream().filter(f -> !usedByOthers.contains(resourceKey(f))).toList();
       });
     }
 
     if (descriptor.isDeleteTable() || descriptor.isDeleteFromFrontend()) {
-      success &= step(game, "default background", () -> {
+      step(result, DeleteOption.FRONTEND, game, "default background", () -> {
         assetService.deleteDefaultBackground(game.getId());
         return true;
       });
     }
 
     if (descriptor.isDeleteFromFrontend()) {
-      success &= deleteFromFrontend(descriptor, game);
+      deleteFromFrontend(result, descriptor, game);
       if (!descriptor.isKeepAssets()) {
-        success &= step(game, "medias folder", () -> deleteTableMedias(game, otherGames));
+        List<File> failed = new ArrayList<>();
+        step(result, DeleteOption.FRONTEND, game, "medias folder", () -> {
+          failed.addAll(deleteTableMedias(game, otherGames));
+          return failed.isEmpty();
+        }, () -> failed);
       }
     }
-
-    return success;
   }
 
   /**
@@ -2025,27 +2070,30 @@ public class GameMediaService extends MediaService {
    * While another table remains in the folder, only the media named after the table file is deleted, the media named
    * after the folder or with another name may belong to the remaining table. Otherwise the whole folder content goes,
    * including the manifest of the copies written by {@link MediasFolderService}.
+   *
+   * @return the files that could not be deleted
    */
-  boolean deleteTableMedias(@NonNull Game game, @NonNull List<Game> otherGames) {
+  @NonNull
+  private List<File> deleteTableMedias(@NonNull Game game, @NonNull List<Game> otherGames) {
     GameEmulator emulator = game.getEmulator();
     File gameFile = game.getGameFile();
     if (!game.isVpxGame() || emulator == null || gameFile == null
         || frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
-      return true;
+      return List.of();
     }
     File tableFolder = gameFile.getParentFile();
     if (!FolderLookupService.isOwnTableFolder(tableFolder, emulator.getGamesFolder())) {
-      return true;
+      return List.of();
     }
     File mediasFolder = new File(tableFolder, VpxMediasFolder.NAME);
     File[] files = mediasFolder.listFiles(File::isFile);
     if (files == null) {
-      return true;
+      return List.of();
     }
 
     boolean tablesRemaining = otherGames.stream().anyMatch(other -> other.getGameFile() != null && isSameFolder(game, other));
     String tableName = FilenameUtils.getBaseName(gameFile.getName());
-    boolean success = true;
+    List<File> failed = new ArrayList<>();
     int deleted = 0;
     for (File file : files) {
       if (tablesRemaining) {
@@ -2059,7 +2107,7 @@ public class GameMediaService extends MediaService {
       }
       else {
         LOG.warn("Failed to delete media file {}", file.getAbsolutePath());
-        success = false;
+        failed.add(file);
       }
     }
 
@@ -2068,7 +2116,7 @@ public class GameMediaService extends MediaService {
       LOG.warn("Failed to delete the empty medias folder {}", mediasFolder.getAbsolutePath());
     }
     LOG.info("Deleted {} file(s) of the medias folder of \"{}\"", deleted, game.getGameDisplayName());
-    return success;
+    return failed;
   }
 
   /**
@@ -2183,11 +2231,10 @@ public class GameMediaService extends MediaService {
         && folders.stream().anyMatch(folder -> musicRoot.equals(resourceKey(folder)));
   }
 
-  private boolean deleteFromFrontend(@NonNull DeleteDescriptor descriptor, @NonNull Game game) {
+  private void deleteFromFrontend(@NonNull DeleteResult result, @NonNull DeleteDescriptor descriptor, @NonNull Game game) {
     int gameId = game.getId();
-    boolean success = true;
 
-    success &= step(game, "game details", () -> {
+    step(result, DeleteOption.FRONTEND, game, "game details", () -> {
       GameDetails byPupId = gameDetailsRepositoryService.findByPupId(gameId);
       if (byPupId != null) {
         gameDetailsRepositoryService.delete(byPupId);
@@ -2195,29 +2242,31 @@ public class GameMediaService extends MediaService {
       return true;
     });
 
-    success &= step(game, "scores", () -> {
+    step(result, DeleteOption.FRONTEND, game, "scores", () -> {
       highscoreService.deleteScores(gameId, true);
       return true;
     });
 
-    success &= step(game, "assets entry", () -> {
+    step(result, DeleteOption.FRONTEND, game, "assets entry", () -> {
       Optional<Asset> byId = assetRepository.findByExternalId(String.valueOf(gameId));
       byId.ifPresent(asset -> assetRepository.delete(asset));
       return true;
     });
 
-    success &= step(game, "frontend entry", () -> frontendService.deleteGame(gameId));
+    step(result, DeleteOption.FRONTEND, game, "frontend entry", () -> frontendService.deleteGame(gameId));
 
     if (!descriptor.isKeepAssets()) {
-      success &= step(game, "screen assets", () -> deleteScreenAssets(game));
+      step(result, DeleteOption.FRONTEND, game, "screen assets", () -> {
+        deleteScreenAssets(result, game);
+        return true;
+      });
     }
 
     LOG.info("Deleted \"{}\" from frontend.", game.getGameDisplayName());
-    success &= step(game, "deletion notification", () -> {
+    step(result, DeleteOption.FRONTEND, game, "deletion notification", () -> {
       gameLifecycleService.notifyGameDeleted(gameId);
       return true;
     });
-    return success;
   }
 
   /**
@@ -2313,45 +2362,67 @@ public class GameMediaService extends MediaService {
     return false;
   }
 
-  private boolean deleteScreenAssets(@NonNull Game game) {
+  private void deleteScreenAssets(@NonNull DeleteResult result, @NonNull Game game) {
     //only delete the assets, if there is no other game using the same media
     if (isSharingMedia(game)) {
-      return true;
+      return;
     }
 
     LOG.info("Deleting screen assets for \"{}\"", game.getGameDisplayName());
-    boolean success = true;
     for (VPinScreen screen : VPinScreen.values()) {
-      success &= step(game, "media assets of screen " + screen, () -> {
-        boolean screenSuccess = true;
+      step(result, DeleteOption.FRONTEND, game, "media assets of screen " + screen, () -> {
         for (FrontendMediaItem mediaItem : frontendService.getMediaItems(game, screen)) {
-          screenSuccess &= step(game, "media asset of screen " + screen, () -> {
+          step(result, DeleteOption.FRONTEND, game, "media asset of screen " + screen, () -> {
             File mediaFile = mediaItem.getFile();
             if (screen.equals(VPinScreen.Wheel)) {
               new WheelAugmenter(mediaFile).deAugment();
               new WheelIconDelete(mediaFile).delete();
             }
             return !mediaFile.exists() || SystemUtil.deleteFileOrFolder(mediaFile);
-          });
+          }, () -> filesOf(mediaItem.getFile()));
         }
-        return screenSuccess;
+        return true;
       });
     }
-    return success;
   }
 
-  private boolean step(@NonNull Game game, String name, BooleanSupplier action) {
+  private void deleteFileStep(@NonNull DeleteResult result, @NonNull DeleteOption option, @NonNull Game game, @NonNull List<Game> otherGames,
+                              @NonNull String name, @NonNull Function<Game, File> resolver) {
+    step(result, option, game, name, () -> deleteFileUnlessShared(game, otherGames, name, resolver), () -> filesOf(resolver.apply(game)));
+  }
+
+  private void step(@NonNull DeleteResult result, @NonNull DeleteOption option, @NonNull Game game, @NonNull String name, @NonNull BooleanSupplier action) {
+    step(result, option, game, name, action, List::of);
+  }
+
+  /**
+   * @param files the files and folders the step deletes, only evaluated if it fails: the ones that still exist are reported
+   */
+  private void step(@NonNull DeleteResult result, @NonNull DeleteOption option, @NonNull Game game, @NonNull String name, @NonNull BooleanSupplier action,
+                    @NonNull Supplier<List<File>> files) {
     try {
-      boolean result = action.getAsBoolean();
-      if (!result) {
-        LOG.warn("Deletion step \"{}\" was not successful for \"{}\"", name, game.getGameDisplayName());
+      if (action.getAsBoolean()) {
+        return;
       }
-      return result;
+      LOG.warn("Deletion step \"{}\" was not successful for \"{}\"", name, game.getGameDisplayName());
     }
     catch (Exception e) {
       LOG.error("Deletion step \"{}\" failed for \"{}\": {}", name, game.getGameDisplayName(), e.getMessage(), e);
-      return false;
     }
+
+    List<File> remaining = List.of();
+    try {
+      remaining = files.get().stream().filter(File::exists).toList();
+    }
+    catch (Exception e) {
+      LOG.warn("Failed to resolve the remaining files of the deletion step \"{}\" for \"{}\": {}", name, game.getGameDisplayName(), e.getMessage());
+    }
+    result.addFailure(option, remaining);
+  }
+
+  @NonNull
+  private static List<File> filesOf(File @Nullable ... files) {
+    return files == null ? List.of() : Arrays.stream(files).filter(Objects::nonNull).toList();
   }
 
   /**

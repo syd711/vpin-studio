@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.altsound;
 
+import de.mephisto.vpin.restclient.jobs.JobDescriptorFactory;
+import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
 import de.mephisto.vpin.restclient.altsound.AltSound;
 import de.mephisto.vpin.restclient.assets.AssetType;
@@ -64,8 +66,8 @@ public class AltSoundResource {
       return null;
     }
     // the fallback is the closest existing parent, e.g. the shared VPinMAME folder of the legacy layout,
-    // the table folder of the VPX 10.8.1 layout or the DMDext folder of a Zen game
-    File folder = altSoundService.getAltSoundFolder(game);
+    // the table folder of VPX 10.9 (its plugin never reads the shared one) and the VPX 10.8.1 layout or the DMDext folder of a Zen game
+    File folder = altSoundService.getAltSoundInstallFolder(game);
     return folder != null ? GameFileInfoService.folder(folder, folder.getParentFile()) : null;
   }
 
@@ -109,6 +111,25 @@ public class AltSoundResource {
     catch (Exception e) {
       LOG.error("Failed to rename ALT sound file: {}", e.getMessage(), e);
       throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to rename ALT sound file: " + e.getMessage());
+    }
+  }
+
+  /**
+   * Removes the lines of the CSV file that VPX can not read.
+   */
+  @PostMapping("{id}/removeinvalidrows")
+  public JobDescriptor removeInvalidRows(@PathVariable("id") int id) {
+    Game game = gameService.getGame(id);
+    if (game == null) {
+      throw new ResponseStatusException(NOT_FOUND);
+    }
+    try {
+      altSoundService.removeInvalidRows(game);
+      return JobDescriptorFactory.ok(id);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to remove the invalid ALT sound lines of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      return JobDescriptorFactory.error(e.getMessage(), id);
     }
   }
 

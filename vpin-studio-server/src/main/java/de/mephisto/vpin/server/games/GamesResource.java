@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.games.GameScoreValidation;
 import de.mephisto.vpin.restclient.games.LegacyAsset;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteCheck;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteResult;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
@@ -355,8 +356,8 @@ public class GamesResource {
   }
 
   @PostMapping("/delete")
-  public boolean delete(@RequestBody DeleteDescriptor descriptor) {
-    return gameMediaService.deleteGame(descriptor);
+  public DeleteResult delete(@RequestBody DeleteDescriptor descriptor) {
+    return gameMediaService.deleteGames(descriptor);
   }
 
   @PostMapping("/delete/check")

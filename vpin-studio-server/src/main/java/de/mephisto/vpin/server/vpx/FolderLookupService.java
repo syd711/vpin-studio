@@ -330,6 +330,31 @@ public class FolderLookupService {
   }
 
   /**
+   * The folder to open for the colorization of the table. The plugins of VPX 10.9 never read the shared VPinMAME altcolor
+   * folder, so for the tables that use them it is the folder next to the table (or the one set for the plugin), even if
+   * there are only shared files. It does not have to exist.
+   *
+   * @param folder the folder that shows the colorization, see {@link #getAltColorFolders(Game, String)}
+   */
+  @NonNull
+  public File getAltColorOpenFolder(@NonNull Game game, @NonNull File folder) {
+    GameEmulator emulator = game.getEmulator();
+    String subfolder = folder.getName();
+    if (emulator == null || !isPluginUsed(emulator, "PinMAME") || !isPinMamePluginUsed(game, emulator)) {
+      return folder;
+    }
+    File shared = getLegacyAltColorFolder(emulator, subfolder);
+    if (!folder.equals(shared)) {
+      return folder;
+    }
+    // the install folder is still the shared one if the plugin is disabled
+    List<File> candidates = java.util.stream.Stream.of(getSerumInstallFolder(game, subfolder), getVniInstallFolder(game, subfolder))
+        .filter(f -> !f.equals(shared))
+        .toList();
+    return candidates.stream().filter(File::exists).findFirst().orElse(candidates.isEmpty() ? folder : candidates.getFirst());
+  }
+
+  /**
    * The shared VPinMAME folder is preferably the one derived from the emulator's own installation directory
    * (as configured in the frontend), since that reflects the table's actual VPinMAME folder even when Windows
    * has no ".vpx" file association to detect it from, e.g. for a portable or non-default installation.

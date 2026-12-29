@@ -1006,11 +1006,17 @@ public class FolderLookupServiceTest {
     assertThat(folderLookupService.isColorizationPluginUsed(game)).isTrue();
     assertThat(folderLookupService.getSerumInstallFolder(game, "twst_405")).isEqualTo(serum);
     assertThat(folderLookupService.getVniInstallFolder(game, "twst_405")).isEqualTo(vni);
+    // the plugins do not read the shared folder, the one next to the table is opened
+    assertThat(folderLookupService.getAltColorOpenFolder(game, shared)).isEqualTo(serum);
+    when(vpxSettingsService.isPluginEnabled(emulator, "Serum")).thenReturn(false);
+    assertThat(folderLookupService.getAltColorOpenFolder(game, shared)).isEqualTo(vni);
+    when(vpxSettingsService.isPluginEnabled(emulator, "Serum")).thenReturn(true);
 
     // the table uses the legacy VPinMAME
     when(vpxSettingsService.getTableIniValue(game, "Plugin.PinMAME", "Enable")).thenReturn("0");
     assertThat(folderLookupService.isColorizationPluginUsed(game)).isFalse();
     assertThat(folderLookupService.getSerumInstallFolder(game, "twst_405")).isEqualTo(shared);
+    assertThat(folderLookupService.getAltColorOpenFolder(game, shared)).isEqualTo(shared);
     when(vpxSettingsService.getTableIniValue(game, "Plugin.PinMAME", "Enable")).thenReturn(null);
 
     // the folder set for the plugin
@@ -1032,6 +1038,7 @@ public class FolderLookupServiceTest {
     when(emulator.getEmulatorVersion()).thenReturn("10.8.1");
     assertThat(folderLookupService.getAltColorFolders(game, "twst_405")).containsExactly(shared);
     assertThat(folderLookupService.getVniInstallFolder(game, "twst_405")).isEqualTo(shared);
+    assertThat(folderLookupService.getAltColorOpenFolder(game, shared)).isEqualTo(shared);
   }
 
   @Test

@@ -6,16 +6,20 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
+import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.restclient.wovp.WOVPSettings;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.mania.VPinManiaScoreSynchronizeProgressModel;
 import de.mephisto.vpin.ui.mania.util.ManiaUrlFactory;
 import de.mephisto.vpin.ui.tables.dialogs.MediasFolderProgressModel;
 import de.mephisto.vpin.ui.tables.dialogs.TableMoveCopyController;
 import de.mephisto.vpin.ui.tables.panels.UploadsButtonController;
+import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
@@ -26,6 +30,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
@@ -181,6 +186,18 @@ public class TableOverviewContextMenu {
       maintenance.add(eventLogItem);
     }
     maintenance.add(item(Messages.get("tables.context_menu.reset_ratings"), "mdi2u-undo-variant", tableOverviewController::onResetRatings));
+    GameEmulatorRepresentation gameEmulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
+    if (vpx && gameEmulator != null && gameEmulator.isVpx109Emulator()) {
+      MenuItem infoItem = item(Messages.get("tables.context_menu.edit_info_file"), "mdi2f-file-document-edit-outline",
+          () -> onInfoFileEdit(game));
+      infoItem.setDisable(multiSelection);
+      MenuItem iniItem = item(Messages.get("tables.context_menu.edit_ini_file"), "mdi2f-file-cog-outline",
+          () -> onIniFileEdit(game));
+      iniItem.setDisable(multiSelection || StringUtils.isEmpty(game.getIniPath()));
+      maintenance.add(new SeparatorMenuItem());
+      maintenance.add(infoItem);
+      maintenance.add(iniItem);
+    }
     if (vpx) {
       WOVPSettings wovpSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.WOVP_SETTINGS, WOVPSettings.class);
       if (wovpSettings != null && wovpSettings.isEnabled()) {
@@ -256,6 +273,26 @@ public class TableOverviewContextMenu {
         item(Messages.get("tables.uploads_btn.upload_roms"), icon, uploads::onRomsUpload),
         scvItem,
         vbsItem);
+  }
+
+  /**
+   * The server resolves the file, a missing one is created on save.
+   */
+  private void onInfoFileEdit(GameRepresentation game) {
+    openTextEditor(game, new TextEditorFile(TextEditorFileTypes.TableInfo), FilenameUtils.getBaseName(game.getGameFileName()) + " - .info");
+  }
+
+  private void onIniFileEdit(GameRepresentation game) {
+    TextEditorFile file = new TextEditorFile(TextEditorFileTypes.LOCAL_GAME_FILE);
+    file.setPath(game.getIniPath());
+    openTextEditor(game, file, FilenameUtils.getName(game.getIniPath()));
+  }
+
+  private void openTextEditor(GameRepresentation game, TextEditorFile file, String title) {
+    file.setFileId(String.valueOf(game.getId()));
+    if (Dialogs.openTextEditor(file, title)) {
+      EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+    }
   }
 
   private void onManiaSync() {

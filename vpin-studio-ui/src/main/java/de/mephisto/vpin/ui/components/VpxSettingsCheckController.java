@@ -19,7 +19,9 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
+import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.components.screens.VpxWindowTarget;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FolderChooserDialog;
 import de.mephisto.vpin.ui.util.SystemUtil;
@@ -948,6 +950,7 @@ public class VpxSettingsCheckController {
       header.getChildren().add(output);
       row.getChildren().add(header);
       row.getChildren().add(small(Messages.get(KEY + "window_off_hint", window, display.getWindow().getOutputKey())));
+      row.getChildren().add(screensButton(check, display));
       return row;
     }
     if (display.getOutputMode() == 1) {
@@ -979,10 +982,26 @@ public class VpxSettingsCheckController {
     for (VpxSettingsCheck.Finding finding : display.getFindings()) {
       row.getChildren().add(findingRow(finding.getSeverity(), findingText(finding.getCode(), localizedArgs(finding))));
     }
-    if (check.getIni().isCreated()) {
-      row.getChildren().add(link(Messages.get(KEY + "window_configure"), () -> NavigationController.navigateTo(NavigationItem.Screens)));
-    }
+    row.getChildren().add(screensButton(check, display));
     return row;
+  }
+
+  /**
+   * Opens the window in the Screens view, windows that are off are not listed there.
+   */
+  private static Button screensButton(VpxSettingsCheck check, DisplayCheck display) {
+    FontIcon icon = new FontIcon("mdi2m-monitor-screenshot");
+    icon.setIconSize(16);
+    icon.getStyleClass().add("c-icon-white");
+    Button button = new Button(Messages.get(KEY + "window_configure"), icon);
+    button.getStyleClass().add("sm-button");
+    button.setMnemonicParsing(false);
+    button.setMinWidth(Region.USE_PREF_SIZE);
+    button.setTooltip(new Tooltip(Messages.get(KEY + "window_configure_tooltip")));
+    button.setDisable(!check.getIni().isCreated() || !display.isEnabled());
+    button.setOnAction(e -> NavigationController.navigateTo(NavigationItem.Screens,
+        new NavigationOptions(new VpxWindowTarget(check.getIni().getPath(), display.getWindow()))));
+    return button;
   }
 
   /**

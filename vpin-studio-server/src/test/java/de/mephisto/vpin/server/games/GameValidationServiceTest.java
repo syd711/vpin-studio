@@ -221,6 +221,22 @@ public class GameValidationServiceTest {
     assertTrue(result.isEmpty());
   }
 
+  @Test
+  void validateAltSound_reportsInvalidCsvLines() {
+    Game game = mock(Game.class);
+    when(game.isAltSoundAvailable()).thenReturn(true);
+    when(game.getIgnoredValidations()).thenReturn(new ArrayList<>());
+    when(altSoundService.getAltSoundMode(game)).thenReturn(1);
+    List<String> options = List.of("UNKNOWN_TYPE", "g-sound.csv", "371", "drain,OGG_Convertis,50.0,1,a.ogg", "8");
+    when(altSoundService.getInvalidRowOptions(game)).thenReturn(options);
+
+    List<ValidationState> result = service.validateAltSound(game);
+
+    assertEquals(1, result.size());
+    assertEquals(CODE_ALT_SOUND_INVALID_ROWS, result.getFirst().getCode());
+    assertEquals(options, result.getFirst().getOptions());
+  }
+
   // ---- VPinMAME options, which only exist in the Windows registry ----
 
   private Game vpinMameGame() {

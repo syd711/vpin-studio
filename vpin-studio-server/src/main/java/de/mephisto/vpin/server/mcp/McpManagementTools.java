@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.directb2s.DirectB2S;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
+import de.mephisto.vpin.restclient.games.descriptors.DeleteResult;
 import de.mephisto.vpin.restclient.mcp.McpToolGroup;
 import de.mephisto.vpin.restclient.tagging.TaggingUtil;
 import de.mephisto.vpin.server.altcolor.AltColorService;
@@ -505,13 +506,14 @@ public class McpManagementTools implements McpToolProvider {
 
     String name = game.getGameDisplayName();
     LOG.info("MCP: deleting \"{}\" (id {})", name, game.getId());
-    boolean success = gamesResource.delete(descriptor);
+    DeleteResult deleteResult = gamesResource.delete(descriptor);
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("tableId", game.getId());
     result.put("tableName", name);
-    result.put("deleted", success);
-    if (!success) {
-      result.put("message", "Not all files could be deleted, see the VPin Studio Server log for details.");
+    result.put("deleted", deleteResult.isSuccess());
+    if (!deleteResult.isSuccess()) {
+      result.put("message", "Not everything could be deleted, see the VPin Studio Server log for details.");
+      result.put("failures", deleteResult.getFailures());
     }
     return result;
   }

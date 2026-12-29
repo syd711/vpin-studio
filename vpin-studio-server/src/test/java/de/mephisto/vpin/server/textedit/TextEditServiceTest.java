@@ -10,6 +10,7 @@ import de.mephisto.vpin.server.doflinx.DOFLinxService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -50,6 +51,9 @@ public class TextEditServiceTest {
 
   @Mock
   private GameService gameService;
+
+  @Mock
+  private GameCachingService gameCachingService;
 
   @Mock
   private VPinMameService vPinMameService;
@@ -136,6 +140,67 @@ public class TextEditServiceTest {
     TextEditorFile saved = textEditService.save(loaded);
     assertEquals("a,rom", saved.getContent());
     assertEquals(TextFileContent.version(aliasFile), saved.getVersion());
+  }
+
+  // ---- TableInfo ----
+
+  private TextEditorFile tableInfoRequest(String tableName) throws IOException {
+    Path table = Files.writeString(Files.createDirectories(allowedDir.resolve("Twister")).resolve(tableName), "");
+    Game game = mock(Game.class);
+    when(game.getGameFile()).thenReturn(table.toFile());
+    when(game.isVpxGame()).thenReturn(true);
+    lenient().when(game.getId()).thenReturn(7);
+    when(frontendService.getOriginalGame(7)).thenReturn(game);
+    TextEditorFile request = new TextEditorFile(TextEditorFileTypes.TableInfo);
+    request.setFileId("7");
+    return request;
+  }
+
+  @Test
+  void tableInfo_isOnlyCreatedOnSave() throws Exception {
+    TextEditorFile loaded = textEditService.getText(tableInfoRequest("table.vpx"));
+    Path infoFile = allowedDir.resolve("Twister").resolve("Twister.info");
+    assertEquals(TextEditService.EMPTY_TABLE_INFO, loaded.getContent());
+    assertEquals(infoFile.toFile().getAbsolutePath(), loaded.getPath());
+    assertFalse(Files.exists(infoFile));
+
+    loaded.setContent("{\n\"Info\": {\"Title\": \"Pokémon\"}\n}");
+    TextEditorFile saved = textEditService.save(loaded);
+    assertEquals("{\n\"Info\": {\"Title\": \"Pokémon\"}\n}", saved.getContent());
+    assertEquals(TextFileContent.version(infoFile.toFile()), saved.getVersion());
+    assertTrue(Files.readString(infoFile, StandardCharsets.UTF_8).contains("Pokémon"));
+    verify(gameCachingService).invalidate(7);
+  }
+
+  @Test
+  void tableInfo_invalidJsonIsRejected() throws Exception {
+    TextEditorFile request = tableInfoRequest("table.vpx");
+    Path infoFile = Files.writeString(allowedDir.resolve("Twister").resolve("table.info"), "{\"Info\": {}}");
+    TextEditorFile loaded = textEditService.getText(request);
+    assertEquals("{\"Info\": {}}", loaded.getContent());
+
+    for (String invalid : List.of("", "[]", "{\"Info\": 1}", "{\"Info\": {}} }", "{\n\"Info\": {,}\n}")) {
+      loaded.setContent(invalid);
+      ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> textEditService.save(loaded), invalid);
+      assertEquals(400, e.getStatusCode().value());
+    }
+    assertEquals("{\"Info\": {}}", Files.readString(infoFile));
+  }
+
+  @Test
+  void tableInfo_sharedFolderFileIsNotChanged() throws Exception {
+    TextEditorFile request = tableInfoRequest("table.vpx");
+    Path folder = allowedDir.resolve("Twister");
+    Files.writeString(folder.resolve("other.vpx"), "");
+    Path shared = Files.writeString(folder.resolve("Twister.info"), "{\"Info\": {\"Title\": \"Twister\"}}");
+
+    TextEditorFile loaded = textEditService.getText(request);
+    assertEquals(Files.readString(shared), loaded.getContent());
+    loaded.setContent("{\"Info\": {\"Title\": \"Mod\"}}");
+    textEditService.save(loaded);
+
+    assertEquals("{\"Info\": {\"Title\": \"Mod\"}}", Files.readString(folder.resolve("table.info")));
+    assertEquals("{\"Info\": {\"Title\": \"Twister\"}}", Files.readString(shared));
   }
 
   // ---- getText: LOCAL_GAME_FILE ----

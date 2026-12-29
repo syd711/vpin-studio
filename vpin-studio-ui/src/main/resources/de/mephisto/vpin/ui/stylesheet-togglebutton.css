@@ -2,7 +2,9 @@
    cabinet monitor, asset manager view, filter, …). A ToggleButton gets it via :selected, a plain Button showing an
    "on" state (cabinet monitor, filter button) via the toggle-button-selected class. Only exception: sm-danger-button
    (maintenance mode) flags a problem in red. */
-.toggle-button-selected, .toggle-button-selected:hover, .toggle-button-selected:focused {
+/* the .sm-actionbar selectors are required to win over ".sm-actionbar .button" (stylesheet-button.css) */
+.toggle-button-selected, .toggle-button-selected:hover, .toggle-button-selected:focused,
+.sm-actionbar .button.toggle-button-selected, .sm-actionbar .button.toggle-button-selected:hover {
     -fx-text-fill: -c-white;
     -fx-background-color: -c-primary;
     -fx-border-color: -c-info;

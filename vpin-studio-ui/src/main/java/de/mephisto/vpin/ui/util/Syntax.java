@@ -39,6 +39,12 @@ public enum Syntax {
           + "|(?<TAG></?[\\w:.-]+|/?>|<\\?[\\w:.-]*|\\?>)"
           + "|(?<ATTRIBUTE>\\b[\\w:.-]+(?=\\s*=))")),
 
+  JSON(Pattern.compile(
+      "(?<KEY>\"(?:[^\"\\\\\\n]|\\\\.)*\"(?=\\s*:))"
+          + "|(?<STRING>\"(?:[^\"\\\\\\n]|\\\\.)*\"?)"
+          + "|(?<KEYWORD>\\b(?:true|false|null)\\b)"
+          + "|(?<NUMBER>-?\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b)")),
+
   BAT(Pattern.compile(
       "(?<COMMENT>^[ \\t@]*(?:rem\\b|::)[^\\n]*)"
           + "|(?<LABEL>^[ \\t]*:[^:\\n][^\\n]*)"
@@ -71,6 +77,8 @@ public enum Syntax {
         case VPMAliasTxt:
         case PinMameAliasTxt:
           return INI;
+        case TableInfo:
+          return JSON;
         default:
           break;
       }
@@ -92,6 +100,9 @@ public enum Syntax {
       case "pov":
       case "directb2s":
         return XML;
+      case "json":
+      case "info":
+        return JSON;
       case "bat":
       case "cmd":
         return BAT;

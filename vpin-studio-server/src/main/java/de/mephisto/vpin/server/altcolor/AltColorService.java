@@ -82,10 +82,14 @@ public class AltColorService implements InitializingBean {
     return null;
   }
 
+  /**
+   * @return false if a file could not be deleted, true if there is no colorization
+   */
   public boolean delete(@NonNull Game game) {
     try {
       AltColor altColor = getAltColor(game);
       if (altColor.isAvailable()) {
+        boolean success = true;
         boolean folderFound = false;
         for (File dir : getAltColorFolders(game)) {
           if (!dir.exists()) {
@@ -97,6 +101,7 @@ public class AltColorService implements InitializingBean {
             for (File file : files) {
               if (file.isFile() && !SystemUtil.deleteFileOrFolder(file)) {
                 LOG.error("Failed to delete ALT color file {}", file.getAbsolutePath());
+                success = false;
               }
             }
           }
@@ -105,9 +110,10 @@ public class AltColorService implements InitializingBean {
         if (folderFound) {
           gameLifecycleService.notifyGameAssetsChanged(AssetType.ALT_COLOR, altColor.getName());
           gameLifecycleService.notifyGameUpdated(game.getId());
-          return true;
         }
+        return success;
       }
+      return true;
     }
     catch (Exception e) {
       LOG.error("Failed to delete altcolor directory for {}: {}", game, e.getMessage(), e);
@@ -121,6 +127,15 @@ public class AltColorService implements InitializingBean {
   public File getAltColorFolder(@NonNull Game game) {
     List<File> folders = getAltColorFolders(game);
     return folders.stream().filter(File::exists).findFirst().orElse(folders.isEmpty() ? null : folders.get(0));
+  }
+
+  /**
+   * The folder to open for the user, see {@link FolderLookupService#getAltColorOpenFolder(Game, File)}.
+   */
+  @Nullable
+  public File getOpenFolder(@NonNull Game game) {
+    File folder = getAltColorFolder(game);
+    return folder == null || game.isZenGame() ? folder : folderLookupService.getAltColorOpenFolder(game, folder);
   }
 
   /**

@@ -11,6 +11,7 @@ import de.mephisto.vpin.restclient.frontend.DisplayUpdate;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.frontend.FrontendScreenSummary;
+import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import de.mephisto.vpin.restclient.system.SystemSummary;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
@@ -264,11 +265,38 @@ public class ScreensController implements Initializable, StudioFXController {
   @Override
   public void onViewActivated(@Nullable NavigationOptions options) {
     NavigationController.setBreadCrumb(List.of(Messages.get("components.components.screens")));
+    VpxWindowTarget target = options != null && options.getModel() instanceof VpxWindowTarget t ? t : null;
+    if (saving) {
+      // reloaded after saving
+      if (target != null) {
+        showVpxWindow(target);
+        refresh();
+      }
+    }
     // the windows of VPX can be enabled in the VPX component, unsaved changes are kept
-    if (activated && !saving) {
-      load(true);
+    else if (activated || target != null) {
+      load(true, target);
     }
     activated = true;
+  }
+
+  /**
+   * Hides the screens of the other sources and selects the window.
+   */
+  private void showVpxWindow(VpxWindowTarget target) {
+    hidden.clear();
+    entries.stream().filter(e -> e.source() != Source.VPX).forEach(e -> hidden.add(e.id()));
+
+    VPinScreen screen = switch (target.window()) {
+      case ScoreView -> VPinScreen.DMD;
+      case Backglass -> VPinScreen.BackGlass;
+      case Topper -> VPinScreen.Topper;
+    };
+    selection = entries.stream()
+        .filter(e -> e.source() == Source.VPX && e.display().getScreen() == screen)
+        .filter(e -> e.display().getConfigFile() != null && Objects.equals(e.display().getConfigFile().getPath(), target.iniPath()))
+        .map(ScreenEntry::id)
+        .findFirst().orElse(null);
   }
 
   @Override
@@ -305,6 +333,13 @@ public class ScreensController implements Initializable, StudioFXController {
   }
 
   private void load(boolean reload) {
+    load(reload, null);
+  }
+
+  /**
+   * @param target the VPX window to show once the screens are loaded
+   */
+  private void load(boolean reload, @Nullable VpxWindowTarget target) {
     JFXFuture.supplyAsync(() -> {
       SystemSummary systemSummary = client.getSystemService().getSystemSummary(reload);
       FrontendScreenSummary screenSummary = client.getFrontendService().getScreenSummary(reload);
@@ -335,6 +370,9 @@ public class ScreensController implements Initializable, StudioFXController {
 
       if (selection != null && findEntry(selection) == null && findMonitor(selection) == null) {
         selection = null;
+      }
+      if (target != null) {
+        showVpxWindow(target);
       }
       refresh();
     }).onErrorLater(e -> LOG.error("Failed to load screen information: {}", e.getMessage(), e));

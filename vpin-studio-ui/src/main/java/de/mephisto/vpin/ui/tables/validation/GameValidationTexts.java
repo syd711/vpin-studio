@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.LegacyAssetType;
 import de.mephisto.vpin.restclient.validation.AltColorIssue;
 import de.mephisto.vpin.restclient.validation.AltSoundIssue;
+import de.mephisto.vpin.restclient.validation.AltSoundRowIssue;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.restclient.validation.Vpx109Issue;
 import de.mephisto.vpin.ui.components.VpxPluginsSection;
@@ -145,6 +146,22 @@ public class GameValidationTexts {
           case SHARED_FOLDER -> Messages.get("validation.game.alt_sound_vpx109_unused.shared_folder", folder);
           case PLUGIN_DISABLED -> Messages.get("validation.game.alt_sound_vpx109_unused.plugin_disabled");
           case FOLDER_NAME -> Messages.get("validation.game.alt_sound_vpx109_unused.folder_name", folder);
+        };
+        break;
+      }
+      case CODE_ALT_SOUND_INVALID_ROWS: {
+        label = Messages.get("validation.game.alt_sound_invalid_rows.label");
+        AltSoundRowIssue issue = AltSoundRowIssue.fromOption(state.getOption());
+        List<String> options = state.getOptions();
+        if (issue == null || options.size() < 5) {
+          text = label;
+          break;
+        }
+        text = Messages.get("validation.game.alt_sound_invalid_rows.line", options.get(2), options.get(1), options.get(3), options.get(4))
+            + " " + switch (issue) {
+          case UNKNOWN_TYPE -> Messages.get("validation.game.alt_sound_invalid_rows.unknown_type");
+          case ROWS_IGNORED -> Messages.get("validation.game.alt_sound_invalid_rows.rows_ignored");
+          case PACK_IGNORED -> Messages.get("validation.game.alt_sound_invalid_rows.pack_ignored");
         };
         break;
       }

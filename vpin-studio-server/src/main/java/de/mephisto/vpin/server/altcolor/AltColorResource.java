@@ -61,8 +61,8 @@ public class AltColorResource {
       return null;
     }
     // the fallback is the closest existing parent, e.g. the shared VPinMAME folder of the legacy layout,
-    // the table folder of the VPX 10.8.1 layout or the DMDext folder of a Zen game
-    File folder = altColorService.getAltColorFolder(game);
+    // the table folder of VPX 10.9 and the VPX 10.8.1 layout or the DMDext folder of a Zen game
+    File folder = altColorService.getOpenFolder(game);
     return folder != null ? GameFileInfoService.folder(folder, folder.getParentFile()) : null;
   }
 

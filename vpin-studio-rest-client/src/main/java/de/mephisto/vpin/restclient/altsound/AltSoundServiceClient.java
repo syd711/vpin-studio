@@ -79,6 +79,13 @@ public class AltSoundServiceClient extends VPinStudioClientService {
   }
 
   /**
+   * Removes the lines of the CSV file that VPX can not read, the original file is kept as .bak file.
+   */
+  public JobDescriptor removeInvalidRows(int gameId) {
+    return getRestClient().post(API + "altsound/" + gameId + "/removeinvalidrows", Map.of(), JobDescriptor.class);
+  }
+
+  /**
    * @param filename the filename as stored in the ALT sound csv, relative to the ALT sound folder
    */
   public String getAudioUrl(int gameId, String filename) {
