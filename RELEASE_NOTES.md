@@ -15,6 +15,7 @@
   collapsed when the tab is refreshed.
 - **Media of vpx_migrator**: The `(Flyer)` and `(Help)` files of `medias` folders created with vpx_migrator are recognized as game
   info and game help media.
+- **VPX 10.9 Plugins**: The "Table folders only" status in the "Plugins" tab of "Visual Pinball" has a tooltip that explains it.
 
 - **Fixes**:
   - Copying a table into an existing folder with other tables replaced the `.info` file and other files named after the folder.
@@ -24,6 +25,8 @@
   - Switching to another table in the "Table Data" dialog could keep the ROM name of the previous table in the "Score Data" tab or
     clear it, and the wrong value was saved.
   - The play button could be enabled with the launch options of the previously selected table after the selection had changed.
+  - The emulator option "Also copy the media into the medias folder of the tables" could be lost if several Studio clients were
+    used, or if another view was opened before saving. It is saved immediately now.
 
 ---
 

@@ -60,6 +60,7 @@ public class McpSettingsTools implements McpToolProvider {
     SETTINGS.put(PreferenceNames.WEBHOOK_SETTINGS, new SettingsInfo("Webhook sets and the events they subscribe (the endpoints and parameters are secret).", "Webhooks"));
     SETTINGS.put(PreferenceNames.DISCORD_CLIENT_SETTINGS, new SettingsInfo("The local Discord client integration: launch on startup and status updates.", "Discord"));
     SETTINGS.put(PreferenceNames.ASSET_SOURCES_SETTINGS, new SettingsInfo("The sources searched for frontend media (search_media_sources).", "Media Sources"));
+    SETTINGS.put(PreferenceNames.MEDIAS_FOLDER_SETTINGS, new SettingsInfo("The ids of the VPX emulators whose frontend media is also copied into the medias folder next to the tables.", "Emulators"));
     SETTINGS.put(PreferenceNames.VPXZ_SETTINGS, new SettingsInfo("VPXZ table bundles: included files and the web server that serves them.", "VPXZ"));
     SETTINGS.put(PreferenceNames.VR_SETTINGS, new SettingsInfo("VR mode of the cabinet.", "VR"));
     SETTINGS.put(PreferenceNames.PINBALLX_SETTINGS, new SettingsInfo("PinballX frontend options (the GameEx account is secret). Only relevant with PinballX.", "PinballX"));

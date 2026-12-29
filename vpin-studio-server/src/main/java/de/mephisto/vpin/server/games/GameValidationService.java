@@ -64,6 +64,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -142,6 +143,12 @@ public class GameValidationService implements InitializingBean, PreferenceChange
      * screens are ignored there, see StandaloneConnector#getFrontend.
      */
     private static final List<Integer> STANDALONE_MEDIA_CODES = List.of(CODE_NO_PLAYFIELD, CODE_NO_BACKGLASS, CODE_NO_WHEEL_IMAGE);
+
+    /**
+     * Scripts that are not reported as missing, all lower case: "osb.vbs" has the personal settings of the Orbital
+     * Scoreboard. Tables only load it if the scoreboard is enabled in their script, but the scanner finds the include anyway.
+     */
+    private static final List<String> OPTIONAL_SCRIPTS = List.of("osb.vbs");
 
     private ValidationSettings validationSettings;
     private IgnoredValidationSettings ignoredValidationSettings;
@@ -238,6 +245,9 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (isVPX && isValidationEnabled(game, GameValidationCode.CODE_SCRIPT_FILES_MISSING)) {
             if (game.getScripts() != null) {
                 for (String script : game.getScripts()) {
+                    if (OPTIONAL_SCRIPTS.contains(script.trim().toLowerCase(Locale.ROOT))) {
+                        continue;
+                    }
                     if (folderLookupService.findScriptFile(game, script) == null) {
                         result.add(ValidationStateFactory.create(GameValidationCode.CODE_SCRIPT_FILES_MISSING, script));
                         if (findFirst) {

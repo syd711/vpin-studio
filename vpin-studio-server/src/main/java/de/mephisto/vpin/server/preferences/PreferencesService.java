@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.utils.PropertiesStore;
 import de.mephisto.vpin.restclient.JsonSettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
+import de.mephisto.vpin.restclient.preferences.MediasFolderSettings;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.vpauthenticators.CredentialSettings;
 import de.mephisto.vpin.server.assets.Asset;
@@ -264,6 +265,7 @@ public class PreferencesService implements InitializingBean, PreferenceChangedLi
     }
 
     migratePlainTextPasswords();
+    migrateMediasFolderSettings();
 
     addChangeListener(this);
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());
@@ -289,6 +291,27 @@ public class PreferencesService implements InitializingBean, PreferenceChangedLi
       catch (Exception e) {
         LOG.error("Failed to encrypt stored password of \"{}\": {}", key, e.getMessage(), e);
       }
+    }
+  }
+
+  /**
+   * The emulators were part of the server settings before.
+   */
+  void migrateMediasFolderSettings() {
+    try {
+      if (getPreferenceValue(PreferenceNames.MEDIAS_FOLDER_SETTINGS) != null) {
+        return;
+      }
+      List<Integer> emulatorIds = getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class).getMediasFolderEmulatorIds();
+      if (!emulatorIds.isEmpty()) {
+        MediasFolderSettings settings = new MediasFolderSettings();
+        settings.setEmulatorIds(emulatorIds);
+        savePreference(settings, true);
+        LOG.info("Migrated the medias folder settings of the emulators {}.", emulatorIds);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to migrate the medias folder settings: {}", e.getMessage(), e);
     }
   }
 

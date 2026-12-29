@@ -93,6 +93,7 @@ public interface PreferenceNames {
   String DOF_CUSTOM_EVENT_SETTINGS = "dofCustomEventSettings";
   String ACHIEVEMENTS_SETTINGS = "achievementsSettings";
   String MCP_SETTINGS = "mcpSettings";
+  String MEDIAS_FOLDER_SETTINGS = "mediasFolderSettings";
   String ISCORED_RESET_STATE = "iScoredResetState";
   String PLAYER_SETTINGS = "playerSettings";
   /**
@@ -136,6 +137,7 @@ public interface PreferenceNames {
       case PreferenceNames.DOF_CUSTOM_EVENT_SETTINGS -> de.mephisto.vpin.restclient.doftester.DOFCustomEventSettings.class;
       case PreferenceNames.ACHIEVEMENTS_SETTINGS -> de.mephisto.vpin.restclient.achievements.AchievementsSettings.class;
       case PreferenceNames.MCP_SETTINGS -> de.mephisto.vpin.restclient.mcp.McpSettings.class;
+      case PreferenceNames.MEDIAS_FOLDER_SETTINGS -> MediasFolderSettings.class;
       case PreferenceNames.ISCORED_RESET_STATE -> de.mephisto.vpin.restclient.iscored.IScoredResetState.class;
       case PreferenceNames.DISCORD_CLIENT_SETTINGS -> DiscordClientSettings.class;
       case PreferenceNames.PLAYER_SETTINGS -> de.mephisto.vpin.restclient.players.PlayerSettings.class;

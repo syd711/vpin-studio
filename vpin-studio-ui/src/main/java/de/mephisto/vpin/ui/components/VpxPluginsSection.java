@@ -321,16 +321,22 @@ public class VpxPluginsSection {
   private static Label folderStatus(FolderCheck folder) {
     boolean missing = folder.getFolder() != null && !folder.isExists();
     Severity severity = missing ? Severity.WARN : folder.getStatus();
+    boolean tableFoldersOnly = severity == Severity.INFO && folder.getFolder() == null && isFallbackFolder(folder);
     String text = switch (severity) {
       case OK -> Messages.get(KEY + "folder_set");
       case WARN -> missing ? Messages.get(KEY + "folder_missing") : Messages.get("components.vpx.check.status_warn");
-      case INFO -> folder.getFolder() == null && isFallbackFolder(folder)
-          ? Messages.get(KEY + "table_folders_only") : Messages.get("components.vpx.check.status_info");
+      case INFO -> Messages.get(tableFoldersOnly ? KEY + "table_folders_only" : "components.vpx.check.status_info");
     };
     String name = severity.name().toLowerCase(Locale.ROOT);
     Label status = new Label(text, VpxSettingsCheckController.severityIcon(severity));
     status.getStyleClass().addAll("sm-status", "sm-status-" + name);
     status.setMinWidth(Region.USE_PREF_SIZE);
+    if (tableFoldersOnly) {
+      Tooltip tooltip = new Tooltip(Messages.get(KEY + "table_folders_only_tooltip"));
+      tooltip.setWrapText(true);
+      tooltip.setMaxWidth(400);
+      status.setTooltip(tooltip);
+    }
     return status;
   }
 

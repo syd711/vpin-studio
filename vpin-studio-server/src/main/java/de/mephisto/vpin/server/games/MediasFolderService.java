@@ -4,7 +4,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
-import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.preferences.MediasFolderSettings;
 import de.mephisto.vpin.restclient.frontend.FrontendMedia;
 import de.mephisto.vpin.restclient.frontend.FrontendMediaItem;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -42,7 +42,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Keeps copies of the frontend media in the medias folder next to a table, see VPX-10.8.1-FileLayout.md. PinUP Popper
  * only reads its own media folders, while the built-in frontend of VPX 10.9 only reads the medias folder. The copies are
- * updated after every media change for the emulators selected in {@link ServerSettings#getMediasFolderEmulatorIds()}.
+ * updated after every media change for the emulators selected in {@link MediasFolderSettings#getEmulatorIds()}.
  * <p>
  * The files written by the Studio are listed in {@value #MANIFEST} of the medias folder. Only these are overwritten or
  * deleted, all others (shipped with the table or captured by VPX) are never changed.
@@ -138,8 +138,8 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
   }
 
   private List<Integer> getEnabledEmulatorIds() {
-    ServerSettings settings = preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
-    return settings != null ? settings.getMediasFolderEmulatorIds() : List.of();
+    MediasFolderSettings settings = preferencesService.getJsonPreference(PreferenceNames.MEDIAS_FOLDER_SETTINGS, MediasFolderSettings.class);
+    return settings != null ? settings.getEmulatorIds() : List.of();
   }
 
   /**

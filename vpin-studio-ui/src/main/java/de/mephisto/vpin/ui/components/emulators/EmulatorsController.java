@@ -10,7 +10,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorScript;
 import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
-import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.preferences.MediasFolderSettings;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
@@ -370,8 +370,6 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       }
     }
 
-    saveMediasFolderSetting(emu);
-
     pendingSelection = emu;
     ProgressDialog.createProgressDialog(new EmulatorSaveProgressModel(emu, this, gamesFolderChanged));
   }
@@ -400,22 +398,38 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     return !folder.equals(savedFolder) && !folderExists(folder);
   }
 
-  private void saveMediasFolderSetting(GameEmulatorRepresentation emu) {
-    if (!mediasFolderBox.isVisible()) {
+  /**
+   * Saved immediately and not with the form, which is reset whenever the view is opened.
+   */
+  private void saveMediasFolderSetting() {
+    if (emulator.isEmpty()) {
       return;
     }
-    client.getPreferenceService().clearCache(PreferenceNames.SERVER_SETTINGS);
-    ServerSettings serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
-    List<Integer> emulatorIds = new ArrayList<>(serverSettings.getMediasFolderEmulatorIds());
-    if (emulatorIds.contains(emu.getId()) == mediasFolderCheckbox.isSelected()) {
-      return;
+    int emulatorId = emulator.get().getId();
+    boolean selected = mediasFolderCheckbox.isSelected();
+    MediasFolderSettings settings = loadMediasFolderSettings();
+    boolean saved = false;
+    if (settings != null) {
+      List<Integer> emulatorIds = new ArrayList<>(settings.getEmulatorIds());
+      emulatorIds.remove(Integer.valueOf(emulatorId));
+      if (selected) {
+        emulatorIds.add(emulatorId);
+      }
+      settings.setEmulatorIds(emulatorIds);
+      saved = client.getPreferenceService().setJsonPreference(settings);
     }
-    emulatorIds.remove(Integer.valueOf(emu.getId()));
-    if (mediasFolderCheckbox.isSelected()) {
-      emulatorIds.add(emu.getId());
+    if (!saved) {
+      mediasFolderCheckbox.setSelected(!selected);
+      WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("components.emulators.copy_medias_save_failed"));
     }
-    serverSettings.setMediasFolderEmulatorIds(emulatorIds);
-    client.getPreferenceService().setJsonPreference(serverSettings);
+  }
+
+  /**
+   * Never cached, another client may have changed the settings.
+   */
+  private static MediasFolderSettings loadMediasFolderSettings() {
+    client.getPreferenceService().clearCache(PreferenceNames.MEDIAS_FOLDER_SETTINGS);
+    return client.getPreferenceService().getJsonPreference(PreferenceNames.MEDIAS_FOLDER_SETTINGS, MediasFolderSettings.class);
   }
 
   /**
@@ -785,8 +799,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
       // only VPX 10.8.1 and newer use the medias folder next to the tables
       if (emu.isVpxEmulator() && emu.isPerTableFileStructureSupported() && !Features.IS_STANDALONE) {
-        ServerSettings serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
-        mediasFolderCheckbox.setSelected(serverSettings.getMediasFolderEmulatorIds().contains(emu.getId()));
+        MediasFolderSettings mediasFolderSettings = loadMediasFolderSettings();
+        mediasFolderCheckbox.setSelected(mediasFolderSettings != null && mediasFolderSettings.getEmulatorIds().contains(emu.getId()));
         mediasFolderBox.setVisible(true);
       }
 
@@ -1093,6 +1107,7 @@ public class EmulatorsController implements Initializable, StudioFXController, P
       }
     });
     launchFolderField.setOnAction(e -> updateTablesFolderFromLaunchFolder());
+    mediasFolderCheckbox.setOnAction(e -> saveMediasFolderSetting());
 
     createBtn.setVisible(Features.EMULATORS_CRUD);
     deleteBtn.setVisible(Features.EMULATORS_CRUD);
