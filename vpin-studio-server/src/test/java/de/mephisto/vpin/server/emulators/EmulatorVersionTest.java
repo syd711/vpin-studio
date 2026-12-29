@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.emulators;
 import de.mephisto.vpin.restclient.vpx.VpxBuild;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class EmulatorVersionTest {
@@ -62,5 +63,13 @@ public class EmulatorVersionTest {
   @Test
   void newestVersion_noneReadable() {
     assertThat(EmulatorVersion.newestVersion(java.util.List.of(new java.io.File("missing.exe")))).isNull();
+  }
+
+  @Test
+  public void testVpxVersionLabel() {
+    assertEquals("VPX 10.8", EmulatorVersion.getVpxVersionLabel("10.8.1.3788"));
+    assertEquals("VPX 10.9", EmulatorVersion.getVpxVersionLabel("10.9.0.1"));
+    assertEquals("VPX 10.7 (older than 10.8)", EmulatorVersion.getVpxVersionLabel("10.7.4"));
+    assertEquals("unknown version (handled as older than 10.9)", EmulatorVersion.getVpxVersionLabel(null));
   }
 }

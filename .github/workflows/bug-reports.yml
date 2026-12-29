@@ -10,6 +10,7 @@ name: Bug Reports
 #   * analyze  Claude reads the report (untrusted). It has no shell, no web access, no GitHub token and no report key.
 #   * verify   compiles the fix. It runs changed code, so it has no secrets and writes no cache.
 #   * publish  creates the pull request and sets the status of the report, without running anything of the fix.
+#   * next     starts the workflow again if there are more new reports.
 #   * cleanup  deletes old runs of this workflow, most of the hourly runs find no report.
 #
 # A failed analysis opens an issue and is not tried again while this issue is open: close it to retry.
@@ -69,11 +70,7 @@ jobs:
           REPORT: ${{ inputs.report }}
         run: |
           set -euo pipefail
-          # reports with a branch (the status could not be updated) or an open issue about a failed analysis
-          gh api --paginate "repos/$GH_REPO/git/matching-refs/heads/bug-report/" --jq '.[].ref' > "$RUNNER_TEMP/handled.txt"
-          gh issue list --state open --limit 1000 --json title \
-            --jq '.[].title | select(startswith("Bug report analysis failed: "))' >> "$RUNNER_TEMP/handled.txt"
-          ID=$(python3 -I .github/bug-reports/bug_report_ci.py select "$RUNNER_TEMP/handled.txt" "$REPORT")
+          ID=$(bash .github/bug-reports/select.sh "$REPORT")
           echo "Report: ${ID:-none}"
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
@@ -303,6 +300,37 @@ jobs:
 
           It is not tried again while this issue is open. Close the issue to retry, or run \`/bug-reports BR-$ID\` locally."
           fi
+
+  # The new run waits for the end of this one (concurrency). Not after a failure: if the Claude quota is used up, all remaining
+  # reports would fail too, and a report that could not be marked as handled would be analyzed again and again.
+  # The next scheduled run continues then.
+  next:
+    needs: [select, analyze, publish]
+    if: ${{ !cancelled() && needs.analyze.result == 'success' && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            .claude
+
+      - name: Start the analysis of the next report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VPIN_BUG_REPORTS_KEY: ${{ secrets.VPIN_BUG_REPORTS_KEY }}
+        run: |
+          set -euo pipefail
+          ID=$(bash .github/bug-reports/select.sh)
+          echo "Next report: ${ID:-none}"
+          if [ -n "$ID" ]; then gh workflow run bug-reports.yml --ref "$GITHUB_REF_NAME"; fi
 
   # same retention as in workflow.yml, but only for the runs of this workflow
   cleanup:

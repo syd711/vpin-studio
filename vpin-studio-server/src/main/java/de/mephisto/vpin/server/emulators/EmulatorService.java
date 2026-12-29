@@ -235,6 +235,7 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
     frontendConnector.reloadCache();
     List<GameEmulator> ems = frontendConnector.getEmulators();
     this.emulators.clear();
+    LOG.info("Found {} emulator(s): {}", ems.size(), ems.stream().map(e -> "\"" + e.getName() + "\" (" + e.getType() + ")").collect(Collectors.joining(", ")));
     for (GameEmulator emulator : ems) {
       long start = System.currentTimeMillis();
       loadEmulator(emulator);
@@ -259,7 +260,8 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
         emulator.setVpxBuild(EmulatorVersion.resolveBuild(emulator));
         emulator.setPerTableFileStructureSupported(emulator.isPerTableFileStructure() || EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion()));
         if (!Objects.equals(oldVersion, emulator.getEmulatorVersion())) {
-          LOG.info("VPX emulator \"{}\": version changed from {} to {}", emulator.getName(), oldVersion, emulator.getEmulatorVersion());
+          LOG.info("VPX emulator \"{}\": version changed from {} to {}, detected as {}", emulator.getName(), oldVersion, emulator.getEmulatorVersion(),
+              EmulatorVersion.getVpxVersionLabel(emulator.getEmulatorVersion()));
           for (VpxVersionChangeListener listener : vpxVersionListeners) {
             try {
               listener.vpxVersionChanged(emulator, oldVersion);
@@ -289,8 +291,8 @@ public class EmulatorService implements InitializingBean, PreferenceChangedListe
       emulator.setVpxBuild(EmulatorVersion.resolveBuild(emulator));
       if (emulator.isVpxEmulator()) {
         emulator.setPerTableFileStructureSupported(emulator.isPerTableFileStructure() || EmulatorVersion.isVpxPerTableFileLayoutSupported(emulator.getEmulatorVersion()));
-        LOG.info("VPX emulator \"{}\": version {}, per table file layout supported: {}", emulator.getName(),
-            emulator.getEmulatorVersion(), emulator.isPerTableFileStructureSupported());
+        LOG.info("VPX emulator \"{}\": detected as {}, file version: {}, build: {}, per table file layout supported: {}", emulator.getName(),
+            EmulatorVersion.getVpxVersionLabel(emulator.getEmulatorVersion()), emulator.getEmulatorVersion(), emulator.getVpxBuild(), emulator.isPerTableFileStructureSupported());
       }
 
       if (emulator.isVpxEmulator()) {

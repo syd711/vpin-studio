@@ -238,6 +238,19 @@ public class EmulatorVersion {
     return isAtLeast(version, VPX_109_COMMAND_LINE_VERSION);
   }
 
+  /**
+   * @return the VPX version the Studio handles the installation as, for log messages
+   */
+  @NonNull
+  static String getVpxVersionLabel(@Nullable String version) {
+    if (StringUtils.isEmpty(version)) {
+      return "unknown version (handled as older than 10.9)";
+    }
+    String[] segments = version.trim().split("\\.");
+    String label = "VPX " + segment(segments, 0) + "." + segment(segments, 1);
+    return isVpx109CommandLine(version) || label.equals("VPX 10.8") ? label : label + " (older than 10.8)";
+  }
+
   private static boolean isAtLeast(@Nullable String version, int[] required) {
     if (StringUtils.isEmpty(version)) {
       return false;
