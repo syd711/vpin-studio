@@ -204,6 +204,34 @@ public class UploaderAnalysisTest {
     assertNull(analysis.getRomFromArchive());
   }
 
+  @Test
+  public void testZipOfAltSoundPackageIsNoRom() {
+    // the upload dialog does not list the files of the package, so the zip is not part of the exclusions it sends
+    for (String folder : List.of("afm_113b/", "")) {
+      UploaderAnalysis analysis = newAnalysis(folder + "a.ogg", folder + "g-sound.csv", folder + "g-sound.zip");
+      analysis.resetExclusions();
+      assertNull(analysis.validateAssetTypeInArchive(AssetType.ALT_SOUND));
+      assertNotNull(analysis.validateAssetTypeInArchive(AssetType.ROM));
+      assertFalse(analysis.getAssetTypes().contains(AssetType.ROM));
+      assertNull(analysis.getRomFromArchive());
+      assertNull(analysis.getFileNameWithPathForAssetType(AssetType.ZIP, "afm_113b"));
+    }
+  }
+
+  @Test
+  public void testRomNextToAltSoundPackageIsStillFound() {
+    UploaderAnalysis analysis = newAnalysis("Foo/altsound/afm_113b/g-sound.csv", "Foo/altsound/afm_113b/g-sound.zip", "Foo/afm_113b.zip");
+    analysis.resetExclusions();
+    assertNull(analysis.validateAssetTypeInArchive(AssetType.ROM));
+    assertEquals("Foo/afm_113b.zip", analysis.getFileNameWithPathForAssetType(AssetType.ZIP, null));
+
+    // all files in one folder
+    UploaderAnalysis flat = newAnalysis("Foo/Foo.vpx", "Foo/altsound.csv", "Foo/afm_113b.zip");
+    flat.resetExclusions();
+    assertNull(flat.validateAssetTypeInArchive(AssetType.ROM));
+    assertEquals("afm_113b", flat.getRomFromArchive());
+  }
+
   // ---------------------------------------------------------------------
   // getPatchFile()
   // ---------------------------------------------------------------------
