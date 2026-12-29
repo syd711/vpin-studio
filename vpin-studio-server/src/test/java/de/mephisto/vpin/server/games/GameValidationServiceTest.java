@@ -661,6 +661,24 @@ public class GameValidationServiceTest {
   }
 
   @Test
+  void missingScripts_areReportedExceptOptionalOnes() throws Exception {
+    Frontend frontend = new Frontend();
+    frontend.setIgnoredValidations(java.util.stream.IntStream.range(0, 2000).boxed().filter(code -> code != CODE_SCRIPT_FILES_MISSING).toList());
+    setField("frontend", frontend);
+    setField("ignoredValidationSettings", noIgnoredValidations());
+    Game game = serumGameOn("10.9.0");
+
+    // none of the scripts exists
+    when(game.getScripts()).thenReturn(new String[]{"osb.vbs", "OSB.vbs"});
+    assertTrue(service.validate(game, false).isEmpty());
+
+    when(game.getScripts()).thenReturn(new String[]{"osb.vbs", "myhelpers.vbs"});
+    List<ValidationState> states = service.validate(game, false);
+    assertEquals(List.of(CODE_SCRIPT_FILES_MISSING), states.stream().map(ValidationState::getCode).toList());
+    assertEquals("myhelpers.vbs", states.getFirst().getOption());
+  }
+
+  @Test
   void incompleteRom_isReportedWithTheMissingFiles() throws Exception {
     Frontend frontend = new Frontend();
     frontend.setIgnoredValidations(java.util.stream.IntStream.range(0, 2000).boxed().filter(code -> code != CODE_ROM_INVALID).toList());
