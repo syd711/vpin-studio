@@ -248,6 +248,14 @@
                         <Tooltip text="%backglass.directb2s_admin.open_emulator_manager" />
                      </tooltip>
                   </Button>
+                  <Button fx:id="componentBtn" disable="true" mnemonicParsing="false" onAction="#onComponentManager" styleClass="sm-button, sm-button-icon, c-text-white">
+                     <graphic>
+                        <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-update" iconSize="18" />
+                     </graphic>
+                     <tooltip>
+                        <Tooltip text="%components.emulators.open_component" />
+                     </tooltip>
+                  </Button>
                   <Button layoutX="256.0" layoutY="11.0" mnemonicParsing="false" onAction="#onEmulatorReload" styleClass="sm-button, sm-button-icon, c-text-white">
                      <graphic>
                         <FontIcon styleClass="c-icon-white" iconLiteral="mdi2r-refresh" iconSize="18" />

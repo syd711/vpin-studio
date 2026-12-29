@@ -216,7 +216,7 @@ public class BackglassPluginInstallerTest {
   void installsTheLegacyPlugin() throws Exception {
     // only the pre-release of the last build
     legacyReleases("0.5.0");
-    assertThat(installer.getStatus(emulator)).extracting(BackglassPluginStatus::getPluginId).containsExactly("B2SPro", "B2SLegacy");
+    assertThat(installer.getStatus(emulator)).extracting(BackglassPluginStatus::getPluginId).containsExactly("B2SPro", "B2SLegacy", "PinVolLink");
     assertThat(installer.getStatus(emulator, "B2SLegacy").getLatestVersion()).isEqualTo("0.5.0");
     installer.install(emulator, "B2SLegacy");
     Path legacy = tempDir.resolve("vpx/plugins/b2slegacy");
@@ -249,5 +249,34 @@ public class BackglassPluginInstallerTest {
     BackglassPluginStatus status = installer.getStatus(emulator, "B2SLegacy");
     assertThat(status.getInstalledVersion()).isEqualTo("0.5.0");
     assertThat(status.isUpdateAvailable()).isFalse();
+  }
+
+  @Test
+  void installsAndRemovesPinVolLink() throws Exception {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    try (ZipOutputStream zip = new ZipOutputStream(out)) {
+      zip.putNextEntry(new ZipEntry("pinvollink/plugin.cfg"));
+      zip.write("[configuration]\nid = \"PinVolLink\"\nversion = \"2026.12.26.22\"\n".getBytes(StandardCharsets.UTF_8));
+      zip.putNextEntry(new ZipEntry("pinvollink/plugin-pinvollink64.dll"));
+      zip.putNextEntry(new ZipEntry("PinVol/PinVol.exe"));
+    }
+    downloads.put("pinvol", out.toByteArray());
+    downloads.put(BackglassPluginInstaller.ExternalPlugin.PINVOL_LINK.releasesUrl, ("[{\"name\":\"PinVol-Ltek-2026.12.26.22.zip\",\"download_url\":\"pinvol\",\"sha\":\""
+        + de.mephisto.vpin.server.pinvol.PinVolReleases.gitSha(out.toByteArray()) + "\"}]").getBytes());
+    VpxPluginsService plugins = (VpxPluginsService) ReflectionTestUtils.getField(installer, "vpxPluginsService");
+
+    installer.install(emulator, "PinVolLink");
+    BackglassPluginStatus status = installer.getStatus(emulator, "PinVolLink");
+    assertThat(status.getInstalledVersion()).isEqualTo("2026.12.26.22");
+    assertThat(status.isUpdateAvailable()).isFalse();
+    plugins.setPluginEnabled(emulator, "PinVolLink", true);
+    Path ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini");
+    assertThat(ini).content().contains("[Plugin.PinVolLink]").contains("[Plugin.B2SPro]\nEnable = 1");
+
+    installer.uninstall(emulator, "PinVolLink");
+    assertThat(tempDir.resolve("vpx/plugins/pinvollink")).doesNotExist();
+    // the backglass plugins are not changed
+    assertThat(ini).content().contains("[Plugin.B2S]\nEnable = 0").contains("[Plugin.B2SPro]\nEnable = 1").containsPattern("\\[Plugin.PinVolLink]\\s+Enable = 0");
+    assertNoLeftovers();
   }
 }

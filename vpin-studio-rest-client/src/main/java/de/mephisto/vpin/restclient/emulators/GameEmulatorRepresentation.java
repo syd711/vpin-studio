@@ -201,6 +201,17 @@ public class GameEmulatorRepresentation {
         .anyMatch(s -> s.getCode() == GameEmulatorValidationCode.CODE_NO_INSTALLATION_DIRECTORY);
   }
 
+  /**
+   * Visual Pinball 9 has no VPinballX.ini and is not updated by the VPX component. The component manager also only lists
+   * emulators with an existing installation folder.
+   *
+   * @return true if the component manager can manage the installation of this emulator
+   */
+  @JsonIgnore
+  public boolean isManagedByComponentManager() {
+    return EmulatorType.VisualPinball.equals(type) && installationDirectory != null && !installationDirectory.isEmpty() && !isInstallationMissing();
+  }
+
   static boolean isVersionAtLeast(String version, int major, int minor) {
     if (version == null || version.isBlank()) {
       return false;

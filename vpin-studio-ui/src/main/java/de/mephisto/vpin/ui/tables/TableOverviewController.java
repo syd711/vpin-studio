@@ -344,6 +344,9 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private Button emulatorBtn;
 
   @FXML
+  private Button componentBtn;
+
+  @FXML
   private Button converterBtn;
 
   @FXML
@@ -453,6 +456,17 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     GameEmulatorRepresentation emu = emulatorCombo.getSelectionModel().getSelectedItem();
     if (emu != null) {
       NavigationController.navigateTo(NavigationItem.Emulators, new NavigationOptions(emulatorCombo.getSelectionModel().getSelectedItem()));
+    }
+  }
+
+  /**
+   * Opens the Visual Pinball tab of the component manager with the installation of the selected emulator.
+   */
+  @FXML
+  private void onComponentManager() {
+    GameEmulatorRepresentation emu = emulatorCombo.getValue();
+    if (emu != null && emu.isManagedByComponentManager()) {
+      NavigationController.navigateTo(NavigationItem.Updates, new NavigationOptions(emu));
     }
   }
 
@@ -1055,6 +1069,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
       GameEmulatorRepresentation newSelection = this.emulatorCombo.getSelectionModel().getSelectedItem();
 
       emulatorBtn.setDisable(newSelection == null || newSelection.getId() <= -1);
+      componentBtn.setDisable(newSelection == null || !newSelection.isManagedByComponentManager());
       if (newSelection != null && uploadsButtonController != null) {
         uploadsButtonController.updateVisibility(newSelection);
       }
@@ -2542,6 +2557,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     this.importBtn.setVisible(!frontendType.equals(FrontendType.Standalone));
     this.importSeparator.setVisible(!frontendType.equals(FrontendType.Standalone));
     this.emulatorBtn.setDisable(emulator == null || emulator.getId() == -1);
+    this.componentBtn.setDisable(emulator == null || !emulator.isManagedByComponentManager());
     this.exportBtn.setDisable(!vpxEmulator);
     this.exportBtn.setVisible(vpxEmulator);
     this.deleteBtn.setVisible(vpxOrFpEmulator || emulator.isMameEmulator());

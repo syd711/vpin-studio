@@ -28,7 +28,14 @@
   the frontend.
 - **Media of vpx_migrator**: The `(Flyer)` and `(Help)` files of `medias` folders created with vpx_migrator are recognized as game
   info and game help media.
+- **PinVol (Ltek) (experimental)**: The extended [PinVol](https://github.com/Ltek/PinVol) of Ltek can be installed in "Preferences →
+  PinVol & Volume". Its `PinVolLink` plugin for VPX 10.9 tells PinVol which table is running, so the volume no longer changes
+  when a backglass, PUP or DMD window comes to the front. PinVol is not restarted anymore when table volumes are saved, and
+  the fade time, a night mode schedule and the measured volume of new tables can be set. VPin Studio also reports Future Pinball
+  and VPX 10.8 tables to PinVol. The plugin can be installed, disabled and removed in the "Plugins" tab of "Visual Pinball" too.
 - **VPX 10.9 Plugins**: The "Table folders only" status in the "Plugins" tab of "Visual Pinball" has a tooltip that explains it.
+- **Table Overview**: The new button next to the emulator selection opens the selected VPX emulator in "System Manager → Visual
+  Pinball".
 
 ### Fixes
 
