@@ -241,7 +241,7 @@ public class UploaderAnalysis {
     sortedPaths.sort(Comparator.comparingInt(o -> o.split("/").length));
 
     for (String fileName : sortedPaths) {
-      if (fileName.toLowerCase().endsWith(s.toLowerCase()) && !isPerTableSamplesFile(fileName)) {
+      if (fileName.toLowerCase().endsWith(s.toLowerCase()) && !isPerTableSamplesFile(fileName) && !isAltSoundZip(fileName)) {
         return fileName;
       }
     }
@@ -523,7 +523,7 @@ public class UploaderAnalysis {
     if (!StringUtils.isEmpty(preferredBaseName)) {
       String preferred = preferredBaseName.trim() + "." + assetType.name().toLowerCase();
       for (String file : getFilteredFilenamesWithPath()) {
-        if (getFileName(file).equalsIgnoreCase(preferred) && !isPerTableSamplesFile(file)) {
+        if (getFileName(file).equalsIgnoreCase(preferred) && !isPerTableSamplesFile(file) && !isAltSoundZip(file)) {
           return file;
         }
       }
@@ -533,7 +533,7 @@ public class UploaderAnalysis {
       if (AssetType.INI.equals(assetType) && fileName.equalsIgnoreCase("altsound.ini")) {
         continue;
       }
-      if (fileName.toLowerCase().endsWith("." + assetType.name().toLowerCase()) && !isPerTableSamplesFile(file)) {
+      if (fileName.toLowerCase().endsWith("." + assetType.name().toLowerCase()) && !isPerTableSamplesFile(file) && !isAltSoundZip(file)) {
         return file;
       }
     }
@@ -1147,6 +1147,27 @@ public class UploaderAnalysis {
     return lower.startsWith(PINMAME_FOLDER + "/samples/") || lower.contains("/" + PINMAME_FOLDER + "/samples/");
   }
 
+  /**
+   * @return true for a zip that belongs to the ALT sound package of the archive, e.g. a copy of its "g-sound.csv". It is
+   * installed with the package and is no ROM.
+   */
+  private boolean isAltSoundZip(@NonNull String fileNameWithPath) {
+    if (!fileNameWithPath.toLowerCase().endsWith(".zip") || isPerTableRomFile(fileNameWithPath)) {
+      return false;
+    }
+    String name = getFileName(fileNameWithPath);
+    if (name.equalsIgnoreCase("g-sound.zip") || name.equalsIgnoreCase("altsound.zip")) {
+      return true;
+    }
+    String altSoundFolder = getAltSoundFolder();
+    if (altSoundFolder == null || !isFileBelowFolder(altSoundFolder, fileNameWithPath)) {
+      return false;
+    }
+    // a bundle with all files in one folder: the zip next to the table can be its ROM
+    String tableFile = getTableFileWithPath();
+    return tableFile == null || !isFileBelowFolder(altSoundFolder, tableFile);
+  }
+
   public boolean isVpxOrFpTable() {
     String ext = FilenameUtils.getExtension(this.file.getName()).toLowerCase();
     if (ext.equalsIgnoreCase(AssetType.VPX.name())
@@ -1395,7 +1416,7 @@ public class UploaderAnalysis {
     for (String file : getFilteredFilenamesWithPath()) {
       String fileName = getFileName(file);
       String suffix = FilenameUtils.getExtension(fileName);
-      if (suffix.equalsIgnoreCase(s) && !isPerTableSamplesFile(file)) {
+      if (suffix.equalsIgnoreCase(s) && !isPerTableSamplesFile(file) && !isAltSoundZip(file)) {
         for (String exlusion : exlusions) {
           if (fileName.toLowerCase().contains(exlusion.toLowerCase())) {
             return false;
@@ -1444,7 +1465,8 @@ public class UploaderAnalysis {
     }
     else {
       for (String fileNameWithPath : getFilteredFilenamesWithPath()) {
-        if (fileNameWithPath.toLowerCase().contains("rom") && fileNameWithPath.endsWith(".zip") && !isPerTableSamplesFile(fileNameWithPath)) {
+        if (fileNameWithPath.toLowerCase().contains("rom") && fileNameWithPath.endsWith(".zip") && !isPerTableSamplesFile(fileNameWithPath)
+            && !isAltSoundZip(fileNameWithPath)) {
           return true;
         }
       }
