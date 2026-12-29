@@ -18,6 +18,11 @@
 - **VPX 10.9 Plugins**: The "Table folders only" status in the "Plugins" tab of "Visual Pinball" has a tooltip that explains it.
 
 - **Fixes**:
+  - The `.ini` file of a table could be lost when a setting like the backglass plugin was changed while another program, e.g. a
+    virus scanner, had opened the file ("The process cannot access the file…"). The same applied to `.res`, `.directb2s` and
+    `VPReg.stg` files.
+  - The `.res` editor and "Change Resolution of all .res Files…" were hidden in the backglass manager for all VPX 10.9 backglasses.
+    They are available again if the backglass plugin is disabled, because the B2S server still reads `.res` files.
   - Copying a table into an existing folder with other tables replaced the `.info` file and other files named after the folder.
     The copied table gets its own files now, and its media in the `medias` folder is named after the table file.
   - Tables whose script has been changed outside VPin Studio, e.g. with the VPX editor, are scanned again on the next reload.

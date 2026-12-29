@@ -176,6 +176,9 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
   /** An emulator has been deleted while this view was not active */
   private boolean reloadRequired = false;
 
+  // incremented for every check of the .res support, to ignore the answers of previous selections
+  private int resCheckGeneration = 0;
+
   //-------------
   @FXML
   private void onEmulatorManager() {
@@ -594,7 +597,7 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     dmdPositionItem.setDisable(!hasGame || b2sEmulator == null || !b2sEmulator.isVpxEmulator());
 
     Menu resMenu = null;
-    if (isResEditorAvailable(b2sEmulator)) {
+    if (resBtn.isVisible()) {
       MenuItem resEdit = ContextMenus.item(Messages.get("backglass.context_menu.res_editor"), "mdi2i-image-edit-outline", () -> onResEdit(null));
       resEdit.setDisable(b2sEmulator != null && b2sEmulator.isFxEmulator());
       GameEmulatorRepresentation emulator = emulatorCombo.getValue();
@@ -884,19 +887,34 @@ public class BackglassManagerController extends BaseTableController<DirectB2S, D
     GameEmulatorRepresentation emulator = model != null
         ? client.getEmulatorService().getGameEmulator(model.getEmulatorId())
         : emulatorCombo.getValue();
-    resBtn.setVisible(isResEditorAvailable(emulator));
     resDeleteBtn.setVisible(isResDeleteAvailable(emulator));
+
+    int generation = ++resCheckGeneration;
+    if (!Features.RES_EDITOR || emulator == null || !emulator.isVpx109Emulator()) {
+      resBtn.setVisible(Features.RES_EDITOR);
+      return;
+    }
+
+    // The backglass plugins of VPX 10.9 do not read .res files, but the B2S server does, which shows the backglass if they
+    // are disabled in the VPinballX.ini or in the table ini. The button keeps its state until the server has answered.
+    int emulatorId = emulator.getId();
+    String fileName = model != null ? model.getFileName() : null;
+    JFXFuture.supplyAsync(() -> client.getBackglassServiceClient().isScreenResIgnored(emulatorId, fileName))
+        .thenAcceptLater(ignored -> {
+          if (generation == resCheckGeneration) {
+            resBtn.setVisible(!ignored);
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to check if the .res file of \"{}\" is used: {}", fileName, e.getMessage());
+          if (generation == resCheckGeneration) {
+            resBtn.setVisible(false);
+          }
+        });
   }
 
   /**
-   * VPX 10.9 does not read .res files, the backglass window is part of the VPX settings.
-   */
-  private static boolean isResEditorAvailable(@Nullable GameEmulatorRepresentation emulator) {
-    return Features.RES_EDITOR && (emulator == null || !emulator.isVpx109Emulator());
-  }
-
-  /**
-   * Replaces the editor for VPX 10.9, to delete the files that are left over from an older version.
+   * Only for VPX 10.9, to delete the files that are left over from an older version.
    */
   private static boolean isResDeleteAvailable(@Nullable GameEmulatorRepresentation emulator) {
     return emulator != null && emulator.isVpx109Emulator();

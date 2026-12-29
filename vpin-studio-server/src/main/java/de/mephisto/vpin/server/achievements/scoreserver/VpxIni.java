@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.achievements.scoreserver;
 
+import de.mephisto.vpin.commons.utils.AtomicFileWriter;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.server.vpx.VpxLaunchOptions;
 import org.jspecify.annotations.NonNull;
@@ -12,7 +13,6 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -391,9 +391,7 @@ public class VpxIni {
       System.arraycopy(bom, 0, data, 0, bom.length);
       System.arraycopy(body, 0, data, bom.length, body.length);
     }
-    File tmp = new File(ini.getParentFile(), ini.getName() + ".studio.tmp");
-    Files.write(tmp.toPath(), data);
-    Files.move(tmp.toPath(), ini.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    AtomicFileWriter.write(ini, data);
   }
 
   @NonNull

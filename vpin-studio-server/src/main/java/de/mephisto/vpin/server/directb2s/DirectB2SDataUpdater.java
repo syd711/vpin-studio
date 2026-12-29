@@ -23,6 +23,7 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.stream.StreamResult;
 
+import de.mephisto.vpin.commons.utils.AtomicFileWriter;
 import de.mephisto.vpin.restclient.directb2s.B2SDmdDisplay;
 
 import org.jspecify.annotations.Nullable;
@@ -377,10 +378,9 @@ public class DirectB2SDataUpdater extends DefaultHandler {
     else {
       // replace in one step, the original is kept if the file cannot be replaced (e.g. locked by the B2S server)
       try {
-        Files.move(destination.toPath(), directB2SFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        AtomicFileWriter.replace(destination, directB2SFile);
       }
       catch (IOException e) {
-        destination.delete();
         throw new IOException("Cannot replace " + directB2SFile + ", update aborted: " + e.getMessage(), e);
       }
     }

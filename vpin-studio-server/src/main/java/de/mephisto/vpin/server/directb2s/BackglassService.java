@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.directb2s;
 
+import de.mephisto.vpin.commons.utils.AtomicFileWriter;
 import de.mephisto.vpin.commons.utils.FileVersion;
 import de.mephisto.vpin.restclient.directb2s.*;
 import de.mephisto.vpin.restclient.frontend.FrontendMedia;
@@ -54,7 +55,6 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -1928,14 +1928,10 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
     if (!backup.exists()) {
       Files.copy(file.toPath(), backup.toPath());
     }
-    // written in a temp file first, so the existing file is kept if anything fails
-    File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
     try {
-      Files.writeString(tmpFile.toPath(), result, StandardCharsets.ISO_8859_1);
-      Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+      AtomicFileWriter.write(file, result.getBytes(StandardCharsets.ISO_8859_1));
     }
     finally {
-      Files.deleteIfExists(tmpFile.toPath());
       cachedGlobalScreenRes = null;
     }
     LOG.info("Written screen res file {}", file.getAbsolutePath());
@@ -2282,10 +2278,9 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
         throw e;
       }
       try {
-        Files.move(tmpFile.toPath(), screenresFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        AtomicFileWriter.replace(tmpFile, screenresFile);
       }
       catch (IOException e) {
-        Files.deleteIfExists(tmpFile.toPath());
         throw new IOException("Cannot overwrite existing table screen res file " + screenresFile.getAbsolutePath() + ": " + e.getMessage(), e);
       }
       LOG.info("Written screen res file {}", screenresFile.getAbsolutePath());

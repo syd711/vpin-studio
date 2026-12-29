@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.highscores.parsing.vpreg;
 
+import de.mephisto.vpin.commons.utils.AtomicFileWriter;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.poifs.filesystem.DirectoryEntry;
 import org.apache.poi.poifs.filesystem.Entry;
@@ -15,7 +16,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -195,7 +195,7 @@ public class VPRegSplitter {
           try (OutputStream out = new FileOutputStream(tmp)) {
             targetFs.writeFilesystem(out);
           }
-          Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+          AtomicFileWriter.replace(tmp, target);
           LOG.info("Copied the storage(s) {} of \"{}\" to \"{}\"", found, source.getAbsolutePath(), target.getAbsolutePath());
         }
       }

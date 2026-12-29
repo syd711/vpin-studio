@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.directb2s;
 
+import de.mephisto.vpin.commons.utils.AtomicFileWriter;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -86,16 +87,8 @@ public class ScreenResFrame {
     }
     lines.set(index, framePath);
 
-    File tmpFile = new File(resFile.getParentFile(), resFile.getName() + ".tmp");
     String content = String.join(System.lineSeparator(), lines) + System.lineSeparator();
-    Files.writeString(tmpFile.toPath(), content, StandardCharsets.UTF_8);
-    try {
-      Files.move(tmpFile.toPath(), resFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-    }
-    catch (IOException e) {
-      Files.deleteIfExists(tmpFile.toPath());
-      throw e;
-    }
+    AtomicFileWriter.write(resFile, content.getBytes(StandardCharsets.UTF_8));
     LOG.info("Updated the frame of {} to {}", resFile.getAbsolutePath(), framePath);
   }
 
