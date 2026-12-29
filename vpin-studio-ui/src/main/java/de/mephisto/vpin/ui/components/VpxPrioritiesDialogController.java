@@ -18,6 +18,7 @@ import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
 import org.jspecify.annotations.NonNull;
@@ -72,8 +73,9 @@ public class VpxPrioritiesDialogController implements DialogController {
     Map<String, Integer> rows = new LinkedHashMap<>();
     for (DisplayCheck display : displays) {
       int column = editors.size() + 1;
-      HBox header = new HBox(8, bold(Messages.get(KEY + "window." + display.getWindow().name())));
-      header.setAlignment(Pos.CENTER_LEFT);
+      // the pill is placed below the name, the columns are too narrow for both in one line
+      VBox header = new VBox(4, bold(Messages.get(KEY + "window." + display.getWindow().name())));
+      header.setAlignment(Pos.TOP_LEFT);
       if (!display.isEnabled()) {
         header.getChildren().add(VpxSettingsCheckController.pill(Messages.get(KEY + "window_off"), "sm-pill-unknown"));
       }
