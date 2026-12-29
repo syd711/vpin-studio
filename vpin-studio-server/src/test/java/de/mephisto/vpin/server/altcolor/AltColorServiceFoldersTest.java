@@ -120,6 +120,36 @@ public class AltColorServiceFoldersTest {
   }
 
   @Test
+  void palWinsOverPacOnlyWithTheVpxPlugins() throws Exception {
+    create(vniFolder, "pin2dmd.pac");
+    create(vniFolder, "pin2dmd.pal");
+    create(vniFolder, "pin2dmd.vni");
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pac);
+
+    when(folderLookupService.isColorizationPluginUsed(game)).thenReturn(true);
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pal);
+  }
+
+  @Test
+  void palOfTheTableWinsOverPacOfTheSharedFolder() throws Exception {
+    File shared = tempDir.resolve("altcolor/twst_405").toFile();
+    create(shared, "pin2dmd.pac");
+    create(vniFolder, "pin2dmd.pal");
+    when(folderLookupService.getAltColorFolders(game, "twst_405")).thenReturn(List.of(shared, vniFolder));
+    when(folderLookupService.isColorizationPluginUsed(game)).thenReturn(true);
+
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pal);
+  }
+
+  @Test
+  void pacWithoutPalIsStillPacWithTheVpxPlugins() throws Exception {
+    create(vniFolder, "pin2dmd.pac");
+    create(vniFolder, "pin2dmd.vni");
+
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pac);
+  }
+
+  @Test
   void serumFileReplacesThePin2dmdFiles() throws Exception {
     when(folderLookupService.getSerumInstallFolder(game, "twst_405")).thenReturn(serumFolder);
     when(folderLookupService.getVniInstallFolder(game, "twst_405")).thenReturn(vniFolder);

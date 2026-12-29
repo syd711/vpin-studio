@@ -772,11 +772,11 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             return;
         }
 
-        File folder = altColorService.getAltColorFolders(game).stream().filter(f -> {
+        List<File> folders = altColorService.getAltColorFolders(game).stream().filter(f -> {
             String[] names = f.list();
             return names != null && Arrays.stream(names).anyMatch(n -> suffix.equalsIgnoreCase(FilenameUtils.getExtension(n)));
-        }).findFirst().orElse(null);
-        if (folder == null) {
+        }).toList();
+        if (folders.isEmpty()) {
             return;
         }
 
@@ -791,7 +791,10 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (pluginFolder != null) {
             roots.add(pluginFolder);
         }
-        if (roots.stream().noneMatch(root -> FileUtils.isStrictlyBelow(root, folder))) {
+        // the folder of the other plugin may have such files too, they do not matter if this plugin finds its own
+        File folder = folders.stream().filter(f -> roots.stream().anyMatch(root -> FileUtils.isStrictlyBelow(root, f))).findFirst().orElse(null);
+        if (folder == null) {
+            folder = folders.get(0);
             result.add(ValidationStateFactory.create(CODE_ALT_COLOR_VPX109_UNUSED, AltColorIssue.SHARED_FOLDER.name(), folder.getParentFile().getAbsolutePath()));
             return;
         }

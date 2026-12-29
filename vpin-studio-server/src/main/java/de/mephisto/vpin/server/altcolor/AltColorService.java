@@ -255,7 +255,8 @@ public class AltColorService implements InitializingBean {
         altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(crzFile.get().lastModified()), ZoneId.systemDefault()));
         type = AltColorTypes.serum;
       }
-      else if (pacFile.isPresent()) {
+      // the VNI plugin of VPX skips .pac files and loads the .pal file, the DMD drivers of VPinMAME prefer the .pac file
+      else if (pacFile.isPresent() && (palFile.isEmpty() || !folderLookupService.isColorizationPluginUsed(game))) {
         altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(pacFile.get().lastModified()), ZoneId.systemDefault()));
         type = AltColorTypes.pac;
       }

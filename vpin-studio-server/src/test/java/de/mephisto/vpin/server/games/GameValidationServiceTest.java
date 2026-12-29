@@ -626,6 +626,33 @@ public class GameValidationServiceTest {
   }
 
   @Test
+  void altColor_onVpx109_filesOfTheTableAreFoundNextToSharedOnes(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+    Game game = serumGameOn("10.9.0");
+    File table = new File(dir, "Tables/Twister");
+    when(game.getGameFolder()).thenReturn(table);
+    // only SerumPath is set, to a folder that also has a .pal file
+    File shared = new File(dir, "VPinMAME/altcolor/rom");
+    shared.mkdirs();
+    new File(shared, "pin2dmd.pal").createNewFile();
+    File vni = new File(table, "vni/rom");
+    vni.mkdirs();
+    new File(vni, "pin2dmd.pal").createNewFile();
+    when(vpxSettingsService.getPluginFolders(game.getEmulator())).thenReturn(
+        new de.mephisto.vpin.server.vpx.VpxPluginFolders(null, null, shared.getParentFile(), null, null, null, List.of()));
+    AltColor altColor = new AltColor();
+    altColor.setAltColorType(AltColorTypes.pal);
+    altColor.setFiles(List.of("pin2dmd.pal"));
+    when(altColorService.getAltColor(game)).thenReturn(altColor);
+    lenient().when(game.getAltColorType()).thenReturn(AltColorTypes.pal);
+
+    when(altColorService.getAltColorFolders(game)).thenReturn(List.of(shared, vni));
+    assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_VPX109_UNUSED));
+
+    when(altColorService.getAltColorFolders(game)).thenReturn(List.of(shared));
+    assertTrue(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_VPX109_UNUSED));
+  }
+
+  @Test
   void serumCRZ_withLegacyB2SServer_isFine(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
     Game game = serumGameOn("10.9.0");
     File backglass = new File(dir, "table.directb2s");
